@@ -1212,8 +1212,90 @@ Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
   compile with native work, while the O2 `--build-only` step is close to
   native-only.
 
-No results are recorded here yet. Issue `haxe_c-wlap.1` owns the first
-five-run table, the phase split, and the first named bottleneck.
+#### First hosted baseline (2026-12-09)
+
+Run
+[48268738136](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268738136)
+measured integration commit `17c345be`. The reports' own `gitHead`,
+`c20c7f3b`, is GitHub's temporary pull-request merge of that commit into
+`main`; because `main` is already an ancestor of `17c345be`, both commits have
+the same source tree. The table uses only the Ubuntu runners: `ubuntu-latest`
+(image `ubuntu26 20261129.15.1`), x86_64, 4 logical CPUs, one-minute load 0.2
+to 0.7 at the start and at most 1.3 at the end, and every sample was
+classified `representative`. Each repeated-build row is five fresh compiler
+processes (cold) and five requests to one primed compile server (warm), all
+producing byte-identical normal artifacts. Times are wall-clock medians with
+p95 in parentheses; CPU is the median request CPU time.
+
+| Workload | Artifacts | Cold median (p95) | Cold CPU | Warm median (p95) | Warm CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `runtime-free` | 33 | 5.8 s (5.9) | 2.4 s | 1.7 s (1.7) | 0.9 s |
+| `runtime-level-loader` | 214 | 50.2 s (50.5) | 47.2 s | 15.9 s (16.1) | 15.3 s |
+| `playable` | 448 | 68.3 s (69.4) | 64.0 s | 34.2 s (35.0) | 33.1 s |
+| `editor-shell` | 449 | 81.6 s (83.7) | 75.9 s | 41.4 s (42.9) | 39.8 s |
+
+The one-module edit job ran five independent sequences, each against its own
+fresh compile server. It adds two diagnostic reports and builds from a copied
+source tree, so compare its rows with each other rather than with the table
+above.
+
+| Edit sequence (`playable`) | Median (p95) |
+| --- | ---: |
+| Cold prime request | 93.8 s (96.3) |
+| Warm, unchanged | 50.2 s (51.7) |
+| Warm, after one private `Vitals.hx` edit | 49.7 s (50.7) |
+
+In all five sequences the edit changed one of 1,951 HxcIR functions
+(`applyAttack`), one of 185 C translation units (`Vitals.c`), and two of 448
+normal artifacts (`Vitals.c` and the manifest). The edited build still cost
+as much as an unchanged warm build.
+
+The macOS jobs ran too, but every one started one to two minutes after the
+runner booted, at one-minute load 39 to 122 on 3 to 5 CPUs, and the profiler
+classified all of them `contended`. Their numbers (for example `playable`
+cold median 128.4 s) are not a baseline. A later macOS run should wait for
+boot load to settle before measuring.
+
+Native work is not in these numbers. In Governance run
+[48268722638](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268722638)
+on the same commit, the Linux GCC Raylib desktop job's cold O0 step logged
+the Haxe-to-C compile from 09:26:38 to 09:28:05 (about 87 s, including server
+startup) and then compiled and linked all 185 native objects by 09:28:27
+(about 21 s, with no cache hits). That is one sample read from log
+timestamps, not a five-run measurement.
+
+**Phase split.** Median exclusive wall time per phase, in seconds, for the
+largest phases (Ubuntu; "exclusive" excludes time spent in nested phases):
+
+| Phase | `runtime-level-loader` cold | `playable` cold | `playable` warm | `editor-shell` cold |
+| --- | ---: | ---: | ---: | ---: |
+| C generated-file construction | 23.71 | 10.83 | 0.10 | 12.42 |
+| HxcIR typed-body lowering | 4.48 | 10.12 | 0.00 | 12.30 |
+| HxcIR validation | 1.72 | 3.87 | 3.68 | 4.58 |
+| HxcIR function build | 1.28 | 3.63 | 2.47 | 4.39 |
+| Typed input capture | 1.20 | 3.52 | 3.46 | 4.31 |
+| HxcIR function preparation | 1.30 | 3.31 | 3.25 | 3.82 |
+| External process/frontend remainder | 2.94 | 3.12 | 0.69 | 3.82 |
+| HxcIR representation shared-body discovery | 0.99 | 2.94 | 2.84 | 3.55 |
+| Symbol draft construction | 0.98 | 2.38 | 0.00 | 2.69 |
+| C translation-unit printing | 0.72 | 1.77 | 1.67 | 2.02 |
+| Artifact JSON text serialization | 1.42 | 0.09 | 0.08 | 0.10 |
+| Total | 50.34 | 68.07 | 34.00 | 81.78 |
+
+**First bottleneck.** Warm and edit builds do not scale with the size of the
+change. An unchanged warm `playable` request still spends about 33 of its 34
+seconds in haxe.c's own phases, re-run on byte-identical input, and no single
+phase dominates: validation 3.7 s, input capture 3.5 s, function preparation
+3.3 s, shared-body discovery 2.8 s, function build 2.5 s, and many smaller
+ones. A one-function edit costs the same. This is the developer feedback
+loop's largest cost, and request-level reuse (`haxe_c-wlap.11`, skip the
+target pipeline when nothing changed) and unit-level reuse (`haxe_c-wlap.10`)
+own it.
+
+For cold builds, C generated-file construction is the largest single phase,
+and it is disproportionate in the level loader: 23.7 s of a 50.2 s build for
+214 artifacts, against 10.8 s for the playable game's 448.
+`haxe_c-wlap.24` owns finding out why.
 
 ### One-module incremental-edit inventory
 
@@ -1377,8 +1459,9 @@ includes the hosted package reader; macOS also selects its ABI declarations.
 The argument comparison in `test_caxecraft_timing.py` checks this agreement on
 macOS, Linux, and Windows. Earlier `playable` profiles omitted those hosted
 defines and measured a different content implementation. Do not use those
-results as the baseline for a hosted game build. Issue `haxe_c-xty2` owns the
-corrected measurements and the remaining compile-budget failures.
+results as the baseline for a hosted game build. The first corrected hosted
+measurements are in "First hosted baseline (2026-12-09)" above. Issue
+`haxe_c-xty2` owns the remaining compile-budget failures.
 
 The runtime-level-loader workload uses the exact HXML from its focused
 generated-C test. Use it to compare one cold request with one warm request:
