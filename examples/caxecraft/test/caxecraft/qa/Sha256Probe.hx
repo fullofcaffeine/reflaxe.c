@@ -1,15 +1,18 @@
 package caxecraft.qa;
 
-import haxe.crypto.Sha256;
+import caxecraft.content.RuntimeContentDigest.runtimeSha256;
 import haxe.io.Bytes;
 
 /**
-	Proves the pinned standard SHA-256 worker on Eval and generated native C.
+	Proves Caxecraft's content digest worker on Eval and generated native C.
 
-	Public known vectors guard recognizable algorithm results. A deterministic
-	binary corpus then publishes one 32-bit digest trace that the Python runner
-	recomputes independently with `hashlib`, including the one-block/two-block
-	padding boundaries.
+	`runtimeSha256` runs the standard `haxe.crypto.Sha256` in native C and a
+	streaming worker on Eval, so this one probe checks the code that each host
+	really uses to authenticate content packages. Public known vectors guard
+	recognizable algorithm results. A deterministic binary corpus then publishes
+	one 32-bit digest trace that the Python runner recomputes independently with
+	`hashlib`, including the one-block/two-block padding boundaries and a
+	one-mebibyte many-block input.
 **/
 /** Zero when every public known vector matches. */
 var observed:Int = 0;
@@ -66,7 +69,7 @@ function selfCheck():Int {
 		]
 	];
 	for (index in 0...knownInputs.length) {
-		final digest = Sha256.make(Bytes.ofString(knownInputs[index]));
+		final digest = runtimeSha256(Bytes.ofString(knownInputs[index]));
 		if (!matchesWords(digest, knownWords[index]))
 			return index + 1;
 		if (!includeDigest(digest))
@@ -78,7 +81,7 @@ function selfCheck():Int {
 		final input = Bytes.alloc(length);
 		for (index in 0...length)
 			input.set(index, (index * 131 + length * 17) & 0xFF);
-		if (!includeDigest(Sha256.make(input)))
+		if (!includeDigest(runtimeSha256(input)))
 			return 100;
 	}
 	return 0;

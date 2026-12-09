@@ -787,14 +787,19 @@ JSON decoding inside one test process. Focused in-memory mutations prove
 malformed, unlisted, stale, mismatched, and missing sources cannot create a
 candidate. Expected hashes come from Python `hashlib`, while standard SHA-256
 known vectors independently own the portable digest result.
-`npm run test:caxecraft-sha256` compares the standard `haxe.crypto.Sha256`
-implementation with Python's `hashlib` on Eval and native C. The corpus includes
-padding boundaries and a one-MiB binary input. Each native execution must
-finish within the probe's existing 20-second budget. Package verification and
-runtime-content generation both call `Sha256.make` through the shared
-`runtimeSha256` function. The package-manifest test exercises this path with
-its existing 120-second native budget. Runtime-content generation also uses
-the digest for package receipts. Its cold Haxe-to-C budget remains owned by
+Package verification and runtime-content generation compute every digest
+through the shared `runtimeSha256` function. In native C it calls the standard
+`haxe.crypto.Sha256`. On Eval it uses a streaming worker. The standard
+implementation first copies the whole input into boxed integers and then runs
+its rounds over that array; an Eval profile showed that work taking nearly all
+of the editor package-save probe's time over the 15 MB checked package.
+`npm run test:caxecraft-sha256` checks `runtimeSha256` against Python's
+`hashlib` on both hosts, so it covers the streaming worker on Eval and the
+standard implementation in native C. The corpus includes padding boundaries and
+a one-MiB binary input. Each native execution must finish within the probe's
+existing 20-second budget. The package-manifest test exercises the
+package-verification path with its existing 120-second native budget.
+Runtime-content generation also uses the digest for package receipts. Its cold Haxe-to-C budget remains owned by
 `haxe_c-w26f`; contended timeouts are not passing performance evidence.
 
 The two-second diagnostic owner for complete publication runs with:
