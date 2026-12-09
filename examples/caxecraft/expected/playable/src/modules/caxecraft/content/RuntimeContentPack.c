@@ -18116,7 +18116,7 @@ struct hxc_caxecraft_domain_AquaticProfile hxc_caxecraft_content_RuntimeContentP
   int32_t hxc_l_tmp_class_field_load_result_n7 = (*hxc_l_self).hxc_drowningIntervalTicks;
   bool hxc_l_tmp_class_field_load_result_n8 = (*hxc_l_self).hxc_underwaterMining;
   bool hxc_l_tmp_class_field_load_result_n9 = (*hxc_l_self).hxc_coldProtection;
-  struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_call_result_n10 = hxc_caxecraft_domain_Aquatics_profile(hxc_l_tmp_class_field_load_result_n0, hxc_l_tmp_class_field_load_result_n1, hxc_f64_divide_zero_safe((double)hxc_l_tmp_class_field_load_result_n2, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_tmp_class_field_load_result_n3, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_tmp_class_field_load_result_n4, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_tmp_class_field_load_result_n5, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_tmp_class_field_load_result_n6, 1000.0), hxc_l_tmp_class_field_load_result_n7, hxc_l_tmp_class_field_load_result_n8, hxc_l_tmp_class_field_load_result_n9);
+  struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_call_result_n10 = hxc_caxecraft_domain_Aquatics_profile(hxc_l_tmp_class_field_load_result_n0, hxc_l_tmp_class_field_load_result_n1, (double)hxc_l_tmp_class_field_load_result_n2 / 1000.0, (double)hxc_l_tmp_class_field_load_result_n3 / 1000.0, (double)hxc_l_tmp_class_field_load_result_n4 / 1000.0, (double)hxc_l_tmp_class_field_load_result_n5 / 1000.0, (double)hxc_l_tmp_class_field_load_result_n6 / 1000.0, hxc_l_tmp_class_field_load_result_n7, hxc_l_tmp_class_field_load_result_n8, hxc_l_tmp_class_field_load_result_n9);
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();

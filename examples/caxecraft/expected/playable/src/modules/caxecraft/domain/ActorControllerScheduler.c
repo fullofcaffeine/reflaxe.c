@@ -402,7 +402,7 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
       }
       double hxc_l_dx_h830e085fb44a = hxc_l_localPlayer.hxc_body.hxc_x - hxc_l_character.hxc_body.hxc_x;
       double hxc_l_dz_h59c151c959d1 = hxc_l_localPlayer.hxc_body.hxc_z - hxc_l_character.hxc_body.hxc_z;
-      double hxc_l_amount = hxc_f64_divide_zero_safe((double)hxc_l_profile.hxc_stepMilli, (double)200);
+      double hxc_l_amount = (double)hxc_l_profile.hxc_stepMilli / (double)200;
       struct hxc_caxecraft_domain_ActorControllerProfile hxc_l_tmp_record_field_profile_owner_n20 = hxc_l_state.hxc_profile;
       if (hxc_enum_25b991ce_retain(&hxc_l_tmp_record_field_profile_owner_n20) != HXC_STATUS_OK)
       {
@@ -757,7 +757,7 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
       }
       double hxc_l_dx_hb4f481376b83 = hxc_l_targetX - hxc_l_character.hxc_body.hxc_x;
       double hxc_l_dz_h4e27711f7a61 = hxc_l_targetZ - hxc_l_character.hxc_body.hxc_z;
-      double hxc_l_amount = hxc_f64_divide_zero_safe((double)hxc_l_profile.hxc_stepMilli, (double)200);
+      double hxc_l_amount = (double)hxc_l_profile.hxc_stepMilli / (double)200;
       double hxc_l_tmp_load_result_n198 = hxc_l_dx_hb4f481376b83;
       double hxc_l_tmp_conditional_result_n44 = 0.0;
       if (hxc_l_tmp_load_result_n198 < 0.0)

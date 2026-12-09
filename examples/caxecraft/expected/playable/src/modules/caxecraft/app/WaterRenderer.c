@@ -375,13 +375,13 @@ struct hxc_caxecraft_app_WaterRenderCounters hxc_caxecraft_app_WaterRenderer_dra
   int32_t hxc_l_row = hxc_l_presentationCell / 4;
   double hxc_l_halfPixel = hxc_f64_divide_zero_safe(0.5, (double)(int32_t)hxc_l_texture.width);
   int32_t hxc_l_tmp_load_result_n4 = hxc_l_column;
-  double hxc_l_u0 = hxc_f64_divide_zero_safe((double)hxc_l_tmp_load_result_n4, (double)4) + hxc_l_halfPixel;
+  double hxc_l_u0 = (double)hxc_l_tmp_load_result_n4 / (double)4 + hxc_l_halfPixel;
   int32_t hxc_l_tmp_load_result_n6 = hxc_l_column;
-  double hxc_l_u1 = hxc_f64_divide_zero_safe((double)hxc_i32_add_wrapping(hxc_l_tmp_load_result_n6, 1), (double)4) - hxc_l_halfPixel;
+  double hxc_l_u1 = (double)hxc_i32_add_wrapping(hxc_l_tmp_load_result_n6, 1) / (double)4 - hxc_l_halfPixel;
   int32_t hxc_l_tmp_load_result_n8 = hxc_l_row;
-  double hxc_l_v0 = hxc_f64_divide_zero_safe((double)hxc_l_tmp_load_result_n8, (double)4) + hxc_l_halfPixel;
+  double hxc_l_v0 = (double)hxc_l_tmp_load_result_n8 / (double)4 + hxc_l_halfPixel;
   int32_t hxc_l_tmp_load_result_n10 = hxc_l_row;
-  double hxc_l_v1 = hxc_f64_divide_zero_safe((double)hxc_i32_add_wrapping(hxc_l_tmp_load_result_n10, 1), (double)4) - hxc_l_halfPixel;
+  double hxc_l_v1 = (double)hxc_i32_add_wrapping(hxc_l_tmp_load_result_n10, 1) / (double)4 - hxc_l_halfPixel;
   int32_t hxc_l_visible = 0;
   int32_t hxc_l_z = 0;
   while (1)

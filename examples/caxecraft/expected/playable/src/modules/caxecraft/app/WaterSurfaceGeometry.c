@@ -281,7 +281,7 @@ double hxc_caxecraft_app_WaterSurfaceGeometry_surfaceTop(struct hxc_caxecraft_do
   if (!hxc_l_falling)
   {
     hxc_l_distance = hxc_l_level;
-    return (double)hxc_l_y + hxc_f64_divide_zero_safe(8.0 - (double)hxc_l_distance, 8.0);
+    return (double)hxc_l_y + (8.0 - (double)hxc_l_distance) / 8.0;
   }
   return (double)hxc_l_y + 1.0;
 }
