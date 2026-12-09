@@ -479,11 +479,13 @@ Raylib static library is executed under the sanitizer runtime but is not itself
 rebuilt with instrumentation in this slice; the claim is deliberately limited
 to instrumented generated C linked to and running through real Raylib.
 
-After each compiler completes both `move-jump-edit` runs, the headless workflow
-uploads the JSON report and the frame before starting the renderer benchmark.
-Look for `caxecraft-sanitized-pilot-linux-gcc` or
+The sanitized pilot runs in the `pilots` part of the headless workflow, a
+separate job beside the renderer comparison. After each compiler completes both
+`move-jump-edit` runs, that part uploads the JSON report and the frame before
+it starts the reloadable journey. Look for
+`caxecraft-sanitized-pilot-linux-gcc` or
 `caxecraft-sanitized-pilot-linux-clang` in the run's artifacts. Those files
-remain available if the later comparison times out.
+remain available if the journey later times out.
 
 ### Why this carrier is temporary
 
