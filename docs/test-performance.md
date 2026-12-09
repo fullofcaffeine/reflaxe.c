@@ -373,17 +373,22 @@ and fails unless the entire matrix succeeds. This retains one stable,
 fail-closed status for branch protection while exposing the slow or failing
 shard directly.
 
-The two Raylib headless jobs (Linux GCC and Clang) run the game's renderer
-evidence in three steps. "Compare Caxecraft renderer variants" builds the
-chunk-cache and immediate-baseline renderers as timing builds and as interval
-observer builds, and each observer build runs the static terrain coverage
-proof. "Observe measured terrain runtime entries" repeats the chunk-cache
-observer build with the same flags, so it runs only when the comparison did
-not pass. "Require portal rendering in the reloadable journey" is a different
-pilot and runs unless the job is cancelled. Every run that is not cancelled
-keeps the published C and the small coverage receipts, which time each extraction command; the complete coverage evidence
-(every preprocessed file and syntax tree) is uploaded only after a failure.
-Issue `haxe_c-wlap.22` owns bringing both jobs under their 30-minute limit.
+The Raylib headless workflow runs each compiler (Linux GCC and Clang) as two
+parallel jobs, called parts, and each part has its own 30-minute limit. Both
+parts first build the pinned Raylib and RayguiHx; that takes under a minute.
+The `renderer-comparison` part runs "Compare Caxecraft renderer variants". This
+step builds the chunk-cache and immediate-baseline renderers as timing builds
+and as interval observer builds, and each observer build runs the static
+terrain coverage proof. "Observe measured terrain runtime entries" repeats the
+chunk-cache observer build with the same flags, so it runs only when the
+comparison did not pass. The `pilots` part runs the sanitized `move-jump-edit`
+pilot and uploads its report. Then it runs "Require portal rendering in the
+reloadable journey", a different pilot with its own observer build and coverage
+proof. Every job that is not cancelled keeps the published C and the small
+coverage receipts, which time each extraction command. The complete coverage
+evidence (every preprocessed file and syntax tree) is uploaded only after a
+failure. Issue `haxe_c-wlap.22` owns bringing every part under its 30-minute
+limit.
 
 Run 48295848718 on `123bf410` (hosted ubuntu-latest, 4 vCPUs) shows where an
 observer build's coverage time goes. A Caxecraft translation unit preprocesses
@@ -402,6 +407,24 @@ work (re-verifying the evidence and loading each syntax tree) now also runs
 in coverage workers; the main process receives each unit's function bodies,
 merges them and walks the graph. Runners vary too: on the previous run's runner the same Haxe compile
 took 81 s instead of 113 s, so compare phases within one run.
+
+Run 48321642529 on `e1e8f1a4` measured those two changes, before the split
+into parts. On the Clang lane, extraction took about 82 s instead of 153 s
+and the proof about 39 s instead of 121 s. The Python work summed over units
+fell from about 345 s to 155 s. On the GCC lane, extraction took about 160 s
+instead of 592 s and the proof about 84 s instead of 264 s. The Python work
+fell from 2,084 s to about 390 s. The whole Clang job then passed in
+26 min 48 s. The GCC job needed about 4 minutes for setup and the sanitized
+pilot and about 25 minutes for the comparison, so the journey reached the
+30-minute limit. That is why each compiler now runs two parts. On that runner
+the same steps add up to about 26 minutes (GCC) and 19 minutes (Clang) for the
+comparison part. The GCC pilots part needs about 13 minutes; its journey time
+is an estimate from the observer builds' phases. The tightest limit is now the
+journey step's own 10-minute limit, not a job limit. On Clang the journey took
+about 342 s, close to the chunk-cache observer build (337 s). The same GCC
+observer build took 513 s, so the GCC journey probably needs about 9 minutes.
+The GCC comparison part leaves about 4 minutes. GCC's coverage Python work is
+the largest remaining cost that only GCC has, and it is part of both times.
 
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the

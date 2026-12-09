@@ -37,6 +37,44 @@ class NativeWorkflowContract(unittest.TestCase):
                 check(clang_only, problems)
                 self.assertTrue(any("both headless compilers" in problem for problem in problems))
 
+    def test_headless_pilots_run_beside_the_renderer_comparison(self) -> None:
+        """The comparison fills most of one job, so the pilots need their own part."""
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        check = runpy.run_path(str(ROOT / "scripts/ci/check_ci_policy.py"))["check_headless_pilot_upload"]
+        gcc_pilots = "- name: linux-gcc\n            cc: gcc\n            cxx: g++\n            part: pilots\n"
+        self.assertIn(gcc_pilots, workflow)
+        problems: list[str] = []
+        check(workflow.replace(gcc_pilots, "", 1), problems)
+        self.assertTrue(any("linux-gcc pilots part" in problem for problem in problems))
+
+        # A failing comparison must not cancel the same compiler's pilots part.
+        first_entry = ("      matrix:\n        include:\n          - name: linux-gcc\n"
+                       "            cc: gcc\n            cxx: g++\n            part: renderer-comparison\n")
+        independent = "    strategy:\n      fail-fast: false\n" + first_entry
+        self.assertIn(independent, workflow)
+        problems = []
+        check(workflow.replace(independent, "    strategy:\n      fail-fast: true\n" + first_entry, 1), problems)
+        self.assertTrue(any("fail-fast: false" in problem for problem in problems), problems)
+
+        for contract, part, expected in (
+            ("python3 examples/caxecraft/benchmark_renderer.py ", "pilots", "renderer comparison"),
+            ("--pilot adventure-journey ", "renderer-comparison", "reloadable journey"),
+            ("--sanitizers ", "renderer-comparison", "sanitizer pilot"),
+            ("name: caxecraft-sanitized-pilot-${{ matrix.name }}", "renderer-comparison", "sanitizer pilot"),
+            ("name: caxecraft-renderer-observation-${{ matrix.name }}", "renderer-comparison",
+             "caxecraft-renderer-observation evidence"),
+            ("name: caxecraft-renderer-observer-projects-${{ matrix.name }}", "renderer-comparison",
+             "caxecraft-renderer-observer-projects evidence"),
+        ):
+            with self.subTest(contract=contract):
+                (name, body), = [(name, body) for name, body in steps() if contract in body]
+                moved = body.replace(re.search(r"matrix\.part == '[a-z-]+'", body)[0],
+                                     f"matrix.part == '{part}'", 1)
+                problems = []
+                check(workflow.replace(f"      - name: {name}\n{body}", f"      - name: {name}\n{moved}", 1),
+                      problems)
+                self.assertTrue(any(expected in problem for problem in problems), problems)
+
     @unittest.skipIf(os.name == "nt", "executes the POSIX-only native workflow branches")
     def test_macos_reuses_generation_but_linux_keeps_pilot_inputs(self) -> None:
         selected = [(name, body) for name, body in steps() if name in (

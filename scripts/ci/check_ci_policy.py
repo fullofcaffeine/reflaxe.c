@@ -1023,7 +1023,7 @@ REQUIRED_WORKFLOW_SNIPPETS = (
     'ASAN_OPTIONS="detect_leaks=1:halt_on_error=1:strict_string_checks=1"',
     'UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"',
     "name: linux-clang",
-    "name: raylib-headless-${{ matrix.name }}",
+    "name: raylib-headless-${{ matrix.name }}-${{ matrix.part }}",
     "caxecraft-headless/variants/linux-memory-software-split-sanitized-pilot-move-jump-edit/bin/caxecraft-pilot-report.json",
     "caxecraft-headless/variants/linux-memory-software-split-sanitized-pilot-move-jump-edit/bin/caxecraft-pilot-move.png",
     "--configuration desktop",
@@ -1090,15 +1090,27 @@ def read_text(path: Path, errors: list[str]) -> str:
 
 
 def check_headless_pilot_upload(workflow: str, errors: list[str]) -> None:
-    """Keep each completed sanitizer pilot available even if the renderer benchmark times out."""
+    """Keep both compilers' headless evidence in two parts that each fit the job limit.
+
+    The renderer comparison alone fills most of a 30-minute job (haxe_c-wlap.22),
+    so every compiler runs it in a ``renderer-comparison`` part and runs the
+    sanitizer pilot and the reloadable journey in a parallel ``pilots`` part.
+    Inside the pilots part the completed sanitizer pilot is uploaded before the
+    journey starts, so a journey timeout cannot erase it. Neither part may be
+    narrowed to one compiler.
+    """
     job = re.search(r"^  raylib-headless:\n(.*?)(?=^  [\w-]+:|\Z)", workflow, re.M | re.S)
     if job is None:
         errors.append("cannot check pilot artifacts without the raylib-headless job")
         return
     matrix, *steps = job[1].split("\n      - name: ")
+    if "\n      fail-fast: false\n" not in matrix:
+        errors.append("raylib-headless parts must not cancel each other: keep fail-fast: false")
     for lane, cc, cxx in (("linux-gcc", "gcc", "g++"), ("linux-clang", "clang", "clang++")):
-        if f"- name: {lane}\n            cc: {cc}\n            cxx: {cxx}\n" not in matrix + "\n":
-            errors.append(f"raylib-headless must run the {lane} sanitizer pilot with its native compilers")
+        for part in ("renderer-comparison", "pilots"):
+            entry = f"- name: {lane}\n            cc: {cc}\n            cxx: {cxx}\n            part: {part}\n"
+            if entry not in matrix + "\n":
+                errors.append(f"raylib-headless must run the {lane} {part} part with its native compilers")
 
     pilot_dir = (
         "${{ runner.temp }}/caxecraft-headless/variants/"
@@ -1120,17 +1132,34 @@ def check_headless_pilot_upload(workflow: str, errors: list[str]) -> None:
             None,
         )
 
+    def condition(index: int) -> str | None:
+        found = re.search(r"^        if: *(.*)$", steps[index], re.M)
+        return found[1].strip() if found else None
+
     pilot = step_index(*pilot_contract)
     upload = step_index(*upload_contract)
+    journey = step_index("python3 examples/caxecraft/play.py ", "--pilot adventure-journey ")
     benchmark = step_index("python3 examples/caxecraft/benchmark_renderer.py ")
-    if pilot is None or upload is None or benchmark is None or not pilot < upload < benchmark:
-        errors.append("raylib-headless must upload both completed sanitizer pilot files before starting the renderer comparison")
+    if None in (pilot, upload, journey, benchmark) or not pilot < upload < journey:
+        errors.append("raylib-headless must upload both completed sanitizer pilot files before starting the reloadable journey")
         return
 
     for index in (pilot, upload):
-        condition = re.search(r"^        if: *(.*)$", steps[index], re.M)
-        if condition and condition[1].strip() not in ("success()", "${{ success() }}"):
-            errors.append("both headless compilers must run the sanitizer pilot and upload its evidence on success")
+        if condition(index) not in ("matrix.part == 'pilots'", "${{ matrix.part == 'pilots' }}"):
+            errors.append("both headless compilers must run the sanitizer pilot and upload its evidence in the pilots part")
+    if condition(benchmark) not in ("matrix.part == 'renderer-comparison'",
+                                    "${{ matrix.part == 'renderer-comparison' }}"):
+        errors.append("both headless compilers must run the renderer comparison in its own part")
+    if condition(journey) != "${{ !cancelled() && matrix.part == 'pilots' }}":
+        errors.append("both headless compilers must run the reloadable journey in the pilots part")
+    # The journey's evidence is uploaded by these two steps. In the comparison
+    # part they upload only the failure-only observer repeat.
+    observed = ("${{ !cancelled() && (matrix.part == 'pilots' "
+                "|| steps.renderer-comparison.outcome != 'success') }}")
+    for artifact in ("caxecraft-renderer-observation-", "caxecraft-renderer-observer-projects-"):
+        upload_step = step_index(f"          name: {artifact}${{{{ matrix.name }}}}-${{{{ matrix.part }}}}\n")
+        if upload_step is None or condition(upload_step) != observed:
+            errors.append(f"both headless compilers must upload the journey's {artifact[:-1]} evidence")
 
 
 def validate() -> list[str]:

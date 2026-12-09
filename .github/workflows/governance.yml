@@ -327,8 +327,13 @@ jobs:
       - name: Build raw, CMake, and Meson plans from one manifest
         run: npm run test:build-adapters -- --toolchain "${{ matrix.toolchain }}"
 
+  # Each compiler runs two parts in parallel, each within its own 30-minute
+  # limit (haxe_c-wlap.22). The renderer comparison alone takes about 18
+  # (Clang) to 25 (GCC) minutes on a hosted runner, so the sanitized pilot and
+  # the reloadable journey run beside it in a "pilots" part. Both parts build
+  # the same pinned Raylib and RayguiHx first; that takes under a minute.
   raylib-headless:
-    name: Raylib 6.0 headless (${{ matrix.name }})
+    name: Raylib 6.0 headless (${{ matrix.name }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -338,9 +343,19 @@ jobs:
           - name: linux-gcc
             cc: gcc
             cxx: g++
+            part: renderer-comparison
+          - name: linux-gcc
+            cc: gcc
+            cxx: g++
+            part: pilots
           - name: linux-clang
             cc: clang
             cxx: clang++
+            part: renderer-comparison
+          - name: linux-clang
+            cc: clang
+            cxx: clang++
+            part: pilots
     steps:
       - name: Check out source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
@@ -364,7 +379,7 @@ jobs:
           cmake --version
           ninja --version
 
-      - name: Build, link, and run generated Haxe against pinned Raylib
+      - name: Build pinned Raylib and prove the RayguiHx declarations
         shell: bash
         run: |
           set -euo pipefail
@@ -408,6 +423,15 @@ jobs:
             --ar ar \
             --report "$RUNNER_TEMP/raygui-headless-${{ matrix.name }}.json"
 
+      - name: Build, link, and run the sanitized Caxecraft pilot
+        if: matrix.part == 'pilots'
+        shell: bash
+        run: |
+          set -euo pipefail
+          raylib_cache="$RUNNER_TEMP/raylib-headless-cache"
+          raylib_build="$RUNNER_TEMP/raylib-headless-build"
+          raylib_report="$RUNNER_TEMP/raylib-headless-report.json"
+          raygui_cache="$RUNNER_TEMP/raygui-headless-cache"
           # Reuse the checksum-verified library above for the flagship game.
           # This is the real Haxe -> C -> native application and the real
           # software framebuffer, not the small binding integration fixture.
@@ -430,7 +454,8 @@ jobs:
           test -s "$pilot_bin/caxecraft-pilot-report.json"
           test -s "$pilot_bin/caxecraft-pilot-move.png"
 
-      - name: Preserve the sanitized Caxecraft pilot before benchmarking
+      - name: Preserve the sanitized Caxecraft pilot before the journey
+        if: matrix.part == 'pilots'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: caxecraft-sanitized-pilot-${{ matrix.name }}
@@ -442,6 +467,7 @@ jobs:
 
       - name: Compare Caxecraft renderer variants
         id: renderer-comparison
+        if: matrix.part == 'renderer-comparison'
         shell: bash
         run: |
           set -euo pipefail
@@ -465,7 +491,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: raylib-headless-${{ matrix.name }}
+          name: raylib-headless-${{ matrix.name }}-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/raylib-headless-report.json
             ${{ runner.temp }}/raygui-headless-${{ matrix.name }}.json
@@ -487,7 +513,7 @@ jobs:
       # preprocessed file and syntax tree, takes about 3 minutes to upload, so
       # it is kept only when something failed.
       - name: Preserve generated renderer projects and coverage receipts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'renderer-comparison' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: caxecraft-renderer-projects-${{ matrix.name }}
@@ -500,7 +526,7 @@ jobs:
           retention-days: 7
 
       - name: Preserve complete renderer coverage evidence after a failure
-        if: ${{ failure() }}
+        if: ${{ failure() && matrix.part == 'renderer-comparison' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: caxecraft-renderer-coverage-evidence-${{ matrix.name }}
@@ -513,10 +539,10 @@ jobs:
       # coverage proof as its chunk-cache "interval observer" variant. Repeat it
       # here only when the comparison did not pass (it failed, or an earlier
       # failure skipped it), so that failure cannot hide the observer evidence.
-      # After a passing comparison this step would repeat about 6 to 20 minutes
+      # After a passing comparison this step would repeat about 6 to 9 minutes
       # of identical work (haxe_c-wlap.22).
       - name: Observe measured terrain runtime entries
-        if: ${{ !cancelled() && steps.renderer-comparison.outcome != 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'renderer-comparison' && steps.renderer-comparison.outcome != 'success' }}
         timeout-minutes: 10
         shell: bash
         run: |
@@ -535,7 +561,7 @@ jobs:
             --output-root "$RUNNER_TEMP/caxecraft-renderer-observation"
 
       - name: Require portal rendering in the reloadable journey
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'pilots' }}
         timeout-minutes: 10
         shell: bash
         run: |
@@ -552,11 +578,13 @@ jobs:
             --raygui-cache-root "$RUNNER_TEMP/raygui-headless-cache" \
             --output-root "$RUNNER_TEMP/caxecraft-renderer-observation"
 
+      # The pilots part always observes the journey. The comparison part has
+      # observer evidence only when it repeated the observer build above.
       - name: Preserve terrain observer reports and screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (matrix.part == 'pilots' || steps.renderer-comparison.outcome != 'success') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: caxecraft-renderer-observation-${{ matrix.name }}
+          name: caxecraft-renderer-observation-${{ matrix.name }}-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/bin/caxecraft-pilot-report.json
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/bin/*.png
@@ -566,10 +594,10 @@ jobs:
       # Same split as the renderer projects above: published C and small
       # coverage receipts always, complete coverage evidence only after a failure.
       - name: Preserve generated terrain observer projects and coverage receipts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (matrix.part == 'pilots' || steps.renderer-comparison.outcome != 'success') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: caxecraft-renderer-observer-projects-${{ matrix.name }}
+          name: caxecraft-renderer-observer-projects-${{ matrix.name }}-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/hxc-play-current-generation.json
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/generations/
@@ -582,7 +610,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: caxecraft-renderer-observer-coverage-evidence-${{ matrix.name }}
+          name: caxecraft-renderer-observer-coverage-evidence-${{ matrix.name }}-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/terrain-coverage-*/
           if-no-files-found: warn
