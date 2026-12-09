@@ -152,7 +152,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             "forbidden": {"hxc_alloc", "hxc_realloc", "hxc_gc_allocate", "hxc_gc_collect",
                           "malloc", "calloc", "realloc", "aligned_alloc", "posix_memalign"},
             "reviewed_leaves": {"reviewed_draw"},
-            "diagnostic_tools": self.calls[0][1]["diagnostic_tools"],
+            "diagnostic_tools": self.calls[0][1]["diagnostic_tools"], "workers": 1,
         })
         with mock.patch.object(build.coverage, "extract_unit", side_effect=AssertionError("must not extract")), \
              mock.patch.object(build.coverage, "prove_interval", side_effect=AssertionError("must not rebuild AST")), \
@@ -202,9 +202,11 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             return real(jobs, workers=1, **options)
 
         with mock.patch.object(build.coverage, "extract_units", side_effect=recording):
-            result, _, _ = self.invoke(extraction_workers=3)
+            result, _, prove = self.invoke(extraction_workers=3)
         self.assertEqual(seen, [(3, [self.main, self.helper, self.observer])])
         self.assertEqual(json.loads(result.receipt.read_text())["extractionWorkers"], 3)
+        # The call-graph proof verifies and loads the units with the same workers.
+        self.assertEqual(prove.call_args.kwargs["workers"], 3)
 
     def test_missing_extra_reordered_and_repeated_units_fail_before_extraction(self):
         plans = [self.sources[:1] + self.sources[2:], self.sources + (("extra.c", self.main),),

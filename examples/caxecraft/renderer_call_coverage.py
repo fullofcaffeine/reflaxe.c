@@ -16,11 +16,11 @@ or full-game coverage; the existing benchmark gate remains authoritative.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
-from typing import Iterator
+from typing import Iterator, TypeVar
 import hashlib
 import json
 import multiprocessing
@@ -212,6 +212,23 @@ class _Program:
                 if len(bodies) != 1:
                     raise CoverageFailure(f"ambiguous definition: {key}")
                 self.bodies.setdefault(key, []).append((unit, bodies[0]))
+
+    def merge(self, part: _Program) -> None:
+        """Add another unit's part of the graph, built separately by _unit_graph.
+
+        Declarations, static function bodies and thread-local variables are
+        keyed by the unit's name, and the effect sets only grow, so parts never
+        overwrite each other. Bodies of external functions share one
+        ``("", name)`` key across units; their lists are joined in merge order.
+        Merging parts in unit order therefore leaves the same indices, in the
+        same order, as adding the units one by one, which keeps the ambiguity
+        checks and the interval search reporting the same first problem.
+        """
+        self.declarations.update(part.declarations)
+        for key, definitions in part.bodies.items():
+            self.bodies.setdefault(key, []).extend(definitions)
+        self.unsafe_declarations.update(part.unsafe_declarations)
+        self.tls_variables.update(part.tls_variables)
 
     def callee(self, unit: str, call: Node) -> Key:
         if call.kind != "CallExpr" or not call.children:
@@ -657,6 +674,50 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     return ExtractedUnit(receipt, _sha(receipt))
 
 
+_Result = TypeVar("_Result")
+
+
+def _require_workers(workers: object, purpose: str) -> None:
+    """Accept only a positive int worker count (``True`` is not a count)."""
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise CoverageFailure(f"coverage {purpose} needs a positive worker count, not {workers!r}")
+
+
+def _run_in_order(function: Callable[..., _Result], calls: Sequence[tuple[tuple, dict]], *,
+                  workers: int, purpose: str) -> tuple[_Result, ...]:
+    """Run independent calls of one function, in parallel when workers > 1.
+
+    Each call is ``(args, kwargs)``. Results come back in call order. On
+    failure, the first failing call in that order is reported, as a
+    sequential loop would report it. Once the in-order wait reaches that
+    failure, queued calls are cancelled; calls already running or already
+    handed to a worker finish first, so they may still leave evidence behind.
+
+    Workers are separate processes because the work is mostly Python parsing
+    and checking, which threads would serialize on the GIL. The ``spawn``
+    start method is used on every platform: it does not copy the parent
+    process, which is safe with macOS system frameworks and with any thread.
+    Each worker starts a fresh interpreter and re-runs the main script's top
+    level under the name ``__mp_main__`` (for play.py, imports and constants
+    only: well under a second), but never its ``main()``. Arguments and
+    results must therefore be picklable. With one worker, or fewer than two
+    calls, everything runs in this process. If a worker process dies (for
+    example out of memory), the pool reports that crash, even when an earlier
+    call had already failed with its own, more specific error.
+    """
+    if workers == 1 or len(calls) < 2:
+        return tuple(function(*args, **kwargs) for args, kwargs in calls)
+    pool = ProcessPoolExecutor(max_workers=min(workers, len(calls)),
+                               mp_context=multiprocessing.get_context("spawn"))
+    try:
+        futures = [pool.submit(function, *args, **kwargs) for args, kwargs in calls]
+        return tuple(future.result() for future in futures)
+    except BrokenProcessPool as error:
+        raise CoverageFailure(f"a coverage {purpose} worker stopped unexpectedly: {error}") from error
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def extract_units(jobs: Sequence[tuple[Path, Path]], *, workers: int,
                   compiler: Path, flags: tuple[str, ...], cwd: Path,
                   preprocessor: Path | None = None,
@@ -667,37 +728,16 @@ def extract_units(jobs: Sequence[tuple[Path, Path]], *, workers: int,
     Each job is ``(source, evidence)``; every unit is extracted by the unchanged
     extract_unit, with the same options and its own new evidence directory, so
     parallelism changes when work happens but not what any receipt proves.
-    Results come back in job order. On failure, the first failing job in that
-    order is reported, as a sequential loop would report it. Once the in-order
-    wait reaches that failure, queued jobs are cancelled; jobs already running
-    or already handed to a worker finish first and keep their evidence, so
-    later units may still leave complete folders behind.
-
-    Workers are separate processes because much of each unit's cost is Python
-    parsing and certification, which threads would serialize on the GIL. The
-    ``spawn`` start method is used on every platform: it does not copy the
-    parent process, which is safe with macOS system frameworks and with any
-    thread. Each worker starts a fresh interpreter and re-runs the main
-    script's top level under the name ``__mp_main__`` (for play.py, imports and
-    constants only: well under a second), but never its ``main()``.
+    Results and the first failure follow job order (see _run_in_order); a later
+    unit that was already running may still leave a complete evidence folder.
     With ``workers == 1`` extraction runs in this process, exactly as before.
     """
-    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
-        raise CoverageFailure(f"coverage extraction needs a positive worker count, not {workers!r}")
+    _require_workers(workers, "extraction")
     options = {"compiler": compiler, "flags": flags, "cwd": cwd, "preprocessor": preprocessor,
                "diagnostic_tools": diagnostic_tools, "native_build_pins": native_build_pins}
-    if workers == 1 or len(jobs) < 2:
-        return tuple(extract_unit(source, evidence=evidence, **options) for source, evidence in jobs)
-    pool = ProcessPoolExecutor(max_workers=min(workers, len(jobs)),
-                               mp_context=multiprocessing.get_context("spawn"))
-    try:
-        futures = [pool.submit(extract_unit, source, evidence=evidence, **options)
-                   for source, evidence in jobs]
-        return tuple(future.result() for future in futures)
-    except BrokenProcessPool as error:
-        raise CoverageFailure(f"a coverage extraction worker stopped unexpectedly: {error}") from error
-    finally:
-        pool.shutdown(wait=True, cancel_futures=True)
+    return _run_in_order(extract_unit, [((source,), {"evidence": evidence, **options})
+                                        for source, evidence in jobs],
+                         workers=workers, purpose="extraction")
 
 
 def verified_ast(unit: ExtractedUnit, diagnostic_tools: DiagnosticTools | None = None) -> object:
@@ -750,31 +790,57 @@ def verified_ast(unit: ExtractedUnit, diagnostic_tools: DiagnosticTools | None =
     return ast
 
 
+def _unit_graph(name: str, unit: ExtractedUnit,
+                diagnostic_tools: DiagnosticTools | None) -> _Program:
+    """Verify one extracted unit and return its own part of the call graph.
+
+    A part depends only on its unit: declarations are keyed by the unit's
+    name, its static functions belong to it, and its compatibility exclusions
+    name its own declaration IDs. So parts can be built in any process, then
+    merged in unit order with _Program.merge. The unit's whole syntax tree is
+    released when this returns; only its function bodies stay in the part.
+    """
+    program = _Program()
+    program.add_unit(name, verified_ast(unit, diagnostic_tools))
+    # Bind the certificate's AST declaration ID again to the graph's linkage
+    # identity; an external declaration remains excluded across translation
+    # units once the parts merge, before any traversal.
+    if _sha(unit.receipt) != unit.sha256:
+        raise CoverageFailure("extraction receipt changed")
+    exclusions = json.loads(unit.receipt.read_text()).get("compatibilityExclusions")
+    if not isinstance(exclusions, list):
+        raise CoverageFailure("invalid compatibility exclusion list")
+    for excluded in exclusions:
+        if (not isinstance(excluded, dict)
+                or any(not isinstance(excluded.get(field), str) or not excluded[field]
+                       for field in ("name", "declarationId"))
+                or excluded.get("storage") not in ("", "static", "extern")):
+            raise CoverageFailure("invalid compatibility exclusion identity")
+        key = (name if excluded["storage"] == "static" else "", excluded["name"])
+        if program.declarations.get((name, excluded["declarationId"])) != key:
+            raise CoverageFailure("compatibility declaration identity changed")
+        program.unsafe_declarations.add(key)
+    return program
+
+
 def prove_interval(units: dict[str, ExtractedUnit], *, begin: str, end: str,
                    forbidden: set[str], reviewed_leaves: set[str],
-                   diagnostic_tools: DiagnosticTools | None = None) -> dict[str, object]:
-    """Prove only the supplied units; reviewed leaf semantics remain caller-owned."""
+                   diagnostic_tools: DiagnosticTools | None = None,
+                   workers: int = 1) -> dict[str, object]:
+    """Prove only the supplied units; reviewed leaf semantics remain caller-owned.
+
+    Verifying a unit and loading its syntax tree (a Caxecraft unit's tree is
+    tens of megabytes of JSON) is independent per unit, so with workers > 1 it
+    runs in worker processes (see _run_in_order). Their parts merge in unit
+    order, and the first failure in that order is reported, so the proof and
+    its errors match a single-process run. The traversal itself runs here.
+    """
+    _require_workers(workers, "proof")
     if diagnostic_tools is not None:
         diagnostic_tools.verify()
     program = _Program()
-    for name, unit in units.items():
-        program.add_unit(name, verified_ast(unit, diagnostic_tools))
-        # All units and exclusions are installed before any traversal. Bind the
-        # certificate's AST declaration ID again to the graph's linkage identity;
-        # an external declaration remains excluded across translation units.
-        if _sha(unit.receipt) != unit.sha256:
-            raise CoverageFailure("extraction receipt changed")
-        exclusions = json.loads(unit.receipt.read_text()).get("compatibilityExclusions")
-        if not isinstance(exclusions, list):
-            raise CoverageFailure("invalid compatibility exclusion list")
-        for excluded in exclusions:
-            if (not isinstance(excluded, dict)
-                    or any(not isinstance(excluded.get(field), str) or not excluded[field]
-                           for field in ("name", "declarationId"))
-                    or excluded.get("storage") not in ("", "static", "extern")):
-                raise CoverageFailure("invalid compatibility exclusion identity")
-            key = (name if excluded["storage"] == "static" else "", excluded["name"])
-            if program.declarations.get((name, excluded["declarationId"])) != key:
-                raise CoverageFailure("compatibility declaration identity changed")
-            program.unsafe_declarations.add(key)
+    for part in _run_in_order(_unit_graph, [((name, unit, diagnostic_tools), {})
+                                            for name, unit in units.items()],
+                              workers=workers, purpose="proof"):
+        program.merge(part)
     return program.prove(begin, end, forbidden, reviewed_leaves)

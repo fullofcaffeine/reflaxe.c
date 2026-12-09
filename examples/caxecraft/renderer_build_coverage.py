@@ -148,10 +148,12 @@ def build_terrain_coverage(
     Flags already contain the caller's exact include options. The native compiler
     preprocesses those inputs; the separately selected Clang parser owns the AST.
     No source discovery, flag rewriting or caller-provided leaf list occurs here.
-    ``extraction_workers`` only spreads the independent per-unit extractions over
-    processes (see ``renderer_call_coverage.extract_units``); the call-graph proof
-    and every check after it run once, in this process, in source order. The
-    receipt records the worker count and the extraction and proof wall times.
+    ``extraction_workers`` spreads the independent per-unit work over processes:
+    each unit's extraction, then each unit's verification and syntax-tree
+    loading for the call-graph proof (see ``renderer_call_coverage.extract_units``
+    and ``prove_interval``). Results merge in source order; the graph traversal
+    and every check after it run once, in this process. The receipt records the
+    worker count and the extraction and proof wall times.
     """
     evidence = evidence.absolute()
     try:
@@ -220,6 +222,7 @@ def build_terrain_coverage(
         proof = coverage.prove_interval(
             units, begin="caxecraft_test_interval_begin", end="caxecraft_test_interval_end",
             forbidden=set(FORBIDDEN), reviewed_leaves=set(native_contract.leaves), diagnostic_tools=diagnostic_tools,
+            workers=extraction_workers,
         )
         proof_seconds = time.perf_counter() - started
         # Diagnostic timing only: never part of the summary, which reports and

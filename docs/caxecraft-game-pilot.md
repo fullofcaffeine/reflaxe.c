@@ -412,10 +412,13 @@ each preprocessed by the native compiler, parsed by Clang, and certified
 in Python. The files are independent, so `play.py` extracts them in up to
 four worker processes (`TERRAIN_COVERAGE_MAX_WORKERS`; fewer when fewer CPUs
 are available). Every file still gets the same checks and its own evidence
-folder, results and the first failure are reported in source order, and the
-call walk afterwards runs once, in order. The coverage receipt records the
-worker count and the extraction and walk times, and the run prints one line
-with them.
+folder, and results and the first failure are reported in source order. The
+call walk then starts a second pool of up to four workers to re-verify each
+file's evidence and load its syntax tree into that file's part of the call
+graph; the parts merge in source order and the walk itself runs once. The
+coverage receipt records
+the worker count and the extraction and walk times, and the run prints one
+line with them.
 
 The comparison report under `examples/caxecraft/_build/benchmarks/` retains
 scene/input hashes, viewport, native tool identities, warmup and sample details,
