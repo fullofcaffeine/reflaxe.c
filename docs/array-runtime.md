@@ -371,6 +371,82 @@ is `null`, which cannot be represented honestly by a non-nullable by-value C
 record. Literal `resize(0)` remains a smaller operation and works for those
 families because it can only shrink.
 
+### Replacing a whole Array
+
+Haxe code can give a variable or a field a different list:
+
+```haxe
+var values = [1, 2, 3];
+values = [4];     // a fresh list moves in
+values = other;   // a shared list is retained
+```
+
+An ordinary Array value is a pointer to a shared, reference-counted container.
+Each owner holds one reference. A replacement changes which container one owner
+holds, in this order:
+
+1. take ownership of the new container: move a fresh one in, or retain a shared
+   one;
+2. release the old container;
+3. store the new pointer.
+
+The new reference exists before the old one is released. As a result,
+`values = aliasOfValues` stays safe when both names hold the same container.
+(Haxe itself rejects `values = values` on a local.)
+
+Two destinations use this order. A mutable instance field releases its last
+container when its object is destroyed. A `var` local that holds a
+reference-counted Array releases its container when its scope ends. That
+cleanup releases the container that the local holds at that moment. A local
+that was replaced in a loop, in one branch, or before an early return therefore
+releases its newest container exactly once. A `return values` moves that
+container to the caller instead.
+
+haxe.c admits a reference-counted replacement only as a whole statement. An
+assignment inside a larger expression could release a container that an
+earlier operand of that expression still reads. The rule applies to fields and
+locals alike, but its effect on source code differs:
+
+- A field replacement inside a larger expression, such as
+  `owner.values.push((owner.values = [2, 3]).length)` or
+  `return (this.values = next).length`, fails in every build. Haxe leaves a
+  nested field assignment in place, so haxe.c sees it nested.
+- A local replacement such as `values.push((values = [2, 3]).length)` still
+  compiles in an ordinary build. Before haxe.c sees that code, Haxe's static
+  analyzer copies the first `values` operand into its own local and moves the
+  assignment into a separate statement. As a result, `push` still adds to the
+  old container, as on Eval. In a function marked `@:analyzer(ignore)`, the
+  assignment stays nested, and haxe.c rejects it.
+
+Write a nested field replacement as its own statement first, for example
+`owner.values = [2, 3];` followed by the code that uses the new value.
+
+A `for` loop over an Array local reads the local again on every pass. A
+replacement in the loop body therefore changes the loop, as on Eval, and the
+loop never reads a released container.
+
+These shapes keep an exact `HXC1001` rejection:
+
+- a reference-counted field replacement inside a larger expression, and a
+  local one that Haxe's analyzer did not move into its own statement
+  (`nested-Array-replacement-not-admitted`), as described above.
+
+- an `Array<Class>` local (`traced-Array-local-reassignment-not-admitted`). The
+  collector traces this Array, and its roots belong to compiler values, not to
+  locals. A replacement inside a loop could leave the stored container without
+  a root.
+- a local that borrows an enum payload in a `switch` arm
+  (`unowned-Array-local-reassignment-not-admitted`). It has no owner, so a
+  release would free the payload that the enum still holds.
+- an Array parameter that the body assigns
+  (`mutable-parameter-type-not-admitted`).
+- a static field, an indexed place, or another indirect place
+  (`managed-Array-reassignment-not-admitted`).
+
+The `ArrayLocalReplacement` cases in `test/differential/array-runtime` compare
+each admitted local shape with Eval on native C. They also check the order of
+the ownership steps in HxcIR. The `negative/` cases check each rejection.
+
 ## Live Array cursors
 
 `iterator()` and `keyValueIterator()` retain the same reference-counted Array
@@ -628,7 +704,8 @@ npm run test:native
 ```
 
 This evidence implements only the named generated-Haxe slices. Whole-reference
-reassignment, arguments that transfer ownership, collector-owned Array
+replacement outside the field and local shapes above, arguments that transfer
+ownership, collector-owned Array
 iterators, managed families beyond the admitted Array/Bytes/class graph,
 remaining upstream methods, public export layout, and performance claims remain
 deferred to their named owners. Array returns are

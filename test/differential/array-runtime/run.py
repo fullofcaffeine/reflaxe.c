@@ -315,6 +315,69 @@ def require_ordered_events(
         )
 
 
+def require_local_replacement_events(
+    section: str, label: str, expected: tuple[str, ...]
+) -> None:
+    """Require the exact ownership order of an Array local replacement.
+
+    A borrowed replacement is retained (``retain-record-array-field``) before
+    the old owner is released; a fresh one, including a user function's
+    returned Array, is moved in with no retain. Copies that Haxe makes of an
+    operand read before a nested assignment appear as ``retain-array-alias``
+    ahead of that assignment's release.
+    """
+    event_names = (
+        "retain-array-alias",
+        "retain-record-array-field",
+        "release-array-local-assignment-target",
+        "store-array-local-assignment-replacement",
+        "array-create-literal",
+        "array-copy",
+    )
+    events = [
+        event
+        for line in section.splitlines()
+        for event in event_names
+        if f".{event}\"" in line
+    ]
+    if events != list(expected):
+        raise ArrayRuntimeFailure(
+            f"{label} Array local replacement order drifted: {events!r}"
+        )
+
+
+def validate_local_replacement_hxcir(hxcir: str) -> None:
+    """Check acquire-release-store order for each admitted Array local shape."""
+    literal = "array-create-literal"
+    alias = "retain-array-alias"
+    retain = "retain-record-array-field"
+    release = "release-array-local-assignment-target"
+    store = "store-array-local-assignment-replacement"
+    cases = (
+        ("freshReplacement", "fresh literal", (literal, literal, release, store)),
+        ("borrowedReplacement", "borrowed parameter", (literal, retain, release, store)),
+        ("aliasReplacement", "alias of the same container", (literal, alias, retain, release, store)),
+        ("loopReplacement", "fresh call result in a loop", (literal, release, store)),
+        ("conditionalReplacement", "control-flow-selected value", (literal, literal, release, store)),
+        (
+            "nestedReplacement",
+            "nested assignments after an operand read",
+            (
+                literal, alias, alias, literal, release, store,
+                literal, alias, literal, release, store,
+                literal, alias, literal, release, store,
+                alias,
+            ),
+        ),
+    )
+    for function, label, expected in cases:
+        require_local_replacement_events(
+            hxcir_function(hxcir, f"function.ArrayLocalReplacement.{function}"),
+            label,
+            expected,
+        )
+
+
 def validate_generated_hxcir(hxcir: str) -> None:
     """Prove Array ownership before C syntax is selected."""
     for marker in (
@@ -549,6 +612,7 @@ def validate_generated_hxcir(hxcir: str) -> None:
             "store-array-field-assignment-replacement",
         ),
     )
+    validate_local_replacement_hxcir(hxcir)
     require_ordered_events(
         field_call_assignment,
         "fresh call result",
@@ -1705,10 +1769,14 @@ def run_generated_negative_cases(root: Path) -> None:
     expected = {
         "indirect_fresh_argument": "TCall(indirect-managed-argument-needs-explicit-ownership:0)",
         "join_non_string": "TCall(Array.join:element-not-managed-String:",
-        "reassignment": "TBinop(OpAssign:managed-Array-reassignment-not-admitted)",
+        "enum_payload_reassignment": "TBinop(OpAssign:unowned-Array-local-reassignment-not-admitted)",
+        "nested_field_replacement": "TBinop(OpAssign:nested-Array-replacement-not-admitted)",
+        "nested_local_replacement": "TBinop(OpAssign:nested-Array-replacement-not-admitted)",
+        "parameter_reassignment": ":mutable-parameter-type-not-admitted:haxe-array-reference",
         "resize_no_default": "TCall(Array.resize:element-has-no-exact-static-default:",
         "sort_capturing_comparator": "TFunction(capturing-closure:outer-local:direction)",
         "to_string_non_string": "TCall(Array.join:element-not-managed-String:",
+        "traced_local_reassignment": "TBinop(OpAssign:traced-Array-local-reassignment-not-admitted)",
     }
     for name, marker in expected.items():
         output = root / f"negative-{name}"

@@ -139,6 +139,21 @@ final class Main {
 		final borrowedConditionalFieldValues = fieldOwner.values;
 		fieldOwner.replaceConditional(true, conditionalFieldValues);
 		final conditionalFieldElement = fieldOwner.setConditional(0, true);
+		final localFresh = ArrayLocalReplacement.freshReplacement();
+		final localBorrowedSource = [8];
+		final localBorrowed = ArrayLocalReplacement.borrowedReplacement(localBorrowedSource);
+		final localAlias = ArrayLocalReplacement.aliasReplacement();
+		final localLoop = ArrayLocalReplacement.loopReplacement(4);
+		final localBranchReplaced = ArrayLocalReplacement.branchReplacement(true);
+		final localBranchKept = ArrayLocalReplacement.branchReplacement(false);
+		final localEarly = ArrayLocalReplacement.earlyReturn(true);
+		final localLate = ArrayLocalReplacement.earlyReturn(false);
+		final localConditionalSource = [21, 22];
+		final localConditionalFresh = ArrayLocalReplacement.conditionalReplacement(true, localConditionalSource);
+		final localConditionalBorrowed = ArrayLocalReplacement.conditionalReplacement(false, localConditionalSource);
+		final localIterating = ArrayLocalReplacement.replaceWhileIterating();
+		final localLoopJump = ArrayLocalReplacement.loopJumpReplacement();
+		final localNested = ArrayLocalReplacement.nestedReplacement();
 		final clearedIntegers = [31, 32, 33];
 		final clearedIntegersAlias = clearedIntegers;
 		clearedIntegers.resize(0);
@@ -387,6 +402,24 @@ final class Main {
 			|| fieldOwner.values[0] != 77
 			|| conditionalFieldElement != 77
 			|| fieldOwner.labels.length != 0
+			|| localFresh != 14
+			|| localBorrowed != localBorrowedSource
+			|| localBorrowedSource.length != 2
+			|| localBorrowedSource[1] != 9
+			|| localAlias != 24
+			|| localLoop.length != 4
+			|| localLoop[3] != 9
+			|| localBranchReplaced != 7
+			|| localBranchKept != 6
+			|| localEarly.length != 2
+			|| localEarly[1] != "third"
+			|| localLate.length != 0
+			|| localConditionalFresh.length != 1
+			|| localConditionalFresh[0] != 73
+			|| localConditionalBorrowed != localConditionalSource
+			|| localIterating != 1100
+			|| localLoopJump != "c3"
+			|| localNested != "2:2:2:225:1:ac:2"
 			|| clearedIntegersAlias.length != 0
 			|| clearedRecordsAlias.length != 0
 			|| firstConditionalValue != 10
