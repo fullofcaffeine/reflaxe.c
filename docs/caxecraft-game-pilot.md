@@ -380,6 +380,33 @@ The report preserves warmup counts and reports root push/pop API attempts
 separately; these counts do not prove successful or balanced root lifetimes.
 Instrumented correctness samples cannot supply timing results.
 
+The static call coverage walks every function the measured interval can call,
+using Clang's syntax trees of the exact compiled sources. A call with no body
+to walk is accepted only in three cases, and everything else is rejected:
+
+- one of the eight reviewed Raylib drawing and clock calls listed in
+  [`renderer_native_contract.py`](../examples/caxecraft/renderer_native_contract.py);
+- `abort`, which haxe.c emits on fail-stop edges such as a null receiver, an
+  out-of-bounds index, or an impossible `switch` value;
+- `__builtin_inff`, `__builtin_nanf` with the empty tag `""`, and
+  `__builtin_signbit`: the constants and inline sign test that glibc's `NAN`,
+  `INFINITY`, and `signbit` become inside the helper that keeps Haxe's IEEE
+  result for division by zero.
+
+`abort` is accepted because an aborted run exits before the interval's end
+marker, and the runner rejects any run that exits that way. An accepted
+measurement therefore always describes the success path, and the walk still
+checks every call on that path. No signal handler that could resume the
+interval was found in the generated sources, `hxrt`, the observer, or the
+pinned Raylib units. `exit`, `quick_exit`, `longjmp`, `raise`, `__builtin_abort`,
+and every other builtin stay unreviewed and are rejected.
+
+The builtin list matches glibc, so it covers the required Linux lanes. The macOS
+SDK spells `INFINITY` and `signbit` differently, and terrain coverage on macOS
+still fails closed. Removing the guards themselves is compiler work, not part
+of this audit: non-null receiver contracts (`haxe_c-oogu.4`, on the dataflow
+framework of `haxe_c-oogu.2`) and bounds proofs (`haxe_c-oogu.9`).
+
 The comparison report under `examples/caxecraft/_build/benchmarks/` retains
 scene/input hashes, viewport, native tool identities, warmup and sample details,
 terrain/update/preparation times, draw/rebuild counts, cache payload, and source/binary

@@ -206,9 +206,11 @@ def build_terrain_coverage(
                 raise coverage.CoverageFailure("build inputs changed during terrain coverage")
         native_build_pins.verify()
         summary = {
-            "schemaVersion": 1, "translationUnits": len(units),
+            "schemaVersion": 2, "translationUnits": len(units),
             "reachableFunctions": len(proof["functions"]),
             "foreignLeaves": len(proof["foreignLeaves"]),
+            "failStopTerminals": proof["failStopTerminals"],
+            "reviewedIntrinsics": proof["reviewedIntrinsics"],
             "manifestSha256": pins[manifest.resolve()], "executableSha256": pins[executable.resolve()],
             "nativeContractSha256": hashlib.sha256(native_json.encode()).hexdigest(),
             "claim": "static call coverage of the supplied build; runtime interval evidence remains required",

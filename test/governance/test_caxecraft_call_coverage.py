@@ -307,6 +307,123 @@ void run(void) {
         self.assertEqual(proof["functions"], [("", "clock_read"), ("main", "push")])
         self.assertEqual(proof["foreignLeaves"], ["clock_read"])
 
+    def test_abort_guard_is_a_reported_fail_stop_terminal(self):
+        # The shape haxe.c emits for a null receiver check or an exhaustive
+        # switch default: the success path continues, the other path ends.
+        # The hosted tests below use glibc's exact preprocessed declarations.
+        program = self.program(main="void abort(void) __attribute__((__noreturn__)); struct Box { int value; }; "
+                               "static int read(struct Box *box) { if (box == 0) { abort(); } return box->value; } "
+                               "void run(struct Box *box) { observe_begin(); (void)read(box); observe_end(); }")
+        proof = self.proof(program)
+        self.assertEqual(proof["failStopTerminals"], ["abort"])
+        self.assertEqual(proof["foreignLeaves"], [])
+        self.assertEqual(proof["reviewedIntrinsics"], [])
+
+    def hosted_program(self, name, source):
+        """Extract without -ffreestanding, so abort is a recognized library builtin."""
+        path = self.root / (name + ".c")
+        path.write_text(PREAMBLE + source)
+        return {name: coverage.extract_unit(path, compiler=self.compiler, flags=("-std=c11", "-Werror"),
+                                            cwd=self.root, evidence=self.root / name)}
+
+    def test_glibc_abort_declarations_are_fail_stop_terminals(self):
+        # glibc's __THROW gains __leaf__ only when GCC preprocesses (the GCC
+        # lane); Clang preprocessing sees __GNUC__ 4.2 and omits it.
+        declarations = {
+            "clang_preprocessed": "extern void abort (void) __attribute__ ((__nothrow__ )) "
+                                  "__attribute__ ((__noreturn__)) __attribute__ ((__cold__));",
+            "gcc_preprocessed": "extern void abort (void) __attribute__ ((__nothrow__ , __leaf__)) "
+                                "__attribute__ ((__noreturn__)) __attribute__ ((__cold__));",
+        }
+        for name, declaration in declarations.items():
+            with self.subTest(name=name):
+                program = self.hosted_program(name, declaration +
+                                              " struct Box { int value; }; "
+                                              "static int read_box(struct Box *box) { if (box == 0) { abort(); } return box->value; } "
+                                              "void run(struct Box *box) { observe_begin(); (void)read_box(box); observe_end(); }")
+                self.assertEqual(self.proof(program)["failStopTerminals"], ["abort"])
+
+    def test_only_abort_is_a_fail_stop_terminal(self):
+        # exit runs registered handlers and longjmp resumes elsewhere, so
+        # neither may stand in for the immediate termination abort provides.
+        cases = {
+            "exit": ("void exit(int) __attribute__((__noreturn__));", "exit(1);"),
+            "quick_exit": ("void quick_exit(int) __attribute__((__noreturn__));", "quick_exit(1);"),
+            "longjmp": ("struct jump_state { long registers[8]; }; "
+                        "void longjmp(struct jump_state *, int) __attribute__((__noreturn__)); struct jump_state where;",
+                        "longjmp(&where, 1);"),
+            "raise": ("int raise(int);", "(void)raise(6);"),
+            "__builtin_abort": ("", "__builtin_abort();"),
+        }
+        for name, (declaration, call) in cases.items():
+            with self.subTest(name=name):
+                program = self.program(**{f"terminal_{name}": declaration +
+                                          f" void run(int bad) {{ observe_begin(); if (bad) {{ {call} }} observe_end(); }}"})
+                with self.assertRaisesRegex(CoverageFailure, f"unreviewed external call: \\('', '{name}'\\)"):
+                    self.proof(program)
+
+    def test_program_defined_abort_body_is_still_explored(self):
+        program = self.program(main="void abort(void) { allocate(); } "
+                               "void run(int bad) { observe_begin(); if (bad) { abort(); } observe_end(); }")
+        with self.assertRaisesRegex(CoverageFailure, "prohibited call: allocate"):
+            self.proof(program)
+
+    def test_weak_abort_is_not_a_fail_stop_terminal(self):
+        program = self.program(main="void abort(void) __attribute__((weak)); "
+                               "void run(int bad) { observe_begin(); if (bad) { abort(); } observe_end(); }")
+        with self.assertRaisesRegex(CoverageFailure, "unproved declaration"):
+            self.proof(program)
+
+    def test_ieee_division_intrinsics_are_reported(self):
+        # The same operations as haxe.c's hxc_f64_divide_zero_safe after glibc
+        # expands NAN, INFINITY, and signbit.
+        program = self.program(main="static double divide(double left, double right) { "
+                               "if (right != 0.0) { return left / right; } "
+                               "if (left == 0.0 || left != left) { return __builtin_nanf(\"\"); } "
+                               "return __builtin_signbit(left) != __builtin_signbit(right) "
+                               "? -__builtin_inff() : __builtin_inff(); } "
+                               "double run(double left, double right) { observe_begin(); "
+                               "double quotient = divide(left, right); observe_end(); return quotient; }")
+        proof = self.proof(program)
+        self.assertEqual(proof["reviewedIntrinsics"], ["__builtin_inff", "__builtin_nanf", "__builtin_signbit"])
+        self.assertEqual(proof["failStopTerminals"], [])
+
+    def test_nanf_without_the_empty_tag_is_a_library_call(self):
+        # Clang and GCC fold __builtin_nanf to a constant only for a valid
+        # numeric tag and otherwise call nanf; only glibc's "" is admitted. The
+        # after_literal case also checks that an admitted call earlier in the
+        # walk does not excuse a later non-literal one.
+        cases = {
+            "invalid_literal": "float run(void) { observe_begin(); float value = __builtin_nanf(\"abc\"); "
+                               "observe_end(); return value; }",
+            "only": "float run(const char *tag) { observe_begin(); float value = __builtin_nanf(tag); "
+                    "observe_end(); return value; }",
+            "after_literal": "float run(const char *tag) { observe_begin(); "
+                             "float value = __builtin_nanf(\"\") + __builtin_nanf(tag); "
+                             "observe_end(); return value; }",
+        }
+        for name, source in cases.items():
+            with self.subTest(name=name):
+                program = self.program(**{f"nanf_{name}": source})
+                with self.assertRaisesRegex(CoverageFailure, "unreviewed external call: \\('', '__builtin_nanf'\\)"):
+                    self.proof(program)
+
+    def test_other_builtins_are_not_reviewed_intrinsics(self):
+        cases = {
+            "alloca": "char *scratch = __builtin_alloca(16); scratch[0] = 0;",
+            "memset": "char scratch[16]; __builtin_memset(scratch, 0, sizeof scratch);",
+            "trap": "__builtin_trap();",
+            "unreachable": "__builtin_unreachable();",
+            # The macOS SDK's INFINITY; macOS terrain coverage still fails closed.
+            "huge_valf": "volatile float limit = __builtin_huge_valf(); (void)limit;",
+        }
+        for name, statement in cases.items():
+            with self.subTest(name=name):
+                program = self.program(**{f"builtin_{name}":
+                                          f"void run(void) {{ observe_begin(); {{ {statement} }} observe_end(); }}"})
+                with self.assertRaisesRegex(CoverageFailure, f"__builtin_{name}"):
+                    self.proof(program)
+
     def test_same_named_static_functions_do_not_alias(self):
         program = self.program(main="static void helper(void) {} void other(void); void run(void) { observe_begin(); helper(); other(); observe_end(); }",
                                other="static void helper(void) { allocate(); } void other(void) { helper(); }")
