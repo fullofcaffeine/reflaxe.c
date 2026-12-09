@@ -8,6 +8,8 @@ stay visible. A separate parser input can omit a certified GNU forwarding tail,
 but its declaration is excluded from every graph role before traversal.
 Native compilation continues to use the original source and warning policy.
 Unknown calls, indirect dispatch, atomic operations and implicit cleanup fail.
+Two closed name sets below are the only bodiless calls admitted without a
+caller-supplied review: abort on fail-stop edges and three IEEE builtins.
 Callers still own complete project/native input selection and reviewed foreign
 contracts. This module does not establish C ABI compatibility, library identity,
 or full-game coverage; the existing benchmark gate remains authoritative.
@@ -38,6 +40,51 @@ class CoverageFailure(ValueError):
     """The supplied AST cannot establish complete interval coverage."""
 
 
+# The measured interval may reach abort, the C standard library's abnormal
+# termination, although it has no body to walk. haxe.c emits it on fail-stop
+# edges: a null receiver, an index out of bounds, an impossible switch value.
+# abort runs no atexit handlers and does not return to its caller unless a
+# SIGABRT handler jumps away. Inspection on 2026-12-09 found no signal-handler
+# registration in the generated Caxecraft sources, runtime/hxrt, the interval
+# observer, or pinned Raylib dbc56a87's selected units, and extraction rejects
+# sanitizer flags. An aborted run exits nonzero before the interval's end marker
+# and play.py rejects that run, so an admitted measurement only ever describes
+# the success path, and the walk still checks every call on that path. A
+# program-defined abort has a body and is walked like any other function; a
+# weak or aliased declaration stays unsafe. exit, quick_exit, longjmp, raise,
+# and __builtin_abort stay unreviewed. Removing the guards themselves is
+# compiler work (non-null contracts in haxe_c-oogu.4 on the haxe_c-oogu.2
+# dataflow framework, bounds proofs in haxe_c-oogu.9), not part of this audit.
+FAIL_STOP_TERMINALS = frozenset({"abort"})
+
+# Clang builtins that compile to a constant or an inline sign-bit test, with no
+# call, memory access, or allocation. They are what glibc's NAN, INFINITY, and
+# signbit macros become inside haxe.c's hxc_f64_divide_zero_safe helper, which
+# keeps Haxe's IEEE results for a zero divisor. __builtin_nanf qualifies only
+# with glibc's exact empty tag "": the compiler folds it to a constant only for
+# a valid numeric tag and otherwise emits a call to the nanf library function,
+# even for a string literal such as "abc". The macOS SDK spells these macros
+# differently (__builtin_huge_valf and inline __inline_signbit* functions), so
+# terrain coverage on macOS still fails closed. Every other builtin stays
+# unreviewed.
+REVIEWED_INTRINSICS = frozenset({"__builtin_inff", "__builtin_nanf", "__builtin_signbit"})
+
+
+def _call_free_intrinsic(name: str, call: Node) -> bool:
+    """Whether this call to a reviewed builtin folds to a constant or inline code."""
+    if name not in REVIEWED_INTRINSICS:
+        return False
+    if name != "__builtin_nanf":
+        return True
+    arguments = call.children[1:]
+    if len(arguments) != 1:
+        return False
+    argument = arguments[0]
+    while argument.kind in {"ImplicitCastExpr", "ParenExpr"} and len(argument.children) == 1:
+        argument = argument.children[0]
+    return argument.kind == "StringLiteral" and argument.literal == '""'
+
+
 @dataclass(frozen=True)
 class Node:
     kind: str
@@ -49,6 +96,9 @@ class Node:
     reference_kind: str
     atomic: bool
     children: tuple[Node, ...]
+    # Clang's quoted spelling of a StringLiteral (for example '""'); empty for
+    # every other node. Only the __builtin_nanf tag check reads it.
+    literal: str = ""
 
 
 def decode(value: object) -> Node:
@@ -87,10 +137,12 @@ def decode(value: object) -> Node:
     if value.get("isVariablyModified") is True or field(value, "kind") == "VariableArrayType":
         raise CoverageFailure("variably modified AST type is unsupported")
     atomic = atomic or field(value, "castKind") in {"AtomicToNonAtomic", "NonAtomicToAtomic"}
-    return Node(field(value, "kind"), field(value, "id"),
+    kind = field(value, "kind")
+    return Node(kind, field(value, "id"),
                 field(value, "name"), field(value, "storageClass"), field(value, "tls"),
                 field(reference, "id"), field(reference, "kind"), atomic,
-                tuple(decode(child) for child in inner))
+                tuple(decode(child) for child in inner),
+                field(value, "value") if kind == "StringLiteral" else "")
 
 
 def walk(node: Node) -> Iterator[Node]:
@@ -140,9 +192,13 @@ class _Program:
             # ColdAttr selects infrequent-code optimization in LLVM 21.1.8
             # CodeGenModule::SetLLVMFunctionAttributesForDefinition. It neither
             # changes linker identity nor grants a leaf: bodies are still walked.
+            # LeafAttr is GCC's promise that the callee never calls back into
+            # this unit (LLVM's nocallback); glibc adds it to __THROW functions
+            # such as abort when GCC preprocesses. It is likewise an optimizer
+            # promise: bodies are still walked and bodiless calls still need review.
             harmless = {"BuiltinAttr", "NoThrowAttr", "NoReturnAttr",
                         "WarnUnusedResultAttr", "AlwaysInlineAttr", "NoInlineAttr",
-                        "ConstAttr", "PureAttr", "VisibilityAttr", "ColdAttr"}
+                        "ConstAttr", "PureAttr", "VisibilityAttr", "ColdAttr", "LeafAttr"}
             if any(child.kind.endswith("Attr") and child.kind not in harmless
                    for child in node.children):
                 self.unsafe_declarations.add(key)
@@ -234,6 +290,8 @@ class _Program:
         pending = [(unit, node, f"interval in {unit}") for node in statements]
         visited: set[Key] = set()
         leaves: set[str] = set()
+        terminals: set[str] = set()
+        intrinsics: set[str] = set()
         while pending:
             unit, statement, caller = pending.pop()
             for node in walk(statement):
@@ -248,6 +306,12 @@ class _Program:
                 key = self.callee(unit, node)
                 if key[1] in forbidden:
                     raise CoverageFailure(f"prohibited call: {key[1]}")
+                # Whether a reviewed builtin stays call-free depends on its
+                # arguments, so check every call site before the visited
+                # short-cut below can skip a later one.
+                if (not key[0] and key[1] in REVIEWED_INTRINSICS
+                        and not _call_free_intrinsic(key[1], node)):
+                    raise CoverageFailure(f"unreviewed external call: {key} from {caller}")
                 definitions = self.bodies.get(key, [])
                 if len(definitions) > 1:
                     raise CoverageFailure(f"ambiguous definition: {key}")
@@ -257,11 +321,16 @@ class _Program:
                 if definitions:
                     target_unit, body = definitions[0]
                     pending.append((target_unit, body, f"{key[1]} in {target_unit}"))
+                elif not key[0] and key[1] in FAIL_STOP_TERMINALS:
+                    terminals.add(key[1])
+                elif not key[0] and key[1] in REVIEWED_INTRINSICS:
+                    intrinsics.add(key[1])
                 elif not key[0] and key[1] in reviewed_leaves:
                     leaves.add(key[1])
                 else:
                     raise CoverageFailure(f"unreviewed external call: {key} from {caller}")
         return {"functions": sorted(visited), "foreignLeaves": sorted(leaves),
+                "failStopTerminals": sorted(terminals), "reviewedIntrinsics": sorted(intrinsics),
                 "claim": "coverage of supplied validated C translation units only; not full-game admission"}
 
 

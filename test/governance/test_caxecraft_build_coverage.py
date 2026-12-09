@@ -119,8 +119,9 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         with mock.patch.object(build.coverage, "extract_unit", side_effect=self.extract) as extract, \
              mock.patch.dict(native.os.environ, {}, clear=True):
             with mock.patch.object(build.coverage, "prove_interval", return_value={
-                "functions": [("", "helper"), ("", "reviewed_draw")],
+                "functions": [("", "abort"), ("", "helper"), ("", "reviewed_draw")],
                 "foreignLeaves": ["reviewed_draw"],
+                "failStopTerminals": ["abort"], "reviewedIntrinsics": [],
             }) as prove:
                 result = build.build_terrain_coverage(**args)
         return result, extract, prove
@@ -155,7 +156,9 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             result.flags = ("-DOTHER",)
         summary = result.summary()
         self.assertEqual(summary["translationUnits"], 3)
-        self.assertEqual(summary["reachableFunctions"], 2)
+        self.assertEqual(summary["reachableFunctions"], 3)
+        self.assertEqual(summary["failStopTerminals"], ["abort"])
+        self.assertEqual(summary["reviewedIntrinsics"], [])
         self.assertNotIn(str(self.root), json.dumps(summary))
         summary["translationUnits"] = 999
         self.assertEqual(result.summary()["translationUnits"], 3)
