@@ -1387,9 +1387,18 @@ report. A governance test (`FocusedCaseReportDetailTests`) keeps both facts
 true. Compiling the loader with the old and the new HXML gave byte-identical
 generated C and headers. Only the two reports and the manifest that holds
 their digests changed, and the project fell from 55,968,483 to 9,638,772
-bytes. A hosted Compile-time baseline rerun, and returning the lane's
-Haxe-to-C limit from its temporary 120 seconds to 60, remain open under
-`haxe_c-wlap.24`.
+bytes.
+
+The hosted Compile-time baseline rerun (run 48386131808 on `8dc81ade`,
+`ubuntu-latest`, 4 CPUs, load 0.18 before and 1.08 after) confirms the gain.
+The loader's cold build fell from 50.2 s to 36.3 s median (36.4 s p95), and
+its "C generated-file construction" phase fell from 23.7 s to 5.1 s. The
+same run on `macos-latest` measured a 51.8 s cold median while its load
+average was 117 at the start, so it is not a representative macOS figure.
+In Governance on the same commit, the whole lane (Eval, Haxe-to-C build,
+native build, sanitizers, and runs) took 86.9 s, against 132.6 s on the
+previous commit. Only the Linux caxecraft shard runs this lane in CI, so the
+lane's Haxe-to-C limit is back at the default 60 seconds.
 
 This change avoids the cost in one lane; it does not remove it. The full
 reports stay the compiler default, so a build that keeps the default still
