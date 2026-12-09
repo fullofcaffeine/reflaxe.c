@@ -523,6 +523,15 @@ void run(void) {
         self.assertGreaterEqual(receipt["seconds"], sum(item["seconds"] for item in receipt["commands"]))
         self.assertEqual([item["name"] for item in receipt["commands"]],
                          ["dependencies", "preprocess", "ast", "diagnostics"])
+        # The unit time left after the commands is split into named in-process
+        # steps, so a slow CI lane shows which of them grew. Standalone
+        # extraction has no Float128 step; those appear only when they run.
+        work = receipt["inProcessSeconds"]
+        self.assertEqual(sorted(work), ["diagnostic-certificate", "input-hashing", "neutral-text",
+                                        "output-decode", "parser-input"])
+        self.assertTrue(all(isinstance(value, float) and value >= 0 for value in work.values()))
+        self.assertGreaterEqual(receipt["seconds"] + 0.01,
+                                sum(item["seconds"] for item in receipt["commands"]) + sum(work.values()))
 
     def test_same_named_static_functions_do_not_alias(self):
         program = self.program(main="static void helper(void) {} void other(void); void run(void) { observe_begin(); helper(); other(); observe_end(); }",

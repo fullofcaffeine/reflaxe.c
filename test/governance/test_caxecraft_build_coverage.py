@@ -112,6 +112,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             "commands": [{"name": name, "seconds": seconds} for name, seconds in
                          (("dependencies", 0.25), ("preprocess", 0.5), ("ast", 1.0),
                           ("diagnostics", 0.25 + len(self.calls)))],
+            "inProcessSeconds": {"parser-input": 0.5, "diagnostic-certificate": 0.25},
             "seconds": 3.0 + len(self.calls),
         }))
         return build.coverage.ExtractedUnit(receipt, self.digest(receipt))
@@ -174,10 +175,12 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         self.assertEqual(sorted(receipt["timingSeconds"]), ["extraction", "proof"])
         self.assertNotIn("timingSeconds", summary)
         # Three units: each has 0.25 + 0.5 + 1.0 + (0.25 + n) seconds of commands
-        # in 3 + n seconds, leaving 1.0 second of in-process work.
+        # in 3 + n seconds, leaving 1.0 second of in-process work. Of that,
+        # 0.75 second is named and 0.25 second is "other".
         self.assertEqual(receipt["extractionProfile"], {
             "phaseSeconds": {"dependencies": 0.75, "preprocess": 1.5, "ast": 3.0,
                              "diagnostics": 6.75, "in-process": 3.0},
+            "inProcessSeconds": {"parser-input": 1.5, "diagnostic-certificate": 0.75, "other": 0.75},
             "slowestCommand": {"seconds": 3.25, "command": "diagnostics",
                                "source": build.OBSERVER_NAME},
         })
@@ -360,3 +363,28 @@ class TerrainBuildCoverageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtractionProfileTests(unittest.TestCase):
+    """The summed timing line names each in-process step and puts the rest last."""
+
+    def test_steps_keep_first_seen_order_and_older_receipts_count_as_other(self):
+        receipts = (
+            {"seconds": 2.0, "commands": [{"name": "ast", "seconds": 1.0}],
+             "inProcessSeconds": {"parser-input": 0.5}},
+            # Only a later GCC unit spells _Float128, so its steps come later.
+            {"seconds": 2.0, "commands": [{"name": "ast", "seconds": 1.0}],
+             "inProcessSeconds": {"parser-input": 0.25, "float128-origins": 0.5}},
+            # A receipt written before the steps existed: all of it is "other".
+            {"seconds": 1.5, "commands": [{"name": "ast", "seconds": 1.0}]},
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            units = {}
+            for index, record in enumerate(receipts):
+                path = Path(temporary) / f"receipt-{index}.json"
+                path.write_text(json.dumps(record))
+                units[f"unit-{index}"] = build.coverage.ExtractedUnit(path, "unused")
+            profile = build._extraction_profile(units)
+        self.assertEqual(list(profile["inProcessSeconds"].items()),
+                         [("parser-input", 0.75), ("float128-origins", 0.5), ("other", 1.25)])
+        self.assertEqual(profile["phaseSeconds"], {"ast": 3.0, "in-process": 2.5})

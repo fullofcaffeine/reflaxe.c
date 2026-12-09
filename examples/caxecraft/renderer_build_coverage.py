@@ -46,11 +46,16 @@ def _extraction_profile(units: dict[str, coverage.ExtractedUnit]) -> dict[str, o
     Each unit receipt times its four tool commands by name and the whole unit.
     The unit time left after its commands is this process's own work (hashing,
     JSON parsing, diagnostic and Float128 certification), reported as
-    ``in-process``. The sums add up per-unit wall-clock times, so contention
-    between workers inflates them, and with several workers they exceed the
-    extraction's own wall time. Timing is evidence, never proof input.
+    ``in-process``. Each receipt also splits that work into named steps
+    (``inProcessSeconds``); ``other`` is the in-process time no step names,
+    and all of it for an older receipt without steps.
+    The sums add up per-unit wall-clock times, so contention between workers
+    inflates them, and with several workers they exceed the extraction's own
+    wall time. Timing is evidence, never proof input.
     """
     phases: dict[str, float] = {}
+    work: dict[str, float] = {}
+    unnamed = 0.0
     slowest = {"seconds": 0.0, "command": "", "source": ""}
     for name, unit in units.items():
         record = json.loads(unit.receipt.read_text(encoding="utf-8"))
@@ -61,8 +66,17 @@ def _extraction_profile(units: dict[str, coverage.ExtractedUnit]) -> dict[str, o
             phases[item["name"]] = phases.get(item["name"], 0.0) + seconds
             if seconds > slowest["seconds"]:
                 slowest = {"seconds": seconds, "command": item["name"], "source": name}
-        phases["in-process"] = phases.get("in-process", 0.0) + max(0.0, float(record["seconds"]) - commands)
+        in_process = max(0.0, float(record["seconds"]) - commands)
+        phases["in-process"] = phases.get("in-process", 0.0) + in_process
+        named = 0.0
+        for step, seconds in record.get("inProcessSeconds", {}).items():
+            work[step] = work.get(step, 0.0) + float(seconds)
+            named += float(seconds)
+        unnamed += max(0.0, in_process - named)
+    # Steps keep their first-seen order; the unnamed remainder always comes last.
+    work["other"] = unnamed
     return {"phaseSeconds": {key: round(value, 3) for key, value in phases.items()},
+            "inProcessSeconds": {key: round(value, 3) for key, value in work.items()},
             "slowestCommand": slowest}
 
 
@@ -239,6 +253,8 @@ def build_terrain_coverage(
         print(f"caxecraft: terrain coverage extraction time summed over units: {phases}; "
               f"slowest command {slowest['seconds']:.1f}s ({slowest['command']} of "
               f"{slowest['source']})", flush=True)
+        work = ", ".join(f"{key} {value:.1f}s" for key, value in profile["inProcessSeconds"].items())
+        print(f"caxecraft: terrain coverage in-process work summed over units: {work}", flush=True)
         # prove_interval verified these extractor-owned receipts and ASTs. Freeze
         # their already checked file identities for cheap end-of-pilot rechecks.
         compiled_dependencies = dict(native_build_pins.source_dependencies)
