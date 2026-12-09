@@ -1166,6 +1166,55 @@ They show that frontend reuse is real, but also that roughly 26 seconds remain
 because haxe.c's request-local backend still runs. Native object reuse and
 request-local backend deduplication therefore remain necessary.
 
+### Hosted compile-time baseline workflow
+
+The profilers above are only as trustworthy as the machine they run on, and
+local samples on a busy laptop are not performance evidence. The
+`Compile-time baseline` workflow (`.github/workflows/compile-baseline.yml`) is
+configured to run them on GitHub-hosted Ubuntu and macOS runners:
+
+- `npm run profile:caxecraft-compiler -- --workload <name> --runs 5` for the
+  `runtime-free`, `runtime-level-loader`, `playable`, and `editor-shell`
+  workloads: five cold compiler processes and five warm compile-server
+  requests each;
+- `npm run profile:caxecraft-incremental-edit -- --runs 5`: five independent
+  sequences, each against its own fresh compile server, measuring a cold prime
+  request, an unchanged warm request, and a warm request after one private
+  `Vitals.hx` edit in the playable game.
+
+Each job also stores the measured commit, the runner's operating system,
+image, and CPU count, and the load before and after measuring, beside the
+path-free profile JSON. The workflow is a measurement and is not a required
+check. The repeated-build jobs raise the per-request ceiling to the
+profiler's 600-second maximum only so that one slow sample cannot discard a
+whole run; that ceiling is not a budget. The edit profiler keeps its fixed
+360-second request bound.
+
+To start it, dispatch it manually once the file is on the default branch, or
+add the `compile-baseline` label to a pull request; remove and re-add the
+label to measure again. Ordinary pushes never start it, and a new run never
+cancels one that is still measuring.
+
+Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
+
+- The smallest program is the profiler's `runtime-free` workload
+  (`caxecraft.qa.DomainProbe` with `hxc_runtime=none`), not the separate
+  `hello` example. The compiler's phase timing works for any program, but only
+  the Caxecraft profiler script drives repeated, verified requests today.
+  `runtime-free` is much larger than `hello`, so it does not isolate the fixed
+  cost of one compiler request.
+- One-module edit timings cover the playable game only, because the edit
+  profiler hard-codes that workload and its `Vitals.hx` edit.
+- Native C compilation and linking are not part of these numbers. The Raylib
+  desktop job in `governance.yml` builds and links the game natively, but no
+  lane records native durations yet, so its step times are the only source.
+  Choose the step with care: on macOS, the cold O0 step combines the Haxe
+  compile with native work, while the O2 `--build-only` step is close to
+  native-only.
+
+No results are recorded here yet. Issue `haxe_c-wlap.1` owns the first
+five-run table, the phase split, and the first named bottleneck.
+
 ### One-module incremental-edit inventory
 
 `npm run profile:caxecraft-incremental-edit` answers a narrower question than
@@ -1357,9 +1406,11 @@ python3 examples/caxecraft/profile_compiler.py \
 The report labels a sample as contended when other work can distort its elapsed
 time. Do not use a contended sample as a performance baseline.
 If the default 180-second request bound expires on a loaded host, one local
-correctness diagnostic may add `--timeout-seconds 600`. The report records that
-override. It can preserve structural counters and artifact evidence, but it
-does not change the default or prove a performance budget.
+correctness diagnostic may add `--timeout-seconds 600`. The hosted baseline
+workflow also passes it, so that one slow sample cannot discard a whole
+measurement run. The report records that override. It can preserve structural
+counters and artifact evidence, but it does not change the default or prove a
+performance budget.
 
 The first full-playable structured profile found one avoidable control-flow
 cost. A *dominator* is a block that every route from the function entry must
