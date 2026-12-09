@@ -3334,13 +3334,13 @@ void hxc_caxecraft_app_CaxecraftApp_drawWorldSunAndClouds(bool hxc_l_hasSun, int
   if (hxc_l_hasSun)
   {
     struct Vector3 hxc_l_center = (struct Vector3){ .x = (float)(hxc_l_eyeX + (double)hxc_l_sunX), .y = (float)(hxc_l_eyeY + (double)hxc_l_sunY), .z = (float)(hxc_l_eyeZ + (double)hxc_l_sunZ) };
-    double hxc_l_radius = hxc_f64_divide_zero_safe((double)hxc_l_sunRadiusMilli, 1000.0);
+    double hxc_l_radius = (double)hxc_l_sunRadiusMilli / 1000.0;
     struct Vector3 hxc_l_tmp_load_result_n1 = hxc_l_center;
     DrawSphere(hxc_l_tmp_load_result_n1, (float)hxc_l_radius, (struct Color){ .r = 255, .g = 246, .b = 205, .a = 255 });
     struct Vector3 hxc_l_tmp_load_result_n4 = hxc_l_center;
     DrawSphere(hxc_l_tmp_load_result_n4, (float)(hxc_l_radius * 1.4), (struct Color){ .r = 255, .g = 226, .b = 136, .a = 88 });
   }
-  double hxc_l_cloudSpeed = hxc_f64_divide_zero_safe((double)hxc_l_cloudSpeedMilli, 1000.0);
+  double hxc_l_cloudSpeed = (double)hxc_l_cloudSpeedMilli / 1000.0;
   int32_t hxc_l_index = 0;
   while (1)
   {
@@ -3769,9 +3769,9 @@ struct hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget hxc_caxecraft_a
       struct hxc_caxecraft_scenario_ScenarioTransform hxc_l_tmp_instance_call_result_n47 = hxc_caxecraft_app_PlayableLevelView_statefulObjectTransformAt(hxc_l_level, hxc_l_index_hc82eb94a18eb);
       struct hxc_caxecraft_scenario_ScenarioTransform hxc_l_transform = hxc_l_tmp_instance_call_result_n47;
       int32_t hxc_l_tmp_record_field_load_result_n48 = hxc_l_transform.hxc_xMilli;
-      double hxc_l_dx_h80303f4628fd = hxc_f64_divide_zero_safe((double)hxc_l_tmp_record_field_load_result_n48, 1000.0) - hxc_l_player.hxc_body.hxc_x;
+      double hxc_l_dx_h80303f4628fd = (double)hxc_l_tmp_record_field_load_result_n48 / 1000.0 - hxc_l_player.hxc_body.hxc_x;
       int32_t hxc_l_tmp_record_field_load_result_n50 = hxc_l_transform.hxc_zMilli;
-      double hxc_l_dz_h2f6487e3c701 = hxc_f64_divide_zero_safe((double)hxc_l_tmp_record_field_load_result_n50, 1000.0) - hxc_l_player.hxc_body.hxc_z;
+      double hxc_l_dz_h2f6487e3c701 = (double)hxc_l_tmp_record_field_load_result_n50 / 1000.0 - hxc_l_player.hxc_body.hxc_z;
       double hxc_l_tmp_load_result_n52 = hxc_l_dx_h80303f4628fd;
       double hxc_l_tmp_load_result_n53 = hxc_l_dx_h80303f4628fd;
       double hxc_l_tmp_load_result_n54 = hxc_l_dz_h2f6487e3c701;
@@ -3886,9 +3886,9 @@ struct hxc_caxecraft_domain_CharacterBody hxc_caxecraft_app_CaxecraftApp_spawnPl
   size_t hxc_l_tmp_length_n2 = hxc_l_length;
   (void)hxc_l_borrow;
   (void)hxc_l_tmp_length_n2;
-  double hxc_l_spawnX = hxc_f64_divide_zero_safe((double)hxc_l_transform.hxc_xMilli, 1000.0);
-  double hxc_l_spawnY = hxc_f64_divide_zero_safe((double)hxc_l_transform.hxc_yMilli, 1000.0);
-  double hxc_l_spawnZ = hxc_f64_divide_zero_safe((double)hxc_l_transform.hxc_zMilli, 1000.0);
+  double hxc_l_spawnX = (double)hxc_l_transform.hxc_xMilli / 1000.0;
+  double hxc_l_spawnY = (double)hxc_l_transform.hxc_yMilli / 1000.0;
+  double hxc_l_spawnZ = (double)hxc_l_transform.hxc_zMilli / 1000.0;
   double hxc_l_tmp_load_result_n3 = hxc_l_spawnX;
   double hxc_l_tmp_load_result_n4 = hxc_l_spawnY;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n6 = hxc_caxecraft_domain_CharacterPhysics_body(hxc_l_tmp_load_result_n3, hxc_l_tmp_load_result_n4, hxc_l_spawnZ);

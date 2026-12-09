@@ -19,13 +19,13 @@ void hxc_caxecraft_app_TerrainRenderer_emitTintedFaceAt(enum hxc_caxecraft_domai
   enum hxc_caxecraft_app_TerrainTile hxc_l_tmp_call_result_n0 = hxc_caxecraft_app_TerrainAtlas_tile(hxc_l_kind, hxc_l_face);
   enum hxc_caxecraft_app_TerrainTile hxc_l_tile = hxc_l_tmp_call_result_n0;
   int32_t hxc_l_tmp_call_result_n2 = hxc_caxecraft_app_TerrainAtlas_column(hxc_l_tile);
-  double hxc_l_u0 = hxc_f64_divide_zero_safe((double)hxc_l_tmp_call_result_n2, (double)4) + hxc_l_halfPixel;
+  double hxc_l_u0 = (double)hxc_l_tmp_call_result_n2 / (double)4 + hxc_l_halfPixel;
   int32_t hxc_l_tmp_call_result_n4 = hxc_caxecraft_app_TerrainAtlas_column(hxc_l_tile);
-  double hxc_l_u1 = hxc_f64_divide_zero_safe((double)hxc_i32_add_wrapping(hxc_l_tmp_call_result_n4, 1), (double)4) - hxc_l_halfPixel;
+  double hxc_l_u1 = (double)hxc_i32_add_wrapping(hxc_l_tmp_call_result_n4, 1) / (double)4 - hxc_l_halfPixel;
   int32_t hxc_l_tmp_call_result_n6 = hxc_caxecraft_app_TerrainAtlas_row(hxc_l_tile);
-  double hxc_l_v0 = hxc_f64_divide_zero_safe((double)hxc_l_tmp_call_result_n6, (double)4) + hxc_l_halfPixel;
+  double hxc_l_v0 = (double)hxc_l_tmp_call_result_n6 / (double)4 + hxc_l_halfPixel;
   int32_t hxc_l_tmp_call_result_n8 = hxc_caxecraft_app_TerrainAtlas_row(hxc_l_tile);
-  double hxc_l_v1 = hxc_f64_divide_zero_safe((double)hxc_i32_add_wrapping(hxc_l_tmp_call_result_n8, 1), (double)4) - hxc_l_halfPixel;
+  double hxc_l_v1 = (double)hxc_i32_add_wrapping(hxc_l_tmp_call_result_n8, 1) / (double)4 - hxc_l_halfPixel;
   struct Color hxc_l_raw = hxc_l_tint;
   uint8_t *hxc_l_tmp_imported_field_address_n9 = &hxc_l_raw.r;
   uint8_t hxc_l_tmp_imported_field_load_result_n10 = *hxc_l_tmp_imported_field_address_n9;

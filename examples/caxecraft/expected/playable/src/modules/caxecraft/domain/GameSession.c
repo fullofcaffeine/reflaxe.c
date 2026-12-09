@@ -4932,23 +4932,23 @@ void hxc_caxecraft_domain_GameSession_refreshStatefulCollision(struct hxc_caxecr
       {
         abort();
       }
-      double hxc_l_centerX = hxc_f64_divide_zero_safe((double)hxc_l_tmp_array_get_result_n67, 1000.0);
+      double hxc_l_centerX = (double)hxc_l_tmp_array_get_result_n67 / 1000.0;
       struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n68 = (*hxc_l_self).hxc_statefulObjectPositionsMilli;
       int32_t hxc_l_tmp_array_get_result_n70;
       if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n68, (size_t)hxc_i32_add_wrapping(hxc_l_positionOffset, 1), &hxc_l_tmp_array_get_result_n70) != HXC_STATUS_OK)
       {
         abort();
       }
-      double hxc_l_minimumY = hxc_f64_divide_zero_safe((double)hxc_l_tmp_array_get_result_n70, 1000.0);
+      double hxc_l_minimumY = (double)hxc_l_tmp_array_get_result_n70 / 1000.0;
       struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n71 = (*hxc_l_self).hxc_statefulObjectPositionsMilli;
       int32_t hxc_l_tmp_array_get_result_n73;
       if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n71, (size_t)hxc_i32_add_wrapping(hxc_l_positionOffset, 2), &hxc_l_tmp_array_get_result_n73) != HXC_STATUS_OK)
       {
         abort();
       }
-      double hxc_l_centerZ = hxc_f64_divide_zero_safe((double)hxc_l_tmp_array_get_result_n73, 1000.0);
-      double hxc_l_halfWidth = hxc_f64_divide_zero_safe((double)hxc_l_widthMilli, 2000.0);
-      double hxc_l_halfDepth = hxc_f64_divide_zero_safe((double)hxc_l_depthMilli, 2000.0);
+      double hxc_l_centerZ = (double)hxc_l_tmp_array_get_result_n73 / 1000.0;
+      double hxc_l_halfWidth = (double)hxc_l_widthMilli / 2000.0;
+      double hxc_l_halfDepth = (double)hxc_l_depthMilli / 2000.0;
       struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n76 = (*hxc_l_self).hxc_activeStatefulCollision;
       double hxc_l_tmp_load_result_n77 = hxc_l_centerX;
       double hxc_l_tmp_load_result_n78 = hxc_l_halfWidth;
@@ -4961,7 +4961,7 @@ void hxc_caxecraft_domain_GameSession_refreshStatefulCollision(struct hxc_caxecr
       double hxc_l_tmp_load_result_n85 = hxc_l_halfDepth;
       double hxc_l_tmp_load_result_n86 = hxc_l_centerZ;
       int32_t hxc_l_tmp_array_push_result_n89;
-      if (hxc_array_ref_push_copy(hxc_l_tmp_class_field_load_result_n76, &(struct hxc_caxecraft_domain_DynamicCollisionBox){ .hxc_maximumX = hxc_l_tmp_load_result_n79 + hxc_l_tmp_load_result_n80, .hxc_maximumY = hxc_l_tmp_load_result_n82 + hxc_f64_divide_zero_safe((double)hxc_l_tmp_load_result_n83, 1000.0), .hxc_maximumZ = hxc_l_tmp_load_result_n86 + hxc_l_halfDepth, .hxc_minimumX = hxc_l_tmp_load_result_n77 - hxc_l_tmp_load_result_n78, .hxc_minimumY = hxc_l_tmp_load_result_n81, .hxc_minimumZ = hxc_l_tmp_load_result_n84 - hxc_l_tmp_load_result_n85 }, &hxc_l_tmp_array_push_result_n89) != HXC_STATUS_OK)
+      if (hxc_array_ref_push_copy(hxc_l_tmp_class_field_load_result_n76, &(struct hxc_caxecraft_domain_DynamicCollisionBox){ .hxc_maximumX = hxc_l_tmp_load_result_n79 + hxc_l_tmp_load_result_n80, .hxc_maximumY = hxc_l_tmp_load_result_n82 + (double)hxc_l_tmp_load_result_n83 / 1000.0, .hxc_maximumZ = hxc_l_tmp_load_result_n86 + hxc_l_halfDepth, .hxc_minimumX = hxc_l_tmp_load_result_n77 - hxc_l_tmp_load_result_n78, .hxc_minimumY = hxc_l_tmp_load_result_n81, .hxc_minimumZ = hxc_l_tmp_load_result_n84 - hxc_l_tmp_load_result_n85 }, &hxc_l_tmp_array_push_result_n89) != HXC_STATUS_OK)
       {
         abort();
       }

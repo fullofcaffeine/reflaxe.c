@@ -177,8 +177,8 @@ bool hxc_caxecraft_app_CaxecraftAtlas_drawEntityPortrait(struct Texture hxc_l_te
   }
   int32_t hxc_l_row = hxc_l_tmp_conditional_result_n9;
   struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.width, (double)4);
-  double hxc_l_sourceHeight = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.height, (double)5);
+  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
+  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)5;
   struct Texture hxc_l_tmp_native_call_argument_0_n13 = hxc_l_texture;
   bool hxc_l_tmp_short_circuit_result_n14 = hxc_l_cellIndex >= 0;
   if (hxc_l_cellIndex >= 0)
@@ -234,8 +234,8 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawEntitySprite(struct Camera3D hxc_l_cam
   }
   int32_t hxc_l_row = hxc_l_tmp_conditional_result_n9;
   struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.width, (double)4);
-  double hxc_l_sourceHeight = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.height, (double)5);
+  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
+  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)5;
   rlDrawRenderBatchActive();
   rlDisableDepthMask();
   struct Camera3D hxc_l_tmp_native_call_argument_0_n13 = hxc_l_camera;
@@ -288,8 +288,8 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawHotbarFrame(struct Texture hxc_l_textu
       }
   }
   struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.width, (double)4);
-  double hxc_l_sourceHeight = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.height, (double)4);
+  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
+  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)4;
   int32_t hxc_l_tmp_load_result_n3 = hxc_l_column;
   double hxc_l_tmp_load_result_n4 = hxc_l_sourceWidth;
   double hxc_l_tmp_load_result_n5 = hxc_l_sourceHeight;
@@ -335,8 +335,8 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawHudGlyph(struct Texture hxc_l_texture,
       }
   }
   struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.width, (double)4);
-  double hxc_l_sourceHeight = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.height, (double)4);
+  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
+  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)4;
   int32_t hxc_l_tmp_load_result_n3 = hxc_l_column;
   double hxc_l_tmp_load_result_n4 = hxc_l_sourceWidth;
   int32_t hxc_l_tmp_load_result_n5 = hxc_l_row;
@@ -407,8 +407,8 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawItem(struct Texture hxc_l_texture, enu
       }
   }
   struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.width, (double)4);
-  double hxc_l_sourceHeight = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_texture.height, (double)4);
+  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
+  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)4;
   int32_t hxc_l_tmp_load_result_n3 = hxc_l_column;
   double hxc_l_tmp_load_result_n4 = hxc_l_sourceWidth;
   int32_t hxc_l_tmp_load_result_n5 = hxc_l_row;

@@ -59,8 +59,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawEquippedIcon(struct hxc_caxecraf
     int32_t hxc_l_tmp_class_field_load_result_n10 = (*hxc_l_tmp_load_result_n9).hxc_cellIndex;
     int32_t hxc_l_row_h0ec0e12fbb87 = hxc_l_tmp_class_field_load_result_n10 / 4;
     struct Color hxc_l_this1_hdb8148a68c38 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-    double hxc_l_sourceWidth_habbb98dd9887 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_itemTexture.width, (double)4);
-    double hxc_l_sourceHeight_h0dc232f42446 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_itemTexture.height, (double)4);
+    double hxc_l_sourceWidth_habbb98dd9887 = (double)(int32_t)hxc_l_itemTexture.width / (double)4;
+    double hxc_l_sourceHeight_h0dc232f42446 = (double)(int32_t)hxc_l_itemTexture.height / (double)4;
     int32_t hxc_l_tmp_load_result_n14 = hxc_l_column_hbc6164919ec5;
     double hxc_l_tmp_load_result_n15 = hxc_l_sourceWidth_habbb98dd9887;
     int32_t hxc_l_tmp_load_result_n16 = hxc_l_row_h0ec0e12fbb87;
@@ -104,8 +104,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawEquippedIcon(struct hxc_caxecraf
       int32_t hxc_l_tmp_class_field_load_result_n32 = (*hxc_l_tmp_load_result_n31).hxc_cellIndex;
       int32_t hxc_l_row_h05df0911bf7a = hxc_l_tmp_class_field_load_result_n32 / 4;
       struct Color hxc_l_this1_hafc4acadfd5b = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-      double hxc_l_sourceWidth_hb3c02f713740 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_adventureTexture.width, (double)4);
-      double hxc_l_sourceHeight_h210091dea172 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_adventureTexture.height, (double)4);
+      double hxc_l_sourceWidth_hb3c02f713740 = (double)(int32_t)hxc_l_adventureTexture.width / (double)4;
+      double hxc_l_sourceHeight_h210091dea172 = (double)(int32_t)hxc_l_adventureTexture.height / (double)4;
       int32_t hxc_l_tmp_load_result_n36 = hxc_l_column_ha8a3739fcf3d;
       double hxc_l_tmp_load_result_n37 = hxc_l_sourceWidth_hb3c02f713740;
       int32_t hxc_l_tmp_load_result_n38 = hxc_l_row_h05df0911bf7a;
@@ -135,8 +135,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc
   {
     int32_t hxc_l_row_h9a3b7ed33a62 = hxc_l_cellIndex / 4;
     struct Color hxc_l_this1_h9a8139100dcb = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-    double hxc_l_sourceWidth_h7a303234a27f = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_itemTexture.width, (double)4);
-    double hxc_l_sourceHeight_ha2ea956e56e9 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_itemTexture.height, (double)4);
+    double hxc_l_sourceWidth_h7a303234a27f = (double)(int32_t)hxc_l_itemTexture.width / (double)4;
+    double hxc_l_sourceHeight_ha2ea956e56e9 = (double)(int32_t)hxc_l_itemTexture.height / (double)4;
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     double hxc_l_tmp_load_result_n6 = hxc_l_sourceWidth_h7a303234a27f;
@@ -161,8 +161,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc
     {
       int32_t hxc_l_row_h57284e171144 = hxc_l_cellIndex / 4;
       struct Color hxc_l_this1_heb43271ee2ea = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-      double hxc_l_sourceWidth_h9025fb217279 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_adventureTexture.width, (double)4);
-      double hxc_l_sourceHeight_heb9496def291 = hxc_f64_divide_zero_safe((double)(int32_t)hxc_l_adventureTexture.height, (double)4);
+      double hxc_l_sourceWidth_h9025fb217279 = (double)(int32_t)hxc_l_adventureTexture.width / (double)4;
+      double hxc_l_sourceHeight_heb9496def291 = (double)(int32_t)hxc_l_adventureTexture.height / (double)4;
       rlDrawRenderBatchActive();
       rlDisableDepthMask();
       double hxc_l_tmp_load_result_n20 = hxc_l_sourceWidth_h9025fb217279;
@@ -236,11 +236,11 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawWorldItems(struct hxc_caxecraft_
       hxc_l_gc_roots[4] = (const void *)NULL;
       if (hxc_l_presentation != NULL)
       {
-        double hxc_l_y = hxc_f64_divide_zero_safe((double)hxc_l_loaded.hxc_yMilli, 1000.0) + 0.42;
-        double hxc_l_z = hxc_f64_divide_zero_safe((double)hxc_l_loaded.hxc_zMilli, 1000.0);
+        double hxc_l_y = (double)hxc_l_loaded.hxc_yMilli / 1000.0 + 0.42;
+        double hxc_l_z = (double)hxc_l_loaded.hxc_zMilli / 1000.0;
         int32_t hxc_l_tmp_record_field_load_result_n15 = hxc_l_loaded.hxc_xMilli;
         double hxc_l_tmp_load_result_n16 = hxc_l_y;
-        struct Vector3 hxc_l_position = (struct Vector3){ .x = (float)hxc_f64_divide_zero_safe((double)hxc_l_tmp_record_field_load_result_n15, 1000.0), .y = (float)hxc_l_tmp_load_result_n16, .z = (float)hxc_l_z };
+        struct Vector3 hxc_l_position = (struct Vector3){ .x = (float)((double)hxc_l_tmp_record_field_load_result_n15 / 1000.0), .y = (float)hxc_l_tmp_load_result_n16, .z = (float)hxc_l_z };
         struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n19 = hxc_l_presentation;
         hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_load_result_n19;
         if (hxc_l_tmp_load_result_n19 == NULL)

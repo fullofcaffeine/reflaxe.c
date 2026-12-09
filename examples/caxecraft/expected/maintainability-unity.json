@@ -64,7 +64,7 @@
     },
     {
       "path": "src/program.c",
-      "sha256": "7d3aeed694a5bfb9e29c63414d1aefb0c53227dc3b5af1f964c91ce032f7404e"
+      "sha256": "7bade6c10bab0fa9036a0de416cb88dd7104e437629163e7d3f95b43be188170"
     }
   ],
   "summary": {
@@ -407,7 +407,7 @@
     },
     {
       "path": "src/program.c",
-      "sha256": "7d3aeed694a5bfb9e29c63414d1aefb0c53227dc3b5af1f964c91ce032f7404e",
+      "sha256": "7bade6c10bab0fa9036a0de416cb88dd7104e437629163e7d3f95b43be188170",
       "owner": {
         "kind": "amalgamation",
         "modulePath": null,
@@ -419,7 +419,7 @@
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 5284,
+      "identifierCount": 5283,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
