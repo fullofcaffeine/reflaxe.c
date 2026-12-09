@@ -1299,6 +1299,11 @@ p95 in parentheses; CPU is the median request CPU time.
 | `playable` | 448 | 68.3 s (69.4) | 64.0 s | 34.2 s (35.0) | 33.1 s |
 | `editor-shell` | 449 | 81.6 s (83.7) | 75.9 s | 41.4 s (42.9) | 39.8 s |
 
+The `runtime-level-loader` row was measured while that lane wrote the full
+symbol and runtime reports. Since `haxe_c-wlap.24` it writes the concise
+forms, so later runs of this workload measure a smaller project; compare
+them with this row only with that change in mind.
+
 The one-module edit job ran five independent sequences, each against its own
 fresh compile server. It adds two diagnostic reports and builds from a copied
 source tree, so compare its rows with each other rather than with the table
@@ -1360,7 +1365,37 @@ own it.
 For cold builds, C generated-file construction is the largest single phase,
 and it is disproportionate in the level loader: 23.7 s of a 50.2 s build for
 214 artifacts, against 10.8 s for the playable game's 448.
-`haxe_c-wlap.24` owns finding out why.
+
+**Why the level loader's construction phase was large (`haxe_c-wlap.24`).**
+The phase times only the `GeneratedFile` constructor. It encodes each artifact
+as UTF-8 and computes the SHA-256 digest that the ownership manifest records.
+On the Eval host that work grows with every byte, and the digest cache helps
+only warm requests. So the phase follows the project's total bytes, not its
+file count. The loader's focused lane did not select a concise report, so it
+wrote the full audit forms of `hxc.symbols.json` (42,085,274 bytes) and
+`hxc.runtime-plan.json` (4,735,400 bytes): 46.8 MB of its 56.0 MB project.
+The playable and editor builds already select the concise symbol report. In
+one local cold profile the symbol report alone took 51.2 s of the 74.5 s spent
+in this phase; that host was contended, so read it as a proportion only.
+
+The lane now selects `hxc_symbol_report=summary`, like the content-generation
+tracer above. Unlike that tracer, it also selects `hxc_runtime_report=summary`:
+it checks the selected runtime features, which the concise runtime report
+keeps, and it requires no individual root reasons, which that report replaces
+with counts. The tracer checks root reasons, so it keeps the full runtime
+report. A governance test (`FocusedCaseReportDetailTests`) keeps both facts
+true. Compiling the loader with the old and the new HXML gave byte-identical
+generated C and headers. Only the two reports and the manifest that holds
+their digests changed, and the project fell from 55,968,483 to 9,638,772
+bytes. A hosted Compile-time baseline rerun, and returning the lane's
+Haxe-to-C limit from its temporary 120 seconds to 60, remain open under
+`haxe_c-wlap.24`.
+
+This change avoids the cost in one lane; it does not remove it. The full
+reports stay the compiler default, so a build that keeps the default still
+pays to construct them. `haxe_c-wlap.26` owns making cold construction of
+large artifacts cheaper on Eval, and `haxe_c-wlap.27` owns a focused check of
+the concise runtime report format, which this lane is the first to read.
 
 ### One-module incremental-edit inventory
 

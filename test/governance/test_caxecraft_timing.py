@@ -1067,6 +1067,72 @@ class CaxecraftTimingTests(unittest.TestCase):
         self.assertFalse(timing["properties"]["phases"]["items"])
 
 
+def hxml_defines(text: str, later: tuple[str, ...] = ()) -> dict[str, str]:
+    """Return the defines that an HXML text and later `-D` arguments select.
+
+    Haxe applies `-D name=value` and `--define name=value` in order, so a later
+    value replaces an earlier one, and a define without a value means "1".
+    `later` holds defines passed after the HXML file, which the focused runner
+    does for each case's `haxe_defines`. Comment lines and a bare `-D` select
+    nothing. This reads only the given text; it does not follow nested HXML.
+    """
+    defines: dict[str, str] = {}
+    authored = []
+    for line in text.splitlines():
+        flag, _, argument = line.strip().partition(" ")
+        if flag in ("-D", "--define") and argument.strip():
+            authored.append(argument.strip())
+    for define in (*authored, *later):
+        name, _, value = define.partition("=")
+        defines[name] = value or "1"
+    return defines
+
+
+class FocusedCaseReportDetailTests(unittest.TestCase):
+    """Focused generated-C lanes write only the report detail that they check.
+
+    A full symbol or runtime report is a complete audit record, and every
+    generated file is hashed when it is built. In the runtime-level-loader
+    lane the full reports made most of its 56 MB output, and building them was
+    most of its cold "C generated-file construction" phase (haxe_c-wlap.24).
+    The full forms stay the compiler default, and the project-emitter and
+    symbol-registry gates cover them; a focused lane keeps full detail only for
+    what it reads.
+    """
+
+    def setUp(self) -> None:
+        self.subject = load_module("focused_case_report_subject", ROOT / "examples/caxecraft/run_haxe_c_test.py")
+
+    def defines(self, case) -> dict[str, str]:
+        text = (ROOT / "examples/caxecraft" / case.c_hxml).read_text(encoding="utf-8")
+        return hxml_defines(text, case.haxe_defines)
+
+    def test_later_defines_replace_earlier_ones_as_in_haxe(self) -> None:
+        text = (
+            "-D hxc_runtime_report=summary\n"
+            "  --define hxc_runtime_report=full\n"
+            "-D\n"
+            "# -D hxc_symbol_report=summary\n"
+            "-D flag\n"
+        )
+        self.assertEqual(hxml_defines(text), {"hxc_runtime_report": "full", "flag": "1"})
+        self.assertEqual(hxml_defines(text, ("hxc_runtime_report=summary",))["hxc_runtime_report"], "summary")
+
+    def test_runtime_level_loader_writes_concise_reports(self) -> None:
+        defines = self.defines(self.subject.CASES["runtime-level-loader"])
+        self.assertEqual(defines.get("hxc_symbol_report"), "summary")
+        self.assertEqual(defines.get("hxc_runtime_report"), "summary")
+
+    def test_concise_runtime_report_never_hides_required_root_reasons(self) -> None:
+        # The concise runtime report keeps the selected features but replaces
+        # each root reason with a count, so a lane that checks root reasons
+        # must keep the full report.
+        for name, case in self.subject.CASES.items():
+            if self.defines(case).get("hxc_runtime_report") == "summary":
+                with self.subTest(case=name):
+                    self.assertEqual(case.required_runtime_roots, ())
+
+
 class FocusedCasePhaseReceiptTests(unittest.TestCase):
     def setUp(self) -> None:
         self.subject = load_module("focused_case_phase_subject", ROOT / "examples/caxecraft/run_haxe_c_test.py")
