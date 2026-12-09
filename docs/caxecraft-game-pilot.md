@@ -407,6 +407,16 @@ still fails closed. Removing the guards themselves is compiler work, not part
 of this audit: non-null receiver contracts (`haxe_c-oogu.4`, on the dataflow
 framework of `haxe_c-oogu.2`) and bounds proofs (`haxe_c-oogu.9`).
 
+Building those syntax trees is the slow part: about 190 generated C files,
+each preprocessed by the native compiler, parsed by Clang, and certified
+in Python. The files are independent, so `play.py` extracts them in up to
+four worker processes (`TERRAIN_COVERAGE_MAX_WORKERS`; fewer when fewer CPUs
+are available). Every file still gets the same checks and its own evidence
+folder, results and the first failure are reported in source order, and the
+call walk afterwards runs once, in order. The coverage receipt records the
+worker count and the extraction and walk times, and the run prints one line
+with them.
+
 The comparison report under `examples/caxecraft/_build/benchmarks/` retains
 scene/input hashes, viewport, native tool identities, warmup and sample details,
 terrain/update/preparation times, draw/rebuild counts, cache payload, and source/binary

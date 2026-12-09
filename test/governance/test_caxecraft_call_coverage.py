@@ -424,6 +424,65 @@ void run(void) {
                 with self.assertRaisesRegex(CoverageFailure, f"__builtin_{name}"):
                     self.proof(program)
 
+    def extraction_jobs(self, prefix, **sources):
+        jobs = []
+        for name, source in sources.items():
+            path = self.root / (name + ".c")
+            if not path.exists():
+                path.write_text(PREAMBLE + source)
+            jobs.append((path, self.root / prefix / name))
+        return jobs
+
+    def extract_all(self, jobs, workers):
+        return coverage.extract_units(
+            jobs, workers=workers, compiler=self.compiler,
+            flags=("-std=c11", "-ffreestanding", "-Werror"), cwd=self.root,
+        )
+
+    def test_parallel_extraction_matches_sequential_extraction(self):
+        sources = {
+            "main": 'void helper(void); void run(void) {observe_begin(); helper(); observe_end();}',
+            "helper": 'void leaf(void); void helper(void) {leaf();}',
+            "leaf": 'int clock_read(void); void leaf(void) {(void)clock_read();}',
+        }
+        sequential = self.extract_all(self.extraction_jobs("sequential", **sources), 1)
+        parallel = self.extract_all(self.extraction_jobs("parallel", **sources), 3)
+        for units in (sequential, parallel):
+            self.assertEqual([json.loads(unit.receipt.read_text())["source"] for unit in units],
+                             [str((self.root / f"{name}.c").absolute()) for name in sources])
+        self.assertEqual(self.proof(dict(zip(sources, parallel))),
+                         self.proof(dict(zip(sources, sequential))))
+        self.assertEqual(self.proof(dict(zip(sources, parallel)))["foreignLeaves"], ["clock_read"])
+
+    def test_parallel_extraction_reports_the_first_failure_in_source_order(self):
+        jobs = self.extraction_jobs(
+            "parallel",
+            fine='void run(void) {observe_begin(); observe_end();}',
+            pragma='#pragma unreviewed_semantic_effect\nvoid other(void) {}',
+            syntax='void broken(void) { this is not C }',
+        )
+        with self.assertRaisesRegex(CoverageFailure, "unclassified coverage diagnostic"):
+            self.extract_all(jobs, 3)
+        # The earlier unit's evidence is complete, as in a sequential loop.
+        self.assertEqual(json.loads((self.root / "parallel/fine/receipt.json").read_text())["status"],
+                         "success")
+
+    def test_extraction_requires_a_positive_worker_count(self):
+        jobs = self.extraction_jobs("none", only='void run(void) {observe_begin(); observe_end();}')
+        for workers in (0, -1, True, 1.5):
+            with self.subTest(workers=workers), self.assertRaisesRegex(CoverageFailure, "worker count"):
+                self.extract_all(jobs, workers)
+
+    def test_extraction_receipt_times_each_command(self):
+        unit, = self.extract_all(
+            self.extraction_jobs("timed", only='void run(void) {observe_begin(); observe_end();}'), 1)
+        receipt = json.loads(unit.receipt.read_text())
+        self.assertTrue(all(isinstance(item["seconds"], float) and item["seconds"] >= 0
+                            for item in receipt["commands"]))
+        self.assertGreaterEqual(receipt["seconds"], sum(item["seconds"] for item in receipt["commands"]))
+        self.assertEqual([item["name"] for item in receipt["commands"]],
+                         ["dependencies", "preprocess", "ast", "diagnostics"])
+
     def test_same_named_static_functions_do_not_alias(self):
         program = self.program(main="static void helper(void) {} void other(void); void run(void) { observe_begin(); helper(); other(); observe_end(); }",
                                other="static void helper(void) { allocate(); } void other(void) { helper(); }")

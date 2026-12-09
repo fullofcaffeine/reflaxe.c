@@ -455,5 +455,24 @@ class RendererBenchmarkIntervalTests(unittest.TestCase):
         self.assertIn("--observe-renderer-interval", run.call_args.args[0])
 
 
+class TerrainCoverageWorkerTests(unittest.TestCase):
+    """The coverage worker count follows usable CPUs, within a fixed memory cap."""
+
+    def test_worker_count_uses_affinity_within_the_cap(self):
+        for cpus, expected in ((1, 1), (3, 3), (4, 4), (12, play.TERRAIN_COVERAGE_MAX_WORKERS)):
+            with self.subTest(cpus=cpus), \
+                    mock.patch.object(play.os, "sched_getaffinity", create=True,
+                                      return_value=set(range(cpus))):
+                self.assertEqual(play.terrain_coverage_workers(), expected)
+
+    def test_worker_count_falls_back_to_the_cpu_count_and_never_reaches_zero(self):
+        for count, expected in ((None, 1), (2, 2), (64, play.TERRAIN_COVERAGE_MAX_WORKERS)):
+            with self.subTest(count=count), \
+                    mock.patch.object(play.os, "sched_getaffinity", create=True,
+                                      side_effect=AttributeError), \
+                    mock.patch.object(play.os, "cpu_count", return_value=count):
+                self.assertEqual(play.terrain_coverage_workers(), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

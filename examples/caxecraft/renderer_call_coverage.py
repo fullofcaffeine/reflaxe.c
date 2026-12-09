@@ -16,15 +16,20 @@ or full-game coverage; the existing benchmark gate remains authoritative.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from typing import Iterator
 import hashlib
 import json
+import multiprocessing
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import time
 
 from renderer_diagnostics import PARSER_POLICY_VERSION, PROOF_FLAGS, matching_library
 import renderer_diagnostics
@@ -476,6 +481,7 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     detects stale inputs, not malicious concurrent mutation.
     Evidence must be a new directory; callers retain it after failures.
     """
+    unit_started = time.perf_counter()
     evidence = evidence.absolute()
     evidence.mkdir(parents=True, exist_ok=False)
     source, compiler, cwd = source.absolute(), compiler.absolute(), cwd.absolute()
@@ -488,6 +494,7 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     def command(arguments: list[str], name: str) -> str:
         stdout, stderr, code = b"", b"", None
         outcome = "failed"
+        started = time.perf_counter()
         try:
             result = run_bounded_process(arguments, cwd=cwd, capture_output=True, timeout=20,
                                          phase=f"C coverage {name}")
@@ -499,8 +506,9 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         finally:
             (evidence / f"{name}.stdout").write_bytes(stdout)
             (evidence / f"{name}.stderr").write_bytes(stderr)
-            record["commands"].append({"argv": arguments, "cwd": str(cwd), "timeout": 20,
-                                       "returncode": code, "outcome": outcome})
+            record["commands"].append({"name": name, "argv": arguments, "cwd": str(cwd), "timeout": 20,
+                                       "returncode": code, "outcome": outcome,
+                                       "seconds": round(time.perf_counter() - started, 3)})
         if outcome != "success":
             # CI logs need the compiler's reason even when no report was produced.
             # Keep the complete byte stream above; bound only its inline preview.
@@ -638,8 +646,55 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         record["error"] = str(error)
         raise
     finally:
+        # Timing is diagnostic evidence for slow CI lanes, never proof input.
+        # The command entries above carry each tool's share; the remainder is
+        # this process's own parsing and certification work.
+        record["seconds"] = round(time.perf_counter() - unit_started, 3)
         receipt.write_text(json.dumps(record, indent=2) + "\n")
     return ExtractedUnit(receipt, _sha(receipt))
+
+
+def extract_units(jobs: Sequence[tuple[Path, Path]], *, workers: int,
+                  compiler: Path, flags: tuple[str, ...], cwd: Path,
+                  preprocessor: Path | None = None,
+                  diagnostic_tools: DiagnosticTools | None = None,
+                  native_build_pins: NativeBuildPins | None = None) -> tuple[ExtractedUnit, ...]:
+    """Extract independent translation units, in parallel when workers > 1.
+
+    Each job is ``(source, evidence)``; every unit is extracted by the unchanged
+    extract_unit, with the same options and its own new evidence directory, so
+    parallelism changes when work happens but not what any receipt proves.
+    Results come back in job order. On failure, the first failing job in that
+    order is reported, as a sequential loop would report it. Once the in-order
+    wait reaches that failure, queued jobs are cancelled; jobs already running
+    or already handed to a worker finish first and keep their evidence, so
+    later units may still leave complete folders behind.
+
+    Workers are separate processes because much of each unit's cost is Python
+    parsing and certification, which threads would serialize on the GIL. The
+    ``spawn`` start method is used on every platform: it does not copy the
+    parent process, which is safe with macOS system frameworks and with any
+    thread. Each worker starts a fresh interpreter and re-runs the main
+    script's top level under the name ``__mp_main__`` (for play.py, imports and
+    constants only: well under a second), but never its ``main()``.
+    With ``workers == 1`` extraction runs in this process, exactly as before.
+    """
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise CoverageFailure(f"coverage extraction needs a positive worker count, not {workers!r}")
+    options = {"compiler": compiler, "flags": flags, "cwd": cwd, "preprocessor": preprocessor,
+               "diagnostic_tools": diagnostic_tools, "native_build_pins": native_build_pins}
+    if workers == 1 or len(jobs) < 2:
+        return tuple(extract_unit(source, evidence=evidence, **options) for source, evidence in jobs)
+    pool = ProcessPoolExecutor(max_workers=min(workers, len(jobs)),
+                               mp_context=multiprocessing.get_context("spawn"))
+    try:
+        futures = [pool.submit(extract_unit, source, evidence=evidence, **options)
+                   for source, evidence in jobs]
+        return tuple(future.result() for future in futures)
+    except BrokenProcessPool as error:
+        raise CoverageFailure(f"a coverage extraction worker stopped unexpectedly: {error}") from error
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def verified_ast(unit: ExtractedUnit, diagnostic_tools: DiagnosticTools | None = None) -> object:

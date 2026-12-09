@@ -441,6 +441,7 @@ jobs:
           retention-days: 14
 
       - name: Compare Caxecraft renderer variants
+        id: renderer-comparison
         shell: bash
         run: |
           set -euo pipefail
@@ -478,10 +479,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # A failed comparison must retain the exact published C and its integrity
-      # inventory. Unpublished transactions, native caches, and binaries are
-      # excluded; haxe_c-rl9u needs both complete generations to audit rendering.
-      - name: Preserve generated renderer projects for budget diagnosis
+      # Every run keeps the exact published C, its integrity inventory, and the
+      # small coverage receipts, which record each extraction command's time
+      # (haxe_c-rl9u audits rendering from these generations; haxe_c-wlap.22
+      # reads the timings). Unpublished transactions, native caches, and
+      # binaries are excluded. The complete coverage evidence, with every
+      # preprocessed file and syntax tree, takes about 3 minutes to upload, so
+      # it is kept only when something failed.
+      - name: Preserve generated renderer projects and coverage receipts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -489,15 +494,29 @@ jobs:
           path: |
             ${{ runner.temp }}/caxecraft-renderer-benchmark/variants/*/hxc-play-current-generation.json
             ${{ runner.temp }}/caxecraft-renderer-benchmark/variants/*/generations/
+            ${{ runner.temp }}/caxecraft-renderer-benchmark/variants/*/terrain-coverage-*/receipt.json
+            ${{ runner.temp }}/caxecraft-renderer-benchmark/variants/*/terrain-coverage-*/unit-*/receipt.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preserve complete renderer coverage evidence after a failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: caxecraft-renderer-coverage-evidence-${{ matrix.name }}
+          path: |
             ${{ runner.temp }}/caxecraft-renderer-benchmark/variants/*/terrain-coverage-*/
           if-no-files-found: warn
           retention-days: 7
 
-      # Keep correctness instrumentation separate from the timing comparison.
-      # Run after a failed comparison too, so the existing whole-project guard
-      # cannot hide the evidence needed to resolve its measured boundary.
+      # The comparison above already runs this exact build, pilot, observer and
+      # coverage proof as its chunk-cache "interval observer" variant. Repeat it
+      # here only when the comparison did not pass (it failed, or an earlier
+      # failure skipped it), so that failure cannot hide the observer evidence.
+      # After a passing comparison this step would repeat about 6 to 20 minutes
+      # of identical work (haxe_c-wlap.22).
       - name: Observe measured terrain runtime entries
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.renderer-comparison.outcome != 'success' }}
         timeout-minutes: 10
         shell: bash
         run: |
@@ -544,7 +563,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Preserve generated terrain observer projects
+      # Same split as the renderer projects above: published C and small
+      # coverage receipts always, complete coverage evidence only after a failure.
+      - name: Preserve generated terrain observer projects and coverage receipts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -552,6 +573,17 @@ jobs:
           path: |
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/hxc-play-current-generation.json
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/generations/
+            ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/terrain-coverage-*/receipt.json
+            ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/terrain-coverage-*/unit-*/receipt.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preserve complete terrain observer coverage evidence after a failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: caxecraft-renderer-observer-coverage-evidence-${{ matrix.name }}
+          path: |
             ${{ runner.temp }}/caxecraft-renderer-observation/variants/*/terrain-coverage-*/
           if-no-files-found: warn
           retention-days: 7
