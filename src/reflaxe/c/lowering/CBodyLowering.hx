@@ -6043,6 +6043,10 @@ private class FunctionBuilder {
 			case TBinop(OpAssign, left, right) if (lowerOwnedClassInitializer(left, right)):
 				// The child occupies an inline subobject of the parent. Its own
 				// constructor runs against that stable address exactly once.
+			case TBinop(OpAssign, left, right):
+				// A statement assignment is the whole expression: no enclosing
+				// operand can still hold a value that the replacement releases.
+				lowerAssignment(expression, left, right, true);
 			case TConst(_) | TLocal(_) | TArray(_, _) | TField(_, _) | TCast(_, _) | TBinop(_, _, _) | TUnop(_, _, _):
 				lowerValue(expression);
 			case TCall(_, _) if (isEnumConstructorExpression(expression)):
@@ -9357,7 +9361,7 @@ private class FunctionBuilder {
 					unsupported(expression, "TCall(Void-used-as-value)");
 				}
 				result;
-			case TBinop(OpAssign, left, right): lowerAssignment(expression, left, right);
+			case TBinop(OpAssign, left, right): lowerAssignment(expression, left, right, false);
 			case TBinop(OpAssignOp(operation), left, right): lowerCompoundAssignment(expression, operation, left, right);
 			case TBinop(OpBoolAnd, left, right): lowerLazyBoolean(expression, left, right, false);
 			case TBinop(OpBoolOr, left, right): lowerLazyBoolean(expression, left, right, true);
@@ -11599,7 +11603,25 @@ private class FunctionBuilder {
 		};
 	}
 
-	function lowerAssignment(expression:TypedExpr, left:TypedExpr, right:TypedExpr):LoweredValue {
+	/**
+		Lower one Haxe assignment `left = right` and return the stored value.
+
+		`statementPosition` is true when the assignment is a whole statement and
+		false when an enclosing expression uses its value. The difference matters
+		for a reference-counted Array replacement, which releases the old
+		container. In value position an enclosing expression can already hold a
+		borrowed read of that container. For example, with Haxe's static analyzer
+		off (`@:analyzer(ignore)`), `values.push((values = [2, 3]).length)` reads
+		`values` for the receiver first, then the assignment would release it,
+		and the push would write to freed memory. For a local, Haxe's analyzer
+		normally moves such an assignment into its own statement first. For a
+		field it does not, so a nested field replacement reaches this point in
+		every build. haxe.c does not depend on that normalization for memory
+		safety: a nested replacement of either kind fails closed through
+		`unsupported` with the exact `nested-Array-replacement-not-admitted`
+		node name.
+	**/
+	function lowerAssignment(expression:TypedExpr, left:TypedExpr, right:TypedExpr, statementPosition:Bool):LoweredValue {
 		switch unwrapExpression(left).expr {
 			case TField(receiver, FDynamic(name)):
 				return lowerDynamicFieldSet(expression, receiver, name, right);
@@ -11643,8 +11665,13 @@ private class FunctionBuilder {
 		if (target.mapping.ownedClassValue() != null)
 			unsupported(expression, "TBinop(OpAssign:owned-class-field-reassignment-not-admitted)");
 		final managedArray = target.mapping.arrayValue();
-		if (managedArray != null && !isDirectMutableArrayField(left))
+		final arrayLocalCleanupId = managedArray == null ? null : admittedArrayLocalReplacement(expression, left, managedArray);
+		if (managedArray != null && arrayLocalCleanupId == null && !isDirectMutableArrayField(left))
 			unsupported(expression, "TBinop(OpAssign:managed-Array-reassignment-not-admitted)");
+		// The traced form releases nothing, so only a reference-counted
+		// replacement can free a container that an enclosing operand still reads.
+		if (managedArray != null && !managedArray.managedByCollector && !statementPosition)
+			unsupported(expression, "TBinop(OpAssign:nested-Array-replacement-not-admitted)");
 		if (target.mapping.stringMapValue() != null)
 			unsupported(expression, "TBinop(OpAssign:managed-StringMap-reassignment-not-admitted)");
 		if (target.mapping.bytesValue() != null)
@@ -11667,12 +11694,16 @@ private class FunctionBuilder {
 			// Besides preserving the old value when right-side allocation fails,
 			// this ordering keeps an alias to the same container alive through
 			// `field = aliasOfField`.
-			final replacement = captureManagedValue(value, target.mapping, right.pos, "array-field-assignment-replacement");
+			// An owned local uses the same order. Its scope-exit cleanup releases
+			// the local's place, not the first value stored there, so every normal,
+			// early-return, loop-jump, and failure exit releases the newest owner.
+			final role = arrayLocalCleanupId == null ? "array-field" : "array-local";
+			final replacement = captureManagedValue(value, target.mapping, right.pos, role + "-assignment-replacement");
 			final sourceSpan = sourceSpan(expression.pos);
-			appendInstruction(null, IRIORelease(stableTarget.place, IRIRuntime("array")), sourceSpan, "release-array-field-assignment-target");
-			appendInstruction(null, IRIOStore(stableTarget.place, replacement.id), sourceSpan, "store-array-field-assignment-replacement");
-			runtimeRequirements.push(new CBodyRuntimeRequirement("array", "cleanup-release", "ordinary Haxe Array field replacement", sourceSpan,
-				expression.pos));
+			appendInstruction(null, IRIORelease(stableTarget.place, IRIRuntime("array")), sourceSpan, "release-" + role + "-assignment-target");
+			appendInstruction(null, IRIOStore(stableTarget.place, replacement.id), sourceSpan, "store-" + role + "-assignment-replacement");
+			runtimeRequirements.push(new CBodyRuntimeRequirement("array", "cleanup-release",
+				arrayLocalCleanupId == null ? "ordinary Haxe Array field replacement" : "ordinary Haxe Array local replacement", sourceSpan, expression.pos));
 			return replacement;
 		}
 		final optional = target.mapping.optionalValue();
@@ -11893,13 +11924,53 @@ private class FunctionBuilder {
 	}
 
 	/**
-	 * Recognize the narrow whole-Array destination whose ownership is proven.
+		Decide whether `left = right` may replace an authored Array local.
+
+		A `var` whose Array declaration registered an owner (a retained alias or
+		a moved fresh container) holds exactly one reference, and its cleanup
+		releases whatever the local holds when the scope ends. Replacing it is
+		then the field protocol: acquire the replacement, release the old
+		owner, store. Returns that local's cleanup id when the shape is
+		admitted, null when `left` is not a local, and fails closed through
+		`unsupported` for a local that cannot use the protocol:
+
+		- an Array<Class> local is traced by the collector, and roots belong to
+		  values rather than locals, so a replacement made in a loop could leave
+		  the stored container unrooted;
+		- a local that borrows an enum payload in a `switch` arm has no owner of
+		  its own, so releasing it would free the payload that the enum still
+		  holds. (Array parameters that the body assigns are rejected earlier, as
+		  `mutable-parameter-type-not-admitted`.)
+
+		The caller admits the replacement only as a whole statement (see
+		`lowerAssignment`). Nested source such as `list.push((list = next()).length)`
+		still works in ordinary builds, because Haxe's static analyzer moves the
+		assignment into its own statement and copies the earlier read of `list`
+		into a separate local with its own owner. The nested cases in the
+		array-runtime differential test check that order against Eval under the
+		sanitizers. Without the analyzer, the same source fails closed.
+	**/
+	function admittedArrayLocalReplacement(expression:TypedExpr, left:TypedExpr, managedArray:CPreparedBodyArray):Null<String> {
+		final compilerId = switch unwrapExpression(left).expr {
+			case TLocal(variable): variable.id;
+			case _: return null;
+		};
+		if (managedArray.managedByCollector)
+			return unsupported(expression, "TBinop(OpAssign:traced-Array-local-reassignment-not-admitted)");
+		final cleanupId = arrayCleanupActionIdsByCompilerId.get(compilerId);
+		if (cleanupId == null)
+			return unsupported(expression, "TBinop(OpAssign:unowned-Array-local-reassignment-not-admitted)");
+		return cleanupId;
+	}
+
+	/**
+	 * Recognize the narrow whole-Array field destination whose ownership is proven.
 	 *
 	 * Constructor initialization has a separate path because no previous field
-	 * owner exists yet. Ordinary replacement is admitted only for a mutable
-	 * instance field; local, static, indexed, and indirect whole-Array places
-	 * keep their existing fail-closed diagnostic until they have an equivalent
-	 * lifetime proof.
+	 * owner exists yet. Ordinary replacement is admitted for a mutable instance
+	 * field here and for an owned local in `admittedArrayLocalReplacement`;
+	 * static, indexed, and indirect whole-Array places keep their existing
+	 * fail-closed diagnostic until they have an equivalent lifetime proof.
 	 */
 	static function isDirectMutableArrayField(expression:TypedExpr):Bool {
 		return switch unwrapExpression(expression).expr {
