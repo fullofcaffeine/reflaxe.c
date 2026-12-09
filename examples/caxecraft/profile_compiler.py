@@ -2548,7 +2548,8 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
         default=None,
         help=(
             "override one compiler request timeout from 1 through 600 seconds "
-            "for a local correctness diagnostic; this does not change a budget"
+            "for a correctness diagnostic or a hosted measurement run; this "
+            "does not change a budget"
         ),
     )
     return parser.parse_args(list(argv))
