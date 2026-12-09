@@ -1190,10 +1190,11 @@ CASES = {
         # The authored village now has more than one thousand compact terrain
         # runs. This complete parser/publication fault matrix is intentionally
         # broader than the focused landmark check. The wider physical world
-        # also doubles its resolved terrain initialization. Keep both timeouts
-        # bounded without treating this unoptimized diagnostic lane as a load
-        # or generation-time budget.
-        c_build_timeout_seconds=120,
+        # also doubles its resolved terrain initialization, so the unoptimized
+        # native run keeps a bounded 40-second allowance. It is not a load or
+        # generation-time budget. The Haxe-to-C build uses the default
+        # 60-second limit again: with concise reports (haxe_c-wlap.24) its
+        # hosted Ubuntu cold build measured 36.3 s median and 36.4 s maximum.
         native_timeout_seconds=40,
     ),
     "scenario-native-codec": HaxeCTestCase(

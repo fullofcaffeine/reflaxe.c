@@ -1123,6 +1123,15 @@ class FocusedCaseReportDetailTests(unittest.TestCase):
         self.assertEqual(defines.get("hxc_symbol_report"), "summary")
         self.assertEqual(defines.get("hxc_runtime_report"), "summary")
 
+    def test_runtime_level_loader_keeps_the_default_build_limit(self) -> None:
+        # The concise reports brought the hosted Ubuntu cold build to 36.3 s
+        # median, so the lane needs no wider Haxe-to-C limit than the default
+        # (haxe_c-wlap.24). A wider limit hides a regression and needs an owner
+        # decision; this check makes such a change visible in review.
+        default = self.subject.HaxeCTestCase.__dataclass_fields__["c_build_timeout_seconds"].default
+        self.assertEqual(default, 60)
+        self.assertEqual(self.subject.CASES["runtime-level-loader"].c_build_timeout_seconds, default)
+
     def test_concise_runtime_report_never_hides_required_root_reasons(self) -> None:
         # The concise runtime report keeps the selected features but replaces
         # each root reason with a count, so a lane that checks root reasons
