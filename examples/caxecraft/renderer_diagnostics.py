@@ -39,9 +39,12 @@ def matching_library(compiler: Path) -> Path:
     return found.pop()
 
 
-# Byte spellings that the main-buffer token scan rejects: the two pragma
-# operators and the digraph and trigraph spellings of "#".
-_REJECTED_SPELLINGS = (b"_Pragma", b"__pragma", b"%:", b"??=")
+# Spellings that the main-buffer token scan rejects: the two pragma operators,
+# and the digraph and trigraph spellings of "#" with the number of one-byte
+# tokens each one spans. The scan and its byte pre-check both read these.
+_PRAGMA_OPERATORS = (b"_Pragma", b"__pragma")
+_ALTERNATE_HASHES = ((2, b"%:"), (3, b"??="))
+_REJECTED_SPELLINGS = _PRAGMA_OPERATORS + tuple(marker for _, marker in _ALTERNATE_HASHES)
 
 
 def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, ...]:
@@ -93,8 +96,8 @@ def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, .
             len(previous) >= count
             and b"".join(item.group() for item in previous[-count:]) == marker
             and previous[-1].end() - previous[-count].start() == len(marker)
-            for count, marker in ((2, b"%:"), (3, b"??=")))
-        if spelling in (b"_Pragma", b"__pragma") or alternate:
+            for count, marker in _ALTERNATE_HASHES)
+        if spelling in _PRAGMA_OPERATORS or alternate:
             raise ValueError("unsupported directive spelling in multi-buffer parser input")
     marker = re.compile(rb'[ \t]*#[ \t]+[0-9]+[ \t]+"([^"\\]*)"(?:[ \t]+[1-4])*[ \t]*')
     for line in source.splitlines():

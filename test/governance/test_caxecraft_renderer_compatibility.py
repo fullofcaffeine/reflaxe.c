@@ -241,7 +241,7 @@ class InputTokenContracts(unittest.TestCase):
 
 
 def byte_loop_tokens(data):
-    """The byte-at-a-time lexer that _tokens replaced, frozen as its oracle.
+    """The Python lexer loop that _tokens replaced, frozen as its oracle.
 
     _tokens now scans with one regular expression because this loop dominated
     GCC coverage extraction (haxe_c-wlap.22). Every certificate reads token
@@ -287,7 +287,7 @@ def byte_loop_tokens(data):
 
 
 class LexerEquivalence(unittest.TestCase):
-    """The regular-expression lexer keeps the byte loop's tokens and failures."""
+    """The regular-expression lexer keeps the old loop's tokens and failures."""
 
     def outcome(self, lexer, data):
         try:
@@ -300,7 +300,7 @@ class LexerEquivalence(unittest.TestCase):
         self.assertEqual(self.outcome(compatibility._tokens, data), self.outcome(byte_loop_tokens, data), data)
 
     def test_authored_edge_cases_match_the_byte_loop(self):
-        for data in (b"", b"  \t\v\f\r\n", b"a//c\nb", b"a// end", b"a/*x*/b", b"/*/ */", b"/*/",
+        for data in (b"", b"  \t\v\f\r\n", b"a//c\nb", b"a// end", b"a/*x*/b", b"/*a*/b/*c*/", b"/*/ */", b"/*/",
                      b"/* never", b"//*not block*/\nx", b'"a\\"b"', b'"a\\\nb"', b'"a\nb"', b'"a',
                      b'"a\\', b"'\\''", b"'\"'", b'"\'"', b"0x1.fp+3", b"1e+5", b"9..._z", b"1\xaa\xb2\xd7\xf7\xff",
                      b"1\x80", b"_Float128 x;", b"a\xffb", b"#include", b"{}()[],;", b"\x00a"):

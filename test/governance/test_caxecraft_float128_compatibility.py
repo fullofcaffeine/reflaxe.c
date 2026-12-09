@@ -96,8 +96,10 @@ class Float128Origins(unittest.TestCase):
                        b'%:include "other.h"\n', b'_Pragma("once")\n'):
             with self.subTest(prefix=prefix), self.assertRaises(ValueError):
                 diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
-        # Alternate directive spellings are rejected by the token scan itself.
-        for prefix in (b'%:include "other.h"\n', b'??=include "other.h"\n'):
+        # Pragma operators and alternate directive spellings are rejected by
+        # the token scan itself, not by the line-marker grammar below it.
+        for prefix in (b'%:include "other.h"\n', b'??=include "other.h"\n',
+                       b'_Pragma("once")\n', b'__pragma(once)\n'):
             with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "directive spelling"):
                 diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
 

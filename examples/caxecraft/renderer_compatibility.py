@@ -36,15 +36,15 @@ PACK = b"__builtin_va_arg_pack"
 PACK_LENGTH = b"__builtin_va_arg_pack_len"
 OBJECT_SIZE = {b"__builtin_object_size", b"__builtin_dynamic_object_size"}
 IDENT = re.compile(rb"[A-Za-z_][A-Za-z_0-9]*")
-# Bytes that continue a number after its first digit. The byte-at-a-time lexer
+# Bytes that continue a number after its first digit. The Python lexer loop
 # that _LEXEME replaced tested chr(byte).isalnum(), which also admits Latin-1
 # letters and digits above 0x7f, so the class spells exactly that set.
 _NUMBER_TAIL = bytes(byte for byte in range(256) if chr(byte).isalnum() or byte in b"._")
 # One left-to-right scan in the regular-expression engine. The alternatives
 # keep the old lexer's order: whitespace and comments are skipped, then a
-# complete character literal, an identifier, a number or any single byte is a
-# token. A comment or literal without its end matches open_* instead, and
-# _tokens turns it into the old failure message at the same first position.
+# complete string or character literal, an identifier, a number or any single
+# byte is a token. A comment or literal without its end matches open_* instead,
+# and _tokens turns it into the old failure message at the same first position.
 _LEXEME = re.compile(
     rb"(?P<skip>[ \t\r\n\v\f]+|//[^\n]*|/\*.*?\*/)"
     rb"|(?P<open_comment>/\*)"
@@ -99,11 +99,13 @@ def _tokens(data):
 
     Every certificate in this module reads these offsets, and one GCC parser
     input holds megabytes of preprocessed header declarations (2 to 18 MB in
-    the units measured for haxe_c-wlap.22). The scan used to step through them
-    one byte at a time in Python, which was the largest share of GCC's
-    in-process coverage time. _LEXEME now finds each token in one pass; the
-    governance tests compare it with a frozen copy of that byte loop,
-    including the failure messages.
+    the units measured for haxe_c-wlap.22). The scan used to be a Python loop
+    per token that also stepped byte by byte through literals and number
+    tails. In CI run 48336140290 the two GCC steps that each run it once,
+    parser-input preparation and the Float128 scan, took 192 of the 485
+    in-process seconds summed over units. _LEXEME now finds each token in one
+    regular-expression pass; the governance tests compare it with a frozen
+    copy of that loop, including the failure messages.
     """
     result = []
     append = result.append
