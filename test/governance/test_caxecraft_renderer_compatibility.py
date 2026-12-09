@@ -7,6 +7,8 @@ as a measured call, marker owner, or reviewed foreign leaf.
 from pathlib import Path
 import copy
 import json
+import random
+import re
 import shutil
 import sys
 import tempfile
@@ -236,6 +238,87 @@ class InputTokenContracts(unittest.TestCase):
             compatibility.prepare_parser_input(source)
         self.assertEqual([entry.args[0] for entry in scan.call_args_list].count(source), 1)
         self.assertEqual(compatibility._input_tokens(source), tuple(compatibility._tokens(source)))
+
+
+def byte_loop_tokens(data):
+    """The byte-at-a-time lexer that _tokens replaced, frozen as its oracle.
+
+    _tokens now scans with one regular expression because this loop dominated
+    GCC coverage extraction (haxe_c-wlap.22). Every certificate reads token
+    offsets, so the two must agree on every token and every failure message.
+    """
+    result = []
+    i = 0
+    while i < len(data):
+        if whitespace := re.compile(rb"[ \t\r\n\v\f]+").match(data, i):
+            i = whitespace.end()
+            continue
+        start = i
+        if data[i : i + 2] in (b"//", b"/*"):
+            if data[i : i + 2] == b"//":
+                end = data.find(b"\n", i + 2)
+                i = len(data) if end < 0 else end
+            else:
+                end = data.find(b"*/", i + 2)
+                if end < 0:
+                    raise compatibility.CompatibilityFailure("unterminated comment")
+                i = end + 2
+            continue
+        if data[i] in (34, 39):
+            quote = data[i]
+            i += 1
+            while i < len(data) and data[i] != quote:
+                if data[i] == 10:
+                    raise compatibility.CompatibilityFailure("newline in literal")
+                i += 2 if data[i] == 92 else 1
+            if i >= len(data):
+                raise compatibility.CompatibilityFailure("unterminated literal")
+            i += 1
+        elif identifier := re.compile(rb"[A-Za-z_][A-Za-z_0-9]*").match(data, i):
+            i = identifier.end()
+        elif 48 <= data[i] <= 57:
+            i += 1
+            while i < len(data) and (chr(data[i]).isalnum() or data[i] in b"._"):
+                i += 1
+        else:
+            i += 1
+        result.append((data[start:i], start, i))
+    return result
+
+
+class LexerEquivalence(unittest.TestCase):
+    """The regular-expression lexer keeps the byte loop's tokens and failures."""
+
+    def outcome(self, lexer, data):
+        try:
+            return [tuple(token) if isinstance(token, tuple) else (token.text, token.start, token.end)
+                    for token in lexer(data)]
+        except compatibility.CompatibilityFailure as error:
+            return ("failure", str(error))
+
+    def assertSameTokens(self, data):
+        self.assertEqual(self.outcome(compatibility._tokens, data), self.outcome(byte_loop_tokens, data), data)
+
+    def test_authored_edge_cases_match_the_byte_loop(self):
+        for data in (b"", b"  \t\v\f\r\n", b"a//c\nb", b"a// end", b"a/*x*/b", b"/*/ */", b"/*/",
+                     b"/* never", b"//*not block*/\nx", b'"a\\"b"', b'"a\\\nb"', b'"a\nb"', b'"a',
+                     b'"a\\', b"'\\''", b"'\"'", b'"\'"', b"0x1.fp+3", b"1e+5", b"9..._z", b"1\xaa\xb2\xd7\xf7\xff",
+                     b"1\x80", b"_Float128 x;", b"a\xffb", b"#include", b"{}()[],;", b"\x00a"):
+            with self.subTest(data=data):
+                self.assertSameTokens(data)
+
+    def test_seeded_random_inputs_match_the_byte_loop(self):
+        alphabet = [b"/", b"*", b"\"", b"'", b"\\", b"\n", b"\r", b" ", b"\t", b"\v", b"\f", b"a", b"_",
+                    b"Z", b"0", b"9", b".", b"e", b"+", b"x", b"\xaa", b"\xb2", b"\xd7", b"\xf7", b"\xff",
+                    b"\x80", b"{", b"#", b"\x00"]
+        rng = random.Random(20261209)
+        for _ in range(20000):
+            data = b"".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 20)))
+            self.assertSameTokens(data)
+
+    def test_forwarding_fixtures_match_the_byte_loop(self):
+        for data in (FORWARD.encode(), CONDITIONAL, MARKERS.encode()):
+            self.assertSameTokens(data)
 
 
 class ForwardingContracts(unittest.TestCase):
