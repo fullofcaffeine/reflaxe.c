@@ -473,6 +473,47 @@ void run(void) {
             with self.subTest(workers=workers), self.assertRaisesRegex(CoverageFailure, "worker count"):
                 self.extract_all(jobs, workers)
 
+    def proof_with_workers(self, units, workers):
+        return coverage.prove_interval(units, begin="observe_begin", end="observe_end",
+                                       forbidden={"allocate"}, reviewed_leaves={"clock_read"},
+                                       workers=workers)
+
+    def test_parallel_proof_matches_sequential_proof(self):
+        sources = {
+            "main": 'void helper(void); void run(void) {observe_begin(); helper(); observe_end();}',
+            "helper": 'void leaf(void); void helper(void) {leaf();}',
+            "leaf": 'int clock_read(void); void leaf(void) {(void)clock_read();}',
+        }
+        units = dict(zip(sources, self.extract_all(self.extraction_jobs("proof", **sources), 1)))
+        self.assertEqual(self.proof_with_workers(units, 3), self.proof_with_workers(units, 1))
+        # Static functions stay private to their unit after the parts merge.
+        program = self.program(
+            main="static void helper(void) {} void other(void); void run(void) { observe_begin(); helper(); other(); observe_end(); }",
+            other="static void helper(void) { allocate(); } void other(void) { helper(); }")
+        for workers in (1, 2):
+            with self.subTest(workers=workers), self.assertRaisesRegex(CoverageFailure, "prohibited call"):
+                self.proof_with_workers(program, workers)
+
+    def test_parallel_proof_reports_the_first_failure_in_unit_order(self):
+        sources = {
+            "main": 'void run(void) {observe_begin(); observe_end();}',
+            "tree": 'void tree(void) {}',
+            "receipt": 'void receipt(void) {}',
+        }
+        units = dict(zip(sources, self.extract_all(self.extraction_jobs("broken", **sources), 1)))
+        ast = Path(json.loads(units["tree"].receipt.read_text())["ast"])
+        ast.write_bytes(ast.read_bytes() + b"\n")
+        units["receipt"].receipt.write_bytes(units["receipt"].receipt.read_bytes() + b"\n")
+        with self.assertRaisesRegex(CoverageFailure, "extracted AST identity changed"):
+            self.proof_with_workers(units, 3)
+
+    def test_proof_requires_a_positive_worker_count(self):
+        units = dict(zip(["only"], self.extract_all(
+            self.extraction_jobs("count", only='void run(void) {observe_begin(); observe_end();}'), 1)))
+        for workers in (0, -1, True, 1.5):
+            with self.subTest(workers=workers), self.assertRaisesRegex(CoverageFailure, "worker count"):
+                self.proof_with_workers(units, workers)
+
     def test_extraction_receipt_times_each_command(self):
         unit, = self.extract_all(
             self.extraction_jobs("timed", only='void run(void) {observe_begin(); observe_end();}'), 1)

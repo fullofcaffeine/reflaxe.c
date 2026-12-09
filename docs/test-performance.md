@@ -397,9 +397,11 @@ the pure-Python tokenizer, about 0.15 s per pass over 1.3 MB on a developer
 machine: GCC's glibc headers carry allocator and format attributes, each of
 their certificates rescanned the whole preprocessed input, and the two Float128
 checks each rescanned the parser input. Extraction now tokenizes each whole
-input once and shares the tokens between those checks. Runners vary too: on the
-previous run's runner the same Haxe compile took 81 s instead of 113 s, so
-compare phases within one run.
+input once and shares the tokens between those checks. The proof's per-unit
+work (re-verifying the evidence and loading each syntax tree) now also runs
+in coverage workers; the main process receives each unit's function bodies,
+merges them and walks the graph. Runners vary too: on the previous run's runner the same Haxe compile
+took 81 s instead of 113 s, so compare phases within one run.
 
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
