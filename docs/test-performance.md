@@ -1360,7 +1360,30 @@ own it.
 For cold builds, C generated-file construction is the largest single phase,
 and it is disproportionate in the level loader: 23.7 s of a 50.2 s build for
 214 artifacts, against 10.8 s for the playable game's 448.
-`haxe_c-wlap.24` owns finding out why.
+
+**Why the level loader's construction phase was large (`haxe_c-wlap.24`).**
+The phase times only the `GeneratedFile` constructor. It encodes each artifact
+as UTF-8 and computes the SHA-256 digest that the ownership manifest records.
+On the Eval host that work grows with every byte, and the digest cache helps
+only warm requests. So the phase follows the project's total bytes, not its
+file count. The loader's focused lane did not select a concise report, so it
+wrote the full audit forms of `hxc.symbols.json` (42,085,274 bytes) and
+`hxc.runtime-plan.json` (4,735,400 bytes): 46.8 MB of its 56.0 MB project.
+The playable and editor builds already select the concise symbol report. In
+one local cold profile the symbol report alone took 51.2 s of the 74.5 s spent
+in this phase; that host was contended, so read it as a proportion only.
+
+The lane now selects `hxc_symbol_report=summary` and
+`hxc_runtime_report=summary`, like the content-generation tracer above. It
+checks the selected runtime features, which the concise runtime report keeps,
+and it requires no individual root reasons, which that report replaces with
+counts. A governance test (`FocusedCaseReportDetailTests`) keeps both facts
+true. Compiling the loader with the old and the new HXML gave byte-identical
+generated C and headers. Only the two reports and the manifest that holds
+their digests changed, and the project fell from 55,968,483 to 9,638,772
+bytes. A hosted Compile-time baseline rerun, and returning the lane's
+Haxe-to-C limit from its temporary 120 seconds to 60, remain open under
+`haxe_c-wlap.24`.
 
 ### One-module incremental-edit inventory
 

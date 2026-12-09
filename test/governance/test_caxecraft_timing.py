@@ -1067,6 +1067,40 @@ class CaxecraftTimingTests(unittest.TestCase):
         self.assertFalse(timing["properties"]["phases"]["items"])
 
 
+class FocusedCaseReportDetailTests(unittest.TestCase):
+    """Focused generated-C lanes write only the report detail that they check.
+
+    A full symbol or runtime report is a complete audit record, and every
+    generated file is hashed when it is built. In the runtime-level-loader
+    lane the full reports made most of its 56 MB output, and building them was
+    most of its cold "C generated-file construction" phase (haxe_c-wlap.24).
+    The project-emitter and symbol-registry gates keep full per-symbol and
+    per-root evidence; a focused lane keeps full detail only for what it reads.
+    """
+
+    def setUp(self) -> None:
+        self.subject = load_module("focused_case_report_subject", ROOT / "examples/caxecraft/run_haxe_c_test.py")
+
+    def defines(self, case) -> set[str]:
+        lines = (ROOT / "examples/caxecraft" / case.c_hxml).read_text(encoding="utf-8").splitlines()
+        authored = {line.split(None, 1)[1].strip() for line in lines if line.startswith("-D ")}
+        return authored | set(case.haxe_defines)
+
+    def test_runtime_level_loader_writes_concise_reports(self) -> None:
+        defines = self.defines(self.subject.CASES["runtime-level-loader"])
+        self.assertIn("hxc_symbol_report=summary", defines)
+        self.assertIn("hxc_runtime_report=summary", defines)
+
+    def test_concise_runtime_report_never_hides_required_root_reasons(self) -> None:
+        # The concise runtime report keeps the selected features but replaces
+        # each root reason with a count, so a lane that checks root reasons
+        # must keep the full report.
+        for name, case in self.subject.CASES.items():
+            if "hxc_runtime_report=summary" in self.defines(case):
+                with self.subTest(case=name):
+                    self.assertEqual(case.required_runtime_roots, ())
+
+
 class FocusedCasePhaseReceiptTests(unittest.TestCase):
     def setUp(self) -> None:
         self.subject = load_module("focused_case_phase_subject", ROOT / "examples/caxecraft/run_haxe_c_test.py")
