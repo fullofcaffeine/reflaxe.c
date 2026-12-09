@@ -18,6 +18,7 @@ object-size or arbitrary format-string equivalence. haxe_c-rl9u owns integration
 from __future__ import annotations
 
 from dataclasses import dataclass
+import functools
 from pathlib import Path
 import re
 
@@ -111,11 +112,28 @@ def _tokens(data):
     return result
 
 
+@functools.lru_cache(maxsize=2)
+def _input_tokens(data: bytes) -> tuple[_Token, ...]:
+    """Tokens of one whole parser input, scanned once per input.
+
+    Certification reads the same input several times: forwarding preparation
+    runs once in extraction and again in its certificate, Float128 offsets run
+    twice, and every allocator or format certificate looks up its attribute.
+    GCC's glibc headers bring several such attributes per translation unit, and
+    each lookup used to rescan the whole diagnostic-neutral input (about 1.3 MB
+    in Caxecraft). Tokens depend only on the bytes, so callers share one
+    immutable tuple; changed bytes are a different key and are scanned afresh.
+    The two entries hold the diagnostic-neutral and the parser input of the unit
+    in progress, and extract_unit empties the cache when that unit finishes.
+    """
+    return tuple(_tokens(data))
+
+
 def float128_offsets(source: bytes) -> tuple[int, ...]:
     """Return real type-spelling occurrences; comments and literals cannot opt in."""
     if b"_Float128" not in source:
         return ()
-    return tuple(token.start for token in _tokens(source) if token.text == b"_Float128")
+    return tuple(token.start for token in _input_tokens(source) if token.text == b"_Float128")
 
 
 def require_float128_header(header: bytes) -> None:
@@ -481,7 +499,7 @@ def _certify_conditional(owner, body, edits, declarations, original, derived, pa
     Pack-length zero is parser scaffolding, never a claim about native argument
     count. The owner stays excluded by linkage before any graph traversal.
     """
-    tokens = [t for t in _tokens(original) if edits[0].body_start <= t.start < edits[0].body_end]
+    tokens = [t for t in _input_tokens(original) if edits[0].body_start <= t.start < edits[0].body_end]
     tree, lengths = _conditional_body(tokens)
     _require(all(e.conditional and e.length_ranges == lengths for e in edits), "conditional edit group mismatch")
     for node in _walk(body):
@@ -560,7 +578,7 @@ def _certify_conditional(owner, body, edits, declarations, original, derived, pa
 
 def prepare_parser_input(original: bytes) -> tuple[bytes, tuple[ForwardingEdit, ...]]:
     """Propose offset-preserving edits; this step grants no coverage authority."""
-    ts = _tokens(original)
+    ts = _input_tokens(original)
     stack = []
     pairs = {}
     owners = {}
@@ -737,6 +755,8 @@ def _certify_forwarding(original, derived, ast, *, parse_returncode, marker_name
         parse_returncode == 0 and ast.get("kind") == "TranslationUnitDecl",
         "complete successful parse required",
     )
+    # The tokens may come from _input_tokens' cache, but only for identical
+    # bytes; the edits and parser bytes are still rebuilt here and compared.
     expected, edits = prepare_parser_input(original)
     _require(derived == expected, "parser compatibility bytes differ")
     if not edits:
@@ -868,7 +888,7 @@ def _is_plain_pointer(t):
 def _gnu_attribute_tokens(source, node):
     """Only an exact singleton GNU attribute list; reject other namespaces/lists."""
     a, b = _extent(node)
-    ts = _tokens(source)
+    ts = _input_tokens(source)
     starts = [i for i, t in enumerate(ts) if t.start == a]
     _require(len(starts) == 1, "attribute start absent")
     i = starts[0]

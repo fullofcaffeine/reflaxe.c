@@ -385,6 +385,22 @@ keeps the published C and the small coverage receipts, which time each extractio
 (every preprocessed file and syntax tree) is uploaded only after a failure.
 Issue `haxe_c-wlap.22` owns bringing both jobs under their 30-minute limit.
 
+Run 48295848718 on `123bf410` (hosted ubuntu-latest, 4 vCPUs) shows where an
+observer build's coverage time goes. A Caxecraft translation unit preprocesses
+to about 1.3 MB of C and a 57 MB Clang syntax tree (JSON) on average. On the
+Clang lane, extracting 188 units with 4 workers took about 153 s and the
+single-process call-graph proof about 121 s. Summed over units, the Python
+work inside each extraction (about 345 s) outweighed Clang's own syntax-tree
+pass (about 162 s). On the GCC lane the same Python work summed to 2,084 s,
+extraction took 592 s and the proof 264 s. Profiling a real unit pointed at
+the pure-Python tokenizer, about 0.15 s per pass over 1.3 MB on a developer
+machine: GCC's glibc headers carry allocator and format attributes, each of
+their certificates rescanned the whole preprocessed input, and the two Float128
+checks each rescanned the parser input. Extraction now tokenizes each whole
+input once and shares the tokens between those checks. Runners vary too: on the
+previous run's runner the same Haxe compile took 81 s instead of 113 s, so
+compare phases within one run.
+
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
 four shard lists exactly reproduces the canonical `test:toolchain` sequence,
