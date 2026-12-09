@@ -651,6 +651,9 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         # this process's own parsing and certification work.
         record["seconds"] = round(time.perf_counter() - unit_started, 3)
         receipt.write_text(json.dumps(record, indent=2) + "\n")
+        # The shared tokens of this unit's two inputs (tens of MB) are not
+        # needed by the next unit; free them before its syntax tree loads.
+        renderer_compatibility._input_tokens.cache_clear()
     return ExtractedUnit(receipt, _sha(receipt))
 
 

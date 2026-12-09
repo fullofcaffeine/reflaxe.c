@@ -96,6 +96,10 @@ class Float128Origins(unittest.TestCase):
                        b'%:include "other.h"\n', b'_Pragma("once")\n'):
             with self.subTest(prefix=prefix), self.assertRaises(ValueError):
                 diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
+        # Alternate directive spellings are rejected by the token scan itself.
+        for prefix in (b'%:include "other.h"\n', b'??=include "other.h"\n'):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "directive spelling"):
+                diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
 
     def test_pseudo_markers_do_not_authorize_pseudo_diagnostics(self):
         source = b'# 0 "<built-in>"\n# 0 "<command-line>"\n' + self.source()

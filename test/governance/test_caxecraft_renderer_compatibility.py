@@ -224,6 +224,20 @@ class ConditionalCertificateContracts(unittest.TestCase):
             self.certify()
 
 
+class InputTokenContracts(unittest.TestCase):
+    """Certification steps share one scan of each whole parser input."""
+
+    def test_whole_input_is_scanned_once_across_certificate_steps(self):
+        compatibility._input_tokens.cache_clear()
+        source = b"extern void use(_Float128 value);\n" + FORWARD.encode()
+        with patch.object(compatibility, "_tokens", wraps=compatibility._tokens) as scan:
+            first = compatibility.float128_offsets(source)
+            self.assertEqual(compatibility.float128_offsets(source), first)
+            compatibility.prepare_parser_input(source)
+        self.assertEqual([entry.args[0] for entry in scan.call_args_list].count(source), 1)
+        self.assertEqual(compatibility._input_tokens(source), tuple(compatibility._tokens(source)))
+
+
 class ForwardingContracts(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="renderer-forwarding-")
@@ -257,6 +271,8 @@ class ForwardingContracts(unittest.TestCase):
                                 "void measured(void) { begin(); end(); }\n")
         original = (unit.receipt.parent / "diagnostic-neutral.i").read_bytes()
         # Generate the parser input once, then independently verify it after Clang returns.
+        # Both calls may share one token scan of these identical bytes; the edits
+        # and parser bytes are still rebuilt and compared.
         self.assertEqual(prepare.call_args_list, [call(original), call(original)])
         self.assertEqual(self.prove({"forward": unit})["functions"], [])
         record = json.loads(unit.receipt.read_text())
@@ -307,6 +323,21 @@ class ForwardingContracts(unittest.TestCase):
                             "void measured(void) { begin(); (void)make(); end(); }\n")
         with self.assertRaisesRegex(coverage.CoverageFailure, "unproved declaration"):
             self.prove({"used": used}, leaves={"make"})
+
+    def test_allocator_certificates_reuse_one_scan_of_the_parser_input(self):
+        # GCC's glibc headers carry several malloc(deallocator, index)
+        # attributes; each certificate used to rescan the whole input.
+        source = ("extern int dispose(void *);\n"
+                  "extern void *make(void) __attribute__((malloc(dispose, 1)));\n"
+                  "extern void *build(void) __attribute__((malloc(dispose, 1)));\n")
+        compatibility._input_tokens.cache_clear()
+        with patch.object(compatibility, "_tokens", wraps=compatibility._tokens) as scan:
+            self.extract("allocators", source)
+        neutral = (self.root / "allocators/diagnostic-neutral.i").read_bytes()
+        ledger = json.loads((self.root / "allocators/diagnostic-decisions.json").read_text())
+        self.assertEqual([entry["certificate"]["kind"] for entry in ledger["decisions"]],
+                         ["malloc", "malloc"])
+        self.assertEqual([entry.args[0] for entry in scan.call_args_list].count(neutral), 1)
 
     def test_invalid_deallocator_index_cannot_receive_a_certificate(self):
         source = ("extern int dispose(void *);\n"

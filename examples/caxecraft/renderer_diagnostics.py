@@ -72,12 +72,19 @@ def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, .
     for token in _TOKEN.finditer(source):
         if token.lastgroup == "skip":
             continue
-        previous = (previous + [token])[-3:]
+        previous.append(token)
+        if len(previous) > 3:
+            del previous[0]
         spelling = token.group()
-        alternate = any(len(previous) >= count
-                        and b"".join(item.group() for item in previous[-count:]) == marker
-                        and previous[-1].end() - previous[-count].start() == len(marker)
-                        for count, marker in ((2, b"%:"), (3, b"??=")))
+        # Each alternate spelling is exactly `count` non-empty tokens, so each
+        # token is one byte and only its final ":" or "=" can complete it.
+        # Testing that first skips the join for every other token (a GCC
+        # parser input has about 100,000 of them).
+        alternate = spelling in (b":", b"=") and any(
+            len(previous) >= count
+            and b"".join(item.group() for item in previous[-count:]) == marker
+            and previous[-1].end() - previous[-count].start() == len(marker)
+            for count, marker in ((2, b"%:"), (3, b"??=")))
         if spelling in (b"_Pragma", b"__pragma") or alternate:
             raise ValueError("unsupported directive spelling in multi-buffer parser input")
     marker = re.compile(rb'[ \t]*#[ \t]+[0-9]+[ \t]+"([^"\\]*)"(?:[ \t]+[1-4])*[ \t]*')
