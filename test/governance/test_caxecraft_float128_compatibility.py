@@ -223,6 +223,9 @@ class Float128Extraction(unittest.TestCase):
         self.assertNotIn(str(HEADER), record["inputs"])
         self.assertIn(str(HEADER.resolve()), record["preprocessingArtifacts"])
         self.assertEqual(record["float128Compatibility"]["certificate"]["parameterOffsets"], [20])
+        # The GCC-only steps get their own in-process timings.
+        self.assertLessEqual({"float128-scan", "float128-origins", "float128-certificate"},
+                             set(record["inProcessSeconds"]))
         self.assertEqual(coverage.verified_ast(unit), self.ast)
         for replacement in (None, {}, dict(record["float128Compatibility"], certificate={})):
             changed = dict(record, float128Compatibility=replacement)

@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterator, TypeVar
 import hashlib
@@ -507,6 +508,17 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     record: dict[str, object] = {"schemaVersion": 1, "status": "failed", "commands": [],
                                 "source": str(source), "compiler": str(compiler),
                                 "preprocessor": str(preprocessor), "flags": list(flags)}
+    # Seconds of this process's own work, by step. Like the command times,
+    # they only diagnose slow CI lanes; the proof never reads them.
+    work: dict[str, float] = {}
+
+    @contextmanager
+    def timed(step: str) -> Iterator[None]:
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            work[step] = work.get(step, 0.0) + time.perf_counter() - started
 
     def command(arguments: list[str], name: str) -> str:
         stdout, stderr, code = b"", b"", None
@@ -534,11 +546,13 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
                 preview += "\n[stderr truncated; complete stream retained]"
             detail = f"\n{preview}" if preview else ""
             raise CoverageFailure(f"C coverage {name} {outcome}; retained diagnostics: {evidence}{detail}")
-        return stdout.decode("utf-8")
+        with timed("output-decode"):
+            return stdout.decode("utf-8")
 
     try:
         _flags(flags)
-        initial = {str(path): _sha(path) for path in (source, compiler, preprocessor)}
+        with timed("input-hashing"):
+            initial = {str(path): _sha(path) for path in (source, compiler, preprocessor)}
         record["initialInputs"] = initial
         # Preserve native warning policy while expanding headers: system headers
         # may use preprocessing extensions accepted by the actual build. The
@@ -547,7 +561,8 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         dependencies = _dependencies(command([*prefix, "-M", "-MT", "coverage", str(source)], "dependencies"), cwd)
         if source not in dependencies:
             raise CoverageFailure("dependency record omitted the source")
-        pins = {str(path): _sha(path) for path in (*dependencies, compiler, preprocessor)}
+        with timed("input-hashing"):
+            pins = {str(path): _sha(path) for path in (*dependencies, compiler, preprocessor)}
         if any(pins.get(path) != digest for path, digest in initial.items()):
             raise CoverageFailure("source or compiler changed during dependency discovery")
         record["inputs"] = pins
@@ -559,15 +574,18 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
                        str(source)], "preprocess")
         if _dependencies(depfile.read_text(), cwd) != dependencies:
             raise CoverageFailure("preprocess dependency set differs from discovery")
-        if any(_sha(Path(path)) != digest for path, digest in pins.items()):
-            raise CoverageFailure("extraction input changed during preprocessing")
-        derived, removed = diagnostic_neutral_text(raw)
+        with timed("input-hashing"):
+            if any(_sha(Path(path)) != digest for path, digest in pins.items()):
+                raise CoverageFailure("extraction input changed during preprocessing")
+        with timed("neutral-text"):
+            derived, removed = diagnostic_neutral_text(raw)
         derived_path = evidence / "diagnostic-neutral.i"
         derived_path.write_bytes(derived.encode("utf-8"))
         ledger = evidence / "removed-diagnostics.json"
         ledger.write_text(json.dumps(removed, indent=2) + "\n")
         try:
-            parser_bytes, forwarding = renderer_compatibility.prepare_parser_input(derived_path.read_bytes())
+            with timed("parser-input"):
+                parser_bytes, forwarding = renderer_compatibility.prepare_parser_input(derived_path.read_bytes())
         except ValueError as error:
             raise CoverageFailure(str(error)) from error
         parser_path = evidence / "parser-input.i"
@@ -577,9 +595,10 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             {"bodyRange": [edit.body_start, edit.body_end],
              "removedRange": [edit.start, edit.end]} for edit in forwarding
         ], indent=2) + "\n")
-        artifacts = {str(path): _sha(path) for path in
-                     (evidence / "preprocess.stdout", derived_path, ledger, depfile,
-                      parser_path, forwarding_path)}
+        with timed("input-hashing"):
+            artifacts = {str(path): _sha(path) for path in
+                         (evidence / "preprocess.stdout", derived_path, ledger, depfile,
+                          parser_path, forwarding_path)}
         record["preprocessingArtifacts"] = artifacts
         record["removedDiagnosticDirectives"] = len(removed)
         tools = diagnostic_tools or prepare_diagnostic_tools(compiler)
@@ -596,9 +615,14 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         # Standalone/Clang extraction keeps its prior no-extra-header behavior.
         if native_build_pins is not None and not isinstance(native_build_pins, NativeBuildPins):
             raise CoverageFailure("Float128 requires verified native build evidence")
-        if (native_build_pins is not None
-                and renderer_compatibility.float128_offsets(parser_bytes)
-                and "clang" not in native_build_pins.compiler_version.lower()):
+        float128_needed = False
+        if native_build_pins is not None:
+            # Every native build scans its parser input; only GCC builds that
+            # use the type continue to the Float128 steps below.
+            with timed("float128-scan"):
+                float128_needed = (bool(renderer_compatibility.float128_offsets(parser_bytes))
+                                   and "clang" not in native_build_pins.compiler_version.lower())
+        if float128_needed:
             if (native_build_pins.compiler != preprocessor.resolve()
                     or source.resolve() not in {path for _, path in native_build_pins.sources}
                     or native_build_pins.flags != flags):
@@ -608,7 +632,8 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             float128_header = Path(renderer_compatibility.__file__).with_name("renderer_float128.h").resolve()
             header_bytes = float128_header.read_bytes()
             renderer_compatibility.require_float128_header(header_bytes)
-            origins = renderer_diagnostics.main_buffer_origins(parser_bytes, parser_path, float128_header)
+            with timed("float128-origins"):
+                origins = renderer_diagnostics.main_buffer_origins(parser_bytes, parser_path, float128_header)
             artifacts[str(float128_header)] = hashlib.sha256(header_bytes).hexdigest()
             parser_extra = ["-target", target, "-Xclang", "-include", "-Xclang", str(float128_header)]
             record["float128Compatibility"] = {
@@ -623,41 +648,50 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         ast_text = command([str(compiler), "-x", "cpp-output", *semantic, *PROOF_FLAGS, *parser_extra,
                             "-serialize-diagnostics", str(serialized), "-Xclang", "-ast-dump=json",
                             "-fsyntax-only", str(parser_path)], "ast")
-        serialized_hash = _sha(serialized)
+        with timed("input-hashing"):
+            serialized_hash = _sha(serialized)
         diagnostic_text = command([sys.executable, str(reader),
                                    *(["--retain-origins"] if float128_header is not None else []),
                                    str(compiler), str(library),
                                    str(serialized)], "diagnostics")
         try:
-            ast = json.loads(ast_text)
+            with timed("output-decode"):
+                ast = json.loads(ast_text)
             if not isinstance(ast, dict) or ast.get("kind") != "TranslationUnitDecl":
                 raise CoverageFailure("compiler output is not a complete translation unit")
-            diagnostic_value = json.loads(diagnostic_text)
+            with timed("output-decode"):
+                diagnostic_value = json.loads(diagnostic_text)
             if float128_header is not None:
                 # Version admission is still enforced by the reader and the
                 # unchanged diagnostic certificate, including an empty list.
-                diagnostic_value = renderer_diagnostics.main_buffer_diagnostics(
-                    diagnostic_value, origins, len(parser_bytes))
-                record["float128Compatibility"]["certificate"] = renderer_compatibility.certify_float128(
-                    parser_bytes, ast, float128_header)
-            decisions, exclusions = renderer_compatibility.certify_diagnostics(
-                derived_path.read_bytes(), parser_bytes, ast, diagnostic_value)
+                with timed("float128-certificate"):
+                    diagnostic_value = renderer_diagnostics.main_buffer_diagnostics(
+                        diagnostic_value, origins, len(parser_bytes))
+                    record["float128Compatibility"]["certificate"] = renderer_compatibility.certify_float128(
+                        parser_bytes, ast, float128_header)
+            with timed("diagnostic-certificate"):
+                decisions, exclusions = renderer_compatibility.certify_diagnostics(
+                    derived_path.read_bytes(), parser_bytes, ast, diagnostic_value)
         except (ValueError, TypeError, KeyError, IndexError) as error:
             raise CoverageFailure(str(error)) from error
         record["compatibilityExclusions"] = exclusions
         decisions_path = evidence / "diagnostic-decisions.json"
-        decisions_path.write_text(json.dumps({"inputSha256": _sha(parser_path), "decisions": decisions,
+        with timed("input-hashing"):
+            parser_hash = _sha(parser_path)
+        decisions_path.write_text(json.dumps({"inputSha256": parser_hash, "decisions": decisions,
                                               "exclusions": exclusions}, indent=2) + "\n")
-        if _sha(serialized) != serialized_hash:
-            raise CoverageFailure("serialized diagnostics changed during admission")
-        record["diagnosticArtifacts"] = {str(path): _sha(path) for path in
-                                         (serialized, evidence / "diagnostics.stdout", decisions_path)}
+        with timed("input-hashing"):
+            if _sha(serialized) != serialized_hash:
+                raise CoverageFailure("serialized diagnostics changed during admission")
+            record["diagnosticArtifacts"] = {str(path): _sha(path) for path in
+                                             (serialized, evidence / "diagnostics.stdout", decisions_path)}
         if diagnostic_tools is None:
             tools.verify()
-        if any(_sha(Path(path)) != digest for path, digest in {**pins, **artifacts}.items()):
-            raise CoverageFailure("extraction input changed during parsing")
-        record["ast"] = str(evidence / "ast.stdout")
-        record["astSha256"] = _sha(evidence / "ast.stdout")
+        with timed("input-hashing"):
+            if any(_sha(Path(path)) != digest for path, digest in {**pins, **artifacts}.items()):
+                raise CoverageFailure("extraction input changed during parsing")
+            record["ast"] = str(evidence / "ast.stdout")
+            record["astSha256"] = _sha(evidence / "ast.stdout")
         record["status"] = "success"
     except Exception as error:
         record["error"] = str(error)
@@ -665,7 +699,12 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     finally:
         # Timing is diagnostic evidence for slow CI lanes, never proof input.
         # The command entries above carry each tool's share; the remainder is
-        # this process's own parsing and certification work.
+        # this process's own parsing and certification work, split by step in
+        # inProcessSeconds. Steps that did not run have no entry. Of the
+        # Float128 steps, every native build records the scan; only GCC units
+        # that spell _Float128 record origins and certificate. A step that is
+        # first to tokenize a shared input also pays for that tokenization.
+        record["inProcessSeconds"] = {step: round(seconds, 3) for step, seconds in work.items()}
         record["seconds"] = round(time.perf_counter() - unit_started, 3)
         receipt.write_text(json.dumps(record, indent=2) + "\n")
         # The shared tokens of this unit's two inputs (tens of MB) are not

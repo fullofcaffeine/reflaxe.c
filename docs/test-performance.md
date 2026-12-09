@@ -426,6 +426,18 @@ observer build took 513 s, so the GCC journey probably needs about 9 minutes.
 The GCC comparison part leaves about 4 minutes. GCC's coverage Python work is
 the largest remaining cost that only GCC has, and it is part of both times.
 
+That extra work is spread over every unit, not a few outliers: in the unit
+receipts of that run, the median unit spent 1.98 s in Python work on GCC and
+0.80 s on Clang. To show which step causes this, each unit receipt now also
+splits its Python work into named steps (`inProcessSeconds`): input hashing,
+diagnostic-neutral text, parser input, output decoding, the three Float128
+steps (scan, origins and certificate), and the diagnostic certificate. The
+coverage log prints their sums in a line that contains "terrain coverage
+in-process work summed over units". Time that no step names, such as writing
+evidence files, is reported as `other`. Several steps share one tokenization of
+the same input, so the first step to need it also pays for it. Compare a step
+across lanes with that in mind.
+
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
 four shard lists exactly reproduces the canonical `test:toolchain` sequence,
