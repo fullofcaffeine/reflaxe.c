@@ -3799,6 +3799,27 @@ def terrain_native_contract(args: argparse.Namespace, *, platform_name: str,
     )
 
 
+# Terrain coverage extracts each generated C file independently (about 190
+# files for the game). Spreading that work over a few processes is the largest
+# saving in the hosted headless jobs, which have 4 CPUs. The cap bounds memory:
+# each worker holds one parsed syntax tree at a time, which can reach a few
+# hundred megabytes for the largest files, and it keeps a loaded laptop usable.
+TERRAIN_COVERAGE_MAX_WORKERS = 4
+
+
+def terrain_coverage_workers() -> int:
+    """Return how many processes may extract terrain coverage units at once.
+
+    Uses the CPUs this process may run on (its affinity on Linux, else the CPU
+    count), capped at TERRAIN_COVERAGE_MAX_WORKERS and never below one.
+    """
+    try:
+        available = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        available = os.cpu_count() or 1
+    return max(1, min(TERRAIN_COVERAGE_MAX_WORKERS, available))
+
+
 def terrain_build_coverage(args: argparse.Namespace, *, generated: Path,
                            manifest: dict[str, object], executable: Path,
                            include_directory: Path, raygui_include_directory: Path,
@@ -3831,6 +3852,7 @@ def terrain_build_coverage(args: argparse.Namespace, *, generated: Path,
         cwd=ROOT, manifest=generated / "hxc.manifest.json", executable=executable,
         native_contract=native_contract, native_build_pins=native_build_pins,
         evidence=output_root / f"terrain-coverage-{time.time_ns()}",
+        extraction_workers=terrain_coverage_workers(),
     )
 
 

@@ -373,6 +373,18 @@ and fails unless the entire matrix succeeds. This retains one stable,
 fail-closed status for branch protection while exposing the slow or failing
 shard directly.
 
+The two Raylib headless jobs (Linux GCC and Clang) run the game's renderer
+evidence in three steps. "Compare Caxecraft renderer variants" builds the
+chunk-cache and immediate-baseline renderers as timing builds and as interval
+observer builds, and each observer build runs the static terrain coverage
+proof. "Observe measured terrain runtime entries" repeats the chunk-cache
+observer build with the same flags, so it runs only when the comparison did
+not pass. "Require portal rendering in the reloadable journey" is a different
+pilot and runs unless the job is cancelled. Every run that is not cancelled
+keeps the published C and the small coverage receipts, which time each extraction command; the complete coverage evidence
+(every preprocessed file and syntax tree) is uploaded only after a failure.
+Issue `haxe_c-wlap.22` owns bringing both jobs under their 30-minute limit.
+
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
 four shard lists exactly reproduces the canonical `test:toolchain` sequence,

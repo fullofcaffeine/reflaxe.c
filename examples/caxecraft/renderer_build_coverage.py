@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import time
 
 import renderer_call_coverage as coverage
 from renderer_native_contract import NativeTerrainContract
@@ -37,6 +38,32 @@ def _native_identity(contract: NativeTerrainContract) -> str:
     if not isinstance(contract, NativeTerrainContract):
         raise coverage.CoverageFailure("terrain coverage requires a verified native contract")
     return _json({"identity": contract.identity_report(), "leaves": sorted(contract.leaves)})
+
+
+def _extraction_profile(units: dict[str, coverage.ExtractedUnit]) -> dict[str, object]:
+    """Sum each extraction phase's time over all units, for slow-lane diagnosis.
+
+    Each unit receipt times its four tool commands by name and the whole unit.
+    The unit time left after its commands is this process's own work (hashing,
+    JSON parsing, diagnostic and Float128 certification), reported as
+    ``in-process``. The sums add up per-unit wall-clock times, so contention
+    between workers inflates them, and with several workers they exceed the
+    extraction's own wall time. Timing is evidence, never proof input.
+    """
+    phases: dict[str, float] = {}
+    slowest = {"seconds": 0.0, "command": "", "source": ""}
+    for name, unit in units.items():
+        record = json.loads(unit.receipt.read_text(encoding="utf-8"))
+        commands = 0.0
+        for item in record["commands"]:
+            seconds = float(item["seconds"])
+            commands += seconds
+            phases[item["name"]] = phases.get(item["name"], 0.0) + seconds
+            if seconds > slowest["seconds"]:
+                slowest = {"seconds": seconds, "command": item["name"], "source": name}
+        phases["in-process"] = phases.get("in-process", 0.0) + max(0.0, float(record["seconds"]) - commands)
+    return {"phaseSeconds": {key: round(value, 3) for key, value in phases.items()},
+            "slowestCommand": slowest}
 
 
 def _selected_sources(manifest: Path, sources: tuple[tuple[str, Path], ...]) -> None:
@@ -114,13 +141,17 @@ def build_terrain_coverage(
     *, sources: tuple[tuple[str, Path], ...], flags: tuple[str, ...],
     compiler: Path, preprocessor: Path, cwd: Path, manifest: Path,
     executable: Path, native_contract: NativeTerrainContract, evidence: Path,
-    native_build_pins: NativeBuildPins,
+    native_build_pins: NativeBuildPins, extraction_workers: int = 1,
 ) -> TerrainBuildCoverage:
     """Extract each selected unit once and retain a failed or complete receipt.
 
     Flags already contain the caller's exact include options. The native compiler
     preprocesses those inputs; the separately selected Clang parser owns the AST.
     No source discovery, flag rewriting or caller-provided leaf list occurs here.
+    ``extraction_workers`` only spreads the independent per-unit extractions over
+    processes (see ``renderer_call_coverage.extract_units``); the call-graph proof
+    and every check after it run once, in this process, in source order. The
+    receipt records the worker count and the extraction and proof wall times.
     """
     evidence = evidence.absolute()
     try:
@@ -171,21 +202,40 @@ def build_terrain_coverage(
                      Path(coverage.__file__), *(path for _, path in sources)):
             pin(path)
         record["initialInputs"] = {str(path): digest for path, digest in pins.items()}
-        units = {}
         diagnostic_tools = coverage.prepare_diagnostic_tools(compiler)
-        for index, (name, path) in enumerate(sources):
-            unit = coverage.extract_unit(
-                path, compiler=compiler, preprocessor=preprocessor, flags=flags,
-                cwd=cwd, evidence=evidence / f"unit-{index:04d}", diagnostic_tools=diagnostic_tools,
-                native_build_pins=native_build_pins,
-            )
+        record["extractionWorkers"] = extraction_workers
+        started = time.perf_counter()
+        extracted = coverage.extract_units(
+            [(path, evidence / f"unit-{index:04d}") for index, (_, path) in enumerate(sources)],
+            workers=extraction_workers, compiler=compiler, preprocessor=preprocessor, flags=flags,
+            cwd=cwd, diagnostic_tools=diagnostic_tools, native_build_pins=native_build_pins,
+        )
+        extraction_seconds = time.perf_counter() - started
+        units = {}
+        for (name, _), unit in zip(sources, extracted, strict=True):
             units[name] = unit
             record["extractions"].append({"source": name, "receipt": str(unit.receipt),
                                           "sha256": unit.sha256})
+        started = time.perf_counter()
         proof = coverage.prove_interval(
             units, begin="caxecraft_test_interval_begin", end="caxecraft_test_interval_end",
             forbidden=set(FORBIDDEN), reviewed_leaves=set(native_contract.leaves), diagnostic_tools=diagnostic_tools,
         )
+        proof_seconds = time.perf_counter() - started
+        # Diagnostic timing only: never part of the summary, which reports and
+        # repeated pilot runs compare for equality.
+        record["timingSeconds"] = {"extraction": round(extraction_seconds, 3),
+                                   "proof": round(proof_seconds, 3)}
+        profile = _extraction_profile(units)
+        record["extractionProfile"] = profile
+        phases = ", ".join(f"{key} {value:.1f}s" for key, value in profile["phaseSeconds"].items())
+        slowest = profile["slowestCommand"]
+        print(f"caxecraft: terrain coverage extracted {len(units)} units with "
+              f"{extraction_workers} worker(s) in {extraction_seconds:.1f}s; "
+              f"call-graph proof took {proof_seconds:.1f}s", flush=True)
+        print(f"caxecraft: terrain coverage extraction time summed over units: {phases}; "
+              f"slowest command {slowest['seconds']:.1f}s ({slowest['command']} of "
+              f"{slowest['source']})", flush=True)
         # prove_interval verified these extractor-owned receipts and ASTs. Freeze
         # their already checked file identities for cheap end-of-pilot rechecks.
         compiled_dependencies = dict(native_build_pins.source_dependencies)

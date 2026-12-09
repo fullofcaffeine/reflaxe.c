@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError
 import hashlib
 import json
 from pathlib import Path
+import pickle
 import sys
 import tempfile
 import unittest
@@ -106,6 +107,12 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             "diagnosticTools": dict(kwargs["diagnostic_tools"].identities),
             "diagnosticArtifacts": {str(preprocessed): self.digest(preprocessed)},
             "ast": str(ast), "astSha256": self.digest(ast), "status": "success",
+            # Shape of extract_unit's timing evidence: four named commands and
+            # the whole unit; the remainder is in-process work.
+            "commands": [{"name": name, "seconds": seconds} for name, seconds in
+                         (("dependencies", 0.25), ("preprocess", 0.5), ("ast", 1.0),
+                          ("diagnostics", 0.25 + len(self.calls)))],
+            "seconds": 3.0 + len(self.calls),
         }))
         return build.coverage.ExtractedUnit(receipt, self.digest(receipt))
 
@@ -162,6 +169,42 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         self.assertNotIn(str(self.root), json.dumps(summary))
         summary["translationUnits"] = 999
         self.assertEqual(result.summary()["translationUnits"], 3)
+        receipt = json.loads(result.receipt.read_text())
+        self.assertEqual(receipt["extractionWorkers"], 1)
+        self.assertEqual(sorted(receipt["timingSeconds"]), ["extraction", "proof"])
+        self.assertNotIn("timingSeconds", summary)
+        # Three units: each has 0.25 + 0.5 + 1.0 + (0.25 + n) seconds of commands
+        # in 3 + n seconds, leaving 1.0 second of in-process work.
+        self.assertEqual(receipt["extractionProfile"], {
+            "phaseSeconds": {"dependencies": 0.75, "preprocess": 1.5, "ast": 3.0,
+                             "diagnostics": 6.75, "in-process": 3.0},
+            "slowestCommand": {"seconds": 3.25, "command": "diagnostics",
+                               "source": build.OBSERVER_NAME},
+        })
+        self.assertNotIn("extractionProfile", summary)
+
+    def test_extraction_arguments_survive_the_trip_to_a_worker_process(self):
+        # Parallel extraction pickles these for each worker; a value that does
+        # not round-trip would fail only in the hosted job.
+        tools = build.coverage.prepare_diagnostic_tools(self.compiler)
+        for value in (self.native_pins, tools, self.flags, self.sources):
+            with self.subTest(type=type(value).__name__):
+                self.assertEqual(pickle.loads(pickle.dumps(value)), value)
+        copied = pickle.loads(pickle.dumps(self.native_pins))
+        copied.verify()
+
+    def test_worker_count_reaches_the_ordered_extractor(self):
+        real = build.coverage.extract_units
+        seen = []
+
+        def recording(jobs, *, workers, **options):
+            seen.append((workers, [source for source, _ in jobs]))
+            return real(jobs, workers=1, **options)
+
+        with mock.patch.object(build.coverage, "extract_units", side_effect=recording):
+            result, _, _ = self.invoke(extraction_workers=3)
+        self.assertEqual(seen, [(3, [self.main, self.helper, self.observer])])
+        self.assertEqual(json.loads(result.receipt.read_text())["extractionWorkers"], 3)
 
     def test_missing_extra_reordered_and_repeated_units_fail_before_extraction(self):
         plans = [self.sources[:1] + self.sources[2:], self.sources + (("extra.c", self.main),),
