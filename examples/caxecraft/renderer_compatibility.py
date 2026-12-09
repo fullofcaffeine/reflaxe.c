@@ -35,8 +35,28 @@ PRINTF_FIXED_PARAMETERS = {"__builtin___sprintf_chk": 4, "__builtin___snprintf_c
 PACK = b"__builtin_va_arg_pack"
 PACK_LENGTH = b"__builtin_va_arg_pack_len"
 OBJECT_SIZE = {b"__builtin_object_size", b"__builtin_dynamic_object_size"}
-WHITESPACE = re.compile(rb"[ \t\r\n\v\f]+")
 IDENT = re.compile(rb"[A-Za-z_][A-Za-z_0-9]*")
+# Bytes that continue a number after its first digit. The Python lexer loop
+# that _LEXEME replaced tested chr(byte).isalnum(), which also admits Latin-1
+# letters and digits above 0x7f, so the class spells exactly that set.
+_NUMBER_TAIL = bytes(byte for byte in range(256) if chr(byte).isalnum() or byte in b"._")
+# One left-to-right scan in the regular-expression engine. The alternatives
+# keep the old lexer's order: whitespace and comments are skipped, then a
+# complete string or character literal, an identifier, a number or any single
+# byte is a token. A comment or literal without its end matches open_* instead,
+# and _tokens turns it into the old failure message at the same first position.
+_LEXEME = re.compile(
+    rb"(?P<skip>[ \t\r\n\v\f]+|//[^\n]*|/\*.*?\*/)"
+    rb"|(?P<open_comment>/\*)"
+    rb"|(?P<literal>\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*')"
+    rb"|(?P<open_literal>[\"'])"
+    rb"|(?P<token>[A-Za-z_][A-Za-z_0-9]*|[0-9][" + re.escape(_NUMBER_TAIL) + rb"]*|.)",
+    re.S,
+)
+# The longest literal prefix without its closing quote. It stops before a raw
+# newline ("newline in literal") or at the end of the input, where a final
+# backslash has no byte left to escape ("unterminated literal").
+_OPEN_LITERAL = re.compile(rb"\"(?:\\.|[^\"\\\n])*|'(?:\\.|[^'\\\n])*", re.S)
 DECIMAL = re.compile(b"(?:0|[1-9][0-9]*)\\Z")
 
 
@@ -75,40 +95,30 @@ class ForwardingEdit:
 
 
 def _tokens(data):
-    """Byte offsets; quoted/comment text cannot create braces or pack identifiers."""
+    """Byte offsets; quoted/comment text cannot create braces or pack identifiers.
+
+    Every certificate in this module reads these offsets, and one GCC parser
+    input holds megabytes of preprocessed header declarations (2 to 18 MB in
+    the units measured for haxe_c-wlap.22). The scan used to be a Python loop
+    per token that also stepped byte by byte through literals and number
+    tails. In CI run 48336140290 the two GCC steps that each run it once,
+    parser-input preparation and the Float128 scan, took 192 of the 485
+    in-process seconds summed over units. _LEXEME now finds each token in one
+    regular-expression pass; the governance tests compare it with a frozen
+    copy of that loop, including the failure messages.
+    """
     result = []
-    i = 0
-    while i < len(data):
-        if whitespace := WHITESPACE.match(data, i):
-            i = whitespace.end()
+    append = result.append
+    for match in _LEXEME.finditer(data):
+        kind = match.lastgroup
+        if kind == "skip":
             continue
-        start = i
-        if data[i : i + 2] in (b"//", b"/*"):
-            if data[i : i + 2] == b"//":
-                end = data.find(b"\n", i + 2)
-                i = len(data) if end < 0 else end
-            else:
-                end = data.find(b"*/", i + 2)
-                _require(end >= 0, "unterminated comment")
-                i = end + 2
-            continue
-        if data[i] in (34, 39):
-            quote = data[i]
-            i += 1
-            while i < len(data) and data[i] != quote:
-                _require(data[i] != 10, "newline in literal")
-                i += 2 if data[i] == 92 else 1
-            _require(i < len(data), "unterminated literal")
-            i += 1
-        elif identifier := IDENT.match(data, i):
-            i = identifier.end()
-        elif 48 <= data[i] <= 57:
-            i += 1
-            while i < len(data) and (chr(data[i]).isalnum() or data[i] in b"._"):
-                i += 1
-        else:
-            i += 1
-        result.append(_Token(data[start:i], start, i))
+        if kind == "open_comment":
+            raise CompatibilityFailure("unterminated comment")
+        if kind == "open_literal":
+            end = _OPEN_LITERAL.match(data, match.start()).end()
+            raise CompatibilityFailure("newline in literal" if data[end:end + 1] == b"\n" else "unterminated literal")
+        append(_Token(match.group(), match.start(), match.end()))
     return result
 
 

@@ -96,10 +96,37 @@ class Float128Origins(unittest.TestCase):
                        b'%:include "other.h"\n', b'_Pragma("once")\n'):
             with self.subTest(prefix=prefix), self.assertRaises(ValueError):
                 diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
-        # Alternate directive spellings are rejected by the token scan itself.
-        for prefix in (b'%:include "other.h"\n', b'??=include "other.h"\n'):
+        # Pragma operators and alternate directive spellings are rejected by
+        # the token scan itself, not by the line-marker grammar below it.
+        for prefix in (b'%:include "other.h"\n', b'??=include "other.h"\n',
+                       b'_Pragma("once")\n', b'__pragma(once)\n'):
             with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "directive spelling"):
                 diagnostics.main_buffer_origins(prefix + self.source(), MAIN, HEADER)
+
+    def test_each_distinct_marker_name_is_checked_once(self):
+        # GCC repeats a few header names in thousands of line markers. A name
+        # that passed once passes again, so repeats need no second check.
+        source = b"".join(b'# ' + str(n).encode() + b' "authored.h"\nint v' + str(n).encode() + b';\n'
+                          for n in range(1, 200)) + self.source("other.h")
+        import posixpath
+        with mock.patch.object(posixpath, "normpath", wraps=posixpath.normpath) as normalize:
+            origins = diagnostics.main_buffer_origins(source, MAIN, HEADER)
+        self.assertEqual(origins, tuple(sorted((str(MAIN), "authored.h", "other.h"))))
+        self.assertEqual(normalize.call_count, 3)
+
+    def test_spelling_scan_runs_only_when_a_rejected_spelling_is_present(self):
+        # The token scan can only reject a token that spells _Pragma, __pragma,
+        # %: or ??=, so input with none of those bytes skips it entirely.
+        with mock.patch.object(diagnostics, "_TOKEN", wraps=diagnostics._TOKEN) as lexer:
+            diagnostics.main_buffer_origins(self.source(), MAIN, HEADER)
+        self.assertEqual(lexer.finditer.call_count, 0)
+        # Present but inert: the spelling sits in a comment or a string, so the
+        # scan runs and admits the input exactly as before.
+        for inert in (b"/* %: ??= _Pragma */\n", b'const char *s = "%:";\n', b"// __pragma\n"):
+            with self.subTest(inert=inert), \
+                    mock.patch.object(diagnostics, "_TOKEN", wraps=diagnostics._TOKEN) as lexer:
+                self.assertIn("authored.h", diagnostics.main_buffer_origins(self.source() + inert, MAIN, HEADER))
+            self.assertEqual(lexer.finditer.call_count, 1)
 
     def test_pseudo_markers_do_not_authorize_pseudo_diagnostics(self):
         source = b'# 0 "<built-in>"\n# 0 "<command-line>"\n' + self.source()

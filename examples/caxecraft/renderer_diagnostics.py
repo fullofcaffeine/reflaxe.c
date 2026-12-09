@@ -39,6 +39,14 @@ def matching_library(compiler: Path) -> Path:
     return found.pop()
 
 
+# Spellings that the main-buffer token scan rejects: the two pragma operators,
+# and the digraph and trigraph spellings of "#" with the number of one-byte
+# tokens each one spans. The scan and its byte pre-check both read these.
+_PRAGMA_OPERATORS = (b"_Pragma", b"__pragma")
+_ALTERNATE_HASHES = ((2, b"%:"), (3, b"??="))
+_REJECTED_SPELLINGS = _PRAGMA_OPERATORS + tuple(marker for _, marker in _ALTERNATE_HASHES)
+
+
 def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, ...]:
     """Bound presumed filenames before adding the sole parser-only header.
 
@@ -68,8 +76,12 @@ def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, .
     add(str(main.absolute()))
     # Native preprocessing has already expanded these operators. Do not let a
     # residual operator or alternate directive spelling reopen input loading.
+    # The scan below rejects only a token that spells one of these bytes, so an
+    # input without any of them skips it. The GCC units measured for
+    # haxe_c-wlap.22 contain none, so each saved one whole-input scan.
     previous = []
-    for token in _TOKEN.finditer(source):
+    scanned = _TOKEN.finditer(source) if any(spelling in source for spelling in _REJECTED_SPELLINGS) else ()
+    for token in scanned:
         if token.lastgroup == "skip":
             continue
         previous.append(token)
@@ -84,8 +96,8 @@ def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, .
             len(previous) >= count
             and b"".join(item.group() for item in previous[-count:]) == marker
             and previous[-1].end() - previous[-count].start() == len(marker)
-            for count, marker in ((2, b"%:"), (3, b"??=")))
-        if spelling in (b"_Pragma", b"__pragma") or alternate:
+            for count, marker in _ALTERNATE_HASHES)
+        if spelling in _PRAGMA_OPERATORS or alternate:
             raise ValueError("unsupported directive spelling in multi-buffer parser input")
     marker = re.compile(rb'[ \t]*#[ \t]+[0-9]+[ \t]+"([^"\\]*)"(?:[ \t]+[1-4])*[ \t]*')
     for line in source.splitlines():
@@ -100,7 +112,9 @@ def main_buffer_origins(source: bytes, main: Path, header: Path) -> tuple[str, .
             raise ValueError("ambiguous main diagnostic origin encoding") from error
         # GCC emits these markers even when no source token belongs to them.
         # They never authorize a diagnostic from a compiler-generated buffer.
-        if name not in ("<built-in>", "<command-line>"):
+        # GCC also repeats a few header names in thousands of markers; a name
+        # already in the set passed the same checks, so it is not checked again.
+        if name not in ("<built-in>", "<command-line>") and name not in names:
             add(name)
     return tuple(sorted(names))
 
