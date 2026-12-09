@@ -8,7 +8,8 @@
 # This lane checks loader behavior, its generated C and the selected runtime
 # feature list. The full symbol and runtime reports were most of its 56 MB
 # output and most of its cold file-construction time (haxe_c-wlap.24), so it
-# writes the concise forms. The compiler still validates both full records;
-# naming and project-emitter gates keep every symbol and root reason.
+# writes the concise forms. The compiler still validates both full records.
+# The full forms stay the default; the naming and project-emitter gates
+# cover them.
 -D hxc_symbol_report=summary
 -D hxc_runtime_report=summary
