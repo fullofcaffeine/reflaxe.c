@@ -2516,9 +2516,9 @@ records which paths haxe.c owns but no content digests, so haxe.c treats any
 owned file as replaceable. A sibling target refuses such edits instead.
 
 Before the output hazards, three cases add a module, drop its only use while
-its source file stays, and then use it again. The warm build that drops it must delete the module's
-generated files, and the one that restores it must write them again; both must
-equal their fresh-process oracle. Reflaxe skips stale deletion on a warm
+its source file stays, and then use it again. The warm build that drops it must
+delete the module's generated files, and the one that restores it must write
+them again; both must equal their fresh-process oracle. Reflaxe skips stale deletion on a warm
 "cached rebuild", which suits backends that regenerate only changed classes.
 haxe.c passes its complete artifact set on every request, so its output writer
 now clears that flag before saving (`ReflaxeOutputWriter.declareCompleteOutput`,

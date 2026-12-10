@@ -24,6 +24,18 @@ class ReflaxeOutputWriter {
 
 	public function new() {}
 
+	/**
+		Validate the output ownership boundary, then hand every artifact to Reflaxe.
+
+		`generatedFiles` must be the complete artifact set for this request:
+		after the saves, Reflaxe deletes every path that the previous ownership
+		manifest listed and this call did not pass, and it records exactly the
+		passed paths as the new ownership manifest. Every check (output root,
+		prior manifest, duplicates, symbolic-link prefixes, unowned destinations)
+		runs before the first save and throws `ProjectEmissionError` on failure,
+		so a rejected request writes and deletes nothing. The call also clears
+		Reflaxe's cached-rebuild flag (see `declareCompleteOutput`).
+	**/
 	public function write(output:OutputManager, generatedFiles:Array<GeneratedFile>):Void {
 		final outputDir = output.outputDir;
 		if (outputDir == null) {
@@ -233,9 +245,9 @@ class ReflaxeOutputWriter {
 
 		Clearing the flag after validation and before the first save restores
 		Reflaxe's ordinary full-output behavior for this request: the ownership
-		manifest lists exactly the files written now, and the output manager
+		manifest lists exactly the files passed now, and the output manager
 		deletes only files that the previous manifest listed and this request
-		did not write. The build cache itself stays on, because
+		did not pass. The build cache itself stays on, because
 		`IncrementalInputInventory` reads
 		`ReflectCompiler.getRebuiltClassPaths()`. That is why this clears the
 		flag here instead of defining `reflaxe.disallow_build_cache_check`.

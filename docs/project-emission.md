@@ -370,8 +370,9 @@ next warm build, exactly as on a fresh build, and `wasCached` in
 Warm builds made before that fix could leave such files behind, no longer
 listed in the ownership manifest. haxe.c treats them as user-owned and refuses
 to overwrite them. If a build reports "refusing to overwrite existing file not
-listed in `_GeneratedFiles.json`" for a generated path, delete that file or the
-whole output folder, and build again.
+listed in `_GeneratedFiles.json`" for a generated path, first confirm that the
+file is a leftover generated file and not one of yours, then delete it and
+build again. Delete the whole output folder only if it holds nothing of yours.
 
 Reflaxe rewrites `_GeneratedFiles.json` as invocation/activity state and
 increments its `id`; that engine metadata is not a compiler artifact and is
