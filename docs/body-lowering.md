@@ -205,9 +205,15 @@ each function literal or local function inside them. It is conservative:
 - a body runs through a function value when it is a function literal, or a
   method or constructor that some body uses as a value instead of calling it.
   A call through a function value, and any call that passes a function
-  argument (a built-in such as `Array.sort` may call it), counts as throwing
-  whenever such a body lets a throw escape (`indirect` and
-  `function-argument` in the diagnostic);
+  argument (a built-in such as `Array.sort` may call it; an enum constructor
+  does not), counts as throwing whenever such a body lets a throw escape
+  (`indirect` and `function-argument` in the diagnostic);
+- a `dynamic` method's declared body is its initial value, so calling or
+  reading the method may run it, and a replaced value counts as a function
+  value;
+- a call or read by name on a `Dynamic` or anonymous value (`d.go()`) may
+  reach every lowered function of that name, because the call graph can
+  resolve it to a class method;
 - `trace` is lowered by the compiler and runs no Haxe body, so it never
   counts as throwing.
 

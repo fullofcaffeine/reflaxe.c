@@ -372,6 +372,9 @@ CROSS_FUNCTION_REJECTIONS = (
 	("ArraySortCallback", f"TCall({CROSS_FUNCTION_PROPAGATION}:function-argument)"),
 	("InheritedInterfaceMethod", f"TCall({CROSS_FUNCTION_PROPAGATION}:InheritedBase.go)"),
 	("MethodValueCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:indirect)"),
+	("DynamicReceiverCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:DynamicReceiverTarget.go)"),
+	("DynamicStaticMethod", f"TCall({CROSS_FUNCTION_PROPAGATION}:DynamicStaticMethod.boom)"),
+	("DynamicMethodValue", f"TCall({CROSS_FUNCTION_PROPAGATION}:indirect)"),
 )
 
 # Programs whose catches never need a callee's exception: an uncaught throw

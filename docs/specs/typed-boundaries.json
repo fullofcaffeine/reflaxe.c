@@ -386,6 +386,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/cross_function/DynamicReceiverCall.hx",
+      "line": 2,
+      "column": 32,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic receiver resolved to an exact class method",
+      "sourceLine": "private typedef DynamicValue = Dynamic;",
+      "justification": "The fixture must call a method by name on a real Haxe Dynamic value, because the rejected case is a Dynamic call that haxe.c resolves to a throwing class method.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the exact HXC1001 cross-function-exception-propagation node naming the resolved method and no generated output.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/cross_function/DynamicToTypedCatch.hx",
       "line": 2,
       "column": 36,

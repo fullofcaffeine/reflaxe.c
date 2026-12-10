@@ -56,7 +56,14 @@ import reflaxe.c.lowering.CStaticFunctionGraph.CStaticFunctionGraphCollector;
 	  instead of calling it. A call through a function value (a local function,
 	  a closure, a function-typed field, or a `dynamic` method) may reach any
 	  such body. So may any call that passes a function argument, because the
-	  callee (for example the built-in `Array.sort`) may call it.
+	  callee (for example the built-in `Array.sort`) may call it; only enum
+	  constructors and `trace` are known not to.
+	- A `dynamic` method's declared body is its initial value: calling or
+	  reading the method may run that body, and a replaced value is covered as
+	  a function value.
+	- A call or read by name on a `Dynamic` or anonymous-structure value
+	  (`d.go()`) may reach every lowered function of that name, because the
+	  call graph can resolve such a call to a class method.
 	- `trace` is lowered by the compiler and reaches no Haxe body, as in the
 	  call graph (`CStaticFunctionGraphCollector.isCompilerIntrinsicCall`).
 	- "Identical type" compares class, enum, and abstract paths and parameters
@@ -103,10 +110,11 @@ private enum EscapingThrowTry {
 }
 
 /**
-	What a call, or a use of a method as a value, refers to.
+	The lowered bodies a call, or a use of a method as a value, refers to.
 
-	Instance targets are resolved only after every body is walked, because a
-	class found later (by its `new`) can relate a receiver to a method owner.
+	Instance and by-name targets are resolved only after every body is walked,
+	because a class found later (by its `new`) can relate a receiver to a
+	method owner.
 **/
 private enum EscapingThrowTarget {
 	/** These body identities; an empty list means no lowered Haxe body, such as an extern. */
@@ -115,8 +123,19 @@ private enum EscapingThrowTarget {
 	/** Methods named `name` that a receiver of static class `receiver` may dispatch to. */
 	ETTInstance(receiver:ClassType, name:String);
 
-	/** A function value, whose body is not known statically. */
-	ETTValue;
+	/** Every lowered function named `name`, for an access by name on a `Dynamic` or anonymous value. */
+	ETTNamed(name:String);
+}
+
+/** What a call expression reaches, before the walk resolves its targets. */
+private typedef EscapingThrowCallTarget = {
+	final bodies:EscapingThrowTarget;
+
+	/** Whether the call may also run a function value, such as a replaced `dynamic` method. */
+	final throughValue:Bool;
+
+	/** Whether the callee may call a function passed as an argument. */
+	final mayCallArguments:Bool;
 }
 
 /** One call found while walking a body. */
@@ -124,14 +143,18 @@ private typedef EscapingThrowCallSite = {
 	final node:String;
 	final target:EscapingThrowTarget;
 
-	/** Whether an argument is a function, which the callee may call. */
-	final passesFunction:Bool;
+	/**
+		Why the call may run a body reachable through a function value:
+		`indirect` (it calls a function value) or `function-argument` (it passes
+		one to a callee that may call it); `null` when it cannot.
+	**/
+	final runsValue:Null<String>;
 
 	final innermostTry:EscapingThrowTry;
 	final position:Position;
 
-	/** `target` resolved after the walk; `null` for a function value. */
-	var callees:Null<Array<String>>;
+	/** `target` resolved after the walk. */
+	var callees:Array<String>;
 }
 
 /** What the walk learned about one lowered body. */
@@ -240,6 +263,10 @@ private class EscapingThrowWalker {
 	final facts:Array<EscapingThrowFact> = [];
 
 	final instanceMethodsByName:Map<String, Array<EscapingThrowInstanceMethod>> = [];
+
+	/** Every lowered function identity (static or instance) by field name. */
+	final functionsByName:Map<String, Array<String>> = [];
+
 	final lineages:Map<String, Array<String>> = [];
 
 	/** Classes that can have instances or methods: method owners, constructor classes, and `new` targets. */
@@ -254,6 +281,11 @@ private class EscapingThrowWalker {
 		for (input in constructors)
 			addProgramClass(input.classReference.get());
 		for (input in functions) {
+			final named = functionsByName.get(input.fieldName);
+			if (named == null)
+				functionsByName.set(input.fieldName, [functionIdentity(input)]);
+			else if (!named.contains(functionIdentity(input)))
+				named.push(functionIdentity(input));
 			if (input.instanceOwner == null)
 				continue;
 			final owner = input.instanceOwner.get();
@@ -310,21 +342,23 @@ private class EscapingThrowWalker {
 					for (item in catches)
 						walk(item.expr);
 				case TCall(target, arguments):
-					// A called method is not used as a value, so walk only its
-					// receiver; any other callee expression is walked as written.
+					// The called field is recorded as this call's target below,
+					// so walk only its receiver; any other callee expression
+					// (a local, a parenthesized closure) is walked as written.
 					switch target.expr {
 						case TField(receiver, _): walk(receiver);
 						case _: walk(target);
 					}
 					for (argument in arguments)
 						walk(argument);
+					final called = callTarget(target);
 					fact.calls.push({
 						node: "TCall",
-						target: callTarget(target),
-						passesFunction: passesFunction(arguments),
+						target: called.bodies,
+						runsValue: called.throughValue ? "indirect" : ((called.mayCallArguments && passesFunction(arguments)) ? "function-argument" : null),
 						innermostTry: innermostTry(catchTypes),
 						position: expression.pos,
-						callees: null
+						callees: []
 					});
 				case TNew(owner, _, arguments):
 					addProgramClass(owner.get());
@@ -333,10 +367,10 @@ private class EscapingThrowWalker {
 					fact.calls.push({
 						node: "TNew",
 						target: ETTBodies(constructorTargets(owner.get())),
-						passesFunction: passesFunction(arguments),
+						runsValue: passesFunction(arguments) ? "function-argument" : null,
 						innermostTry: innermostTry(catchTypes),
 						position: expression.pos,
-						callees: null
+						callees: []
 					});
 				case TField(receiver, access):
 					walk(receiver);
@@ -359,12 +393,9 @@ private class EscapingThrowWalker {
 			for (call in fact.calls)
 				call.callees = resolveTarget(call.target);
 		final usedAsValue:Map<String, Bool> = [];
-		for (used in valueUses) {
-			final identities = resolveTarget(used);
-			if (identities != null)
-				for (identity in identities)
-					usedAsValue.set(identity, true);
-		}
+		for (used in valueUses)
+			for (identity in resolveTarget(used))
+				usedAsValue.set(identity, true);
 		return {facts: facts, usedAsValue: usedAsValue};
 	}
 
@@ -373,58 +404,85 @@ private class EscapingThrowWalker {
 
 		A static method names one body, and `trace` names none. An instance
 		method may dispatch to the same name on a related class. `super(...)`
-		reaches the parent constructors. A function-typed field or `dynamic`
-		method holds a value that can change, so it is a call through a function
-		value.
+		reaches the parent constructors. A `dynamic` method reaches its declared
+		body and, because the value can be replaced, any function value. A
+		function-typed field or local reaches only function values. A call by
+		name on a `Dynamic` or anonymous value reaches every lowered function of
+		that name and any function value.
 	**/
-	function callTarget(target:TypedExpr):EscapingThrowTarget {
+	function callTarget(target:TypedExpr):EscapingThrowCallTarget {
 		if (CStaticFunctionGraphCollector.isCompilerIntrinsicCall(target))
-			return ETTBodies([]);
+			return {bodies: ETTBodies([]), throughValue: false, mayCallArguments: false};
 		return switch target.expr {
 			case TField(_, FStatic(owner, field)):
-				isFixedMethod(field.get()) ? ETTBodies([classPath(owner.get()) + "." + field.get().name]) : ETTValue;
+				final method = field.get();
+				final bodies = isMethod(method) ? ETTBodies([classPath(owner.get()) + "." + method.name]) : ETTBodies([]);
+				{bodies: bodies, throughValue: !isFixedMethod(method), mayCallArguments: true};
 			case TField(_, FInstance(owner, _, field)):
-				isFixedMethod(field.get()) ? ETTInstance(owner.get(), field.get().name) : ETTValue;
+				memberCall(owner.get(), field.get());
+			case TField(_, FClosure(owner, field)) if (owner != null):
+				memberCall(owner.c.get(), field.get());
+			case TField(_, FDynamic(name)):
+				{bodies: ETTNamed(name), throughValue: true, mayCallArguments: true};
+			case TField(_, FAnon(field)):
+				{bodies: ETTNamed(field.get().name), throughValue: true, mayCallArguments: true};
 			case TField(_, FEnum(_, _)):
-				ETTBodies([]);
+				{bodies: ETTBodies([]), throughValue: false, mayCallArguments: false};
 			case TConst(TSuper):
 				switch TypeTools.follow(target.t) {
-					case TInst(parent, _): ETTBodies(constructorTargets(parent.get()));
-					case _: ETTValue;
+					case TInst(parent, _): {bodies: ETTBodies(constructorTargets(parent.get())), throughValue: false, mayCallArguments: true};
+					case _: {bodies: ETTBodies([]), throughValue: true, mayCallArguments: true};
 				}
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, null):
 				callTarget(inner);
 			case _:
-				ETTValue;
+				{bodies: ETTBodies([]), throughValue: true, mayCallArguments: true};
+		};
+	}
+
+	/** A call to an instance member: its related methods, plus function values unless it is a fixed method. */
+	function memberCall(owner:ClassType, field:ClassField):EscapingThrowCallTarget {
+		return {
+			bodies: isMethod(field) ? ETTInstance(owner, field.name) : ETTBodies([]),
+			throughValue: !isFixedMethod(field),
+			mayCallArguments: true
 		};
 	}
 
 	/**
 		The bodies that a field read, when it is not a call, turns into a value:
-		a method closure, a static method reference, or a constructor reference
-		such as `Foo.new`. Reading a variable or `dynamic` method yields a value
-		some other body created, so it adds nothing.
+		a method closure, a static method reference, a constructor reference
+		such as `Foo.new`, or a `dynamic` method, whose declared body is its
+		initial value. A read by name on a `Dynamic` or anonymous value may
+		produce any lowered method of that name. Reading a variable yields a
+		value that some other body created, so it adds nothing.
 	**/
 	function valueUse(access:FieldAccess):Null<EscapingThrowTarget> {
 		return switch access {
 			case FStatic(owner, field) if (field.get().name == "new"):
 				ETTBodies(constructorTargets(owner.get()));
-			case FStatic(owner, field) if (isFixedMethod(field.get())):
+			case FStatic(owner, field) if (isMethod(field.get())):
 				ETTBodies([classPath(owner.get()) + "." + field.get().name]);
-			case FInstance(owner, _, field) if (isFixedMethod(field.get())):
+			case FInstance(owner, _, field) if (isMethod(field.get())):
 				ETTInstance(owner.get(), field.get().name);
-			case FClosure(owner, field) if (owner != null && isFixedMethod(field.get())):
+			case FClosure(owner, field) if (owner != null && isMethod(field.get())):
 				ETTInstance(owner.c.get(), field.get().name);
+			case FDynamic(name):
+				ETTNamed(name);
+			case FAnon(field):
+				ETTNamed(field.get().name);
 			case _:
 				null;
 		};
 	}
 
-	function resolveTarget(target:EscapingThrowTarget):Null<Array<String>> {
+	function resolveTarget(target:EscapingThrowTarget):Array<String> {
 		return switch target {
 			case ETTBodies(identities): identities;
 			case ETTInstance(receiver, name): instanceTargets(receiver, name);
-			case ETTValue: null;
+			case ETTNamed(name):
+				final named = functionsByName.get(name);
+				named == null ? [] : named;
 		};
 	}
 
@@ -526,10 +584,8 @@ private function escapingSet(program:EscapingThrowProgram, throws:EscapingThrowF
 			if (call.innermostTry != ETNone)
 				continue;
 			final callees = call.callees;
-			if (callees == null || call.passesFunction)
+			if (call.runsValue != null)
 				valueCallers.push(fact);
-			if (callees == null)
-				continue;
 			for (callee in callees) {
 				final callers = callersByCallee.get(callee);
 				if (callers == null)
@@ -575,16 +631,13 @@ private function escapingSet(program:EscapingThrowProgram, throws:EscapingThrowF
 	function that may run one).
 **/
 private function reachedCallee(call:EscapingThrowCallSite, escaping:EscapingThrowSet, labels:Map<String, String>):Null<String> {
-	final callees = call.callees;
-	if (callees == null)
-		return escaping.reachableByValue ? "indirect" : null;
-	for (callee in callees) {
+	for (callee in call.callees) {
 		if (escaping.identities.exists(callee)) {
 			final label = labels.get(callee);
 			return label == null ? callee : label;
 		}
 	}
-	return call.passesFunction && escaping.reachableByValue ? "function-argument" : null;
+	return escaping.reachableByValue ? call.runsValue : null;
 }
 
 /** Whether any argument is a function value that the callee may call. */
@@ -622,6 +675,14 @@ private function unwrapFunction(expression:TypedExpr):TypedExpr {
 
 private function classPath(owner:ClassType):String {
 	return owner.pack.concat([owner.name]).join(".");
+}
+
+/** Any method, including a `dynamic` one, whose declared body is a lowered function. */
+private function isMethod(field:ClassField):Bool {
+	return switch field.kind {
+		case FMethod(_): true;
+		case _: false;
+	};
 }
 
 /** A method whose body cannot be replaced at run time. */
