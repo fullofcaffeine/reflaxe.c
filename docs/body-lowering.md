@@ -177,7 +177,10 @@ handler in two cases only:
 - a `Dynamic` throw reaches the nearest `Dynamic` catch-all
   (`catch (e:Dynamic)`), even in a calling function, through the contained
   exception runtime. Only a catch-all pushes the runtime frame, so a typed
-  catch between the throw and that frame is skipped.
+  catch between the throw and that frame is skipped. A `break` or `continue`
+  out of a catch-all inside a loop currently leaves its frame behind, so a
+  later `Dynamic` throw can reach the wrong handler; that defect is tracked
+  by `haxe_c-53k.16`, and the check below assumes balanced frames.
 
 A typed throw does not travel between functions: ordinary calls carry no
 exception failure edge and gain no hidden status return, and a caller in an

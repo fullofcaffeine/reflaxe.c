@@ -22,7 +22,10 @@ import reflaxe.c.lowering.CStaticFunctionGraph.CStaticFunctionGraphCollector;
 	- A `Dynamic` throw jumps to the nearest contained runtime frame. Only a
 	  `Dynamic` catch-all (`try ... catch (e:Dynamic)`) pushes such a frame. With
 	  no frame, the throw stops the program; a typed catch between the throw
-	  and the frame is skipped.
+	  and the frame is skipped. This pass assumes each frame is popped on every
+	  exit from its `try`; a `break` or `continue` out of a catch-all inside a
+	  loop currently leaves its frame behind, a separate lowering defect
+	  (haxe_c-53k.16).
 
 	Stopping is correct when nothing catches the exception, because Haxe also
 	ends the program then. It is a silent miscompile when Haxe would run a
@@ -766,8 +769,16 @@ private function sameParameters(left:Array<Type>, right:Array<Type>):Bool {
 	return true;
 }
 
+/**
+	Whether the lowering represents values of `type` as `Dynamic`.
+
+	The lowering represents an abstract that is not `@:coreType` by its
+	underlying type, so `Any` (an abstract over `Dynamic`) is a Dynamic value:
+	its throw unwinds to a contained runtime frame, and a catch of that type
+	is a catch-all. Following abstracts here keeps the pass in step with that.
+**/
 private function isDynamic(type:Type):Bool {
-	return switch TypeTools.follow(type) {
+	return switch TypeTools.followWithAbstracts(type) {
 		case TDynamic(_): true;
 		case _: false;
 	};

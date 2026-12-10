@@ -377,12 +377,22 @@ CROSS_FUNCTION_REJECTIONS = (
 	("DynamicMethodValue", f"TCall({CROSS_FUNCTION_PROPAGATION}:indirect)"),
 )
 
-# Programs whose catches never need a callee's exception: an uncaught throw
-# beside a catch around a call that cannot throw, a catch around a call to an
-# unrelated class's method that merely shares a throwing method's name, a
-# compiler-lowered `trace`, and a call through a function value when no body
-# reachable that way throws.
-CROSS_FUNCTION_ACCEPTED = ("Allowed", "UnrelatedMethodName", "TraceInTry", "ValueCallWithoutThrowingValue")
+# Programs whose catches never need a callee's exception, with the output Eval
+# prints for each: an uncaught throw beside a catch around a call that cannot
+# throw, a catch around a call to an unrelated class's method that merely
+# shares a throwing method's name, a compiler-lowered `trace`, a call through a
+# function value when no body reachable that way throws, and an `Any` throw
+# that the contained runtime carries to a caller's catch-all. Each must compile
+# and print the same output natively. The one difference is the `trace` file
+# name: Eval prints `fixtures/cross_function/TraceInTry.hx`, and haxe.c prints
+# the name without the class-path prefix (haxe_c-aml.7 owns that decision).
+CROSS_FUNCTION_ACCEPTED = (
+	("Allowed", "3\n"),
+	("UnrelatedMethodName", "1\n3\n"),
+	("TraceInTry", "TraceInTry.hx:16: guarded\n3\n"),
+	("ValueCallWithoutThrowingValue", "3\n"),
+	("AnyThrowToDynamicCatch", "100\n1\n"),
+)
 
 
 def compile_cross_function_case(main: str, output: Path, connect: str) -> subprocess.CompletedProcess[str]:
@@ -411,9 +421,33 @@ def prove_cross_function_rejections(root: Path, connect: str) -> None:
 
 
 def prove_cross_function_accepted(root: Path, connect: str) -> None:
-	"""Keep accepting programs whose catches never need a callee's exception."""
-	for main in CROSS_FUNCTION_ACCEPTED:
-		require_success(compile_cross_function_case(main, root / main, connect), f"cross-function case {main}")
+	"""Keep accepting programs whose catches never need a callee's exception.
+
+	Each program must compile, build as strict C11, and print the recorded
+	Eval output, so an accepted program is also a correct one.
+	"""
+	compiler = shutil.which("clang") or shutil.which("gcc")
+	if compiler is None:
+		raise ExceptionLoweringFailure("cross-function acceptance proof requires Clang or GCC")
+	for main, expected in CROSS_FUNCTION_ACCEPTED:
+		output = root / main
+		require_success(compile_cross_function_case(main, output, connect), f"cross-function case {main}")
+		sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
+		includes = ["-I", str(output / "include")]
+		if (output / "runtime" / "include").is_dir():
+			includes += ["-I", str(output / "runtime" / "include")]
+		executable = output / "program"
+		require_success(
+			run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic", *includes,
+				 *[str(source) for source in sources], "-o", str(executable), "-lm"], cwd=ROOT, timeout=60),
+			f"cross-function case {main} strict native compile",
+		)
+		result = run([str(executable)], cwd=HERE, timeout=10)
+		require_success(result, f"cross-function case {main} native execution")
+		if result.stdout != expected:
+			raise ExceptionLoweringFailure(
+				f"cross-function case {main} printed {result.stdout!r}; expected {expected!r}"
+			)
 
 
 def available_port() -> int:

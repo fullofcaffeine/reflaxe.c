@@ -386,6 +386,36 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/cross_function/AnyThrowToDynamicCatch.hx",
+      "line": 2,
+      "column": 30,
+      "construct": "any-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "AnyPayload",
+      "typedModel": "HxcIRType.IRTDynamic carried by the Any abstract",
+      "sourceLine": "private typedef AnyPayload = Any;",
+      "justification": "The fixture must throw and catch the real Haxe Any type, because the accepted case is an Any throw that the contained runtime carries to a caller's catch-all.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compiles the program, runs it natively, and requires the same output as Eval.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/cross_function/AnyThrowToDynamicCatch.hx",
+      "line": 5,
+      "column": 32,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic boxed before it becomes the Any payload",
+      "sourceLine": "private typedef DynamicValue = Dynamic;",
+      "justification": "The fixture must box the Int payload as a real Haxe Dynamic value before converting it to Any, because that is the admitted boxing path.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compiles the program, runs it natively, and requires the same output as Eval.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/cross_function/DynamicReceiverCall.hx",
       "line": 2,
       "column": 32,
