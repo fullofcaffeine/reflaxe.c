@@ -1315,6 +1315,8 @@ def validate() -> list[str]:
         errors.append("package.json must retain the test:caxecraft-domain entry point")
     if scripts.get("test:caxecraft-assets") != "python3 examples/caxecraft/check_assets.py":
         errors.append("package.json must retain the offline Caxecraft asset-manifest gate")
+    if scripts.get("test:caxecraft-sha256") != "python3 examples/caxecraft/run_haxe_c_test.py sha256":
+        errors.append("package.json must retain the Caxecraft SHA-256 content-digest gate")
     if (
         scripts.get("test:caxecraft-content-json")
         != "python3 examples/caxecraft/run_haxe_c_test.py content-json"

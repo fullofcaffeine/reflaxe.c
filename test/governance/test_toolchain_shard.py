@@ -875,8 +875,14 @@ class ToolchainShardTests(unittest.TestCase):
     def test_actual_partition_and_local_isolation_are_exact(self) -> None:
         scripts = self.runner.load_scripts()
         canonical = self.runner.validate_partition(scripts)
-        self.assertEqual(len(canonical), 92)
+        self.assertEqual(len(canonical), 94)
         self.assertEqual(tuple(self.runner.SHARDS), self.runner.SHARD_ORDER)
+        # haxe_c-wlap.23 keeps these two Caxecraft checks at the end of the
+        # slice that comes just before the caxecraft shard.
+        self.assertEqual(
+            self.runner.SHARDS["lowering-semantics"][-2:],
+            ("test:caxecraft-assets", "test:caxecraft-sha256"),
+        )
         self.assertEqual(
             tuple(self.runner.LOCAL_PARALLEL_ISOLATION), self.runner.SHARD_ORDER
         )
