@@ -482,22 +482,17 @@ class CBodyLowering {
 		final functionPreparationTimer = CPhaseTiming.startDetail(CDTHxcIRFunctionPreparation);
 		final inputs = inputFunctions.copy();
 		inputs.sort(compareInputs);
-		// Fail closed before lowering: an exact throw cannot yet reach a
-		// caller's catch, so compiling such a call would silently abort where
-		// Haxe catches (haxe_c-53k.10).
-		final crossFunctionCatch = findUnsupportedCrossFunctionCatch(inputs);
+		final constructorInputs = inputConstructors == null ? [] : inputConstructors.copy();
+		constructorInputs.sort((left, right) -> compareUtf8(left.id, right.id));
+		final initializers = inputInitializers == null ? [] : inputInitializers.copy();
+		initializers.sort(compareInitializerInputs);
+		// Fail closed before lowering: a throw cannot yet travel from a called
+		// body to a caller's catch in every case Haxe allows, so such a call
+		// would compile to C that aborts where Haxe catches (haxe_c-53k.10).
+		final crossFunctionCatch = findUnsupportedCrossFunctionCatch(inputs, constructorInputs, initializers);
 		if (crossFunctionCatch != null) {
-			final caller = crossFunctionCatch.caller;
-			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile),
-				"TCall(cross-function-exception-propagation:"
-				+ crossFunctionCatch.callee
-				+ ")",
-				"function "
-				+ caller.declarationPath
-				+ "."
-				+ caller.fieldName
-				+ " body",
-				HaxeSourceSpan.fromPosition(crossFunctionCatch.position, caller.sourcePath)),
+			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile), crossFunctionCatch.node,
+				crossFunctionCatch.ownerContext, HaxeSourceSpan.fromPosition(crossFunctionCatch.position, crossFunctionCatch.sourcePath)),
 				crossFunctionCatch.position);
 		}
 		final dispatchGraph = inputDispatch == null ? CBodyDispatchGraph.empty() : inputDispatch;
@@ -515,8 +510,6 @@ class CBodyLowering {
 			preparedById.set(fn.irId, fn);
 		}
 		final preparedDispatch:CPreparedBodyDispatch = new CBodyDispatchPreparer(context, dispatchGraph, aggregateRegistry).prepare();
-		final constructorInputs = inputConstructors == null ? [] : inputConstructors.copy();
-		constructorInputs.sort((left, right) -> compareUtf8(left.id, right.id));
 		final constructorSignaturesById:Map<String, PreparedConstructorSignature> = [];
 		for (input in constructorInputs) {
 			final constructorPreparer = new ConstructorPreparer(context, input, aggregateRegistry);
@@ -534,8 +527,6 @@ class CBodyLowering {
 				preparedById.set(fn.irId, fn);
 			}
 		}
-		final initializers = inputInitializers == null ? [] : inputInitializers.copy();
-		initializers.sort(compareInitializerInputs);
 		final deferredInitializersByGlobal:Map<String, String> = [];
 		for (input in initializers) {
 			final fn = new InitializerPreparer(context, input).prepare();

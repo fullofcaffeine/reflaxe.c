@@ -1,12 +1,12 @@
 /**
-	Programs the cross-function exception check must keep accepting.
+	Programs the cross-function check must keep accepting.
 
 	`check` lets an Int throw escape, but nothing catches it, so stopping the
 	program is the correct Haxe behavior. `guarded` wraps a call to `safe`,
-	which cannot throw, in a `try`. Neither needs an exception to travel to a
-	caller's catch, so haxe.c compiles this program (haxe_c-53k.10).
+	which cannot throw, in a try. Neither needs an exception to travel to a
+	caller's catch.
 **/
-class Main {
+class Allowed {
 	/** Throw when asked; called outside every try, so the throw is uncaught. */
 	static function check(c:Bool):Int {
 		if (c)
@@ -28,7 +28,6 @@ class Main {
 		}
 	}
 
-	/** Use both functions. */
 	static function main():Void {
 		Sys.println(guarded(1) + check(false));
 	}

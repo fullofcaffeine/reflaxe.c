@@ -386,6 +386,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/cross_function/DynamicToTypedCatch.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic thrown toward a caller's typed catch",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must throw the real Haxe Dynamic payload type, because the rejected case is a Dynamic throw that a caller's typed catch would skip.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the exact HXC1001 cross-function-Dynamic-exception-to-typed-catch node and no generated output.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/runtime/Main.hx",
       "line": 2,
       "column": 36,

@@ -148,8 +148,8 @@ scope.
 
 ## Bounded uncaught `throw`
 
-An exact (non-`Dynamic`) `throw` that no handler in its own function can
-catch is lowered as uncaught. “Uncaught” means no Haxe code can receive the
+A typed (non-`Dynamic`) `throw` with no catch of the identical type in its own
+function is lowered as uncaught. “Uncaught” means no Haxe code can receive the
 thrown value and continue. The generated program therefore:
 
 1. evaluates the payload exactly once, preserving any calls or other observable
@@ -169,21 +169,41 @@ already-validated decision rather than discovering exception behavior while
 printing. Constructor lowering keeps its earlier `IRFTPropagate` status path
 because a constructor caller already owns that explicit failure contract.
 
-This is deliberately not full exception support. A `try`/`catch` whose handler
-receives a throw from the same function uses ordinary C control flow, and a
-`Dynamic` throw crosses calls through the contained exception runtime. An exact
-throw does not travel between functions: ordinary calls carry no exception
-failure edge and gain no hidden status return. So a call inside a `try` that
-has catches, to a function that can let an exact throw escape (directly or
-through the functions it calls outside a `try`), would compile to C that aborts
-where Haxe runs the catch. haxe.c rejects that call with source-positioned
-`HXC1001` (`cross-function-exception-propagation`) before lowering, instead of
-compiling it (`CBodyEscapingThrowAnalysis`, `haxe_c-53k.10`). The check is
-conservative: it does not compare exception and catch types, an instance call
-may reach any instance method of that name, and a closure or dynamic call
-counts as throwing whenever any function can let a throw escape. Carrying an
-exact throw to a caller's handler, general exception frames, and `finally`
-completion remain owned by E4.T09. The focused cleanup fixture
+This is deliberately not full exception support. Today an exception reaches a
+handler in two cases only:
+
+- a typed throw reaches a catch of the identical type in the same function,
+  through ordinary C control flow; and
+- a `Dynamic` throw reaches the nearest `Dynamic` catch-all
+  (`catch (e:Dynamic)`), even in a calling function, through the contained
+  exception runtime. Only a catch-all pushes the runtime frame, so a typed
+  catch between the throw and that frame is skipped.
+
+A typed throw does not travel between functions: ordinary calls carry no
+exception failure edge and gain no hidden status return, and a caller in an
+ordinary function turns a failable constructor's failure status into
+`abort()`. So some calls would compile to C that aborts, or runs the wrong
+handler, where Haxe runs a caller's catch. haxe.c rejects each such call with
+source-positioned `HXC1001` before lowering, instead of compiling it
+(`CBodyEscapingThrowAnalysis`, `haxe_c-53k.10`):
+
+- `cross-function-exception-propagation`: a call or `new` inside a `try` that
+  can reach a body that lets a typed throw escape, directly or through the
+  bodies it calls outside a `try`;
+- `cross-function-Dynamic-exception-to-typed-catch`: a call whose innermost
+  `try` has typed catches and that can reach a body that lets a `Dynamic`
+  throw escape.
+
+The check covers functions, constructors, class and static initializers, and
+each function literal or local function inside them. It is conservative: it
+does not compare exception and catch types; an instance call may reach the
+method of that name on its class, an ancestor, or a subclass; and a call
+through a function value counts as throwing whenever any body reachable that
+way lets a throw escape. A Haxe catch that merely accepts the thrown value (an
+`Int` thrown into a `Float` catch in the same function) is not identical, so
+the lowering still stops there; that local gap is tracked by `haxe_c-53k.14`. Carrying
+a typed throw to a caller's handler, typed catches for `Dynamic` payloads,
+general exception frames, and `finally` completion remain owned by E4.T09. The focused cleanup fixture
 creates an owned Haxe array, throws after reading it, and proves under strict C
 and AddressSanitizer/UndefinedBehaviorSanitizer builds that the array is
 released before the final fail-stop.

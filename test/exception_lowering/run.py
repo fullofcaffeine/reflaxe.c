@@ -350,37 +350,62 @@ def prove_constructor_diagnostic(root: Path, connect: str) -> None:
 			raise ExceptionLoweringFailure(f"unexpected constructor diagnostic under {policy}\n{message}")
 
 
-def prove_cross_function_rejection(output: Path, connect: str) -> None:
-	"""Reject an exact throw that a caller's catch would handle (haxe_c-53k.10).
+CROSS_FUNCTION_PROPAGATION = "cross-function-exception-propagation"
+CROSS_FUNCTION_DYNAMIC = "cross-function-Dynamic-exception-to-typed-catch"
 
-	haxe.c cannot yet carry an exact exception from a callee to its caller's
-	handler, so compiling this program would produce C that aborts where Haxe
-	returns 100. The compiler must fail closed with HXC1001 at the call and
-	write no project.
-	"""
-	result = run(
+# Each program would compile to C that aborts where Haxe runs a caller's catch
+# (haxe_c-53k.10). The value is the exact unsupported node the compiler must
+# report; every case lives in fixtures/cross_function as its own main class.
+CROSS_FUNCTION_REJECTIONS = (
+	("StaticCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:StaticCall.boom)"),
+	("ChainedCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:ChainedCall.middle)"),
+	("CatchBodyThrow", f"TCall({CROSS_FUNCTION_PROPAGATION}:CatchBodyThrow.relay)"),
+	("InstanceCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:InstanceThrower.boom)"),
+	("ValueCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:indirect)"),
+	("ConstructorThrow", f"TNew({CROSS_FUNCTION_PROPAGATION}:ThrowingBox)"),
+	("ConstructorCall", f"TNew({CROSS_FUNCTION_PROPAGATION}:CallingBox)"),
+	("ConstructorTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:ConstructorTry.boom)"),
+	("LiteralTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:LiteralTry.boom)"),
+	("LocalFunctionTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:LocalFunctionTry.boom)"),
+	("InitializerTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:InitializerTry.boom)"),
+	("DynamicToTypedCatch", f"TCall({CROSS_FUNCTION_DYNAMIC}:DynamicToTypedCatch.raise)"),
+)
+
+# Programs whose catches never need a callee's exception: an uncaught throw
+# beside a catch around a call that cannot throw, and a catch around a call to
+# an unrelated class's method that merely shares a throwing method's name.
+CROSS_FUNCTION_ACCEPTED = ("Allowed", "UnrelatedMethodName")
+
+
+def compile_cross_function_case(main: str, output: Path, connect: str) -> subprocess.CompletedProcess[str]:
+	return run(
 		[development_tool("haxe"), "--connect", connect, "-cp", "fixtures/cross_function",
-		 "-lib", "reflaxe.c", "-main", "Main", "--custom-target", f"c={output}"],
+		 "-lib", "reflaxe.c", "-main", main, "--custom-target", f"c={output}"],
 		cwd=HERE, server=True,
 	)
-	message = result.stdout + result.stderr
-	if (result.returncode == 0 or "HXC1001" not in message
-		or "cross-function-exception-propagation" not in message
-		or "Main.boom" not in message
-		or any(path.is_file() for path in output.rglob("*"))):
-		raise ExceptionLoweringFailure(
-			"a throw caught by a caller was not rejected as cross-function propagation\n" + message
-		)
 
 
-def prove_cross_function_allowed(output: Path, connect: str) -> None:
-	"""Keep accepting uncaught throws and catches around calls that cannot throw."""
-	result = run(
-		[development_tool("haxe"), "--connect", connect, "-cp", "fixtures/cross_function_allowed",
-		 "-lib", "reflaxe.c", "-main", "Main", "--custom-target", f"c={output}"],
-		cwd=HERE, server=True,
-	)
-	require_success(result, "uncaught throw beside a catch around a non-throwing call")
+def prove_cross_function_rejections(root: Path, connect: str) -> None:
+	"""Reject every call whose callee's throw only a caller's catch would handle.
+
+	haxe.c cannot yet carry these exceptions from a called body to its
+	caller's handler, so compiling them would produce C that aborts where
+	Haxe runs the catch. The compiler must fail closed with HXC1001 at the
+	call, name the exact reason and callee, and write no project.
+	"""
+	for main, node in CROSS_FUNCTION_REJECTIONS:
+		output = root / main
+		result = compile_cross_function_case(main, output, connect)
+		message = result.stdout + result.stderr
+		if (result.returncode == 0 or "HXC1001" not in message or node not in message
+			or any(path.is_file() for path in output.rglob("*"))):
+			raise ExceptionLoweringFailure(f"{main}: expected HXC1001 {node} and no output\n{message}")
+
+
+def prove_cross_function_accepted(root: Path, connect: str) -> None:
+	"""Keep accepting programs whose catches never need a callee's exception."""
+	for main in CROSS_FUNCTION_ACCEPTED:
+		require_success(compile_cross_function_case(main, root / main, connect), f"cross-function case {main}")
 
 
 def available_port() -> int:
@@ -433,8 +458,8 @@ def main() -> int:
 			prove_runtime_cross_call(root / "runtime", endpoint)
 			prove_runtime_policy_rejection(root / "runtime-none", endpoint)
 			prove_constructor_diagnostic(root / "constructor", endpoint)
-			prove_cross_function_rejection(root / "cross-function", endpoint)
-			prove_cross_function_allowed(root / "cross-function-allowed", endpoint)
+			prove_cross_function_rejections(root / "cross-function", endpoint)
+			prove_cross_function_accepted(root / "cross-function-accepted", endpoint)
 	except (ExceptionLoweringFailure, subprocess.TimeoutExpired, OSError, json.JSONDecodeError) as error:
 		print(f"exception-lowering: ERROR: {error}", file=sys.stderr)
 		return 1
