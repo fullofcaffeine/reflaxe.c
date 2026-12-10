@@ -4,8 +4,8 @@
 Why this exists: GitHub-hosted runners with the same image and CPU count can
 sit on different processors. In the hosted compile-time baseline, one
 Caxecraft build took 68 s on one run and 116 s on a later run, with the same
-allocated bytes, peak memory, and work counters. Only a slower processor
-explains that, but the reports could not show it, because Python's
+allocated bytes, peak memory, and work counters. A slower processor is the
+likely explanation, but the reports could not show it, because Python's
 `platform.processor()` returns an empty string on Linux (haxe_c-wlap.31).
 
 How it works: each operating system has one place that names the processor.
@@ -13,7 +13,8 @@ Linux has the `model name` line in /proc/cpuinfo, with `lscpu` as a fallback
 for ARM kernels that print no such line. macOS has the `machdep.cpu.brand_string`
 sysctl. Windows has `ProcessorNameString` in the registry. When none of them
 answers, the probe returns "unknown" instead of an empty string, so a reader
-can tell a failed probe from a missing field.
+can tell a failed probe from a missing field. Two "unknown" values never
+count as a match.
 
 The profilers record the result as `host.cpuModel`, and the baseline workflow
 writes it to runner.txt by running this file. Compare two baseline numbers
@@ -40,12 +41,15 @@ RegistryReader = Callable[[], "str | None"]
 
 
 def clean_model(value: str | None) -> str | None:
-    """Collapse runs of whitespace; return None for a missing or blank name."""
+    """Collapse runs of whitespace; return None for a missing or blank name.
+
+    `lscpu` prints "-" for a field that it cannot fill, so "-" is no name.
+    """
 
     if value is None:
         return None
     collapsed = " ".join(value.split())
-    return collapsed or None
+    return collapsed if collapsed not in ("", "-") else None
 
 
 def field_value(text: str, field: str) -> str | None:
@@ -88,7 +92,10 @@ def run_command(command: tuple[str, ...]) -> str | None:
             command,
             check=False,
             capture_output=True,
-            text=True,
+            # Decode leniently: a decode error here would discard a profile
+            # that took minutes to measure.
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
             env={"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"},
         )

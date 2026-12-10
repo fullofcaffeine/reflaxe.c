@@ -74,6 +74,16 @@ class CpuModelParsingTest(unittest.TestCase):
         self.assertIsNone(host_cpu.clean_model(" \t\n"))
         self.assertIsNone(host_cpu.clean_model(None))
 
+    def test_lscpu_placeholder_dash_is_not_a_model(self) -> None:
+        # Some ARM parts make lscpu print "Model name: -"; that names nothing.
+        self.assertIsNone(host_cpu.clean_model(" - "))
+        self.assertIsNone(host_cpu.model_from_lscpu("Model name:   -\n"))
+
+    def test_undecodable_command_output_cannot_escape(self) -> None:
+        # The profilers call the probe after a long measurement, so a decode
+        # error must not discard the finished report.
+        self.assertIsNotNone(host_cpu.run_command(("printf", "\\377")))
+
 
 class CpuModelProbeTest(unittest.TestCase):
     """The probe picks one source per operating system and never returns ''."""

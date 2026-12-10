@@ -542,7 +542,9 @@ class ToolchainShardTests(unittest.TestCase):
         owners = self.route_selector.select_affected_owners(
             (
                 "examples/caxecraft/profile_compiler.py",
+                "examples/caxecraft/host_cpu.py",
                 "test/governance/test_caxecraft_timing.py",
+                "test/governance/test_host_cpu.py",
             )
         )
         self.assertEqual(

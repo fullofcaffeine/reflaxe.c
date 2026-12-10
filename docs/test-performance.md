@@ -1282,8 +1282,10 @@ that reason, each profile records `host.cpuModel`, and `runner.txt` records
 `cpu_model`. Both come from `examples/caxecraft/host_cpu.py`, which prints
 `unknown` when the machine does not name its processor (`haxe_c-wlap.31`).
 Compare two baseline numbers only when their CPU models match. If the models
-differ, write both models beside the numbers. Reports from before this change
-have no CPU model.
+differ, write both models beside the numbers. Two `unknown` values never count
+as a match. Reports from before this change have no CPU model: they carry an
+empty `host.processor` field where newer reports carry `host.cpuModel`, under
+the same `schemaVersion`.
 
 To start it, dispatch it manually once the file is on the default branch, or
 add the `compile-baseline` label to a pull request; remove and re-add the
@@ -1336,9 +1338,14 @@ and run [48462992562](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/4
 and work counters match this run within 5 percent.
 
 Every phase that took more than 0.5 s here took 41 to 90 percent longer in
-those runs. The compiler did the same work, so a slower runner processor is
-the likely cause. These three reports have no CPU model, so they cannot prove
-it. Do not compare those two runs with this table.
+those runs. Request CPU time grew by the same factor as wall time (64.0 s
+against 108.5 s and 109.3 s), so the compiler did not wait for a free core.
+Run 48386131808 used the same runner image as this run, while run
+48462992562 used a newer image and produced 450 artifacts instead of 448.
+
+The compiler did the same work, so a slower runner processor is the likely
+cause. These three reports have no CPU model, so they cannot prove it. Do not
+compare those two runs with this table.
 
 The `runtime-level-loader` row was measured while that lane wrote the full
 symbol and runtime reports. Since `haxe_c-wlap.24` it writes the concise
