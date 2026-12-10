@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import dataclasses
 import json
 import os
 import re
@@ -57,6 +58,11 @@ class IncrementalCompileConfiguration:
 
     defines: tuple[str, ...] = ()
     shadowing_class_paths: tuple[Path, ...] = ()
+    # Initialization macros that run before `-lib reflaxe.c`, as a project
+    # HXML can list them. Haxe runs `--macro` lines in order, so one of these
+    # can arrange for a module to be typed before haxe.c's own callbacks run
+    # (an "early-typed" module).
+    early_macros: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,19 @@ class BackendInvalidationCase:
     program_wide: bool | None
     hxcir_changes: bool
     requires_server_restart: bool
+    # Runs against the warm output root before the warm request, for hazards
+    # in the generated tree itself (a tampered, deleted, or foreign file).
+    mutate_output: Callable[[Path], None] | None = None
+    # Runs against the warm server before the warm build, for hazards such as
+    # an editor diagnostics request that types modules without building.
+    before_build: Callable[[str, Path, Path, IncrementalCompileConfiguration], None] | None = None
+    # False for hazards that change no source: the warm tree must then equal
+    # both its cold oracle and the previous warm tree.
+    changes_generated_project: bool = True
+    # Output-relative paths of user files that `mutate_output` placed under the
+    # output root. They must survive the warm request unchanged and unclaimed,
+    # and the equivalence check leaves them out.
+    preserved_user_paths: tuple[str, ...] = ()
 
 
 def development_tool(name: str) -> str:
@@ -471,6 +490,39 @@ def compile_successful_incremental_fixture(
 ) -> CompileResult:
     """Compile one successful fixture so Haxe may commit its frontend cache."""
 
+    command = incremental_fixture_command(
+        fixture_root,
+        connect=connect,
+        output=output,
+        configuration=configuration,
+    )
+    if disable_control_flow_cache:
+        command.extend(
+            [
+                "-D",
+                "reflaxe_c_test_disable_control_flow_plan_cache",
+                "-D",
+                "reflaxe_c_test_disable_body_function_replay_cache",
+            ]
+        )
+    return run_successful_incremental_command(
+        command, connect=connect, output=output, fixture_root=fixture_root
+    )
+
+
+def incremental_fixture_command(
+    fixture_root: Path,
+    *,
+    connect: str | None,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> list[str]:
+    """Return the exact Haxe arguments of one incremental-fixture request.
+
+    Builds and editor diagnostics requests share this list, so a diagnostics
+    request runs in the same server context as the build that follows it.
+    """
+
     command = [development_tool("haxe")]
     if connect is not None:
         command.extend(["--connect", connect])
@@ -480,6 +532,8 @@ def compile_successful_incremental_fixture(
     # one helper lets the shadowing test state its intent directly.
     for class_path in configuration.shadowing_class_paths:
         command.extend(["-cp", str(class_path)])
+    for early_macro in configuration.early_macros:
+        command.extend(["--macro", early_macro])
     command.extend([
         "-lib",
         "reflaxe.c",
@@ -500,15 +554,14 @@ def compile_successful_incremental_fixture(
     ])
     for define in configuration.defines:
         command.extend(["-D", define])
-    if disable_control_flow_cache:
-        command.extend(
-            [
-                "-D",
-                "reflaxe_c_test_disable_control_flow_plan_cache",
-                "-D",
-                "reflaxe_c_test_disable_body_function_replay_cache",
-            ]
-        )
+    return command
+
+
+def run_successful_incremental_command(
+    command: list[str], *, connect: str | None, output: Path, fixture_root: Path
+) -> CompileResult:
+    """Run one incremental-fixture build and read its generated tree and reports."""
+
     environment = os.environ.copy()
     if connect is None:
         environment["HAXE_NO_SERVER"] = "1"
@@ -1012,6 +1065,18 @@ def backend_invalidation_cases(
     with_shadow = IncrementalCompileConfiguration(
         defines=("replay_extra",), shadowing_class_paths=(shadow_root,)
     )
+    # A project `--macro` line in front of `-lib reflaxe.c` types StableWorker
+    # as early as Haxe 5 allows. On Haxe 4 a sibling target could type a module
+    # inside an initialization macro, before Reflaxe registered its build hook,
+    # and then kept stale output for it. Haxe 5 refuses typing during
+    # initialization, so the earliest point is an after-initialization callback
+    # registered before haxe.c's own (fixture EarlyTyping.hx); this case keeps
+    # that order covered.
+    with_early_typed = IncrementalCompileConfiguration(
+        defines=("replay_extra",),
+        shadowing_class_paths=(shadow_root,),
+        early_macros=('EarlyTyping.type("StableWorker")',),
+    )
 
     def static_initializer(fixture: Path, _: Path) -> None:
         replace_fixture_text(
@@ -1215,7 +1280,173 @@ class ReplayDependency {
             True,
             False,
         ),
+        BackendInvalidationCase(
+            "edit typed by an editor diagnostics request before the build",
+            stable_worker_edit("6", "7"),
+            with_shadow,
+            ("matched",),
+            False,
+            True,
+            False,
+            before_build=request_incremental_diagnostics,
+        ),
+        # The added `--macro` line changes no compiled semantics, so haxe.c may
+        # keep replaying every function except the edited one.
+        BackendInvalidationCase(
+            "early-typed module configuration",
+            stable_worker_edit("7", "8"),
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "early-typed module edit",
+            stable_worker_edit("8", "9"),
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "hand-edited generated file",
+            unchanged_source,
+            with_early_typed,
+            ("matched",),
+            None,
+            False,
+            False,
+            mutate_output=tamper_generated_source,
+            changes_generated_project=False,
+        ),
+        BackendInvalidationCase(
+            "deleted generated file",
+            unchanged_source,
+            with_early_typed,
+            ("matched",),
+            None,
+            False,
+            False,
+            mutate_output=delete_generated_source,
+            changes_generated_project=False,
+        ),
+        BackendInvalidationCase(
+            "ownership manifest forged to claim a user file",
+            unchanged_source,
+            with_early_typed,
+            ("matched",),
+            None,
+            False,
+            False,
+            mutate_output=forge_ownership_claim,
+            changes_generated_project=False,
+            preserved_user_paths=(FORGED_USER_FILE,),
+        ),
     )
+
+
+# A user file that a forged ownership manifest claims. haxe.c must not delete
+# it: only files it really generated may be removed as stale.
+FORGED_USER_FILE = "src/user_notes.c"
+FORGED_USER_TEXT = "/* user-owned notes; not generated */\n"
+
+
+def stable_worker_edit(before: str, after: str) -> Callable[[Path, Path], None]:
+    """Return a mutation that changes StableWorker's returned constant."""
+
+    def mutate(fixture: Path, _: Path) -> None:
+        replace_fixture_text(
+            fixture, "StableWorker.hx", f"return {before};", f"return {after};"
+        )
+
+    return mutate
+
+
+def unchanged_source(_: Path, __: Path) -> None:
+    """Leave every source file alone; the case's hazard is in the output tree."""
+
+
+def first_generated_source(output: Path) -> Path:
+    sources = sorted((output / "src").rglob("*.c"))
+    if not sources:
+        raise TypedAstProbeFailure("warm output has no generated C source to disturb")
+    return sources[0]
+
+
+def tamper_generated_source(output: Path) -> None:
+    """Append a hand edit to one generated file; the warm build must restore it."""
+
+    target = first_generated_source(output)
+    target.write_bytes(target.read_bytes() + b"/* hand edit */\n")
+
+
+def delete_generated_source(output: Path) -> None:
+    """Delete one generated file; the warm build must write it again."""
+
+    first_generated_source(output).unlink()
+
+
+def forge_ownership_claim(output: Path) -> None:
+    """Place a user file under the output root and forge a manifest claim on it."""
+
+    (output / FORGED_USER_FILE).write_text(FORGED_USER_TEXT, encoding="utf-8")
+    manifest_path = output / "_GeneratedFiles.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = manifest.get("filesGenerated")
+    if not isinstance(files, list):
+        raise TypedAstProbeFailure("ownership manifest has no filesGenerated list")
+    files.append(FORGED_USER_FILE)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def output_snapshot(output: Path) -> dict[str, bytes]:
+    """Return every file below the output root, the ownership manifest included."""
+
+    return {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in sorted(output.rglob("*"))
+        if path.is_file()
+    }
+
+
+def request_incremental_diagnostics(
+    endpoint: str,
+    fixture: Path,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> None:
+    """Send the warm server an editor diagnostics request for the edited module.
+
+    The request uses the build's exact arguments, so it types StableWorker in
+    the same server context, without generating C. It must write nothing, and
+    the build that follows must still include the edit.
+    """
+
+    before = output_snapshot(output)
+    command = incremental_fixture_command(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
+    command.extend(["--display", f"{fixture / 'StableWorker.hx'}@0@diagnostics"])
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+    process = run_bounded_process(
+        command,
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if process.returncode != 0:
+        raise TypedAstProbeFailure(
+            "editor diagnostics request failed\n"
+            f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
+        )
+    if output_snapshot(output) != before:
+        raise TypedAstProbeFailure("editor diagnostics request wrote to the output root")
 
 
 def check_backend_invalidation_catalog() -> None:
@@ -1261,6 +1492,10 @@ def check_backend_invalidation_catalog() -> None:
                     # exact owned server before asking haxe.c to build.
                     stop_server(server)
                     server, endpoint = launch_server()
+                if case.mutate_output is not None:
+                    case.mutate_output(output)
+                if case.before_build is not None:
+                    case.before_build(endpoint, editable, output, case.configuration)
                 # Both requests read the same frozen fixture and write isolated
                 # output roots. Running this one warm/cold pair concurrently
                 # shortens the matrix without reordering its mutations or sharing
@@ -1284,6 +1519,7 @@ def check_backend_invalidation_catalog() -> None:
                     )
                     warm = warm_future.result()
                     cold = cold_future.result()
+                warm = without_preserved_user_files(warm, output, case)
                 assert_cold_catalog_oracle(cold, case.label)
                 assert_equivalent_incremental_result(cold, warm, case.label)
                 assert_catalog_replay_scope(warm, case)
@@ -1295,15 +1531,94 @@ def check_backend_invalidation_catalog() -> None:
                         f"{case.label} HxcIR change state was {hxcir_changed}, "
                         f"expected {case.hxcir_changes}"
                     )
-                if require_generated_tree(
+                tree_changed = require_generated_tree(
                     previous, "prior catalog request"
-                ) == require_generated_tree(warm, case.label):
+                ) != require_generated_tree(warm, case.label)
+                if tree_changed is not case.changes_generated_project:
                     raise TypedAstProbeFailure(
-                        f"{case.label} did not change the generated project"
+                        f"{case.label} generated-project change state was "
+                        f"{tree_changed}, expected {case.changes_generated_project}"
                     )
                 previous = warm
+            check_corrupt_ownership_refusal(
+                editable, endpoint, output, case.configuration
+            )
         finally:
             stop_server(server)
+
+
+def without_preserved_user_files(
+    result: CompileResult, output: Path, case: BackendInvalidationCase
+) -> CompileResult:
+    """Check and then set aside the user files that a case placed in the output.
+
+    Each must still hold its exact bytes and must not be claimed by the new
+    ownership manifest. The file is then removed so later cases start from a
+    clean tree, and the returned result leaves it out of the comparison.
+    """
+
+    if not case.preserved_user_paths:
+        return result
+    manifest = (output / "_GeneratedFiles.json").read_text(encoding="utf-8")
+    tree = dict(require_generated_tree(result, case.label))
+    for relative in case.preserved_user_paths:
+        path = output / relative
+        if not path.is_file() or path.read_text(encoding="utf-8") != FORGED_USER_TEXT:
+            raise TypedAstProbeFailure(f"{case.label} deleted or changed user file {relative}")
+        if relative in json.loads(manifest).get("filesGenerated", []):
+            raise TypedAstProbeFailure(f"{case.label} kept claiming user file {relative}")
+        path.unlink()
+        tree.pop(relative, None)
+    return dataclasses.replace(result, generated_tree=tree)
+
+
+def check_corrupt_ownership_refusal(
+    fixture: Path,
+    endpoint: str,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> None:
+    """A corrupt ownership manifest must stop the warm build before it writes.
+
+    The writer cannot tell which files it owns, so overwriting or deleting
+    anything would be a guess. After the manifest is restored, the next warm
+    build must succeed again.
+    """
+
+    manifest_path = output / "_GeneratedFiles.json"
+    saved = manifest_path.read_bytes()
+    manifest_path.write_text("{not json", encoding="utf-8")
+    before = output_snapshot(output)
+    command = incremental_fixture_command(
+        fixture,
+        connect=endpoint,
+        output=output,
+        configuration=configuration,
+    )
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+    process = run_bounded_process(
+        command,
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if process.returncode == 0:
+        raise TypedAstProbeFailure("warm build accepted a corrupt ownership manifest")
+    if "_GeneratedFiles.json" not in process.stderr:
+        raise TypedAstProbeFailure(
+            "corrupt ownership manifest failed for an unnamed reason\n"
+            f"stderr:\n{process.stderr}"
+        )
+    if output_snapshot(output) != before:
+        raise TypedAstProbeFailure("warm build wrote output despite a corrupt ownership manifest")
+    manifest_path.write_bytes(saved)
+    compile_successful_incremental_fixture(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
 
 
 def check_compiler_server_rebuild_inventory() -> None:
@@ -2007,8 +2322,10 @@ def main() -> int:
         print(
             "typed-ast: OK: warm static initialization, hierarchy/dispatch, "
             "generic specialization, runtime, binding metadata, define, "
-            "classpath, module rename/removal, and declared macro dependency "
-            "mutations matched fresh-process HxcIR and generated bytes"
+            "classpath, module rename/removal, declared macro dependency, "
+            "diagnostics-request, early-typed, and hand-edited, deleted, or "
+            "forged output cases matched fresh-process HxcIR and generated "
+            "bytes; a corrupt ownership manifest stopped the build unwritten"
         )
         return 0
     if sys.argv[1:] == ["--source-anchor-only"]:
