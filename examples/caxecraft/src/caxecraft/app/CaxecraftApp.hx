@@ -94,6 +94,11 @@ import caxecraft.app.ConversationFlow.advanceConversation;
 import caxecraft.app.ConversationFlow.beginConversation;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.Character;
+import caxecraft.app.EnemyRoster.EnemyObservation;
+import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.anyEnemyStanding;
+import caxecraft.app.EnemyRoster.enemyCharacters;
+import caxecraft.app.EnemyRoster.observeEnemies;
 import caxecraft.domain.ActorControllerEvent;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerState;
@@ -126,20 +131,21 @@ import caxecraft.app.CaxecraftAtlas.HudGlyph;
 import caxecraft.gameplay.BerryDrop.collectAmount as collectBerryDropAmount;
 import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
 import caxecraft.gameplay.BerryDrop.isInRange as berryDropIsInRange;
-import caxecraft.gameplay.BerryDrop.none as emptyBerryDrop;
+import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
+import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
 import caxecraft.gameplay.BerryDropState;
 import caxecraft.gameplay.ItemKind;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.gameplay.SwordCombat.after as afterSwordCombat;
-import caxecraft.gameplay.SwordCombat.decide as decideSwordCombat;
+import caxecraft.gameplay.SwordCombat.decideAmong as decideSwordStrike;
 import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
 import caxecraft.gameplay.SwordCombat.step as stepSwordCombat;
+import caxecraft.gameplay.SwordCombat.strikeDecision as swordStrikeDecision;
 import caxecraft.domain.VitalsState;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.Vitals.isDefeated as characterIsDefeated;
 import caxecraft.gameplay.RecoveryDecision;
 import caxecraft.gameplay.SwordCombat;
-import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.gameplay.SwordCombatState;
 import caxecraft.gameplay.WorldItemPickup.isInRange as authoredItemIsInRange;
 import caxecraft.app.GameplayMessage.gameplayMessageId;
@@ -210,10 +216,9 @@ private typedef EditorTestPlayShellSnapshot = {
 	final latestJournalId:Null<ScenarioId>;
 	final currentObjectiveId:Null<ScenarioId>;
 	final availableInteractionPrompt:InteractionPrompt;
-	final enemyActor:Character;
-	final enemyPhase:ActorPhaseObservation;
+	final enemies:Array<EnemyObservation>;
 	final swordCombat:SwordCombatState;
-	final berryDrop:BerryDropState;
+	final berryDrops:Array<BerryDropState>;
 	final cameraWaterBlend:Float;
 	final cameraMode:PlayerCameraMode;
 	final lookX:Float;
@@ -722,13 +727,16 @@ final class CaxecraftApp {
 		var latestJournalId:Null<ScenarioId> = null;
 		var currentObjectiveId = initialLevel.initialObjectiveId();
 		var availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(initialSession, initialLevel));
-		var enemyActor = initialSession.readCharacter(initialLevel.enemyActorId());
 		var initialActorPhases = initialSession.actorControllerStateSnapshots();
-		var enemyPhase = observeActorPhase(initialActorPhases, initialLevel.enemyActorId(), ActorControllerPhase.Resting);
-		if (!dialogueActorsAreValid(initialSession, initialLevel, initialActorPhases) || !enemyActor.id.isValid() || !enemyPhase.valid)
+		final initialEnemies = observeEnemies(initialSession, initialLevel, initialActorPhases);
+		if (!dialogueActorsAreValid(initialSession, initialLevel, initialActorPhases) || initialEnemies == null)
 			return;
+		// Every combat enemy of the active level, possibly none. Each observation
+		// replaces the whole list, so a saved snapshot can share it safely.
+		var enemies:Array<EnemyObservation> = initialEnemies;
 		var swordCombat:SwordCombatState = startSwordCombat();
-		var berryDrop:BerryDropState = emptyBerryDrop();
+		// Visible drops from defeated enemies; replaced, never changed in place.
+		var berryDrops:Array<BerryDropState> = [];
 		final initialHeading = headingForSpawn(initialLevel.spawnTransform());
 		var lookX = initialHeading.x;
 		var lookY = initialHeading.y;
@@ -1029,10 +1037,9 @@ final class CaxecraftApp {
 					latestJournalId = saved.latestJournalId;
 					currentObjectiveId = saved.currentObjectiveId;
 					availableInteractionPrompt = saved.availableInteractionPrompt;
-					enemyActor = saved.enemyActor;
-					enemyPhase = saved.enemyPhase;
+					enemies = saved.enemies;
 					swordCombat = saved.swordCombat;
-					berryDrop = saved.berryDrop;
+					berryDrops = saved.berryDrops;
 					cameraWaterBlend = saved.cameraWaterBlend;
 					cameraMode = saved.cameraMode;
 					lookX = saved.lookX;
@@ -1221,13 +1228,13 @@ final class CaxecraftApp {
 								latestJournalId = null;
 								currentObjectiveId = levelView.initialObjectiveId();
 								availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(session, levelView));
-								enemyActor = session.readCharacter(levelView.enemyActorId());
 								final phases = session.actorControllerStateSnapshots();
-								enemyPhase = observeActorPhase(phases, levelView.enemyActorId(), ActorControllerPhase.Resting);
-								if (!dialogueActorsAreValid(session, levelView, phases) || !enemyActor.id.isValid() || !enemyPhase.valid)
+								final publishedEnemies = observeEnemies(session, levelView, phases);
+								if (!dialogueActorsAreValid(session, levelView, phases) || publishedEnemies == null)
 									quit = true;
+								enemies = publishedEnemies == null ? [] : publishedEnemies;
 								swordCombat = startSwordCombat();
-								berryDrop = emptyBerryDrop();
+								berryDrops = [];
 								cameraWaterBlend = 0.0;
 								final publishedHeading = headingForSpawn(levelView.spawnTransform());
 								lookX = publishedHeading.x;
@@ -1299,7 +1306,6 @@ final class CaxecraftApp {
 				}
 			}
 
-			final enemyActorId = levelView.enemyActorId();
 			final spawnTransform = levelView.spawnTransform();
 			if (quitPressed)
 				quit = true;
@@ -1639,12 +1645,12 @@ final class CaxecraftApp {
 										case InteractionAvailable(source):
 											if (levelView.hasDialogueActor(source)) availableInteractionPrompt = InteractionPrompt.TalkInteractionPrompt;
 										case LocalPlayerAttack(source):
-											if (source == enemyActorId) enemyAttackFrames = 120;
+											if (levelView.hasEnemyActor(source)) enemyAttackFrames = 120;
 										case DropRequested(source, drop):
 											final quantity = contentRegistry.dropQuantityById(drop);
 											final defeatedActor = session.readCharacter(source);
-											if (quantity <= 0 || !defeatedActor.id.isValid()) quit = true; else if (!berryDrop.active) {
-												berryDrop = berryDropFromDefeatedCharacter(defeatedActor, quantity);
+											if (quantity <= 0 || !defeatedActor.id.isValid()) quit = true; else {
+												berryDrops = withBerryDrop(berryDrops, berryDropFromDefeatedCharacter(defeatedActor, quantity));
 												enemyDefeatedFrames = 120;
 											}
 									}
@@ -1653,33 +1659,39 @@ final class CaxecraftApp {
 						}
 					}
 					final actorPhases = session.actorControllerStateSnapshots();
-					enemyPhase = observeActorPhase(actorPhases, enemyActorId, ActorControllerPhase.Defeated);
-					enemyActor = session.readCharacter(enemyActorId);
-					if (!dialogueActorsAreValid(session, levelView, actorPhases) || !enemyPhase.valid || !enemyActor.id.isValid())
+					final tickEnemies = observeEnemies(session, levelView, actorPhases);
+					if (!dialogueActorsAreValid(session, levelView, actorPhases) || tickEnemies == null)
 						quit = true;
+					enemies = tickEnemies == null ? [] : tickEnemies;
 					swordCombat = stepSwordCombat(swordCombat);
 					// A blocking conversation can begin during this same fixed tick,
 					// after a device press already queued a strike. The engine cancels
 					// that unsafe overlap; reloadable content still owns when and which
 					// dialogue begins.
 					if (swordQueued && conversation == null) {
-						final swordDecision = decideSwordCombat(swordCombat, inventory, character.vitals, enemyActor, character.body.x, character.body.z,
-							lookX, lookZ);
-						if (swordDecision == SwordCombatDecision.Hit && session.characterAcceptsMeleeDamage(enemyActorId)) {
-							final swordItemType = runtimeItemContentIdForInventoryKind(contentRegistry, ItemKind.CopperSword);
-							final damage = swordItemType == null ? null : session.damageCharacter({
-								target: enemyActorId,
-								amount: 1,
-								cause: CharacterDamageCause.LocalPlayerItem(swordItemType)
-							});
-							if (damage == null || !damage.resolved)
-								quit = true;
-							else if (damage.damageApplied > 0) {
-								enemyActor = damage.character;
-								strikeHitFrames = 16;
-							}
+						// The nearest enemy in reach takes the swing, even one that
+						// cannot be hurt right now; with no enemy in reach, or none in
+						// the level, the swing simply misses.
+						final swordStrike = decideSwordStrike(swordCombat, inventory, character.vitals, enemyCharacters(enemies), character.body.x,
+							character.body.z, lookX, lookZ);
+						switch swordStrike {
+							case Struck(targetIndex):
+								final struckEnemyId = enemies[targetIndex].entityId;
+								if (session.characterAcceptsMeleeDamage(struckEnemyId)) {
+									final swordItemType = runtimeItemContentIdForInventoryKind(contentRegistry, ItemKind.CopperSword);
+									final damage = swordItemType == null ? null : session.damageCharacter({
+										target: struckEnemyId,
+										amount: 1,
+										cause: CharacterDamageCause.LocalPlayerItem(swordItemType)
+									});
+									if (damage == null || !damage.resolved)
+										quit = true;
+									else if (damage.damageApplied > 0)
+										strikeHitFrames = 16;
+								}
+							case NotStruck(_):
 						}
-						swordCombat = afterSwordCombat(swordDecision, swordCombat);
+						swordCombat = afterSwordCombat(swordStrikeDecision(swordStrike), swordCombat);
 						swordQueued = false;
 					}
 				}
@@ -1781,17 +1793,27 @@ final class CaxecraftApp {
 			if (placementBlockedFrames > 0)
 				placementBlockedFrames--;
 			if (!screenPausesSimulation(screen)) {
-				if (berryDropIsInRange(berryDrop, character.body.x, character.body.y, character.body.z)) {
-					final acceptedDrop = Inventory.acceptedAmount(inventory, ItemKind.Berries, berryDrop.amount);
-					if (acceptedDrop > 0) {
-						inventory = Inventory.collectItem(inventory, ItemKind.Berries, acceptedDrop);
-						berryDrop = collectBerryDropAmount(berryDrop, acceptedDrop);
-						pickupAmount = acceptedDrop;
-						pickupFrames = 90;
-					} else {
-						inventoryFullReason = InventoryFullReason.BerryStack;
-						inventoryFullFrames = 90;
+				// Build a new list only on a frame where a drop is in reach.
+				if (anyBerryDropInRange(berryDrops, character.body.x, character.body.y, character.body.z)) {
+					final remainingDrops:Array<BerryDropState> = [];
+					for (drop in berryDrops) {
+						var kept = drop;
+						if (berryDropIsInRange(drop, character.body.x, character.body.y, character.body.z)) {
+							final acceptedDrop = Inventory.acceptedAmount(inventory, ItemKind.Berries, drop.amount);
+							if (acceptedDrop > 0) {
+								inventory = Inventory.collectItem(inventory, ItemKind.Berries, acceptedDrop);
+								kept = collectBerryDropAmount(drop, acceptedDrop);
+								pickupAmount = acceptedDrop;
+								pickupFrames = 90;
+							} else {
+								inventoryFullReason = InventoryFullReason.BerryStack;
+								inventoryFullFrames = 90;
+							}
+						}
+						if (kept.active)
+							remainingDrops.push(kept);
 					}
+					berryDrops = remainingDrops;
 				}
 			}
 			if (strikeHitFrames > 0)
@@ -1822,10 +1844,10 @@ final class CaxecraftApp {
 				character = committedView.localPlayer;
 			availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(session, levelView));
 			final presentationActorPhases = session.actorControllerStateSnapshots();
-			enemyPhase = observeActorPhase(presentationActorPhases, enemyActorId, ActorControllerPhase.Defeated);
-			enemyActor = session.readCharacter(enemyActorId);
-			if (!dialogueActorsAreValid(session, levelView, presentationActorPhases) || !enemyPhase.valid || !enemyActor.id.isValid())
+			final presentationEnemies = observeEnemies(session, levelView, presentationActorPhases);
+			if (!dialogueActorsAreValid(session, levelView, presentationActorPhases) || presentationEnemies == null)
 				quit = true;
+			enemies = presentationEnemies == null ? [] : presentationEnemies;
 			final dialogueActors = dialogueActorSnapshots(session, levelView);
 			final completedTicks = committedView.completedTicks;
 			if (resetMotionThisFrame)
@@ -1967,8 +1989,7 @@ final class CaxecraftApp {
 					frameLevelOwner.generationId().value(), completedTicks);
 				if (cameraView.avatarVisible)
 					drawPlayerAvatar(camera, runtimeTextures, renderPosition.x, renderPosition.y, renderPosition.z);
-				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemyActor,
-					levelView.enemyActorPresentationAsset(), levelView.enemyActorPresentationCell(), enemyPhase.phase, berryDrop);
+				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemies, berryDrops);
 				AuthoredItemRenderer.drawWorldItems(contentRegistry, camera, session.authoredItemsView(), levelView, itemTexture, itemTextureReady,
 					adventureItemTexture, adventureItemTextureReady);
 				if (hit.hit)
@@ -2024,8 +2045,7 @@ final class CaxecraftApp {
 					conversationPortraitAsset: levelView.dialogueActorPresentationAsset(conversationSpeaker),
 					conversationPortraitCell: levelView.dialogueActorPresentationCell(conversationSpeaker),
 					interactionPrompt: availableInteractionPrompt,
-					enemy: enemyActor,
-					enemyPhase: enemyPhase.phase,
+					enemyAlert: alertEnemy(enemies, character.body.x, character.body.z),
 					levelTitle: levelView.scenarioTitle(scenarioLocale(locale)),
 					objectiveTitle: levelView.objectiveTitle(currentObjectiveId, scenarioLocale(locale)),
 					journalTitle: latestJournalId == null ? "" : levelView.presentation().journalTitle(latestJournalId, scenarioLocale(locale)),
@@ -2044,7 +2064,7 @@ final class CaxecraftApp {
 			if (pilotComplete)
 				drawPilotTelemetry(pilotName, pilotInputHash, frameCount + 1, completedTicks, character.body, session.worldView(), hit, removedBlocks,
 					placedBlocks, rejectedEdits, visibleBlocks, terrainDrawCalls, character.vitals.health, inventory.selected, conversation != null,
-					!characterIsDefeated(enemyActor.vitals), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
+					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
 					reviewScreenshotObserved, submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved,
 					visibleTerrainFaces, rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, measuredTerrainMicroseconds,
 					measuredTerrainFrames, measuredUpdateMicroseconds, measuredPreparationMicroseconds, activeLevel.generationId().value(),
@@ -2054,7 +2074,7 @@ final class CaxecraftApp {
 			if (pilotComplete)
 				drawPilotTelemetry(pilotName, pilotInputHash, frameCount + 1, completedTicks, character.body, session.worldView(), hit, removedBlocks,
 					placedBlocks, rejectedEdits, visibleBlocks, terrainDrawCalls, character.vitals.health, inventory.selected, conversation != null,
-					!characterIsDefeated(enemyActor.vitals), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
+					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
 					reviewScreenshotObserved, submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved,
 					visibleTerrainFaces, rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, 0, 0, 0, 0, activeLevel.generationId().value(),
 					activeLevel.publicationCount(), firstEditorTestPlayGeneration, lastEditorTestPlayGeneration, renderedEditorTestPlayGeneration,
@@ -2192,11 +2212,9 @@ final class CaxecraftApp {
 								final testSession = testOwner.session();
 								final testView = testSession.view();
 								final testPhases = testSession.actorControllerStateSnapshots();
-								final testEnemy = testSession.readCharacter(testLevel.enemyActorId());
-								final testEnemyPhase = observeActorPhase(testPhases, testLevel.enemyActorId(), ActorControllerPhase.Resting);
+								final testEnemies = observeEnemies(testSession, testLevel, testPhases);
 								if (!testView.valid
-									|| !testEnemy.id.isValid()
-									|| !testEnemyPhase.valid
+									|| testEnemies == null
 									|| !dialogueActorsAreValid(testSession, testLevel, testPhases)) {
 									proposedRuntime.stop();
 									editorScreen.finishTestPlay(false);
@@ -2211,10 +2229,9 @@ final class CaxecraftApp {
 										latestJournalId: latestJournalId,
 										currentObjectiveId: currentObjectiveId,
 										availableInteractionPrompt: availableInteractionPrompt,
-										enemyActor: enemyActor,
-										enemyPhase: enemyPhase,
+										enemies: enemies,
 										swordCombat: swordCombat,
-										berryDrop: berryDrop,
+										berryDrops: berryDrops,
 										cameraWaterBlend: cameraWaterBlend,
 										cameraMode: cameraMode,
 										lookX: lookX,
@@ -2262,10 +2279,9 @@ final class CaxecraftApp {
 									latestJournalId = null;
 									currentObjectiveId = testLevel.initialObjectiveId();
 									availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(testSession, testLevel));
-									enemyActor = testEnemy;
-									enemyPhase = testEnemyPhase;
+									enemies = testEnemies;
 									swordCombat = startSwordCombat();
-									berryDrop = emptyBerryDrop();
+									berryDrops = [];
 									cameraWaterBlend = 0.0;
 									cameraMode = PlayerCameraMode.FirstPerson;
 									final testHeading = headingForSpawn(testLevel.spawnTransform());
@@ -2614,13 +2630,13 @@ final class CaxecraftApp {
 	/**
 		Draw committed actor observations without advancing or reconstructing them.
 
-		`GameSession` owns all characters and the enemy controller phase. This
-		presentation helper reads the published dialogue list for one frame; it cannot
-		change movement, health, or controller timing.
+		`GameSession` owns all characters and every enemy controller phase. This
+		presentation helper reads the published dialogue list, the frame's enemy
+		observations (possibly none) and the visible drops; it cannot change
+		movement, health, or controller timing.
 	**/
 	static function drawActors(camera:Camera3D, entityTexture:Texture2D, entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog,
-			dialogueActors:Array<Character>, level:PlayableLevelView, enemy:Character, enemyAsset:String, enemyCell:Int, enemyPhase:ActorControllerPhase,
-			berryDrop:BerryDropState):Void {
+			dialogueActors:Array<Character>, level:PlayableLevelView, enemies:Array<EnemyObservation>, berryDrops:Array<BerryDropState>):Void {
 		for (index in 0...level.dialogueActorCount()) {
 			final actor = dialogueActors[index];
 			final position = Vector3.fromFloat(actor.body.x, actor.body.y + 0.76, actor.body.z);
@@ -2634,6 +2650,24 @@ final class CaxecraftApp {
 					c.Float32.fromFloat(0.48), CaxecraftPalette.hudPanel());
 			}
 		}
+		for (observed in enemies)
+			drawEnemy(camera, entityTexture, entityTextureReady, runtimeTextures, observed);
+		for (berryDrop in berryDrops)
+			if (berryDrop.active) {
+				Raylib.DrawCube(Vector3.fromFloat(berryDrop.x - 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
+					c.Float32.fromFloat(0.18), CaxecraftPalette.berry());
+				Raylib.DrawCube(Vector3.fromFloat(berryDrop.x + 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
+					c.Float32.fromFloat(0.18), CaxecraftPalette.berry());
+			}
+	}
+
+	/** Draw one standing enemy with the pose that matches its controller phase. */
+	static function drawEnemy(camera:Camera3D, entityTexture:Texture2D, entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog,
+			observed:EnemyObservation):Void {
+		final enemy = observed.character;
+		final enemyPhase = observed.phase;
+		final enemyAsset = observed.presentationAsset;
+		final enemyCell = observed.presentationCellIndex;
 		if (!characterIsDefeated(enemy.vitals)) {
 			final largeEncounter = enemyPhase == ActorControllerPhase.Roaring
 				|| enemyPhase == ActorControllerPhase.Charging
@@ -2663,12 +2697,6 @@ final class CaxecraftApp {
 				|| enemyPhase == ActorControllerPhase.TailSweep)
 				Raylib.DrawCube(Vector3.fromFloat(enemy.body.x, enemy.body.y + 1.02, enemy.body.z), c.Float32.fromFloat(0.20), c.Float32.fromFloat(0.20),
 					c.Float32.fromFloat(0.20), CaxecraftPalette.damage());
-		}
-		if (berryDrop.active) {
-			Raylib.DrawCube(Vector3.fromFloat(berryDrop.x - 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
-				c.Float32.fromFloat(0.18), CaxecraftPalette.berry());
-			Raylib.DrawCube(Vector3.fromFloat(berryDrop.x + 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
-				c.Float32.fromFloat(0.18), CaxecraftPalette.berry());
 		}
 	}
 
@@ -2791,22 +2819,20 @@ final class CaxecraftApp {
 
 	/** Show one urgent enemy state in the reserved upper notice region. */
 	static function drawEnemyAlert(view:HudView, layout:HudLayout, locale:LocaleCursor, color:Color):Void {
-		if (characterIsDefeated(view.enemy.vitals))
-			return;
 		var message = GameplayMessage.EnemyAlert;
 		var border = CaxecraftPalette.selection();
-		switch view.enemyPhase {
-			case Windup | Roaring:
+		switch view.enemyAlert {
+			case Calm:
+				return;
+			case WindingUp:
 				message = GameplayMessage.EnemyWindup;
 				border = CaxecraftPalette.damage();
-			case Chasing | Charging:
-			case TailSweep:
+			case Approaching:
+			case Attacking:
 				message = GameplayMessage.EnemyHitWarning;
 				border = CaxecraftPalette.damage();
-			case Stunned:
+			case Vulnerable:
 				message = GameplayMessage.EnemyVulnerable;
-			case Stationary | Resting | Wandering | Returning | Recovering | Defeated:
-				return;
 		}
 		final value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
 		if (value.length == 0)

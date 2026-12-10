@@ -586,6 +586,21 @@ the package or map owners. `ActivePlayableLevel` prepares a complete inactive
 level before it can publish that level. A rejected source, stale receipt, or
 invalid candidate leaves the old level active.
 
+A level may hold any number of combat enemies, including none. The prepared
+view lists them in authored order, and `EnemyRoster` reads every one from the
+session each tick and each frame. The sword strikes the nearest enemy in
+reach, like the familiar voxel-game rule that a swing lands on the body in
+front of the player: a nearer enemy that cannot be hurt right now still takes
+the swing and shields one behind it. With no enemy in reach, or none in the
+level, the swing misses. The heads-up display warns about the nearest
+standing enemy in a warning phase, and each defeated enemy adds its own drop
+to the level. `RuntimeLevelLoaderProbe` checks these rules on Eval and native
+C with a synthetic level without enemies, which must keep running after an
+idle tick, and one with two enemies. The Frostmere campaign level has no
+enemy. The shell still requires at
+least one dialogue actor and exactly one water presentation;
+`haxe_c-xge.20.4.17` owns removing those limits.
+
 Campaign manifest schema 2 selects one of two presentation paths. A `loading`
 edge shows the loading screen before publication. A `seamless` edge names one
 trigger-zone anchor in each level. `CampaignPortal` checks that both anchors

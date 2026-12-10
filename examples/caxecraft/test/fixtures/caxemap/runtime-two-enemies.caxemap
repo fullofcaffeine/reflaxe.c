@@ -1,0 +1,37 @@
+CAXEMAP 1
+feature required caxecraft:core
+map qa.runtime-two-enemies
+asset-pack packs/caxecraft/base
+title literal "Two-enemy runtime probe"
+mode adventure
+world 32 16 32
+palette 0 caxecraft:air
+palette 1 caxecraft:bedrock
+chunk world.base 0 0 0 32 16 32
+  run 1 32
+  run 0 16352
+end chunk
+fluid water.fixture caxecraft:water volume 30 1 30 1 1 1
+object enemy.alpha
+  tag enemy
+  placement entity caxecraft:mossling 3500 1000 1500 0
+end object
+object enemy.beta
+  tag enemy
+  placement entity caxecraft:mossling 4000 1000 2500 0
+end object
+object guide.nia
+  tag friend
+  placement npc caxecraft:nia dialogue.guide 2500 1000 3500 270
+end object
+object player.start
+  tag player
+  placement player-spawn 1500 1000 1500 0
+end object
+dialogue dialogue.guide
+  line speaker guide.nia literal "Two mosslings roam here."
+end dialogue
+objective objective.explore active title literal "Look around"
+  body literal "This level has two enemies."
+end objective
+end-map

@@ -1,5 +1,13 @@
 package caxecraft.qa;
 
+import caxecraft.app.ActivePlayableLevel;
+import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
+import caxecraft.app.EnemyRoster.EnemyAlert;
+import caxecraft.app.EnemyRoster.EnemyObservation;
+import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.anyEnemyStanding;
+import caxecraft.app.EnemyRoster.enemyCharacters;
+import caxecraft.app.EnemyRoster.observeEnemies;
 import caxecraft.app.EditorTestPlayRuntime;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayError;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayStartResult;
@@ -21,6 +29,7 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadResult;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelSource;
 import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevel;
 import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevelWithFault;
+import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.BlockKind;
@@ -30,10 +39,19 @@ import caxecraft.domain.GameSession.CharacterDamageCause;
 import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.domain.Vitals.applyDamage;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
+import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
+import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
+import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
+import caxecraft.gameplay.BerryDropState;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.SwordCombat.SwordStrike;
+import caxecraft.gameplay.SwordCombat.decideAmong as decideSwordStrike;
+import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
+import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
 import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
@@ -117,6 +135,9 @@ function selfCheck():Int {
 	};
 	if (!spatialFlowCheck(store, registry, options))
 		return 141;
+	final enemyRosterStatus = playableEnemyRosterCheck(store, registry, options);
+	if (enemyRosterStatus != 0)
+		return enemyRosterStatus;
 	final presentationPath = "test/fixtures/caxemap/runtime-presentation.caxemap";
 	final presentationCandidate = switch loadRuntimeLevel(NativePackageFile(store, presentationPath), ContentGenerationId.fromSequence(99), registry,
 		registry, options) {
@@ -622,6 +643,168 @@ function spatialFlowCheck(store:ContentPackageStore, registry:FocusedContentRegi
 		&& hasFired(reentered, "rule.player-enter")
 		&& hasFired(reentered, "rule.guide-enter");
 }
+
+/**
+	Check that a level's enemy count is creator data, not an engine requirement.
+
+	A peaceful level and a level with two enemies must both become playable
+	views (haxe_c-xge.20.4.15). Before this rule the application shell accepted
+	exactly one enemy and left any other level on the campaign screen.
+	Returns zero, or the stable number of the first broken expectation.
+**/
+function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedContentRegistry, options:LevelPlayerOptions):Int {
+	final peaceful = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-peaceful.caxemap"),
+		ContentGenerationId.fromSequence(120), registry, registry, options) {
+		case RuntimeLevelReady(candidate): candidate;
+		case RuntimeLevelRejected(_): return 146;
+	};
+	final peacefulOwner = switch ActivePlayableLevel.create(peaceful) {
+		case PlayableLevelCreated(owner): owner;
+		case PlayableLevelCreationRejected(_): return 147;
+	};
+	final swordReady = Inventory.select(Inventory.starter(), 4);
+	if (!Inventory.selectedIs(swordReady, ItemKind.CopperSword) || swordReady.sword <= 0)
+		return 150;
+	final peacefulSession = peacefulOwner.session();
+	final peacefulPlayer = peacefulSession.view().localPlayer;
+	final peacefulEnemies = observeEnemies(peacefulSession, peacefulOwner.level(), peacefulSession.actorControllerStateSnapshots());
+	if (peacefulOwner.level().enemyActorCount() != 0
+		|| peacefulEnemies == null
+		|| peacefulEnemies.length != 0
+		|| anyEnemyStanding(peacefulEnemies)
+		|| alertEnemy(peacefulEnemies, peacefulPlayer.body.x, peacefulPlayer.body.z) != Calm)
+		return 151;
+	final emptySwing = decideSwordStrike(startSwordCombat(), swordReady, peacefulPlayer.vitals, enemyCharacters(peacefulEnemies), peacefulPlayer.body.x,
+		peacefulPlayer.body.z, 1.0, 0.0);
+	if (!missesWith(emptySwing, SwordCombatDecision.TargetMissed))
+		return 152;
+	// A peaceful level keeps running: one idle tick commits, and the roster
+	// read afterwards is still a valid empty list.
+	if (idleFlowTick(peacefulSession) == null)
+		return 156;
+	final tickedEnemies = observeEnemies(peacefulSession, peacefulOwner.level(), peacefulSession.actorControllerStateSnapshots());
+	if (tickedEnemies == null || tickedEnemies.length != 0)
+		return 159;
+
+	final twoEnemies = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-two-enemies.caxemap"),
+		ContentGenerationId.fromSequence(121), registry, registry, options) {
+		case RuntimeLevelReady(candidate): candidate;
+		case RuntimeLevelRejected(_): return 148;
+	};
+	final twoOwner = switch ActivePlayableLevel.create(twoEnemies) {
+		case PlayableLevelCreated(owner): owner;
+		case PlayableLevelCreationRejected(_): return 149;
+	};
+	final twoLevel = twoOwner.level();
+	if (twoLevel.enemyActorCount() != 2
+		|| twoLevel.enemyActorScenarioIdAt(0).text() != "enemy.alpha"
+		|| twoLevel.enemyActorScenarioIdAt(1).text() != "enemy.beta"
+		|| !twoLevel.hasEnemyActor(twoLevel.enemyActorIdAt(1))
+		|| twoLevel.hasEnemyActor(EntityId.invalid()))
+		return 153;
+	final twoSession = twoOwner.session();
+	final twoPlayer = twoSession.view().localPlayer;
+	final twoObserved = observeEnemies(twoSession, twoLevel, twoSession.actorControllerStateSnapshots());
+	if (twoObserved == null
+		|| twoObserved.length != 2
+		|| twoObserved[0].entityId != twoLevel.enemyActorIdAt(0)
+		|| twoObserved[1].entityId != twoLevel.enemyActorIdAt(1)
+		|| !anyEnemyStanding(twoObserved))
+		return 154;
+	// enemy.alpha stands 2 blocks east of the spawn and enemy.beta 2.5 east
+	// and 1 north, so facing east both are in reach and the nearer one wins.
+	final characters = enemyCharacters(twoObserved);
+	final eastSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, 1.0, 0.0);
+	final reversed = [characters[1], characters[0]];
+	final reversedSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, reversed, twoPlayer.body.x, twoPlayer.body.z, 1.0, 0.0);
+	final northSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, 0.0, 1.0);
+	final westSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, -1.0, 0.0);
+	if (!strikes(eastSwing, 0)
+		|| !strikes(reversedSwing, 1)
+		|| !strikes(northSwing, 1)
+		|| !missesWith(westSwing, SwordCombatDecision.TargetMissed))
+		return 155;
+
+	// The HUD warns about the nearest standing enemy in a warning phase, in
+	// either list order: a resting enemy nearby never hides a charging one
+	// farther away, and a defeated enemy never raises a warning.
+	final alpha = twoObserved[0];
+	final beta = twoObserved[1];
+	final px = twoPlayer.body.x;
+	final pz = twoPlayer.body.z;
+	if (alertEnemy([withPhase(alpha, Resting), withPhase(beta, Charging)], px, pz) != Approaching
+		|| alertEnemy([withPhase(alpha, Stunned), withPhase(beta, Windup)], px, pz) != Vulnerable
+		|| alertEnemy([withPhase(beta, Windup), withPhase(alpha, Stunned)], px, pz) != Vulnerable
+		|| alertEnemy([defeatedObservation(withPhase(alpha, TailSweep)), withPhase(beta, Roaring)], px, pz) != WindingUp
+		|| alertEnemy([withPhase(alpha, Resting), withPhase(beta, Wandering)], px, pz) != Calm)
+		return 157;
+
+	// Each defeated enemy adds its own drop, a standing one adds none, and a
+	// drop in reach is found even when it is not the first one listed.
+	final alphaDrop = berryDropFromDefeatedCharacter(defeatedObservation(alpha).character, 2);
+	final betaDrop = berryDropFromDefeatedCharacter(defeatedObservation(beta).character, 3);
+	final standingDrop = berryDropFromDefeatedCharacter(alpha.character, 2);
+	final noDrops:Array<BerryDropState> = [];
+	final drops = withBerryDrop(withBerryDrop(noDrops, alphaDrop), betaDrop);
+	// One block east and half a block north of enemy.beta reaches its drop
+	// but not enemy.alpha's.
+	final nearBetaX = beta.character.body.x + 1.0;
+	final nearBetaY = beta.character.body.y;
+	final nearBetaZ = beta.character.body.z + 0.5;
+	if (standingDrop.active
+		|| drops.length != 2
+		|| drops[0].amount != 2
+		|| drops[1].amount != 3
+		|| withBerryDrop(drops, standingDrop).length != 2
+		|| noDrops.length != 0
+		|| anyBerryDropInRange(drops, px, twoPlayer.body.y, pz)
+		|| anyBerryDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
+		|| !anyBerryDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
+		return 158;
+	return 0;
+}
+
+/** Copy an observed enemy with another controller phase, for HUD warning checks. */
+function withPhase(enemy:EnemyObservation, phase:ActorControllerPhase):EnemyObservation
+	return {
+		entityId: enemy.entityId,
+		presentationAsset: enemy.presentationAsset,
+		presentationCellIndex: enemy.presentationCellIndex,
+		character: enemy.character,
+		phase: phase
+	};
+
+/** Copy an observed enemy whose health has run out. */
+function defeatedObservation(enemy:EnemyObservation):EnemyObservation {
+	final character = enemy.character;
+	return {
+		entityId: enemy.entityId,
+		presentationAsset: enemy.presentationAsset,
+		presentationCellIndex: enemy.presentationCellIndex,
+		character: {
+			id: character.id,
+			body: character.body,
+			aquatic: character.aquatic,
+			aquaticProfile: character.aquaticProfile,
+			vitals: applyDamage(character.vitals, character.vitals.health)
+		},
+		phase: enemy.phase
+	};
+}
+
+/** True when the strike lands on the character at `index` of the supplied list. */
+function strikes(strike:SwordStrike, index:Int):Bool
+	return switch strike {
+		case Struck(targetIndex): targetIndex == index;
+		case NotStruck(_): false;
+	};
+
+/** True when the strike does not land, for exactly `reason`. */
+function missesWith(strike:SwordStrike, reason:SwordCombatDecision):Bool
+	return switch strike {
+		case Struck(_): false;
+		case NotStruck(actual): actual == reason;
+	};
 
 /** Advance one no-input session tick and return only a successful Flow result. */
 function idleFlowTick(session:caxecraft.domain.GameSession):Null<FlowTickResult> {
