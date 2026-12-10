@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Measure cold and warm Reflaxe.C work with the Caxecraft program."""
+"""Measure cold and warm Reflaxe.C work with the Caxecraft program.
+
+The default mode times repeated cold and warm builds and splits them into
+haxe.c's own phases. `--eval-methods` instead runs one plain and one
+`-D times.eval` cold build and ranks the interpreted Haxe methods by self time
+and call count, to show which code inside a phase uses the time.
+"""
 
 from __future__ import annotations
 
@@ -248,6 +254,24 @@ TIMER_ROW = re.compile(
     r"^(?P<label>.*?)\s+\|\s*(?P<seconds>[0-9]+(?:\.[0-9]+)?)\s*"
     r"\|\s*[0-9]+\s*\|\s*[0-9]+\s*\|\s*(?P<calls>[0-9]+)\s*\|.*$"
 )
+
+# A `-D times.eval` table row. It differs from TIMER_ROW in two ways: haxe.c's
+# own phase timers can appear nested under an interpreted method with a
+# negative parent percentage, and the info column names the method's class.
+EVAL_TIMER_ROW = re.compile(
+    r"^(?P<label>.*?)\s+\|\s*(?P<seconds>[0-9]+(?:\.[0-9]+)?)\s*"
+    r"\|\s*-?[0-9]+\s*\|\s*-?[0-9]+\s*\|\s*(?P<calls>[0-9]+)\s*"
+    r"\|\s?(?P<info>.*)$"
+)
+
+# Haxe prints a `--times` row only when its raw time is at least 0.01 of its
+# own units (`timer_threshold` in src/core/timer.ml at the pinned revision).
+# On Linux that is 10 ms. The pinned macOS binary prints raw Mach counter
+# units (see timer_clock), so there the cutoff is about 0.42 s on Apple
+# silicon. The eval-method report states the cutoff and how much time the
+# hidden rows add up to, instead of presenting the list as complete.
+HAXE_TIMER_ROW_THRESHOLD_RAW_SECONDS = 0.01
+EVAL_METHOD_RANKINGS = ("self", "calls")
 
 
 class CompilerProfileFailure(RuntimeError):
@@ -1894,6 +1918,254 @@ def validate_haxe_timer_stream(stderr: str) -> None:
         )
 
 
+@dataclass(frozen=True)
+class EvalMethodRow:
+    """One interpreted method's own time and call count from `-D times.eval`.
+
+    Haxe names each row from the kind of code that ran (`kind_name` in
+    src/macro/eval/evalContext.ml at the pinned revision) and splits that
+    name at its last dot into the row name and the info column:
+
+    - a method `Class.method` gives owner `Class`, method `method`, so the
+      `get` methods of two classes stay separate;
+    - a closure gives owner `<calling method>`, method `localFunctionN`:
+      Haxe names it from the code that called it, and N numbers the
+      closures of the function that defines it. One closure therefore
+      appears once per calling method, and one row can merge closures of
+      several defining functions that share the same N;
+    - a macro call gives owner `Macro call: Class`;
+    - the outermost call gives method `toplevel` with an empty owner;
+    - macro-argument evaluation is named by the calling function's source
+      file. The parser stores it as owner `entrypoint` (see
+      eval_row_identity), so the report stays path-free.
+
+    `self_ms` excludes time spent in the methods it calls: Eval pauses a
+    method's timer while a callee runs. That holds only while no other code
+    opens `Context.timer` spans, which is why eval-method builds run without
+    haxe.c's phase timing. `raw_self_ms` keeps Haxe's printed value before
+    the clock correction.
+    """
+
+    owner: str
+    method: str
+    raw_self_ms: float
+    self_ms: float
+    calls: int
+
+    @property
+    def qualified_name(self) -> str:
+        return f"{self.owner}.{self.method}" if self.owner else self.method
+
+    def to_json(self) -> dict[str, object]:
+        return {
+            "owner": self.owner,
+            "method": self.method,
+            "selfMs": round(self.self_ms, 3),
+            "calls": self.calls,
+        }
+
+
+@dataclass(frozen=True)
+class EvalMethodTable:
+    """The method rows of one `-D times.eval` build, in Haxe's printed order.
+
+    `execution_ms` is the whole `macro > execution` row: all interpreted
+    work, including the methods that Haxe did not list because each fell
+    below `row_threshold_ms`. `unlisted_self_ms` is that remainder.
+    """
+
+    execution_ms: float
+    execution_calls: int
+    row_threshold_ms: float
+    methods: tuple[EvalMethodRow, ...]
+
+    @property
+    def listed_self_ms(self) -> float:
+        return sum(row.self_ms for row in self.methods)
+
+    @property
+    def unlisted_self_ms(self) -> float:
+        return self.execution_ms - self.listed_self_ms
+
+
+def eval_row_identity(owner: str, method: str) -> tuple[str, str]:
+    """Return a path-free (owner, method) for one method row.
+
+    Only macro-argument evaluation rows carry a path: Haxe names them by the
+    calling function's source file, which with haxe.c's absolute classpath
+    can be an absolute checkout path. Such a row becomes owner "entrypoint"
+    and a path relative to the repository when the file is inside it, or
+    only the file name when it is outside. A relative file is read from
+    examples/caxecraft, where the profiled build runs, and both sides are
+    resolved first, so a checkout reached through a symbolic link still
+    matches.
+    """
+
+    if not any(sep in part for part in (owner, method) for sep in ("/", "\\")):
+        return owner, method
+    file = f"{owner}.{method}".replace("\\", "/")
+    outside = ("entrypoint", "outside the repository: " + file.rsplit("/", 1)[-1])
+    if re.match(r"^[A-Za-z]:/", file) is not None:
+        return outside  # A Windows drive path is never inside a POSIX checkout.
+    candidate = Path(file)
+    if not candidate.is_absolute():
+        candidate = CASE / candidate
+    try:
+        relative = candidate.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        return outside
+    return "entrypoint", relative.as_posix()
+
+
+def parse_eval_method_table(stderr: str, clock: TimerClock) -> EvalMethodTable:
+    """Read the method rows that `-D times.eval` adds to Haxe's `--times` table.
+
+    Only the direct children of `macro > execution` are methods, and each
+    must be a leaf: with `-D times.eval` alone, every method timer is
+    `macro/execution/<name>`. A deeper row means some code opened
+    `Context.timer` spans during execution (haxe.c's phase timing does),
+    and those spans corrupt Eval's self times, so the parser rejects it.
+    The parser also rejects anything else that is not one complete table:
+    a stderr diagnostic, a row before the header, a second table, a missing
+    total row, or listed methods that add up to more than `execution`.
+    """
+
+    parents: list[str] = []
+    execution: tuple[float, int] | None = None
+    methods: list[EvalMethodRow] = []
+    saw_header = False
+    saw_total = False
+    for line in stderr.splitlines():
+        if not line.strip() or set(line) == {"-"}:
+            continue
+        if line.startswith("name") and "time(s)" in line:
+            if saw_header:
+                raise CompilerProfileFailure(
+                    "Haxe printed more than one --times table during eval profiling"
+                )
+            saw_header = True
+            continue
+        match = EVAL_TIMER_ROW.fullmatch(line)
+        if match is None:
+            raise CompilerProfileFailure(
+                f"Haxe emitted non-timing stderr during eval profiling: {line!r}"
+            )
+        if not saw_header:
+            raise CompilerProfileFailure(
+                f"Haxe timer row appeared before the table header: {line!r}"
+            )
+        if saw_total:
+            raise CompilerProfileFailure(
+                f"Haxe timer row appeared after the total row: {line!r}"
+            )
+        label = match.group("label").rstrip()
+        leading = len(label) - len(label.lstrip(" "))
+        if leading % 2 != 0:
+            raise CompilerProfileFailure(f"Haxe timer indentation drifted: {line!r}")
+        depth = leading // 2
+        name = label.strip()
+        if depth == 0 and name == "total":
+            saw_total = True
+            continue
+        if depth >= 3 and parents[:2] == ["macro", "execution"]:
+            raise CompilerProfileFailure(
+                "an interpreted method row has child timer rows, so its self "
+                "time would be wrong; build without -D reflaxe_c_phase_timing "
+                f"or any other Context.timer user: {line!r}"
+            )
+        if depth > len(parents):
+            raise CompilerProfileFailure(f"Haxe timer hierarchy jumped: {line!r}")
+        parents = parents[:depth]
+        raw_ms = float(match.group("seconds")) * 1000.0
+        calls = int(match.group("calls"))
+        if parents == ["macro"] and name == "execution":
+            execution = (raw_ms * clock.scale, calls)
+        elif parents == ["macro", "execution"]:
+            owner, method = eval_row_identity(match.group("info").strip(), name)
+            methods.append(
+                EvalMethodRow(owner, method, raw_ms, raw_ms * clock.scale, calls)
+            )
+        parents.append(name)
+    if not saw_header:
+        raise CompilerProfileFailure("Haxe --times table was not emitted")
+    if not saw_total:
+        raise CompilerProfileFailure("Haxe --times table omitted its total row")
+    if execution is None or not methods:
+        raise CompilerProfileFailure(
+            "Haxe --times table has no macro > execution method rows; "
+            "the build did not honor -D times.eval"
+        )
+    table = EvalMethodTable(
+        execution[0],
+        execution[1],
+        HAXE_TIMER_ROW_THRESHOLD_RAW_SECONDS * 1000.0 * clock.scale,
+        tuple(methods),
+    )
+    # Haxe prints each time rounded to 0.0005 raw seconds, so allow that much
+    # per row before calling the sum inconsistent.
+    rounding_ms = 0.5 * (len(methods) + 1) * clock.scale
+    if table.unlisted_self_ms < -rounding_ms:
+        raise CompilerProfileFailure(
+            f"listed methods add up to {table.listed_self_ms:.1f} ms, more than "
+            f"the {table.execution_ms:.1f} ms macro > execution row"
+        )
+    return table
+
+
+def rank_eval_methods(
+    methods: Sequence[EvalMethodRow], ranking: str, *, top: int
+) -> tuple[EvalMethodRow, ...]:
+    """Return the `top` methods by self time ("self") or call count ("calls").
+
+    Ties are broken by self time, then owner and method name, so the same
+    table always prints in the same order.
+    """
+
+    if top < 1:
+        raise CompilerProfileFailure("the eval-method table needs at least one row")
+    if ranking == "self":
+        ordered = sorted(methods, key=lambda row: (-row.self_ms, row.owner, row.method))
+    elif ranking == "calls":
+        ordered = sorted(
+            methods,
+            key=lambda row: (-row.calls, -row.self_ms, row.owner, row.method),
+        )
+    else:
+        raise CompilerProfileFailure(
+            f"unknown eval-method ranking {ranking!r}; expected one of "
+            + ", ".join(EVAL_METHOD_RANKINGS)
+        )
+    return tuple(ordered[:top])
+
+
+def format_eval_method_table(table: EvalMethodTable, *, top: int) -> str:
+    """Print the ranked method tables for a person reading the terminal."""
+
+    execution = table.execution_ms or 1.0
+    lines: list[str] = []
+    for ranking, title in (("self", "by self time"), ("calls", "by call count")):
+        ranked = rank_eval_methods(table.methods, ranking, top=top)
+        lines.append(
+            f"Haxe methods {title} (top {len(ranked)} of {len(table.methods)} "
+            f"listed; Eval execution {table.execution_ms:.1f} ms):"
+        )
+        lines.append(f"{'rank':>4}  {'self ms':>10}  {'exec %':>6}  {'calls':>11}  method")
+        for rank, row in enumerate(ranked, start=1):
+            lines.append(
+                f"{rank:>4}  {row.self_ms:>10.1f}  "
+                f"{100.0 * row.self_ms / execution:>5.1f}%  "
+                f"{row.calls:>11,}  {row.qualified_name}"
+            )
+        lines.append("")
+    lines.append(
+        f"Methods under Haxe's {table.row_threshold_ms:.1f} ms row cutoff are not "
+        f"listed; together they spent {max(0.0, table.unlisted_self_ms):.1f} ms "
+        f"({100.0 * max(0.0, table.unlisted_self_ms) / execution:.1f}% of Eval "
+        "execution)."
+    )
+    return "\n".join(lines)
+
+
 def accounting_durations(wall_us: int, phases: Mapping[str, int]) -> dict[str, int]:
     semantic_remainder = max(
         0,
@@ -2260,8 +2532,17 @@ def compiler_revision() -> dict[str, object]:
     }
 
 
-def workload_arguments(output: Path, workload: str) -> tuple[str, ...]:
-    """Resolve one admitted workload into native Haxe-server arguments."""
+def workload_arguments(
+    output: Path, workload: str, *, phase_timing: bool = True
+) -> tuple[str, ...]:
+    """Resolve one admitted workload into native Haxe-server arguments.
+
+    `phase_timing=False` leaves out `-D reflaxe_c_phase_timing` but keeps
+    `--times`. The eval-method mode needs that: phase timing opens
+    `Context.timer` spans that corrupt `-D times.eval` self times.
+    """
+
+    phase_timing_define = ("-D", "reflaxe_c_phase_timing") if phase_timing else ()
 
     if workload == "runtime-free":
         arguments = target_arguments(
@@ -2270,7 +2551,7 @@ def workload_arguments(output: Path, workload: str) -> tuple[str, ...]:
             reverse=False,
             report=False,
             times=True,
-            phase_timing=True,
+            phase_timing=phase_timing,
         )
     elif workload in ("runtime-content-generation", "runtime-level-loader"):
         hxml = {
@@ -2286,8 +2567,7 @@ def workload_arguments(output: Path, workload: str) -> tuple[str, ...]:
             *(("-D", "caxecraft_posix_darwin") if sys.platform == "darwin" else ()),
             "-D",
             "hxc_project_layout=split",
-            "-D",
-            "reflaxe_c_phase_timing",
+            *phase_timing_define,
             "--times",
             "--custom-target",
             f"c={output}",
@@ -2330,8 +2610,7 @@ def workload_arguments(output: Path, workload: str) -> tuple[str, ...]:
             )
         arguments.extend(
             [
-                "-D",
-                "reflaxe_c_phase_timing",
+                *phase_timing_define,
                 "--times",
                 "--custom-target",
                 f"c={output}",
@@ -2356,12 +2635,7 @@ def profile(
     if transport not in PROFILE_TRANSPORTS:
         raise CompilerProfileFailure(f"unknown compiler transport {transport!r}")
     default_timeout = 360 if workload == "playable" else 180
-    request_timeout = default_timeout if timeout_seconds is None else timeout_seconds
-    if request_timeout < 1 or request_timeout > MAXIMUM_DIAGNOSTIC_TIMEOUT_SECONDS:
-        raise CompilerProfileFailure(
-            "compiler profile timeout must be from 1 through "
-            f"{MAXIMUM_DIAGNOSTIC_TIMEOUT_SECONDS} seconds"
-        )
+    request_timeout = checked_request_timeout(default_timeout, timeout_seconds)
     installation = pinned_haxe_installation()
     verify_pinned_haxe(installation)
     clock = timer_clock(installation)
@@ -2507,28 +2781,204 @@ def profile(
                 "normalArtifactCount": len(baseline),
                 "normalArtifactSha256": artifact_digest(baseline),
             },
-            "host": {
-                "platform": sys.platform,
-                "machine": platform.machine(),
-                # Runners with the same image can use different processors;
-                # compare baselines only when this matches (host_cpu.py).
-                "cpuModel": cpu_model(),
-                "logicalCpuCount": logical_cpus,
-                "loadAverageOneMinuteStart": starting_load,
-                "loadAverageOneMinuteEnd": ending_load,
-                "condition": host_condition(
-                    (starting_load, ending_load), logical_cpus
-                ),
-            },
+            "host": host_record(starting_load, ending_load, logical_cpus),
             "cold": cold_report,
             "warm": warm_report,
             "parity": "byte-identical-normal-artifacts",
         }
 
 
+def checked_request_timeout(default: int, requested: int | None) -> int:
+    """Apply the caller's timeout override within the profiler's fixed bounds."""
+
+    timeout = default if requested is None else requested
+    if timeout < 1 or timeout > MAXIMUM_DIAGNOSTIC_TIMEOUT_SECONDS:
+        raise CompilerProfileFailure(
+            "compiler profile timeout must be from 1 through "
+            f"{MAXIMUM_DIAGNOSTIC_TIMEOUT_SECONDS} seconds"
+        )
+    return timeout
+
+
+def host_record(
+    starting_load: float | None, ending_load: float | None, logical_cpus: int
+) -> dict[str, object]:
+    """Describe the measuring machine; shared by both report kinds."""
+
+    return {
+        "platform": sys.platform,
+        "machine": platform.machine(),
+        # Runners with the same image can use different processors;
+        # compare baselines only when this matches (host_cpu.py).
+        "cpuModel": cpu_model(),
+        "logicalCpuCount": logical_cpus,
+        "loadAverageOneMinuteStart": starting_load,
+        "loadAverageOneMinuteEnd": ending_load,
+        "condition": host_condition((starting_load, ending_load), logical_cpus),
+    }
+
+
+def run_eval_method_build(
+    installation: HaxeInstallation,
+    resolved: Sequence[str],
+    *,
+    profiled: bool,
+    timeout: int,
+) -> tuple[float, str]:
+    """Run one fresh-process build for the eval-method mode; return wall ms and stderr.
+
+    Both builds use this same runner, so they differ only in
+    `-D times.eval` and the overhead comparison is fair. The runner checks
+    the exit status and that stdout carries nothing but haxe.c's progress
+    records. It cannot use run_observed_sample, because these builds run
+    without phase timing and so print no phase records.
+    """
+
+    environment = pinned_haxe_environment("C", installation)
+    environment["HAXE_NO_SERVER"] = "1"
+    command = (*resolved, "-D", "times.eval") if profiled else tuple(resolved)
+    started = time.monotonic_ns()
+    result = subprocess.run(
+        compiler_command(installation, command, None),
+        cwd=CASE,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    wall_us = elapsed_microseconds(started)
+    label = "-D times.eval" if profiled else "unprofiled"
+    if result.returncode != 0:
+        raise CompilerProfileFailure(
+            f"Caxecraft eval-method profile build ({label}) failed\n"
+            f"exit={result.returncode}\nstdout:\n{result.stdout}\n"
+            f"stderr:\n{result.stderr}"
+        )
+    for line in result.stdout.splitlines():
+        if line and not line.startswith("HXC_PHASE_PROGRESS\t"):
+            raise CompilerProfileFailure(
+                f"Haxe wrote unexpected stdout during eval profiling ({label}): "
+                f"{line!r}"
+            )
+    return wall_us / 1000.0, result.stderr
+
+
+def profile_eval_methods(
+    *,
+    workload: str,
+    top: int,
+    timeout_seconds: int | None = None,
+) -> tuple[dict[str, object], EvalMethodTable]:
+    """Rank the interpreted Haxe methods of one workload by self time and calls.
+
+    Runs one ordinary cold build and then one cold build with
+    `-D times.eval`, so the report can state the profiler's overhead. Both
+    builds must write byte-identical normal artifacts. Each request may take
+    up to 600 seconds by default, because timing every interpreted call makes
+    the second build slower (haxe_c-wlap.3).
+    """
+
+    if workload not in PROFILE_WORKLOADS:
+        raise CompilerProfileFailure(f"unknown compiler workload {workload!r}")
+    request_timeout = checked_request_timeout(
+        MAXIMUM_DIAGNOSTIC_TIMEOUT_SECONDS, timeout_seconds
+    )
+    rank_eval_methods((), "self", top=top)  # Reject a bad --top before building.
+    installation = pinned_haxe_installation()
+    verify_pinned_haxe(installation)
+    clock = timer_clock(installation)
+    revision = compiler_revision()
+    logical_cpus = os.cpu_count() or 1
+    starting_load = load_average()
+    with tempfile.TemporaryDirectory(prefix="hxc-caxecraft-eval-methods-") as temporary:
+        root = Path(temporary)
+        plain_output = root / "plain"
+        profiled_output = root / "profiled"
+        print(f"caxecraft-compiler-profile: [{workload} cold, unprofiled]", flush=True)
+        plain_wall_ms, plain_stderr = run_eval_method_build(
+            installation,
+            workload_arguments(plain_output, workload, phase_timing=False),
+            profiled=False,
+            timeout=request_timeout,
+        )
+        validate_haxe_timer_stream(plain_stderr)
+        baseline = normal_artifacts(plain_output)
+        print(
+            f"caxecraft-compiler-profile: [{workload} cold, unprofiled] "
+            f"finished in {plain_wall_ms:.0f} ms",
+            flush=True,
+        )
+        print(
+            f"caxecraft-compiler-profile: [{workload} cold, -D times.eval]",
+            flush=True,
+        )
+        profiled_wall_ms, profiled_stderr = run_eval_method_build(
+            installation,
+            workload_arguments(profiled_output, workload, phase_timing=False),
+            profiled=True,
+            timeout=request_timeout,
+        )
+        table = parse_eval_method_table(profiled_stderr, clock)
+        assert_artifacts_equal(
+            baseline,
+            normal_artifacts(profiled_output),
+            f"{workload} eval-method profile",
+        )
+    ending_load = load_average()
+    report: dict[str, object] = {
+        "schemaVersion": 1,
+        "suite": "caxecraft-compiler-eval-methods",
+        "haxe": {
+            "version": installation.version,
+            "sourceRevision": PINNED_HAXE_SOURCE_REVISION,
+            "timerClock": clock.to_json(),
+        },
+        "haxeC": revision,
+        "measurement": {
+            "transport": "fresh-process",
+            "profileDefine": "times.eval",
+            "phaseTiming": "off; its Context.timer spans would corrupt self times",
+            "timeKind": "self time, excluding called methods",
+            "rowThresholdMs": round(table.row_threshold_ms, 3),
+            "requestTimeoutSeconds": request_timeout,
+        },
+        "workload": {
+            "name": workload,
+            "boundary": "haxe-source-to-generated-c",
+            "normalArtifactCount": len(baseline),
+            "normalArtifactSha256": artifact_digest(baseline),
+        },
+        "host": host_record(starting_load, ending_load, logical_cpus),
+        "overhead": {
+            "unprofiledWallMs": round(plain_wall_ms, 3),
+            "profiledWallMs": round(profiled_wall_ms, 3),
+            "ratio": round(profiled_wall_ms / plain_wall_ms, 3)
+            if plain_wall_ms > 0
+            else None,
+        },
+        "evalExecution": {
+            # The whole macro > execution row: all interpreted work.
+            "inclusiveMs": round(table.execution_ms, 3),
+            "calls": table.execution_calls,
+            "listedMethods": len(table.methods),
+            "listedSelfMs": round(table.listed_self_ms, 3),
+            "unlistedSelfMs": round(max(0.0, table.unlisted_self_ms), 3),
+        },
+        "bySelfTime": [
+            row.to_json() for row in rank_eval_methods(table.methods, "self", top=top)
+        ],
+        "byCalls": [
+            row.to_json() for row in rank_eval_methods(table.methods, "calls", top=top)
+        ],
+        "parity": "byte-identical-normal-artifacts",
+    }
+    return report, table
+
+
 def parse_args(argv: Iterable[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--runs", type=int, default=None, help="default 5")
     parser.add_argument(
         "--workload",
         choices=PROFILE_WORKLOADS,
@@ -2537,7 +2987,8 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
     parser.add_argument(
         "--transport",
         choices=PROFILE_TRANSPORTS,
-        default="both",
+        default=None,
+        help="default both",
     )
     parser.add_argument(
         "--output",
@@ -2555,11 +3006,43 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
             "does not change a budget"
         ),
     )
-    return parser.parse_args(list(argv))
+    parser.add_argument(
+        "--eval-methods",
+        action="store_true",
+        help=(
+            "instead of repeated timing, run one plain and one -D times.eval "
+            "cold build and print the interpreted Haxe methods ranked by self "
+            "time and by call count; --runs and --transport do not apply"
+        ),
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=None,
+        help="rows per ranked table in --eval-methods mode (default 50)",
+    )
+    arguments = parser.parse_args(list(argv))
+    # Each mode has its own options; reject the other mode's options instead
+    # of ignoring them, so a command never measures something else silently.
+    if arguments.eval_methods:
+        if arguments.runs is not None or arguments.transport is not None:
+            parser.error("--runs and --transport do not apply to --eval-methods")
+        if arguments.top is None:
+            arguments.top = 50
+    else:
+        if arguments.top is not None:
+            parser.error("--top applies only to --eval-methods")
+        if arguments.runs is None:
+            arguments.runs = 5
+        if arguments.transport is None:
+            arguments.transport = "both"
+    return arguments
 
 
 def main(argv: Iterable[str] = ()) -> int:
     args = parse_args(argv)
+    if args.eval_methods:
+        return eval_methods_main(args)
     output = args.output or (
         CASE
         / "_build"
@@ -2597,22 +3080,63 @@ def main(argv: Iterable[str] = ()) -> int:
         subprocess.TimeoutExpired,
     ) as error:
         print(f"caxecraft-compiler-profile: ERROR: {error}", file=sys.stderr)
-        if isinstance(error, subprocess.TimeoutExpired):
-            # A timeout can interrupt a UTF-8 character, even with text=True.
-            # Keep the last phase and partial timings available for diagnosis.
-            for name, captured in (("stdout", error.stdout), ("stderr", error.stderr)):
-                if captured:
-                    text = (
-                        captured.decode("utf-8", errors="replace")
-                        if isinstance(captured, bytes)
-                        else captured
-                    )
-                    print(f"partial {name}:\n{text}", file=sys.stderr)
+        print_partial_output(error)
         return 1
     print(
         "caxecraft-compiler-profile: OK: "
         + "; ".join(summaries)
         + f"; report {output}"
+    )
+    return 0
+
+
+def print_partial_output(error: BaseException) -> None:
+    """After a timeout, print what the compiler wrote before it was stopped."""
+
+    if not isinstance(error, subprocess.TimeoutExpired):
+        return
+    # A timeout can interrupt a UTF-8 character, even with text=True.
+    # Keep the last phase and partial timings available for diagnosis.
+    for name, captured in (("stdout", error.stdout), ("stderr", error.stderr)):
+        if captured:
+            text = (
+                captured.decode("utf-8", errors="replace")
+                if isinstance(captured, bytes)
+                else captured
+            )
+            print(f"partial {name}:\n{text}", file=sys.stderr)
+
+
+def eval_methods_main(args: argparse.Namespace) -> int:
+    """Run the --eval-methods mode, print its tables, and write its report."""
+
+    output = args.output or (
+        CASE / "_build" / f"compiler-eval-methods-{args.workload}.json"
+    )
+    try:
+        report, table = profile_eval_methods(
+            workload=args.workload,
+            top=args.top,
+            timeout_seconds=args.timeout_seconds,
+        )
+        write_timing_report(output, report)
+    except (
+        CaxecraftFailure,
+        CompilerProfileFailure,
+        OSError,
+        subprocess.TimeoutExpired,
+    ) as error:
+        print(f"caxecraft-compiler-profile: ERROR: {error}", file=sys.stderr)
+        print_partial_output(error)
+        return 1
+    print(format_eval_method_table(table, top=args.top))
+    overhead = report["overhead"]
+    assert isinstance(overhead, dict)
+    print(
+        "caxecraft-compiler-profile: OK: eval-method profile of "
+        f"{args.workload}; unprofiled {overhead['unprofiledWallMs']} ms, "
+        f"profiled {overhead['profiledWallMs']} ms "
+        f"(ratio {overhead['ratio']}); artifacts identical; report {output}"
     )
     return 0
 

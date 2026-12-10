@@ -1267,7 +1267,10 @@ configured to run them on GitHub-hosted Ubuntu and macOS runners:
 - `npm run profile:caxecraft-incremental-edit -- --runs 5`: five independent
   sequences, each against its own fresh compile server, measuring a cold prime
   request, an unchanged warm request, and a warm request after one private
-  `Vitals.hx` edit in the playable game.
+  `Vitals.hx` edit in the playable game;
+- `npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+  --top 50` on Ubuntu only: one plain and one `-D times.eval` cold build that
+  rank the interpreted Haxe methods (see "Interpreted method profile" below).
 
 Each job also stores the measured commit, the runner's operating system,
 image, CPU model, and CPU count, and the load before and after measuring,
@@ -1309,6 +1312,64 @@ Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
   Choose the step with care: on macOS, the cold O0 step combines the Haxe
   compile with native work, while the O2 `--build-only` step is close to
   native-only.
+
+#### Interpreted method profile
+
+The phase tables show which compiler stage is slow. They do not show which
+Haxe methods inside a stage use the time. haxe.c runs as macro code inside
+the Haxe interpreter (Eval). When a build passes `-D times.eval`, Haxe times
+every interpreted method and lists each method in its `--times` table, under
+`macro > execution` (`haxe_c-wlap.3`).
+
+To rank the methods of the playable game, run this command:
+
+```bash
+npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+```
+
+The command runs one ordinary cold build, then one cold build with
+`-D times.eval`. It fails if the two builds write different normal artifacts.
+It prints the top 50 methods by self time and by call count. It also writes a
+path-free JSON report to
+`examples/caxecraft/_build/compiler-eval-methods-playable.json`. Use `--top`
+to change the number of rows.
+
+Both builds run without haxe.c's own phase timing
+(`-D reflaxe_c_phase_timing`). That timing opens Haxe timer spans that close
+inside a later method call, and Haxe then charges time to the wrong method.
+The parser rejects a table where any method row has child rows. That catches
+such spans whenever their rows reach Haxe's row cutoff; the real protection is
+that this mode always builds with phase timing off.
+
+Four facts matter when you read the table:
+
+- **Self time** is the time spent in the method's own code. Eval pauses a
+  method's timer while a method that it calls runs, so no time is counted
+  twice.
+- **Row names.** A method row reads `Class.method`. A closure reads
+  `<calling method>.localFunctionN`: Haxe names it after the code that called
+  it, and N numbers the closures of the function that defines it. So one
+  closure appears once for each method that calls it, and one row can merge
+  closures of several functions that share the same N. A macro call reads
+  `Macro call: Class.method`. Macro-argument evaluation is named by the
+  calling function's source file; the report shows it under the owner
+  `entrypoint`, as a path relative to the repository when the file is inside
+  it.
+- **Unlisted methods.** Haxe prints a row only when its raw time is at least
+  0.01 timer units. That is 10 ms on Linux and on Intel Macs. On Apple silicon
+  Macs, the pinned binary prints raw Mach counter units, so there the cutoff
+  is about 0.42 s, and most methods are not listed. The report gives the total
+  time of the unlisted methods.
+- **Overhead.** Every interpreted call starts and stops a timer, so the
+  overhead grows with the number of calls, and the timer work is charged to
+  the rows themselves. Cheap methods with very many calls, such as iterator
+  `hasNext` and `next`, therefore rank higher than their real cost. The
+  report gives the time of both builds, from one sample each, so each table
+  states its own approximate overhead.
+
+The `eval-methods` job of the `Compile-time baseline` workflow runs the command
+for the playable game on an Ubuntu runner. Its first hosted table is not
+recorded yet; `haxe_c-wlap.3` owns it.
 
 #### First hosted baseline (2026-12-09)
 
