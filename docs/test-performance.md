@@ -1267,7 +1267,10 @@ configured to run them on GitHub-hosted Ubuntu and macOS runners:
 - `npm run profile:caxecraft-incremental-edit -- --runs 5`: five independent
   sequences, each against its own fresh compile server, measuring a cold prime
   request, an unchanged warm request, and a warm request after one private
-  `Vitals.hx` edit in the playable game.
+  `Vitals.hx` edit in the playable game;
+- `npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+  --top 50` on Ubuntu only: one plain and one `-D times.eval` cold build that
+  rank the interpreted Haxe methods (see "Interpreted method profile" below).
 
 Each job also stores the measured commit, the runner's operating system,
 image, CPU model, and CPU count, and the load before and after measuring,
@@ -1309,6 +1312,46 @@ Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
   Choose the step with care: on macOS, the cold O0 step combines the Haxe
   compile with native work, while the O2 `--build-only` step is close to
   native-only.
+
+#### Interpreted method profile
+
+The phase tables show which compiler stage is slow. They do not show which
+Haxe methods inside a stage use the time. haxe.c runs as macro code inside
+the Haxe interpreter (Eval). When a build passes `-D times.eval`, Haxe times
+every interpreted method and lists each method in its `--times` table, under
+`macro > execution` (`haxe_c-wlap.3`).
+
+To rank the methods of the playable game, run this command:
+
+```bash
+npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+```
+
+The command runs one ordinary cold build, then one cold build with
+`-D times.eval`. It fails if the two builds write different normal artifacts.
+It prints the top 50 methods by self time and by call count. It also writes a
+path-free JSON report to
+`examples/caxecraft/_build/compiler-eval-methods-playable.json`. Use `--top`
+to change the number of rows.
+
+Three facts matter when you read the table:
+
+- **Self time** is the time spent in the method's own code. Eval pauses a
+  method's timer while a method that it calls runs, so no time is counted
+  twice.
+- **Unlisted methods.** Haxe prints a row only when its raw time is at least
+  0.01 timer units. That is 10 ms on Linux. The pinned macOS binary prints raw
+  Mach counter units, so there the cutoff is about 0.42 s, and most methods
+  are not listed. The report gives the total time of the unlisted methods.
+- **Overhead.** The report gives the time of both builds, so each table states
+  its own profiler overhead. The overhead grows with the number of calls. On
+  one contended local host, the profiled `runtime-free` build took 11.9 s
+  against 11.4 s, and the profiled `runtime-level-loader` build, with about
+  45 million interpreted calls, took 199.8 s against 133.2 s.
+
+The `eval-methods` job of the `Compile-time baseline` workflow runs the command
+for the playable game on an Ubuntu runner. Its first hosted table is not
+recorded yet; `haxe_c-wlap.3` owns it.
 
 #### First hosted baseline (2026-12-09)
 
