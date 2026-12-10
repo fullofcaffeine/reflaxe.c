@@ -1928,14 +1928,16 @@ class EvalMethodRow:
 
     - a method `Class.method` gives owner `Class`, method `method`, so the
       `get` methods of two classes stay separate;
-    - a closure gives owner `<enclosing name>`, method `localFunctionN`,
-      where N numbers the closures of the function that defines it;
+    - a closure gives owner `<calling method>`, method `localFunctionN`:
+      Haxe names it from the code that called it, and N numbers the
+      closures of the function that defines it. One closure therefore
+      appears once per calling method, and one row can merge closures of
+      several defining functions that share the same N;
     - a macro call gives owner `Macro call: Class`;
     - the outermost call gives method `toplevel` with an empty owner;
-    - macro-argument evaluation is named by its source file path. The parser
-      stores it as owner `entrypoint` with a repository-relative path (or
-      only the file name for a file outside the repository), so the report
-      stays path-free.
+    - macro-argument evaluation is named by the calling function's source
+      file. The parser stores it as owner `entrypoint` (see
+      eval_row_identity), so the report stays path-free.
 
     `self_ms` excludes time spent in the methods it calls: Eval pauses a
     method's timer while a callee runs. That holds only while no other code
@@ -1989,21 +1991,30 @@ class EvalMethodTable:
 def eval_row_identity(owner: str, method: str) -> tuple[str, str]:
     """Return a path-free (owner, method) for one method row.
 
-    Only macro-argument evaluation rows carry a path: Haxe prints the source
-    file, which with haxe.c's absolute classpath can be an absolute checkout
-    path. Such a row becomes owner "entrypoint" and a repository-relative
-    file, or only the file name when the file is outside the repository.
+    Only macro-argument evaluation rows carry a path: Haxe names them by the
+    calling function's source file, which with haxe.c's absolute classpath
+    can be an absolute checkout path. Such a row becomes owner "entrypoint"
+    and a path relative to the repository when the file is inside it, or
+    only the file name when it is outside. A relative file is read from
+    examples/caxecraft, where the profiled build runs, and both sides are
+    resolved first, so a checkout reached through a symbolic link still
+    matches.
     """
 
-    if "/" not in owner and "\\" not in owner and "/" not in method:
+    if not any(sep in part for part in (owner, method) for sep in ("/", "\\")):
         return owner, method
     file = f"{owner}.{method}".replace("\\", "/")
-    root = ROOT.as_posix().rstrip("/") + "/"
-    if file.startswith(root):
-        return "entrypoint", file[len(root):]
-    if not file.startswith("/") and re.match(r"^[A-Za-z]:/", file) is None:
-        return "entrypoint", file
-    return "entrypoint", "outside the repository: " + file.rsplit("/", 1)[-1]
+    outside = ("entrypoint", "outside the repository: " + file.rsplit("/", 1)[-1])
+    if re.match(r"^[A-Za-z]:/", file) is not None:
+        return outside  # A Windows drive path is never inside a POSIX checkout.
+    candidate = Path(file)
+    if not candidate.is_absolute():
+        candidate = CASE / candidate
+    try:
+        relative = candidate.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        return outside
+    return "entrypoint", relative.as_posix()
 
 
 def parse_eval_method_table(stderr: str, clock: TimerClock) -> EvalMethodTable:

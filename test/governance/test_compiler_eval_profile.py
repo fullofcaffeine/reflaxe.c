@@ -54,9 +54,9 @@ total          |   0.723 | 100 | 100 | 1782515 |
 
 # Every row kind that Haxe's `kind_name` prints (evalContext.ml at the pinned
 # revision), in the same layout: methods, two classes with a `get` method, a
-# closure named after its enclosing method, a macro call, the outermost
-# "toplevel" call, and macro-argument evaluation, which Haxe names by its
-# source file path. Method rows are always leaves.
+# closure named after the method that called it, a macro call, the outermost
+# "toplevel" call, and macro-argument evaluation, which Haxe names by the
+# calling function's source file path. Method rows are always leaves.
 ROW_KINDS_TABLE = f"""\
 name                  | time(s) |   % |  p% |      # | info
 -------------------------------------------------------------
@@ -141,6 +141,31 @@ class EvalMethodTableParsingTest(unittest.TestCase):
         )
         for row in table.methods:
             self.assertNotIn("/opt/", row.owner + row.method)
+
+    def test_source_paths_are_read_from_the_build_folder_and_compared_resolved(self) -> None:
+        identity = profiler.eval_row_identity
+        # Haxe runs the build in examples/caxecraft, so `-cp src` files are
+        # relative to that folder, not to the repository root.
+        self.assertEqual(
+            identity("src/caxecraft/app/Main", "hx"),
+            ("entrypoint", "examples/caxecraft/src/caxecraft/app/Main.hx"),
+        )
+        self.assertEqual(
+            identity(f"{ROOT}/examples/caxecraft/../../src/reflaxe/c/Foo", "hx"),
+            ("entrypoint", "src/reflaxe/c/Foo.hx"),
+        )
+        self.assertEqual(
+            identity("dir", "x\\File"),
+            ("entrypoint", "examples/caxecraft/dir.x/File"),
+        )
+        self.assertEqual(
+            identity("C:\\haxe\\std\\Context", "hx"),
+            ("entrypoint", "outside the repository: Context.hx"),
+        )
+        self.assertEqual(
+            identity("reflaxe.c.ir.HxcIRValueTable", "get"),
+            ("reflaxe.c.ir.HxcIRValueTable", "get"),
+        )
 
     def test_unlisted_remainder_is_execution_minus_the_listed_methods(self) -> None:
         table = profiler.parse_eval_method_table(ROW_KINDS_TABLE, clock())

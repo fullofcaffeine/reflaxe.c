@@ -1337,8 +1337,9 @@ to change the number of rows.
 Both builds run without haxe.c's own phase timing
 (`-D reflaxe_c_phase_timing`). That timing opens Haxe timer spans that close
 inside a later method call, and Haxe then charges time to the wrong method.
-The parser rejects a table where any method row has child rows, so a build
-with such spans cannot produce a report.
+The parser rejects a table where any method row has child rows. That catches
+such spans whenever their rows reach Haxe's row cutoff; the real protection is
+that this mode always builds with phase timing off.
 
 Four facts matter when you read the table:
 
@@ -1346,11 +1347,14 @@ Four facts matter when you read the table:
   method's timer while a method that it calls runs, so no time is counted
   twice.
 - **Row names.** A method row reads `Class.method`. A closure reads
-  `<enclosing method>.localFunctionN`, where N numbers the closures of the
-  function that defines it, so one row can combine the closures of several
-  callers. A macro call reads `Macro call: Class.method`. Macro-argument
-  evaluation is named by its source file, which the report gives as a
-  repository-relative path under the owner `entrypoint`.
+  `<calling method>.localFunctionN`: Haxe names it after the code that called
+  it, and N numbers the closures of the function that defines it. So one
+  closure appears once for each method that calls it, and one row can merge
+  closures of several functions that share the same N. A macro call reads
+  `Macro call: Class.method`. Macro-argument evaluation is named by the
+  calling function's source file; the report shows it under the owner
+  `entrypoint`, as a path relative to the repository when the file is inside
+  it.
 - **Unlisted methods.** Haxe prints a row only when its raw time is at least
   0.01 timer units. That is 10 ms on Linux and on Intel Macs. On Apple silicon
   Macs, the pinned binary prints raw Mach counter units, so there the cutoff
