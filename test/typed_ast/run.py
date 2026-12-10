@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import concurrent.futures
-import dataclasses
 import json
 import os
 import re
@@ -90,6 +89,9 @@ class BackendInvalidationCase:
     # Extra evidence that the case really set up its hazard, checked on the
     # warm result (for example, that a module was restored from the cache).
     verify_warm: Callable[[CompileResult], None] | None = None
+    # When set, the warm request must miss exactly this many functions, all
+    # of them changed function inputs.
+    exact_misses: int | None = None
 
 
 def development_tool(name: str) -> str:
@@ -1331,6 +1333,7 @@ class ReplayDependency {
             False,
             True,
             False,
+            exact_misses=1,
         ),
         BackendInvalidationCase(
             "generic function with an existing instance added",
@@ -1351,6 +1354,7 @@ class ReplayDependency {
             False,
             True,
             False,
+            exact_misses=1,
         ),
         BackendInvalidationCase(
             "hand-edited generated file",
@@ -1424,85 +1428,11 @@ def require_rebuilt(class_path: str) -> Callable[[CompileResult], None]:
 # `__meta__` field, which haxe.c does not lower. Editing CopiedHost must rebuild the
 # companion even though its metadata comes from an unchanged, cached type. A
 # sibling target once kept the stale companion in exactly this shape.
-COPIED_METADATA_FILES = {
-    "CopiedBase.hx": """/**
-\tSupplies the metadata that the copied-metadata case copies onto a companion.
-**/
-@:copiedTag("base")
-class CopiedBase {
-\t/** Keeps the class an ordinary declaration that the build can see. */
-\tpublic static function tag():Int {
-\t\treturn 1;
-\t}
-}
-""",
-    "CopiedHost.hx": """/**
-\tHosts the build macro that defines `HostCompanion` for the copied-metadata case.
-**/
-@:build(CopiedGen.build())
-@:hostLabel(3)
-class CopiedHost {
-\t/** Returns the companion's number, so the generated program uses both. */
-\tpublic static function value():Int {
-\t\treturn HostCompanion.value() + CopiedBase.tag();
-\t}
-}
-""",
-    "CopiedGen.hx": """import haxe.macro.Context;
-import haxe.macro.Expr;
-
-/**
-\tDefines `HostCompanion` for the copied-metadata case.
-
-\tThe companion copies every metadata entry of `CopiedBase` and returns the
-\tnumber in `CopiedHost`'s `@:hostLabel`, so an edit of the host must change
-\tthe companion's generated C.
-**/
-class CopiedGen {
-\t/** Build macro for `CopiedHost`; leaves the host's own fields unchanged. */
-\tpublic static function build():Array<Field> {
-\t\tfinal host = Context.getLocalClass().get();
-\t\tfinal label = switch host.meta.extract(":hostLabel")[0].params[0].expr {
-\t\t\tcase EConst(CInt(value)): Std.parseInt(value);
-\t\t\tcase _: Context.error(":hostLabel needs an integer", host.pos);
-\t\t};
-\t\tfinal base = switch Context.getType("CopiedBase") {
-\t\t\tcase TInst(reference, _): reference.get();
-\t\t\tcase _: Context.error("CopiedBase must be a class", host.pos);
-\t\t};
-\t\tfinal position = Context.currentPos();
-\t\tContext.defineType({
-\t\t\tpack: [],
-\t\t\tname: "HostCompanion",
-\t\t\tpos: position,
-\t\t\tmeta: base.meta.get(),
-\t\t\tkind: TDClass(),
-\t\t\tfields: [{
-\t\t\t\tname: "value",
-\t\t\t\taccess: [APublic, AStatic],
-\t\t\t\tkind: FFun({args: [], ret: macro :Int, expr: macro return $v{label}}),
-\t\t\t\tpos: position
-\t\t\t}]
-\t\t});
-\t\treturn Context.getBuildFields();
-\t}
-}
-""",
-}
-
-GENERIC_TAG_FILE = """/**
-\tA generic function with an instance already in the program.
-
-\tThe generic-edit case changes this body; haxe.c must rebuild the existing
-\t`tagged<Int>` instance rather than replay it.
-**/
-class GenericTag {
-\t/** Returns a fixed tag for any value; `T` gives haxe.c one instance per type. */
-\tpublic static function tagged<T>(value:T):Int {
-\t\treturn 1;
-\t}
-}
-"""
+# Modules that catalog mutations copy into the editable fixture. They live in
+# their own directory so the shared incremental fixture used by other
+# typed-AST checks stays unchanged.
+FIXTURE_ADDITIONS = FIXTURES / "incremental_additions"
+COPIED_METADATA_FILES = ("CopiedBase.hx", "CopiedHost.hx", "CopiedGen.hx")
 
 MAIN_CALL_ANCHOR = "\t\tfinal result = ChangedWorker.snapshot();\n"
 
@@ -1516,8 +1446,8 @@ def add_main_call(fixture: Path, statement: str) -> None:
 def add_copied_metadata_modules(fixture: Path, _: Path) -> None:
     """Add the host, its macro, and the base whose metadata the companion copies."""
 
-    for name, text in COPIED_METADATA_FILES.items():
-        (fixture / name).write_text(text, encoding="utf-8")
+    for name in COPIED_METADATA_FILES:
+        shutil.copyfile(FIXTURE_ADDITIONS / name, fixture / name)
     add_main_call(
         fixture, '\t\tif (CopiedHost.value() < 0)\n\t\t\tSys.println("copied metadata");\n'
     )
@@ -1528,7 +1458,7 @@ def copied_metadata_host_edit(fixture: Path, _: Path) -> None:
 
 
 def add_generic_tag_module(fixture: Path, _: Path) -> None:
-    (fixture / "GenericTag.hx").write_text(GENERIC_TAG_FILE, encoding="utf-8")
+    shutil.copyfile(FIXTURE_ADDITIONS / "GenericTag.hx", fixture / "GenericTag.hx")
     add_main_call(
         fixture, '\t\tif (GenericTag.tagged(0) < 0)\n\t\t\tSys.println("generic tag");\n'
     )
@@ -1734,6 +1664,16 @@ def check_backend_invalidation_catalog() -> None:
                     )
                 if case.verify_warm is not None:
                     case.verify_warm(warm)
+                if case.exact_misses is not None:
+                    replay = require_body_function_replay_report(warm, case.label)
+                    if (
+                        replay.get("misses") != case.exact_misses
+                        or replay.get("changedFunctionInputMisses") != case.exact_misses
+                    ):
+                        raise TypedAstProbeFailure(
+                            f"{case.label} expected exactly {case.exact_misses} "
+                            f"changed-function miss(es): {replay!r}"
+                        )
                 assert_catalog_replay_scope(warm, case)
                 hxcir_changed = require_hxcir(
                     previous, "prior catalog request"
@@ -1806,7 +1746,15 @@ def check_corrupt_ownership_refusal(
     )
     assert_equivalent_incremental_result(previous, recovered, "recovery after corrupt manifest")
     report = require_body_function_replay_report(recovered, "recovery after corrupt manifest")
-    if report.get("misses") != 0 or report.get("hits") != report.get("retainedFunctions"):
+    retained = report.get("retainedFunctions")
+    if (
+        report.get("enabled") is not True
+        or report.get("programDecision") != "matched"
+        or not isinstance(retained, int)
+        or retained <= 0
+        or report.get("misses") != 0
+        or report.get("hits") != retained
+    ):
         raise TypedAstProbeFailure(
             f"recovery after corrupt manifest did not replay every function: {report!r}"
         )
