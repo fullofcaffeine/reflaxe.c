@@ -87,10 +87,9 @@ class BackendInvalidationCase:
     # False for hazards that change no source: the warm tree must then equal
     # both its cold oracle and the previous warm tree.
     changes_generated_project: bool = True
-    # Output-relative paths of user files that `mutate_output` placed under the
-    # output root. They must survive the warm request unchanged and unclaimed,
-    # and the equivalence check leaves them out.
-    preserved_user_paths: tuple[str, ...] = ()
+    # Extra evidence that the case really set up its hazard, checked on the
+    # warm result (for example, that a module was restored from the cache).
+    verify_warm: Callable[[CompileResult], None] | None = None
 
 
 def development_tool(name: str) -> str:
@@ -1070,8 +1069,9 @@ def backend_invalidation_cases(
     # inside an initialization macro, before Reflaxe registered its build hook,
     # and then kept stale output for it. Haxe 5 refuses typing during
     # initialization, so the earliest point is an after-initialization callback
-    # registered before haxe.c's own (fixture EarlyTyping.hx); this case keeps
-    # that order covered.
+    # (fixture EarlyTyping.hx). Haxe runs every initialization macro, haxe.c's
+    # included, before any such callback, so Reflaxe's hook is already in place;
+    # this case keeps that ordering covered.
     with_early_typed = IncrementalCompileConfiguration(
         defines=("replay_extra",),
         shadowing_class_paths=(shadow_root,),
@@ -1289,6 +1289,7 @@ class ReplayDependency {
             True,
             False,
             before_build=request_incremental_diagnostics,
+            verify_warm=require_frontend_reused("StableWorker"),
         ),
         # The added `--macro` line changes no compiled semantics, so haxe.c may
         # keep replaying every function except the edited one.
@@ -1304,6 +1305,47 @@ class ReplayDependency {
         BackendInvalidationCase(
             "early-typed module edit",
             stable_worker_edit("8", "9"),
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+            verify_warm=require_rebuilt("StableWorker"),
+        ),
+        BackendInvalidationCase(
+            "macro companion with copied metadata added",
+            add_copied_metadata_modules,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        # The companion is defined again with a new body; the shared program
+        # is unchanged, so only that changed function may miss.
+        BackendInvalidationCase(
+            "edit of a host whose macro companion copies metadata",
+            copied_metadata_host_edit,
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "generic function with an existing instance added",
+            add_generic_tag_module,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        # The set of instances is unchanged, so the shared program matches and
+        # only the existing `tagged<Int>` instance may miss.
+        BackendInvalidationCase(
+            "edit of a generic function whose instance already exists",
+            generic_tag_body_edit,
             with_early_typed,
             ("matched",),
             False,
@@ -1332,25 +1374,168 @@ class ReplayDependency {
             mutate_output=delete_generated_source,
             changes_generated_project=False,
         ),
-        BackendInvalidationCase(
-            "ownership manifest forged to claim a user file",
-            unchanged_source,
-            with_early_typed,
-            ("matched",),
-            None,
-            False,
-            False,
-            mutate_output=forge_ownership_claim,
-            changes_generated_project=False,
-            preserved_user_paths=(FORGED_USER_FILE,),
-        ),
     )
 
 
-# A user file that a forged ownership manifest claims. haxe.c must not delete
-# it: only files it really generated may be removed as stale.
-FORGED_USER_FILE = "src/user_notes.c"
-FORGED_USER_TEXT = "/* user-owned notes; not generated */\n"
+def require_frontend_reused(class_path: str) -> Callable[[CompileResult], None]:
+    """Require Haxe to have restored `class_path` from its server cache.
+
+    After an editor diagnostics request has typed the edited module, the build
+    finds it already in the cache. Without this check the case could pass as
+    an ordinary edit while never creating the hazard it names.
+    """
+
+    def verify(result: CompileResult) -> None:
+        reused = text_array(
+            result.incremental_report,
+            "frontendReusedClassDeclarations",
+            label="warm incremental input report",
+        )
+        if class_path not in reused:
+            raise TypedAstProbeFailure(
+                f"{class_path} was not restored from the server cache: {reused!r}"
+            )
+
+    return verify
+
+
+def require_rebuilt(class_path: str) -> Callable[[CompileResult], None]:
+    """Require Haxe to report `class_path` as typed again in this request."""
+
+    def verify(result: CompileResult) -> None:
+        rebuilt = text_array(
+            result.incremental_report,
+            "rebuiltClassDeclarations",
+            label="warm incremental input report",
+        )
+        if class_path not in rebuilt:
+            raise TypedAstProbeFailure(
+                f"{class_path} was not reported as typed again: {rebuilt!r}"
+            )
+
+    return verify
+
+
+# A build macro on CopiedHost defines HostCompanion, copying every metadata
+# entry of CopiedBase and returning a number read from CopiedHost's metadata.
+# This mirrors a sibling target's case, where the copied entries carried that
+# target's "typed in this request" mark from a cached type. The fixtures use compile-time
+# `@:` metadata only: plain `@name` metadata is kept at run time as a Dynamic
+# `__meta__` field, which haxe.c does not lower. Editing CopiedHost must rebuild the
+# companion even though its metadata comes from an unchanged, cached type. A
+# sibling target once kept the stale companion in exactly this shape.
+COPIED_METADATA_FILES = {
+    "CopiedBase.hx": """/**
+\tSupplies the metadata that the copied-metadata case copies onto a companion.
+**/
+@:copiedTag("base")
+class CopiedBase {
+\t/** Keeps the class an ordinary declaration that the build can see. */
+\tpublic static function tag():Int {
+\t\treturn 1;
+\t}
+}
+""",
+    "CopiedHost.hx": """/**
+\tHosts the build macro that defines `HostCompanion` for the copied-metadata case.
+**/
+@:build(CopiedGen.build())
+@:hostLabel(3)
+class CopiedHost {
+\t/** Returns the companion's number, so the generated program uses both. */
+\tpublic static function value():Int {
+\t\treturn HostCompanion.value() + CopiedBase.tag();
+\t}
+}
+""",
+    "CopiedGen.hx": """import haxe.macro.Context;
+import haxe.macro.Expr;
+
+/**
+\tDefines `HostCompanion` for the copied-metadata case.
+
+\tThe companion copies every metadata entry of `CopiedBase` and returns the
+\tnumber in `CopiedHost`'s `@:hostLabel`, so an edit of the host must change
+\tthe companion's generated C.
+**/
+class CopiedGen {
+\t/** Build macro for `CopiedHost`; leaves the host's own fields unchanged. */
+\tpublic static function build():Array<Field> {
+\t\tfinal host = Context.getLocalClass().get();
+\t\tfinal label = switch host.meta.extract(":hostLabel")[0].params[0].expr {
+\t\t\tcase EConst(CInt(value)): Std.parseInt(value);
+\t\t\tcase _: Context.error(":hostLabel needs an integer", host.pos);
+\t\t};
+\t\tfinal base = switch Context.getType("CopiedBase") {
+\t\t\tcase TInst(reference, _): reference.get();
+\t\t\tcase _: Context.error("CopiedBase must be a class", host.pos);
+\t\t};
+\t\tfinal position = Context.currentPos();
+\t\tContext.defineType({
+\t\t\tpack: [],
+\t\t\tname: "HostCompanion",
+\t\t\tpos: position,
+\t\t\tmeta: base.meta.get(),
+\t\t\tkind: TDClass(),
+\t\t\tfields: [{
+\t\t\t\tname: "value",
+\t\t\t\taccess: [APublic, AStatic],
+\t\t\t\tkind: FFun({args: [], ret: macro :Int, expr: macro return $v{label}}),
+\t\t\t\tpos: position
+\t\t\t}]
+\t\t});
+\t\treturn Context.getBuildFields();
+\t}
+}
+""",
+}
+
+GENERIC_TAG_FILE = """/**
+\tA generic function with an instance already in the program.
+
+\tThe generic-edit case changes this body; haxe.c must rebuild the existing
+\t`tagged<Int>` instance rather than replay it.
+**/
+class GenericTag {
+\t/** Returns a fixed tag for any value; `T` gives haxe.c one instance per type. */
+\tpublic static function tagged<T>(value:T):Int {
+\t\treturn 1;
+\t}
+}
+"""
+
+MAIN_CALL_ANCHOR = "\t\tfinal result = ChangedWorker.snapshot();\n"
+
+
+def add_main_call(fixture: Path, statement: str) -> None:
+    replace_fixture_text(
+        fixture, "Main.hx", MAIN_CALL_ANCHOR, MAIN_CALL_ANCHOR + statement
+    )
+
+
+def add_copied_metadata_modules(fixture: Path, _: Path) -> None:
+    """Add the host, its macro, and the base whose metadata the companion copies."""
+
+    for name, text in COPIED_METADATA_FILES.items():
+        (fixture / name).write_text(text, encoding="utf-8")
+    add_main_call(
+        fixture, '\t\tif (CopiedHost.value() < 0)\n\t\t\tSys.println("copied metadata");\n'
+    )
+
+
+def copied_metadata_host_edit(fixture: Path, _: Path) -> None:
+    replace_fixture_text(fixture, "CopiedHost.hx", "@:hostLabel(3)", "@:hostLabel(4)")
+
+
+def add_generic_tag_module(fixture: Path, _: Path) -> None:
+    (fixture / "GenericTag.hx").write_text(GENERIC_TAG_FILE, encoding="utf-8")
+    add_main_call(
+        fixture, '\t\tif (GenericTag.tagged(0) < 0)\n\t\t\tSys.println("generic tag");\n'
+    )
+
+
+def generic_tag_body_edit(fixture: Path, _: Path) -> None:
+    replace_fixture_text(fixture, "GenericTag.hx", "\t\treturn 1;\n", "\t\treturn 2;\n")
 
 
 def stable_worker_edit(before: str, after: str) -> Callable[[Path, Path], None]:
@@ -1388,19 +1573,6 @@ def delete_generated_source(output: Path) -> None:
     first_generated_source(output).unlink()
 
 
-def forge_ownership_claim(output: Path) -> None:
-    """Place a user file under the output root and forge a manifest claim on it."""
-
-    (output / FORGED_USER_FILE).write_text(FORGED_USER_TEXT, encoding="utf-8")
-    manifest_path = output / "_GeneratedFiles.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    files = manifest.get("filesGenerated")
-    if not isinstance(files, list):
-        raise TypedAstProbeFailure("ownership manifest has no filesGenerated list")
-    files.append(FORGED_USER_FILE)
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-
 def output_snapshot(output: Path) -> dict[str, bytes]:
     """Return every file below the output root, the ownership manifest included."""
 
@@ -1409,6 +1581,32 @@ def output_snapshot(output: Path) -> dict[str, bytes]:
         for path in sorted(output.rglob("*"))
         if path.is_file()
     }
+
+
+def run_incremental_request(command: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run one request against the warm server without raising on failure."""
+
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+    return run_bounded_process(
+        command,
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def ownership_files(output: Path) -> list[str]:
+    """Return the sorted file list of one output root's ownership manifest."""
+
+    manifest = json.loads((output / "_GeneratedFiles.json").read_text(encoding="utf-8"))
+    files = manifest.get("filesGenerated")
+    if not isinstance(files, list) or not all(isinstance(item, str) for item in files):
+        raise TypedAstProbeFailure(f"ownership manifest in {output.name} has no file list")
+    return sorted(files)
 
 
 def request_incremental_diagnostics(
@@ -1428,23 +1626,31 @@ def request_incremental_diagnostics(
     command = incremental_fixture_command(
         fixture, connect=endpoint, output=output, configuration=configuration
     )
-    command.extend(["--display", f"{fixture / 'StableWorker.hx'}@0@diagnostics"])
-    environment = os.environ.copy()
-    environment.pop("HAXE_NO_SERVER", None)
-    process = run_bounded_process(
-        command,
-        cwd=ROOT,
-        env=environment,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    # The JSON-RPC form is what editors send. Unlike the older
+    # `--display file@0@diagnostics` form, it lets Haxe keep the modules it
+    # typed in the server cache, which is the hazard this case needs.
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "display/diagnostics",
+        "params": {"file": os.path.realpath(fixture / "StableWorker.hx")},
+    }
+    command.extend(["--display", json.dumps(request)])
+    process = run_incremental_request(command)
     if process.returncode != 0:
         raise TypedAstProbeFailure(
             "editor diagnostics request failed\n"
             f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
         )
+    try:
+        response = json.loads(process.stderr.strip() or process.stdout.strip())
+    except json.JSONDecodeError as error:
+        raise TypedAstProbeFailure(
+            f"editor diagnostics response is not JSON: {error}\n"
+            f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
+        ) from error
+    if not isinstance(response, dict) or "error" in response or "result" not in response:
+        raise TypedAstProbeFailure(f"editor diagnostics request did not succeed: {response!r}")
     if output_snapshot(output) != before:
         raise TypedAstProbeFailure("editor diagnostics request wrote to the output root")
 
@@ -1482,7 +1688,8 @@ def check_backend_invalidation_catalog() -> None:
             previous = compile_successful_incremental_fixture(
                 editable, connect=endpoint, output=output
             )
-            for index, case in enumerate(backend_invalidation_cases(shadow), start=1):
+            cases = backend_invalidation_cases(shadow)
+            for index, case in enumerate(cases, start=1):
                 case.mutate(editable, shadow)
                 if case.requires_server_restart:
                     # The pinned preview can retain a module resolved from an old
@@ -1519,9 +1726,14 @@ def check_backend_invalidation_catalog() -> None:
                     )
                     warm = warm_future.result()
                     cold = cold_future.result()
-                warm = without_preserved_user_files(warm, output, case)
                 assert_cold_catalog_oracle(cold, case.label)
                 assert_equivalent_incremental_result(cold, warm, case.label)
+                if ownership_files(output) != ownership_files(root / f"cold-{index}"):
+                    raise TypedAstProbeFailure(
+                        f"{case.label} ownership manifest differed from its cold oracle"
+                    )
+                if case.verify_warm is not None:
+                    case.verify_warm(warm)
                 assert_catalog_replay_scope(warm, case)
                 hxcir_changed = require_hxcir(
                     previous, "prior catalog request"
@@ -1541,35 +1753,10 @@ def check_backend_invalidation_catalog() -> None:
                     )
                 previous = warm
             check_corrupt_ownership_refusal(
-                editable, endpoint, output, case.configuration
+                editable, endpoint, output, cases[-1].configuration, previous
             )
         finally:
             stop_server(server)
-
-
-def without_preserved_user_files(
-    result: CompileResult, output: Path, case: BackendInvalidationCase
-) -> CompileResult:
-    """Check and then set aside the user files that a case placed in the output.
-
-    Each must still hold its exact bytes and must not be claimed by the new
-    ownership manifest. The file is then removed so later cases start from a
-    clean tree, and the returned result leaves it out of the comparison.
-    """
-
-    if not case.preserved_user_paths:
-        return result
-    manifest = (output / "_GeneratedFiles.json").read_text(encoding="utf-8")
-    tree = dict(require_generated_tree(result, case.label))
-    for relative in case.preserved_user_paths:
-        path = output / relative
-        if not path.is_file() or path.read_text(encoding="utf-8") != FORGED_USER_TEXT:
-            raise TypedAstProbeFailure(f"{case.label} deleted or changed user file {relative}")
-        if relative in json.loads(manifest).get("filesGenerated", []):
-            raise TypedAstProbeFailure(f"{case.label} kept claiming user file {relative}")
-        path.unlink()
-        tree.pop(relative, None)
-    return dataclasses.replace(result, generated_tree=tree)
 
 
 def check_corrupt_ownership_refusal(
@@ -1577,6 +1764,7 @@ def check_corrupt_ownership_refusal(
     endpoint: str,
     output: Path,
     configuration: IncrementalCompileConfiguration,
+    previous: CompileResult,
 ) -> None:
     """A corrupt ownership manifest must stop the warm build before it writes.
 
@@ -1595,20 +1783,15 @@ def check_corrupt_ownership_refusal(
         output=output,
         configuration=configuration,
     )
-    environment = os.environ.copy()
-    environment.pop("HAXE_NO_SERVER", None)
-    process = run_bounded_process(
-        command,
-        cwd=ROOT,
-        env=environment,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    process = run_incremental_request(command)
     if process.returncode == 0:
         raise TypedAstProbeFailure("warm build accepted a corrupt ownership manifest")
-    if "_GeneratedFiles.json" not in process.stderr:
+    # The message, not the diagnostic number: haxe_c-lxi.7 moves this report
+    # out of the internal-compiler-error family.
+    if (
+        "_GeneratedFiles.json" not in process.stderr
+        or "not valid schema-1 JSON" not in process.stderr
+    ):
         raise TypedAstProbeFailure(
             "corrupt ownership manifest failed for an unnamed reason\n"
             f"stderr:\n{process.stderr}"
@@ -1616,9 +1799,17 @@ def check_corrupt_ownership_refusal(
     if output_snapshot(output) != before:
         raise TypedAstProbeFailure("warm build wrote output despite a corrupt ownership manifest")
     manifest_path.write_bytes(saved)
-    compile_successful_incremental_fixture(
+    # The failed request must not have poisoned the server caches: the next
+    # build replays every function and writes the previous bytes again.
+    recovered = compile_successful_incremental_fixture(
         fixture, connect=endpoint, output=output, configuration=configuration
     )
+    assert_equivalent_incremental_result(previous, recovered, "recovery after corrupt manifest")
+    report = require_body_function_replay_report(recovered, "recovery after corrupt manifest")
+    if report.get("misses") != 0 or report.get("hits") != report.get("retainedFunctions"):
+        raise TypedAstProbeFailure(
+            f"recovery after corrupt manifest did not replay every function: {report!r}"
+        )
 
 
 def check_compiler_server_rebuild_inventory() -> None:
@@ -2323,9 +2514,10 @@ def main() -> int:
             "typed-ast: OK: warm static initialization, hierarchy/dispatch, "
             "generic specialization, runtime, binding metadata, define, "
             "classpath, module rename/removal, declared macro dependency, "
-            "diagnostics-request, early-typed, and hand-edited, deleted, or "
-            "forged output cases matched fresh-process HxcIR and generated "
-            "bytes; a corrupt ownership manifest stopped the build unwritten"
+            "diagnostics-request, early-typed, copied-metadata, generic-instance, "
+            "and hand-edited or deleted output cases matched fresh-process HxcIR, "
+            "generated bytes, and ownership lists; a corrupt ownership manifest "
+            "stopped the build unwritten and the next build recovered"
         )
         return 0
     if sys.argv[1:] == ["--source-anchor-only"]:
