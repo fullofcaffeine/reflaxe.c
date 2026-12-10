@@ -1415,6 +1415,47 @@ What the table shows:
 The full ranked tables and the JSON report are in the run's
 `compile-baseline-ubuntu-latest-eval-methods` artifact.
 
+#### Where an unchanged warm request spends its time (2026-12-10)
+
+The phase profile already attributes the whole of an unchanged warm request:
+in run [48268738136](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268738136), the 77 exclusive phases of the `playable` warm
+median add up to 34.0 of its 34.2 s. The summary tables below show only the
+largest phases, so the rest can look unmeasured; it is not. The largest warm
+phases, as exclusive wall time and share of the warm median:
+
+| Phase | Warm (s) | Share |
+| --- | ---: | ---: |
+| HxcIR validation | 3.68 | 10.7% |
+| Typed input capture | 3.46 | 10.1% |
+| HxcIR function preparation | 3.25 | 9.5% |
+| HxcIR representation shared-body discovery | 2.84 | 8.3% |
+| HxcIR function build | 2.47 | 7.2% |
+| HxcIR representation managed discovery | 2.06 | 6.0% |
+| Whole program analysis | 1.78 | 5.2% |
+| C translation-unit printing | 1.67 | 4.9% |
+| CAST body construction | 1.49 | 4.3% |
+| Semantic lowering (remainder) | 1.35 | 3.9% |
+| Body CAST emission | 1.15 | 3.4% |
+| Runtime requirement reconciliation | 0.87 | 2.6% |
+
+What this means for warm reuse:
+
+- The whole-program semantic passes (validation, input capture, function
+  preparation, shared-body and managed discovery, function build, and whole
+  program analysis) take about 57% and run again even when nothing changed.
+- Reusing unchanged translation units (`haxe_c-wlap.10`) can remove only what
+  depends on one unit's text: printing, CAST body construction and emission,
+  and part of runtime reconciliation, about 13 to 15% (4 to 5 s here).
+- For a request that changes nothing, skipping the whole target pipeline
+  (`haxe_c-wlap.11`) removes nearly all of it. A one-module edit needs the
+  semantic passes themselves to reuse per-module results, which is a larger
+  design.
+
+A per-method profile of a warm request is not available with the pinned
+Haxe 5.0.0-preview.1: on a compile server, `-D times.eval` reports method
+rows only for the request that created the interpreter; later requests show a
+single `macro` row (`haxe_c-wlap.35`).
+
 #### First hosted baseline (2026-12-09)
 
 Run
