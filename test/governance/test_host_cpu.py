@@ -82,7 +82,13 @@ class CpuModelParsingTest(unittest.TestCase):
     def test_undecodable_command_output_cannot_escape(self) -> None:
         # The profilers call the probe after a long measurement, so a decode
         # error must not discard the finished report.
-        self.assertIsNotNone(host_cpu.run_command(("printf", "\\377")))
+        # sys.executable is an absolute path, so the probe's restricted PATH
+        # does not matter here.
+        invalid_byte = "import sys; sys.stdout.buffer.write(bytes([255]))"
+        self.assertEqual(
+            host_cpu.run_command((sys.executable, "-c", invalid_byte)),
+            "\ufffd",
+        )
 
 
 class CpuModelProbeTest(unittest.TestCase):

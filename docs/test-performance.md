@@ -1283,9 +1283,10 @@ that reason, each profile records `host.cpuModel`, and `runner.txt` records
 `unknown` when the machine does not name its processor (`haxe_c-wlap.31`).
 Compare two baseline numbers only when their CPU models match. If the models
 differ, write both models beside the numbers. Two `unknown` values never count
-as a match. Reports from before this change have no CPU model: they carry an
-empty `host.processor` field where newer reports carry `host.cpuModel`, under
-the same `schemaVersion`.
+as a match. Reports from before this change have no CPU model. They carry
+`host.processor` instead (empty on Linux, a bare architecture such as `arm` on
+macOS), where newer reports carry `host.cpuModel` under the same
+`schemaVersion`.
 
 To start it, dispatch it manually once the file is on the default branch, or
 add the `compile-baseline` label to a pull request; remove and re-add the
