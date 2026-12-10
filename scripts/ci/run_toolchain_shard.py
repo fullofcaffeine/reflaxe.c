@@ -100,6 +100,12 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:primitive-differential",
         "test:span-lowering",
         "test:project-layout",
+        # Two fast Caxecraft checks that no other CI job runs. They sit at the
+        # end of this slice, just before the caxecraft shard, because this
+        # shard has far more time to spare; docs/test-performance.md gives
+        # the hosted timings (haxe_c-wlap.23).
+        "test:caxecraft-assets",
+        "test:caxecraft-sha256",
     ),
     "caxecraft": (
         "test:caxecraft-renderer-interval",

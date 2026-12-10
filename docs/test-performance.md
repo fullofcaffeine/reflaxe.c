@@ -353,8 +353,30 @@ GitHub Actions partitions that same sequence into four isolated shards:
 | --- | --- | --- |
 | `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, runtime contracts, hello, HxcIR, primitive and stdlib contracts | separate hosted runner, checkout, process tree, and temporary roots |
 | `lowering-objects` | bodies, functions, aggregates, classes, constructors, dispatch, enums, and generics | no filesystem or process state is shared with another shard |
-| `lowering-semantics` | evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts | native/compiler-server work remains serial inside this shard but isolated from the others |
+| `lowering-semantics` | evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
 | `caxecraft` | the target-neutral CAXEMAP model, fixed-tick CaxeFlow, and bounded editor command/history/test-play contracts; separate locale/cold/warm-server codec determinism; complete split/package/unity, oracle, native, optimized, and sanitizer showcase lane; then the snapshot ownership catalog | its long end-to-end proof receives its own resource budget; the fast model/rule/editor checks, repeated codec, and catalog checks stay separately visible |
+
+### Where each Caxecraft test script runs
+
+Most Caxecraft `test:` scripts run inside the `caxecraft` shard. This table
+covers the six that did not, and says where each one now runs or why it is
+local-only (`haxe_c-wlap.23`):
+
+| Script | Where it runs | Reason |
+| --- | --- | --- |
+| `test:caxecraft-assets` | end of the `lowering-semantics` shard | Offline Python check; it took about 4 seconds on a loaded local host. The full domain run validates the asset pack but not the runtime atlas bindings, so it needs its own step. |
+| `test:caxecraft-sha256` | end of the `lowering-semantics` shard | Checks the content-digest worker (`haxe.crypto.Sha256` in native C and the streaming worker on Eval) against Python `hashlib`. Nothing else runs it. |
+| `test:caxecraft-domain` | covered by `test:caxecraft-domain:full` in the `caxecraft` shard | The quick form is a local shortcut. The full form runs every phase that the quick form runs. |
+| `test:caxecraft-playable` | covered by `test:caxecraft-domain:full` in the `caxecraft` shard | Its snapshot-validation phase compiles the playable app the same way as `play.py --check-snapshots` and compares it with `examples/caxecraft/expected/playable`. The cold snapshot audit renders the same files again, but only when its watched paths change and once a week. |
+| `test:caxecraft-adventure-journey` | covered by the `pilots` part of the Raylib headless job | That part (GCC and Clang) plays the same pilot on the software renderer, in a build that also carries the terrain observer. |
+| `test:caxecraft-campaign-graphical` | local only for now | It needs its own Raylib pilot build, and its hosted cost has not been measured yet. To keep this change narrow, adding it is deferred to `haxe_c-wlap.30`; the likely home is the `pilots` part, which took about 10 to 14 of its 30 minutes of job time in Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48422304790) and [48397021263](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48397021263). |
+
+The two new steps sit in `lowering-semantics` only because of time. In
+Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48422304790) and
+[48397021263](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48397021263), that shard's hosted job took
+about 5m45s, setup included, while the `caxecraft` job took about 25m of its
+30. The next hosted run must confirm that both shards stay inside their
+budgets.
 
 Project-emission semantics and native build consumption have different
 authorities. `test:project-emitter` proves deterministic artifacts, ownership,
