@@ -57,7 +57,7 @@
   "allowlist": [
     {
       "path": "src/reflaxe/c/emit/ReflaxeOutputWriter.hx",
-      "line": 109,
+      "line": 123,
       "column": 46,
       "construct": "json-parse",
       "boundaryKind": "external-json",
