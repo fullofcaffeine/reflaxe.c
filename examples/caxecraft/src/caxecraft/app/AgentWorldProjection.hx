@@ -69,20 +69,22 @@ function agentNearby(session:GameSession, level:PlayableLevelView, player:Charac
 				state: actor.vitals.health > 0 ? "active" : "defeated"
 			});
 	}
-	final enemyId = level.enemyActorId();
-	final enemy = session.readCharacter(enemyId);
-	final enemyDistanceSquared = horizontalDistanceSquaredMilliBlocks(player.body.x, player.body.z, enemy.body.x, enemy.body.z);
-	if (enemyDistanceSquared <= 144000000)
-		nearby.push({
-			id: level.enemyActorScenarioId().text(),
-			kind: "enemy",
-			xMilli: Std.int(enemy.body.x * 1000.0),
-			yMilli: Std.int(enemy.body.y * 1000.0),
-			zMilli: Std.int(enemy.body.z * 1000.0),
-			distanceSquaredMilliBlocks: Std.int(enemyDistanceSquared),
-			interactable: false,
-			state: enemy.vitals.health <= 0 ? "defeated" : enemyPhase(session, enemyId)
-		});
+	for (index in 0...level.enemyActorCount()) {
+		final enemyId = level.enemyActorIdAt(index);
+		final enemy = session.readCharacter(enemyId);
+		final enemyDistanceSquared = horizontalDistanceSquaredMilliBlocks(player.body.x, player.body.z, enemy.body.x, enemy.body.z);
+		if (enemyDistanceSquared <= 144000000)
+			nearby.push({
+				id: level.enemyActorScenarioIdAt(index).text(),
+				kind: "enemy",
+				xMilli: Std.int(enemy.body.x * 1000.0),
+				yMilli: Std.int(enemy.body.y * 1000.0),
+				zMilli: Std.int(enemy.body.z * 1000.0),
+				distanceSquaredMilliBlocks: Std.int(enemyDistanceSquared),
+				interactable: false,
+				state: enemy.vitals.health <= 0 ? "defeated" : enemyPhase(session, enemyId)
+			});
+	}
 	for (index in 0...level.statefulObjectCount()) {
 		final id = level.statefulObjectIdAt(index);
 		final transform = level.statefulObjectTransformAt(index);

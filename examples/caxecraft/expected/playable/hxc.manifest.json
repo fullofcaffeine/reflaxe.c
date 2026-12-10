@@ -56,6 +56,7 @@
       "src/modules/caxecraft/app/EditorObjectRenderer.c",
       "src/modules/caxecraft/app/EditorTerrainPresentation.c",
       "src/modules/caxecraft/app/EditorTestPlayRuntime.c",
+      "src/modules/caxecraft/app/EnemyRoster.c",
       "src/modules/caxecraft/app/GameplayMessage.c",
       "src/modules/caxecraft/app/HudDigits.c",
       "src/modules/caxecraft/app/HudLayout.c",
@@ -229,6 +230,7 @@
       "include/hxc/modules/caxecraft/app/EditorObjectRenderer.h",
       "include/hxc/modules/caxecraft/app/EditorTerrainPresentation.h",
       "include/hxc/modules/caxecraft/app/EditorTestPlayRuntime.h",
+      "include/hxc/modules/caxecraft/app/EnemyRoster.h",
       "include/hxc/modules/caxecraft/app/GameplayMessage.h",
       "include/hxc/modules/caxecraft/app/HudDigits.h",
       "include/hxc/modules/caxecraft/app/HudLayout.h",
@@ -660,7 +662,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "d25388ab2f5fb0c55647bacde1b12571394d175ba966823f5817358cd8c2d957",
+      "sha256": "f128fb05ad0ffa79e30ed1f618193f29fed5512513c85af03649bade26ba3db9",
       "path": "cmake/CMakeLists.txt",
       "kind": "cmake-adapter"
     },
@@ -692,7 +694,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "ddc2f6ea606f506d17e5c839d49eb0dcf74eda8a8e956206bd49066ef96410af",
+      "sha256": "6c0cd56fe70a31b65a757eaa33ca341d4f5e55bb0dddc1a965790dd5b1e1fb16",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },
@@ -724,7 +726,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "91e01d5d840f6024d9ca20be20672f4899832566bd276b0ddb6ddbbcc1a15e3a",
+      "sha256": "6a42a1c69cf6b0f16f244c9a33a86abda3836b87448469b3eab5ec615a5f351e",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -740,7 +742,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "b580681cd6983b8b3a6a638f9c5b56002cb4c860aea7086b05d7358e1035a85c",
+      "sha256": "a0362a89cba0ff0d32e9904859efffc99446beb0bcad3f64226f43de4228294b",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -772,7 +774,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "60fbc904b8075d921e14f2cc2fd677485ece22b3719194d5445b0e7b84cccb68",
+      "sha256": "99964a32bfab87a6bd01aac05a9afe8fa881e8f567213e4c88c4fe4bf7e53ac3",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -786,7 +788,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "453b3fb120eeb0fe71370ff83b042b7820f85918c9e0b05ce6a0ac487f9065de",
+      "sha256": "f922d53d8be883ad2b9ef4ed0526b6661eb77158c77901d7e906219592ff35bd",
       "path": "include/hxc/detail/program_types.h",
       "kind": "private-header"
     },
@@ -828,7 +830,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "89b479569a658be96db59f3ca4d0cad886ad85f66f326702bd5c5425d5f422c1",
+      "sha256": "067e059c4d803228befa7149860dac50ddc3eae35f2758478b89b10a411f86c8",
       "path": "include/hxc/modules/caxecraft/app/ActivePlayableLevel.h",
       "kind": "private-header"
     },
@@ -912,7 +914,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "9ad88eee8c8670da91640e88583f81ddb50ddd408d9e81d4742e5d55b3ee3a66",
+      "sha256": "13b938689003d7a2b4af70d364fb9d11eed7d93bb2dc6a8f4cd3c64098bec597",
       "path": "include/hxc/modules/caxecraft/app/CaxecraftApp.h",
       "kind": "private-header"
     },
@@ -1052,6 +1054,20 @@
       "provenance": {
         "production": "compiled-program"
       },
+      "sha256": "486af986623355c32a90dec2693088a8b3c1afdd9ab9c5358dc5bf71609197f5",
+      "path": "include/hxc/modules/caxecraft/app/EnemyRoster.h",
+      "kind": "private-header"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
       "sha256": "5d7e6e7af73c0c40ad51be27a1f73777a4fe29b8b5ebd25ca6c882a09d3f2747",
       "path": "include/hxc/modules/caxecraft/app/GameplayMessage.h",
       "kind": "private-header"
@@ -1108,7 +1124,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3bd5f481f3d58a6629f7b2a91cab870e62737fca56deac2abe4ba9533e8d0808",
+      "sha256": "16f35a2594135059a21c18264015d52cacedc47967d7724a237b177eda157671",
       "path": "include/hxc/modules/caxecraft/app/HudView.h",
       "kind": "private-header"
     },
@@ -2956,7 +2972,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "820b9a16f4ab615e98162fd8cae84fc9f645cb009e0722faddafd571d7053655",
+      "sha256": "e24f43ec9d84e1645eef3da41a08c2b20fe94b804ca83956c5cac4a1b73d8d06",
       "path": "include/hxc/modules/caxecraft/gameplay/BerryDrop.h",
       "kind": "private-header"
     },
@@ -3068,7 +3084,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "02634e8251ec00631c54f3f28afba1b579ed7253cec159f436269a8af6ce0504",
+      "sha256": "61c8bd5dc1e39690cf61b986a5dcc1161f31326afee08e904bdafcd7f728e3d6",
       "path": "include/hxc/modules/caxecraft/gameplay/SwordCombat.h",
       "kind": "private-header"
     },
@@ -3992,7 +4008,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3a57d87eba310153d77ba288ed132084af6a14c42fe960c8c31127be07167590",
+      "sha256": "34cc5729f7a39c3ff70cf6cb5c466a1b808cf81f2ba7d588511be61f8290cbd1",
       "path": "include/hxc/program.h",
       "kind": "private-header"
     },
@@ -4008,7 +4024,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "841bf0c5c51693a2520beebe2c82697512f113732dc0163bb6dad9b113e262a2",
+      "sha256": "77d88e7894d8fe80798a5104863bc2b901538d372831c771bd9e34a93ca5f33d",
       "path": "meson.build",
       "kind": "meson-adapter"
     },
@@ -4738,7 +4754,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "72aff9d481a81fd93dde3a733337d971df6ca1838867cb8425aac93791b298cb",
+      "sha256": "fb2a2180d6f62e733b6b066b515851a441a0a4394d238e38e12669fba35e5815",
       "path": "src/hxc/support.c",
       "kind": "source"
     },
@@ -4780,7 +4796,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3b9b514de0ac60a73bdaf5fd1387b35c4e5f7750a4f563abdb146db850b91f6b",
+      "sha256": "627a5d5efd7540b1385d92ae61eb4dde98302c230b915d629a3bfde660752b37",
       "path": "src/modules/caxecraft/app/ActivePlayableLevel.c",
       "kind": "source"
     },
@@ -4864,7 +4880,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8e0b0d572bcdf8e25c0ec065da65ec5c313615bb8d096fefd6daa9ed125fa635",
+      "sha256": "ddbb3aff7298109b087b68816693db447d3c5b7cf42cbbe2a3be99414a63787b",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -4992,6 +5008,20 @@
       },
       "sha256": "c8e4a2300212685ea25cb39ba4cb8367dbca14bd717bd41b7dc030d41f8def77",
       "path": "src/modules/caxecraft/app/EditorTestPlayRuntime.c",
+      "kind": "source"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "7cd45bb5984abba8452907cc65c5ae30e0461a6f031bd8e670f7e2f1371ebcb2",
+      "path": "src/modules/caxecraft/app/EnemyRoster.c",
       "kind": "source"
     },
     {
@@ -6432,7 +6462,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8d1303acef141c537daddee03b8dc2a8ce8166c9877bf9f2b549754d1011836b",
+      "sha256": "74b78ae977d33775d24f5d0fcad30ea9af08f7ea202534b1c7d993070649d4d5",
       "path": "src/modules/caxecraft/gameplay/BerryDrop.c",
       "kind": "source"
     },
@@ -6488,7 +6518,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "4b18f99d9aef4cf616ee67dc1895841b9088722df1cb71d783f01e8123fd4b90",
+      "sha256": "292e8b4746e6ee5517b4cc4c36f1366ad39843f8e78784ab6ad86eabf0632ba0",
       "path": "src/modules/caxecraft/gameplay/SwordCombat.c",
       "kind": "source"
     },

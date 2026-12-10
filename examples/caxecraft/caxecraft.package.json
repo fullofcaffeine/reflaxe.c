@@ -230,7 +230,7 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "14a7e5a87a6ad0eb80e55a29645a996235264bf3370bbd8cafdff743ff0e4872"
+      "sha256": "abcff62acceecae01008ff5cc084afe5110c0064fdbd4d3a9f54e9d233a80854"
     },
     {
       "kind": "localization",
@@ -289,8 +289,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/frostmere.caxemap",
-      "byteLength": 30236,
-      "sha256": "1f0ca763292433ba2ca77481efd39274579f944fe4fdbfe31c77a939658be32b"
+      "byteLength": 30127,
+      "sha256": "9cf6fdeeb790806f44cb09c35a3f35566da8e425458a19a6f05a4c601300b005"
     },
     {
       "kind": "level",

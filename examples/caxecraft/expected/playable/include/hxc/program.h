@@ -19,6 +19,7 @@
 #include "hxc/modules/caxecraft/app/EditorObjectRenderer.h"
 #include "hxc/modules/caxecraft/app/EditorTerrainPresentation.h"
 #include "hxc/modules/caxecraft/app/EditorTestPlayRuntime.h"
+#include "hxc/modules/caxecraft/app/EnemyRoster.h"
 #include "hxc/modules/caxecraft/app/GameplayMessage.h"
 #include "hxc/modules/caxecraft/app/HudDigits.h"
 #include "hxc/modules/caxecraft/app/HudLayout.h"

@@ -1,7 +1,5 @@
 package caxecraft.app;
 
-import caxecraft.domain.ActorControllerPhase;
-import caxecraft.domain.Character;
 import caxecraft.domain.RaycastHit;
 import caxecraft.domain.VitalsState;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
@@ -13,6 +11,7 @@ import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.ConversationFlow.ConversationState;
+import caxecraft.app.EnemyRoster.EnemyAlert;
 
 /**
 	Read-only facts needed to draw one Caxecraft heads-up display (HUD) frame.
@@ -85,11 +84,14 @@ typedef HudView = {
 	/** Player-facing meaning of the nearest available authored interaction. */
 	final interactionPrompt:InteractionPrompt;
 
-	/** Committed first-playable enemy character from the generic entity store. */
-	final enemy:Character;
+	/**
+		The warning that the banner announces this frame.
 
-	/** Read-only generic controller phase used for enemy prompt presentation. */
-	final enemyPhase:ActorControllerPhase;
+		`EnemyRoster.alertEnemy` takes it from the nearest standing enemy in a
+		warning phase; the value is `Calm` when there is none, including in a
+		level with no enemies.
+	**/
+	final enemyAlert:EnemyAlert;
 
 	/** Localized title from the currently published scenario. */
 	final levelTitle:String;
