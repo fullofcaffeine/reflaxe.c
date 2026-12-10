@@ -1270,12 +1270,23 @@ configured to run them on GitHub-hosted Ubuntu and macOS runners:
   `Vitals.hx` edit in the playable game.
 
 Each job also stores the measured commit, the runner's operating system,
-image, and CPU count, and the load before and after measuring, beside the
-path-free profile JSON. The workflow is a measurement and is not a required
-check. The repeated-build jobs raise the per-request ceiling to the
+image, CPU model, and CPU count, and the load before and after measuring,
+beside the path-free profile JSON. The workflow is a measurement and is not a
+required check. The repeated-build jobs raise the per-request ceiling to the
 profiler's 600-second maximum only so that one slow sample cannot discard a
 whole run; that ceiling is not a budget. The edit profiler keeps its fixed
 360-second request bound.
+
+Runners with the same image and CPU count can use different processors. For
+that reason, each profile records `host.cpuModel`, and `runner.txt` records
+`cpu_model`. Both come from `examples/caxecraft/host_cpu.py`, which prints
+`unknown` when the machine does not name its processor (`haxe_c-wlap.31`).
+Compare two baseline numbers only when their CPU models match. If the models
+differ, write both models beside the numbers. Two `unknown` values never count
+as a match. Reports from before this change have no CPU model. They carry
+`host.processor` instead (empty on Linux, a bare architecture such as `arm` on
+macOS), where newer reports carry `host.cpuModel` under the same
+`schemaVersion`.
 
 To start it, dispatch it manually once the file is on the default branch, or
 add the `compile-baseline` label to a pull request; remove and re-add the
@@ -1320,6 +1331,22 @@ p95 in parentheses; CPU is the median request CPU time.
 | `runtime-level-loader` | 214 | 50.2 s (50.5) | 47.2 s | 15.9 s (16.1) | 15.3 s |
 | `playable` | 448 | 68.3 s (69.4) | 64.0 s | 34.2 s (35.0) | 33.1 s |
 | `editor-shell` | 449 | 81.6 s (83.7) | 75.9 s | 41.4 s (42.9) | 39.8 s |
+
+Two later runs measured the same `playable` workload much more slowly. Run
+[48386131808](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48386131808) on `8dc81ade` took 115.7 s cold,
+and run [48462992562](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48462992562) on `6085b354` took
+116.2 s cold. Their allocated bytes (about 244 GB), peak memory (about 3.1 GB),
+and work counters match this run within 5 percent.
+
+Every phase that took more than 0.5 s here took 41 to 90 percent longer in
+those runs. Request CPU time grew by the same factor as wall time (64.0 s
+against 108.5 s and 109.3 s), so the compiler did not wait for a free core.
+Run 48386131808 used the same runner image as this run, while run
+48462992562 used a newer image and produced 450 artifacts instead of 448.
+
+The compiler did the same work, so a slower runner processor is the likely
+cause. These three reports have no CPU model, so they cannot prove it. Do not
+compare those two runs with this table.
 
 The `runtime-level-loader` row was measured while that lane wrote the full
 symbol and runtime reports. Since `haxe_c-wlap.24` it writes the concise
