@@ -115,10 +115,126 @@ class BorrowSummarySubject {
 	/** Cast and metadata wrappers do not hide an escaping value. */
 	public static function wrapped(a:BorrowBox):BorrowBox
 		return (@:borrowSummaryWrapper (cast a : BorrowBox));
+
+	/** An alias of an alias still names only the caller's object. */
+	public static function aliasChain(a:BorrowBox):Int {
+		final b = a;
+		final c = (b);
+		return c.value;
+	}
+
+	/** Returning an alias returns the parameter. */
+	public static function aliasReturned(a:BorrowBox):BorrowBox {
+		final b = a;
+		return b;
+	}
+
+	/** Storing an alias into another object retains the parameter. */
+	public static function aliasStored(a:BorrowBox, b:BorrowBox):Void {
+		final copy = a;
+		b.next = copy;
+	}
+
+	/** Throwing an alias throws the parameter. */
+	public static function aliasThrown(a:BorrowBox):Int {
+		final copy = a;
+		throw copy;
+	}
+
+	/** Constructing with an alias hands the parameter to a constructor. */
+	public static function aliasConstructed(a:BorrowBox):Int {
+		final copy = a;
+		return new BorrowHolder(copy).value();
+	}
+
+	/** A closure that reads the alias may run after this call returns. */
+	public static function aliasCaptured(a:BorrowBox):Int {
+		final copy = a;
+		final read = () -> copy.value;
+		return read();
+	}
+
+	/** Replacing the alias slot is not an immutable alias. */
+	public static function aliasReplaced(a:BorrowBox, b:BorrowBox):Int {
+		var copy = a;
+		copy = b;
+		return copy.value;
+	}
+
+	/** A later null store also replaces the alias slot. */
+	public static function aliasCleared(a:BorrowBox):Int {
+		var copy:Null<BorrowBox> = a;
+		final first = copy.value;
+		copy = null;
+		return first;
+	}
+
+	/** Changing the object's field through the alias keeps the slot unchanged. */
+	public static function aliasFieldWrite(a:BorrowBox):Int {
+		final copy = a;
+		copy.value = copy.value + 1;
+		return copy.read();
+	}
+
+	/** An alias forwarded to a call is left to the forwarding refiner. */
+	public static function aliasForward(a:BorrowBox):Int {
+		final copy = a;
+		return receiver(copy);
+	}
+
+	/** Two parameters keep distinct alias origins. */
+	public static function aliasPair(a:BorrowBox, b:BorrowBox):Int {
+		final x = a;
+		final y = b;
+		return x.value + y.value;
+	}
+
+	/** A conditional initializer joins two origins and stays conservative. */
+	public static function aliasMixed(flag:Bool, a:BorrowBox, b:BorrowBox):Int {
+		final x = flag ? a : b;
+		return x.value;
+	}
+
+	/** A cast initializer is not a plain rename and stays conservative. */
+	public static function aliasCast(a:BorrowBox):Int {
+		final x = (cast a : BorrowBox);
+		return x.value;
+	}
+
+	/** An interface-typed alias is not admitted: today's lowering keeps only class aliases borrowed. */
+	public static function aliasInterface(a:BorrowReader):Int {
+		final copy = a;
+		return copy.read();
+	}
+
+	/** Copying a class parameter into an interface-typed local is not a plain rename. */
+	public static function aliasUpcast(a:BorrowBox):Int {
+		final reader:BorrowReader = a;
+		return reader.read();
+	}
+
+	/** `Null<T>` and `T` name the same class pointer, so this is an alias. */
+	public static function aliasNullable(a:BorrowBox):Int {
+		final copy:Null<BorrowBox> = a;
+		return copy.value;
+	}
+
+	/** Reassigning the middle of a chain revokes the shared origin. */
+	public static function aliasChainReplaced(a:BorrowBox, b:BorrowBox):Int {
+		var middle = a;
+		final last = middle;
+		middle = b;
+		return last.value + middle.value;
+	}
+}
+
+/** An interface view of a borrow subject, for alias type contracts. */
+interface BorrowReader {
+	function read():Int;
 }
 
 /** A concrete source reference; no target-specific or reflective test access. */
-class BorrowBox {
+class BorrowBox implements BorrowReader {
 	public var value:Int;
 	public var next:Null<BorrowBox>;
 

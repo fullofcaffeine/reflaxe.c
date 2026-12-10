@@ -11,6 +11,7 @@ import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
 import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.findUnsupportedCrossFunctionCatch;
 import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowFunction;
+import reflaxe.c.lowering.CBodyParameterBorrowSummary.CBodyBorrowSummaryMode;
 import reflaxe.c.lowering.CBodyBorrowRefinement.refineBorrowing;
 import reflaxe.c.lowering.CBodyBorrowRefinement.isDirectParameterValue as directBorrowParameterValue;
 import reflaxe.c.CProfile;
@@ -3682,7 +3683,9 @@ private class FunctionPreparer {
 
 		final parameters:Array<PreparedParameter> = [];
 		final parameterRequests:Map<String, CSymbolRequest> = [];
-		final borrowSummary = new CBodyParameterBorrowSummary(functionValue);
+		// Ordinary functions admit immutable local aliases: the forwarding
+		// refiner below follows the same aliases (haxe_c-s0bp).
+		final borrowSummary = new CBodyParameterBorrowSummary(functionValue, LocalAliases);
 		for (index in 0...functionValue.args.length) {
 			final argument = functionValue.args[index];
 			final declared = declaredArguments[index];
@@ -4059,7 +4062,18 @@ private class BorrowContractRefiner {
 	/** Settle all direct function and method parameters before representation planning. */
 	public static function refine(functions:Array<PreparedBodyFunction>, byId:Map<String, PreparedBodyFunction>):Void {
 		final inputs:Array<CBodyBorrowFunction> = [];
-		for (fn in functions)
+		for (fn in functions) {
+			final refinable = fn.role == PBRFunction;
+			var borrowsAny = false;
+			for (parameter in fn.parameters)
+				if (parameter.borrowedReference)
+					borrowsAny = true;
+			// The initial summary admitted immutable local aliases for these
+			// functions, so passing an alias must count as forwarding its
+			// parameter. Only functions with a borrowed parameter are scanned.
+			final aliases = refinable
+				&& borrowsAny ? CBodyParameterBorrowSummary.collectParameterAliases(fn.bodyExpression, [for (parameter in fn.parameters) parameter.compilerId])
+					.roots : null;
 			inputs.push({
 				id: fn.irId,
 				body: fn.bodyExpression,
@@ -4067,8 +4081,10 @@ private class BorrowContractRefiner {
 					for (parameter in fn.parameters)
 						{compilerId: parameter.compilerId, borrowed: parameter.borrowedReference}
 				],
-				refinable: fn.role == PBRFunction
+				refinable: refinable,
+				parameterAliases: aliases
 			});
+		}
 		final result = refineBorrowing(inputs, callee -> {
 			final target = directForwardTarget(callee, byId);
 			return target == null ? null : {functionId: target.target.irId, parameterOffset: target.explicitParameterOffset};

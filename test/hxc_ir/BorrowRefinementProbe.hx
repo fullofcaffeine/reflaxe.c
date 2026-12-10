@@ -7,6 +7,7 @@ import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowParameter;
 import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowTarget;
 import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowRefinementResult;
 import reflaxe.c.lowering.CBodyBorrowRefinement.refineBorrowing;
+import reflaxe.c.lowering.CBodyParameterBorrowSummary.collectParameterAliases;
 #end
 
 /** Check final borrowing decisions independently and reject repeated body scans after the first sweep. */
@@ -144,6 +145,38 @@ class BorrowRefinementProbe {
 						throw "BORROW_REFINEMENT_VISIT_BOUND";
 					results.push('$length:$reverse:${old.bodyScans}:${current.bodyScans}');
 				}
+			}
+			// Immutable local aliases (haxe_c-s0bp): forwarding an alias is a
+			// forwarding use of its parameter. The frozen old algorithm never saw
+			// aliases, so these cases check the authored verdicts directly.
+			function aliased(name:String, borrowed:Array<Bool>):CBodyBorrowFunction {
+				final plain = input(name, borrowed);
+				final ids = [for (parameter in plain.parameters) parameter.compilerId];
+				return {
+					id: plain.id,
+					body: plain.body,
+					parameters: plain.parameters,
+					refinable: true,
+					parameterAliases: collectParameterAliases(plain.body, ids).roots
+				};
+			}
+			final aliasResult = refineBorrowing([
+				input("sink", [false]),
+				input("safe", [true]),
+				input("unknown", [true], false),
+				aliased("aliasToSink", [true]),
+				aliased("aliasToSafe", [true]),
+				aliased("aliasToUnknownTarget", [true])
+			], resolver([]));
+			final aliasExpected:Map<String, Array<Bool>> = [
+				"aliasToSink" => [false],
+				"aliasToSafe" => [true],
+				"aliasToUnknownTarget" => [false]
+			];
+			for (name => wanted in aliasExpected) {
+				final settled = aliasResult.borrowedByFunction.get(name);
+				if (settled == null || settled.join(",") != wanted.join(","))
+					throw 'alias forwarding verdict mismatch $name';
 			}
 			Sys.println("borrow-refinement: OK " + results.join(" "));
 		});
