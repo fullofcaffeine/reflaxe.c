@@ -15,9 +15,10 @@ name: Compile-time baseline
 # C. The eval-methods job runs one plain and one `-D times.eval` cold build of
 # the playable game and ranks the interpreted Haxe methods by self time and
 # call count (haxe_c-wlap.3). It runs on Ubuntu only: Haxe hides table rows
-# under 0.01 raw timer units, which is 10 ms there but about 0.42 s on macOS. Native C compilation and linking are not measured here; the Raylib desktop
-# job in governance.yml builds and links the game natively, and its step
-# durations are today's only record of that time.
+# under 0.01 raw timer units, which is 10 ms there but about 0.42 s on the
+# Apple silicon macOS runners. Native C compilation and linking are not
+# measured here; the Raylib desktop job in governance.yml builds and links the
+# game natively, and its step durations are today's only record of that time.
 #
 # This workflow is a measurement and is not a required check. Its reports feed
 # the baseline table in docs/test-performance.md (Beads owner haxe_c-wlap.1).

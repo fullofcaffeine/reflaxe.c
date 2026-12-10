@@ -1334,20 +1334,34 @@ path-free JSON report to
 `examples/caxecraft/_build/compiler-eval-methods-playable.json`. Use `--top`
 to change the number of rows.
 
-Three facts matter when you read the table:
+Both builds run without haxe.c's own phase timing
+(`-D reflaxe_c_phase_timing`). That timing opens Haxe timer spans that close
+inside a later method call, and Haxe then charges time to the wrong method.
+The parser rejects a table where any method row has child rows, so a build
+with such spans cannot produce a report.
+
+Four facts matter when you read the table:
 
 - **Self time** is the time spent in the method's own code. Eval pauses a
   method's timer while a method that it calls runs, so no time is counted
   twice.
+- **Row names.** A method row reads `Class.method`. A closure reads
+  `<enclosing method>.localFunctionN`, where N numbers the closures of the
+  function that defines it, so one row can combine the closures of several
+  callers. A macro call reads `Macro call: Class.method`. Macro-argument
+  evaluation is named by its source file, which the report gives as a
+  repository-relative path under the owner `entrypoint`.
 - **Unlisted methods.** Haxe prints a row only when its raw time is at least
-  0.01 timer units. That is 10 ms on Linux. The pinned macOS binary prints raw
-  Mach counter units, so there the cutoff is about 0.42 s, and most methods
-  are not listed. The report gives the total time of the unlisted methods.
-- **Overhead.** The report gives the time of both builds, so each table states
-  its own profiler overhead. The overhead grows with the number of calls. On
-  one contended local host, the profiled `runtime-free` build took 11.9 s
-  against 11.4 s, and the profiled `runtime-level-loader` build, with about
-  45 million interpreted calls, took 199.8 s against 133.2 s.
+  0.01 timer units. That is 10 ms on Linux and on Intel Macs. On Apple silicon
+  Macs, the pinned binary prints raw Mach counter units, so there the cutoff
+  is about 0.42 s, and most methods are not listed. The report gives the total
+  time of the unlisted methods.
+- **Overhead.** Every interpreted call starts and stops a timer, so the
+  overhead grows with the number of calls, and the timer work is charged to
+  the rows themselves. Cheap methods with very many calls, such as iterator
+  `hasNext` and `next`, therefore rank higher than their real cost. The
+  report gives the time of both builds, from one sample each, so each table
+  states its own approximate overhead.
 
 The `eval-methods` job of the `Compile-time baseline` workflow runs the command
 for the playable game on an Ubuntu runner. Its first hosted table is not
