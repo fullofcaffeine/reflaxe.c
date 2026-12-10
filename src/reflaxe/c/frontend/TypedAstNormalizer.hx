@@ -301,6 +301,13 @@ class TypedAstNormalizer {
 			if (entry.name == ":build" && arguments.length == 1 && arguments[0] == "reflaxe.ReflectCompiler.addToBuildCache()") {
 				continue;
 			}
+			// Reflaxe's per-request typing token (haxe_c-wlap.8) is process-local
+			// server state with a time-based value, not source metadata. The name
+			// matches `ReflectCompiler.TYPED_IN_META`; this module is also typed
+			// without Reflaxe on the classpath, so it cannot import the constant.
+			if (entry.name == ":reflaxe.typedIn" && arguments.length == 2) {
+				continue;
+			}
 			normalized.push({
 				sourceOrder: sourceOrder++,
 				name: entry.name,

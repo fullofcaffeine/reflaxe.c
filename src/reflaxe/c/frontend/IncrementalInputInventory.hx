@@ -7,25 +7,37 @@ import reflaxe.ReflectCompiler;
 	Describes the frontend facts available for one incremental compiler request.
 
 	Haxe's compilation server can restore unchanged classes without typing their
-	bodies again. Reflaxe observes which class build macros reran, while enums,
-	typedefs, and abstracts remain conservatively unknown. This report turns that
-	bounded observation into deterministic paths for profiling; it does not cache
-	`TypedExpr`, approve backend reuse, or survive the request.
+	bodies again. Reflaxe marks every type with the request that typed it and
+	remembers which requests published output, so a class counts as rebuilt
+	when it was typed since the last publication (haxe_c-wlap.8). That also
+	covers a module an editor's diagnostics request typed, which Haxe then
+	restores from its cache. Enums, typedefs, and abstracts stay conservatively
+	unknown here. This report turns that evidence into deterministic paths for
+	profiling; it does not cache `TypedExpr`, approve backend reuse, or survive
+	the request.
 **/
 typedef IncrementalInputInventorySnapshot = {
 	/** Version of this diagnostic JSON contract. */
 	final schemaVersion:Int;
 
 	/**
-		`cold-complete` means there was no earlier server request.
-		`server-partial` means class rebuild evidence came from Haxe's cache hook.
+		`cold-complete` means this server has published no output yet.
+		`server-partial` means class rebuild evidence came from Reflaxe's
+		typed-since-publication tokens.
 	**/
 	final mode:String;
 
-	/** Every class Haxe says it rebuilt, including any outside the target input. */
+	/**
+		Classes whose build macro ran again in this request (Reflaxe's build-cache
+		hook), including any outside the target input. Kept as raw evidence: it
+		misses a class that an earlier diagnostics request typed.
+	**/
 	final haxeRebuiltClassPaths:Array<String>;
 
-	/** Rebuilt classes that are present in this target's normalized program. */
+	/** Every class typed since the last publication, including any outside the target input. */
+	final typedSincePublicationClassPaths:Array<String>;
+
+	/** Classes typed since the last publication that are in this target's normalized program. */
 	final rebuiltClassDeclarations:Array<String>;
 
 	/**
@@ -73,10 +85,12 @@ class IncrementalInputInventory {
 	**/
 	public static function snapshot(program:TypedProgramInput):IncrementalInputInventorySnapshot {
 		final reported = ReflectCompiler.getRebuiltClassPaths();
-		final cold = reported == null;
 		final haxeRebuiltClassPaths = reported == null ? [] : reported;
+		final typedSince = ReflectCompiler.getTypedSinceLastPublicationClassPaths();
+		final cold = typedSince == null;
+		final typedSincePublicationClassPaths = typedSince == null ? [] : typedSince;
 		final rebuiltSet:Map<String, Bool> = [];
-		for (path in haxeRebuiltClassPaths) {
+		for (path in typedSincePublicationClassPaths) {
 			rebuiltSet.set(path, true);
 		}
 
@@ -112,9 +126,10 @@ class IncrementalInputInventory {
 		unmatched.sort(compareStrings);
 
 		return {
-			schemaVersion: 1,
+			schemaVersion: 2,
 			mode: cold ? "cold-complete" : "server-partial",
 			haxeRebuiltClassPaths: haxeRebuiltClassPaths.copy(),
+			typedSincePublicationClassPaths: typedSincePublicationClassPaths.copy(),
 			rebuiltClassDeclarations: rebuiltClasses,
 			frontendReusedClassDeclarations: reusedClasses,
 			conservativelyReconsideredNonClassDeclarations: nonClassPaths,

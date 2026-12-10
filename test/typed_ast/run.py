@@ -309,7 +309,7 @@ def assert_incremental_report(
     """Check the bounded class evidence without treating it as backend reuse."""
 
     label = f"{mode} incremental input report"
-    if report.get("schemaVersion") != 1 or report.get("mode") != mode:
+    if report.get("schemaVersion") != 2 or report.get("mode") != mode:
         raise TypedAstProbeFailure(f"{label} schema/mode drifted: {report!r}")
     actual_rebuilt = set(
         text_array(report, "rebuiltClassDeclarations", label=label)
@@ -1254,6 +1254,7 @@ class ReplayDependency {
             True,
             True,
             False,
+            verify_warm=require_no_frontend_reuse,
         ),
         BackendInvalidationCase(
             "classpath shadow edit",
@@ -1291,7 +1292,7 @@ class ReplayDependency {
             True,
             False,
             before_build=request_incremental_diagnostics,
-            verify_warm=require_frontend_reused("StableWorker"),
+            verify_warm=require_token_catches_cached_retyping("StableWorker"),
         ),
         # The added `--macro` line changes no compiled semantics, so haxe.c may
         # keep replaying every function except the edited one.
@@ -1334,6 +1335,7 @@ class ReplayDependency {
             True,
             False,
             exact_misses=1,
+            verify_warm=require_rebuilt("HostCompanion"),
         ),
         BackendInvalidationCase(
             "generic function with an existing instance added",
@@ -1355,6 +1357,7 @@ class ReplayDependency {
             True,
             False,
             exact_misses=1,
+            verify_warm=require_rebuilt("GenericTag"),
         ),
         # Dropping a module's last use must delete its generated files on a
         # warm request, as a fresh build never writes them; adding it back must
@@ -1480,6 +1483,46 @@ def require_extra_worker_output(present: bool) -> Callable[[CompileResult, Path]
             )
 
     return verify
+
+
+def require_token_catches_cached_retyping(
+    class_path: str,
+) -> Callable[[CompileResult, Path], None]:
+    """Show both signals for a module that an unpublished request typed.
+
+    An editor diagnostics request, or a build that failed after typing, typed
+    `class_path` without publishing output. Haxe restored the module from its
+    cache in this build, so Reflaxe's build hook did not see it again (proof
+    that the hazard was set up). The typed-since-publication token still
+    reports it, because its request never published (haxe_c-wlap.8).
+    """
+
+    def verify(result: CompileResult, _: Path) -> None:
+        label = "warm incremental input report"
+        hooked = text_array(result.incremental_report, "haxeRebuiltClassPaths", label=label)
+        rebuilt = text_array(result.incremental_report, "rebuiltClassDeclarations", label=label)
+        if class_path in hooked:
+            raise TypedAstProbeFailure(
+                f"the diagnostics request did not leave {class_path} in Haxe's cache: {hooked!r}"
+            )
+        if class_path not in rebuilt:
+            raise TypedAstProbeFailure(
+                f"the typed-since-publication token missed {class_path}: {rebuilt!r}"
+            )
+
+    return verify
+
+
+def require_no_frontend_reuse(result: CompileResult, _: Path) -> None:
+    """A changed define starts a separate Haxe context, so no class is reused."""
+
+    reused = text_array(
+        result.incremental_report,
+        "frontendReusedClassDeclarations",
+        label="warm incremental input report",
+    )
+    if reused:
+        raise TypedAstProbeFailure(f"classes reused across a define change: {reused!r}")
 
 
 def require_rebuilt(class_path: str) -> Callable[[CompileResult, Path], None]:
@@ -1794,6 +1837,9 @@ def check_backend_invalidation_catalog() -> None:
             check_corrupt_ownership_refusal(
                 editable, endpoint, output, cases[-1].configuration, previous
             )
+            check_failed_request_token(
+                editable, endpoint, output, root, cases[-1].configuration
+            )
         finally:
             stop_server(server)
 
@@ -1857,6 +1903,51 @@ def check_corrupt_ownership_refusal(
         raise TypedAstProbeFailure(
             f"recovery after corrupt manifest did not replay every function: {report!r}"
         )
+
+
+def check_failed_request_token(
+    fixture: Path,
+    endpoint: str,
+    output: Path,
+    root: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> None:
+    """A module typed by a request that failed after typing still counts as new.
+
+    The request edits StableWorker and then fails in output (a corrupt
+    ownership manifest), so Haxe typed the edit but nothing was published.
+    The next build has no further edit: Haxe restores StableWorker from its
+    cache and Reflaxe's build hook does not see it, but its token was never
+    published, so it must be reported as rebuilt, and the output must equal a
+    fresh build (haxe_c-wlap.8).
+    """
+
+    stable_worker_edit("9", "11")(fixture, fixture)
+    manifest_path = output / "_GeneratedFiles.json"
+    saved = manifest_path.read_bytes()
+    manifest_path.write_text("{not json", encoding="utf-8")
+    failed = run_incremental_request(
+        incremental_fixture_command(
+            fixture, connect=endpoint, output=output, configuration=configuration
+        )
+    )
+    if failed.returncode == 0 or "not valid schema-1 JSON" not in failed.stderr:
+        raise TypedAstProbeFailure(
+            "failed-request setup did not fail in output as intended\n"
+            f"stderr:\n{failed.stderr}"
+        )
+    manifest_path.write_bytes(saved)
+    warm = compile_successful_incremental_fixture(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
+    cold = compile_successful_incremental_fixture(
+        fixture,
+        connect=None,
+        output=root / "cold-after-failed-request",
+        configuration=configuration,
+    )
+    assert_equivalent_incremental_result(cold, warm, "build after a failed request")
+    require_token_catches_cached_retyping("StableWorker")(warm, output)
 
 
 def check_compiler_server_rebuild_inventory() -> None:

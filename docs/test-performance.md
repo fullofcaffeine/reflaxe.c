@@ -2511,7 +2511,15 @@ edit. Each warm build must still equal its fresh-process oracle
 | The ownership manifest replaced by text that is not JSON | The build fails, names `_GeneratedFiles.json`, and writes nothing; after the manifest is restored, the next warm build replays every function and writes the previous bytes |
 
 Every case also compares the ownership manifest's file list with the cold
-build's. A hand-edited file is rewritten, not refused: the ownership manifest
+build's. Several cases also check the incremental input report, whose rebuilt
+classes now come from Reflaxe's typed-since-publication token (`haxe_c-wlap.8`).
+After the diagnostics request, Reflaxe's older build hook misses StableWorker
+(Haxe restored it from the cache the request filled), while the token still
+reports it. A separate check repeats that for a build that typed an edit and
+then failed in output: the next build, with no further edit, must report
+StableWorker as rebuilt and equal a fresh build. The copied-metadata companion
+and the edited generic class are reported rebuilt, and a define change reuses
+no class. A hand-edited file is rewritten, not refused: the ownership manifest
 records which paths haxe.c owns but no content digests, so haxe.c treats any
 owned file as replaceable. A sibling target refuses such edits instead.
 

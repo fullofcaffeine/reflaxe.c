@@ -206,11 +206,14 @@ below retain only the exact target-owned evidence named by their contracts.
 
 The separate `reflaxe_c_incremental_input_report` diagnostic describes what
 Haxe and Reflaxe supplied to one request. A cold request reports the complete
-class set. A server request reports the exact class paths Haxe marked rebuilt,
-the class declarations they matched, and the remaining class declarations
-whose frontend representations were reused. Non-class declarations remain
-explicitly conservative because Haxe's server callback exposes a rebuilt-class
-set, not a complete changed-module proof. This inventory authorizes no HxcIR,
+class set. A server request reports the classes typed since the server last
+published output, the class declarations they matched, and the remaining class
+declarations whose frontend representations were reused. Reflaxe derives that
+set from a per-request token on every typed type, so it also covers a module
+that an editor diagnostics request or a failed build typed and that Haxe then
+restored from its cache; the report keeps Reflaxe's older build-hook list as
+separate raw evidence (`haxe_c-wlap.8`). Non-class declarations remain
+explicitly conservative in this report. This inventory authorizes no HxcIR,
 CAST, artifact, or native reuse: each later layer must compare its own immutable
 facts and complete key.
 
@@ -657,8 +660,9 @@ survive the request, and adapter captures are cleared before `CCompiler` runs. S
 `TypedAstInventory` exposes a path-stable implementation report for unsupported
 node planning. It classifies declarations, class/field kinds, expression nodes,
 types, and metadata without serializing raw host positions. The exact
-Reflaxe-injected build-cache hook is excluded from the normalized metadata view
-because it appears only after cache reuse; source-authored metadata and the raw
+Reflaxe-injected build-cache hook and its per-request `@:reflaxe.typedIn` token
+are excluded from the normalized metadata view because they are server state,
+not source; source-authored metadata and the raw
 declaration remain intact. Forward/reversed input and cold/compiler-server
 fixtures are byte-identical. The inventory itself still performs no semantic
 lowering; its report is emitted immediately before the E2 body pipeline
