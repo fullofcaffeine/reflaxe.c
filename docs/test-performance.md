@@ -1368,8 +1368,52 @@ Four facts matter when you read the table:
   states its own approximate overhead.
 
 The `eval-methods` job of the `Compile-time baseline` workflow runs the command
-for the playable game on an Ubuntu runner. Its first hosted table is not
-recorded yet; `haxe_c-wlap.3` owns it.
+for the playable game on an Ubuntu runner.
+
+#### First hosted method table (2026-12-10)
+
+Run [48501819801](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48501819801) measured integration commit `10cdb8c4` on
+`ubuntu-latest` (image `ubuntu26 20261129.15.1`, CPU model
+`INTEL(R) XEON(R) PLATINUM 8573C`, 4 logical CPUs, one-minute load 1.3 at the
+start and 1.0 at the end, classified `representative`). Both builds wrote the
+same 450 normal artifacts. The unprofiled cold build took 94.4 s and the
+profiled one 146.9 s (ratio 1.56), over 134 million interpreted calls. Haxe
+listed 891 methods; the unlisted ones together spent 4.0 s, 2.8% of the
+142.0 s of Eval execution.
+
+The ten methods with the most self time:
+
+| Rank | Self time | Share of Eval execution | Calls | Method |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 17.19 s | 12.1% | 483,885 | `reflaxe.c._CContentDigest.EvalSha256.compress` |
+| 2 | 2.06 s | 1.4% | 2,916 | `reflaxe.c.frontend.TypedFunctionSourceProvenance.canonicalTypedExpressionText` |
+| 3 | 1.83 s | 1.3% | 149,854 | `reflaxe.c.interop.CImportRegistry.valueType` |
+| 4 | 1.78 s | 1.3% | 6,895,869 | `reflaxe.c._CUtf8Order.CUtf8Order_Fields_.compare` |
+| 5 | 1.71 s | 1.2% | 1,149,504 | `reflaxe.c.ir.HxcIRManagedRootPaths.append` |
+| 6 | 1.64 s | 1.2% | 3,954,786 | `reflaxe.c.ast.CIdentifier.isIdentifierContinue` |
+| 7 | 1.53 s | 1.1% | 46,854 | `reflaxe.c.lowering._CBodyControlFlow.CBodyControlFlowAnalysis.bitWordsToSet` |
+| 8 | 1.38 s | 1.0% | 3,893,656 | `StringTools.startsWith` |
+| 9 | 1.36 s | 1.0% | 148,740 | `haxe.io.Path.normalize` |
+| 10 | 1.35 s | 0.9% | 96,498 | `reflaxe.c.naming.CSymbolRegistry.finalizeSymbols` |
+
+What the table shows:
+
+- **One method dominates.** The SHA-256 compression step that computes each
+  generated file's content digest spent 17.2 s, eight times the next method.
+  Profiler overhead cannot explain it: at the run's average of about 0.4 µs
+  per call, its 483,885 calls add about 0.2 s. `haxe_c-wlap.26` owns making
+  that digest cheap on Eval.
+- **Below that, the cost is spread out.** No other method reaches 1.5%. The
+  most-called methods are small helpers: UTF-8 string comparisons used for
+  sorting (`CUtf8Order.compare`, `CPrimitiveHelperSelection.compareStrings`,
+  `RuntimeFeatureRegistry.compareUtf8`, and the symbol-request comparisons,
+  together about 16 million calls) and identifier character checks
+  (`CIdentifier` and `CSymbolRegistry`, about 12 million calls). Their
+  per-call profiler cost inflates their rows, so treat them as leads for
+  fewer calls, not as measured savings.
+
+The full ranked tables and the JSON report are in the run's
+`compile-baseline-ubuntu-latest-eval-methods` artifact.
 
 #### First hosted baseline (2026-12-09)
 
