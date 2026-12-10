@@ -360,12 +360,18 @@ left untouched.
 
 This also holds on warm compile-server requests. Reflaxe normally skips stale
 deletion on a warm "cached rebuild", because a per-class backend regenerates
-only the classes Haxe typed again. haxe.c always writes its complete artifact
-set, so before output the adapter clears Reflaxe's cached-rebuild flag
-(`CReflaxeCompiler.declareCompleteOutput`). A module that drops out of the
-program therefore loses its generated files on the next warm build, exactly as
-on a fresh build, and `wasCached` in `_GeneratedFiles.json` is `false`
-(`haxe_c-wlap.34`).
+only the classes Haxe typed again. haxe.c always passes its complete artifact
+set, so after validation and before the first save the output writer clears
+Reflaxe's cached-rebuild flag (`ReflaxeOutputWriter.declareCompleteOutput`). A
+module that drops out of the program therefore loses its generated files on the
+next warm build, exactly as on a fresh build, and `wasCached` in
+`_GeneratedFiles.json` is `false` (`haxe_c-wlap.34`).
+
+Warm builds made before that fix could leave such files behind, no longer
+listed in the ownership manifest. haxe.c treats them as user-owned and refuses
+to overwrite them. If a build reports "refusing to overwrite existing file not
+listed in `_GeneratedFiles.json`" for a generated path, delete that file or the
+whole output folder, and build again.
 
 Reflaxe rewrites `_GeneratedFiles.json` as invocation/activity state and
 increments its `id`; that engine metadata is not a compiler artifact and is

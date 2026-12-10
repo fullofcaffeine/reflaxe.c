@@ -5,7 +5,6 @@ import haxe.Json;
 import haxe.macro.Context;
 import haxe.macro.Type;
 import reflaxe.GenericCompiler;
-import reflaxe.ReflectCompiler;
 import reflaxe.data.ClassFuncData;
 import reflaxe.data.ClassVarData;
 import reflaxe.data.EnumOptionData;
@@ -112,7 +111,6 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		}
 
 		outputTimer = CPhaseTiming.start(CPOutputOwnership);
-		declareCompleteOutput();
 		try {
 			new ReflaxeOutputWriter().write(output, generatedFiles);
 		} catch (error:ProjectEmissionError) {
@@ -125,34 +123,6 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			CClassHierarchyMemo.endRequest();
 			CDiagnostic.fatal(error.diagnosticId, error.detail, Context.currentPos());
 		}
-	}
-
-	/**
-		Tell Reflaxe's output manager that this request wrote every artifact.
-
-		Reflaxe serves per-class backends: on a warm compile-server request its
-		build-cache filter hands such a backend only the classes Haxe typed
-		again, sets `ReflectCompiler.isCachedRebuild`, and then keeps every old
-		file, because the backend did not regenerate the unchanged ones. haxe.c
-		is a whole-program compiler: `filterTypes` captures the complete typed
-		program and `generatedFiles` is the complete artifact set on every
-		request. Leaving the flag set made warm builds skip stale deletion, so a
-		module that dropped out of the program kept its C files on disk, and
-		using it again later failed as an unowned existing file
-		(haxe_c-wlap.34).
-
-		Clearing the flag before the first save restores Reflaxe's ordinary
-		full-output behavior for this request: the ownership manifest lists
-		exactly the files written now, and the output manager deletes only files
-		that the previous manifest listed and this request did not write. The
-		build cache itself stays on, because `IncrementalInputInventory` reads
-		`ReflectCompiler.getRebuiltClassPaths()`. That is why this clears the
-		flag here instead of defining `reflaxe.disallow_build_cache_check`.
-	**/
-	static function declareCompleteOutput():Void {
-		#if !reflaxe.disallow_build_cache_check
-		ReflectCompiler.isCachedRebuild = false;
-		#end
 	}
 
 	/**

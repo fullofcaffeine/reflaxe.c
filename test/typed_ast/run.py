@@ -88,7 +88,7 @@ class BackendInvalidationCase:
     changes_generated_project: bool = True
     # Extra evidence that the case really set up its hazard, checked on the
     # warm result (for example, that a module was restored from the cache).
-    verify_warm: Callable[[CompileResult], None] | None = None
+    verify_warm: Callable[[CompileResult, Path], None] | None = None
     # When set, the warm request must miss exactly this many functions, all
     # of them changed function inputs.
     exact_misses: int | None = None
@@ -1367,7 +1367,10 @@ class ReplayDependency {
             True,
             True,
             False,
+            verify_warm=require_extra_worker_output(True),
         ),
+        # StableWorker restored from the cache shows that Reflaxe's warm
+        # "cached rebuild" path ran, the path that used to skip deletion.
         BackendInvalidationCase(
             "module dropped from the program while its source stays",
             drop_extra_worker_call,
@@ -1376,6 +1379,10 @@ class ReplayDependency {
             True,
             True,
             False,
+            verify_warm=all_verified(
+                require_frontend_reused("StableWorker"),
+                require_extra_worker_output(False),
+            ),
         ),
         BackendInvalidationCase(
             "dropped module used again",
@@ -1385,6 +1392,10 @@ class ReplayDependency {
             True,
             True,
             False,
+            verify_warm=all_verified(
+                require_frontend_reused("StableWorker"),
+                require_extra_worker_output(True),
+            ),
         ),
         BackendInvalidationCase(
             "hand-edited generated file",
@@ -1411,7 +1422,7 @@ class ReplayDependency {
     )
 
 
-def require_frontend_reused(class_path: str) -> Callable[[CompileResult], None]:
+def require_frontend_reused(class_path: str) -> Callable[[CompileResult, Path], None]:
     """Require Haxe to have restored `class_path` from its server cache.
 
     After an editor diagnostics request has typed the edited module, the build
@@ -1419,7 +1430,7 @@ def require_frontend_reused(class_path: str) -> Callable[[CompileResult], None]:
     an ordinary edit while never creating the hazard it names.
     """
 
-    def verify(result: CompileResult) -> None:
+    def verify(result: CompileResult, _: Path) -> None:
         reused = text_array(
             result.incremental_report,
             "frontendReusedClassDeclarations",
@@ -1433,10 +1444,48 @@ def require_frontend_reused(class_path: str) -> Callable[[CompileResult], None]:
     return verify
 
 
-def require_rebuilt(class_path: str) -> Callable[[CompileResult], None]:
+def all_verified(
+    *verifiers: Callable[[CompileResult, Path], None],
+) -> Callable[[CompileResult, Path], None]:
+    """Run several warm-result checks in order."""
+
+    def verify(result: CompileResult, output: Path) -> None:
+        for verifier in verifiers:
+            verifier(result, output)
+
+    return verify
+
+
+EXTRA_WORKER_OUTPUTS = ("include/hxc/modules/ExtraWorker.h", "src/modules/ExtraWorker.c")
+
+
+def require_extra_worker_output(present: bool) -> Callable[[CompileResult, Path], None]:
+    """Check ExtraWorker's generated files and the warm ownership metadata.
+
+    The drop-and-restore cases are meaningful only if the module really owns
+    generated files, and only on Reflaxe's warm path; `wasCached: false` shows
+    that haxe.c declared its output complete (haxe_c-wlap.34).
+    """
+
+    def verify(result: CompileResult, output: Path) -> None:
+        tree = require_generated_tree(result, "warm drop-and-restore request")
+        for relative in EXTRA_WORKER_OUTPUTS:
+            if (relative in tree) is not present:
+                state = "missing" if present else "still present"
+                raise TypedAstProbeFailure(f"ExtraWorker output {relative} is {state}")
+        manifest = json.loads((output / "_GeneratedFiles.json").read_text(encoding="utf-8"))
+        if manifest.get("wasCached") is not False:
+            raise TypedAstProbeFailure(
+                f"warm ownership metadata reported wasCached={manifest.get('wasCached')!r}"
+            )
+
+    return verify
+
+
+def require_rebuilt(class_path: str) -> Callable[[CompileResult, Path], None]:
     """Require Haxe to report `class_path` as typed again in this request."""
 
-    def verify(result: CompileResult) -> None:
+    def verify(result: CompileResult, _: Path) -> None:
         rebuilt = text_array(
             result.incremental_report,
             "rebuiltClassDeclarations",
@@ -1713,7 +1762,7 @@ def check_backend_invalidation_catalog() -> None:
                         f"{case.label} ownership manifest differed from its cold oracle"
                     )
                 if case.verify_warm is not None:
-                    case.verify_warm(warm)
+                    case.verify_warm(warm, output)
                 if case.exact_misses is not None:
                     replay = require_body_function_replay_report(warm, case.label)
                     if (
@@ -2513,7 +2562,8 @@ def main() -> int:
             "generic specialization, runtime, binding metadata, define, "
             "classpath, module rename/removal, declared macro dependency, "
             "diagnostics-request, early-typed, copied-metadata, generic-instance, "
-            "and hand-edited or deleted output cases matched fresh-process HxcIR, "
+            "dropped-and-restored module, and hand-edited or deleted output "
+            "cases matched fresh-process HxcIR, "
             "generated bytes, and ownership lists; a corrupt ownership manifest "
             "stopped the build unwritten and the next build recovered"
         )
