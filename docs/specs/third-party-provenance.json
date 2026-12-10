@@ -102,7 +102,7 @@
         {
           "path": "vendor/reflaxe/src/reflaxe/ReflectCompiler.hx",
           "owner": "haxe_c-wlap.8",
-          "purpose": "Mark typed module types with per-request tokens and expose the class paths typed since the last published output, for trustworthy compiler-server rebuild evidence.",
+          "purpose": "Mark typed module types with per-request tokens and expose the class paths typed since the last published output, for trustworthy compiler-server rebuild evidence; the request's type list is reset between requests.",
           "upstreamReference": "https://github.com/SomeRanDev/reflaxe/blob/73a983112e039daad46b37912ab238df6bf0cf53/src/reflaxe/ReflectCompiler.hx"
         }
       ]

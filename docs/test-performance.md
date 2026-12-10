@@ -2522,8 +2522,8 @@ and the class of the edited generic function are reported rebuilt. These token
 checks require the report's `server-partial` mode, because in `cold-complete`
 mode every class is reported rebuilt and they would prove nothing.
 
-A define change gives Haxe's macro context a new signature, which resets
-Reflaxe's persistent state: that build is `cold-complete` and reuses no class,
+A change to a signature-affecting define (ordinary user defines are) gives
+Haxe's macro context a new signature, which resets Reflaxe's persistent state: that build is `cold-complete` and reuses no class,
 so it proves a safe reset rather than the token. Haxe `@:generic` class
 instances, which the build hook also misses, are not covered, because haxe.c
 does not yet compile `@:generic` classes (`haxe_c-djl.39`). The token says when
