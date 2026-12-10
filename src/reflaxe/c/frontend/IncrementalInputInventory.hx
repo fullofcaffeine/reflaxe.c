@@ -21,7 +21,9 @@ typedef IncrementalInputInventorySnapshot = {
 	final schemaVersion:Int;
 
 	/**
-		`cold-complete` means this server has published no output yet.
+		`cold-complete` means no publication is recorded since Reflaxe's
+		persistent macro state began (a new server, a define change, or Haxe
+		typing Reflaxe's macro module again), so every class counts as rebuilt.
 		`server-partial` means class rebuild evidence came from Reflaxe's
 		typed-since-publication tokens.
 	**/
@@ -41,7 +43,8 @@ typedef IncrementalInputInventorySnapshot = {
 	final rebuiltClassDeclarations:Array<String>;
 
 	/**
-		Classes Haxe restored rather than rebuilding.
+		Classes not typed since the last publication, which Haxe restored from
+		its cache.
 
 		This is frontend evidence only. Whole-program layout, dispatch, naming,
 		runtime, and ABI decisions can still require their backend work to rerun.
@@ -51,12 +54,12 @@ typedef IncrementalInputInventorySnapshot = {
 	/**
 		Enums, typedefs, and abstracts that must still be treated as changed.
 
-		Haxe's class build-macro hook cannot report whether these declarations
-		were rebuilt, so omitting them from an invalidation key would be unsafe.
+		Reflaxe's token marks these too, but this report does not use it for
+		them yet, so omitting them from an invalidation key would be unsafe.
 	**/
 	final conservativelyReconsideredNonClassDeclarations:Array<String>;
 
-	/** Rebuilt class paths not present in the normalized target input. */
+	/** Build-hook class paths (`haxeRebuiltClassPaths`) not present in the normalized target input. */
 	final unmatchedHaxeRebuiltClassPaths:Array<String>;
 }
 
@@ -80,7 +83,7 @@ class IncrementalInputInventory {
 
 		The returned arrays contain logical Haxe declaration paths and never host
 		filesystem paths. A cold request lists every class as rebuilt. A server
-		request partitions classes using Reflaxe's copied rebuild-path inventory
+		request partitions classes by Reflaxe's typed-since-publication tokens
 		and keeps every non-class declaration in the conservative set.
 	**/
 	public static function snapshot(program:TypedProgramInput):IncrementalInputInventorySnapshot {

@@ -303,8 +303,9 @@ class TypedAstNormalizer {
 			}
 			// Reflaxe's per-request typing token (haxe_c-wlap.8) is process-local
 			// server state with a time-based value, not source metadata. The name
-			// matches `ReflectCompiler.TYPED_IN_META`; this module is also typed
-			// without Reflaxe on the classpath, so it cannot import the constant.
+			// matches `ReflectCompiler.TYPED_IN_META`. The typed-AST source-identity
+			// snapshot (test/typed_ast/run.py) types this module without Reflaxe on
+			// the classpath, so it cannot import the constant.
 			if (entry.name == ":reflaxe.typedIn" && arguments.length == 2) {
 				continue;
 			}

@@ -1254,7 +1254,7 @@ class ReplayDependency {
             True,
             True,
             False,
-            verify_warm=require_no_frontend_reuse,
+            verify_warm=require_cold_after_define_change,
         ),
         BackendInvalidationCase(
             "classpath shadow edit",
@@ -1498,6 +1498,7 @@ def require_token_catches_cached_retyping(
     """
 
     def verify(result: CompileResult, _: Path) -> None:
+        require_server_mode(result, "server-partial")
         label = "warm incremental input report"
         hooked = text_array(result.incremental_report, "haxeRebuiltClassPaths", label=label)
         rebuilt = text_array(result.incremental_report, "rebuiltClassDeclarations", label=label)
@@ -1513,9 +1514,27 @@ def require_token_catches_cached_retyping(
     return verify
 
 
-def require_no_frontend_reuse(result: CompileResult, _: Path) -> None:
-    """A changed define starts a separate Haxe context, so no class is reused."""
+def require_server_mode(result: CompileResult, mode: str) -> None:
+    """Require the incremental report's mode, so a check cannot pass vacuously.
 
+    In `cold-complete` mode every class is reported rebuilt and the build-hook
+    list is empty, so token checks would pass without consulting the token.
+    """
+
+    actual = result.incremental_report.get("mode")
+    if actual != mode:
+        raise TypedAstProbeFailure(f"incremental report mode was {actual!r}, expected {mode!r}")
+
+
+def require_cold_after_define_change(result: CompileResult, _: Path) -> None:
+    """A define change resets Reflaxe's persistent macro state.
+
+    Haxe gives the macro context a new signature, so Reflaxe's published-token
+    record starts afresh: the report is `cold-complete` and no class is reused.
+    The token is not consulted here; this proves the safe reset instead.
+    """
+
+    require_server_mode(result, "cold-complete")
     reused = text_array(
         result.incremental_report,
         "frontendReusedClassDeclarations",
@@ -1529,6 +1548,7 @@ def require_rebuilt(class_path: str) -> Callable[[CompileResult, Path], None]:
     """Require Haxe to report `class_path` as typed again in this request."""
 
     def verify(result: CompileResult, _: Path) -> None:
+        require_server_mode(result, "server-partial")
         rebuilt = text_array(
             result.incremental_report,
             "rebuiltClassDeclarations",

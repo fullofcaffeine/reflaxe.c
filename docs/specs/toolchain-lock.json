@@ -23,7 +23,7 @@
       "src"
     ],
     "bundleFileCount": 62,
-    "bundleSha256": "22de979be8b54c6dcb7cfe0983156797b16ac1966d00b2ebba6505f5741447f4",
+    "bundleSha256": "59c24c4c0d6e59b9a0daaa584490f422bfa97cf4ac6c31bdfd2b15ead20cd948",
     "localPatches": [
       {
         "path": "src/reflaxe/ReflectCompiler.hx",
@@ -34,7 +34,7 @@
       {
         "path": "src/reflaxe/ReflectCompiler.hx",
         "owner": "haxe_c-wlap.8",
-        "purpose": "Mark every typed module type with @:reflaxe.typedIn(token, owner), record the tokens of each request that published output, and expose the class paths typed since the last publication, so compiler-server rebuild evidence also covers modules that a diagnostics request or a failed request typed and companions with copied metadata. Only strings persist across requests.",
+        "purpose": "Mark every typed module type with @:reflaxe.typedIn(token, owner), record the tokens of each request that published output, and expose the class paths typed since the last publication, so compiler-server rebuild evidence also covers modules that a diagnostics request or a failed request typed and @:generic class instances, which the build hook misses; the owner keeps a copied token from being trusted. Only strings persist across requests, and the request's type list is reset between requests.",
         "upstreamReference": "https://github.com/SomeRanDev/reflaxe/blob/73a983112e039daad46b37912ab238df6bf0cf53/src/reflaxe/ReflectCompiler.hx"
       }
     ]

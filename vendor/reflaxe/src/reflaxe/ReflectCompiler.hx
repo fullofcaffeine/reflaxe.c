@@ -192,7 +192,9 @@ class ReflectCompiler {
 	// =======================================================
 	// * Private Members
 	// =======================================================
-	static var haxeProvidedModuleTypes: Null<Array<ModuleType>>;
+	// The initializer makes the macro interpreter reset this between requests,
+	// so no typed object from an earlier request stays reachable here.
+	static var haxeProvidedModuleTypes: Null<Array<ModuleType>> = null;
 
 	static function onAfterTyping(moduleTypes: Array<ModuleType>) {
 		haxeProvidedModuleTypes = moduleTypes;
@@ -203,13 +205,15 @@ class ReflectCompiler {
 	// * Typed-since-publication tokens (haxe.c local patch, haxe_c-wlap.8)
 	// =======================================================
 	// The build-cache hook above sees only classes whose build macro runs
-	// again. It misses a module that an editor's JSON-RPC diagnostics request
-	// typed (Haxe then restores it from the cache in the next build), types
-	// typed before the hook exists, and companions that a macro defines with
-	// copied metadata. Every type therefore carries the request that typed it,
-	// and a type counts as "typed since the last publication" when that
-	// request never published output. Only strings persist across requests;
-	// no typed object is retained.
+	// again in the current request. It misses a module that an editor's
+	// JSON-RPC diagnostics request or a failed build typed (Haxe restores it
+	// from the cache in the next build), and `@:generic` class instances, for
+	// which Haxe runs no global build macro. Every type therefore carries the
+	// request that typed it, and a type counts as "typed since the last
+	// publication" when that request never published output. The owner field
+	// keeps a token copied onto another type (a macro companion built with
+	// `meta: base.meta.get()`) from being trusted. Only strings persist across
+	// requests; no typed object is retained.
 
 	/** Metadata name of the per-type request token: `@:reflaxe.typedIn(token, owner)`. */
 	public static inline final TYPED_IN_META = ":reflaxe.typedIn";
@@ -273,11 +277,16 @@ class ReflectCompiler {
 	}
 
 	/**
-		Returns the class paths typed since this server last published output.
+		Returns the class paths typed since the last published output.
 
-		`null` means this server process has published nothing yet, so every
-		class is new. Otherwise the result is a sorted list of the current
-		request's classes whose token is missing or was never published.
+		`null` means no publication is recorded since Reflaxe's persistent macro
+		state began: a new server, a define (signature) change, or Haxe typing
+		this macro module again all start that state afresh, so every class
+		counts as new. Otherwise the result is a sorted list of the current
+		request's classes whose token is missing or was never published. A
+		token says when a type was typed, not that a particular output folder
+		holds its output, and it cannot see an edit that Haxe itself did not
+		notice (for example one made in the same second as the last request).
 	**/
 	public static function getTypedSinceLastPublicationClassPaths(): Null<Array<String>> {
 		final published = publishedTokens;
@@ -312,6 +321,15 @@ class ReflectCompiler {
 	}
 
 	static function typedInOwner(base: BaseType): String {
+		// Haxe applies `@:native` renames after typing and keeps the original
+		// path in `@:realPath`; using it keeps the owner stable across that rename.
+		final realPath = base.meta.extract(":realPath");
+		if(realPath.length == 1 && realPath[0].params != null && realPath[0].params.length == 1) {
+			switch(realPath[0].params[0].expr) {
+				case EConst(CString(path)): return base.module + "|" + path;
+				case _:
+			}
+		}
 		return base.module + "|" + base.pack.concat([base.name]).join(".");
 	}
 

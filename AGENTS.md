@@ -928,7 +928,7 @@ missing-metadata or missing-adapter assumptions.
 - Reflaxe's exact process-local
   `@:build(reflaxe.ReflectCompiler.addToBuildCache())` hook and its per-request
   `@:reflaxe.typedIn(token, owner)` mark are excluded from the normalized
-  metadata view because they are compiler-server state, not source. Do not
+  metadata view because they are process-local per-request state, not source. Do not
   generalize that exception to arbitrary `@:build` or source-authored metadata;
   the raw declaration remains untouched.
 - `reflaxe_c_typed_ast_report` is an implementation-only unsupported-node
