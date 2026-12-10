@@ -350,6 +350,39 @@ def prove_constructor_diagnostic(root: Path, connect: str) -> None:
 			raise ExceptionLoweringFailure(f"unexpected constructor diagnostic under {policy}\n{message}")
 
 
+def prove_cross_function_rejection(output: Path, connect: str) -> None:
+	"""Reject an exact throw that a caller's catch would handle (haxe_c-53k.10).
+
+	haxe.c cannot yet carry an exact exception from a callee to its caller's
+	handler, so compiling this program would produce C that aborts where Haxe
+	returns 100. The compiler must fail closed with HXC1001 at the call and
+	write no project.
+	"""
+	result = run(
+		[development_tool("haxe"), "--connect", connect, "-cp", "fixtures/cross_function",
+		 "-lib", "reflaxe.c", "-main", "Main", "--custom-target", f"c={output}"],
+		cwd=HERE, server=True,
+	)
+	message = result.stdout + result.stderr
+	if (result.returncode == 0 or "HXC1001" not in message
+		or "cross-function-exception-propagation" not in message
+		or "Main.boom" not in message
+		or any(path.is_file() for path in output.rglob("*"))):
+		raise ExceptionLoweringFailure(
+			"a throw caught by a caller was not rejected as cross-function propagation\n" + message
+		)
+
+
+def prove_cross_function_allowed(output: Path, connect: str) -> None:
+	"""Keep accepting uncaught throws and catches around calls that cannot throw."""
+	result = run(
+		[development_tool("haxe"), "--connect", connect, "-cp", "fixtures/cross_function_allowed",
+		 "-lib", "reflaxe.c", "-main", "Main", "--custom-target", f"c={output}"],
+		cwd=HERE, server=True,
+	)
+	require_success(result, "uncaught throw beside a catch around a non-throwing call")
+
+
 def available_port() -> int:
 	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
 		candidate.bind(("127.0.0.1", 0))
@@ -400,6 +433,8 @@ def main() -> int:
 			prove_runtime_cross_call(root / "runtime", endpoint)
 			prove_runtime_policy_rejection(root / "runtime-none", endpoint)
 			prove_constructor_diagnostic(root / "constructor", endpoint)
+			prove_cross_function_rejection(root / "cross-function", endpoint)
+			prove_cross_function_allowed(root / "cross-function-allowed", endpoint)
 	except (ExceptionLoweringFailure, subprocess.TimeoutExpired, OSError, json.JSONDecodeError) as error:
 		print(f"exception-lowering: ERROR: {error}", file=sys.stderr)
 		return 1

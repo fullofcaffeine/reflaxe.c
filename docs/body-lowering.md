@@ -148,10 +148,9 @@ scope.
 
 ## Bounded uncaught `throw`
 
-This stage supports the case where the complete reachable Haxe graph contains
-no `try` expression, so every admitted `throw` is known at compile time to be
-uncaught. “Uncaught” means no Haxe code can receive the thrown value and
-continue. The generated program therefore:
+An exact (non-`Dynamic`) `throw` that no handler in its own function can
+catch is lowered as uncaught. “Uncaught” means no Haxe code can receive the
+thrown value and continue. The generated program therefore:
 
 1. evaluates the payload exactly once, preserving any calls or other observable
    work in that expression;
@@ -170,11 +169,21 @@ already-validated decision rather than discovering exception behavior while
 printing. Constructor lowering keeps its earlier `IRFTPropagate` status path
 because a constructor caller already owns that explicit failure contract.
 
-This is deliberately not full exception support. A program with
-`try`/`catch`/`finally` still fails with source-positioned `HXC1001`, and this
-stage does not transport a payload between functions or add hidden status
-returns to ordinary Haxe signatures. General exception frames, caught payloads,
-and `finally` completion remain owned by E4.T09. The focused cleanup fixture
+This is deliberately not full exception support. A `try`/`catch` whose handler
+receives a throw from the same function uses ordinary C control flow, and a
+`Dynamic` throw crosses calls through the contained exception runtime. An exact
+throw does not travel between functions: ordinary calls carry no exception
+failure edge and gain no hidden status return. So a call inside a `try` that
+has catches, to a function that can let an exact throw escape (directly or
+through the functions it calls outside a `try`), would compile to C that aborts
+where Haxe runs the catch. haxe.c rejects that call with source-positioned
+`HXC1001` (`cross-function-exception-propagation`) before lowering, instead of
+compiling it (`CBodyEscapingThrowAnalysis`, `haxe_c-53k.10`). The check is
+conservative: it does not compare exception and catch types, an instance call
+may reach any instance method of that name, and a closure or dynamic call
+counts as throwing whenever any function can let a throw escape. Carrying an
+exact throw to a caller's handler, general exception frames, and `finally`
+completion remain owned by E4.T09. The focused cleanup fixture
 creates an owned Haxe array, throws after reading it, and proves under strict C
 and AddressSanitizer/UndefinedBehaviorSanitizer builds that the array is
 released before the final fail-stop.

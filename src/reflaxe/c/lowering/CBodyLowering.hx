@@ -9,6 +9,7 @@ import haxe.macro.Expr.Unop;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.findUnsupportedCrossFunctionCatch;
 import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowFunction;
 import reflaxe.c.lowering.CBodyBorrowRefinement.refineBorrowing;
 import reflaxe.c.lowering.CBodyBorrowRefinement.isDirectParameterValue as directBorrowParameterValue;
@@ -481,6 +482,24 @@ class CBodyLowering {
 		final functionPreparationTimer = CPhaseTiming.startDetail(CDTHxcIRFunctionPreparation);
 		final inputs = inputFunctions.copy();
 		inputs.sort(compareInputs);
+		// Fail closed before lowering: an exact throw cannot yet reach a
+		// caller's catch, so compiling such a call would silently abort where
+		// Haxe catches (haxe_c-53k.10).
+		final crossFunctionCatch = findUnsupportedCrossFunctionCatch(inputs);
+		if (crossFunctionCatch != null) {
+			final caller = crossFunctionCatch.caller;
+			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile),
+				"TCall(cross-function-exception-propagation:"
+				+ crossFunctionCatch.callee
+				+ ")",
+				"function "
+				+ caller.declarationPath
+				+ "."
+				+ caller.fieldName
+				+ " body",
+				HaxeSourceSpan.fromPosition(crossFunctionCatch.position, caller.sourcePath)),
+				crossFunctionCatch.position);
+		}
 		final dispatchGraph = inputDispatch == null ? CBodyDispatchGraph.empty() : inputDispatch;
 		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract,
 			programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile));
