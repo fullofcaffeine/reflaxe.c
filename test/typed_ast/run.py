@@ -1356,6 +1356,36 @@ class ReplayDependency {
             False,
             exact_misses=1,
         ),
+        # Dropping a module's last use must delete its generated files on a
+        # warm request, as a fresh build never writes them; adding it back must
+        # write them again (haxe_c-wlap.34).
+        BackendInvalidationCase(
+            "module added for the drop-and-restore cases",
+            add_extra_worker,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "module dropped from the program while its source stays",
+            drop_extra_worker_call,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "dropped module used again",
+            restore_extra_worker_call,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
         BackendInvalidationCase(
             "hand-edited generated file",
             unchanged_source,
@@ -1462,6 +1492,26 @@ def add_generic_tag_module(fixture: Path, _: Path) -> None:
     add_main_call(
         fixture, '\t\tif (GenericTag.tagged(0) < 0)\n\t\t\tSys.println("generic tag");\n'
     )
+
+
+EXTRA_WORKER_CALL = '\t\tif (ExtraWorker.value() < 0)\n\t\t\tSys.println("extra worker");\n'
+
+
+def add_extra_worker(fixture: Path, _: Path) -> None:
+    shutil.copyfile(FIXTURE_ADDITIONS / "ExtraWorker.hx", fixture / "ExtraWorker.hx")
+    add_main_call(fixture, EXTRA_WORKER_CALL)
+
+
+def drop_extra_worker_call(fixture: Path, _: Path) -> None:
+    """Remove the only use of ExtraWorker; its source file stays on disk."""
+
+    replace_fixture_text(
+        fixture, "Main.hx", MAIN_CALL_ANCHOR + EXTRA_WORKER_CALL, MAIN_CALL_ANCHOR
+    )
+
+
+def restore_extra_worker_call(fixture: Path, _: Path) -> None:
+    add_main_call(fixture, EXTRA_WORKER_CALL)
 
 
 def generic_tag_body_edit(fixture: Path, _: Path) -> None:

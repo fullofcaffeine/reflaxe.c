@@ -358,6 +358,15 @@ unchanged. Once all current files are recorded, Reflaxe removes only old paths
 still listed in its ownership metadata. Unlisted files in the output tree are
 left untouched.
 
+This also holds on warm compile-server requests. Reflaxe normally skips stale
+deletion on a warm "cached rebuild", because a per-class backend regenerates
+only the classes Haxe typed again. haxe.c always writes its complete artifact
+set, so before output the adapter clears Reflaxe's cached-rebuild flag
+(`CReflaxeCompiler.declareCompleteOutput`). A module that drops out of the
+program therefore loses its generated files on the next warm build, exactly as
+on a fresh build, and `wasCached` in `_GeneratedFiles.json` is `false`
+(`haxe_c-wlap.34`).
+
 Reflaxe rewrites `_GeneratedFiles.json` as invocation/activity state and
 increments its `id`; that engine metadata is not a compiler artifact and is
 excluded from the unchanged-mtime guarantee. Fresh builds in different roots

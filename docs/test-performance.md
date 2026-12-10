@@ -2515,10 +2515,15 @@ build's. A hand-edited file is rewritten, not refused: the ownership manifest
 records which paths haxe.c owns but no content digests, so haxe.c treats any
 owned file as replaceable. A sibling target refuses such edits instead.
 
-Warm requests do not yet delete a generated file that the program stops
-needing; Reflaxe skips stale deletion on every cached rebuild. No catalog case
-drops a generated file during a warm request yet, so the matrix does not cover
-that gap; `haxe_c-wlap.34` owns the fix and its case.
+A third group adds a module, drops its only use while its source file stays,
+and then uses it again. The warm build that drops it must delete the module's
+generated files, and the one that restores it must write them again; both must
+equal their fresh-process oracle. Reflaxe skips stale deletion on a warm
+"cached rebuild", which suits backends that regenerate only changed classes.
+haxe.c writes its complete artifact set on every request, so it now clears that
+flag before output (`CReflaxeCompiler.declareCompleteOutput`, `haxe_c-wlap.34`).
+Before that fix, the dropped module's files stayed on disk and using it again
+failed as an unowned existing file.
 
 The early-typed case uses the earliest point that Haxe 5 allows. On Haxe 4 a
 sibling target could type a module inside an initialization macro, before
