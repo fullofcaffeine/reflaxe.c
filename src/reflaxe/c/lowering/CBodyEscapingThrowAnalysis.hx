@@ -8,6 +8,7 @@ import haxe.macro.TypedExprTools;
 import reflaxe.c.lowering.CBodyConstructor.CBodyConstructorInput;
 import reflaxe.c.lowering.CBodyLowering.CBodyFunctionInput;
 import reflaxe.c.lowering.CBodyLowering.CBodyInitializerInput;
+import reflaxe.c.lowering.CStaticFunctionGraph.CStaticFunctionGraphCollector;
 
 /**
 	Finds programs where a caller's `catch` would need an exception thrown by a
@@ -43,15 +44,25 @@ import reflaxe.c.lowering.CBodyLowering.CBodyInitializerInput;
 	   escape. A call whose innermost `try` is a `Dynamic` catch-all is accepted
 	   for a `Dynamic` throw, because that frame receives it.
 
-	The rule is deliberately conservative. It does not compare the exception
-	type with the catch types. An instance call may reach the method of that
-	name on its class, on any ancestor, or on any subclass or implementation.
-	`new C(...)` may reach the constructor of `C` or of any ancestor. A call
-	through a function value (a local function, a closure, a function-typed
-	field, or a `dynamic` method) counts as throwing whenever any body that can
-	be called that way lets a throw escape. "Identical type" compares followed
-	class, enum, and abstract paths and parameters, without unification, so the
-	pass binds no type and keeps no state.
+	The rule is deliberately conservative:
+	- It does not compare the exception type with the catch types.
+	- An instance call may reach a method of that name whose owner is related
+	  to the receiver's static class: the same class, an ancestor, a subclass
+	  or implementation, or an owner that shares a subclass with it (a class
+	  can inherit a method from one parent and an interface from another).
+	- `new C(...)` may reach the constructor of `C` or of any ancestor.
+	- A body can run through a function value when it is a function literal or
+	  local function, or a method or constructor that some body uses as a value
+	  instead of calling it. A call through a function value (a local function,
+	  a closure, a function-typed field, or a `dynamic` method) may reach any
+	  such body. So may any call that passes a function argument, because the
+	  callee (for example the built-in `Array.sort`) may call it.
+	- `trace` is lowered by the compiler and reaches no Haxe body, as in the
+	  call graph (`CStaticFunctionGraphCollector.isCompilerIntrinsicCall`).
+	- "Identical type" compares class, enum, and abstract paths and parameters
+	  after following only typedefs and resolved type variables. It keeps
+	  `Null<T>` distinct from `T`, as the lowering does, and uses no
+	  unification, so the pass binds no type and keeps no state.
 
 	The result is one deterministic report, the first violation in input order
 	(functions, then constructors, then initializers), or `null`.
@@ -92,17 +103,35 @@ private enum EscapingThrowTry {
 }
 
 /**
-	One call found while walking a body.
+	What a call, or a use of a method as a value, refers to.
 
-	`callees` is `null` for a call through a function value, whose target is
-	not known statically; otherwise it lists every body identity the call may
-	reach (an empty list means no lowered Haxe body, such as an extern).
+	Instance targets are resolved only after every body is walked, because a
+	class found later (by its `new`) can relate a receiver to a method owner.
 **/
+private enum EscapingThrowTarget {
+	/** These body identities; an empty list means no lowered Haxe body, such as an extern. */
+	ETTBodies(identities:Array<String>);
+
+	/** Methods named `name` that a receiver of static class `receiver` may dispatch to. */
+	ETTInstance(receiver:ClassType, name:String);
+
+	/** A function value, whose body is not known statically. */
+	ETTValue;
+}
+
+/** One call found while walking a body. */
 private typedef EscapingThrowCallSite = {
 	final node:String;
-	final callees:Null<Array<String>>;
+	final target:EscapingThrowTarget;
+
+	/** Whether an argument is a function, which the callee may call. */
+	final passesFunction:Bool;
+
 	final innermostTry:EscapingThrowTry;
 	final position:Position;
+
+	/** `target` resolved after the walk; `null` for a function value. */
+	var callees:Null<Array<String>>;
 }
 
 /** What the walk learned about one lowered body. */
@@ -113,8 +142,8 @@ private typedef EscapingThrowFact = {
 	final ownerContext:String;
 	final sourcePath:String;
 
-	/** Whether a call through a function value may reach this body. */
-	final reachableByValue:Bool;
+	/** Whether this body is a function literal, always run through a function value. */
+	final literal:Bool;
 
 	var typedThrow:Bool;
 	var dynamicThrow:Bool;
@@ -138,6 +167,14 @@ private typedef EscapingThrowSet = {
 	final reachableByValue:Bool;
 }
 
+/** Facts about every body, with each call's targets resolved. */
+private typedef EscapingThrowProgram = {
+	final facts:Array<EscapingThrowFact>;
+
+	/** Methods and constructors that some body uses as a value. */
+	final usedAsValue:Map<String, Bool>;
+}
+
 /**
 	Return the first call that would need cross-function exception propagation.
 
@@ -146,14 +183,14 @@ private typedef EscapingThrowSet = {
 **/
 function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, constructors:Array<CBodyConstructorInput>,
 		initializers:Array<CBodyInitializerInput>):Null<CBodyUnsupportedCrossFunctionCatch> {
-	final walker = new EscapingThrowWalker(functions);
+	final walker = new EscapingThrowWalker(functions, constructors);
 	final labels:Map<String, String> = [];
 	for (input in functions) {
 		final identity = functionIdentity(input);
 		final readable = input.readableDeclarationPath == null ? input.declarationPath : input.readableDeclarationPath;
 		if (!labels.exists(identity))
 			labels.set(identity, readable + "." + input.fieldName);
-		walker.walkBody(identity, "function " + input.declarationPath + "." + input.fieldName + " body", input.sourcePath, true,
+		walker.walkBody(identity, "function " + input.declarationPath + "." + input.fieldName + " body", input.sourcePath, false,
 			unwrapFunction(input.expression));
 	}
 	for (input in constructors) {
@@ -161,7 +198,7 @@ function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, 
 		final identity = CBodyConstructor.id(path);
 		if (!labels.exists(identity))
 			labels.set(identity, path);
-		walker.walkBody(identity, "constructor " + input.declarationPath + " body", input.sourcePath, true, unwrapFunction(input.expression));
+		walker.walkBody(identity, "constructor " + input.declarationPath + " body", input.sourcePath, false, unwrapFunction(input.expression));
 	}
 	for (input in initializers) {
 		// An initializer value may itself be a function literal; walking the
@@ -170,9 +207,10 @@ function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, 
 			input.expression);
 	}
 
-	final facts = walker.facts;
-	final typedEscapes = escapingSet(facts, fact -> fact.typedThrow);
-	final dynamicEscapes = escapingSet(facts, fact -> fact.dynamicThrow);
+	final program = walker.resolve();
+	final facts = program.facts;
+	final typedEscapes = escapingSet(program, fact -> fact.typedThrow);
+	final dynamicEscapes = escapingSet(program, fact -> fact.dynamicThrow);
 	for (fact in facts) {
 		for (call in fact.calls) {
 			if (call.innermostTry == ETNone)
@@ -193,22 +231,33 @@ function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, 
 /**
 	Walks lowered bodies and records their throws and calls.
 
-	A class rather than module functions because the walk shares two lookup
-	tables (instance methods by name, and cached class lineages) across every
-	body, and the recursive walk needs them without threading them through
-	every call.
+	A class rather than module functions because the walk shares lookup tables
+	(instance methods by name, cached class lineages, the program's classes,
+	and the methods used as values) across every body, and the recursive walk
+	needs them without threading them through every call.
 **/
 private class EscapingThrowWalker {
-	public final facts:Array<EscapingThrowFact> = [];
+	final facts:Array<EscapingThrowFact> = [];
 
 	final instanceMethodsByName:Map<String, Array<EscapingThrowInstanceMethod>> = [];
 	final lineages:Map<String, Array<String>> = [];
 
-	public function new(functions:Array<CBodyFunctionInput>) {
+	/** Classes that can have instances or methods: method owners, constructor classes, and `new` targets. */
+	final programClasses:Array<ClassType> = [];
+
+	final programClassPaths:Map<String, Bool> = [];
+
+	final valueUses:Array<EscapingThrowTarget> = [];
+	final instanceTargetCache:Map<String, Array<String>> = [];
+
+	public function new(functions:Array<CBodyFunctionInput>, constructors:Array<CBodyConstructorInput>) {
+		for (input in constructors)
+			addProgramClass(input.classReference.get());
 		for (input in functions) {
 			if (input.instanceOwner == null)
 				continue;
 			final owner = input.instanceOwner.get();
+			addProgramClass(owner);
 			final method:EscapingThrowInstanceMethod = {
 				identity: functionIdentity(input),
 				ownerPath: classPath(owner),
@@ -226,12 +275,12 @@ private class EscapingThrowWalker {
 		Record one body. Each nested function literal becomes its own body,
 		reachable only through a function value, with its own `try` regions.
 	**/
-	public function walkBody(identity:String, ownerContext:String, sourcePath:String, reachableByValue:Bool, body:TypedExpr):Void {
+	public function walkBody(identity:String, ownerContext:String, sourcePath:String, literal:Bool, body:TypedExpr):Void {
 		final fact:EscapingThrowFact = {
 			identity: identity,
 			ownerContext: ownerContext,
 			sourcePath: sourcePath,
-			reachableByValue: reachableByValue,
+			literal: literal,
 			typedThrow: false,
 			dynamicThrow: false,
 			calls: []
@@ -261,24 +310,39 @@ private class EscapingThrowWalker {
 					for (item in catches)
 						walk(item.expr);
 				case TCall(target, arguments):
-					walk(target);
+					// A called method is not used as a value, so walk only its
+					// receiver; any other callee expression is walked as written.
+					switch target.expr {
+						case TField(receiver, _): walk(receiver);
+						case _: walk(target);
+					}
 					for (argument in arguments)
 						walk(argument);
 					fact.calls.push({
 						node: "TCall",
-						callees: callTargets(target),
+						target: callTarget(target),
+						passesFunction: passesFunction(arguments),
 						innermostTry: innermostTry(catchTypes),
-						position: expression.pos
+						position: expression.pos,
+						callees: null
 					});
 				case TNew(owner, _, arguments):
+					addProgramClass(owner.get());
 					for (argument in arguments)
 						walk(argument);
 					fact.calls.push({
 						node: "TNew",
-						callees: constructorTargets(owner.get()),
+						target: ETTBodies(constructorTargets(owner.get())),
+						passesFunction: passesFunction(arguments),
 						innermostTry: innermostTry(catchTypes),
-						position: expression.pos
+						position: expression.pos,
+						callees: null
 					});
+				case TField(receiver, access):
+					walk(receiver);
+					final used = valueUse(access);
+					if (used != null)
+						valueUses.push(used);
 				case _:
 					TypedExprTools.iter(expression, walk);
 			}
@@ -288,45 +352,124 @@ private class EscapingThrowWalker {
 	}
 
 	/**
-		List the body identities a call may reach, or `null` when it goes
-		through a function value.
-
-		A static method names one body. An instance method may dispatch to the
-		same name on a related class. `super(...)` reaches the parent
-		constructors. A function-typed field or `dynamic` method holds a value
-		that can change, so it counts as a call through a function value.
+		Resolve every call's targets, now that every class and value use is known.
 	**/
-	function callTargets(target:TypedExpr):Null<Array<String>> {
+	public function resolve():EscapingThrowProgram {
+		for (fact in facts)
+			for (call in fact.calls)
+				call.callees = resolveTarget(call.target);
+		final usedAsValue:Map<String, Bool> = [];
+		for (used in valueUses) {
+			final identities = resolveTarget(used);
+			if (identities != null)
+				for (identity in identities)
+					usedAsValue.set(identity, true);
+		}
+		return {facts: facts, usedAsValue: usedAsValue};
+	}
+
+	/**
+		Describe what a call reaches.
+
+		A static method names one body, and `trace` names none. An instance
+		method may dispatch to the same name on a related class. `super(...)`
+		reaches the parent constructors. A function-typed field or `dynamic`
+		method holds a value that can change, so it is a call through a function
+		value.
+	**/
+	function callTarget(target:TypedExpr):EscapingThrowTarget {
+		if (CStaticFunctionGraphCollector.isCompilerIntrinsicCall(target))
+			return ETTBodies([]);
 		return switch target.expr {
 			case TField(_, FStatic(owner, field)):
-				isFixedMethod(field.get()) ? [classPath(owner.get()) + "." + field.get().name] : null;
+				isFixedMethod(field.get()) ? ETTBodies([classPath(owner.get()) + "." + field.get().name]) : ETTValue;
 			case TField(_, FInstance(owner, _, field)):
-				isFixedMethod(field.get()) ? instanceTargets(owner.get(), field.get().name) : null;
+				isFixedMethod(field.get()) ? ETTInstance(owner.get(), field.get().name) : ETTValue;
 			case TField(_, FEnum(_, _)):
-				[];
+				ETTBodies([]);
 			case TConst(TSuper):
 				switch TypeTools.follow(target.t) {
-					case TInst(parent, _): constructorTargets(parent.get());
-					case _: null;
+					case TInst(parent, _): ETTBodies(constructorTargets(parent.get()));
+					case _: ETTValue;
 				}
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, null):
-				callTargets(inner);
+				callTarget(inner);
+			case _:
+				ETTValue;
+		};
+	}
+
+	/**
+		The bodies that a field read, when it is not a call, turns into a value:
+		a method closure, a static method reference, or a constructor reference
+		such as `Foo.new`. Reading a variable or `dynamic` method yields a value
+		some other body created, so it adds nothing.
+	**/
+	function valueUse(access:FieldAccess):Null<EscapingThrowTarget> {
+		return switch access {
+			case FStatic(owner, field) if (field.get().name == "new"):
+				ETTBodies(constructorTargets(owner.get()));
+			case FStatic(owner, field) if (isFixedMethod(field.get())):
+				ETTBodies([classPath(owner.get()) + "." + field.get().name]);
+			case FInstance(owner, _, field) if (isFixedMethod(field.get())):
+				ETTInstance(owner.get(), field.get().name);
+			case FClosure(owner, field) if (owner != null && isFixedMethod(field.get())):
+				ETTInstance(owner.c.get(), field.get().name);
 			case _:
 				null;
 		};
 	}
 
-	/** Instance methods of this name on the receiver's class, ancestors, and descendants. */
+	function resolveTarget(target:EscapingThrowTarget):Null<Array<String>> {
+		return switch target {
+			case ETTBodies(identities): identities;
+			case ETTInstance(receiver, name): instanceTargets(receiver, name);
+			case ETTValue: null;
+		};
+	}
+
+	/**
+		Instance methods named `name` that a receiver of static class
+		`receiver` may dispatch to.
+
+		A method's owner qualifies when it is the receiver's class, an ancestor,
+		a subclass or implementation, or shares a program class with the
+		receiver: `class Child extends Base implements Thrower` lets a `Thrower`
+		call run the `go` that `Child` inherits from `Base`.
+	**/
 	function instanceTargets(receiver:ClassType, name:String):Array<String> {
-		final methods = instanceMethodsByName.get(name);
-		if (methods == null)
-			return [];
 		final receiverPath = classPath(receiver);
-		final receiverLineage = lineage(receiver);
-		return [
-			for (method in methods)
-				if (method.ownerLineage.contains(receiverPath) || receiverLineage.contains(method.ownerPath)) method.identity
-		];
+		final key = receiverPath + "." + name;
+		final cached = instanceTargetCache.get(key);
+		if (cached != null)
+			return cached;
+		final methods = instanceMethodsByName.get(name);
+		final targets:Array<String> = [];
+		if (methods != null) {
+			final receiverLineage = lineage(receiver);
+			final sharing = [
+				for (candidate in programClasses)
+					if (lineage(candidate).contains(receiverPath)) lineage(candidate)
+			];
+			for (method in methods) {
+				var related = method.ownerLineage.contains(receiverPath) || receiverLineage.contains(method.ownerPath);
+				for (candidateLineage in sharing)
+					if (!related && candidateLineage.contains(method.ownerPath))
+						related = true;
+				if (related && !targets.contains(method.identity))
+					targets.push(method.identity);
+			}
+		}
+		instanceTargetCache.set(key, targets);
+		return targets;
+	}
+
+	function addProgramClass(owner:ClassType):Void {
+		final path = classPath(owner);
+		if (!programClassPaths.exists(path)) {
+			programClassPaths.set(path, true);
+			programClasses.push(owner);
+		}
 	}
 
 	/** The constructor of `owner` and of every ancestor, which may run for `new owner(...)`. */
@@ -366,23 +509,27 @@ private class EscapingThrowWalker {
 	A worklist over the calls made outside every `try`: when a body starts to
 	let a throw escape, each caller that calls it outside a `try` does too.
 	The first such body reachable through a function value also marks every
-	body that makes a call through a function value outside a `try`.
+	body that, outside a `try`, calls through a function value or passes a
+	function argument.
 **/
-private function escapingSet(facts:Array<EscapingThrowFact>, throws:EscapingThrowFact->Bool):EscapingThrowSet {
+private function escapingSet(program:EscapingThrowProgram, throws:EscapingThrowFact->Bool):EscapingThrowSet {
+	final facts = program.facts;
 	final callersByCallee:Map<String, Array<EscapingThrowFact>> = [];
 	final valueCallers:Array<EscapingThrowFact> = [];
 	final reachableByValue:Map<String, Bool> = [];
+	for (identity in program.usedAsValue.keys())
+		reachableByValue.set(identity, true);
 	for (fact in facts) {
-		if (fact.reachableByValue)
+		if (fact.literal)
 			reachableByValue.set(fact.identity, true);
 		for (call in fact.calls) {
 			if (call.innermostTry != ETNone)
 				continue;
 			final callees = call.callees;
-			if (callees == null) {
+			if (callees == null || call.passesFunction)
 				valueCallers.push(fact);
+			if (callees == null)
 				continue;
-			}
 			for (callee in callees) {
 				final callers = callersByCallee.get(callee);
 				if (callers == null)
@@ -420,7 +567,13 @@ private function escapingSet(facts:Array<EscapingThrowFact>, throws:EscapingThro
 	return {identities: escaping, reachableByValue: valueReachable};
 }
 
-/** Name the escaping body a call reaches, `indirect` for a function value, or `null`. */
+/**
+	Name the escaping body a call reaches, or `null`.
+
+	A known target is named by its readable path. Otherwise the call is
+	`indirect` (through a function value) or `function-argument` (it passes a
+	function that may run one).
+**/
 private function reachedCallee(call:EscapingThrowCallSite, escaping:EscapingThrowSet, labels:Map<String, String>):Null<String> {
 	final callees = call.callees;
 	if (callees == null)
@@ -431,7 +584,18 @@ private function reachedCallee(call:EscapingThrowCallSite, escaping:EscapingThro
 			return label == null ? callee : label;
 		}
 	}
-	return null;
+	return call.passesFunction && escaping.reachableByValue ? "function-argument" : null;
+}
+
+/** Whether any argument is a function value that the callee may call. */
+private function passesFunction(arguments:Array<TypedExpr>):Bool {
+	for (argument in arguments)
+		switch TypeTools.follow(argument.t) {
+			case TFun(_, _):
+				return true;
+			case _:
+		}
+	return false;
 }
 
 private function report(fact:EscapingThrowFact, call:EscapingThrowCallSite, reason:String, callee:String):CBodyUnsupportedCrossFunctionCatch {
@@ -492,15 +656,40 @@ private function caughtLocally(thrown:Type, catchTypes:Array<Array<Type>>):Bool 
 	return false;
 }
 
-/** Structural identity of followed class, enum, and abstract types; anything else is not identical. */
+/**
+	Structural identity of class, enum, and abstract types; anything else is not identical.
+
+	Only typedefs, lazy types, and resolved type variables are followed. Haxe's
+	full `follow` also unwraps `Null<T>`, but the lowering gives `Null<Int>` and
+	`Int` different representations, so they must not count as identical.
+**/
 private function sameType(left:Type, right:Type):Bool {
-	return switch [TypeTools.follow(left), TypeTools.follow(right)] {
+	return switch [followAliases(left), followAliases(right)] {
 		case [TInst(a, aParams), TInst(b, bParams)]: sameDeclaration(a.get(), b.get()) && sameParameters(aParams, bParams);
 		case [TEnum(a, aParams), TEnum(b, bParams)]: sameDeclaration(a.get(), b.get()) && sameParameters(aParams, bParams);
 		case [TAbstract(a, aParams), TAbstract(b, bParams)]: sameDeclaration(a.get(), b.get()) && sameParameters(aParams, bParams);
 		case _:
 			false;
 	};
+}
+
+private function followAliases(type:Type):Type {
+	var current = type;
+	while (true) {
+		switch current {
+			case TMono(reference):
+				final resolved = reference.get();
+				if (resolved == null)
+					return current;
+				current = resolved;
+			case TLazy(force):
+				current = force();
+			case TType(_, _):
+				current = TypeTools.follow(current, true);
+			case _:
+				return current;
+		}
+	}
 }
 
 private function sameDeclaration(left:BaseType, right:BaseType):Bool {

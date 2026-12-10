@@ -566,7 +566,18 @@ class CStaticFunctionGraphCollector {
 	static function typeParameters(input:CBodyFunctionInput):Array<TypeParameter>
 		return ownerTypeParameters(input).concat(methodTypeParameters(input));
 
-	static function isCompilerIntrinsicCall(callee:TypedExpr):Bool {
+	/**
+		Whether `callee` is a call the compiler lowers itself instead of calling a
+		Haxe body: today only `haxe.Log.trace`. The pinned standard library
+		declares `trace` as a `dynamic` method, but haxe.c lowers the call
+		directly, so no Haxe body runs. A program that assigns a replacement to
+		`haxe.Log.trace` does not compile today (the standard trace support it
+		pulls in uses `PosInfos.customParams`, an unsupported `Array<Dynamic>`).
+		If replacing `trace` becomes supported, this rule must treat the call as
+		a call through a function value. The call graph and the cross-function
+		exception check (`CBodyEscapingThrowAnalysis`) share this one rule.
+	**/
+	public static function isCompilerIntrinsicCall(callee:TypedExpr):Bool {
 		return switch callee.expr {
 			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.join(".") == "haxe" && owner.name == "Log" && fieldReference.get()
 					.name == "trace";

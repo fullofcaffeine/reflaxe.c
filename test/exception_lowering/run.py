@@ -369,12 +369,17 @@ CROSS_FUNCTION_REJECTIONS = (
 	("LocalFunctionTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:LocalFunctionTry.boom)"),
 	("InitializerTry", f"TCall({CROSS_FUNCTION_PROPAGATION}:InitializerTry.boom)"),
 	("DynamicToTypedCatch", f"TCall({CROSS_FUNCTION_DYNAMIC}:DynamicToTypedCatch.raise)"),
+	("ArraySortCallback", f"TCall({CROSS_FUNCTION_PROPAGATION}:function-argument)"),
+	("InheritedInterfaceMethod", f"TCall({CROSS_FUNCTION_PROPAGATION}:InheritedBase.go)"),
+	("MethodValueCall", f"TCall({CROSS_FUNCTION_PROPAGATION}:indirect)"),
 )
 
 # Programs whose catches never need a callee's exception: an uncaught throw
-# beside a catch around a call that cannot throw, and a catch around a call to
-# an unrelated class's method that merely shares a throwing method's name.
-CROSS_FUNCTION_ACCEPTED = ("Allowed", "UnrelatedMethodName")
+# beside a catch around a call that cannot throw, a catch around a call to an
+# unrelated class's method that merely shares a throwing method's name, a
+# compiler-lowered `trace`, and a call through a function value when no body
+# reachable that way throws.
+CROSS_FUNCTION_ACCEPTED = ("Allowed", "UnrelatedMethodName", "TraceInTry", "ValueCallWithoutThrowingValue")
 
 
 def compile_cross_function_case(main: str, output: Path, connect: str) -> subprocess.CompletedProcess[str]:

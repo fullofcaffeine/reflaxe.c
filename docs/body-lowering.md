@@ -195,13 +195,25 @@ source-positioned `HXC1001` before lowering, instead of compiling it
   throw escape.
 
 The check covers functions, constructors, class and static initializers, and
-each function literal or local function inside them. It is conservative: it
-does not compare exception and catch types; an instance call may reach the
-method of that name on its class, an ancestor, or a subclass; and a call
-through a function value counts as throwing whenever any body reachable that
-way lets a throw escape. A Haxe catch that merely accepts the thrown value (an
-`Int` thrown into a `Float` catch in the same function) is not identical, so
-the lowering still stops there; that local gap is tracked by `haxe_c-53k.14`. Carrying
+each function literal or local function inside them. It is conservative:
+
+- it does not compare exception and catch types;
+- an instance call may reach a same-named method whose owner is related to the
+  receiver's static class: the class, an ancestor, a subclass or
+  implementation, or an owner that shares a subclass with it (a class can take
+  a method from one parent and an interface from another);
+- a body runs through a function value when it is a function literal, or a
+  method or constructor that some body uses as a value instead of calling it.
+  A call through a function value, and any call that passes a function
+  argument (a built-in such as `Array.sort` may call it), counts as throwing
+  whenever such a body lets a throw escape (`indirect` and
+  `function-argument` in the diagnostic);
+- `trace` is lowered by the compiler and runs no Haxe body, so it never
+  counts as throwing.
+
+A Haxe catch that merely accepts the thrown value (an `Int` thrown into a
+`Float` catch in the same function) is not identical, so the lowering still
+stops there; that local gap is tracked by `haxe_c-53k.14`. Carrying
 a typed throw to a caller's handler, typed catches for `Dynamic` payloads,
 general exception frames, and `finally` completion remain owned by E4.T09. The focused cleanup fixture
 creates an owned Haxe array, throws after reading it, and proves under strict C
