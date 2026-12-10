@@ -24,6 +24,7 @@ from pathlib import Path
 CASE = Path(__file__).resolve().parent
 ROOT = CASE.parents[1]
 sys.path.insert(0, str(CASE))
+from host_cpu import cpu_model  # noqa: E402
 from run import (  # noqa: E402
     CaxecraftFailure,
     HaxeInstallation,
@@ -2509,7 +2510,9 @@ def profile(
             "host": {
                 "platform": sys.platform,
                 "machine": platform.machine(),
-                "processor": platform.processor(),
+                # Runners with the same image can use different processors;
+                # compare baselines only when this matches (host_cpu.py).
+                "cpuModel": cpu_model(),
                 "logicalCpuCount": logical_cpus,
                 "loadAverageOneMinuteStart": starting_load,
                 "loadAverageOneMinuteEnd": ending_load,
