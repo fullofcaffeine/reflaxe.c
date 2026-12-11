@@ -19,6 +19,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 EXPECTED = Path(__file__).resolve().parent / "expected/typed-ast-inventory.json"
 REPORT_PREFIX = "HXC_TYPED_AST_INVENTORY="
@@ -26,17 +31,6 @@ INCREMENTAL_REPORT_PREFIX = "HXC_INCREMENTAL_INPUT="
 CONSTRUCTOR_REPORT_PREFIX = "HXC_CONSTRUCTOR_LOWERING="
 CONTROL_FLOW_CACHE_REPORT_PREFIX = "HXC_CONTROL_FLOW_PLAN_CACHE="
 BODY_FUNCTION_REPLAY_REPORT_PREFIX = "HXC_BODY_FUNCTION_REPLAY_CACHE="
-LOWERING_DIAGNOSTIC_ID = "HXC1001"
-LOWERING_EXPECTATIONS = {
-    "rich": (
-        "Unsupported typed Haxe node `TVar(box:type):generic-class-reference-requires-bounded-class-specialization:FixtureBox`",
-        "Main.hx:8: characters 3-38",
-    ),
-    "isolation": (
-        "Unsupported typed Haxe node `TTry`",
-        "Main.hx:5: lines 5-9",
-    ),
-}
 
 
 class TypedAstProbeFailure(RuntimeError):
@@ -54,6 +48,7 @@ class CompileResult:
     generated_tree: dict[str, bytes] | None = None
     control_flow_cache_report: dict[str, object] | None = None
     body_function_replay_report: dict[str, object] | None = None
+    replay_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +57,11 @@ class IncrementalCompileConfiguration:
 
     defines: tuple[str, ...] = ()
     shadowing_class_paths: tuple[Path, ...] = ()
+    # Initialization macros that run before `-lib reflaxe.c`, as a project
+    # HXML can list them. Haxe runs `--macro` lines in order, so one of these
+    # can arrange for a module to be typed before haxe.c's own callbacks run
+    # (an "early-typed" module).
+    early_macros: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,21 @@ class BackendInvalidationCase:
     program_wide: bool | None
     hxcir_changes: bool
     requires_server_restart: bool
+    # Runs against the warm output root before the warm request, for hazards
+    # in the generated tree itself (a tampered, deleted, or foreign file).
+    mutate_output: Callable[[Path], None] | None = None
+    # Runs against the warm server before the warm build, for hazards such as
+    # an editor diagnostics request that types modules without building.
+    before_build: Callable[[str, Path, Path, IncrementalCompileConfiguration], None] | None = None
+    # False for hazards that change no source: the warm tree must then equal
+    # both its cold oracle and the previous warm tree.
+    changes_generated_project: bool = True
+    # Extra evidence that the case really set up its hazard, checked on the
+    # warm result (for example, that a module was restored from the cache).
+    verify_warm: Callable[[CompileResult, Path], None] | None = None
+    # When set, the warm request must miss exactly this many functions, all
+    # of them changed function inputs.
+    exact_misses: int | None = None
 
 
 def development_tool(name: str) -> str:
@@ -118,7 +133,7 @@ def compile_fixture(
             environment["HAXE_NO_SERVER"] = "1"
         else:
             environment.pop("HAXE_NO_SERVER", None)
-        process = subprocess.run(
+        process = run_bounded_process(
             command,
             cwd=ROOT,
             env=environment,
@@ -127,25 +142,12 @@ def compile_fixture(
             text=True,
             timeout=30,
         )
-        emitted = [path for path in Path(temporary).rglob("*") if path.is_file()]
-        if emitted:
+        if process.returncode != 0 or not any(output.rglob("*.c")):
             raise TypedAstProbeFailure(
-                f"{fixture} HXC1001 boundary emitted files: "
-                + ", ".join(path.relative_to(temporary).as_posix() for path in emitted)
+                f"{fixture} failed to emit its supported C project\n"
+                f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
             )
 
-    combined = process.stdout + process.stderr
-    lowering_detail, lowering_source = LOWERING_EXPECTATIONS[fixture]
-    if (
-        process.returncode == 0
-        or LOWERING_DIAGNOSTIC_ID not in combined
-        or lowering_detail not in combined
-        or lowering_source not in combined
-    ):
-        raise TypedAstProbeFailure(
-            f"{fixture} missed its exact source-anchored HXC1001 boundary\n"
-            f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
-        )
     typed_payload, typed_report = parse_report(
         process.stdout, REPORT_PREFIX, f"{fixture} typed-AST"
     )
@@ -307,7 +309,7 @@ def assert_incremental_report(
     """Check the bounded class evidence without treating it as backend reuse."""
 
     label = f"{mode} incremental input report"
-    if report.get("schemaVersion") != 1 or report.get("mode") != mode:
+    if report.get("schemaVersion") != 2 or report.get("mode") != mode:
         raise TypedAstProbeFailure(f"{label} schema/mode drifted: {report!r}")
     actual_rebuilt = set(
         text_array(report, "rebuiltClassDeclarations", label=label)
@@ -489,6 +491,39 @@ def compile_successful_incremental_fixture(
 ) -> CompileResult:
     """Compile one successful fixture so Haxe may commit its frontend cache."""
 
+    command = incremental_fixture_command(
+        fixture_root,
+        connect=connect,
+        output=output,
+        configuration=configuration,
+    )
+    if disable_control_flow_cache:
+        command.extend(
+            [
+                "-D",
+                "reflaxe_c_test_disable_control_flow_plan_cache",
+                "-D",
+                "reflaxe_c_test_disable_body_function_replay_cache",
+            ]
+        )
+    return run_successful_incremental_command(
+        command, connect=connect, output=output, fixture_root=fixture_root
+    )
+
+
+def incremental_fixture_command(
+    fixture_root: Path,
+    *,
+    connect: str | None,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> list[str]:
+    """Return the exact Haxe arguments of one incremental-fixture request.
+
+    Builds and editor diagnostics requests share this list, so a diagnostics
+    request runs in the same server context as the build that follows it.
+    """
+
     command = [development_tool("haxe")]
     if connect is not None:
         command.extend(["--connect", connect])
@@ -498,6 +533,8 @@ def compile_successful_incremental_fixture(
     # one helper lets the shadowing test state its intent directly.
     for class_path in configuration.shadowing_class_paths:
         command.extend(["-cp", str(class_path)])
+    for early_macro in configuration.early_macros:
+        command.extend(["--macro", early_macro])
     command.extend([
         "-lib",
         "reflaxe.c",
@@ -518,21 +555,20 @@ def compile_successful_incremental_fixture(
     ])
     for define in configuration.defines:
         command.extend(["-D", define])
-    if disable_control_flow_cache:
-        command.extend(
-            [
-                "-D",
-                "reflaxe_c_test_disable_control_flow_plan_cache",
-                "-D",
-                "reflaxe_c_test_disable_body_function_replay_cache",
-            ]
-        )
+    return command
+
+
+def run_successful_incremental_command(
+    command: list[str], *, connect: str | None, output: Path, fixture_root: Path
+) -> CompileResult:
+    """Run one incremental-fixture build and read its generated tree and reports."""
+
     environment = os.environ.copy()
     if connect is None:
         environment["HAXE_NO_SERVER"] = "1"
     else:
         environment.pop("HAXE_NO_SERVER", None)
-    process = subprocess.run(
+    process = run_bounded_process(
         command,
         cwd=ROOT,
         env=environment,
@@ -592,6 +628,7 @@ def compile_successful_incremental_fixture(
         },
         control_flow_cache_report,
         body_function_replay_report,
+        (fixture_root / "ReplayFeatures.hx").read_text(encoding="utf-8"),
     )
 
 
@@ -622,7 +659,7 @@ def compile_failed_incremental_fixture(
         environment["HAXE_NO_SERVER"] = "1"
     else:
         environment.pop("HAXE_NO_SERVER", None)
-    process = subprocess.run(
+    process = run_bounded_process(
         command,
         cwd=ROOT,
         env=environment,
@@ -670,6 +707,8 @@ def assert_equivalent_incremental_result(
 ) -> None:
     """Require semantic provenance and generated bytes to match exactly."""
 
+    assert_replay_function_sources(expected, "expected result")
+    assert_replay_function_sources(actual, label)
     if require_hxcir(expected, "expected result") != require_hxcir(actual, label):
         raise TypedAstProbeFailure(f"{label} HxcIR differed from its cold oracle")
     if require_generated_tree(
@@ -677,6 +716,46 @@ def assert_equivalent_incremental_result(
     ) != require_generated_tree(actual, label):
         raise TypedAstProbeFailure(
             f"{label} generated project differed from its cold oracle"
+        )
+
+
+def assert_replay_function_sources(result: CompileResult, label: str) -> None:
+    """Keep declaration anchors broad while expression instructions stay exact."""
+
+    hxcir = require_hxcir(result, label)
+    if result.replay_source is None:
+        raise TypedAstProbeFailure(f"{label} omitted its authored replay source")
+    # Mutations can insert lines before these declarations. Derive the expected
+    # positions from the frozen Haxe input, independently of the generated IR.
+    lines = [line.strip() for line in result.replay_source.splitlines()]
+    declaration_ranges = []
+    for description, signature, expression in (
+        ("one-expression generic function", "static function identity<T>(value:T):T", "return value;"),
+        ("parenthesized binary method", "public function value(delta:Int):Int", "return (offset + delta);"),
+    ):
+        if lines.count(signature) != 1:
+            raise TypedAstProbeFailure(f"{label} lost its unique {description} fixture")
+        start_line = lines.index(signature) + 1
+        if lines[start_line] != expression:
+            raise TypedAstProbeFailure(f"{label} changed its {description} expression fixture")
+        declaration_ranges.append((description, start_line, start_line + 1))
+    for description, start_line, end_line in declaration_ranges:
+        pattern = re.compile(
+            rf'^\s+function .* @"ReplayFeatures\.hx":{start_line}:\d+-{end_line}:\d+$',
+            re.MULTILINE,
+        )
+        if pattern.search(hxcir) is None:
+            raise TypedAstProbeFailure(
+                f"{label} {description} lost its complete declaration source"
+            )
+    binary_line = declaration_ranges[1][2]
+    if re.search(
+        rf'binary operation="haxe\.i32\.add".* @"ReplayFeatures\.hx":{binary_line}:\d+-{binary_line}:\d+$',
+        hxcir,
+        re.MULTILINE,
+    ) is None:
+        raise TypedAstProbeFailure(
+            f"{label} parenthesized binary instruction lost its exact expression source"
         )
 
 
@@ -790,6 +869,22 @@ def assert_body_function_replay(
                 f"{label} body-function replay field {field} was "
                 f"{report.get(field)!r}, expected {value!r}: {report!r}"
             )
+    source_plan_hits = report.get("frontendSourcePlanHits")
+    source_plan_fallbacks = report.get("frontendSourcePlanFallbacks")
+    if (
+        not isinstance(source_plan_hits, int)
+        or source_plan_hits <= 0
+        or not isinstance(source_plan_fallbacks, int)
+        or source_plan_fallbacks < 0
+    ):
+        raise TypedAstProbeFailure(
+            f"{label} did not report bounded frontend source-plan reuse: {report!r}"
+        )
+    if enabled and source_plan_hits + source_plan_fallbacks != hits + misses:
+        raise TypedAstProbeFailure(
+            f"{label} source-plan accounting did not cover every resolved body: "
+            f"{report!r}"
+        )
     retained_input_units = report.get("retainedInputCodeUnits")
     retained_revision_units = report.get("retainedProgramRevisionCodeUnits")
     expect_retained_text = retained_functions > 0
@@ -971,6 +1066,19 @@ def backend_invalidation_cases(
     with_shadow = IncrementalCompileConfiguration(
         defines=("replay_extra",), shadowing_class_paths=(shadow_root,)
     )
+    # A project `--macro` line in front of `-lib reflaxe.c` types StableWorker
+    # as early as Haxe 5 allows. On Haxe 4 a sibling target could type a module
+    # inside an initialization macro, before Reflaxe registered its build hook,
+    # and then kept stale output for it. Haxe 5 refuses typing during
+    # initialization, so the earliest point is an after-initialization callback
+    # (fixture EarlyTyping.hx). Haxe runs every initialization macro, haxe.c's
+    # included, before any such callback, so Reflaxe's hook is already in place;
+    # this case keeps that ordering covered.
+    with_early_typed = IncrementalCompileConfiguration(
+        defines=("replay_extra",),
+        shadowing_class_paths=(shadow_root,),
+        early_macros=('EarlyTyping.type("StableWorker")',),
+    )
 
     def static_initializer(fixture: Path, _: Path) -> None:
         replace_fixture_text(
@@ -1146,6 +1254,7 @@ class ReplayDependency {
             True,
             True,
             False,
+            verify_warm=require_cold_after_define_change,
         ),
         BackendInvalidationCase(
             "classpath shadow edit",
@@ -1174,7 +1283,468 @@ class ReplayDependency {
             True,
             False,
         ),
+        BackendInvalidationCase(
+            "edit typed by an editor diagnostics request before the build",
+            stable_worker_edit("6", "7"),
+            with_shadow,
+            ("matched",),
+            False,
+            True,
+            False,
+            before_build=request_incremental_diagnostics,
+            verify_warm=require_token_catches_cached_retyping("StableWorker"),
+        ),
+        # The added `--macro` line changes no compiled semantics, so haxe.c may
+        # keep replaying every function except the edited one.
+        BackendInvalidationCase(
+            "early-typed module configuration",
+            stable_worker_edit("7", "8"),
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+        ),
+        BackendInvalidationCase(
+            "early-typed module edit",
+            stable_worker_edit("8", "9"),
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+            verify_warm=require_rebuilt("StableWorker"),
+        ),
+        BackendInvalidationCase(
+            "macro companion with copied metadata added",
+            add_copied_metadata_modules,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        # The companion is defined again with a new body; the shared program
+        # is unchanged, so only that changed function may miss.
+        BackendInvalidationCase(
+            "edit of a host whose macro companion copies metadata",
+            copied_metadata_host_edit,
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+            exact_misses=1,
+            verify_warm=require_rebuilt("HostCompanion"),
+        ),
+        BackendInvalidationCase(
+            "generic function with an existing instance added",
+            add_generic_tag_module,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+        ),
+        # The set of instances is unchanged, so the shared program matches and
+        # only the existing `tagged<Int>` instance may miss.
+        BackendInvalidationCase(
+            "edit of a generic function whose instance already exists",
+            generic_tag_body_edit,
+            with_early_typed,
+            ("matched",),
+            False,
+            True,
+            False,
+            exact_misses=1,
+            verify_warm=require_rebuilt("GenericTag"),
+        ),
+        # Dropping a module's last use must delete its generated files on a
+        # warm request, as a fresh build never writes them; adding it back must
+        # write them again (haxe_c-wlap.34).
+        BackendInvalidationCase(
+            "module added for the drop-and-restore cases",
+            add_extra_worker,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+            verify_warm=require_extra_worker_output(True),
+        ),
+        # StableWorker restored from the cache shows that Reflaxe's warm
+        # "cached rebuild" path ran, the path that used to skip deletion.
+        BackendInvalidationCase(
+            "module dropped from the program while its source stays",
+            drop_extra_worker_call,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+            verify_warm=all_verified(
+                require_frontend_reused("StableWorker"),
+                require_extra_worker_output(False),
+            ),
+        ),
+        BackendInvalidationCase(
+            "dropped module used again",
+            restore_extra_worker_call,
+            with_early_typed,
+            ("program-changed",),
+            True,
+            True,
+            False,
+            verify_warm=all_verified(
+                require_frontend_reused("StableWorker"),
+                require_extra_worker_output(True),
+            ),
+        ),
+        BackendInvalidationCase(
+            "hand-edited generated file",
+            unchanged_source,
+            with_early_typed,
+            ("matched",),
+            None,
+            False,
+            False,
+            mutate_output=tamper_generated_source,
+            changes_generated_project=False,
+        ),
+        BackendInvalidationCase(
+            "deleted generated file",
+            unchanged_source,
+            with_early_typed,
+            ("matched",),
+            None,
+            False,
+            False,
+            mutate_output=delete_generated_source,
+            changes_generated_project=False,
+        ),
     )
+
+
+def require_frontend_reused(class_path: str) -> Callable[[CompileResult, Path], None]:
+    """Require Haxe to have restored `class_path` from its server cache.
+
+    After an editor diagnostics request has typed the edited module, the build
+    finds it already in the cache. Without this check the case could pass as
+    an ordinary edit while never creating the hazard it names.
+    """
+
+    def verify(result: CompileResult, _: Path) -> None:
+        reused = text_array(
+            result.incremental_report,
+            "frontendReusedClassDeclarations",
+            label="warm incremental input report",
+        )
+        if class_path not in reused:
+            raise TypedAstProbeFailure(
+                f"{class_path} was not restored from the server cache: {reused!r}"
+            )
+
+    return verify
+
+
+def all_verified(
+    *verifiers: Callable[[CompileResult, Path], None],
+) -> Callable[[CompileResult, Path], None]:
+    """Run several warm-result checks in order."""
+
+    def verify(result: CompileResult, output: Path) -> None:
+        for verifier in verifiers:
+            verifier(result, output)
+
+    return verify
+
+
+EXTRA_WORKER_OUTPUTS = ("include/hxc/modules/ExtraWorker.h", "src/modules/ExtraWorker.c")
+
+
+def require_extra_worker_output(present: bool) -> Callable[[CompileResult, Path], None]:
+    """Check ExtraWorker's generated files and the warm ownership metadata.
+
+    The drop-and-restore cases are meaningful only if the module really owns
+    generated files, and only on Reflaxe's warm path; `wasCached: false` shows
+    that haxe.c declared its output complete (haxe_c-wlap.34).
+    """
+
+    def verify(result: CompileResult, output: Path) -> None:
+        tree = require_generated_tree(result, "warm drop-and-restore request")
+        for relative in EXTRA_WORKER_OUTPUTS:
+            if (relative in tree) is not present:
+                state = "missing" if present else "still present"
+                raise TypedAstProbeFailure(f"ExtraWorker output {relative} is {state}")
+        manifest = json.loads((output / "_GeneratedFiles.json").read_text(encoding="utf-8"))
+        if manifest.get("wasCached") is not False:
+            raise TypedAstProbeFailure(
+                f"warm ownership metadata reported wasCached={manifest.get('wasCached')!r}"
+            )
+
+    return verify
+
+
+def require_token_catches_cached_retyping(
+    class_path: str,
+) -> Callable[[CompileResult, Path], None]:
+    """Show both signals for a module that an unpublished request typed.
+
+    An editor diagnostics request, or a build that failed after typing, typed
+    `class_path` without publishing output. Haxe restored the module from its
+    cache in this build, so Reflaxe's build hook did not see it again (proof
+    that the hazard was set up). The typed-since-publication token still
+    reports it, because its request never published (haxe_c-wlap.8).
+    """
+
+    def verify(result: CompileResult, _: Path) -> None:
+        require_server_mode(result, "server-partial")
+        label = "warm incremental input report"
+        hooked = text_array(result.incremental_report, "haxeRebuiltClassPaths", label=label)
+        rebuilt = text_array(result.incremental_report, "rebuiltClassDeclarations", label=label)
+        if class_path in hooked:
+            raise TypedAstProbeFailure(
+                f"the diagnostics request did not leave {class_path} in Haxe's cache: {hooked!r}"
+            )
+        if class_path not in rebuilt:
+            raise TypedAstProbeFailure(
+                f"the typed-since-publication token missed {class_path}: {rebuilt!r}"
+            )
+
+    return verify
+
+
+def require_server_mode(result: CompileResult, mode: str) -> None:
+    """Require the incremental report's mode, so a check cannot pass vacuously.
+
+    In `cold-complete` mode every class is reported rebuilt and the build-hook
+    list is empty, so token checks would pass without consulting the token.
+    """
+
+    actual = result.incremental_report.get("mode")
+    if actual != mode:
+        raise TypedAstProbeFailure(f"incremental report mode was {actual!r}, expected {mode!r}")
+
+
+def require_cold_after_define_change(result: CompileResult, _: Path) -> None:
+    """A define change resets Reflaxe's persistent macro state.
+
+    Haxe gives the macro context a new signature, so Reflaxe's published-token
+    record starts afresh: the report is `cold-complete` and no class is reused.
+    The token is not consulted here; this proves the safe reset instead.
+    """
+
+    require_server_mode(result, "cold-complete")
+    reused = text_array(
+        result.incremental_report,
+        "frontendReusedClassDeclarations",
+        label="warm incremental input report",
+    )
+    if reused:
+        raise TypedAstProbeFailure(f"classes reused across a define change: {reused!r}")
+
+
+def require_rebuilt(class_path: str) -> Callable[[CompileResult, Path], None]:
+    """Require Haxe to report `class_path` as typed again in this request."""
+
+    def verify(result: CompileResult, _: Path) -> None:
+        require_server_mode(result, "server-partial")
+        rebuilt = text_array(
+            result.incremental_report,
+            "rebuiltClassDeclarations",
+            label="warm incremental input report",
+        )
+        if class_path not in rebuilt:
+            raise TypedAstProbeFailure(
+                f"{class_path} was not reported as typed again: {rebuilt!r}"
+            )
+
+    return verify
+
+
+# A build macro on CopiedHost defines HostCompanion, copying every metadata
+# entry of CopiedBase and returning a number read from CopiedHost's metadata.
+# This mirrors a sibling target's case, where the copied entries carried that
+# target's "typed in this request" mark from a cached type. The fixtures use compile-time
+# `@:` metadata only: plain `@name` metadata is kept at run time as a Dynamic
+# `__meta__` field, which haxe.c does not lower. Editing CopiedHost must rebuild the
+# companion even though its metadata comes from an unchanged, cached type. A
+# sibling target once kept the stale companion in exactly this shape.
+# Modules that catalog mutations copy into the editable fixture. They live in
+# their own directory so the shared incremental fixture used by other
+# typed-AST checks stays unchanged.
+FIXTURE_ADDITIONS = FIXTURES / "incremental_additions"
+COPIED_METADATA_FILES = ("CopiedBase.hx", "CopiedHost.hx", "CopiedGen.hx")
+
+MAIN_CALL_ANCHOR = "\t\tfinal result = ChangedWorker.snapshot();\n"
+
+
+def add_main_call(fixture: Path, statement: str) -> None:
+    replace_fixture_text(
+        fixture, "Main.hx", MAIN_CALL_ANCHOR, MAIN_CALL_ANCHOR + statement
+    )
+
+
+def add_copied_metadata_modules(fixture: Path, _: Path) -> None:
+    """Add the host, its macro, and the base whose metadata the companion copies."""
+
+    for name in COPIED_METADATA_FILES:
+        shutil.copyfile(FIXTURE_ADDITIONS / name, fixture / name)
+    add_main_call(
+        fixture, '\t\tif (CopiedHost.value() < 0)\n\t\t\tSys.println("copied metadata");\n'
+    )
+
+
+def copied_metadata_host_edit(fixture: Path, _: Path) -> None:
+    replace_fixture_text(fixture, "CopiedHost.hx", "@:hostLabel(3)", "@:hostLabel(4)")
+
+
+def add_generic_tag_module(fixture: Path, _: Path) -> None:
+    shutil.copyfile(FIXTURE_ADDITIONS / "GenericTag.hx", fixture / "GenericTag.hx")
+    add_main_call(
+        fixture, '\t\tif (GenericTag.tagged(0) < 0)\n\t\t\tSys.println("generic tag");\n'
+    )
+
+
+EXTRA_WORKER_CALL = '\t\tif (ExtraWorker.value() < 0)\n\t\t\tSys.println("extra worker");\n'
+
+
+def add_extra_worker(fixture: Path, _: Path) -> None:
+    shutil.copyfile(FIXTURE_ADDITIONS / "ExtraWorker.hx", fixture / "ExtraWorker.hx")
+    add_main_call(fixture, EXTRA_WORKER_CALL)
+
+
+def drop_extra_worker_call(fixture: Path, _: Path) -> None:
+    """Remove the only use of ExtraWorker; its source file stays on disk."""
+
+    replace_fixture_text(
+        fixture, "Main.hx", MAIN_CALL_ANCHOR + EXTRA_WORKER_CALL, MAIN_CALL_ANCHOR
+    )
+
+
+def restore_extra_worker_call(fixture: Path, _: Path) -> None:
+    add_main_call(fixture, EXTRA_WORKER_CALL)
+
+
+def generic_tag_body_edit(fixture: Path, _: Path) -> None:
+    replace_fixture_text(fixture, "GenericTag.hx", "\t\treturn 1;\n", "\t\treturn 2;\n")
+
+
+def stable_worker_edit(before: str, after: str) -> Callable[[Path, Path], None]:
+    """Return a mutation that changes StableWorker's returned constant."""
+
+    def mutate(fixture: Path, _: Path) -> None:
+        replace_fixture_text(
+            fixture, "StableWorker.hx", f"return {before};", f"return {after};"
+        )
+
+    return mutate
+
+
+def unchanged_source(_: Path, __: Path) -> None:
+    """Leave every source file alone; the case's hazard is in the output tree."""
+
+
+def first_generated_source(output: Path) -> Path:
+    sources = sorted((output / "src").rglob("*.c"))
+    if not sources:
+        raise TypedAstProbeFailure("warm output has no generated C source to disturb")
+    return sources[0]
+
+
+def tamper_generated_source(output: Path) -> None:
+    """Append a hand edit to one generated file; the warm build must restore it."""
+
+    target = first_generated_source(output)
+    target.write_bytes(target.read_bytes() + b"/* hand edit */\n")
+
+
+def delete_generated_source(output: Path) -> None:
+    """Delete one generated file; the warm build must write it again."""
+
+    first_generated_source(output).unlink()
+
+
+def output_snapshot(output: Path) -> dict[str, bytes]:
+    """Return every file below the output root, the ownership manifest included."""
+
+    return {
+        path.relative_to(output).as_posix(): path.read_bytes()
+        for path in sorted(output.rglob("*"))
+        if path.is_file()
+    }
+
+
+def run_incremental_request(command: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run one request against the warm server without raising on failure."""
+
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+    return run_bounded_process(
+        command,
+        cwd=ROOT,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def ownership_files(output: Path) -> list[str]:
+    """Return the sorted file list of one output root's ownership manifest."""
+
+    manifest = json.loads((output / "_GeneratedFiles.json").read_text(encoding="utf-8"))
+    files = manifest.get("filesGenerated")
+    if not isinstance(files, list) or not all(isinstance(item, str) for item in files):
+        raise TypedAstProbeFailure(f"ownership manifest in {output.name} has no file list")
+    return sorted(files)
+
+
+def request_incremental_diagnostics(
+    endpoint: str,
+    fixture: Path,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> None:
+    """Send the warm server an editor diagnostics request for the edited module.
+
+    The request uses the build's exact arguments, so it types StableWorker in
+    the same server context, without generating C. It must write nothing, and
+    the build that follows must still include the edit.
+    """
+
+    before = output_snapshot(output)
+    command = incremental_fixture_command(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
+    # The JSON-RPC form is what editors send. Unlike the older
+    # `--display file@0@diagnostics` form, it lets Haxe keep the modules it
+    # typed in the server cache, which is the hazard this case needs.
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "display/diagnostics",
+        "params": {"file": os.path.realpath(fixture / "StableWorker.hx")},
+    }
+    command.extend(["--display", json.dumps(request)])
+    process = run_incremental_request(command)
+    if process.returncode != 0:
+        raise TypedAstProbeFailure(
+            "editor diagnostics request failed\n"
+            f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
+        )
+    try:
+        response = json.loads(process.stderr.strip() or process.stdout.strip())
+    except json.JSONDecodeError as error:
+        raise TypedAstProbeFailure(
+            f"editor diagnostics response is not JSON: {error}\n"
+            f"stdout:\n{process.stdout}\nstderr:\n{process.stderr}"
+        ) from error
+    if not isinstance(response, dict) or "error" in response or "result" not in response:
+        raise TypedAstProbeFailure(f"editor diagnostics request did not succeed: {response!r}")
+    if output_snapshot(output) != before:
+        raise TypedAstProbeFailure("editor diagnostics request wrote to the output root")
 
 
 def check_backend_invalidation_catalog() -> None:
@@ -1210,7 +1780,8 @@ def check_backend_invalidation_catalog() -> None:
             previous = compile_successful_incremental_fixture(
                 editable, connect=endpoint, output=output
             )
-            for index, case in enumerate(backend_invalidation_cases(shadow), start=1):
+            cases = backend_invalidation_cases(shadow)
+            for index, case in enumerate(cases, start=1):
                 case.mutate(editable, shadow)
                 if case.requires_server_restart:
                     # The pinned preview can retain a module resolved from an old
@@ -1220,6 +1791,10 @@ def check_backend_invalidation_catalog() -> None:
                     # exact owned server before asking haxe.c to build.
                     stop_server(server)
                     server, endpoint = launch_server()
+                if case.mutate_output is not None:
+                    case.mutate_output(output)
+                if case.before_build is not None:
+                    case.before_build(endpoint, editable, output, case.configuration)
                 # Both requests read the same frozen fixture and write isolated
                 # output roots. Running this one warm/cold pair concurrently
                 # shortens the matrix without reordering its mutations or sharing
@@ -1245,6 +1820,22 @@ def check_backend_invalidation_catalog() -> None:
                     cold = cold_future.result()
                 assert_cold_catalog_oracle(cold, case.label)
                 assert_equivalent_incremental_result(cold, warm, case.label)
+                if ownership_files(output) != ownership_files(root / f"cold-{index}"):
+                    raise TypedAstProbeFailure(
+                        f"{case.label} ownership manifest differed from its cold oracle"
+                    )
+                if case.verify_warm is not None:
+                    case.verify_warm(warm, output)
+                if case.exact_misses is not None:
+                    replay = require_body_function_replay_report(warm, case.label)
+                    if (
+                        replay.get("misses") != case.exact_misses
+                        or replay.get("changedFunctionInputMisses") != case.exact_misses
+                    ):
+                        raise TypedAstProbeFailure(
+                            f"{case.label} expected exactly {case.exact_misses} "
+                            f"changed-function miss(es): {replay!r}"
+                        )
                 assert_catalog_replay_scope(warm, case)
                 hxcir_changed = require_hxcir(
                     previous, "prior catalog request"
@@ -1254,15 +1845,129 @@ def check_backend_invalidation_catalog() -> None:
                         f"{case.label} HxcIR change state was {hxcir_changed}, "
                         f"expected {case.hxcir_changes}"
                     )
-                if require_generated_tree(
+                tree_changed = require_generated_tree(
                     previous, "prior catalog request"
-                ) == require_generated_tree(warm, case.label):
+                ) != require_generated_tree(warm, case.label)
+                if tree_changed is not case.changes_generated_project:
                     raise TypedAstProbeFailure(
-                        f"{case.label} did not change the generated project"
+                        f"{case.label} generated-project change state was "
+                        f"{tree_changed}, expected {case.changes_generated_project}"
                     )
                 previous = warm
+            check_corrupt_ownership_refusal(
+                editable, endpoint, output, cases[-1].configuration, previous
+            )
+            check_failed_request_token(
+                editable, endpoint, output, root, cases[-1].configuration
+            )
         finally:
             stop_server(server)
+
+
+def check_corrupt_ownership_refusal(
+    fixture: Path,
+    endpoint: str,
+    output: Path,
+    configuration: IncrementalCompileConfiguration,
+    previous: CompileResult,
+) -> None:
+    """A corrupt ownership manifest must stop the warm build before it writes.
+
+    The writer cannot tell which files it owns, so overwriting or deleting
+    anything would be a guess. After the manifest is restored, the next warm
+    build must succeed again.
+    """
+
+    manifest_path = output / "_GeneratedFiles.json"
+    saved = manifest_path.read_bytes()
+    manifest_path.write_text("{not json", encoding="utf-8")
+    before = output_snapshot(output)
+    command = incremental_fixture_command(
+        fixture,
+        connect=endpoint,
+        output=output,
+        configuration=configuration,
+    )
+    process = run_incremental_request(command)
+    if process.returncode == 0:
+        raise TypedAstProbeFailure("warm build accepted a corrupt ownership manifest")
+    # The message, not the diagnostic number: haxe_c-lxi.7 moves this report
+    # out of the internal-compiler-error family.
+    if (
+        "_GeneratedFiles.json" not in process.stderr
+        or "not valid schema-1 JSON" not in process.stderr
+    ):
+        raise TypedAstProbeFailure(
+            "corrupt ownership manifest failed for an unnamed reason\n"
+            f"stderr:\n{process.stderr}"
+        )
+    if output_snapshot(output) != before:
+        raise TypedAstProbeFailure("warm build wrote output despite a corrupt ownership manifest")
+    manifest_path.write_bytes(saved)
+    # The failed request must not have poisoned the server caches: the next
+    # build replays every function and writes the previous bytes again.
+    recovered = compile_successful_incremental_fixture(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
+    assert_equivalent_incremental_result(previous, recovered, "recovery after corrupt manifest")
+    report = require_body_function_replay_report(recovered, "recovery after corrupt manifest")
+    retained = report.get("retainedFunctions")
+    if (
+        report.get("enabled") is not True
+        or report.get("programDecision") != "matched"
+        or not isinstance(retained, int)
+        or retained <= 0
+        or report.get("misses") != 0
+        or report.get("hits") != retained
+    ):
+        raise TypedAstProbeFailure(
+            f"recovery after corrupt manifest did not replay every function: {report!r}"
+        )
+
+
+def check_failed_request_token(
+    fixture: Path,
+    endpoint: str,
+    output: Path,
+    root: Path,
+    configuration: IncrementalCompileConfiguration,
+) -> None:
+    """A module typed by a request that failed after typing still counts as new.
+
+    The request edits StableWorker and then fails in output (a corrupt
+    ownership manifest), so Haxe typed the edit but nothing was published.
+    The next build has no further edit: Haxe restores StableWorker from its
+    cache and Reflaxe's build hook does not see it, but its token was never
+    published, so it must be reported as rebuilt, and the output must equal a
+    fresh build (haxe_c-wlap.8).
+    """
+
+    stable_worker_edit("9", "11")(fixture, fixture)
+    manifest_path = output / "_GeneratedFiles.json"
+    saved = manifest_path.read_bytes()
+    manifest_path.write_text("{not json", encoding="utf-8")
+    failed = run_incremental_request(
+        incremental_fixture_command(
+            fixture, connect=endpoint, output=output, configuration=configuration
+        )
+    )
+    if failed.returncode == 0 or "not valid schema-1 JSON" not in failed.stderr:
+        raise TypedAstProbeFailure(
+            "failed-request setup did not fail in output as intended\n"
+            f"stderr:\n{failed.stderr}"
+        )
+    manifest_path.write_bytes(saved)
+    warm = compile_successful_incremental_fixture(
+        fixture, connect=endpoint, output=output, configuration=configuration
+    )
+    cold = compile_successful_incremental_fixture(
+        fixture,
+        connect=None,
+        output=root / "cold-after-failed-request",
+        configuration=configuration,
+    )
+    assert_equivalent_incremental_result(cold, warm, "build after a failed request")
+    require_token_catches_cached_retyping("StableWorker")(warm, output)
 
 
 def check_compiler_server_rebuild_inventory() -> None:
@@ -1628,6 +2333,26 @@ def check_compiler_server_rebuild_inventory() -> None:
                 changed_function_input_misses=0,
                 retained_functions=replay_function_count,
             )
+            profile_build = IncrementalCompileConfiguration(
+                defines=("hxc_build=release", "reflaxe_c_profile=metal")
+            )
+            profile_build_warm = compile_successful_incremental_fixture(
+                editable,
+                connect=endpoint,
+                output=Path(temporary) / "profile-build-warm",
+                configuration=profile_build,
+            )
+            profile_build_cold = compile_successful_incremental_fixture(
+                editable,
+                connect=None,
+                output=Path(temporary) / "profile-build-cold",
+                configuration=profile_build,
+            )
+            assert_equivalent_incremental_result(
+                profile_build_cold,
+                profile_build_warm,
+                "profile/build-changing warm request",
+            )
             cache_off = compile_successful_incremental_fixture(
                 editable,
                 connect=endpoint,
@@ -1760,33 +2485,209 @@ def check_compiler_server_rebuild_inventory() -> None:
             stop_server(restarted)
 
 
+def check_function_source_anchor_server() -> None:
+    """Prove exact function source evidence across bounded server request shapes."""
+
+    with tempfile.TemporaryDirectory(prefix="hxc-function-source-anchor-") as temporary:
+        root = Path(temporary)
+        fixture = FIXTURES / "incremental"
+        cold = compile_successful_incremental_fixture(
+            fixture, connect=None, output=root / "cold"
+        )
+        profile_build = IncrementalCompileConfiguration(
+            defines=("hxc_build=release", "reflaxe_c_profile=metal")
+        )
+        reordered_modules = IncrementalCompileConfiguration(
+            defines=("reflaxe_c_test_reverse_typed_modules",)
+        )
+
+        port = available_port()
+        endpoint = str(port)
+        environment = os.environ.copy()
+        environment.pop("HAXE_NO_SERVER", None)
+        server = subprocess.Popen(
+            [development_tool("haxe"), "--wait", endpoint],
+            cwd=ROOT,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            wait_for_server(server, port)
+            first = compile_successful_incremental_fixture(
+                fixture, connect=endpoint, output=root / "first"
+            )
+            repeated = compile_successful_incremental_fixture(
+                fixture, connect=endpoint, output=root / "repeated"
+            )
+            profile_warm = compile_successful_incremental_fixture(
+                fixture,
+                connect=endpoint,
+                output=root / "profile-warm",
+                configuration=profile_build,
+            )
+            profile_repeated = compile_successful_incremental_fixture(
+                fixture,
+                connect=endpoint,
+                output=root / "profile-repeated",
+                configuration=profile_build,
+            )
+            reordered = compile_successful_incremental_fixture(
+                fixture,
+                connect=endpoint,
+                output=root / "reordered",
+                configuration=reordered_modules,
+            )
+        finally:
+            stop_server(server)
+
+        assert_equivalent_incremental_result(cold, first, "first server request")
+        assert_equivalent_incremental_result(cold, repeated, "repeated server request")
+        assert_equivalent_incremental_result(
+            profile_warm,
+            profile_repeated,
+            "repeated profile/build-changing server request",
+        )
+        assert_equivalent_incremental_result(
+            cold, reordered, "reordered module server request"
+        )
+
+
+def check_source_identity_snapshot() -> None:
+    """Check file identity lifetime with a small macro-only compilation."""
+    with tempfile.TemporaryDirectory(prefix="hxc-source-identity-") as temporary:
+        environment = os.environ.copy()
+        environment["HAXE_NO_SERVER"] = "1"
+        environment["HXC_PROVENANCE_PROBE_ROOT"] = temporary
+        process = run_bounded_process(
+            [development_tool("haxe"), "-cp", str(ROOT / "src"),
+             "-cp", str(FIXTURES / "provenance"),
+             "--macro", "SourceIdentityProbe.run()", "--no-output"],
+            cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30,
+        )
+        if process.returncode != 0 or process.stdout.strip() != "HXC_SOURCE_IDENTITY_OK":
+            raise TypedAstProbeFailure(
+                f"source identity snapshot failed\n{process.stdout}\n{process.stderr}"
+            )
+
+
+def check_source_digest_reuse() -> None:
+    """Keep independent file snapshots while sharing only equal-byte digests."""
+    with tempfile.TemporaryDirectory(prefix="hxc-source-digest-") as temporary:
+        source_root = Path(temporary)
+        (source_root / "SharedSource.hx").write_text(
+            "typedef SharedRecord = {value:Int};\n"
+            "class SharedSource {public static function value():Int return 1;}\n",
+            encoding="utf-8",
+        )
+        environment = os.environ.copy()
+        environment["HAXE_NO_SERVER"] = "1"
+        process = run_bounded_process(
+            [development_tool("haxe"), "-cp", str(ROOT / "src"),
+             "-cp", str(source_root), "-cp", str(FIXTURES / "provenance"),
+             "--macro", "SourceDigestProbe.run()", "--no-output"],
+            cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30,
+        )
+        expected = [
+            "SOURCE_DIGEST unchanged", "SOURCE_DIGEST recovery-invalidated",
+            "SOURCE_DIGEST same-length-edit",
+            "SOURCE_DIGEST deleted", "SOURCE_DIGEST recreated",
+            "SOURCE_DIGEST invalid-new-bytes", "SOURCE_DIGEST new-owner",
+            "SOURCE_DIGEST private-bytes", "SOURCE_DIGEST lexical-aliases",
+            "SOURCE_DIGEST unequal-hint-collision", "SOURCE_DIGEST cwd-change",
+        ]
+        lines = process.stdout.splitlines()
+        permission_results = {
+            "SOURCE_DIGEST read-errors",
+            "SOURCE_DIGEST read-errors-skipped: POSIX permissions unavailable",
+            "SOURCE_DIGEST read-errors-skipped: chmod precondition unavailable",
+            "SOURCE_DIGEST read-errors-skipped: host can read mode-000 files",
+        }
+        if (process.returncode != 0 or lines[:-2] != expected
+                or len(lines) != len(expected) + 2 or lines[-2] not in permission_results
+                or lines[-1] != "HXC_SOURCE_DIGEST_OK"):
+            raise TypedAstProbeFailure(
+                f"source digest reuse failed\n{process.stdout}\n{process.stderr}"
+            )
+        print(lines[-2])
+
+
+def check_capture_sort_reads() -> None:
+    """Bound declaration decoding while preserving complete deterministic capture."""
+    environment = os.environ.copy()
+    environment["HAXE_NO_SERVER"] = "1"
+    process = run_bounded_process(
+        [development_tool("haxe"), "-cp", str(FIXTURES / "capture_sort"),
+         "-cp", str(ROOT / "src"), "-cp", str(ROOT / "std"),
+         "-cp", str(ROOT / "std/c/_std"), "-cp", str(ROOT / "vendor/reflaxe/src"),
+         "--macro", 'nullSafety("reflaxe.c")',
+         "--macro", "CaptureSortProbe.run()", "-main", "SortFixture", "--interp"],
+        cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30,
+    )
+    if process.returncode != 0 or process.stdout.strip() != "HXC_CAPTURE_SORT_OK":
+        raise TypedAstProbeFailure(
+            f"capture sort read contract failed\n{process.stdout}\n{process.stderr}"
+        )
+
+
 def main() -> int:
     try:
         arguments = sys.argv[1:]
-        if arguments == ["--invalidation-matrix"]:
+        if arguments == ["--capture-sort-only"]:
+            check_capture_sort_reads()
+        elif arguments == ["--invalidation-matrix"]:
             check_backend_invalidation_catalog()
+        elif arguments == ["--source-anchor-only"]:
+            check_function_source_anchor_server()
+        elif arguments == ["--source-identity-only"]:
+            check_source_identity_snapshot()
+        elif arguments == ["--source-digest-only"]:
+            check_source_digest_reuse()
         elif not arguments:
+            check_capture_sort_reads()
+            check_source_identity_snapshot()
+            check_source_digest_reuse()
             check_expected_snapshot()
             check_compiler_server_isolation()
             check_compiler_server_rebuild_inventory()
         else:
             raise TypedAstProbeFailure(
-                "usage: test/typed_ast/run.py [--invalidation-matrix]"
+                "usage: test/typed_ast/run.py [--capture-sort-only|--invalidation-matrix|--source-anchor-only|--source-identity-only|--source-digest-only]"
             )
     except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired, TypedAstProbeFailure) as error:
         print(f"typed-ast: ERROR: {error}", file=os.sys.stderr)
         return 1
+    if sys.argv[1:] == ["--capture-sort-only"]:
+        print("typed-ast: OK: linear declaration reads and deterministic capture order")
+        return 0
+    if sys.argv[1:] == ["--source-identity-only"]:
+        print("typed-ast: OK: request-local file identity and changed-source positions")
+        return 0
+    if sys.argv[1:] == ["--source-digest-only"]:
+        print("typed-ast: OK: equal-byte digest reuse preserves independent source reads")
+        return 0
     if sys.argv[1:] == ["--invalidation-matrix"]:
         print(
             "typed-ast: OK: warm static initialization, hierarchy/dispatch, "
             "generic specialization, runtime, binding metadata, define, "
-            "classpath, module rename/removal, and declared macro dependency "
-            "mutations matched fresh-process HxcIR and generated bytes"
+            "classpath, module rename/removal, declared macro dependency, "
+            "diagnostics-request, early-typed, copied-metadata, generic-function-instance, "
+            "dropped-and-restored module, and hand-edited or deleted output "
+            "cases matched fresh-process HxcIR, "
+            "generated bytes, and ownership lists; a corrupt ownership manifest "
+            "stopped the build unwritten and the next build recovered"
+        )
+        return 0
+    if sys.argv[1:] == ["--source-anchor-only"]:
+        print(
+            "typed-ast: OK: exact function, block, and expression source anchors "
+            "survived first, repeated, reordered, and profile/build-changing requests"
         )
         return 0
     print(
         "typed-ast: OK: declarations/metadata/entry ownership, order determinism, "
-        "inventory coverage, exact HXC1001 no-output, compiler-server isolation, "
+        "inventory coverage, supported C emission, compiler-server isolation, "
         "one-module rebuild evidence, exact named-record provenance, and exact "
         "validated control-flow and semantic-function replay"
     )

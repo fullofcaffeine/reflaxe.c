@@ -1,7 +1,5 @@
 package caxecraft.app;
 
-import caxecraft.domain.ActorControllerPhase;
-import caxecraft.domain.Character;
 import caxecraft.domain.RaycastHit;
 import caxecraft.domain.VitalsState;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
@@ -9,9 +7,11 @@ import caxecraft.gameplay.InventoryFullReason;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.gameplay.RecoveryDecision;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.ConversationFlow.ConversationState;
+import caxecraft.app.EnemyRoster.EnemyAlert;
 
 /**
 	Read-only facts needed to draw one Caxecraft heads-up display (HUD) frame.
@@ -30,6 +30,9 @@ import caxecraft.app.ConversationFlow.ConversationState;
 	controller phase come from the authoritative generic session.
 **/
 typedef HudView = {
+	/** True only after a developer explicitly toggles performance metrics. */
+	final debugMetricsVisible:Bool;
+
 	/** Performance and deterministic-clock facts shown by the debug panel. */
 	final metrics:HudMetricsView;
 
@@ -44,6 +47,9 @@ typedef HudView = {
 
 	/** True when the current application screen owns relative mouse input. */
 	final pointerCaptured:Bool;
+
+	/** Available local device whose localized control hints should be shown. */
+	final promptDevice:ControlPromptDevice;
 
 	/** Last committed block-selection result. */
 	final hit:RaycastHit;
@@ -78,14 +84,17 @@ typedef HudView = {
 	/** Player-facing meaning of the nearest available authored interaction. */
 	final interactionPrompt:InteractionPrompt;
 
-	/** Committed first-playable enemy character from the generic entity store. */
-	final enemy:Character;
+	/**
+		The warning that the banner announces this frame.
 
-	/** Read-only generic controller phase used for enemy prompt presentation. */
-	final enemyPhase:ActorControllerPhase;
+		`EnemyRoster.alertEnemy` takes it from the nearest standing enemy in a
+		warning phase; the value is `Calm` when there is none, including in a
+		level with no enemies.
+	**/
+	final enemyAlert:EnemyAlert;
 
-	/** Runtime-selected campaign level ID, or the standalone map path. */
-	final levelLabel:String;
+	/** Localized title from the currently published scenario. */
+	final levelTitle:String;
 
 	/** Localized initial objective selected from the same published level. */
 	final objectiveTitle:String;

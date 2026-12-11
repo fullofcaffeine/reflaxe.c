@@ -49,14 +49,14 @@
     {
       "id": "frostmere",
       "path": "scenarios/first-adventure/frostmere.caxemap",
-      "byteLength": 30236,
-      "sha256": "1f0ca763292433ba2ca77481efd39274579f944fe4fdbfe31c77a939658be32b"
+      "byteLength": 30127,
+      "sha256": "9cf6fdeeb790806f44cb09c35a3f35566da8e425458a19a6f05a4c601300b005"
     },
     {
       "id": "western-falls",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 37021,
-      "sha256": "c740a06482e102378c12698120e788cba8e41e35cfe7c82602e1b3035ecc4042"
+      "byteLength": 40741,
+      "sha256": "900bd13c7a90a70c4f3dc2624904440184013a8dba88577e8ff28393dd114e6c"
     }
   ],
   "transitions": [

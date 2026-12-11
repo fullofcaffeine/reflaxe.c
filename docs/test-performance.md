@@ -78,8 +78,11 @@ starting pre-commit. The wrapper removes those values from both the direct and
 hook test processes: the reviewed `bd` path entry (even when npm places its
 own `node_modules/.bin` entry before it), Git's normal index,
 commit-author fields, and the noninteractive `GIT_EDITOR=:` value. A partial
-commit's temporary index is not normalized, and every remaining environment
-difference still changes the receipt key. Reusable owners also run with
+commit still passes its temporary index to each test owner, but its randomly
+generated pathname is normalized in the receipt key. The separate staged-tree
+digest covers the index's paths, modes, stages, and blob identities, so changed
+staged content still invalidates reuse. Every other environment difference
+changes the receipt key. Reusable owners also run with
 `PYTHONDONTWRITEBYTECODE=1`, so importing a repository test helper cannot
 create an ignored `__pycache__` input halfway through its own evidence run.
 
@@ -94,11 +97,54 @@ cache miss and runs the owner. A failing command or a command whose inputs
 change while it runs publishes nothing. One operating-system lock serializes
 each owner's read, run, and publish transaction, so simultaneous agents cannot
 race a pass against a failure or publish out of order. Performance/timing owners are never reused.
+If input collection fails after the owner passes, the wrapper warns and returns
+the owner's success without publishing a reusable receipt. For example, a tool
+version query can time out after the tests finish. The prior receipt is already
+removed, so the next hook must run the owner again. This result does not verify
+stable input identity. Input collection before execution, owner failures, and
+receipt safety or publication errors still fail the command.
+
 `CI` and the explicit cold form always execute:
 
 ```sh
 npm run --silent test:local-gate -- --cold test:hxc-ir
 ```
+
+To keep short tool-identity checks responsive while a compiler owner runs at
+background priority, start the local-gate runner normally and opt in explicitly:
+
+```sh
+npm run --silent test:local-gate -- --background-owner test:all-sources
+```
+
+This applies `taskpolicy -b nice -n 10` on macOS when both tools are available,
+or `nice -n 10` where `nice` is available, only to the package-owner process and
+its children. An explicit request fails if `nice` is unavailable. Identity
+checks, input hashing, and receipt validation keep the runner's inherited
+priority and original deadlines. Do not background this outer command as well:
+the option cannot raise a priority already lowered by its caller. It preserves
+the npm arguments and normalized environment, so exact correctness receipts
+remain reusable; it does not provide performance evidence or change hook
+defaults. The runner implementation change invalidates older receipts normally.
+
+For an independently required all-sources diagnosis, retain the verbose compiler
+streams without printing successful requests to the terminal:
+
+```sh
+python3 test/all_sources/run.py --compiler-log /path/to/new/compiler.jsonl
+```
+
+The parent directory must exist; the log file must not exist. Each JSON line
+records one finished child request, its exact arguments, exit code, and streams.
+A timeout records the available partial streams and no exit code. The configured
+30-second bound remains unchanged; any expired effective bound is recorded
+separately. This direct owner command does not publish a local-gate receipt.
+Normal runs remain quiet. The production request already enables phase progress:
+typed-input capture now reports four fixed regions for declaration ordering,
+declaration normalization, module/entry assembly, and named-record provenance.
+These markers locate unfinished work; they do not measure its duration.
+Declaration normalization still includes function-source provenance in its
+original order. There are no per-node markers or source filtering.
 
 The hook reuses only an exact duplicate R0/R1 owner. It does not let one focused
 test stand in for another owner, a full shard, native/platform evidence, or the
@@ -119,6 +165,18 @@ native owner still compiled and executed three generated projects through the
 raw manifest and CMake; Meson was unavailable locally and remains mandatory in
 the hosted `test:build-adapters` job.
 
+One August 27, 2026 macOS arm64 diagnostic sample found that the focused GC
+runtime lane spent 33.26 of about 37 seconds in two independent, server-disabled
+Haxe renders. All native builds and executions together took about 3.7 seconds.
+Running the two isolated cold renders concurrently retained the byte-for-byte
+determinism comparison and reduced the complete Clang lane to 20.30 seconds.
+An isolated detached worktree containing only the scoped change repeated the
+complete lane in 20.10 seconds.
+The native-smoke parent therefore keeps its ordinary 30-second child timeout;
+the measured result has about 9.7 seconds of local margin. A deterministic unit
+test also requires both render jobs to overlap and preserves their result order.
+These values are one before/after sample, not a cross-platform percentile claim.
+
 For an AI-agent loop, “focused owner passes” is the normal signal to continue
 implementation. “R1 passes” is the normal signal to create the task commit.
 R2 through R5 are independent hosted or qualification evidence: an agent
@@ -131,6 +189,13 @@ The complete local commands remain available for diagnosis:
 `npm run test:toolchain:parallel` runs all four with bounded workers, and
 `npm run test:toolchain` is the canonical serial reference. These are explicit
 tools, not automatic per-commit work.
+
+The Caxecraft launcher keeps its normal Haxe-to-C limit at 120 seconds. On a
+loaded developer host, one correctness-only run can declare a larger local
+limit, up to 600 seconds, with `--haxe-timeout-seconds`. This option does not
+change a test or continuous-integration budget, and a pass with it is not
+performance evidence. It only lets a developer distinguish a slow successful
+compile from a semantic failure while the recorded bottleneck is repaired.
 
 This ring model separates two different questions:
 
@@ -174,6 +239,41 @@ active inventory, harness self-test, and a tiny real official-source
 compile → strict-C-build → runtime smoke. Until those artifacts exist, the
 planner reports `readiness-only-not-a-pass`; expected failures remain
 nonpassing and visible rather than being converted into exclusions.
+
+### Stock Haxe macro string processing
+
+The largest backend modules use ordinary string concatenation for diagnostic
+text and semantic keys. The pinned Haxe compiler reparses each braced
+interpolation expression at its source offset. Repeating that work in a large
+module adds substantial startup cost before application lowering begins.
+
+The startup repair in `CBodyLowering`, `CBodyEmitter`, and `HxcIRValidator`
+uses the expression trees produced by stock `MacroStringTools.formatString`.
+Complex operands retain explicit grouping. A structural round-trip check
+compares each node and its ordered children; printed text alone cannot prove
+that conditional or arithmetic grouping survived. The conversion also checks
+that a deliberately misgrouped conditional produces a different tree.
+
+The normal [symbol-registry](../test/symbol_registry/run.py),
+[HxcIR](../test/hxc_ir/run.py), and
+[bootstrap/package](../test/bootstrap/run.py) checks pass with this source form.
+They preserve exact snapshots, negative diagnostics, compiler registration,
+and server isolation.
+
+The combined repair also skips unused Reflaxe callback preparation, shares the
+existing streaming SHA-256 implementation with source provenance, and avoids
+repeated conversions of exact compiler positions. On September 12, 2026, the
+unchanged all-sources lane passed each 30-second phase at normal priority; the
+complete lane took 13.6 seconds. Runtime-content generation passed its
+60-second Haxe limit, Eval/native assertions, and sanitizers; the complete lane,
+including native checks, took 69.4 seconds. The ordinary game then compiled
+within its 120-second Haxe limit and initialized the desktop display. Its
+generated project retained the preceding build's content identity.
+
+These are bounded acceptance runs, not stable timing medians. Earlier
+background-priority diagnostics remain correctness evidence and must not be
+used to claim that normal-priority budgets failed. Task `haxe_c-w26f` owns the
+repair and its integration evidence. No compiler pin or timeout was changed.
 
 ## Baseline and trigger
 
@@ -253,8 +353,30 @@ GitHub Actions partitions that same sequence into four isolated shards:
 | --- | --- | --- |
 | `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, runtime contracts, hello, HxcIR, primitive and stdlib contracts | separate hosted runner, checkout, process tree, and temporary roots |
 | `lowering-objects` | bodies, functions, aggregates, classes, constructors, dispatch, enums, and generics | no filesystem or process state is shared with another shard |
-| `lowering-semantics` | evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts | native/compiler-server work remains serial inside this shard but isolated from the others |
+| `lowering-semantics` | evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
 | `caxecraft` | the target-neutral CAXEMAP model, fixed-tick CaxeFlow, and bounded editor command/history/test-play contracts; separate locale/cold/warm-server codec determinism; complete split/package/unity, oracle, native, optimized, and sanitizer showcase lane; then the snapshot ownership catalog | its long end-to-end proof receives its own resource budget; the fast model/rule/editor checks, repeated codec, and catalog checks stay separately visible |
+
+### Where each Caxecraft test script runs
+
+Most Caxecraft `test:` scripts run inside the `caxecraft` shard. This table
+covers the six that did not, and says where each one now runs or why it is
+local-only (`haxe_c-wlap.23`):
+
+| Script | Where it runs | Reason |
+| --- | --- | --- |
+| `test:caxecraft-assets` | end of the `lowering-semantics` shard | Offline Python check; it took about 4 seconds on a loaded local host. The full domain run validates the asset pack but not the runtime atlas bindings, so it needs its own step. |
+| `test:caxecraft-sha256` | end of the `lowering-semantics` shard | Checks the content-digest worker (`haxe.crypto.Sha256` in native C and the streaming worker on Eval) against Python `hashlib`. Nothing else runs it. |
+| `test:caxecraft-domain` | covered by `test:caxecraft-domain:full` in the `caxecraft` shard | The quick form is a local shortcut. The full form runs every phase that the quick form runs. |
+| `test:caxecraft-playable` | covered by `test:caxecraft-domain:full` in the `caxecraft` shard | Its snapshot-validation phase compiles the playable app the same way as `play.py --check-snapshots` and compares it with `examples/caxecraft/expected/playable`. The cold snapshot audit renders the same files again, but only when its watched paths change and once a week. |
+| `test:caxecraft-adventure-journey` | covered by the `pilots` part of the Raylib headless job | That part (GCC and Clang) plays the same pilot on the software renderer, in a build that also carries the terrain observer. |
+| `test:caxecraft-campaign-graphical` | local only for now | It needs its own Raylib pilot build, and its hosted cost has not been measured yet. To keep this change narrow, adding it is deferred to `haxe_c-wlap.30`; the likely home is the `pilots` part, which took about 10 to 14 of its 30 minutes of job time in Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48422304790) and [48397021263](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48397021263). |
+
+The two new steps sit in `lowering-semantics` only because of time. In
+Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48422304790) and
+[48397021263](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48397021263), that shard's hosted job took
+about 5m45s, setup included, while the `caxecraft` job took about 25m of its
+30. The next hosted run must confirm that both shards stay inside their
+budgets.
 
 Project-emission semantics and native build consumption have different
 authorities. `test:project-emitter` proves deterministic artifacts, ownership,
@@ -272,6 +394,71 @@ the other shards. A small `pinned-toolchain` aggregate job runs with `always()`
 and fails unless the entire matrix succeeds. This retains one stable,
 fail-closed status for branch protection while exposing the slow or failing
 shard directly.
+
+The Raylib headless workflow runs each compiler (Linux GCC and Clang) as two
+parallel jobs, called parts, and each part has its own 30-minute limit. Both
+parts first build the pinned Raylib and RayguiHx; that takes under a minute.
+The `renderer-comparison` part runs "Compare Caxecraft renderer variants". This
+step builds the chunk-cache and immediate-baseline renderers as timing builds
+and as interval observer builds, and each observer build runs the static
+terrain coverage proof. "Observe measured terrain runtime entries" repeats the
+chunk-cache observer build with the same flags, so it runs only when the
+comparison did not pass. The `pilots` part runs the sanitized `move-jump-edit`
+pilot and uploads its report. Then it runs "Require portal rendering in the
+reloadable journey", a different pilot with its own observer build and coverage
+proof. Every job that is not cancelled keeps the published C and the small
+coverage receipts, which time each extraction command. The complete coverage
+evidence (every preprocessed file and syntax tree) is uploaded only after a
+failure. Issue `haxe_c-wlap.22` owns bringing every part under its 30-minute
+limit.
+
+Run 48295848718 on `123bf410` (hosted ubuntu-latest, 4 vCPUs) shows where an
+observer build's coverage time goes. A Caxecraft translation unit preprocesses
+to about 1.3 MB of C and a 57 MB Clang syntax tree (JSON) on average. On the
+Clang lane, extracting 188 units with 4 workers took about 153 s and the
+single-process call-graph proof about 121 s. Summed over units, the Python
+work inside each extraction (about 345 s) outweighed Clang's own syntax-tree
+pass (about 162 s). On the GCC lane the same Python work summed to 2,084 s,
+extraction took 592 s and the proof 264 s. Profiling a real unit pointed at
+the pure-Python tokenizer, about 0.15 s per pass over 1.3 MB on a developer
+machine: GCC's glibc headers carry allocator and format attributes, each of
+their certificates rescanned the whole preprocessed input, and the two Float128
+checks each rescanned the parser input. Extraction now tokenizes each whole
+input once and shares the tokens between those checks. The proof's per-unit
+work (re-verifying the evidence and loading each syntax tree) now also runs
+in coverage workers; the main process receives each unit's function bodies,
+merges them and walks the graph. Runners vary too: on the previous run's runner the same Haxe compile
+took 81 s instead of 113 s, so compare phases within one run.
+
+Run 48321642529 on `e1e8f1a4` measured those two changes, before the split
+into parts. On the Clang lane, extraction took about 82 s instead of 153 s
+and the proof about 39 s instead of 121 s. The Python work summed over units
+fell from about 345 s to 155 s. On the GCC lane, extraction took about 160 s
+instead of 592 s and the proof about 84 s instead of 264 s. The Python work
+fell from 2,084 s to about 390 s. The whole Clang job then passed in
+26 min 48 s. The GCC job needed about 4 minutes for setup and the sanitized
+pilot and about 25 minutes for the comparison, so the journey reached the
+30-minute limit. That is why each compiler now runs two parts. On that runner
+the same steps add up to about 26 minutes (GCC) and 19 minutes (Clang) for the
+comparison part. The GCC pilots part needs about 13 minutes; its journey time
+is an estimate from the observer builds' phases. The tightest limit is now the
+journey step's own 10-minute limit, not a job limit. On Clang the journey took
+about 342 s, close to the chunk-cache observer build (337 s). The same GCC
+observer build took 513 s, so the GCC journey probably needs about 9 minutes.
+The GCC comparison part leaves about 4 minutes. GCC's coverage Python work is
+the largest remaining cost that only GCC has, and it is part of both times.
+
+That extra work is spread over every unit, not a few outliers: in the unit
+receipts of that run, the median unit spent 1.98 s in Python work on GCC and
+0.80 s on Clang. To show which step causes this, each unit receipt now also
+splits its Python work into named steps (`inProcessSeconds`): input hashing,
+diagnostic-neutral text, parser input, output decoding, the three Float128
+steps (scan, origins and certificate), and the diagnostic certificate. The
+coverage log prints their sums in a line that contains "terrain coverage
+in-process work summed over units". Time that no step names, such as writing
+evidence files, is reported as `other`. Several steps share one tokenization of
+the same input, so the first step to need it also pays for it. Compare a step
+across lanes with that in mind.
 
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
@@ -373,6 +560,25 @@ stale-output, and mode-switch sequences remain serial inside their shard.
 
 ### Resource contention and timeout interpretation
 
+Every bounded Haxe-focused runner starts its command in a separate operating-system process group. The runner stops that complete group when its timeout expires.
+POSIX hosts use a new session. Windows hosts use a new process group and `taskkill /T /F`.
+This rule prevents a stopped Node or Lix wrapper from leaving its Haxe child active. Successful output, error output, and exit handling stay unchanged.
+[`scripts/test/bounded_process.py`](../scripts/test/bounded_process.py) owns this behavior. Its governance fixture starts three process levels and checks repeated timeout cleanup.
+
+Cold custom-target lanes can also request lightweight haxe.c phase progress.
+If one of these lanes times out, the same process owner reports the last active
+compiler phase. If no marker arrived, it reports that the request remained in
+the Haxe frontend or server startup. This progress stream is a diagnostic, not
+a profiler or permission to increase the lane's deadline.
+
+HxcIR construction reports its current coarse step: function preparation,
+representation planning, function construction, program assembly, managed-root
+planning, or null-check coalescing. When a bounded diagnostic isolates function
+construction, add `-D reflaxe_c_phase_progress_functions` to one follow-up
+request. The extra marker includes the stable semantic ID of the function being
+built. Do not enable this per-function stream for normal builds. It produces more
+output than the phase summary and does not replace a completed profile.
+
 Process isolation protects correctness state; it does not reserve the machine.
 A Haxe job in another checkout cannot legitimately change this repository's
 generated bytes, source mappings, or test assertions when both suites honor
@@ -391,6 +597,24 @@ When a local timeout occurs under unusual load:
 4. do not raise the timeout merely to make the symptom disappear. Repeated
    isolated slowness needs phase timing, an owning Beads issue, and an
    optimization or justified containment change.
+
+After that diagnosis, a correctness run may use the shared bounded slowdown
+factor. Set `HXC_TEST_TIMEOUT_SCALE` to an integer from `1` through `30`. The
+factor multiplies deadlines owned by `bounded_process.py`; it does not remove
+process-tree cleanup or change the checked-in defaults. For example:
+
+```sh
+HXC_TEST_TIMEOUT_SCALE=4 taskpolicy -b nice -n 10 npm run test:all-sources
+```
+
+Use the factor only to collect correctness evidence on a known busy host.
+Malformed, fractional, non-positive, and larger values stop before the child
+starts. Do not use scaled results as performance evidence. CI does not set the
+factor. A successful local-gate receipt remains reusable without the factor
+because the deadline changes only how long the runner waits, not its semantic
+inputs or passing output. The pre-commit hook removes the factor from its own
+environment and forwards it only to reusable bounded compiler owners. Short
+governance timeout fixtures therefore keep their ordinary deadlines.
 
 Correctness evidence that completes under contention remains valid. A timeout
 alone is inconclusive, and wall times collected on a saturated host are not
@@ -1029,6 +1253,354 @@ They show that frontend reuse is real, but also that roughly 26 seconds remain
 because haxe.c's request-local backend still runs. Native object reuse and
 request-local backend deduplication therefore remain necessary.
 
+### Hosted compile-time baseline workflow
+
+The profilers above are only as trustworthy as the machine they run on, and
+local samples on a busy laptop are not performance evidence. The
+`Compile-time baseline` workflow (`.github/workflows/compile-baseline.yml`) is
+configured to run them on GitHub-hosted Ubuntu and macOS runners:
+
+- `npm run profile:caxecraft-compiler -- --workload <name> --runs 5` for the
+  `runtime-free`, `runtime-level-loader`, `playable`, and `editor-shell`
+  workloads: five cold compiler processes and five warm compile-server
+  requests each;
+- `npm run profile:caxecraft-incremental-edit -- --runs 5`: five independent
+  sequences, each against its own fresh compile server, measuring a cold prime
+  request, an unchanged warm request, and a warm request after one private
+  `Vitals.hx` edit in the playable game;
+- `npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+  --top 50` on Ubuntu only: one plain and one `-D times.eval` cold build that
+  rank the interpreted Haxe methods (see "Interpreted method profile" below).
+
+Each job also stores the measured commit, the runner's operating system,
+image, CPU model, and CPU count, and the load before and after measuring,
+beside the path-free profile JSON. The workflow is a measurement and is not a
+required check. The repeated-build jobs raise the per-request ceiling to the
+profiler's 600-second maximum only so that one slow sample cannot discard a
+whole run; that ceiling is not a budget. The edit profiler keeps its fixed
+360-second request bound.
+
+Runners with the same image and CPU count can use different processors. For
+that reason, each profile records `host.cpuModel`, and `runner.txt` records
+`cpu_model`. Both come from `examples/caxecraft/host_cpu.py`, which prints
+`unknown` when the machine does not name its processor (`haxe_c-wlap.31`).
+Compare two baseline numbers only when their CPU models match. If the models
+differ, write both models beside the numbers. Two `unknown` values never count
+as a match. Reports from before this change have no CPU model. They carry
+`host.processor` instead (empty on Linux, a bare architecture such as `arm` on
+macOS), where newer reports carry `host.cpuModel` under the same
+`schemaVersion`.
+
+To start it, dispatch it manually once the file is on the default branch, or
+add the `compile-baseline` label to a pull request; remove and re-add the
+label to measure again. Ordinary pushes never start it, and a new run never
+cancels one that is still measuring.
+
+Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
+
+- The smallest program is the profiler's `runtime-free` workload
+  (`caxecraft.qa.DomainProbe` with `hxc_runtime=none`), not the separate
+  `hello` example. The compiler's phase timing works for any program, but only
+  the Caxecraft profiler script drives repeated, verified requests today.
+  `runtime-free` is much larger than `hello`, so it does not isolate the fixed
+  cost of one compiler request.
+- One-module edit timings cover the playable game only, because the edit
+  profiler hard-codes that workload and its `Vitals.hx` edit.
+- Native C compilation and linking are not part of these numbers. The Raylib
+  desktop job in `governance.yml` builds and links the game natively, but no
+  lane records native durations yet, so its step times are the only source.
+  Choose the step with care: on macOS, the cold O0 step combines the Haxe
+  compile with native work, while the O2 `--build-only` step is close to
+  native-only.
+
+#### Interpreted method profile
+
+The phase tables show which compiler stage is slow. They do not show which
+Haxe methods inside a stage use the time. haxe.c runs as macro code inside
+the Haxe interpreter (Eval). When a build passes `-D times.eval`, Haxe times
+every interpreted method and lists each method in its `--times` table, under
+`macro > execution` (`haxe_c-wlap.3`).
+
+To rank the methods of the playable game, run this command:
+
+```bash
+npm run profile:caxecraft-compiler -- --eval-methods --workload playable
+```
+
+The command runs one ordinary cold build, then one cold build with
+`-D times.eval`. It fails if the two builds write different normal artifacts.
+It prints the top 50 methods by self time and by call count. It also writes a
+path-free JSON report to
+`examples/caxecraft/_build/compiler-eval-methods-playable.json`. Use `--top`
+to change the number of rows.
+
+Both builds run without haxe.c's own phase timing
+(`-D reflaxe_c_phase_timing`). That timing opens Haxe timer spans that close
+inside a later method call, and Haxe then charges time to the wrong method.
+The parser rejects a table where any method row has child rows. That catches
+such spans whenever their rows reach Haxe's row cutoff; the real protection is
+that this mode always builds with phase timing off.
+
+Four facts matter when you read the table:
+
+- **Self time** is the time spent in the method's own code. Eval pauses a
+  method's timer while a method that it calls runs, so no time is counted
+  twice.
+- **Row names.** A method row reads `Class.method`. A closure reads
+  `<calling method>.localFunctionN`: Haxe names it after the code that called
+  it, and N numbers the closures of the function that defines it. So one
+  closure appears once for each method that calls it, and one row can merge
+  closures of several functions that share the same N. A macro call reads
+  `Macro call: Class.method`. Macro-argument evaluation is named by the
+  calling function's source file; the report shows it under the owner
+  `entrypoint`, as a path relative to the repository when the file is inside
+  it.
+- **Unlisted methods.** Haxe prints a row only when its raw time is at least
+  0.01 timer units. That is 10 ms on Linux and on Intel Macs. On Apple silicon
+  Macs, the pinned binary prints raw Mach counter units, so there the cutoff
+  is about 0.42 s, and most methods are not listed. The report gives the total
+  time of the unlisted methods.
+- **Overhead.** Every interpreted call starts and stops a timer, so the
+  overhead grows with the number of calls, and the timer work is charged to
+  the rows themselves. Cheap methods with very many calls, such as iterator
+  `hasNext` and `next`, therefore rank higher than their real cost. The
+  report gives the time of both builds, from one sample each, so each table
+  states its own approximate overhead.
+
+The `eval-methods` job of the `Compile-time baseline` workflow runs the command
+for the playable game on an Ubuntu runner.
+
+#### First hosted method table (2026-12-10)
+
+Run [48501819801](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48501819801) measured integration commit `10cdb8c4` on
+`ubuntu-latest` (image `ubuntu26 20261129.15.1`, CPU model
+`INTEL(R) XEON(R) PLATINUM 8573C`, 4 logical CPUs, one-minute load 1.3 at the
+start and 1.0 at the end, classified `representative`). Both builds wrote the
+same 450 normal artifacts. The unprofiled cold build took 94.4 s and the
+profiled one 146.9 s (ratio 1.56), over 134 million interpreted calls. Haxe
+listed 891 methods; the unlisted ones together spent 4.0 s, 2.8% of the
+142.0 s of Eval execution.
+
+The ten methods with the most self time:
+
+| Rank | Self time | Share of Eval execution | Calls | Method |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 17.19 s | 12.1% | 483,885 | `reflaxe.c._CContentDigest.EvalSha256.compress` |
+| 2 | 2.06 s | 1.4% | 2,916 | `reflaxe.c.frontend.TypedFunctionSourceProvenance.canonicalTypedExpressionText` |
+| 3 | 1.83 s | 1.3% | 149,854 | `reflaxe.c.interop.CImportRegistry.valueType` |
+| 4 | 1.78 s | 1.3% | 6,895,869 | `reflaxe.c._CUtf8Order.CUtf8Order_Fields_.compare` |
+| 5 | 1.71 s | 1.2% | 1,149,504 | `reflaxe.c.ir.HxcIRManagedRootPaths.append` |
+| 6 | 1.64 s | 1.2% | 3,954,786 | `reflaxe.c.ast.CIdentifier.isIdentifierContinue` |
+| 7 | 1.53 s | 1.1% | 46,854 | `reflaxe.c.lowering._CBodyControlFlow.CBodyControlFlowAnalysis.bitWordsToSet` |
+| 8 | 1.38 s | 1.0% | 3,893,656 | `StringTools.startsWith` |
+| 9 | 1.36 s | 1.0% | 148,740 | `haxe.io.Path.normalize` |
+| 10 | 1.35 s | 0.9% | 96,498 | `reflaxe.c.naming.CSymbolRegistry.finalizeSymbols` |
+
+What the table shows:
+
+- **One method dominates.** The SHA-256 compression step that computes each
+  generated file's content digest spent 17.2 s, eight times the next method.
+  Profiler overhead cannot explain it: at the run's average of about 0.4 µs
+  per call, its 483,885 calls add about 0.2 s. `haxe_c-wlap.26` owns making
+  that digest cheap on Eval.
+- **Below that, the cost is spread out.** No other method reaches 1.5%. The
+  most-called methods are small helpers: UTF-8 string comparisons used for
+  sorting (`CUtf8Order.compare`, `CPrimitiveHelperSelection.compareStrings`,
+  `RuntimeFeatureRegistry.compareUtf8`, and the symbol-request comparisons,
+  together about 16 million calls) and identifier character checks
+  (`CIdentifier` and `CSymbolRegistry`, about 12 million calls). Their
+  per-call profiler cost inflates their rows, so treat them as leads for
+  fewer calls, not as measured savings.
+
+The full ranked tables and the JSON report are in the run's
+`compile-baseline-ubuntu-latest-eval-methods` artifact.
+
+#### Where an unchanged warm request spends its time (2026-12-10)
+
+The phase profile already attributes the whole of an unchanged warm request:
+in run [48268738136](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268738136), the 77 exclusive phases of the `playable` warm
+median add up to 34.0 of its 34.2 s. The summary tables below show only the
+largest phases, so the rest can look unmeasured; it is not. The largest warm
+phases, as exclusive wall time and share of the warm median:
+
+| Phase | Warm (s) | Share |
+| --- | ---: | ---: |
+| HxcIR validation | 3.68 | 10.7% |
+| Typed input capture | 3.46 | 10.1% |
+| HxcIR function preparation | 3.25 | 9.5% |
+| HxcIR representation shared-body discovery | 2.84 | 8.3% |
+| HxcIR function build | 2.47 | 7.2% |
+| HxcIR representation managed discovery | 2.06 | 6.0% |
+| Whole program analysis | 1.78 | 5.2% |
+| C translation-unit printing | 1.67 | 4.9% |
+| CAST body construction | 1.49 | 4.3% |
+| Semantic lowering (remainder) | 1.35 | 3.9% |
+| Body CAST emission | 1.15 | 3.4% |
+| Runtime requirement reconciliation | 0.87 | 2.6% |
+
+What this means for warm reuse:
+
+- The whole-program semantic passes (validation, input capture, function
+  preparation, shared-body and managed discovery, function build, and whole
+  program analysis) take about 57% and run again even when nothing changed.
+- Reusing unchanged translation units (`haxe_c-wlap.10`) can remove only what
+  depends on one unit's text: printing, CAST body construction and emission,
+  and part of runtime reconciliation, about 13 to 15% (4 to 5 s here).
+- For a request that changes nothing, skipping the whole target pipeline
+  (`haxe_c-wlap.11`) removes nearly all of it. A one-module edit needs the
+  semantic passes themselves to reuse per-module results, which is a larger
+  design.
+
+A per-method profile of a warm request is not available with the pinned
+Haxe 5.0.0-preview.1: on a compile server, `-D times.eval` reports method
+rows only for the request that created the interpreter; later requests show a
+single `macro` row (`haxe_c-wlap.35`).
+
+#### First hosted baseline (2026-12-09)
+
+Run
+[48268738136](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268738136)
+measured integration commit `17c345be`. The reports' own `gitHead`,
+`c20c7f3b`, is GitHub's temporary pull-request merge of that commit into
+`main`; because `main` is already an ancestor of `17c345be`, both commits have
+the same source tree. The table uses only the Ubuntu runners: `ubuntu-latest`
+(image `ubuntu26 20261129.15.1`), x86_64, 4 logical CPUs, one-minute load 0.2
+to 0.7 at the start and at most 1.3 at the end, and every sample was
+classified `representative`. Each repeated-build row is five fresh compiler
+processes (cold) and five requests to one primed compile server (warm), all
+producing byte-identical normal artifacts. Times are wall-clock medians with
+p95 in parentheses; CPU is the median request CPU time.
+
+| Workload | Artifacts | Cold median (p95) | Cold CPU | Warm median (p95) | Warm CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `runtime-free` | 33 | 5.8 s (5.9) | 2.4 s | 1.7 s (1.7) | 0.9 s |
+| `runtime-level-loader` | 214 | 50.2 s (50.5) | 47.2 s | 15.9 s (16.1) | 15.3 s |
+| `playable` | 448 | 68.3 s (69.4) | 64.0 s | 34.2 s (35.0) | 33.1 s |
+| `editor-shell` | 449 | 81.6 s (83.7) | 75.9 s | 41.4 s (42.9) | 39.8 s |
+
+Two later runs measured the same `playable` workload much more slowly. Run
+[48386131808](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48386131808) on `8dc81ade` took 115.7 s cold,
+and run [48462992562](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48462992562) on `6085b354` took
+116.2 s cold. Their allocated bytes (about 244 GB), peak memory (about 3.1 GB),
+and work counters match this run within 5 percent.
+
+Every phase that took more than 0.5 s here took 41 to 90 percent longer in
+those runs. Request CPU time grew by the same factor as wall time (64.0 s
+against 108.5 s and 109.3 s), so the compiler did not wait for a free core.
+Run 48386131808 used the same runner image as this run, while run
+48462992562 used a newer image and produced 450 artifacts instead of 448.
+
+The compiler did the same work, so a slower runner processor is the likely
+cause. These three reports have no CPU model, so they cannot prove it. Do not
+compare those two runs with this table.
+
+The `runtime-level-loader` row was measured while that lane wrote the full
+symbol and runtime reports. Since `haxe_c-wlap.24` it writes the concise
+forms, so later runs of this workload measure a smaller project; compare
+them with this row only with that change in mind.
+
+The one-module edit job ran five independent sequences, each against its own
+fresh compile server. It adds two diagnostic reports and builds from a copied
+source tree, so compare its rows with each other rather than with the table
+above.
+
+| Edit sequence (`playable`) | Median (p95) |
+| --- | ---: |
+| Cold prime request | 93.8 s (96.3) |
+| Warm, unchanged | 50.2 s (51.7) |
+| Warm, after one private `Vitals.hx` edit | 49.7 s (50.7) |
+
+In all five sequences the edit changed one of 1,951 HxcIR functions
+(`applyAttack`), one of 185 C translation units (`Vitals.c`), and two of 448
+normal artifacts (`Vitals.c` and the manifest). The edited build still cost
+as much as an unchanged warm build.
+
+The macOS jobs ran too, but every one started one to two minutes after the
+runner booted, at one-minute load 39 to 122 on 3 to 5 CPUs, and the profiler
+classified all of them `contended`. Their numbers (for example `playable`
+cold median 128.4 s) are not a baseline. A later macOS run should wait for
+boot load to settle before measuring.
+
+Native work is not in these numbers. In Governance run
+[48268722638](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268722638)
+on the same commit, the Linux GCC Raylib desktop job's cold O0 step logged
+the Haxe-to-C compile from 09:26:38 to 09:28:05 (about 87 s, including server
+startup) and then compiled and linked all 185 native objects by 09:28:27
+(about 21 s, with no cache hits). That is one sample read from log
+timestamps, not a five-run measurement.
+
+**Phase split.** Median exclusive wall time per phase, in seconds, for the
+largest phases (Ubuntu; "exclusive" excludes time spent in nested phases):
+
+| Phase | `runtime-level-loader` cold | `playable` cold | `playable` warm | `editor-shell` cold |
+| --- | ---: | ---: | ---: | ---: |
+| C generated-file construction | 23.71 | 10.83 | 0.10 | 12.42 |
+| HxcIR typed-body lowering | 4.48 | 10.12 | 0.00 | 12.30 |
+| HxcIR validation | 1.72 | 3.87 | 3.68 | 4.58 |
+| HxcIR function build | 1.28 | 3.63 | 2.47 | 4.39 |
+| Typed input capture | 1.20 | 3.52 | 3.46 | 4.31 |
+| HxcIR function preparation | 1.30 | 3.31 | 3.25 | 3.82 |
+| External process/frontend remainder | 2.94 | 3.12 | 0.69 | 3.82 |
+| HxcIR representation shared-body discovery | 0.99 | 2.94 | 2.84 | 3.55 |
+| Symbol draft construction | 0.98 | 2.38 | 0.00 | 2.69 |
+| C translation-unit printing | 0.72 | 1.77 | 1.67 | 2.02 |
+| Artifact JSON text serialization | 1.42 | 0.09 | 0.08 | 0.10 |
+| Total | 50.34 | 68.07 | 34.00 | 81.78 |
+
+**First bottleneck.** Warm and edit builds do not scale with the size of the
+change. An unchanged warm `playable` request still spends about 33 of its 34
+seconds in haxe.c's own phases, re-run on byte-identical input, and no single
+phase dominates: validation 3.7 s, input capture 3.5 s, function preparation
+3.3 s, shared-body discovery 2.8 s, function build 2.5 s, and many smaller
+ones. A one-function edit costs the same. This is the developer feedback
+loop's largest cost, and request-level reuse (`haxe_c-wlap.11`, skip the
+target pipeline when nothing changed) and unit-level reuse (`haxe_c-wlap.10`)
+own it.
+
+For cold builds, C generated-file construction is the largest single phase,
+and it is disproportionate in the level loader: 23.7 s of a 50.2 s build for
+214 artifacts, against 10.8 s for the playable game's 448.
+
+**Why the level loader's construction phase was large (`haxe_c-wlap.24`).**
+The phase times only the `GeneratedFile` constructor. It encodes each artifact
+as UTF-8 and computes the SHA-256 digest that the ownership manifest records.
+On the Eval host that work grows with every byte, and the digest cache helps
+only warm requests. So the phase follows the project's total bytes, not its
+file count. The loader's focused lane did not select a concise report, so it
+wrote the full audit forms of `hxc.symbols.json` (42,085,274 bytes) and
+`hxc.runtime-plan.json` (4,735,400 bytes): 46.8 MB of its 56.0 MB project.
+The playable and editor builds already select the concise symbol report. In
+one local cold profile the symbol report alone took 51.2 s of the 74.5 s spent
+in this phase; that host was contended, so read it as a proportion only.
+
+The lane now selects `hxc_symbol_report=summary`, like the content-generation
+tracer above. Unlike that tracer, it also selects `hxc_runtime_report=summary`:
+it checks the selected runtime features, which the concise runtime report
+keeps, and it requires no individual root reasons, which that report replaces
+with counts. The tracer checks root reasons, so it keeps the full runtime
+report. A governance test (`FocusedCaseReportDetailTests`) keeps both facts
+true. Compiling the loader with the old and the new HXML gave byte-identical
+generated C and headers. Only the two reports and the manifest that holds
+their digests changed, and the project fell from 55,968,483 to 9,638,772
+bytes.
+
+The hosted Compile-time baseline rerun (run 48386131808 on `8dc81ade`,
+`ubuntu-latest`, 4 CPUs, load 0.18 before and 1.08 after) confirms the gain.
+The loader's cold build fell from 50.2 s to 36.3 s median (36.4 s p95), and
+its "C generated-file construction" phase fell from 23.7 s to 5.1 s. The
+same run on `macos-latest` measured a 51.8 s cold median while its load
+average was 117 at the start, so it is not a representative macOS figure.
+In Governance on the same commit, the whole lane (Eval, Haxe-to-C build,
+native build, sanitizers, and runs) took 86.9 s, against 132.6 s on the
+previous commit. Only the Linux caxecraft shard runs this lane in CI, so the
+lane's Haxe-to-C limit is back at the default 60 seconds.
+
+This change avoids the cost in one lane; it does not remove it. The full
+reports stay the compiler default, so a build that keeps the default still
+pays to construct them. `haxe_c-wlap.26` owns making cold construction of
+large artifacts cheaper on Eval, and `haxe_c-wlap.27` owns a focused check of
+the concise runtime report format, which this lane is the first to read.
+
 ### One-module incremental-edit inventory
 
 `npm run profile:caxecraft-incremental-edit` answers a narrower question than
@@ -1184,6 +1756,48 @@ Reflaxe.C lowering, printing, and output ownership, but excludes Clang/GCC
 compilation, native linking, Raylib, and game execution. Native compile/run
 timing belongs to the separate Caxecraft differential lane, so a slow target
 compiler pass is not confused with native-toolchain work.
+
+The `playable` workload uses the ordinary desktop launcher's compiler request
+for the current platform, plus timing instrumentation. On macOS and Linux this
+includes the hosted package reader; macOS also selects its ABI declarations.
+The argument comparison in `test_caxecraft_timing.py` checks this agreement on
+macOS, Linux, and Windows. Earlier `playable` profiles omitted those hosted
+defines and measured a different content implementation. Do not use those
+results as the baseline for a hosted game build. The first corrected hosted
+measurements are in "First hosted baseline (2026-12-09)" above. Issue
+`haxe_c-xty2` owns the remaining compile-budget failures.
+
+The runtime-level-loader workload uses the exact HXML from its focused
+generated-C test. Use it to compare one cold request with one warm request:
+
+```sh
+python3 examples/caxecraft/profile_compiler.py \
+  --runs 1 --transport both --workload runtime-level-loader
+```
+
+The command uses one owned Haxe server for the warm request. It requires the
+cold and warm requests to produce identical generated C files. The report
+separates Haxe frontend time from each Reflaxe.C phase. Do not use a report
+that labels the host as `contended` for a performance budget.
+
+The editor-shell workload matches the Haxe request from the graphical editor
+pilot. It selects the memory renderer, hosted package reader, concise runtime
+report, and compiled editor pilot. Use one cold diagnostic before changing a
+compiler timeout or optimizing compiler code:
+
+```sh
+python3 examples/caxecraft/profile_compiler.py \
+  --runs 1 --transport cold --workload editor-shell
+```
+
+The report labels a sample as contended when other work can distort its elapsed
+time. Do not use a contended sample as a performance baseline.
+If the default 180-second request bound expires on a loaded host, one local
+correctness diagnostic may add `--timeout-seconds 600`. The hosted baseline
+workflow also passes it, so that one slow sample cannot discard a whole
+measurement run. The report records that override. It can preserve structural
+counters and artifact evidence, but it does not change the default or prove a
+performance budget.
 
 The first full-playable structured profile found one avoidable control-flow
 cost. A *dominator* is a block that every route from the function entry must
@@ -1560,14 +2174,30 @@ SHA-256 algorithm itself: Haxe's standard Eval implementation first expands
 the complete input into large boxed integer arrays. Hashing 4.49MB of generated
 C therefore allocated about 29.3GB cumulatively in the macro host.
 
-`CContentDigest` preserves the exact SHA-256 contract but uses a fixed-memory
-streaming implementation on Eval. It reads each complete 64-byte block
-directly, keeps one 64-word schedule, and allocates only the final padded block.
+`CContentDigest` preserves the exact SHA-256 contract with a streaming
+implementation on Eval. It reads each complete 64-byte block directly and
+keeps one 64-word schedule plus the final one or two padded blocks.
+This bounds the retained working buffers. Eval arithmetic still allocates
+temporary boxed integers. Cumulative allocation includes those temporary
+values, even after garbage collection releases them.
+
 Other Haxe targets retain the standard library. The registered
 `test:content-digest` gate checks public known vectors and compares binary
 payloads with Haxe's implementation around every one-block/two-block padding
 boundary and across many blocks. This is an execution optimization, not a
 weaker or different content identity.
+
+The shared module lives at `src/reflaxe/c/CContentDigest.hx`. Function and
+named-record source provenance use it to hash source bytes as well. Their
+SHA-256 values and cache-key formats stay the same. The focused typed-AST
+source-identity and source-anchor checks cover changed files and repeated,
+reordered, and profile-changing compiler-server requests.
+
+The C adapter captures the complete typed program before Reflaxe prepares
+individual class and enum callbacks. Those callbacks emit nothing, so the
+adapter declines their preparation and disables their unused type-usage
+tracker. Whole-program validation and emission still run in `onCompileEnd`;
+the bootstrap lane protects activation and server isolation.
 
 The formatter itself now reuses one indentation prefix per nesting depth,
 returns immediately for empty qualifier/specifier lists, and joins already
@@ -1600,12 +2230,12 @@ above the actual formatter. Further work must follow those measurements rather
 than weakening hashing, collapsing output ownership, or adding speculative
 cross-request state.
 
-The follow-up profile found that the fixed-memory implementation still stored
+The follow-up profile found that the streaming implementation still stored
 its 64-word SHA-256 schedule and round constants in `haxe.io.Bytes`. Eval then
 called byte-buffer helpers for values that were already 32-bit host integers.
-Ordinary fixed-size integer arrays preserve the algorithm and memory bound while
-removing those repeated conversions. The focused gate now also checks the
-published SHA-256 vector for one million ASCII `a` bytes, in addition to the
+Ordinary fixed-size integer arrays preserve the algorithm and bounded retained
+working storage while removing those repeated conversions. The focused gate now
+also checks the published SHA-256 vector for one million ASCII `a` bytes, in addition to the
 standard-library padding-boundary differential.
 
 These follow-up values are again one-sample **contended diagnostics**. The
@@ -1629,7 +2259,7 @@ identity. `GeneratedFileDigestCache` retains one completed request's immutable
 path, artifact role, full Haxe string, UTF-8 byte length, and SHA-256 digest.
 The following request first compares path, role, and the complete text. Only an
 exact match reuses the byte length and digest; changed text still performs the
-normal UTF-8 conversion and fixed-memory SHA-256 calculation. This is output
+normal UTF-8 conversion and streaming SHA-256 calculation. This is output
 evidence, not a semantic backend cache: it retains no typed compiler objects,
 HxcIR, CAST, request context, output manager, or partial generation.
 
@@ -1875,6 +2505,14 @@ ordinary construction path; use
 `reflaxe_c_body_function_replay_cache_report` when a server test needs the
 machine-readable lifecycle result.
 
+Each lifecycle report also includes `frontendSourcePlanHits` and
+`frontendSourcePlanFallbacks`. These counters distinguish functions that reuse
+the frontend source plan from functions that use the ordinary fallback. The
+source plan contains canonical typed text and expression positions for the
+current request. It is not retained as cache authority. These counters measure
+avoided duplicate printing and traversal. They do not prove an elapsed-time
+improvement.
+
 ### Exact invalidation catalog and bounded server state
 
 `npm run test:incremental-backend` answers a different question from the
@@ -1898,6 +2536,69 @@ The current catalog proves these ownership boundaries:
 | Classpath order or shadowing | Restart the exact owned Haxe server, then compare with cold output |
 | Removed or renamed module | Restart the exact owned Haxe server, then compare with cold output |
 | Declared external macro input | Haxe rebuilds the caller; the matching shared program permits only changed exact function inputs to miss |
+| Edit followed by an editor's JSON-RPC `display/diagnostics` request | The request writes nothing and leaves the edited module in Haxe's cache; the next build still rebuilds the edited function |
+| Project `--macro` that types a module early, then an edit of it | The added macro changes no compiled semantics; only the edited function misses |
+| Build macro that defines a companion copying another type's metadata, then an edit of the host | Only the companion's changed function misses |
+| Edit of a generic function whose instance already exists | Only the existing instance misses |
+
+A second group exercises hazards in the generated tree itself, with no source
+edit. Each warm build must still equal its fresh-process oracle
+(`haxe_c-wlap.9`):
+
+| Output hazard | Required behavior |
+| --- | --- |
+| A generated file edited by hand | The warm build writes the generated bytes again |
+| A generated file deleted | The warm build writes it again |
+| The ownership manifest replaced by text that is not JSON | The build fails, names `_GeneratedFiles.json`, and writes nothing; after the manifest is restored, the next warm build replays every function and writes the previous bytes |
+
+Every case also compares the ownership manifest's file list with the cold
+build's. Several cases also check the incremental input report, whose rebuilt
+classes now come from Reflaxe's typed-since-publication token (`haxe_c-wlap.8`).
+After the diagnostics request, Reflaxe's older build hook misses StableWorker
+(Haxe restored it from the cache the request filled), while the token still
+reports it. A separate check repeats that for a build that typed an edit and
+then failed in output: the next build, with no further edit, must report
+StableWorker as rebuilt and equal a fresh build. The copied-metadata companion
+and the class of the edited generic function are reported rebuilt. These token
+checks require the report's `server-partial` mode, because in `cold-complete`
+mode every class is reported rebuilt and they would prove nothing.
+
+A change to a signature-affecting define (ordinary user defines are) gives
+Haxe's macro context a new signature, which resets Reflaxe's persistent state: that build is `cold-complete` and reuses no class,
+so it proves a safe reset rather than the token. Haxe `@:generic` class
+instances, which the build hook also misses, are not covered, because haxe.c
+does not yet compile `@:generic` classes (`haxe_c-djl.39`). The token says when
+a type was typed, not that one output folder holds its output, and it cannot
+see an edit that Haxe itself missed, such as one in the same second as the
+previous request; a step that skips a whole warm build needs its own guards for
+those. A hand-edited file is rewritten, not refused: the ownership manifest
+records which paths haxe.c owns but no content digests, so haxe.c treats any
+owned file as replaceable. A sibling target refuses such edits instead.
+
+Before the output hazards, three cases add a module, drop its only use while
+its source file stays, and then use it again. The warm build that drops it must
+delete the module's generated files, and the one that restores it must write
+them again; both must equal their fresh-process oracle. Reflaxe skips stale deletion on a warm
+"cached rebuild", which suits backends that regenerate only changed classes.
+haxe.c passes its complete artifact set on every request, so its output writer
+now clears that flag before saving (`ReflaxeOutputWriter.declareCompleteOutput`,
+`haxe_c-wlap.34`). The cases also check that the module's files appear and
+disappear, that Haxe restored an unchanged class from its cache (so the warm
+path really ran), and that the ownership metadata says `wasCached: false`.
+Before that fix, the dropped module's files stayed on disk and using it again
+failed as an unowned existing file.
+
+The early-typed case uses the earliest point that Haxe 5 allows. On Haxe 4 a
+sibling target could type a module inside an initialization macro, before
+Reflaxe registered its build hook, and it then kept stale output for that
+module. Haxe 5 refuses typing during initialization, so the fixture's
+`EarlyTyping` macro registers an after-initialization callback instead. Haxe
+runs every initialization macro, haxe.c's included, before any such callback,
+so Reflaxe's hook is already installed; the case asserts that Haxe reports the
+module as typed again. The diagnostics case likewise asserts that Haxe restored
+the edited module from its cache, which proves the request set up the hazard.
+The copied-metadata and generic cases add their modules through the catalog
+itself, so the shared fixture used by other typed-AST checks is unchanged.
 
 The restart cases are a frontend safety boundary, not a lost backend
 optimization. Once Haxe returns a typed program containing a stale module,
@@ -1926,7 +2627,7 @@ One contended run of the two-worker warm/cold catalog took 99.83 seconds while
 an unrelated Haxe 4.3.7 process continuously used one CPU and one-minute load
 was near the repository's 6.0-on-12-CPU cutoff. This is responsiveness
 evidence, not the required p50/p95 budget. The catalog is a separate named CI
-owner so ordinary `test:typed-ast` work does not pay for all nine cold oracles.
+owner so ordinary `test:typed-ast` work does not pay for all of its cold oracles.
 
 ### Repeated changed-source budget
 
@@ -2169,6 +2870,29 @@ The remaining time is distributed through real expression-to-HxcIR
 construction and its ownership, lifetime, instruction, and provenance
 bookkeeping. A future optimization must attribute one of those owners rather
 than treating the two large request counts as cost by themselves.
+
+### Closed generic owner test boundary
+
+The generic-specialization suite now proves closed class and abstract owners
+across split, package, and unity output. It also proves that multiple reachable
+instance targets fail closed. These checks require six independent generated-C
+builds in addition to the existing specialization matrix.
+
+One complete local run took about 450 seconds on a shared host. This is a
+timeout-sizing observation, not a compiler performance baseline. The fixture
+catalog and central snapshot post-update validator therefore give this
+exhaustive owner 600 seconds. A run near that ceiling requires decomposition
+or optimization; it must not receive another timeout increase without new
+evidence and an owning Beads issue.
+
+Vector and List changes use
+`python3 test/differential/vector-list/run.py --toolchain clang` as their narrow
+owner. The command took about 90 seconds on the same shared host and proves the
+Eval/generated-C behavior, reports, native C, C++ header use, sanitizers,
+runtime plans, and linked symbols needed for those two standard-library types.
+Run the exhaustive generic-specialization owner once at the task boundary; do
+not repeat it merely to rediscover evidence already produced by the focused
+Vector/List owner.
 
 ### Span-lowering compiler-process reuse
 

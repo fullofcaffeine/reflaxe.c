@@ -12,18 +12,25 @@
   "sources": [
     "docs/array-runtime.md",
     "runtime/hxrt/include/hxrt/array.h",
+    "runtime/hxrt/include/hxrt/iterator.h",
     "runtime/hxrt/src/array.c",
+    "runtime/hxrt/src/iterator.c",
     "test/differential/array-runtime/ArrayRuntimeOracle.hx",
     "test/differential/array-runtime/array_runtime.c",
     "test/differential/array-runtime/generated/ArrayFieldOwner.hx",
+    "test/differential/array-runtime/generated/ArrayLocalReplacement.hx",
     "test/differential/array-runtime/generated/History.hx",
     "test/differential/array-runtime/generated/HistoryEntry.hx",
     "test/differential/array-runtime/generated/Main.hx",
     "test/differential/array-runtime/generated/oracle.hxml",
     "test/differential/array-runtime/generated-class/Main.hx",
     "test/differential/array-runtime/generated-class/ManagedNode.hx",
-    "test/differential/array-runtime/negative/reassignment/Main.hx",
-    "test/differential/array-runtime/negative/splice_return/Main.hx",
+    "test/differential/array-runtime/negative/enum_payload_reassignment/Main.hx",
+    "test/differential/array-runtime/negative/nested_field_replacement/Main.hx",
+    "test/differential/array-runtime/negative/nested_local_replacement/Main.hx",
+    "test/differential/array-runtime/negative/parameter_reassignment/Main.hx",
+    "test/differential/array-runtime/negative/resize_no_default/Main.hx",
+    "test/differential/array-runtime/negative/traced_local_reassignment/Main.hx",
     "test/differential/array-runtime/oracle.hxml",
     "test/differential/array-runtime/run.py"
   ],
@@ -46,6 +53,11 @@
     "artifacts": [
       {
         "path": "runtime/hxrt/include/hxrt/array.h",
+        "format": "header",
+        "comparison": "layout"
+      },
+      {
+        "path": "runtime/hxrt/include/hxrt/iterator.h",
         "format": "header",
         "comparison": "layout"
       }

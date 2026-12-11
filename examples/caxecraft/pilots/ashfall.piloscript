@@ -1,10 +1,12 @@
 PILOSCRIPT 1
 name ashfall-journey
-frames 325
+frames 363
 
 # Enter Adventure and select Ashfall from the runtime campaign catalog. This
 # protects the real title -> campaign -> level boundary without freezing every
-# line of authored content into automation.
+# line of authored content into automation. The level menu starts at the
+# campaign entry (Evergrove) and wraps through the catalog, so Ashfall is five
+# presses away: Flooded Ruins, Forge Archive, Frostmere, Western Falls, Ashfall.
 action 0 menu-next
 checkpoint 0 capture title-selection
 action 1 menu-confirm
@@ -12,52 +14,62 @@ checkpoint 1 capture campaign-selection
 action 2 menu-next
 action 4 menu-next
 action 6 menu-next
-checkpoint 7 capture level-selection
-expect 7 level ashfall
-action 8 menu-confirm
-expect 9 objective objective.ask-nia
+action 8 menu-next
+action 10 menu-next
+checkpoint 11 capture level-selection
+expect 11 level ashfall
+action 12 menu-confirm
+expect 13 objective objective.ask-nia
 
 # Nia owns the repeatable clue at the safe snowline shelter.
-action 10 interact
-expect 14 objective objective.cool-anchors
+action 14 interact
+expect 18 objective objective.cool-anchors
 
-# Close Nia's clue and climb onto the western root-brace mesa.
-action 15 interact
-hold 16 50 forward-left
-hold 51 70 left-jump
-hold 71 80 forward-jump
-action 82 interact
-expect 85 object-state ash.root-brace=caxecraft:entered
+# Close both lines of Nia's clue and climb onto the western root-brace mesa.
+# Each mechanism message below also takes two presses to close.
+action 19 interact
+action 25 interact
+hold 26 60 forward-left
+hold 61 80 left-jump
+hold 81 90 forward-jump
+action 92 interact
+expect 95 object-state ash.root-brace=caxecraft:entered
 
 # Cross the open central lane to the river sluice. The nearby Mossling provides
 # bounded pressure, but does not own puzzle progress.
-action 86 interact
-hold 87 170 right-jump
-action 172 interact
-expect 175 object-state ash.river-sluice=caxecraft:entered
-expect 176 objective objective.finish-bridge
+action 96 interact
+action 102 interact
+hold 103 186 right-jump
+action 188 interact
+expect 191 object-state ash.river-sluice=caxecraft:entered
 
-# Return to the centre, forge the span, then light its beacon.
-action 177 interact
-hold 178 216 left-jump
-hold 217 236 forward-jump
-action 238 interact
-expect 241 object-state ash.bridge-forge=caxecraft:entered
-action 242 interact
-hold 243 262 forward-jump
+# Return to the centre and forge the span; the next objective appears once the
+# sluice message is closed. Then stop at the beacon (not the gate behind it):
+# lighting the beacon is what opens the gate.
+action 193 interact
+action 199 interact
+expect 202 objective objective.finish-bridge
+hold 200 238 left-jump
+hold 239 258 forward-jump
+action 260 interact
+expect 263 object-state ash.bridge-forge=caxecraft:entered
 action 264 interact
-expect 267 object-state ash.bridge-gate=caxecraft:open
+action 270 interact
+hold 271 294 forward-jump
+action 296 interact
+expect 299 object-state ash.bridge-gate=caxecraft:open
 
 # The real player crosses the opened timber span and enters the castle-road
 # trigger zone. The campaign carries the same player into the castle courtyard;
 # the generic engine does not know which campaign authored that transition.
-action 268 interact
-hold 269 300 forward-jump
-hold 301 308 forward
-expect 310 level castle-courtyard
-expect 310 objective objective.read-note
+action 300 interact
+action 306 interact
+hold 307 338 forward-jump
+hold 339 346 forward
+expect 348 level castle-courtyard
+expect 348 objective objective.read-note
 
-action 315 pause
-checkpoint 315 capture final
-expect 315 screen paused
+action 353 pause
+checkpoint 353 capture final
+expect 353 screen paused
 end

@@ -124,11 +124,17 @@ REQUIRED_GATE_FILES = (
     "test/differential/array-runtime/case.json",
     "test/differential/array-runtime/oracle.hxml",
     "test/differential/array-runtime/run.py",
+    "test/differential/dynamic-runtime/case.json",
+    "test/differential/dynamic-runtime/fixtures/Main.hx",
+    "test/differential/dynamic-runtime/scalar/Main.hx",
+    "test/differential/dynamic-runtime/typed/Main.hx",
+    "test/differential/dynamic-runtime/run.py",
+    "test/runtime/dynamic/case.json",
+    "test/runtime/dynamic/run.py",
     "test/differential/int-map/case.json",
     "test/differential/int-map/generated/Main.hx",
     "test/differential/int-map/generated/oracle.hxml",
     "test/differential/int-map/int_map_runtime.c",
-    "test/differential/int-map/negative/get/Main.hx",
     "test/differential/int-map/negative/value_type/Main.hx",
     "test/differential/int-map/run.py",
     "test/differential/string-map/case.json",
@@ -170,6 +176,7 @@ REQUIRED_GATE_FILES = (
     "scripts/test/c_fixture_harness.py",
     "test/c_ast/ASTFixtureCompiler.hx",
     "test/c_ast/ASTFixtureCompilerProbe.hx",
+    "test/c_ast/CASTFuzzCompiler.hx",
     "test/c_ast/CASTGolden.hx",
     "test/c_ast/ExpressionGolden.hx",
     "test/c_ast/c_ast.hxml",
@@ -182,6 +189,11 @@ REQUIRED_GATE_FILES = (
     "test/c_ast/expected/src/ast_fixture.c",
     "test/c_ast/expected/src/main.c",
     "test/c_ast/run.py",
+    "test/c_ast/run_fuzz.py",
+    "test/c_ast/fuzz/README.md",
+    "test/c_ast/fuzz/seeds.tsv",
+    "test/c_ast/fuzz/dictionary.tsv",
+    "test/c_ast/fuzz/regressions/minimizer.json",
     "test/ast/c-ast-roundtrip/case.json",
     "test/declaration_plan/DeclarationPlanGolden.hx",
     "test/declaration_plan/declaration_plan.hxml",
@@ -904,10 +916,23 @@ REQUIRED_GATE_FILES = (
     "test/snapshot/raylib-provisioning/case.json",
     "test/runtime/raylib-provisioning/case.json",
     "test/abi/raylib-provisioning/case.json",
+    "docs/specs/platform-support-matrix.json",
+    "docs/specs/platform-support-matrix.schema.json",
+    "scripts/ci/platform_matrix.py",
+    "test/platform_matrix/run.py",
+    "test/platform_matrix/test_platform_matrix.py",
+    "test/platform_matrix/fixtures/hosted/hello_consumer.cpp",
+    "test/platform_matrix/fixtures/windows/library.h",
+    "test/platform_matrix/fixtures/windows/library.c",
+    "test/platform_matrix/fixtures/windows/consumer.c",
+    "test/platform_matrix/fixtures/windows/consumer.cpp",
+    "test/platform_matrix/fixtures/cortex_m3/smoke.c",
+    "test/platform_matrix/fixtures/cortex_m3/link.ld",
     "scripts/ci/runtime_smoke.py",
 )
 
 REQUIRED_WORKFLOW_SNIPPETS = (
+    "on:\n  pull_request:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n\npermissions:\n",
     "concurrency:\n  group: governance-${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true\n",
     "  secret-scan:\n",
     "  haxe-format:\n",
@@ -923,6 +948,9 @@ REQUIRED_WORKFLOW_SNIPPETS = (
     "  pinned-toolchain:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    needs:\n      - toolchain-shards\n    if: ${{ always() }}\n",
     "          TOOLCHAIN_SHARDS_RESULT: ${{ needs['toolchain-shards'].result }}\n",
     "  native-smoke:\n",
+    "  platform-matrix-plan:\n",
+    "  platform-matrix:\n",
+    "  platform-matrix-aggregate:\n",
     "  build-adapters:\n",
     "  raylib-headless:\n",
     "  raylib-desktop:\n",
@@ -940,6 +968,14 @@ REQUIRED_WORKFLOW_SNIPPETS = (
     "npx --no-install haxelib install formatter 1.18.0 --quiet",
     "npm run format:haxe:check",
     'python3 scripts/ci/runtime_smoke.py --toolchain "${{ matrix.toolchain }}"',
+    'python3 scripts/ci/platform_matrix.py plan --github-output "$GITHUB_OUTPUT"',
+    "python3 scripts/ci/platform_matrix.py execute",
+    "python3 scripts/ci/platform_matrix.py aggregate",
+    "matrix: ${{ fromJSON(needs.platform-matrix-plan.outputs.matrix) }}",
+    "gcc-arm-none-eabi",
+    "qemu-system-arm",
+    "name: hxc-platform-matrix",
+    "retention-days: 90",
     'python3 test/primitive_semantics/run.py --native-only --toolchain "${{ matrix.toolchain }}"',
     'python3 test/body_lowering/run.py --native-only --toolchain "${{ matrix.toolchain }}"',
     'python3 test/function_lowering/run.py --native-only --toolchain "${{ matrix.toolchain }}"',
@@ -987,7 +1023,7 @@ REQUIRED_WORKFLOW_SNIPPETS = (
     'ASAN_OPTIONS="detect_leaks=1:halt_on_error=1:strict_string_checks=1"',
     'UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"',
     "name: linux-clang",
-    "name: raylib-headless-${{ matrix.name }}",
+    "name: raylib-headless-${{ matrix.name }}-${{ matrix.part }}",
     "caxecraft-headless/variants/linux-memory-software-split-sanitized-pilot-move-jump-edit/bin/caxecraft-pilot-report.json",
     "caxecraft-headless/variants/linux-memory-software-split-sanitized-pilot-move-jump-edit/bin/caxecraft-pilot-move.png",
     "--configuration desktop",
@@ -1021,7 +1057,15 @@ REQUIRED_SNAPSHOT_AUDIT_SNIPPETS = (
     "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
     "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
     "        run: npm ci\n",
-    "        run: npm run snapshots:check\n",
+    '        run: npm run snapshots:check -- --evidence-dir "${{ runner.temp }}/snapshot-evidence"\n',
+    "      - name: Retain failed snapshot evidence\n"
+    "        if: failure()\n"
+    "        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2\n"
+    "        with:\n"
+    "          name: cold-snapshot-evidence\n"
+    "          path: ${{ runner.temp }}/snapshot-evidence\n"
+    "          if-no-files-found: error\n"
+    "          retention-days: 7\n",
 )
 
 
@@ -1043,6 +1087,79 @@ def read_text(path: Path, errors: list[str]) -> str:
     except (OSError, UnicodeError) as error:
         errors.append(f"cannot read {path.relative_to(ROOT)}: {error}")
         return ""
+
+
+def check_headless_pilot_upload(workflow: str, errors: list[str]) -> None:
+    """Keep both compilers' headless evidence in two parts that each fit the job limit.
+
+    The renderer comparison alone fills most of a 30-minute job (haxe_c-wlap.22),
+    so every compiler runs it in a ``renderer-comparison`` part and runs the
+    sanitizer pilot and the reloadable journey in a parallel ``pilots`` part.
+    Inside the pilots part the completed sanitizer pilot is uploaded before the
+    journey starts, so a journey timeout cannot erase it. Neither part may be
+    narrowed to one compiler.
+    """
+    job = re.search(r"^  raylib-headless:\n(.*?)(?=^  [\w-]+:|\Z)", workflow, re.M | re.S)
+    if job is None:
+        errors.append("cannot check pilot artifacts without the raylib-headless job")
+        return
+    matrix, *steps = job[1].split("\n      - name: ")
+    if "\n      fail-fast: false\n" not in matrix:
+        errors.append("raylib-headless parts must not cancel each other: keep fail-fast: false")
+    for lane, cc, cxx in (("linux-gcc", "gcc", "g++"), ("linux-clang", "clang", "clang++")):
+        for part in ("renderer-comparison", "pilots"):
+            entry = f"- name: {lane}\n            cc: {cc}\n            cxx: {cxx}\n            part: {part}\n"
+            if entry not in matrix + "\n":
+                errors.append(f"raylib-headless must run the {lane} {part} part with its native compilers")
+
+    pilot_dir = (
+        "${{ runner.temp }}/caxecraft-headless/variants/"
+        "linux-memory-software-split-sanitized-pilot-move-jump-edit/bin"
+    )
+    pilot_contract = ("python3 examples/caxecraft/play.py ", "--pilot move-jump-edit ", "--sanitizers ")
+    upload_contract = (
+        "        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+        "          name: caxecraft-sanitized-pilot-${{ matrix.name }}\n",
+        f"            {pilot_dir}/caxecraft-pilot-report.json\n",
+        f"            {pilot_dir}/caxecraft-pilot-move.png\n",
+        "          if-no-files-found: error\n",
+        "          retention-days: 14\n",
+    )
+
+    def step_index(*required: str) -> int | None:
+        return next(
+            (index for index, step in enumerate(steps) if all(part in step for part in required)),
+            None,
+        )
+
+    def condition(index: int) -> str | None:
+        found = re.search(r"^        if: *(.*)$", steps[index], re.M)
+        return found[1].strip() if found else None
+
+    pilot = step_index(*pilot_contract)
+    upload = step_index(*upload_contract)
+    journey = step_index("python3 examples/caxecraft/play.py ", "--pilot adventure-journey ")
+    benchmark = step_index("python3 examples/caxecraft/benchmark_renderer.py ")
+    if None in (pilot, upload, journey, benchmark) or not pilot < upload < journey:
+        errors.append("raylib-headless must upload both completed sanitizer pilot files before starting the reloadable journey")
+        return
+
+    for index in (pilot, upload):
+        if condition(index) not in ("matrix.part == 'pilots'", "${{ matrix.part == 'pilots' }}"):
+            errors.append("both headless compilers must run the sanitizer pilot and upload its evidence in the pilots part")
+    if condition(benchmark) not in ("matrix.part == 'renderer-comparison'",
+                                    "${{ matrix.part == 'renderer-comparison' }}"):
+        errors.append("both headless compilers must run the renderer comparison in its own part")
+    if condition(journey) != "${{ !cancelled() && matrix.part == 'pilots' }}":
+        errors.append("both headless compilers must run the reloadable journey in the pilots part")
+    # The journey's evidence is uploaded by these two steps. In the comparison
+    # part they upload only the failure-only observer repeat.
+    observed = ("${{ !cancelled() && (matrix.part == 'pilots' "
+                "|| steps.renderer-comparison.outcome != 'success') }}")
+    for artifact in ("caxecraft-renderer-observation-", "caxecraft-renderer-observer-projects-"):
+        upload_step = step_index(f"          name: {artifact}${{{{ matrix.name }}}}-${{{{ matrix.part }}}}\n")
+        if upload_step is None or condition(upload_step) != observed:
+            errors.append(f"both headless compilers must upload the journey's {artifact[:-1]} evidence")
 
 
 def validate() -> list[str]:
@@ -1093,6 +1210,8 @@ def validate() -> list[str]:
         errors.append("package.json must retain the test:diagnostics entry point")
     if scripts.get("test:c-ast") != "python3 test/c_ast/run.py":
         errors.append("package.json must retain the test:c-ast entry point")
+    if scripts.get("test:c-ast-fuzz") != "python3 test/c_ast/run_fuzz.py":
+        errors.append("package.json must retain the test:c-ast-fuzz entry point")
     if scripts.get("test:c-import") != "python3 test/c_import/run.py":
         errors.append("package.json must retain the test:c-import entry point")
     if (
@@ -1100,6 +1219,8 @@ def validate() -> list[str]:
         != "python3 test/raylib_provisioning/run.py"
     ):
         errors.append("package.json must retain the test:raylib-provisioning entry point")
+    if scripts.get("test:platform-matrix") != "python3 test/platform_matrix/run.py":
+        errors.append("package.json must retain the test:platform-matrix entry point")
     if scripts.get("test:raygui-binding") != "python3 test/raygui_binding/test_binding.py":
         errors.append("package.json must retain the test:raygui-binding entry point")
     if scripts.get("test:declaration-plan") != "python3 test/declaration_plan/run.py":
@@ -1122,6 +1243,10 @@ def validate() -> list[str]:
         )
     if scripts.get("test:runtime-features") != "python3 test/runtime/runtime-feature-graph/run.py":
         errors.append("package.json must retain the test:runtime-features entry point")
+    if scripts.get("test:dynamic-runtime") != "python3 test/runtime/dynamic/run.py":
+        errors.append("package.json must retain the test:dynamic-runtime entry point")
+    if scripts.get("test:dynamic-lowering") != "python3 test/differential/dynamic-runtime/run.py":
+        errors.append("package.json must retain the test:dynamic-lowering entry point")
     if scripts.get("test:array-runtime") != "python3 test/differential/array-runtime/run.py":
         errors.append("package.json must retain the test:array-runtime entry point")
     if scripts.get("test:int-map") != "python3 test/differential/int-map/run.py":
@@ -1136,8 +1261,12 @@ def validate() -> list[str]:
         errors.append("package.json must retain the test:bytes-runtime entry point")
     if scripts.get("test:gc-runtime") != "python3 test/runtime/gc/run.py":
         errors.append("package.json must retain the test:gc-runtime entry point")
+    if scripts.get("test:runtime-stress") != "python3 test/runtime_stress/run.py":
+        errors.append("package.json must retain the test:runtime-stress entry point")
     if scripts.get("test:string-runtime") != "python3 test/differential/string-runtime/run.py":
         errors.append("package.json must retain the test:string-runtime entry point")
+    if scripts.get("test:typed-output") != "python3 test/string_output/run.py --typed-only":
+        errors.append("package.json must retain the test:typed-output entry point")
     if scripts.get("test:string-output") != "python3 test/string_output/run.py":
         errors.append("package.json must retain the test:string-output entry point")
     if scripts.get("test:hello") != "python3 examples/hello/run.py":
@@ -1186,6 +1315,8 @@ def validate() -> list[str]:
         errors.append("package.json must retain the test:caxecraft-domain entry point")
     if scripts.get("test:caxecraft-assets") != "python3 examples/caxecraft/check_assets.py":
         errors.append("package.json must retain the offline Caxecraft asset-manifest gate")
+    if scripts.get("test:caxecraft-sha256") != "python3 examples/caxecraft/run_haxe_c_test.py sha256":
+        errors.append("package.json must retain the Caxecraft SHA-256 content-digest gate")
     if (
         scripts.get("test:caxecraft-content-json")
         != "python3 examples/caxecraft/run_haxe_c_test.py content-json"
@@ -1246,6 +1377,8 @@ def validate() -> list[str]:
         errors.append("package.json must retain the Caxecraft app-screen gate")
     if scripts.get("test:caxecraft-presentation") != "python3 examples/caxecraft/run_haxe_c_test.py presentation":
         errors.append("package.json must retain the Caxecraft presentation gate")
+    if scripts.get("test:caxecraft-player-camera") != "python3 examples/caxecraft/run_haxe_c_test.py player-camera":
+        errors.append("package.json must retain the Caxecraft player-camera gate")
     if scripts.get("test:caxecraft-terrain-chunks") != "python3 examples/caxecraft/run_haxe_c_test.py terrain-chunks":
         errors.append("package.json must retain the Caxecraft terrain-chunk gate")
     if scripts.get("test:caxecraft-domain:full") != "python3 examples/caxecraft/run.py --full":
@@ -1331,6 +1464,8 @@ def validate() -> list[str]:
         errors.append("package.json must retain the bounded parallel toolchain runner")
     if "npm run test:c-ast" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:c-ast")
+    if "npm run test:c-ast-fuzz" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:c-ast-fuzz")
     if "npm run test:diagnostics" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:diagnostics")
     if "npm run test:declaration-plan" not in str(scripts.get("test:toolchain", "")):
@@ -1341,6 +1476,10 @@ def validate() -> list[str]:
         errors.append("package.json test:toolchain must execute test:project-emitter")
     if "npm run test:runtime-features" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:runtime-features")
+    if "npm run test:dynamic-runtime" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:dynamic-runtime")
+    if "npm run test:dynamic-lowering" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:dynamic-lowering")
     if "npm run test:array-runtime" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:array-runtime")
     if "npm run test:int-map" not in str(scripts.get("test:toolchain", "")):
@@ -1355,8 +1494,12 @@ def validate() -> list[str]:
         errors.append("package.json test:toolchain must execute test:bytes-runtime")
     if "npm run test:gc-runtime" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:gc-runtime")
+    if "npm run test:runtime-stress" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:runtime-stress")
     if "npm run test:string-runtime" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:string-runtime")
+    if "npm run test:typed-output" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:typed-output")
     if "npm run test:string-output" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:string-output")
     if "npm run test:hello" not in str(scripts.get("test:toolchain", "")):
@@ -1463,6 +1606,8 @@ def validate() -> list[str]:
         errors.append("package.json test:toolchain must execute test:caxecraft-app-screen")
     if "npm run test:caxecraft-presentation" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:caxecraft-presentation")
+    if "npm run test:caxecraft-player-camera" not in str(scripts.get("test:toolchain", "")):
+        errors.append("package.json test:toolchain must execute test:caxecraft-player-camera")
     if "npm run test:caxecraft-terrain-chunks" not in str(scripts.get("test:toolchain", "")):
         errors.append("package.json test:toolchain must execute test:caxecraft-terrain-chunks")
     if "npm run test:caxecraft-domain:full" not in str(scripts.get("test:toolchain", "")):
@@ -1582,6 +1727,7 @@ def validate() -> list[str]:
             )
 
     workflow = read_text(WORKFLOW, errors)
+    check_headless_pilot_upload(workflow, errors)
     for snippet in REQUIRED_WORKFLOW_SNIPPETS:
         if snippet not in workflow:
             errors.append(f"governance workflow is missing required CI contract: {snippet.strip()}")
@@ -1622,7 +1768,7 @@ def validate() -> list[str]:
         errors.append("pre-commit must run the declaration planning golden test")
     if "test/symbol_registry/run.py" not in pre_commit:
         errors.append("pre-commit must run the deterministic symbol registry test")
-    if "test:local-gate -- --hook test:project-emitter" not in pre_commit:
+    if "run_local_gate --hook test:project-emitter" not in pre_commit:
         errors.append("pre-commit must run the deterministic project emitter test")
     if "npm run test:build-adapters:local" not in pre_commit:
         errors.append("pre-commit must run native build-adapter execution")
@@ -1648,7 +1794,7 @@ def validate() -> list[str]:
         errors.append("pre-commit must run the generated hello product example")
     if "examples/caxecraft/run.py" not in pre_commit:
         errors.append("pre-commit must run the generated Caxecraft domain example")
-    if "test:local-gate -- --hook test:hxc-ir" not in pre_commit:
+    if "run_local_gate --hook test:hxc-ir" not in pre_commit:
         errors.append("pre-commit must run the HxcIR semantic golden test")
     if "test/primitive_semantics/run.py" not in pre_commit:
         errors.append("pre-commit must run the typed primitive semantic test")
@@ -1708,7 +1854,7 @@ def validate() -> list[str]:
         "Running conservative local smoke; focused owners remain task evidence"
         not in pre_commit
         or 'select_pre_commit_route.py" --smoke-owners' not in pre_commit
-        or 'test:local-gate -- --hook "$owner_script"' not in pre_commit
+        or 'run_local_gate --hook "$owner_script"' not in pre_commit
         or 'npm run "$owner_script"' not in pre_commit
         or "npm run test:governance" not in pre_commit
         or "complete cold coverage remains required in CI" not in pre_commit
@@ -1941,6 +2087,8 @@ def validate() -> list[str]:
         "run_eval_oracle",
         "-fsanitize=address,undefined",
         "hxc_string_map_ref_get_copy",
+        "hxc_string_map_ref_copy",
+        'runtime(feature="string-map",operation="copy")',
         "allocation rollback",
         "hxc_gc",
         "nm",
@@ -1966,8 +2114,13 @@ def validate() -> list[str]:
         "render_server_pair",
         "-fsanitize=address,undefined",
         "hxc_int_bool_map_ref_exists",
+        "hxc_int_bool_map_ref_get",
+        "hxc_int_bool_map_ref_remove",
+        "hxc_int_bool_map_ref_clear",
+        "hxc_int_bool_map_ref_copy",
         "runtime-none",
-        "IntMap.get:not-yet-admitted",
+        'runtime(feature="int-map",operation="get")',
+        'runtime(feature="int-map",operation="copy")',
         "nm",
     ):
         if required_int_map_contract not in int_map_runner:
@@ -2226,7 +2379,9 @@ def validate() -> list[str]:
         "_Static_assert(",
         "checked-abort",
         "payload-enum-equality-requires-structural-semantics",
-        "recursive-enum-with-collector-payload",
+        "check_recursive_collector_payload(requested_toolchain=args.toolchain)",
+        "check_recursive_collector_observer(",
+        "enum-recursive-collector-sanitized",
     ):
         if required_enum_contract not in enum_runner:
             errors.append(
@@ -2265,10 +2420,39 @@ def validate() -> list[str]:
         errors.append(
             "generic-specialization runner must expose the required native matrix seam"
         )
-    if "compiler_family" not in generic_runner or '"--version"' not in generic_runner:
+    compiler_discovery = read_text(
+        ROOT / "scripts/test/compiler_discovery.py", errors
+    )
+    shared_generic_compiler_identity = (
+        "from scripts.test.compiler_discovery import compiler_family, resolve_compiler"
+        in generic_runner
+        and "def compiler_family" in compiler_discovery
+        and "def resolve_compiler" in compiler_discovery
+        and '"--version"' in compiler_discovery
+        and 'base = "g++" if language == "c++" else "gcc"' in compiler_discovery
+    )
+    local_generic_compiler_identity = (
+        "def compiler_family" in generic_runner and '"--version"' in generic_runner
+    )
+    if not (shared_generic_compiler_identity or local_generic_compiler_identity):
         errors.append(
             "generic-specialization runner must verify required compiler-family identity"
         )
+
+    vector_list_runner = read_text(
+        ROOT / "test/differential/vector-list/run.py", errors
+    )
+    for required_vector_list_toolchain_contract in (
+        "from scripts.test.compiler_discovery import resolve_compiler",
+        'resolve_compiler(family, "c++")',
+        'choices=("auto", *TOOLCHAINS)',
+        "toolchain.cpp_compiler",
+    ):
+        if required_vector_list_toolchain_contract not in vector_list_runner:
+            errors.append(
+                "Vector/List runner lost identity-matching C/C++ toolchain contract "
+                + required_vector_list_toolchain_contract
+            )
 
     evaluation_runner = read_text(ROOT / "test/evaluation_order/run.py", errors)
     for required_evaluation_flag in (

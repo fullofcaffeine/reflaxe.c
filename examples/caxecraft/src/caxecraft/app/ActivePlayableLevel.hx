@@ -37,12 +37,6 @@ enum PlayableLevelPreparationError {
 	/** The current fixed HUD has no dialogue actor to present. */
 	DialogueActorMissing;
 
-	/** The current fixed combat presentation has no enemy actor to present. */
-	EnemyActorMissing;
-
-	/** More than one enemy actor would make the fixed combat slot ambiguous. */
-	EnemyActorAmbiguous;
-
 	/** The admitted playable renderer currently requires one water presentation. */
 	FluidPresentationMissing;
 
@@ -63,6 +57,45 @@ typedef PlayableDialogueActor = {
 
 	/** Validated cell in that atlas. */
 	final presentationCellIndex:Int;
+}
+
+/**
+	One combat enemy identity and its validated atlas selection.
+
+	A level may hold any number of these, including none: a puzzle, story or
+	building level needs no hostile actor (haxe_c-xge.20.4.15). The view keeps
+	them in the loader's deterministic authored order, which is also the
+	tie-break when two enemies are equally near the player.
+**/
+typedef PlayableEnemyActor = {
+	/** Stable CaxeMap identity used by agent observations and content logic. */
+	final authoredId:ScenarioId;
+
+	/** Runtime identity used for damage, controller phases and drops. */
+	final entityId:EntityId;
+
+	/** Validated atlas selected by the enemy's content profile. */
+	final presentationAsset:String;
+
+	/** Validated first cell in that atlas; phase poses use later cells. */
+	final presentationCellIndex:Int;
+}
+
+/** Copy generic enemy bindings into the smaller application view. */
+private function collectEnemyActors(bindings:Array<LoadedActorBinding>):Array<PlayableEnemyActor> {
+	final enemies:Array<PlayableEnemyActor> = [];
+	for (binding in bindings)
+		switch binding.role {
+			case EnemyActor:
+				enemies.push({
+					authoredId: binding.authoredId,
+					entityId: binding.entityId,
+					presentationAsset: binding.presentationAsset,
+					presentationCellIndex: binding.presentationCellIndex
+				});
+			case DialogueNpc(_):
+		};
+	return enemies;
 }
 
 /** Copy generic dialogue bindings into the smaller application view. */
@@ -131,28 +164,21 @@ final class PlayableLevelView {
 	final sourcePath:String;
 	final dialogueActors:Array<PlayableDialogueActor>;
 	final statefulObjects:Array<LoadedStatefulObjectBinding>;
-	final enemyId:EntityId;
-	final enemyAuthoredId:ScenarioId;
-	final enemyAsset:String;
-	final enemyCell:Int;
+	final enemies:Array<PlayableEnemyActor>;
 	final items:Array<LoadedWorldItem>;
 	final playerSpawn:ScenarioTransform;
 	final waterCell:Int;
 
 	/** Retain only facts proven to belong to the supplied generation. */
 	@:allow(caxecraft.app.ActivePlayableLevel)
-	private function new(candidate:RuntimeLevelCandidate, loadedDialogueActors:Array<PlayableDialogueActor>, enemyActorId:EntityId,
-			loadedEnemyAuthoredId:ScenarioId, enemyPresentationAsset:String, enemyPresentationCell:Int,
+	private function new(candidate:RuntimeLevelCandidate, loadedDialogueActors:Array<PlayableDialogueActor>, loadedEnemies:Array<PlayableEnemyActor>,
 			loadedStatefulObjects:Array<LoadedStatefulObjectBinding>, loadedItems:Array<LoadedWorldItem>, spawn:ScenarioTransform, waterPresentationCell:Int) {
 		loadedGeneration = candidate.generation();
 		levelPresentation = candidate.presentation();
 		sourcePath = candidate.receipt().logicalPath;
 		dialogueActors = loadedDialogueActors.copy();
 		statefulObjects = loadedStatefulObjects.copy();
-		enemyId = enemyActorId;
-		enemyAuthoredId = loadedEnemyAuthoredId;
-		enemyAsset = enemyPresentationAsset;
-		enemyCell = enemyPresentationCell;
+		enemies = loadedEnemies.copy();
 		items = loadedItems.copy();
 		playerSpawn = spawn;
 		waterCell = waterPresentationCell;
@@ -266,17 +292,33 @@ final class PlayableLevelView {
 		return false;
 	}
 
-	/** Temporary fixed-combat enemy selected by generic authored role. */
-	public inline function enemyActorId():EntityId
-		return enemyId;
+	/** Number of combat enemies, which may be zero, in deterministic authored order. */
+	public inline function enemyActorCount():Int
+		return enemies.length;
 
-	/** Stable CaxeMap identity for the level's one validated hostile actor. */
-	public inline function enemyActorScenarioId():ScenarioId
-		return enemyAuthoredId;
+	/** Runtime identity for one bounds-checked enemy. */
+	public inline function enemyActorIdAt(index:Int):EntityId
+		return enemies[index].entityId;
 
-	/** Validated atlas selected by the current enemy profile. */
-	public inline function enemyActorPresentationAsset():String
-		return enemyAsset;
+	/** Stable CaxeMap identity for one bounds-checked enemy. */
+	public inline function enemyActorScenarioIdAt(index:Int):ScenarioId
+		return enemies[index].authoredId;
+
+	/** Validated atlas for one bounds-checked enemy. */
+	public inline function enemyActorPresentationAssetAt(index:Int):String
+		return enemies[index].presentationAsset;
+
+	/** Validated first atlas cell for one bounds-checked enemy. */
+	public inline function enemyActorPresentationCellAt(index:Int):Int
+		return enemies[index].presentationCellIndex;
+
+	/** True when one listed enemy has the supplied runtime identity. */
+	public function hasEnemyActor(id:EntityId):Bool {
+		for (enemy in enemies)
+			if (enemy.entityId == id)
+				return true;
+		return false;
+	}
 
 	/** Validated atlas for one bounds-checked dialogue actor. */
 	public inline function dialogueActorPresentationAssetAt(index:Int):String
@@ -303,10 +345,6 @@ final class PlayableLevelView {
 					return actor.presentationCellIndex;
 		return -1;
 	}
-
-	/** Validated entity-atlas cell selected by the enemy actor content. */
-	public inline function enemyActorPresentationCell():Int
-		return enemyCell;
 
 	/** Number of generic interactables retained in deterministic authored order. */
 	public inline function statefulObjectCount():Int
@@ -476,25 +514,9 @@ final class ActivePlayableLevel {
 	static function prepare(candidate:RuntimeLevelCandidate):PlayableLevelPreparationResult {
 		final actorBindings = candidate.generation().actorBindings();
 		final dialogueActors = collectDialogueActors(actorBindings);
-		var enemyActorId = EntityId.invalid();
-		var enemyAuthoredId = new ScenarioId("");
-		var enemyPresentationAsset = "";
-		var enemyPresentationCell = -1;
-		for (binding in actorBindings)
-			switch binding.role {
-				case DialogueNpc(_):
-				case EnemyActor:
-					if (enemyActorId.isValid())
-						return PlayableLevelNotPrepared(EnemyActorAmbiguous);
-					enemyActorId = binding.entityId;
-					enemyAuthoredId = binding.authoredId;
-					enemyPresentationAsset = binding.presentationAsset;
-					enemyPresentationCell = binding.presentationCellIndex;
-			};
+		final enemies = collectEnemyActors(actorBindings);
 		if (dialogueActors.length == 0)
 			return PlayableLevelNotPrepared(DialogueActorMissing);
-		if (!enemyActorId.isValid())
-			return PlayableLevelNotPrepared(EnemyActorMissing);
 
 		final fluidPresentation = candidate.generation().presentation().fluidRequests();
 		if (fluidPresentation.length == 0)
@@ -513,9 +535,8 @@ final class ActivePlayableLevel {
 				yMilli: binding.transform.yMilli,
 				zMilli: binding.transform.zMilli
 			});
-		return PlayableLevelPrepared(new PlayableLevelView(candidate, dialogueActors, enemyActorId, enemyAuthoredId, enemyPresentationAsset,
-			enemyPresentationCell, candidate.generation().statefulObjectBindings(), loadedItems, candidate.generation().plan().player().transform,
-			waterPresentationCell));
+		return PlayableLevelPrepared(new PlayableLevelView(candidate, dialogueActors, enemies, candidate.generation().statefulObjectBindings(), loadedItems,
+			candidate.generation().plan().player().transform, waterPresentationCell));
 	}
 }
 

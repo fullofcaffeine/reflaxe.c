@@ -58,7 +58,8 @@ the stable-value and control-flow proof.
 - arithmetic compound assignment plus prefix/postfix numeric increment and
   decrement through explicit load/operation/store;
 - `Std.int(Float)` through the defined saturating/truncating primitive
-  conversion;
+  conversion, with a validated direct integer-division path only for the exact
+  `Std.int(Int / positiveConstant)` form;
 - `c.IntConvert.exact` between admitted integer carriers when the source range
   is a subset of the inferred target range, and `c.IntConvert.modulo` when the
   inferred target is unsigned; HxcIR retains exact-versus-modulo meaning and
@@ -147,10 +148,9 @@ scope.
 
 ## Bounded uncaught `throw`
 
-This stage supports the case where the complete reachable Haxe graph contains
-no `try` expression, so every admitted `throw` is known at compile time to be
-uncaught. “Uncaught” means no Haxe code can receive the thrown value and
-continue. The generated program therefore:
+A typed (non-`Dynamic`) `throw` with no catch of the identical type in its own
+function is lowered as uncaught. “Uncaught” means no Haxe code can receive the
+thrown value and continue. The generated program therefore:
 
 1. evaluates the payload exactly once, preserving any calls or other observable
    work in that expression;
@@ -169,11 +169,62 @@ already-validated decision rather than discovering exception behavior while
 printing. Constructor lowering keeps its earlier `IRFTPropagate` status path
 because a constructor caller already owns that explicit failure contract.
 
-This is deliberately not full exception support. A program with
-`try`/`catch`/`finally` still fails with source-positioned `HXC1001`, and this
-stage does not transport a payload between functions or add hidden status
-returns to ordinary Haxe signatures. General exception frames, caught payloads,
-and `finally` completion remain owned by E4.T09. The focused cleanup fixture
+This is deliberately not full exception support. Today an exception reaches a
+handler in two cases only:
+
+- a typed throw reaches a catch of the identical type in the same function,
+  through ordinary C control flow; and
+- a `Dynamic` throw reaches the nearest `Dynamic` catch-all
+  (`catch (e:Dynamic)`), even in a calling function, through the contained
+  exception runtime. Only a catch-all pushes the runtime frame, so a typed
+  catch between the throw and that frame is skipped. A `break` or `continue`
+  out of a catch-all inside a loop currently leaves its frame behind, so a
+  later `Dynamic` throw can reach the wrong handler; that defect is tracked
+  by `haxe_c-53k.16`, and the check below assumes balanced frames.
+
+A typed throw does not travel between functions: ordinary calls carry no
+exception failure edge and gain no hidden status return, and a caller in an
+ordinary function turns a failable constructor's failure status into
+`abort()`. So some calls would compile to C that aborts, or runs the wrong
+handler, where Haxe runs a caller's catch. haxe.c rejects each such call with
+source-positioned `HXC1001` before lowering, instead of compiling it
+(`CBodyEscapingThrowAnalysis`, `haxe_c-53k.10`):
+
+- `cross-function-exception-propagation`: a call or `new` inside a `try` that
+  can reach a body that lets a typed throw escape, directly or through the
+  bodies it calls outside a `try`;
+- `cross-function-Dynamic-exception-to-typed-catch`: a call whose innermost
+  `try` has typed catches and that can reach a body that lets a `Dynamic`
+  throw escape.
+
+The check covers functions, constructors, class and static initializers, and
+each function literal or local function inside them. It is conservative:
+
+- it does not compare exception and catch types;
+- an instance call may reach a same-named method whose owner is related to the
+  receiver's static class: the class, an ancestor, a subclass or
+  implementation, or an owner that shares a subclass with it (a class can take
+  a method from one parent and an interface from another);
+- a body runs through a function value when it is a function literal, or a
+  method or constructor that some body uses as a value instead of calling it.
+  A call through a function value, and any call that passes a function
+  argument (a built-in such as `Array.sort` may call it; an enum constructor
+  does not), counts as throwing whenever such a body lets a throw escape
+  (`indirect` and `function-argument` in the diagnostic);
+- a `dynamic` method's declared body is its initial value, so calling or
+  reading the method may run it, and a replaced value counts as a function
+  value;
+- a call or read by name on a `Dynamic` or anonymous value (`d.go()`) may
+  reach every lowered function of that name, because the call graph can
+  resolve it to a class method;
+- `trace` is lowered by the compiler and runs no Haxe body, so it never
+  counts as throwing.
+
+A Haxe catch that merely accepts the thrown value (an `Int` thrown into a
+`Float` catch in the same function) is not identical, so the lowering still
+stops there; that local gap is tracked by `haxe_c-53k.14`. Carrying
+a typed throw to a caller's handler, typed catches for `Dynamic` payloads,
+general exception frames, and `finally` completion remain owned by E4.T09. The focused cleanup fixture
 creates an owned Haxe array, throws after reading it, and proves under strict C
 and AddressSanitizer/UndefinedBehaviorSanitizer builds that the array is
 released before the final fail-stop.

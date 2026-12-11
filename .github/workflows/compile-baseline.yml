@@ -1,0 +1,250 @@
+name: Compile-time baseline
+
+# Measures how long the pinned compiler takes to turn Caxecraft's Haxe source
+# into C on GitHub-hosted runners, so speed work can be judged against numbers
+# from an uncontended machine instead of single samples from a busy laptop.
+#
+# Each repeated-build job runs the existing compiler profiler for one workload:
+# five fresh compiler processes (cold), one unmeasured request that warms a
+# compile server, then five requests to that server (warm). The edit job runs
+# five independent sequences, each against its own fresh compile server: a cold
+# prime request, an unchanged warm request, and a warm request after one private
+# Haxe edit.
+# Both profilers record a checked phase tree (input capture, lowering,
+# validation, naming, C construction, printing, reports) and stop at generated
+# C. The eval-methods job runs one plain and one `-D times.eval` cold build of
+# the playable game and ranks the interpreted Haxe methods by self time and
+# call count (haxe_c-wlap.3). It runs on Ubuntu only: Haxe hides table rows
+# under 0.01 raw timer units, which is 10 ms there but about 0.42 s on the
+# Apple silicon macOS runners. Native C compilation and linking are not
+# measured here; the Raylib desktop job in governance.yml builds and links the
+# game natively, and its step durations are today's only record of that time.
+#
+# This workflow is a measurement and is not a required check. Its reports feed
+# the baseline table in docs/test-performance.md (Beads owner haxe_c-wlap.1).
+# The repeated-build jobs raise the per-request ceiling to 600 seconds only so
+# one slow sample cannot discard a whole run; it is not a budget.
+#
+# How to run it: manual dispatch needs this file on the default branch. On a
+# pull request, add the `compile-baseline` label; remove and re-add it to run
+# again. Ordinary pushes never start it, and a new run never cancels one that
+# is still measuring.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types:
+      - labeled
+
+permissions:
+  contents: read
+
+concurrency:
+  # Key the group on the trigger too, so adding an unrelated label (a run whose
+  # jobs all skip) cannot replace a baseline run that is waiting to start.
+  group: compile-baseline-${{ github.ref }}-${{ github.event.label.name || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  repeated-builds:
+    name: Cold and warm (${{ matrix.workload }}, ${{ matrix.os }})
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+        workload:
+          - runtime-free
+          - runtime-level-loader
+          - playable
+          - editor-shell
+    steps:
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Resolve exact Haxe and Lix tools
+        run: npm ci
+
+      - name: Record runner facts before measuring
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          # On its own line so that a failed probe stops the step instead of
+          # writing an empty value.
+          cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          {
+            echo "head_sha=$HEAD_SHA"
+            echo "runner_os=$RUNNER_OS"
+            echo "runner_arch=$RUNNER_ARCH"
+            echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "cpus=$(getconf _NPROCESSORS_ONLN)"
+            echo "cpu_model=$cpu_model"
+            echo "load_before=$(uptime)"
+          } > "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Profile cold and warm compiles
+        shell: bash
+        run: >-
+          npm run profile:caxecraft-compiler --
+          --workload "${{ matrix.workload }}"
+          --runs 5
+          --timeout-seconds 600
+          --output "$RUNNER_TEMP/baseline/profile.json"
+
+      - name: Record runner load after measuring
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          echo "load_after=$(uptime)" >> "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Preserve the profile
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compile-baseline-${{ matrix.os }}-${{ matrix.workload }}
+          path: ${{ runner.temp }}/baseline/
+          if-no-files-found: error
+          retention-days: 30
+
+  one-module-edit:
+    name: One-module edit (playable, ${{ matrix.os }})
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Resolve exact Haxe and Lix tools
+        run: npm ci
+
+      - name: Record runner facts before measuring
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          # On its own line so that a failed probe stops the step instead of
+          # writing an empty value.
+          cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          {
+            echo "head_sha=$HEAD_SHA"
+            echo "runner_os=$RUNNER_OS"
+            echo "runner_arch=$RUNNER_ARCH"
+            echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "cpus=$(getconf _NPROCESSORS_ONLN)"
+            echo "cpu_model=$cpu_model"
+            echo "load_before=$(uptime)"
+          } > "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Profile one-module edits
+        shell: bash
+        run: >-
+          npm run profile:caxecraft-incremental-edit --
+          --runs 5
+          --output "$RUNNER_TEMP/baseline/incremental-edit.json"
+
+      - name: Record runner load after measuring
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          echo "load_after=$(uptime)" >> "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Preserve the profile
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compile-baseline-${{ matrix.os }}-one-module-edit
+          path: ${{ runner.temp }}/baseline/
+          if-no-files-found: error
+          retention-days: 30
+
+  eval-methods:
+    name: Interpreted method profile (playable, ubuntu-latest)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Resolve exact Haxe and Lix tools
+        run: npm ci
+
+      - name: Record runner facts before measuring
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          # On its own line so that a failed probe stops the step instead of
+          # writing an empty value.
+          cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          {
+            echo "head_sha=$HEAD_SHA"
+            echo "runner_os=$RUNNER_OS"
+            echo "runner_arch=$RUNNER_ARCH"
+            echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "cpus=$(getconf _NPROCESSORS_ONLN)"
+            echo "cpu_model=$cpu_model"
+            echo "load_before=$(uptime)"
+          } > "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Rank interpreted Haxe methods
+        shell: bash
+        run: >-
+          npm run profile:caxecraft-compiler --
+          --eval-methods
+          --workload playable
+          --top 50
+          --output "$RUNNER_TEMP/baseline/eval-methods.json"
+          | tee "$RUNNER_TEMP/baseline/eval-methods.txt"
+
+      - name: Record runner load after measuring
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          echo "load_after=$(uptime)" >> "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Preserve the profile
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compile-baseline-ubuntu-latest-eval-methods
+          path: ${{ runner.temp }}/baseline/
+          if-no-files-found: error
+          retention-days: 30

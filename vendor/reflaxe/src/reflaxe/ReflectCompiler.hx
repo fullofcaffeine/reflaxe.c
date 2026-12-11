@@ -192,10 +192,163 @@ class ReflectCompiler {
 	// =======================================================
 	// * Private Members
 	// =======================================================
-	static var haxeProvidedModuleTypes: Null<Array<ModuleType>>;
+	// The initializer makes the macro interpreter reset this between requests,
+	// so no typed object from an earlier request stays reachable here.
+	static var haxeProvidedModuleTypes: Null<Array<ModuleType>> = null;
 
 	static function onAfterTyping(moduleTypes: Array<ModuleType>) {
 		haxeProvidedModuleTypes = moduleTypes;
+		markTypedIn(moduleTypes);
+	}
+
+	// =======================================================
+	// * Typed-since-publication tokens (haxe.c local patch, haxe_c-wlap.8)
+	// =======================================================
+	// The build-cache hook above sees only classes whose build macro runs
+	// again in the current request. It misses a module that an editor's
+	// JSON-RPC diagnostics request or a failed build typed (Haxe restores it
+	// from the cache in the next build), and `@:generic` class instances, for
+	// which Haxe runs no global build macro. Every type therefore carries the
+	// request that typed it, and a type counts as "typed since the last
+	// publication" when that request never published output. The owner field
+	// keeps a token copied onto another type (a macro companion built with
+	// `meta: base.meta.get()`) from being trusted. Only strings persist across
+	// requests; no typed object is retained.
+
+	/** Metadata name of the per-type request token: `@:reflaxe.typedIn(token, owner)`. */
+	public static inline final TYPED_IN_META = ":reflaxe.typedIn";
+
+	static var requestToken: Null<String> = null;
+	@:persistent static var requestCounter = 0;
+	@:persistent static var publishedTokens: Null<Map<String, Bool>> = null;
+
+	/**
+		Give every type that Haxe typed in this request this request's token.
+
+		A type that Haxe restored from its server cache keeps the token it had,
+		because Haxe saves and restores type metadata. The owner names the type
+		itself, so metadata copied from another type (a macro companion built
+		with `meta: base.meta.get()`) is replaced instead of trusted.
+	**/
+	static function markTypedIn(moduleTypes: Array<ModuleType>) {
+		#if eval
+		if(requestToken == null) {
+			requestCounter++;
+			requestToken = Std.string(Sys.time()) + "/" + requestCounter;
+		}
+		final token: String = requestToken;
+		// Outside every source file: editor requests read the metadata of
+		// cached modules, and a real file position could confuse them.
+		final pos = Context.makePosition({ file: "?reflaxe.typedIn", min: 0, max: 0 });
+		for(moduleType in moduleTypes) {
+			final base = typedInBaseType(moduleType);
+			final owner = typedInOwner(base);
+			final entries = base.meta.extract(TYPED_IN_META);
+			if(entries.length == 1 && typedInParam(entries[0], 1) == owner) {
+				continue;
+			}
+			if(entries.length > 0) {
+				base.meta.remove(TYPED_IN_META);
+			}
+			base.meta.add(TYPED_IN_META, [
+				{ expr: EConst(CString(token)), pos: pos },
+				{ expr: EConst(CString(owner)), pos: pos }
+			], pos);
+		}
+		#end
+	}
+
+	/**
+		Record the tokens of every type in a request that published output.
+
+		Called only after the compiler finished writing. A request that failed,
+		or that generated nothing (such as a diagnostics request), never calls
+		this, so its tokens stay unpublished.
+	**/
+	static function markPublished(moduleTypes: Array<ModuleType>) {
+		final published: Map<String, Bool> = [];
+		for(moduleType in moduleTypes) {
+			final token = typedInToken(typedInBaseType(moduleType));
+			if(token != null) {
+				published.set(token, true);
+			}
+		}
+		publishedTokens = published;
+	}
+
+	/**
+		Returns the class paths typed since the last published output.
+
+		`null` means no publication is recorded since Reflaxe's persistent macro
+		state began: a new server, a define (signature) change, or Haxe typing
+		this macro module again all start that state afresh, so every class
+		counts as new. Otherwise the result is a sorted list of the current
+		request's classes whose token is missing or was never published. A
+		token says when a type was typed, not that a particular output folder
+		holds its output, and it cannot see an edit that Haxe itself did not
+		notice (for example one made in the same second as the last request).
+	**/
+	public static function getTypedSinceLastPublicationClassPaths(): Null<Array<String>> {
+		final published = publishedTokens;
+		if(published == null) {
+			return null;
+		}
+		final unique: Map<String, Bool> = [];
+		for(moduleType in (haxeProvidedModuleTypes != null ? haxeProvidedModuleTypes : [])) {
+			switch(moduleType) {
+				case TClassDecl(reference): {
+					final cls = reference.get();
+					final token = typedInToken(cls);
+					if(token == null || !published.exists(token)) {
+						unique.set(cls.pack.concat([cls.name]).join("."), true);
+					}
+				}
+				case _:
+			}
+		}
+		final paths = [for(path in unique.keys()) path];
+		paths.sort((left, right) -> left < right ? -1 : left > right ? 1 : 0);
+		return paths;
+	}
+
+	static function typedInBaseType(moduleType: ModuleType): BaseType {
+		return switch(moduleType) {
+			case TClassDecl(reference): reference.get();
+			case TEnumDecl(reference): reference.get();
+			case TTypeDecl(reference): reference.get();
+			case TAbstract(reference): reference.get();
+		}
+	}
+
+	static function typedInOwner(base: BaseType): String {
+		// Haxe applies `@:native` renames after typing and keeps the original
+		// path in `@:realPath`; using it keeps the owner stable across that rename.
+		final realPath = base.meta.extract(":realPath");
+		if(realPath.length == 1 && realPath[0].params != null && realPath[0].params.length == 1) {
+			switch(realPath[0].params[0].expr) {
+				case EConst(CString(path)): return base.module + "|" + path;
+				case _:
+			}
+		}
+		return base.module + "|" + base.pack.concat([base.name]).join(".");
+	}
+
+	static function typedInToken(base: BaseType): Null<String> {
+		final entries = base.meta.extract(TYPED_IN_META);
+		if(entries.length != 1 || typedInParam(entries[0], 1) != typedInOwner(base)) {
+			return null;
+		}
+		return typedInParam(entries[0], 0);
+	}
+
+	static function typedInParam(entry: MetadataEntry, index: Int): Null<String> {
+		if(entry.params == null || entry.params.length != 2) {
+			return null;
+		}
+		return switch(entry.params[index].expr) {
+			case EConst(CString(value)): value;
+			case _: null;
+		}
 	}
 
 	static function onAfterGenerate() {
@@ -303,6 +456,10 @@ class ReflectCompiler {
 		// Generate files
 		generateFiles(compiler);
 		compiler.onOutputComplete();
+
+		// haxe.c local patch (haxe_c-wlap.8): output is complete, so every type
+		// of this request is now published.
+		markPublished(haxeProvidedModuleTypes != null ? haxeProvidedModuleTypes : []);
 	}
 
 	/**
