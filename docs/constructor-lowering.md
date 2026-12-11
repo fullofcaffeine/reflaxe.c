@@ -77,9 +77,42 @@ the receiving boundary has its own proven lifetime.
 A local or owned child may also be passed to a known ordinary Haxe function.
 When that concrete class has no longer-lived use anywhere in the reachable
 program, the callee receives a checked caller-owned parameter: it may read and
-mutate the object only for that call. This parameter-borrow slice still forbids
-creating another local alias inside the callee, as well as storing, throwing,
-capturing in a constructor, or forwarding the borrow to an unproven call.
+mutate the object only for that call. This parameter-borrow slice forbids
+storing, throwing, capturing in a constructor, or forwarding the borrow to an
+unproven call.
+
+The callee may also give a concrete-class parameter a second name. A local is
+an *immutable alias* when it is initialized with the parameter (or with
+another immutable alias), has the same concrete, non-generic class type
+(`Null<T>` and `T` count as the same), and the function never replaces that
+local or reads it inside a nested function. For example:
+
+```haxe
+static function read(value:Null<CheckedCell>):Int {
+	var selected = value;          // immutable alias of `value`
+	final first = selected.left;
+	final extra = unrelated(1);
+	return first + selected.right + extra;
+}
+
+read(new CheckedCell(19, 23));     // the caller builds the cell on its stack
+```
+
+The alias names the caller's object exactly like the parameter, so returning,
+storing, throwing, constructing with, capturing, or forwarding the alias counts
+as doing that to the parameter. Forwarding it to a helper keeps the borrow only
+when that helper also borrows. Changing a field through the alias is allowed.
+A local that is later replaced (even with `null`) or read inside a closure is
+not an immutable alias: the parameter stays owning, and a caller's direct
+`new` argument then fails with `HXC1001` instead of compiling
+(`haxe_c-oogu.10` owns replaced and captured aliases). Interface, record, and
+generic parameters, and a class parameter copied into a local of an
+interface or superclass type, are not aliases either: they keep the older rule, so such a parameter
+stays owning exactly as before. Constructors keep the
+older rule, where any local initialized from a parameter counts as an escape,
+because their forwarding is not refined. The rule lives in
+`CBodyParameterBorrowSummary.collectParameterAliases`, which the initial
+escape summary and the forwarding refiner share (`haxe_c-s0bp`).
 HxcIR records such function parameters as `ownership=borrowed-class` and
 validates their no-escape rule before C is chosen. If a reachable signature
 returns that class, whole-program planning instead selects the managed
@@ -664,6 +697,7 @@ npm run test:constructor-lowering
 npm run test:constructor-early-exit
 npm run test:constructor-direct-receiver
 npm run test:constructor-direct-argument
+npm run test:constructor-parameter-alias
 npm run test:virtual-dispatch
 npm run test:class-layout
 npm run test:hxc-ir
@@ -684,6 +718,15 @@ left-to-right evaluation around fresh managed arguments, fallible-constructor
 cleanup, immediate reverse cleanup after the call, split/package/unity output,
 warm-server determinism, strict GCC/Clang C11 at `-O0` and `-O2`, and
 sanitizers without running unrelated constructor fixtures.
+
+Use `test:constructor-parameter-alias` for immutable local aliases of a
+call-bounded parameter. It checks the natural checked-local program and a
+loop-call alias under Eval, in both typed-module orders, as strict C11 at
+`-O0` and `-O2` and under sanitizers, including the null-input fail-stop and
+that every argument stays in automatic storage. It also checks that an
+interface parameter copied into a local still compiles as an owning
+parameter, and the exact `HXC1001` for a replaced or captured alias. The summary-level alias
+contracts are in `npm run test:hxc-ir`.
 
 Use `test:constructor-managed-record-argument` for fresh closed records whose
 fields own managed values. It checks named, immediate-receiver, inline-child,

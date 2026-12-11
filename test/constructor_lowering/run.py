@@ -44,6 +44,9 @@ ENUM_PAYLOAD_PARAMETER = FIXTURES / "enum_payload_parameter"
 DIRECT_RECEIVER = FIXTURES / "direct_receiver"
 DIRECT_RECEIVER_FAILURE = FIXTURES / "direct_receiver_failure"
 DIRECT_ARGUMENT = FIXTURES / "direct_argument"
+PARAMETER_ALIAS = FIXTURES / "parameter_alias"
+BORROWED_ALIAS = FIXTURES / "borrowed_alias"
+PARAMETER_ALIAS_INTERFACE = FIXTURES / "parameter_alias_interface"
 OWNED_FALLIBLE = FIXTURES / "owned_fallible"
 FACTORY_RETURN = FIXTURES / "factory_return"
 EARLY_EXIT = FIXTURES / "early_exit"
@@ -79,10 +82,6 @@ EXPECTED_CONSTRUCTORS = {
     "constructor.OwnedCounter": (False, False),
 }
 NEGATIVE_CASES = {
-    "borrowed_alias": (
-        "TNew(stack-reference-escape:static-call-argument:0,"
-        "target=function.Main.alias)"
-    ),
     "borrowed_constructor": (
         "TNew(stack-reference-escape:static-call-argument:0,"
         "target=function.Main.observe)"
@@ -112,6 +111,10 @@ NEGATIVE_CASES = {
     "array_parameter_escape": "TField(static:values:reference-Array-non-null)",
     "native_layout": "TNew(unsupported-native-layout:NativeRecord)",
     "owned_mutable": "field:child:owned-class-field-must-be-final",
+    # A replaced or captured local alias keeps its parameter owning
+    # (haxe_c-s0bp); haxe_c-oogu.10 owns replaced and captured aliases.
+    "parameter_alias_replaced": "TNew(stack-construction-requires-direct-local)",
+    "parameter_alias_captured": "TNew(stack-construction-requires-direct-local)",
 }
 REQUIRED_NATIVE_COVERAGE = frozenset(
     {
@@ -263,6 +266,18 @@ DIRECT_RECEIVER_NATIVE_COVERAGE = frozenset(
         "constructor-direct-receiver-result-transfer",
     }
 )
+# Immutable local aliases of a call-bounded parameter (haxe_c-s0bp): the
+# natural checked-local program builds its argument in automatic storage,
+# reads it through a local alias, and stops at the first null dereference;
+# a loop-call alias keeps the same stack object across repeated calls.
+PARAMETER_ALIAS_NATIVE_COVERAGE = frozenset(
+    {
+        "parameter-alias-immutable-local",
+        "parameter-alias-null-fail-stop",
+    }
+)
+BORROWED_ALIAS_NATIVE_COVERAGE = frozenset({"parameter-alias-loop-call"})
+PARAMETER_ALIAS_INTERFACE_NATIVE_COVERAGE = frozenset({"parameter-alias-interface-stays-owning"})
 DIRECT_RECEIVER_FAILURE_NATIVE_COVERAGE = frozenset(
     {
         "constructor-direct-receiver-partial-cleanup",
@@ -1918,6 +1933,190 @@ def render_direct_receiver_failure_project(
     )
 
 
+def validate_alias_stack_storage(output: Path, *, storage_type: str, count: int) -> None:
+    """Require the alias program's argument objects to live in automatic storage."""
+
+    main = (output / "src" / "modules" / "Main.c").read_text(encoding="utf-8")
+    declarations = main.count(f"struct {storage_type} hxc_l_tmp_object_storage_n")
+    allocations = [
+        path.name for path in sorted(output.rglob("*.c")) if "hxc_gc_allocate(" in path.read_text(encoding="utf-8")
+    ]
+    plan = json.loads((output / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
+    features = {entry.get("id") for entry in plan.get("selectedFeatures", [])}
+    if declarations != count or allocations or "gc" in features:
+        raise ConstructorLoweringFailure(
+            f"{output.name} did not keep {count} {storage_type} argument(s) in automatic storage: "
+            f"declarations={declarations}, allocations={allocations}, features={sorted(features)}"
+        )
+
+
+def render_alias_project(
+    fixture_root: Path,
+    *,
+    fixture: Path,
+    slug: str,
+    coverage: frozenset[str],
+    expected_stdout: str,
+    expected_exit: int,
+    stack_storage: tuple[str, int] | None = None,
+) -> CFixtureProject:
+    """Render one immutable-alias program in both typed-module orders.
+
+    `stack_storage` names the argument struct type and how many automatic
+    objects `main` must build, so a silent move to collector allocation fails.
+    """
+
+    normal = fixture_root / f"{slug}-split"
+    reverse = fixture_root / f"{slug}-split-reverse"
+    for label, result in (
+        (f"{slug}", custom_target(fixture, normal, layout="split", runtime_diagnostics="off")),
+        (
+            f"reversed {slug}",
+            custom_target(fixture, reverse, layout="split", reverse=True, runtime_diagnostics="off"),
+        ),
+    ):
+        if result.returncode != 0 or result.stdout or result.stderr:
+            raise ConstructorLoweringFailure(
+                f"{label} compile failed\n"
+                f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+    if generated_tree(normal) != generated_tree(reverse):
+        raise ConstructorLoweringFailure(f"{slug} output changed with typed-module order")
+    if stack_storage is not None:
+        validate_alias_stack_storage(normal, storage_type=stack_storage[0], count=stack_storage[1])
+    return CFixtureProject(
+        f"constructor-{slug}",
+        tuple(path.relative_to(fixture_root).as_posix() for path in sorted(normal.rglob("*.c"))),
+        tuple(path.relative_to(fixture_root).as_posix() for path in sorted((normal / "include").rglob("*.h"))),
+        tuple(
+            path.relative_to(fixture_root).as_posix()
+            for path in (normal / "include", normal / "runtime" / "include")
+            if path.is_dir()
+        ),
+        expected_stdout,
+        tuple(sorted((*coverage, "strict-c11"))),
+        expected_exit=expected_exit,
+    )
+
+
+def render_alias_projects(fixture_root: Path) -> tuple[CFixtureProject, ...]:
+    """Render the positive immutable-alias programs (haxe_c-s0bp)."""
+
+    return (
+        render_alias_project(
+            fixture_root,
+            fixture=PARAMETER_ALIAS,
+            slug="parameter-alias",
+            coverage=PARAMETER_ALIAS_NATIVE_COVERAGE,
+            expected_stdout="checked local alias ok\n",
+            expected_exit=-signal.SIGABRT,
+            stack_storage=("hxc_CheckedCell", 2),
+        ),
+        render_alias_project(
+            fixture_root,
+            fixture=BORROWED_ALIAS,
+            slug="borrowed-alias",
+            coverage=BORROWED_ALIAS_NATIVE_COVERAGE,
+            expected_stdout="",
+            expected_exit=0,
+            stack_storage=("hxc_BorrowedAliasValue", 1),
+        ),
+        render_alias_project(
+            fixture_root,
+            fixture=PARAMETER_ALIAS_INTERFACE,
+            slug="parameter-alias-interface",
+            coverage=PARAMETER_ALIAS_INTERFACE_NATIVE_COVERAGE,
+            expected_stdout="7\n",
+            expected_exit=0,
+        ),
+    )
+
+
+def check_alias_oracles() -> None:
+    """Check the alias programs under Eval before trusting their C."""
+
+    for fixture, expected_stdout, succeeds in (
+        (PARAMETER_ALIAS, "checked local alias ok\n", False),
+        (BORROWED_ALIAS, "", True),
+        (PARAMETER_ALIAS_INTERFACE, "7\n", True),
+    ):
+        result = run_bounded_process(
+            [development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"],
+            cwd=ROOT,
+            env=haxe_environment(),
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if result.stdout != expected_stdout or (result.returncode == 0) != succeeds:
+            raise ConstructorLoweringFailure(
+                f"pinned Haxe oracle for {fixture.name} changed\n"
+                f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+
+
+def check_parameter_alias_only(*, requested_toolchain: str) -> None:
+    """Run the immutable local alias contract without unrelated fixtures."""
+
+    check_alias_oracles()
+    with tempfile.TemporaryDirectory(prefix="hxc-parameter-alias-focused-") as temporary:
+        root = Path(temporary)
+        fixture_root = root / "fixture"
+        projects = tuple(
+            sorted(render_alias_projects(fixture_root), key=lambda project: project.identifier.encode("utf-8"))
+        )
+        required_coverage = (
+            PARAMETER_ALIAS_NATIVE_COVERAGE
+            | BORROWED_ALIAS_NATIVE_COVERAGE
+            | PARAMETER_ALIAS_INTERFACE_NATIVE_COVERAGE
+            | {"strict-c11"}
+        )
+        for optimization in ("-O0", "-O2"):
+            report = run_c_fixture_corpus(
+                suite=f"constructor-parameter-alias-{optimization[1:].lower()}",
+                projects=projects,
+                fixture_root=fixture_root,
+                build_root=root / f"c-build-{optimization[1:].lower()}",
+                repository_root=ROOT,
+                requested_toolchain=requested_toolchain,
+                strict_flags=(*C11_STRICT_FLAGS, optimization),
+            )
+            validate_report(report, required_coverage=required_coverage)
+        available_families = {
+            toolchain.family for toolchain in resolve_toolchains(requested_toolchain, repository_root=ROOT)
+        }
+        if "clang" in available_families:
+            # The stack argument must stay valid for every alias read: run the
+            # same programs under AddressSanitizer and UndefinedBehaviorSanitizer.
+            report = run_c_fixture_corpus(
+                suite="constructor-parameter-alias-sanitized",
+                projects=tuple(
+                    replace(project, link_arguments=("-fsanitize=address,undefined",)) for project in projects
+                ),
+                fixture_root=fixture_root,
+                build_root=root / "c-build-sanitized",
+                repository_root=ROOT,
+                requested_toolchain="clang",
+                strict_flags=(*C11_STRICT_FLAGS, *SANITIZER_FLAGS),
+            )
+            validate_report(report, required_coverage=required_coverage)
+        for directory in ("parameter_alias_replaced", "parameter_alias_captured"):
+            output = root / directory
+            result = custom_target(FIXTURES / directory, output)
+            combined = result.stdout + result.stderr
+            if (
+                result.returncode == 0
+                or "HXC1001" not in combined
+                or NEGATIVE_CASES[directory] not in combined
+                or generated_files(output)
+            ):
+                raise ConstructorLoweringFailure(
+                    f"{directory} did not fail closed with exact HXC1001 and no output\n"
+                    f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+                )
+
+
 def render_managed_record_argument_failure_project(
     fixture_root: Path,
 ) -> CFixtureProject:
@@ -2721,6 +2920,8 @@ def check_native(
                 coverage=FACTORY_RETURN_NATIVE_COVERAGE,
                 validate_project=validate_factory_return_project,
             )
+            check_alias_oracles()
+            alias_projects = render_alias_projects(fixture_root)
             parameter_projects = (
                 record_projects
                 + managed_record_argument_projects
@@ -2740,6 +2941,7 @@ def check_native(
                 + direct_argument_projects
                 + owned_fallible_projects
                 + factory_return_projects
+                + alias_projects
             )
             projects.extend(parameter_projects)
         ordered_projects = tuple(
@@ -2777,6 +2979,9 @@ def check_native(
                     | DIRECT_ARGUMENT_NATIVE_COVERAGE
                     | OWNED_FALLIBLE_NATIVE_COVERAGE
                     | FACTORY_RETURN_NATIVE_COVERAGE
+                    | PARAMETER_ALIAS_NATIVE_COVERAGE
+                    | BORROWED_ALIAS_NATIVE_COVERAGE
+                    | PARAMETER_ALIAS_INTERFACE_NATIVE_COVERAGE
                 )
             validate_report(native_report, required_coverage=required_coverage)
             encoded = report_json(native_report, compact=True)
@@ -4514,6 +4719,7 @@ def parse_args(arguments: Iterable[str]) -> argparse.Namespace:
     parser.add_argument("--native-only", action="store_true")
     parser.add_argument("--direct-receiver-only", action="store_true")
     parser.add_argument("--direct-argument-only", action="store_true")
+    parser.add_argument("--parameter-alias-only", action="store_true")
     parser.add_argument("--managed-record-argument-only", action="store_true")
     parser.add_argument("--managed-enum-argument-only", action="store_true")
     parser.add_argument("--nullable-recursive-factory-only", action="store_true")
@@ -4555,6 +4761,14 @@ def main(arguments: Iterable[str] = ()) -> int:
             print(
                 "constructor-lowering: OK: direct fresh call argument Eval/C11/"
                 "sanitizer/layout/server/determinism matrix passed"
+            )
+            return 0
+        if args.parameter_alias_only:
+            check_parameter_alias_only(requested_toolchain=args.toolchain)
+            print(
+                "constructor-lowering: OK: immutable local parameter aliases kept "
+                "call-bounded borrowing, strict C11 O0/O2 and sanitizer execution, "
+                "null fail-stop, determinism, and exact replaced/captured rejections"
             )
             return 0
         if args.managed_record_argument_only:

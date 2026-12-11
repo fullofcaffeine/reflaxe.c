@@ -32,6 +32,25 @@ class BorrowRefinementSubject {
 		sentinel(a);
 	}
 
+	/** Forwarding an immutable alias to a retaining helper retains the parameter. */
+	public static function aliasToSink(a:RefinementValue):Void {
+		final copy = a;
+		sink(copy);
+	}
+
+	/** Forwarding an immutable alias to a borrowing helper keeps the borrow. */
+	public static function aliasToSafe(a:RefinementValue):Int {
+		final copy = a;
+		final again = copy;
+		return safe(again);
+	}
+
+	/** An alias forwarded to an unknown target revokes the borrow. */
+	public static function aliasToUnknownTarget(a:RefinementValue):Void {
+		final copy = a;
+		unknown(copy);
+	}
+
 	public static function cycleA(a:RefinementValue):Void
 		cycleB(a);
 

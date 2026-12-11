@@ -1,6 +1,7 @@
 package reflaxe.c.lowering;
 
 #if (macro || reflaxe_runtime)
+import haxe.ds.IntMap;
 import haxe.macro.Type;
 import haxe.macro.TypedExprTools;
 
@@ -24,6 +25,15 @@ typedef CBodyBorrowFunction = {
 	final body:TypedExpr;
 	final parameters:Array<CBodyBorrowParameter>;
 	final refinable:Bool;
+
+	/**
+		Immutable local alias compiler ID -> parameter compiler ID, from
+		`CBodyParameterBorrowSummary.collectParameterAliases`. Passing an alias
+		to a call is a forwarding use of its parameter. Required for every
+		function whose initial summary admitted aliases; omitted, no local
+		counts as an alias.
+	**/
+	final ?parameterAliases:IntMap<Int>;
 }
 
 /** An exact known callee; instance signatures reserve parameter zero for the receiver. */
@@ -94,7 +104,7 @@ function refineBorrowing(functions:Array<CBodyBorrowFunction>, resolve:TypedExpr
 				switch expression.expr {
 					case TCall(callee, arguments):
 						for (argumentIndex in 0...arguments.length)
-							if (isDirectParameterValue(arguments[argumentIndex], parameter.compilerId)) {
+							if (isDirectParameterValue(arguments[argumentIndex], parameter.compilerId, fn.parameterAliases)) {
 								resolvedTargets++;
 								final target = resolve(callee);
 								final targetParameters = target == null ? null : states.get(target.functionId);
@@ -154,17 +164,23 @@ function refineBorrowing(functions:Array<CBodyBorrowFunction>, resolve:TypedExpr
 	};
 }
 
-/** True only when an expression returns this parameter itself, rather than inspecting it. */
-function isDirectParameterValue(expression:TypedExpr, compilerId:Int):Bool {
+/**
+	True only when an expression returns this parameter itself, rather than inspecting it.
+
+	With `aliases`, an immutable local alias of the parameter counts as the
+	parameter, because it names the same caller-owned object.
+**/
+function isDirectParameterValue(expression:TypedExpr, compilerId:Int, ?aliases:IntMap<Int>):Bool {
 	return switch expression.expr {
-		case TLocal(variable): variable.id == compilerId;
-		case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isDirectParameterValue(inner, compilerId);
-		case TIf(_, whenTrue, whenFalse): isDirectParameterValue(whenTrue, compilerId) || whenFalse != null && isDirectParameterValue(whenFalse, compilerId);
-		case TBlock(expressions): expressions.length > 0 && isDirectParameterValue(expressions[expressions.length - 1], compilerId);
+		case TLocal(variable): variable.id == compilerId || aliases != null && aliases.get(variable.id) == compilerId;
+		case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isDirectParameterValue(inner, compilerId, aliases);
+		case TIf(_, whenTrue, whenFalse): isDirectParameterValue(whenTrue, compilerId,
+				aliases) || whenFalse != null && isDirectParameterValue(whenFalse, compilerId, aliases);
+		case TBlock(expressions): expressions.length > 0 && isDirectParameterValue(expressions[expressions.length - 1], compilerId, aliases);
 		case TSwitch(_, cases, defaultExpression):
-			var direct = defaultExpression != null && isDirectParameterValue(defaultExpression, compilerId);
+			var direct = defaultExpression != null && isDirectParameterValue(defaultExpression, compilerId, aliases);
 			for (item in cases)
-				if (isDirectParameterValue(item.expr, compilerId)) {
+				if (isDirectParameterValue(item.expr, compilerId, aliases)) {
 					direct = true;
 					break;
 				}

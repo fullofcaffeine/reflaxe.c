@@ -118,6 +118,7 @@
     "test:constructor-retained-interface": "python3 test/constructor_lowering/run.py --retained-interface-only",
     "test:constructor-direct-receiver": "python3 test/constructor_lowering/run.py --direct-receiver-only",
     "test:constructor-direct-argument": "python3 test/constructor_lowering/run.py --direct-argument-only",
+    "test:constructor-parameter-alias": "python3 test/constructor_lowering/run.py --parameter-alias-only",
     "test:constructor-managed-record-argument": "python3 test/constructor_lowering/run.py --managed-record-argument-only",
     "test:constructor-early-exit": "python3 test/constructor_lowering/run.py --early-exit-only",
     "test:constructor-path-scoped": "python3 test/constructor_lowering/run.py --path-scoped-only",
