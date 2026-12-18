@@ -1111,10 +1111,12 @@ class CSymbolRegistry {
 		}
 	}
 
-	static function isIdentifierStart(code:Null<Int>):Bool
+	// `inline`: called once per character of every emitted name, about 3.7
+	// million calls in one cold Caxecraft build (haxe_c-wlap.4, Eval cost rule 2).
+	static inline function isIdentifierStart(code:Null<Int>):Bool
 		return code != null && (code == 0x5F || code >= 0x41 && code <= 0x5A || code >= 0x61 && code <= 0x7A);
 
-	static function isIdentifierPart(code:Null<Int>):Bool
+	static inline function isIdentifierPart(code:Null<Int>):Bool
 		return isIdentifierStart(code) || code != null && code >= 0x30 && code <= 0x39;
 
 	static function contractFailure<T>(detail:String, sources:Array<String>):T
