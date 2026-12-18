@@ -159,6 +159,11 @@ class HxcIRGolden {
 		Sys.println("owned-child proof contracts passed");
 		return;
 		#end
+		#if hxc_checked_local_reload_only
+		verifyCheckedLocalReloads(new HxcIRValidator());
+		Sys.println("checked-local reload contracts passed");
+		return;
+		#end
 		HxcIRControlFlowGolden.run();
 		BodyControlFlowOrderProbe.run();
 		final validator = new HxcIRValidator();
@@ -291,6 +296,7 @@ class HxcIRGolden {
 		verifyReceiverReassignmentCoalescing(validator);
 		verifySavedPredicate(validator);
 		verifyOwnedChildProofs(validator);
+		verifyCheckedLocalReloads(validator);
 		verifyOwnedChildCleanupFlow(validator);
 		final coverageDump = coverageBeforeTraversal;
 
@@ -2549,6 +2555,122 @@ class HxcIRGolden {
 		fn.locals.push(local("selected", child, IRLSAutomatic, IRISUninitialized, file, 1));
 		fn.borrowedClassLocalIds.push("selected");
 		return program;
+	}
+
+	/**
+		One nullable local copied from a parameter, checked at its first use,
+		then reloaded twice (haxe_c-rl9u.3).
+
+		`variant` adds one hazard between the first and second read:
+		`store-null` replaces the local with null, `address` exposes the local's
+		address right after initialization, and `separate-block` moves the second
+		and third reads into a successor block. With `laterChecks` false, the
+		second and third reads have no null check of their own.
+	**/
+	static function checkedLocalReloadProgram(variant:String, laterChecks:Bool):HxcIRProgram {
+		final file = "test/hxc_ir/fixtures/CheckedLocalReload.hx";
+		final cell = IRTPointer(IRTInstance("instance.class.root"), true);
+		final policy = IRNCPCheckedAbort("portable", "debug");
+		final first:Array<HxcIRInstruction> = [];
+		final later:Array<HxcIRInstruction> = [];
+		first.push(instruction("selected.initialize", null, IRIOInitialize(IRPLocal("selected"), "value", IRISUninitialized, IRISInitialized), file, 2));
+		if (variant == "address")
+			first.push(instruction("selected.address", result("selected.pointer", IRTPointer(cell, false)), IRIOAddress(IRPLocal("selected")), file, 2));
+		function read(name:String, checked:Bool, into:Array<HxcIRInstruction>, line:Int):Void {
+			into.push(instruction('$name.load', result('$name.ref', cell), IRIOLoad(IRPLocal("selected")), file, line));
+			if (checked)
+				into.push(instruction('$name.check', null, IRIONullCheck('$name.ref', policy), file, line));
+			into.push(instruction('$name.field', result('$name.value', IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference('$name.ref'), "value")), file,
+				line));
+		}
+		read("first", true, first, 3);
+		if (variant == "store-null") {
+			first.push(instruction("null.value", result("null.ref", cell), IRIOConstant(IRCNull), file, 4));
+			first.push(instruction("selected.clear", null, IRIOStore(IRPLocal("selected"), "null.ref"), file, 4));
+		}
+		final reloads = variant == "separate-block" ? later : first;
+		read("second", laterChecks, reloads, 5);
+		if (variant == "policy")
+			for (index => node in reloads)
+				if (node.id == "second.check")
+					reloads[index] = instruction("second.check", null, IRIONullCheck("second.ref", IRNCPCheckedAbort("portable", "release")), file, 5);
+		read("third", laterChecks, reloads, 6);
+		if (variant == "copy" || variant == "copy-checked") {
+			// A proven reload copied into another local must not make that local
+			// proven: only explicit checks feed the per-local keys.
+			reloads.push(instruction("copy.initialize", null, IRIOInitialize(IRPLocal("copy"), "second.ref", IRISUninitialized, IRISInitialized), file, 7));
+			reloads.push(instruction("copy.load", result("copy.ref", cell), IRIOLoad(IRPLocal("copy")), file, 7));
+			if (variant == "copy-checked")
+				reloads.push(instruction("copy.check", null, IRIONullCheck("copy.ref", policy), file, 7));
+			reloads.push(instruction("copy.field", result("copy.value", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("copy.ref"), "value")), file, 7));
+		}
+		final program = classProgram(file, first, "valid.CheckedLocalReload");
+		final fn = program.modules[0].functions[0];
+		fn.parameters.push(parameter("value", cell, file, 1));
+		fn.locals.push(local("selected", cell, IRLSAutomatic, IRISUninitialized, file, 1));
+		if (variant == "copy" || variant == "copy-checked")
+			fn.locals.push(local("copy", cell, IRLSAutomatic, IRISUninitialized, file, 1));
+		if (variant == "separate-block") {
+			fn.blocks[0] = block(fn.blocks[0].id, first, IRTJump(edge("reloads")), file, 4);
+			fn.blocks.push(block("reloads", later, IRTReturn(null, []), file, 5));
+		}
+		return program;
+	}
+
+	/** The null checks left in one block, by instruction ID. */
+	static function remainingNullChecks(program:HxcIRProgram, blockIndex:Int):Array<String> {
+		return [
+			for (instruction in program.modules[0].functions[0].blocks[blockIndex].instructions)
+				if (instruction.kind.match(IRIONullCheck(_, _))) instruction.id
+		];
+	}
+
+	/**
+		A retained null check proves later reloads of the same unchanged local
+		non-null within its block; any replacement, exposure, or block boundary
+		requires a new check (haxe_c-rl9u.3).
+	**/
+	static function verifyCheckedLocalReloads(validator:HxcIRValidator):Void {
+		final plain = checkedLocalReloadProgram("plain", true);
+		validator.requireValid(plain, PROFILE);
+		new CBodyNullCheckCoalescing().run(plain);
+		validator.requireValid(plain, PROFILE);
+		if (remainingNullChecks(plain, 0).join(",") != "first.check")
+			throw "checked-local reloads must keep only the first check, kept: " + remainingNullChecks(plain, 0).join(",");
+		// The validator reconstructs the proof independently of the coalescer.
+		validator.requireValid(checkedLocalReloadProgram("plain", false), PROFILE);
+
+		final marker = "requires a preceding dominating null check";
+		requireInvalidMarker(checkedLocalReloadProgram("store-null", false), marker, "store-null reload without a check");
+		final cleared = checkedLocalReloadProgram("store-null", true);
+		new CBodyNullCheckCoalescing().run(cleared);
+		validator.requireValid(cleared, PROFILE);
+		if (remainingNullChecks(cleared, 0).join(",") != "first.check,second.check")
+			throw "a null store must keep the next check, kept: " + remainingNullChecks(cleared, 0).join(",");
+
+		requireInvalidMarker(checkedLocalReloadProgram("address", false), marker, "address-exposed reload without a check");
+		final exposed = checkedLocalReloadProgram("address", true);
+		new CBodyNullCheckCoalescing().run(exposed);
+		validator.requireValid(exposed, PROFILE);
+		if (remainingNullChecks(exposed, 0).join(",") != "first.check,second.check,third.check")
+			throw "an address-exposed local must keep every check, kept: " + remainingNullChecks(exposed, 0).join(",");
+
+		requireInvalidMarker(checkedLocalReloadProgram("separate-block", false), marker, "reload in a successor block without a check");
+		final successor = checkedLocalReloadProgram("separate-block", true);
+		new CBodyNullCheckCoalescing().run(successor);
+		validator.requireValid(successor, PROFILE);
+		if (remainingNullChecks(successor, 0).join(",") != "first.check" || remainingNullChecks(successor, 1).join(",") != "second.check")
+			throw "a successor block must rebuild its own proof, kept: " + remainingNullChecks(successor, 1).join(",");
+
+		// A different policy keeps its check visible; the next same-policy check goes.
+		final policies = checkedLocalReloadProgram("policy", true);
+		new CBodyNullCheckCoalescing().run(policies);
+		validator.requireValid(policies, PROFILE);
+		if (remainingNullChecks(policies, 0).join(",") != "first.check,second.check")
+			throw "a different policy must keep its check, kept: " + remainingNullChecks(policies, 0).join(",");
+
+		requireInvalidMarker(checkedLocalReloadProgram("copy", false), marker, "copied reload without its own check");
+		validator.requireValid(checkedLocalReloadProgram("copy-checked", false), PROFILE);
 	}
 
 	/** A checked parent seeds a local before a diamond, optionally inside a loop. */

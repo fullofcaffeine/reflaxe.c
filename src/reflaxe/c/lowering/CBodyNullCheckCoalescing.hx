@@ -1,6 +1,7 @@
 package reflaxe.c.lowering;
 
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRCheckedLocalProofs;
 import reflaxe.c.ir.HxcIROwnedChildProofs;
 import reflaxe.c.ir.HxcIROwnedChildFlow;
 import reflaxe.c.ir.HxcIRSavedPredicateFlow;
@@ -63,6 +64,70 @@ class CBodyNullCheckCoalescing {
 					case _:
 						kept.push(instruction);
 				}
+			if (kept.length != block.instructions.length) {
+				block.instructions.splice(0, block.instructions.length);
+				for (instruction in kept)
+					block.instructions.push(instruction);
+			}
+		}
+		removeCheckedLocalReloadChecks(fn, retainedWitnesses);
+	}
+
+	/**
+		Remove a check on a reload of a local that an earlier retained check in
+		the same block already proved non-null, while nothing could change the
+		local in between (haxe_c-rl9u.3; see `HxcIRCheckedLocalProofs`).
+
+		A check stays when its value is used outside its block (other blocks only
+		see explicit checks), when another proof uses it as a witness, when its
+		policy differs from the proving check, or when its envelope could not be
+		dropped cleanly. The validator replays the same tracker on the result.
+	**/
+	function removeCheckedLocalReloadChecks(fn:HxcIRFunction, witnesses:Map<String, Bool>):Void {
+		// A removal needs at least two checks in one block; most functions have fewer.
+		var hasRepeatedCheck = false;
+		for (block in fn.blocks) {
+			var checks = 0;
+			for (instruction in block.instructions)
+				if (instruction.kind.match(IRIONullCheck(_, _)) && ++checks > 1)
+					break;
+			if (checks > 1) {
+				hasRepeatedCheck = true;
+				break;
+			}
+		}
+		if (!hasRepeatedCheck)
+			return;
+		final proofs = new HxcIRCheckedLocalProofs(fn);
+		if (!proofs.active)
+			return;
+		final retainedValues = HxcIRValidator.valuesNeedingExplicitNullChecks(fn);
+		final counts:Map<String, Int> = [];
+		for (block in fn.blocks)
+			for (instruction in block.instructions) {
+				final count = counts.get(instruction.id);
+				counts.set(instruction.id, count == null ? 1 : count + 1);
+			}
+		for (block in fn.blocks) {
+			final tracker = proofs.forBlock();
+			final kept:Array<HxcIRInstruction> = [];
+			for (instruction in block.instructions) {
+				final redundant = switch instruction.kind {
+					case IRIONullCheck(valueId, policy):
+						final proving = tracker.provingPolicy(valueId);
+						proving != null
+						&& HxcIROwnedChildProofs.samePolicy(proving, policy)
+						&& !retainedValues.exists(valueId)
+						&& !witnesses.exists(instruction.id)
+						&& HxcIRValidator.canDiscardNullCheckEnvelope(instruction, counts.get(instruction.id) == 1);
+					case _:
+						false;
+				};
+				if (redundant)
+					continue;
+				kept.push(instruction);
+				tracker.observe(instruction);
+			}
 			if (kept.length != block.instructions.length) {
 				block.instructions.splice(0, block.instructions.length);
 				for (instruction in kept)

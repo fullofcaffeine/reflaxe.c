@@ -75,6 +75,9 @@ private typedef HxcIRDominanceProofs = {
 	final nullProofsByBlock:Map<String, Map<String, Bool>>;
 	final ownedChildren:HxcIROwnedChildFlow;
 	final savedPredicates:HxcIRSavedPredicateFlow;
+
+	/** Reloads of an unchanged local proven non-null by an earlier check in the same block. */
+	final checkedLocals:HxcIRCheckedLocalProofs;
 }
 
 /** Whether one dispatch layout is embedded in a class or carried by an interface value. */
@@ -152,6 +155,10 @@ class ValidatedHxcIRProgram {
 /** Validates the semantic invariants required before any HxcIR reaches C AST lowering. */
 class HxcIRValidator {
 	public static inline final SCHEMA_VERSION = 27;
+
+	/** Every SSA value one instruction consumes, including call receivers and failure arguments. */
+	public static function instructionValueUses(kind:HxcIRInstructionKind):Array<String>
+		return HxcIRValidationState.instructionValueUses(kind);
 
 	/** Operand-use query shared with optimizers; cleanup involvement remains conservative. */
 	public static function valuesNeedingExplicitNullChecks(fn:HxcIRFunction, ?predicates:HxcIRSavedPredicateFlow):Map<String, Bool>
@@ -2199,11 +2206,7 @@ private class HxcIRValidationState {
 		}
 		for (block in fn.blocks) {
 			for (instruction in block.instructions) {
-				final ids = switch instruction.kind {
-					case IRIOCall(call): call.arguments.concat(dispatchValueUses(call.dispatch))
-							.concat(call.failure == null ? [] : call.failure.arguments);
-					case _: nonCallInstructionValueUses(instruction.kind);
-				};
+				final ids = instructionValueUses(instruction.kind);
 				for (id in ids) {
 					use(id, block.id);
 					// Saved decisions authorize specific field reads. A different
@@ -2221,6 +2224,14 @@ private class HxcIRValidationState {
 					retained.set(id, true);
 		}
 		return retained;
+	}
+
+	/** Every SSA value one instruction consumes, including call receivers and failure arguments. */
+	public static function instructionValueUses(kind:HxcIRInstructionKind):Array<String> {
+		return switch kind {
+			case IRIOCall(call): call.arguments.concat(dispatchValueUses(call.dispatch)).concat(call.failure == null ? [] : call.failure.arguments);
+			case _: nonCallInstructionValueUses(kind);
+		};
 	}
 
 	static function dispatchValueUses(dispatch:HxcIRCallDispatch):Array<String>
@@ -2376,7 +2387,8 @@ private class HxcIRValidationState {
 			proofsByBlock: proofsByBlock,
 			nullProofsByBlock: nullProofsByBlock,
 			ownedChildren: new HxcIROwnedChildFlow(fn, controlFlow),
-			savedPredicates: new HxcIRSavedPredicateFlow(fn, controlFlow)
+			savedPredicates: new HxcIRSavedPredicateFlow(fn, controlFlow),
+			checkedLocals: new HxcIRCheckedLocalProofs(fn)
 		};
 	}
 
@@ -2785,12 +2797,16 @@ private class HxcIRValidationState {
 				for (valueId in proofs.keys())
 					nullProofs.set(valueId, true);
 		}
+		final checkedLocalReloads = dominanceProofs.checkedLocals.active ? dominanceProofs.checkedLocals.forBlock() : null;
 		for (index => instruction in block.instructions) {
 			final instructionPath = ("" + path + ".instruction:" + index + ":" + instruction.id);
 			final childNullProofs = ownedChildProofs == null ? nullProofs : ownedChildProofs.forUse(instruction, nullProofs);
-			final instructionNullProofs = dominanceProofs.savedPredicates.forUse(instruction, childNullProofs);
+			final predicateNullProofs = dominanceProofs.savedPredicates.forUse(instruction, childNullProofs);
+			final instructionNullProofs = checkedLocalReloads == null ? predicateNullProofs : checkedLocalReloads.forUse(instruction, predicateNullProofs);
 			validateInstruction(instruction, instructionPath, block, available, locals, blocks, regions, exceptionRegions, exceptionCleanups,
 				instructionSites, valueSites, boundsProofs, instructionNullProofs, dominanceProofs);
+			if (checkedLocalReloads != null)
+				checkedLocalReloads.observe(instruction);
 			validateBorrowedReferenceInstruction(instruction, instructionPath, available, locals, borrowedReferenceValues, borrowedReferenceLocals);
 			validateBorrowedSpanInstruction(instruction, instructionPath, available, locals, returnedSpanValues);
 			if (ownedChildProofs != null)
