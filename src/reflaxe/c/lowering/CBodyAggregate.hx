@@ -1765,13 +1765,20 @@ class CBodyAggregateRegistry {
 			case TType(reference, parameters):
 				final definition = reference.get();
 				staticStringIdentity(haxe.macro.TypeTools.applyTypeParameters(definition.type, definition.params, parameters), depth + 1, outerIdentity);
-			case TInst(reference, parameters): final definition = reference.get(); parameters.length == 0 && definition.pack.length == 0 && definition.name == "String" ? (outerIdentity == null ? "String" : outerIdentity) : null;
-			case TAbstract(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Null" && parameters.length == 1):
+			// `Ref.toString()` prints the declaration's package and name, so
+			// `== "String"` means an empty package and the name `String`. It avoids
+			// the fresh declaration description that `Ref.get()` builds in Eval
+			// (docs/test-performance.md, Eval cost rules; haxe_c-wlap.4).
+			case TInst(reference, parameters): parameters.length == 0 && reference.toString() == "String" ? (outerIdentity == null ? "String" : outerIdentity) : null;
+			case TAbstract(reference, parameters) if (parameters.length == 1 && reference.toString() == "Null"):
 				staticStringIdentity(parameters[0], depth + 1, outerIdentity);
-			case TAbstract(reference, parameters) if (!reference.get().meta.has(":coreType")):
+			case TAbstract(reference, parameters):
+				// Read the declaration once for both the `@:coreType` test and the unwrap.
 				final definition = reference.get();
-				final identity = outerIdentity == null ? definition.pack.concat([definition.name]).join(".") : outerIdentity;
-				staticStringIdentity(haxe.macro.TypeTools.applyTypeParameters(definition.type, definition.params, parameters), depth + 1, identity);
+				if (definition.meta.has(":coreType")) null; else {
+					final identity = outerIdentity == null ? definition.pack.concat([definition.name]).join(".") : outerIdentity;
+					staticStringIdentity(haxe.macro.TypeTools.applyTypeParameters(definition.type, definition.params, parameters), depth + 1, identity);
+				}
 			case _:
 				null;
 		};
