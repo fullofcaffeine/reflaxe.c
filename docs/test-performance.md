@@ -2563,6 +2563,16 @@ and the class of the edited generic function are reported rebuilt. These token
 checks require the report's `server-partial` mode, because in `cold-complete`
 mode every class is reported rebuilt and they would prove nothing.
 
+The implementation-edit check also pins the rebuilt classes exactly. Haxe's
+server invalidates whole modules: it retypes the edited module and every
+module that depends on it, directly or through another module. Here that is
+`_WorkerResult.WorkerResult_Fields_`, `ChangedWorker` (which imports it), and
+`Main` (which uses `ChangedWorker`). Any extra or missing class fails the
+suite and names the set it saw, so a new dependency on the edited module from
+a module that does not use it cannot go unnoticed. Such a dependency comes
+from a macro that calls `Context.getType` while Haxe types that module
+(`haxe_c-wlap.4`).
+
 A change to a signature-affecting define (ordinary user defines are) gives
 Haxe's macro context a new signature, which resets Reflaxe's persistent state: that build is `cold-complete` and reuses no class,
 so it proves a safe reset rather than the token. Haxe `@:generic` class
@@ -2838,8 +2848,13 @@ to fix first; these rules say how to fix it and what to avoid in new code
    compile-baseline workflow) and compare call counts and self time. Do not
    claim a saving from a loaded local host.
 
-Another cost named in `haxe_c-wlap.4`, `Context.getType` adding typing
-dependencies during generation, is not yet measured here.
+`haxe_c-wlap.4` also named `Context.getType` during generation as a source of
+false typing dependencies. On the pinned Haxe it is not: Reflaxe generates
+after typing, under Haxe's null module, which records no dependency. A probe
+(2026-12-18) called `Context.getType("C")` from `onAfterGenerate`, and
+editing `C` retyped nothing; the same call in another class's build macro
+made the same edit retype that class and its users. Only a call made while
+Haxe types a module adds a dependency.
 
 ### Allocation-free UTF-8 ordering on Eval
 
