@@ -43,6 +43,19 @@ class HaxeSourceSpan {
 		// The target-owned logical coordinate is independent of caller CWD and
 		// checkout root. Compiler-native paths are only a fallback for adapters
 		// that have not yet supplied such a coordinate.
+		//
+		// Fast path (haxe_c-wlap.4): every source span asks this question, about
+		// 148,000 times in one cold Caxecraft build, and the logical path is
+		// almost always already clean. A clean path has no empty, `.`, or `..`
+		// segment, no backslash, and no leading or trailing slash. Without a
+		// colon, `Path.normalize` and the slash trimming below return it
+		// unchanged. A colon is excluded because `Path.normalize` treats it as a
+		// URL scheme marker and moves a `/` that comes before it
+		// (`src/:x.hx` becomes `src:/x.hx`), so such paths take the full route.
+		// `isNormalizedFile` caches its answer per string, so this check is a
+		// map lookup instead of a split, join, and rebuild.
+		if (fallbackPath.indexOf(":") == -1 && HxcSourceSpan.isNormalizedFile(fallbackPath))
+			return fallbackPath;
 		final fallback = normalize(fallbackPath);
 		if (HxcSourceSpan.isNormalizedFile(fallback)) {
 			return fallback;
