@@ -1491,8 +1491,27 @@ private class CBodyControlFlowAnalysis {
 	public final orderedReachable:Array<String> = [];
 	public final reachable:Map<String, Bool> = [];
 	public final predecessors:Map<String, Array<String>> = [];
-	public final dominators:Map<String, Map<String, Bool>> = [];
-	public final postDominators:Map<String, Map<String, Bool>> = [];
+
+	/**
+		Dense dominator and post-dominator sets, one bit word array per block.
+
+		Bit `i` stands for the block at position `i` in `orderedReachable`; in a
+		post-dominator set, bit `orderedReachable.length` stands for the
+		synthetic exit. The fixed-point passes set bits at each block's
+		`blockOrder` index, which equals that position only when every block is
+		reachable, the only graph shape `requireAdmittedGraph` accepts. The sets stay in this packed form and `dominates` or
+		`postDominates` test one bit. An earlier version unpacked every block's
+		set into a string map, which repeated work proportional to the block
+		count for every block: about 47,000 unpacking calls and 1.4 s of Eval
+		time in one cold Caxecraft build (haxe_c-wlap.4).
+	**/
+	final dominatorBits:Map<String, Array<Int>> = [];
+
+	final postDominatorBits:Map<String, Array<Int>> = [];
+
+	/** Position of each reachable block in `orderedReachable`, the bit index of its set member. */
+	final reachablePosition:Map<String, Int> = [];
+
 	public final loopsByHeader:Map<String, CBodyNaturalLoop> = [];
 	public final irreducibleEntries:Array<String> = [];
 
@@ -1695,13 +1714,19 @@ private class CBodyControlFlowAnalysis {
 	}
 
 	public function dominates(dominator:String, blockId:String):Bool {
-		final values = dominators.get(blockId);
-		return values != null && values.exists(dominator);
+		final words = dominatorBits.get(blockId);
+		if (words == null)
+			return false;
+		final position = reachablePosition.get(dominator);
+		return position != null && hasBit(words, position);
 	}
 
 	public function postDominates(postDominator:String, blockId:String):Bool {
-		final values = postDominators.get(blockId);
-		return values != null && values.exists(postDominator);
+		final words = postDominatorBits.get(blockId);
+		if (words == null)
+			return false;
+		final position = postDominator == EXIT_ID ? orderedReachable.length : reachablePosition.get(postDominator);
+		return position != null && hasBit(words, position);
 	}
 
 	public function immediatePostDominator(blockId:String):Null<String> {
@@ -1711,22 +1736,20 @@ private class CBodyControlFlowAnalysis {
 			return immediatePostDominatorByBlock.get(blockId);
 		}
 		immediatePostDominatorComputations++;
-		final values = postDominators.get(blockId);
-		if (values == null) {
+		if (!postDominatorBits.exists(blockId)) {
 			immediatePostDominatorComputed.set(blockId, true);
 			return null;
 		}
 		final candidates = [
 			for (candidate in orderedReachable)
-				if (candidate != blockId && values.exists(candidate)) candidate
+				if (candidate != blockId && postDominates(candidate, blockId)) candidate
 		];
 		for (candidate in candidates) {
 			var immediate = true;
 			for (other in candidates) {
 				if (other == candidate)
 					continue;
-				final otherSet = postDominators.get(other);
-				if (otherSet != null && otherSet.exists(candidate)) {
+				if (postDominates(candidate, other)) {
 					immediate = false;
 					break;
 				}
@@ -2367,8 +2390,10 @@ private class CBodyControlFlowAnalysis {
 					pending.push(target);
 		}
 		for (block in fn.blocks)
-			if (reachable.exists(block.id))
+			if (reachable.exists(block.id)) {
+				reachablePosition.set(block.id, orderedReachable.length);
 				orderedReachable.push(block.id);
+			}
 	}
 
 	function computePredecessors():Void {
@@ -2438,7 +2463,7 @@ private class CBodyControlFlowAnalysis {
 			}
 		}
 		for (blockId in orderedReachable)
-			dominators.set(blockId, bitWordsToSet(requireBitWords(bitsByBlock, blockId, "dominator"), orderedReachable));
+			dominatorBits.set(blockId, requireBitWords(bitsByBlock, blockId, "dominator"));
 	}
 
 	/**
@@ -2509,11 +2534,9 @@ private class CBodyControlFlowAnalysis {
 					changed = true;
 			}
 		}
-		final identities = orderedReachable.copy();
-		identities.push(EXIT_ID);
-		postDominators.set(EXIT_ID, bitWordsToSet(exitWords, identities));
+		postDominatorBits.set(EXIT_ID, exitWords);
 		for (blockId in orderedReachable)
-			postDominators.set(blockId, bitWordsToSet(requireBitWords(bitsByBlock, blockId, "post-dominator"), identities));
+			postDominatorBits.set(blockId, requireBitWords(bitsByBlock, blockId, "post-dominator"));
 	}
 
 	function computeNaturalLoops():Void {
@@ -2657,8 +2680,8 @@ private class CBodyControlFlowAnalysis {
 		Dominator sets are dense: most blocks initially contain nearly every
 		block. A string-keyed Map therefore allocates one hash entry per bit for
 		every fixed-point candidate. These helpers keep the same set operation in
-		32-bit words and reuse one scratch array while converging, then materialize
-		the public string sets once.
+		32-bit words and reuse one scratch array while converging. The converged
+		words are kept as they are and queried one bit at a time.
 	 */
 	static inline function bitWordCount(bitCount:Int):Int
 		return (bitCount + 31) >> 5;
@@ -2708,14 +2731,6 @@ private class CBodyControlFlowAnalysis {
 		if (changed)
 			copyBitWords(candidate, target);
 		return changed;
-	}
-
-	static function bitWordsToSet(words:Array<Int>, identities:Array<String>):Map<String, Bool> {
-		final result:Map<String, Bool> = [];
-		for (index => identity in identities)
-			if (hasBit(words, index))
-				result.set(identity, true);
-		return result;
 	}
 
 	static function requireBitWords(index:Map<String, Array<Int>>, key:String, label:String):Array<Int> {
