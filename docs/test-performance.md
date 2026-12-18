@@ -2761,6 +2761,59 @@ source-side runtime requests and validated HxcIR observations agree, so it must
 not be skipped merely because closure projection is now cheap. Any further
 change needs narrower attribution inside that proof.
 
+### Eval cost rules for compiler code
+
+The compiler runs inside the Haxe 5 Eval interpreter, so ordinary-looking
+Haxe can cost far more than on a compiled target. These rules come from
+measurements on the pinned Haxe (5.0.0-preview.1 Eval, macOS arm64, CPU time,
+one sample on a host at load about 22, 2026-12-17). Treat the numbers as
+relative costs, not budgets. The hosted per-method profile above decides what
+to fix first; these rules say how to fix it and what to avoid in new code
+(`haxe_c-wlap.4`).
+
+| Operation | Measured cost |
+| --- | ---: |
+| One static method call in a loop | about 60 ns per call (127 ns per iteration with the call, 68 ns inlined) |
+| `haxe.io.Path.normalize` on a clean relative path | about 7 µs per call |
+| `Map<String, V>.get` with 10,000 keys | about 0.28 µs |
+| `ObjectMap.get` with 1,000 keys | about 4 µs |
+| `ObjectMap.get` with 10,000 keys | about 44 µs (grows with the key count) |
+| Anonymous record allocation | about 0.16 µs |
+| Closure creation and call | about 0.24 µs |
+
+1. **Never key a compiler map by object identity.** On this Eval,
+   `ObjectMap` (what Haxe uses for a `Map` keyed by a class instance) has a
+   constant hash, so every lookup scans all keys and a whole-program pass
+   becomes quadratic. Key by a stable string or ID instead.
+   `test/governance/test_eval_cost_rules.py` rejects an `ObjectMap`, or a
+   `Map` keyed by a typed-AST object, in `src/reflaxe/c`.
+2. **Do not call a helper once per character.** A call costs more than the
+   comparison it wraps. Make the character tests `inline`, as
+   `CIdentifier.isIdentifier` does, or match a whole string natively.
+3. **Answer a pure question once per owner.** When a result depends only on
+   its input and on data that cannot change while the owner lives, cache it
+   in that owner, as `HxcIRManagedRootPaths.collect` does per program. Key the
+   cache explicitly; the interpreter's text for a deeply nested enum value is
+   truncated and so is not unique.
+4. **Skip expensive normalization for values already known clean.**
+   `HaxeSourceSpan` returns an already-clean logical path without calling
+   `Path.normalize`. Check what the skipped function really does first:
+   `Path.normalize` moves a `/` that comes before a `:`, so paths with a colon
+   still take the full route.
+5. **Mind the all-sources gate.** `npm run test:all-sources` also compiles the
+   compiler's own modules through haxe.c and pins the first unsupported
+   construct. A native `EReg` or a static `Map` field added to such a module
+   moves that boundary, because haxe.c does not admit them yet; prefer
+   `inline` helpers or per-owner caches there.
+6. **Measure before and after on a hosted runner.** Use
+   `npm run profile:caxecraft-compiler -- --eval-methods` (or the
+   compile-baseline workflow) and compare call counts and self time. Do not
+   claim a saving from a loaded local host.
+
+Other costs named in `haxe_c-wlap.4`, such as `Ref.get()` copying a whole
+declaration and `Context.getType` adding typing dependencies during
+generation, are not yet measured here.
+
 ### Allocation-free UTF-8 ordering on Eval
 
 Compiler output must use one deterministic order even when source discovery,
