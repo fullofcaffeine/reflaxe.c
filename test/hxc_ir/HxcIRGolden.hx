@@ -1,3 +1,4 @@
+import ManagedRootFrameContract.verifyManagedRootFrames;
 import haxe.Json;
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRDiagnostic;
@@ -267,6 +268,7 @@ class HxcIRGolden {
 		requireInvalidMarker(mutableAggregateBorrowProgram(MutableBorrowReturnEscape), "escapes through a return", "returned mutable-record borrow");
 		validator.requireValid(borrowedSpanReturnProgram(false), PROFILE);
 		validator.requireValid(borrowedSpanReturnProgram(false, true), PROFILE);
+		verifyManagedRootFrames(() -> borrowedSpanReturnProgram(false, true).modules[0].functions[0]);
 		final unrootedManagedSpanDiagnostics = invalidDiagnostics(unrootedManagedBorrowedSpanReturnProgram());
 		var foundUnrootedSpanContract = false;
 		for (diagnostic in unrootedManagedSpanDiagnostics)

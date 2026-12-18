@@ -825,7 +825,7 @@ enum HxcIRManagedRootProjection {
 }
 
 /**
-	One exact managed reference kept alive by a generated function root frame.
+	One exact managed reference that must survive any collection during a function.
 
 	The root starts at an immutable HxcIR value. An empty projection list means
 	the value itself is one collector-managed pointer. A non-empty list walks a
@@ -837,6 +837,10 @@ enum HxcIRManagedRootProjection {
 	step names a real field and ends at an exact managed base pointer before C
 	syntax is chosen. It also lets by-value records and enums remain readable C
 	structs instead of boxing them merely to satisfy the garbage collector.
+
+	A validated getter with no collection point can omit its physical C frame.
+	Its semantic roots remain here, including the receiver ownership proof for
+	a returned span. HxcIRManagedRootFrame owns that separate emission decision.
 **/
 typedef HxcIRManagedRoot = {
 	final id:String;

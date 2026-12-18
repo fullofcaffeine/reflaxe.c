@@ -343,6 +343,78 @@ def generated_project_lane(
         )
 
 
+def render_leaf_getters(root: Path) -> Path:
+    """Compile real Haxe and check both frame omission and retained caller roots."""
+    generated = root / "leaf-getters"
+    require_success(
+        run([
+            str(ROOT / "node_modules/.bin/haxe"),
+            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+            "-main", "LeafGetterFixture", "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            "--custom-target", f"c={generated}",
+        ]),
+        "leaf getter Haxe compilation",
+    )
+    source = (generated / "src/program.c").read_text(encoding="utf-8")
+    def body(suffix: str) -> str:
+        matches = re.findall(
+            rf"\bhxc_[A-Za-z0-9_]*{re.escape(suffix)}\([^\n]*\)\n\{{(.*?)\n\}}",
+            source, re.DOTALL,
+        )
+        if len(matches) != 1:
+            raise GcTestFailure(f"expected one generated body for {suffix}, found {len(matches)}")
+        return matches[0]
+    for getter in ("LeafGetterOwner_value", "LeafGetterOwner_view"):
+        if "hxc_gc_" in body(getter):
+            raise GcTestFailure(f"collection-free getter {getter} retained runtime GC calls")
+    for caller in ("LeafGetterFixture_makeOwner", "LeafGetterFixture_consumeAfterPressure", "LeafGetterFixture_main"):
+        for operation in ("hxc_gc_root_frame_push", "hxc_gc_root_frame_pop"):
+            if operation not in body(caller):
+                raise GcTestFailure(f"collecting/calling control {caller} lost {operation}")
+    fixture = (ROOT / "test/runtime/gc/LeafGetterFixture.hx").read_text(encoding="utf-8")
+    getter_lines = {
+        fixture[:match.start()].count("\n") + 1
+        for match in re.finditer(r"public function (?:value|view)\(", fixture)
+    }
+    if len(getter_lines) != 2:
+        raise GcTestFailure("leaf getter source locations became ambiguous")
+    plan = json.loads((generated / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
+    frame_reasons = [reason for reason in plan["rootReasons"] if reason["operationId"] == "root-frame"]
+    if not frame_reasons:
+        raise GcTestFailure("runtime report lost the calling controls' physical frames")
+    if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons):
+        raise GcTestFailure("runtime report claims a physical frame in an exempt getter")
+    return generated
+
+
+def leaf_getter_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
+    """Read a returned span after observed pressure collection under native sanitizers."""
+    sources = sorted(generated.rglob("*.c"))
+    observer = ROOT / "runtime/hxrt/test/leaf_getter_observer.c"
+    for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True)):
+        executable = build / f"leaf-getter-{optimization}"
+        sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
+        command = [
+            toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
+            f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
+            f"-I{ROOT / 'runtime/hxrt/test'}", *(str(path) for path in sources),
+            str(observer), "-o", str(executable),
+        ]
+        require_success(run(command), f"{toolchain.family} {optimization} leaf getter build")
+        # Like every other sanitized run here, give the child the sanitizer
+        # runtime that ships with the selected Clang.
+        result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
+        require_success(result, f"{toolchain.family} {optimization} leaf getter run")
+        if result.stderr or not re.fullmatch(r"LeafGetterFixture.hx:[0-9]+: leaf-getter: OK\n", result.stdout):
+            raise GcTestFailure(
+                f"{toolchain.family} {optimization} leaf getter pressure/lifetime failed\n"
+                f"stdout:\n{result.stdout}stderr:\n{result.stderr}"
+            )
+
+
 def compile_and_run(
     toolchain: Toolchain,
     build: Path,
@@ -536,12 +608,24 @@ def cpp_lane(toolchain: Toolchain, build: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--toolchain", choices=("auto", "gcc", "clang"), default="auto")
-    parser.add_argument(
+    focused = parser.add_mutually_exclusive_group()
+    focused.add_argument(
         "--interval-observer-only", action="store_true",
         help="check native interval hooks without unrelated Haxe generation or collector lanes",
     )
+    focused.add_argument("--leaf-getters-only", action="store_true", help="check getter frames and native pressure lifetime only")
     arguments = parser.parse_args()
     toolchains = resolve(arguments.toolchain)
+    if arguments.leaf_getters_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-leaf-getters-") as temporary:
+            root = Path(temporary)
+            generated = render_leaf_getters(root)
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                leaf_getter_lane(toolchain, build, generated)
+        print("gc-runtime: leaf getters: OK: emitted frames, runtime reports, pressure lifetime, and sanitizers")
+        return 0
     if arguments.interval_observer_only:
         with tempfile.TemporaryDirectory(prefix="haxe-c-interval-observer-") as temporary:
             for toolchain in toolchains:
@@ -559,6 +643,7 @@ def main() -> int:
         raise GcTestFailure("generated root-frame C was not byte-identical across cold renders")
     with tempfile.TemporaryDirectory(prefix="haxe-c-gc-runtime-") as temporary:
         root = Path(temporary)
+        leaf_getters = render_leaf_getters(root)
         generated_root_source = root / "generated-root-frame.c"
         generated_root_source.write_text(first_root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:
@@ -573,10 +658,11 @@ def main() -> int:
             cpp_lane(toolchain, build)
             generated_root_frame_lane(toolchain, build, generated_root_source)
             generated_project_lane(toolchain, build, first_projects)
+            leaf_getter_lane(toolchain, build, leaf_getters)
     families = ", ".join(toolchain.family for toolchain in toolchains)
     print(
         "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, "
-        "pressure, indexed scaling, reports, generated root lifetimes, interval hooks, freestanding allocation, "
+        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interval hooks, freestanding allocation, "
         f"C++17, and sanitizers passed ({families})"
     )
     return 0

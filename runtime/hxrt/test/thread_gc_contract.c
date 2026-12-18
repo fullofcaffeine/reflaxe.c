@@ -2,6 +2,8 @@
 
 #include <sched.h>
 #include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 typedef struct worker_fixture {
   hxc_gc_thread_coordinator *coordinator;
@@ -9,6 +11,7 @@ typedef struct worker_fixture {
   atomic_int phase;
   atomic_bool clear_root;
   atomic_bool stop;
+  atomic_bool leaf_completed;
   bool passed;
 } worker_fixture;
 
@@ -21,6 +24,53 @@ static const hxc_type_descriptor LEAF_DESCRIPTOR = {
   NULL
 };
 
+/* A plain field read has no safepoint and does not publish another frame. */
+static int read_leaf_value(const int *value) {
+  return *value;
+}
+
+/*
+ * Observe a real pending collection before a frame-free leaf runs. The
+ * coordinator mutex is released around the read, so a held lock cannot be
+ * the reason collection waits. Only the worker's unparked state prevents it.
+ * The normal safepoint in root_worker releases this wait after the assertion.
+ */
+static bool read_before_safepoint(worker_fixture *fixture, hxc_gc_thread_token *token) {
+  hxc_gc_thread_coordinator *coordinator = fixture->coordinator;
+  hxc_gc_stats before;
+  hxc_gc_stats after;
+  bool valid;
+  int observed;
+  if (pthread_mutex_lock(&coordinator->mutex) != 0) {
+    return false;
+  }
+  if (hxc_gc_get_stats(coordinator->collector, &before) != HXC_STATUS_OK) {
+    (void)pthread_mutex_unlock(&coordinator->mutex);
+    return false;
+  }
+  while (!coordinator->collection_requested) {
+    if (pthread_cond_wait(&coordinator->condition, &coordinator->mutex) != 0) {
+      (void)pthread_mutex_unlock(&coordinator->mutex);
+      return false;
+    }
+  }
+  if (pthread_mutex_unlock(&coordinator->mutex) != 0) {
+    return false;
+  }
+  observed = read_leaf_value((const int *)fixture->object);
+  if (pthread_mutex_lock(&coordinator->mutex) != 0) {
+    return false;
+  }
+  valid = observed == 42 && !token->parked
+    && coordinator->collection_requested && coordinator->parked_count == 0u
+    && hxc_gc_get_stats(coordinator->collector, &after) == HXC_STATUS_OK
+    && before.collection_count == after.collection_count;
+  if (pthread_mutex_unlock(&coordinator->mutex) != 0) {
+    return false;
+  }
+  return valid;
+}
+
 static void *root_worker(void *context) {
   worker_fixture *fixture = (worker_fixture *)context;
   hxc_gc_thread_token token = {0};
@@ -32,6 +82,11 @@ static void *root_worker(void *context) {
     return NULL;
   }
   atomic_store_explicit(&fixture->phase, 1, memory_order_release);
+  if (!read_before_safepoint(fixture, &token)) {
+    (void)fputs("thread-gc: collection did not wait for the leaf safepoint boundary\n", stderr);
+    abort();
+  }
+  atomic_store_explicit(&fixture->leaf_completed, true, memory_order_release);
   while (!atomic_load_explicit(&fixture->stop, memory_order_acquire)) {
     if (atomic_load_explicit(&fixture->clear_root, memory_order_acquire) && slots[0] != NULL) {
       slots[0] = NULL;
@@ -74,9 +129,11 @@ int main(void) {
   }
   fixture.coordinator = &coordinator;
   fixture.object = object;
+  *(int *)object = 42;
   atomic_init(&fixture.phase, 0);
   atomic_init(&fixture.clear_root, false);
   atomic_init(&fixture.stop, false);
+  atomic_init(&fixture.leaf_completed, false);
   if (pthread_create(&worker, NULL, root_worker, &fixture) != 0) {
     return 2;
   }
@@ -85,6 +142,7 @@ int main(void) {
   }
   object = NULL;
   if (hxc_gc_thread_collect(&main_token) != HXC_STATUS_OK
+      || !atomic_load_explicit(&fixture.leaf_completed, memory_order_acquire)
       || hxc_gc_get_stats(&gc, &stats) != HXC_STATUS_OK
       || stats.current_object_count != 1u) {
     return 3;

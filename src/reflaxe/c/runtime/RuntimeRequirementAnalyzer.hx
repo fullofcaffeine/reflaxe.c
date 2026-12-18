@@ -2,6 +2,7 @@ package reflaxe.c.runtime;
 
 import reflaxe.c.CDiagnostic.CDiagnosticId;
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
 import reflaxe.c.ir.HxcIRTraversal.walkHxcIR;
@@ -65,7 +66,7 @@ private class RuntimeReachabilityVisitor extends HxcIRTraversalVisitor {
 	public final instructions:Array<HxcIRInstruction> = [];
 	public final terminators:Array<HxcIRTerminator> = [];
 	public final cleanupActions:Array<HxcIRCleanupAction> = [];
-	public final managedRoots:Array<HxcIRManagedRoot> = [];
+	public final frameRoots:Array<HxcIRManagedRoot> = [];
 	public var functionCount(default, null) = 0;
 	public var blockCount(default, null) = 0;
 
@@ -73,8 +74,13 @@ private class RuntimeReachabilityVisitor extends HxcIRTraversalVisitor {
 		super();
 	}
 
-	override public function onFunction(fn:HxcIRFunction, site:HxcIRTraversalSite):Void
+	override public function onFunction(fn:HxcIRFunction, site:HxcIRTraversalSite):Void {
 		functionCount++;
+		final roots = fn.managedRoots;
+		if (roots != null && requiresManagedRootFrame(fn))
+			for (root in roots)
+				frameRoots.push(root);
+	}
 
 	override public function onBlock(block:HxcIRBlock, site:HxcIRTraversalSite):Void
 		blockCount++;
@@ -87,9 +93,6 @@ private class RuntimeReachabilityVisitor extends HxcIRTraversalVisitor {
 
 	override public function onCleanupAction(action:HxcIRCleanupAction, site:HxcIRTraversalSite):Void
 		cleanupActions.push(action);
-
-	override public function onManagedRoot(root:HxcIRManagedRoot, site:HxcIRTraversalSite):Void
-		managedRoots.push(root);
 }
 
 /**
@@ -170,7 +173,7 @@ class RuntimeRequirementAnalyzer {
 		}
 		final reachability = new RuntimeReachabilityVisitor();
 		walkHxcIR(program, reachability);
-		for (root in reachability.managedRoots)
+		for (root in reachability.frameRoots)
 			observations.push(new RuntimeIntentObservation("gc", "root-frame", root.source));
 		for (instruction in reachability.instructions)
 			collectInstruction(instruction, program.dynamicPlan, observations);
