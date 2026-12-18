@@ -726,7 +726,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "6a42a1c69cf6b0f16f244c9a33a86abda3836b87448469b3eab5ec615a5f351e",
+      "sha256": "5a0fc64c9405dd26405640b7e478b48e6f053ac4731264229dd41f5f7060744c",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -742,7 +742,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "69874a340cd4eca80c6b349e92fe1804da9329037504136a3ab8664a8b14efd7",
+      "sha256": "2ec1478cb32a206efebc4ef8f62df2036266c8e9d9b24e431de34a709fad5e13",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -774,7 +774,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "99964a32bfab87a6bd01aac05a9afe8fa881e8f567213e4c88c4fe4bf7e53ac3",
+      "sha256": "38f8d23578e3314a81f7ac996363b8115e6b057c45caf892c19f2fe60c058c2a",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -5860,7 +5860,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "4a60f01fd00b0304f6c55827f179f5962f9e3d580d773e62b653edb7a82491a4",
+      "sha256": "6b4dae3dd14dfe50a6f69802aa3915703df2f12f6d702405b78a7b82a5d8ec81",
       "path": "src/modules/caxecraft/domain/GameSession.c",
       "kind": "source"
     },

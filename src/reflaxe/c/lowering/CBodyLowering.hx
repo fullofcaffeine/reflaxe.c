@@ -29,6 +29,7 @@ import reflaxe.c.frontend.TypedFunctionSourceProvenance;
 import reflaxe.c.frontend.TypedFunctionSourceProvenance.TypedFunctionSourcePlan;
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.lowering.CBodyManagedTypeDiscovery.directManagedTypeFacts;
+import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
 import reflaxe.c.ir.HxcIRDiagnostic;
@@ -898,6 +899,8 @@ class CBodyLowering {
 		collectDeclarationRuntimeRequirements(runtimeRequirements, preparedAggregates, preparedEnums, preparedClasses);
 		for (module in validatedProgram.modules)
 			for (fn in module.functions) {
+				if (!requiresManagedRootFrame(fn))
+					continue;
 				final roots = fn.managedRoots == null ? [] : fn.managedRoots;
 				for (root in roots)
 					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source, null));
@@ -1286,7 +1289,10 @@ class CBodyLowering {
 		final rootExceptionCleanups:Map<String, CSymbolRequest> = [];
 		for (module in program.modules)
 			for (fn in module.functions) {
-				if (fn.managedRoots == null || fn.managedRoots.length == 0)
+				// A function without a physical frame (see HxcIRManagedRootFrame)
+				// emits no root array or frame, so it registers no names for them
+				// and the symbol report lists only names that appear in C.
+				if (fn.managedRoots == null || fn.managedRoots.length == 0 || !requiresManagedRootFrame(fn))
 					continue;
 				final prepared = preparedById.get(fn.id);
 				if (prepared == null)

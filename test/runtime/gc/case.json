@@ -26,7 +26,10 @@
     "test/runtime/gc/GeneratedRootFrameFixture.hx",
     "test/runtime/gc/GeneratedRootFrameProbe.hx",
     "test/runtime/gc/generated_root_frame.hxml",
-    "test/runtime/gc/run.py"
+    "test/runtime/gc/run.py",
+    "runtime/hxrt/test/leaf_getter_observer.c",
+    "runtime/hxrt/test/leaf_getter_observer.h",
+    "test/runtime/gc/LeafGetterFixture.hx"
   ],
   "runner": {
     "command": [

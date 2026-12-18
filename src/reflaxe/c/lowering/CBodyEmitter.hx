@@ -6,6 +6,7 @@ import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
 import reflaxe.c.ast.CAST;
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
 import reflaxe.c.interop.CImportRegistry.CImportTypeKind;
@@ -821,7 +822,7 @@ class CBodyEmitter {
 	**/
 	function prepareManagedRootFrame(statements:Array<CStmt>, state:CBodyEmissionState, fn:HxcIRFunction):Void {
 		final roots = fn.managedRoots == null ? [] : fn.managedRoots;
-		if (roots.length == 0)
+		if (!requiresManagedRootFrame(fn))
 			return;
 		if (managedProgram == null)
 			fail(("managed-root function `" + fn.id + "` has no finalized executable collector plan"));
@@ -908,7 +909,7 @@ class CBodyEmitter {
 
 	/** Unlink a function frame after semantic cleanup and before returning. */
 	function emitManagedRootFramePop(statements:Array<CStmt>, fn:HxcIRFunction, boundsAbortName:Null<CIdentifier>):Void {
-		if (fn.managedRoots == null || fn.managedRoots.length == 0)
+		if (!requiresManagedRootFrame(fn))
 			return;
 		if (managedProgram == null)
 			fail(("managed-root function `" + fn.id + "` has no finalized executable collector plan"));
@@ -3970,7 +3971,7 @@ class CBodyEmitter {
 	public function requiredHeaders(fn:HxcIRFunction):Array<String> {
 		final headers:Array<String> = [];
 		final visitedInstances:Map<String, Bool> = [];
-		if (fn.managedRoots != null && fn.managedRoots.length > 0) {
+		if (requiresManagedRootFrame(fn)) {
 			addUnique(headers, "hxrt/gc.h");
 			addUnique(headers, "stdlib.h");
 		}

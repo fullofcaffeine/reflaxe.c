@@ -295,22 +295,11 @@ void hxc_ClassLayoutFixture_main(void)
 
 int32_t hxc_ClassLayoutFixture_readInherited(struct hxc_LeafRecord *hxc_l_value)
 {
-  const void *volatile hxc_l_gc_roots[1] = { NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_value;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   if (hxc_l_value == NULL)
   {
     abort();
   }
   int32_t hxc_l_tmp_class_field_load_result_n0 = (*hxc_l_value).hxc_base.hxc_base.hxc_rootValue;
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   return hxc_l_tmp_class_field_load_result_n0;
 }
 
@@ -338,43 +327,21 @@ struct hxc_RootRecord *hxc_ClassLayoutFixture_readPeer(struct hxc_LeafRecord *hx
 
 int32_t hxc_ClassLayoutFixture_readRoot(struct hxc_RootRecord *hxc_l_value)
 {
-  const void *volatile hxc_l_gc_roots[1] = { NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_value;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   if (hxc_l_value == NULL)
   {
     abort();
   }
   int32_t hxc_l_tmp_class_field_load_result_n0 = (*hxc_l_value).hxc_rootValue;
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   return hxc_l_tmp_class_field_load_result_n0;
 }
 
 double hxc_ClassLayoutFixture_readScore(struct hxc_LeafRecord *hxc_l_value)
 {
-  const void *volatile hxc_l_gc_roots[1] = { NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_value;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   if (hxc_l_value == NULL)
   {
     abort();
   }
   double hxc_l_tmp_class_field_load_result_n0 = (*hxc_l_value).hxc_score;
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   return hxc_l_tmp_class_field_load_result_n0;
 }
 
