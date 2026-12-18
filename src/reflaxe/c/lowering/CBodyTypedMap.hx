@@ -450,23 +450,29 @@ class CBodyTypedMapRecognition {
 
 	/** Read concrete map identity from a declaration already decoded by the caller. */
 	public static function familyForDeclaration(value:ClassType):Null<CBodyTypedMapFamily>
-		return familyForClass(value, value.pack.join("."));
+		return familyForPath(value.pack.concat([value.name]).join("."));
 
-	/** Share family policy without reading the compiler declaration a second time. */
-	static function familyForClass(value:ClassType, packageName:String):Null<CBodyTypedMapFamily> {
-		if (packageName != "haxe.ds")
-			return null;
-		return switch value.name {
-			case "ObjectMap": CBTMObject;
-			case "EnumValueMap": CBTMEnumValue;
+	/**
+		The one family policy for a concrete map class, keyed by its declaration
+		path in the `pack.Name` form that `Ref.toString()` prints. Type names
+		never contain a dot, so this text test matches the earlier
+		package-and-name test exactly.
+	**/
+	static function familyForPath(path:String):Null<CBodyTypedMapFamily>
+		return switch path {
+			case "haxe.ds.ObjectMap": CBTMObject;
+			case "haxe.ds.EnumValueMap": CBTMEnumValue;
 			case _: null;
 		};
-	}
+
+	/** Whether a `Ref.toString()` text names a declaration called `name`, in any package. */
+	static function isNamed(typeText:String, name:String):Bool
+		return typeText == name || StringTools.endsWith(typeText, "." + name);
 
 	/** Recognize the generic interface view inserted around a specialized Map. */
 	public static function isIMapType(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TInst(reference, _): final value = reference.get(); value.pack.join(".") == "haxe" && value.name == "IMap";
+			case TInst(reference, _): reference.toString() == "haxe.IMap";
 			case _: false;
 		};
 
@@ -479,16 +485,16 @@ class CBodyTypedMapRecognition {
 	/** Recover object/enum key policy from a typed Map or IMap receiver view. */
 	public static function familyForMapType(type:Type):Null<CBodyTypedMapFamily>
 		return switch type {
-			case TAbstract(reference, parameters) if (reference.get().name == "Map" && parameters.length == 2):
+			// These branches compare `Ref.toString()`, which prints the declaration's
+			// package and name, instead of building a fresh description of the declaration with
+			// `Ref.get()` (docs/test-performance.md, Eval cost rules; haxe_c-wlap.4).
+			// Any abstract named `Map` qualifies, whatever its package, as before.
+			case TAbstract(reference, parameters) if (parameters.length == 2 && isNamed(reference.toString(), "Map")):
 				familyForKeyType(parameters[0]);
 			case TInst(reference, parameters):
-				// Ref.get crosses the compiler bridge and rebuilds declaration metadata.
-				// Reuse this read locally; key following and its diagnostics stay unchanged.
-				final value = reference.get();
-				final packageName = value.pack.join(".");
-				final concreteFamily = familyForClass(value, packageName);
-				if (concreteFamily != null) concreteFamily; else if (packageName == "haxe" && value.name == "IMap" && parameters.length == 2)
-					familyForKeyType(parameters[0]); else null;
+				final path = reference.toString();
+				final concreteFamily = familyForPath(path);
+				if (concreteFamily != null) concreteFamily; else if (path == "haxe.IMap" && parameters.length == 2) familyForKeyType(parameters[0]); else null;
 			case TMono(reference):
 				final resolved = reference.get();
 				resolved == null ? null : familyForMapType(resolved);
@@ -503,7 +509,7 @@ class CBodyTypedMapRecognition {
 		return switch TypeTools.follow(type) {
 			// Core String has a class type in Haxe, but map keys compare its value.
 			// Its inlined IMap view belongs to StringMap, not object identity maps.
-			case TInst(reference, _) if (reference.get().pack.length == 0 && reference.get().name == "String"): null;
+			case TInst(reference, _) if (reference.toString() == "String"): null;
 			case TInst(reference, _) if (!reference.get().isInterface): CBTMObject;
 			case TEnum(_, _): CBTMEnumValue;
 			case _: null;

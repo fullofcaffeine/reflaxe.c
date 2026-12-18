@@ -21,8 +21,12 @@ enum RecognitionMapEnum {
 
 /**
 	Test map recognition with compiler-owned declarations and a counted reference.
-	The wrapper returns the genuine class unchanged; it measures redundant reads
+	The wrapper returns the genuine class unchanged; it counts declaration reads
 	without inventing class metadata or bypassing Haxe's type bridge for key types.
+	Concrete map recognition decides from the declaration path that
+	`Ref.toString()` prints, so it must read no map declaration (key types are
+	still read): `Ref.get()` builds a fresh description of the declaration in
+	Eval on every call (haxe_c-wlap.4).
 **/
 class MapRecognitionProbe {
 	#if macro
@@ -62,7 +66,7 @@ class MapRecognitionProbe {
 				toString: () -> source.toString()
 			};
 			expect(name, TInst(counted, parameters), expected);
-			require(reads == 1, '$name expected one declaration read, got $reads');
+			require(reads == 0, '$name expected no declaration read, got $reads');
 		}
 		counted("ordinary", ordinaryRef, [], null);
 		counted("ObjectMap", objectRef, [objectKey, intType], CBTMObject);
@@ -76,18 +80,18 @@ class MapRecognitionProbe {
 		expect("Map object", TAbstract(mapRef, [objectKey, intType]), CBTMObject);
 		expect("Map enum", TAbstract(mapRef, [enumKey, intType]), CBTMEnumValue);
 		expect("Map wrong arity", TAbstract(mapRef, []), null);
-		var failedRead = false;
+		// A reference whose declaration read throws proves that recognition
+		// never reads it: an ordinary class path is answered from its text alone.
+		var readAttempted = false;
 		final failing:Ref<ClassType> = {
 			get: () -> {
+				readAttempted = true;
 				throw new haxe.Exception("map-ref-sentinel");
 			},
 			toString: () -> "failing"
 		};
-		try
-			CBodyTypedMapRecognition.familyForMapType(TInst(failing, []))
-		catch (error:haxe.Exception)
-			failedRead = error.message == "map-ref-sentinel";
-		require(failedRead, "first reference failure preserved");
+		require(CBodyTypedMapRecognition.familyForMapType(TInst(failing, [])) == null, "unreadable ordinary reference is not a map");
+		require(!readAttempted, "recognition reads no declaration");
 		final alias = switch Context.getType("MapRecognitionProbe.RecognitionMapAlias") {
 			case TType(value, _): value;
 			case _: throw new haxe.Exception("alias required");

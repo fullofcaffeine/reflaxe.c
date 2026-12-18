@@ -2780,6 +2780,9 @@ to fix first; these rules say how to fix it and what to avoid in new code
 | `ObjectMap.get` with 10,000 keys | about 44 µs (grows with the key count) |
 | Anonymous record allocation | about 0.16 µs |
 | Closure creation and call | about 0.24 µs |
+| `Ref.get()` on a small class or a core abstract such as `Int` (2026-12-18, macro probe) | about 5–10 µs |
+| `Ref.get()` on the `haxe.ds.Map` abstract | about 100 µs (every cast and operator field is rebuilt) |
+| `Ref.toString()` on any of those references | about 0.1–0.25 µs |
 
 1. **Never key a compiler map by object identity.** On this Eval,
    `ObjectMap` (what Haxe uses for a `Map` keyed by a class instance) has a
@@ -2805,14 +2808,23 @@ to fix first; these rules say how to fix it and what to avoid in new code
    construct. A native `EReg` or a static `Map` field added to such a module
    moves that boundary, because haxe.c does not admit them yet; prefer
    `inline` helpers or per-owner caches there.
-6. **Measure before and after on a hosted runner.** Use
+6. **Compare a declaration's path without reading the declaration.**
+   `Ref.get()` builds a fresh description of the declaration on every call;
+   for an abstract that includes every cast and operator field. It also
+   finishes building a class that is not built yet, which `Ref.toString()`
+   does not. When code only needs the package and name, compare
+   `Ref.toString()`, which prints them as `pack.Name` (for example
+   `haxe.ds.StringMap`, or `String` for a top-level type):
+   `CBodyTypedMapRecognition.familyForMapType` and
+   `CImportRegistry.valueType` do this. Read the declaration once, into a
+   local, when metadata or fields are needed.
+7. **Measure before and after on a hosted runner.** Use
    `npm run profile:caxecraft-compiler -- --eval-methods` (or the
    compile-baseline workflow) and compare call counts and self time. Do not
    claim a saving from a loaded local host.
 
-Other costs named in `haxe_c-wlap.4`, such as `Ref.get()` copying a whole
-declaration and `Context.getType` adding typing dependencies during
-generation, are not yet measured here.
+Another cost named in `haxe_c-wlap.4`, `Context.getType` adding typing
+dependencies during generation, is not yet measured here.
 
 ### Allocation-free UTF-8 ordering on Eval
 
