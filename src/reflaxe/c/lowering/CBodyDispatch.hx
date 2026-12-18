@@ -134,31 +134,46 @@ class CBodyDispatchGraph {
 
 	final slotsByMethodId:Map<String, CBodyVirtualSlotInput>;
 
+	/**
+		The first planned call for each exact call site, keyed by `callSiteKey`.
+
+		Lowering asks for one call site's plan about 2,800 times in a cold
+		Caxecraft build. Scanning every planned call for each question cost
+		about 1.4 s of Eval time (haxe_c-wlap.4), so the graph indexes the
+		calls once here. When two planned calls share a site, the first one in
+		`calls` order wins, as the earlier scan did. `calls` is never changed
+		after construction, so the index cannot go stale.
+	**/
+	final callsBySite:Map<String, CBodyDispatchCallInput> = [];
+
 	public function new(slots:Array<CBodyVirtualSlotInput>, tables:Array<CBodyVirtualTableInput>, calls:Array<CBodyDispatchCallInput>,
 			slotsByMethodId:Map<String, CBodyVirtualSlotInput>) {
 		this.slots = slots.copy();
 		this.tables = tables.copy();
 		this.calls = calls.copy();
 		this.slotsByMethodId = slotsByMethodId;
+		for (call in this.calls) {
+			final key = callSiteKey(call.callerFunctionId, call.source);
+			if (!callsBySite.exists(key))
+				callsBySite.set(key, call);
+		}
 	}
 
 	public function slotForMethodId(methodId:String):Null<CBodyVirtualSlotInput>
 		return slotsByMethodId.get(methodId);
 
 	/** Recover the authoritative call decision for one exact typed call site. */
-	public function callFor(callerFunctionId:String, source:HxcSourceSpan):Null<CBodyDispatchCallInput> {
-		for (call in calls)
-			if (call.callerFunctionId == callerFunctionId && sameSource(call.source, source))
-				return call;
-		return null;
-	}
+	public function callFor(callerFunctionId:String, source:HxcSourceSpan):Null<CBodyDispatchCallInput>
+		return callsBySite.get(callSiteKey(callerFunctionId, source));
 
-	static function sameSource(left:HxcSourceSpan, right:HxcSourceSpan):Bool
-		return left.file == right.file
-			&& left.startLine == right.startLine
-			&& left.startColumn == right.startColumn
-			&& left.endLine == right.endLine
-			&& left.endColumn == right.endColumn;
+	/**
+		An exact text key for one caller and source span. Each string part is
+		prefixed with its length, so no two different (caller, file, position)
+		combinations can produce the same key, whatever characters they hold.
+	**/
+	static function callSiteKey(callerFunctionId:String, source:HxcSourceSpan):String
+		return callerFunctionId.length + ":" + callerFunctionId + source.file.length + ":" + source.file + source.startLine + ":" + source.startColumn + ":"
+			+ source.endLine + ":" + source.endColumn;
 
 	public static function empty():CBodyDispatchGraph
 		return new CBodyDispatchGraph([], [], [], []);
