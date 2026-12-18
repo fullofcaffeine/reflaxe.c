@@ -305,8 +305,16 @@ def assert_incremental_report(
     forbidden_reused: set[str],
     require_empty_reused: bool = False,
     required_non_classes: set[str] | None = None,
+    exact_rebuilt: set[str] | None = None,
 ) -> None:
-    """Check the bounded class evidence without treating it as backend reuse."""
+    """Check the bounded class evidence without treating it as backend reuse.
+
+    `exact_rebuilt`, when given, is the exact set of program classes the report
+    must list as rebuilt (typed since the last publication). A one-body edit
+    must retype only the edited module and the modules that depend on it,
+    directly or through another module; a missing or extra class fails
+    (haxe_c-wlap.4).
+    """
 
     label = f"{mode} incremental input report"
     if report.get("schemaVersion") != 2 or report.get("mode") != mode:
@@ -329,6 +337,11 @@ def assert_incremental_report(
         raise TypedAstProbeFailure(
             f"{label} class partition drifted: "
             f"rebuilt={sorted(actual_rebuilt)!r}, reused={sorted(actual_reused)!r}"
+        )
+    if exact_rebuilt is not None and actual_rebuilt != exact_rebuilt:
+        raise TypedAstProbeFailure(
+            f"{label} rebuilt classes grew or shrank: expected exactly "
+            f"{sorted(exact_rebuilt)!r}, got {sorted(actual_rebuilt)!r}"
         )
     non_classes = set(
         text_array(
@@ -2113,22 +2126,24 @@ def check_compiler_server_rebuild_inventory() -> None:
                 forbidden_reused=set(),
                 required_non_classes=set(),
             )
+            # The edit changes one function body in WorkerResult's module.
+            # Haxe's server retypes that module and every module that depends
+            # on it, directly or through another module: ChangedWorker imports
+            # it, and Main uses ChangedWorker. Nothing else may be retyped.
+            edited_dependents = {
+                "ChangedWorker",
+                "Main",
+                "_WorkerResult.WorkerResult_Fields_",
+            }
             assert_incremental_report(
                 edited.incremental_report,
                 mode="server-partial",
-                required_rebuilt={
-                    "ChangedWorker",
-                    "Main",
-                    "_WorkerResult.WorkerResult_Fields_",
-                },
+                required_rebuilt=edited_dependents,
                 required_reused={"StableWorker"},
                 forbidden_rebuilt={"StableWorker"},
-                forbidden_reused={
-                    "ChangedWorker",
-                    "Main",
-                    "_WorkerResult.WorkerResult_Fields_",
-                },
+                forbidden_reused=edited_dependents,
                 required_non_classes=set(),
+                exact_rebuilt=edited_dependents,
             )
             if unchanged.incremental_payload == edited.incremental_payload:
                 raise TypedAstProbeFailure(
