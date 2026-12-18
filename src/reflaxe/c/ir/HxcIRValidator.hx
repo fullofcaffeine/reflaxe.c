@@ -261,11 +261,26 @@ class HxcIRValidator {
 			&& hasOneBasedCoordinates(instruction.source)
 			&& hasOrderedCoordinates(instruction.source);
 
-	/** The validator's existing control-character rule, shared without a second grammar. */
+	/**
+		Whether `value` contains a C0 control character (U+0000 to U+001F) or
+		DEL (U+007F).
+
+		Validation asks this about every stable identifier, about 414,000 times
+		in a cold Caxecraft build (haxe_c-wlap.4). In the pinned Eval, a
+		character loop costs about 0.07 microseconds per character, while one
+		native match on a regular-expression literal costs about 1.1
+		microseconds for identifier-sized values, so short values use the loop
+		and longer ones use the regular expression. Both forms agree on every Unicode
+		scalar value. The pattern is a literal inside the function, not a
+		static field: a static `EReg` here would move the all-sources gate's
+		pinned boundary (docs/test-performance.md, Eval cost rule 5).
+	**/
 	public static function hasControlCharacters(value:String):Bool {
+		if (value.length > 16)
+			return ~/[\x00-\x1F\x7F]/.match(value);
 		for (index in 0...value.length) {
-			final code = value.charCodeAt(index);
-			if (code == null || code < 0x20 || code == 0x7F)
+			final code = StringTools.fastCodeAt(value, index);
+			if (code < 0x20 || code == 0x7F)
 				return true;
 		}
 		return false;

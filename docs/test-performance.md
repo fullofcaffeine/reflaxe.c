@@ -2818,7 +2818,16 @@ to fix first; these rules say how to fix it and what to avoid in new code
    `CBodyTypedMapRecognition.familyForMapType` and
    `CImportRegistry.valueType` do this. Read the declaration once, into a
    local, when metadata or fields are needed.
-7. **Measure before and after on a hosted runner.** Use
+7. **Keep regular-expression `map` away from long texts.** The pinned
+   Eval's native `EReg.map` with a global (`g`) pattern re-checks that the
+   rest of the text is valid UTF-8 at every match, so its cost grows with
+   the number of matches times the remaining text, which is quadratic when
+   matches are spread through a long text: about 75 ms on one
+   139,000-character printed function. When a
+   pattern cannot match across a line break, map blocks of whole lines, as
+   `TypedFunctionSourceProvenance.canonicalTypedExpressionText` does. A
+   single `match` does not have this cost.
+8. **Measure before and after on a hosted runner.** Use
    `npm run profile:caxecraft-compiler -- --eval-methods` (or the
    compile-baseline workflow) and compare call counts and self time. Do not
    claim a saving from a loaded local host.
