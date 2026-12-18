@@ -207,13 +207,57 @@ class TypedFunctionSourceProvenance {
 			return stableId;
 		}
 		final angleMarker = ~/\[(Arg|Local|Var) ([^<\r\n]+)<([0-9]+)>/g;
-		final angleCanonical = angleMarker.map(TypedExprTools.toString(expression, false), marker -> {
+		final angleCanonical = mapWithinLines(TypedExprTools.toString(expression, false), angleMarker, marker -> {
 			return '[${marker.matched(1)} ${marker.matched(2)}<${stable(marker.matched(3))}>';
 		});
 		final parenthesizedMarker = ~/\[(Local|Var) ([^(\r\n]+)\(([0-9]+)\):/g;
-		return parenthesizedMarker.map(angleCanonical, marker -> {
+		return mapWithinLines(angleCanonical, parenthesizedMarker, marker -> {
 			return '[${marker.matched(1)} ${marker.matched(2)}(${stable(marker.matched(3))}):';
 		});
+	}
+
+	/** Texts at most this long take one `EReg.map` call; longer texts are split. */
+	static inline final MARKER_SPLIT_THRESHOLD = 8192;
+
+	/** The approximate block length used once a text is split. */
+	static inline final MARKER_BLOCK_LENGTH = 2048;
+
+	/**
+		Apply `pattern.map` to `text`, one block of whole lines at a time.
+
+		Precondition: `pattern` must never match or examine a `\r` or `\n`. That
+		means no such character in a literal or class, no `.`, no `^` or `$`, and no
+		lookaround. Both marker patterns above qualify, so no match crosses a
+		line break, and mapping consecutive blocks of whole lines in order gives
+		exactly the same text, and calls `replace` in the same order, as one call
+		on the whole text.
+
+		Why split at all: the pinned Eval's native `EReg.map` re-checks that the
+		rest of the text is valid UTF-8 at every match, so its cost grows with
+		the square of the text length. On one 139,000-character printed
+		function it spent about 75 ms, against 10 ms for printing the function
+		itself (haxe_c-wlap.4). Blocks of about 2,048 characters made such
+		functions several times faster. Below about 8,192 characters the extra
+		block handling costs more than it saves, so shorter texts take the
+		original single call.
+	**/
+	static function mapWithinLines(text:String, pattern:EReg, replace:EReg->String):String {
+		if (text.length <= MARKER_SPLIT_THRESHOLD)
+			return pattern.map(text, replace);
+		final mapped = new StringBuf();
+		var start = 0;
+		while (start < text.length) {
+			var end = start + MARKER_BLOCK_LENGTH;
+			if (end >= text.length)
+				end = text.length;
+			else {
+				final lineEnd = text.indexOf("\n", end);
+				end = lineEnd < 0 ? text.length : lineEnd + 1;
+			}
+			mapped.add(pattern.map(text.substring(start, end), replace));
+			start = end;
+		}
+		return mapped.toString();
 	}
 }
 #else
