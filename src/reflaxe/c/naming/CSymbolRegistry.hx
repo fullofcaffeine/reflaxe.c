@@ -210,6 +210,43 @@ class CSymbolRegistry {
 		"va_start"
 	];
 
+	#if (macro || eval)
+	/**
+		Lookup sets for `C_KEYWORDS` and `LIBRARY_NAMES`, built from those arrays
+		so the names are written once.
+
+		Every generated name is checked against both lists, about 180,000 times
+		in a cold Caxecraft build. `Array.indexOf` scans all 44 keywords
+		natively, while a map lookup is one native hash probe; the lookup
+		measured about three to four times faster (haxe_c-wlap.4). Only the Eval build has these static maps: in the build
+		that the all-sources gate compiles through haxe.c, a static `Map` would
+		move the gate's pinned boundary, so `isCKeyword` and `isLibraryName`
+		fall back to the arrays there (docs/test-performance.md, Eval cost
+		rule 5).
+	**/
+	static final C_KEYWORD_SET:Map<String, Bool> = [for (keyword in C_KEYWORDS) keyword => true];
+
+	static final LIBRARY_NAME_SET:Map<String, Bool> = [for (name in LIBRARY_NAMES) name => true];
+	#end
+
+	/** Whether `name` is exactly one of the reserved C keywords in `C_KEYWORDS`. */
+	static inline function isCKeyword(name:String):Bool {
+		#if (macro || eval)
+		return C_KEYWORD_SET.exists(name);
+		#else
+		return C_KEYWORDS.indexOf(name) != -1;
+		#end
+	}
+
+	/** Whether `name` is exactly one of the reserved library names in `LIBRARY_NAMES`. */
+	static inline function isLibraryName(name:String):Bool {
+		#if (macro || eval)
+		return LIBRARY_NAME_SET.exists(name);
+		#else
+		return LIBRARY_NAMES.indexOf(name) != -1;
+		#end
+	}
+
 	#if (eval && macro)
 	@:persistent
 	#end
@@ -676,7 +713,7 @@ class CSymbolRegistry {
 			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` is not an ASCII C identifier; @:c.name values are validated, never rewritten',
 				[request.sourceSymbol()]);
 		}
-		if (C_KEYWORDS.indexOf(name) != -1) {
+		if (isCKeyword(name)) {
 			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` is a C11 keyword; choose a different @:c.name value',
 				[request.sourceSymbol()]);
 		}
@@ -976,7 +1013,7 @@ class CSymbolRegistry {
 	static function generatedNameNeedsPrefix(name:String):Bool {
 		if (name == "" || !isIdentifierStart(name.charCodeAt(0)))
 			return true;
-		return C_KEYWORDS.indexOf(name) != -1
+		return isCKeyword(name)
 			|| StringTools.startsWith(name, "_")
 			|| name.indexOf("__") != -1
 			|| StringTools.startsWith(name, "hxc_")
@@ -985,7 +1022,7 @@ class CSymbolRegistry {
 	}
 
 	static function collectEscapeReasons(value:String, reasons:Array<String>):Void {
-		if (C_KEYWORDS.indexOf(value) != -1) {
+		if (isCKeyword(value)) {
 			addUnique(reasons, "c-keyword");
 		}
 		if (StringTools.startsWith(value, "_") || value.indexOf("__") != -1) {
@@ -1010,7 +1047,7 @@ class CSymbolRegistry {
 	}
 
 	static function isLibraryReserved(value:String):Bool {
-		if (LIBRARY_NAMES.indexOf(value) != -1) {
+		if (isLibraryName(value)) {
 			return true;
 		}
 		if (StringTools.startsWith(value, "atomic_")

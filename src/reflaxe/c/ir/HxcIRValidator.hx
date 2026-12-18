@@ -266,25 +266,32 @@ class HxcIRValidator {
 		DEL (U+007F).
 
 		Validation asks this about every stable identifier, about 414,000 times
-		in a cold Caxecraft build (haxe_c-wlap.4). In the pinned Eval, a
-		character loop costs about 0.07 microseconds per character, while one
-		native match on a regular-expression literal costs about 1.1
-		microseconds for identifier-sized values, so short values use the loop
-		and longer ones use the regular expression. Both forms agree on every Unicode
-		scalar value. The pattern is a literal inside the function, not a
-		static field: a static `EReg` here would move the all-sources gate's
-		pinned boundary (docs/test-performance.md, Eval cost rule 5).
+		in a cold Caxecraft build (haxe_c-wlap.4). When the compiler runs in
+		Eval, one native match on a regular expression built once costs about
+		0.35 microseconds, while a character loop costs about 0.07 microseconds
+		per character. Both forms agree on every Unicode scalar value. The
+		static regular expression exists only in Eval: in the build that the
+		all-sources gate compiles through haxe.c, a static `EReg` would move the
+		gate's pinned boundary, so that build keeps the loop
+		(docs/test-performance.md, Eval cost rule 5).
 	**/
 	public static function hasControlCharacters(value:String):Bool {
-		if (value.length > 16)
-			return ~/[\x00-\x1F\x7F]/.match(value);
+		#if (macro || eval)
+		return CONTROL_CHARACTER.match(value);
+		#else
 		for (index in 0...value.length) {
 			final code = StringTools.fastCodeAt(value, index);
 			if (code < 0x20 || code == 0x7F)
 				return true;
 		}
 		return false;
+		#end
 	}
+
+	#if (macro || eval)
+	/** C0 controls (U+0000 to U+001F) and DEL (U+007F); `match` keeps no state later calls read. */
+	static final CONTROL_CHARACTER = ~/[\x00-\x1F\x7F]/;
+	#end
 
 	static function emptyWorkReport():HxcIRValidationWorkReport
 		return {
