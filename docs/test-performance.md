@@ -2806,8 +2806,14 @@ to fix first; these rules say how to fix it and what to avoid in new code
 5. **Mind the all-sources gate.** `npm run test:all-sources` also compiles the
    compiler's own modules through haxe.c and pins the first unsupported
    construct. A native `EReg` or a static `Map` field added to such a module
-   moves that boundary, because haxe.c does not admit them yet; prefer
-   `inline` helpers or per-owner caches there.
+   moves that boundary, because haxe.c does not admit them yet. Prefer
+   `inline` helpers or per-owner caches there, or keep an Eval-only fast
+   path behind `#if (macro || eval)` with a plain fallback in `#else`. The
+   compiler itself, and the gate's Eval lane, run the fast path; the gate's
+   haxe.c lane only type-checks and lowers the `#else` branch, so keep that
+   fallback in its plain reference form. `CSymbolRequest.containsControl`,
+   `HxcIRValidator.hasControlCharacters` and `CSymbolRegistry.isCKeyword`
+   do this.
 6. **Compare a declaration's path without reading the declaration.**
    `Ref.get()` builds a fresh description of the declaration on every call;
    for an abstract that includes every cast and operator field. It also

@@ -45,9 +45,11 @@ class CIdentifier {
 		in one cold Caxecraft build, and each character used to be two Eval
 		method calls (haxe_c-wlap.4). The character tests are `inline`, so the
 		interpreter runs one loop without a call per character. A cache or a
-		native regular expression would be faster still, but both add a static
-		`Map` or `EReg` to this module, which the all-sources gate compiles
-		through haxe.c itself and which haxe.c does not admit yet.
+		native regular expression would be faster still, but an unconditional
+		static `Map` or `EReg` in this module would move the all-sources gate's
+		pinned boundary, because haxe.c does not admit them yet. An Eval-only
+		fast path behind `#if (macro || eval)` with this loop as the `#else`
+		fallback would avoid that (docs/test-performance.md, Eval cost rule 5).
 	**/
 	static function isIdentifier(value:String):Bool {
 		if (value.length == 0 || !isIdentifierStart(value.charCodeAt(0)))
