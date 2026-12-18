@@ -34,11 +34,58 @@ class HxcIRManagedRootPaths {
 		}
 	}
 
-	/** Return the stable, declaration-ordered managed paths for `type`. */
+	/**
+		Paths already computed for the common root-producing type shapes in this
+		program. Root planning and validation ask for the same few types on
+		every parameter and instruction result, about 1.15 million recursive
+		steps in one cold Caxecraft build before this cache (haxe_c-wlap.4). The
+		answer depends only on the type and this program's declarations, which
+		cannot change while this owner exists. Keys are explicit (see
+		`cacheKey`), never the interpreter's text for a whole type, which can
+		truncate deep nesting.
+	**/
+	final collected:Map<String, Array<Array<HxcIRManagedRootProjection>>> = [];
+
+	/**
+		Return the stable, declaration-ordered managed paths for `type`.
+
+		Repeated requests for one type return the same arrays: callers read and
+		store them but must not modify them. A type that is not an instance,
+		pointer, nullable, or `Dynamic` contributes no root path here.
+	**/
 	public function collect(type:HxcIRTypeRef):Array<Array<HxcIRManagedRootProjection>> {
+		switch type {
+			case IRTInstance(_) | IRTPointer(_, _) | IRTNullable(_, _) | IRTDynamic:
+			case _:
+				return [];
+		}
+		final key = cacheKey(type);
+		if (key != null) {
+			final known = collected.get(key);
+			if (known != null)
+				return known;
+		}
 		final result:Array<Array<HxcIRManagedRootProjection>> = [];
 		append(type, [], [], result);
+		if (key != null)
+			collected.set(key, result);
 		return result;
+	}
+
+	/**
+		An exact key for the shapes that produce roots in ordinary programs, or
+		`null` for any other shape, which is computed without caching. A
+		pointer's nullability never changes its paths, so it is not part of the
+		key.
+	**/
+	static function cacheKey(type:HxcIRTypeRef):Null<String> {
+		return switch type {
+			case IRTInstance(instanceId): "instance:" + instanceId;
+			case IRTPointer(IRTInstance(instanceId), _): "pointer:" + instanceId;
+			case IRTNullable(IRTInstance(instanceId), IRNTagged): "tagged:" + instanceId;
+			case IRTDynamic: "dynamic";
+			case _: null;
+		};
 	}
 
 	function append(type:HxcIRTypeRef, path:Array<HxcIRManagedRootProjection>, active:Map<String, Bool>, result:Array<Array<HxcIRManagedRootProjection>>):Void {
