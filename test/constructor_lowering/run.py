@@ -1950,6 +1950,23 @@ def validate_alias_stack_storage(output: Path, *, storage_type: str, count: int)
         )
 
 
+def validate_function_null_guards(output: Path, *, module: str, function: str, count: int) -> None:
+    """Require exactly `count` null guards in one generated function.
+
+    A retained check proves later reloads of the same unchanged local
+    non-null (haxe_c-rl9u.3), so only the first read may keep a guard.
+    """
+
+    source = (output / "src" / "modules" / f"{module}.c").read_text(encoding="utf-8")
+    start = source.find(f" {function}(")
+    end = source.find("\n}\n", start)
+    if start == -1 or end == -1:
+        raise ConstructorLoweringFailure(f"{output.name} has no generated {function}")
+    guards = source[start:end].count("== NULL)")
+    if guards != count:
+        raise ConstructorLoweringFailure(f"{function} kept {guards} null guard(s); expected {count}")
+
+
 def render_alias_project(
     fixture_root: Path,
     *,
@@ -1959,6 +1976,7 @@ def render_alias_project(
     expected_stdout: str,
     expected_exit: int,
     stack_storage: tuple[str, int] | None = None,
+    null_guards: tuple[str, str, int] | None = None,
 ) -> CFixtureProject:
     """Render one immutable-alias program in both typed-module orders.
 
@@ -1984,6 +2002,8 @@ def render_alias_project(
         raise ConstructorLoweringFailure(f"{slug} output changed with typed-module order")
     if stack_storage is not None:
         validate_alias_stack_storage(normal, storage_type=stack_storage[0], count=stack_storage[1])
+    if null_guards is not None:
+        validate_function_null_guards(normal, module=null_guards[0], function=null_guards[1], count=null_guards[2])
     return CFixtureProject(
         f"constructor-{slug}",
         tuple(path.relative_to(fixture_root).as_posix() for path in sorted(normal.rglob("*.c"))),
@@ -2011,6 +2031,7 @@ def render_alias_projects(fixture_root: Path) -> tuple[CFixtureProject, ...]:
             expected_stdout="checked local alias ok\n",
             expected_exit=-signal.SIGABRT,
             stack_storage=("hxc_CheckedCell", 2),
+            null_guards=("CheckedLocal", "hxc_CheckedLocal_read", 1),
         ),
         render_alias_project(
             fixture_root,

@@ -649,7 +649,21 @@ slot and receiver separately from the explicit source arguments.
   record requires an earlier dominating `IRIONullCheck` for that exact
   immutable value. “Dominating” means the check runs on every route to the use.
   The validator rejects branch-local proofs at a later join and checks the
-  recorded profile/build policy instead of relying on C undefined behavior;
+  recorded profile/build policy instead of relying on C undefined behavior.
+  Three narrower proofs, each re-derived by the validator from ordinary
+  instructions, also count:
+  - a checked-local reload (`HxcIRCheckedLocalProofs`, `haxe_c-rl9u.3`):
+    within one block, a load of an automatic nullable-pointer local is proven
+    after an explicit check on an earlier load of that same local, when no
+    store, initialization, declaration, or exception operation of the local
+    lies between. The local must not be used anywhere in the function except
+    by direct loads, writes, and destroy cleanup of itself. These facts never
+    cross a block, never set the per-local keys used by dominance, and a value
+    used outside its block keeps its own check;
+  - an owned-child field read proven by its retained parent check
+    (`HxcIROwnedChildProofs`);
+  - a nullable field read guarded by a saved Boolean presence test
+    (`HxcIRSavedPredicateFlow`);
 - tagged construction names a declared case and supplies exactly its ordered
   payload types; matching uses a case from the value's concrete instance;
   payload projection returns the exact named field type and carries the
@@ -674,7 +688,9 @@ slot and receiver separately from the explicit source arguments.
   binary64 widening is exactly `f32 -> f64` with direct static intent. Checked
   numeric conversions require an explicit failure edge. A nullable unwrap
   instead requires either its own explicit failure edge or an earlier
-  dominating null check; a proven unwrap must not repeat the failure edge. The
+  dominating null check; a proven unwrap must not repeat the failure edge. Any
+  of the proofs above counts, so an unwrap of a proven checked-local reload must
+  not carry a failure edge either (lowering always omits it today). The
   remaining primitive forms reject one;
 - exact, wrapping, checked, saturating, and nullable primitive operations may
   use only direct/static or program-local implementation. A named runtime

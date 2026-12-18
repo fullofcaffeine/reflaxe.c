@@ -857,6 +857,28 @@ Before validation, `CBodyNullCheckCoalescing` uses the shared HxcIR control-flow
 analysis to remove repeated checks of one immutable class receiver only when an
 earlier check runs on every route to the use. The validator recomputes that
 dominance proof; neither the CAST builder nor printer repairs missing safety.
+A second, narrower proof (`HxcIRCheckedLocalProofs`) covers a local that is
+read several times: in
+
+```haxe
+var selected = value;          // nullable class reference
+final first = selected.left;   // checked
+final extra = unrelated(1);
+final second = selected.right; // reload: proven by the first check
+```
+
+each read loads the local again as a new HxcIR value, so the dominance proof
+cannot see the repetition. Once a retained check succeeds on a value loaded
+from a local, later loads of that same local in the same block are non-null
+until a store, initialization, or declaration of the local, an exception
+operation, or (defensively) a failure edge. Facts never cross a block edge, and
+the local must be an automatic nullable pointer whose every use in the whole
+function is a direct load or write of the local itself, so no exposed address
+can change it behind a call. The facts are transient: they name exact values,
+never feed the older per-local keys or dominance summaries, and a reload used
+outside its block keeps its explicit check. The validator replays the same
+tracker over the optimized function, so every removed check is re-derived
+(`haxe_c-rl9u.3`; contracts in `test/hxc_ir` `verifyCheckedLocalReloads`).
 Direct-call arguments remain ordered HxcIR instructions, conversions precede
 their calls, and each consumed call result plus every observable or aliased load
 becomes a typed stable-value temporary instead of a C subexpression with weaker
