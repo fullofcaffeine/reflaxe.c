@@ -325,6 +325,24 @@ class CImportRegistry {
 	final reachedOwners:Map<String, Bool> = [];
 
 	/**
+		The declaration names (the last path segment) of every contract that
+		`isImportedType` accepts.
+
+		`valueType` runs about 150,000 times in a cold Caxecraft build, and
+		almost every type it sees is not an imported C type. Reading a
+		declaration through `Ref.get()` copies the whole declaration in Eval,
+		about 5 microseconds, while `Ref.toString()` costs about 0.1
+		microseconds (haxe_c-wlap.4). Every path `typePath` builds ends with the
+		declaration's name, so a type whose name is not in this set cannot be
+		imported, and `valueType` answers it without the copy. Both contract
+		maps are filled only in the constructor, and every `TypedCDeclaration`
+		field is `final`, so this set never goes stale. Eval computes `get()` and
+		`toString()` from the same live declaration path on every call, so a
+		path rewritten by `@:native` still gives both the same last segment.
+	**/
+	final importedTypeNames:Map<String, Bool> = [];
+
+	/**
 		Count the imported facts discovered so far in this compiler request.
 
 		The profiler compares two snapshots around one function build. These
@@ -378,7 +396,20 @@ class CImportRegistry {
 				facts.push(fact);
 			}
 		}
+		for (path in contractsByPath.keys())
+			if (isImportedType(path))
+				importedTypeNames.set(lastPathSegment(path), true);
 	}
+
+	/**
+		The text after the last `.`, or the whole text when it has none.
+
+		For a type reference, Eval's `Ref.toString()` prints the package and the
+		declaration name (for example `a.B`, `a.Sub`, or `a._B.Priv` for a
+		private type), so its last segment is the declaration's name.
+	**/
+	static function lastPathSegment(path:String):String
+		return path.substr(path.lastIndexOf(".") + 1);
 
 	static function countValues<T>(values:Map<String, T>):Int {
 		var count = 0;
@@ -395,6 +426,14 @@ class CImportRegistry {
 				final resolved = reference.get();
 				resolved == null ? null : valueType(resolved, position, ownerModule, sourcePath, fail, node);
 			case TLazy(resolve): valueType(resolve(), position, ownerModule, sourcePath, fail, node);
+			case TType(reference, _) if (!importedTypeNames.exists(lastPathSegment(reference.toString()))):
+				null;
+			case TInst(reference, _) if (!importedTypeNames.exists(lastPathSegment(reference.toString()))):
+				null;
+			case TEnum(reference, _) if (!importedTypeNames.exists(lastPathSegment(reference.toString()))):
+				null;
+			case TAbstract(reference, _) if (!isCStringName(lastPathSegment(reference.toString()))):
+				null;
 			case TType(reference, parameters):
 				final definition = reference.get();
 				final path = typePath(definition.module, definition.pack, definition.name);
@@ -407,6 +446,7 @@ class CImportRegistry {
 				final value = reference.get();
 				final path = typePath(value.module, value.pack, value.name);
 				isImportedType(path) ? CBodyValueType.imported(prepareType(path, parameters, position, sourcePath)) : null;
+			// The names recognized here must also be listed in `isCStringName`.
 			case TAbstract(reference, parameters): final value = reference.get(); final path = typePath(value.module, value.pack,
 					value.name); path == "c.CString" && parameters.length == 0 ? CBodyValueType.cString() : (path == "c.CStringRef" || path == "c.CStringArg")
 					&& parameters.length == 0 ? CBodyValueType.cStringRef() : null;
@@ -805,6 +845,16 @@ class CImportRegistry {
 		paths.sort(compareUtf8);
 		return paths.map(path -> {path: path, kind: byPath.get(path)});
 	}
+
+	/**
+		Whether a declaration name can belong to one of the CString boundary types.
+
+		Keep this list in step with the `TAbstract` branch of `valueType`, which
+		recognizes `c.CString`, `c.CStringRef`, and `c.CStringArg`: a boundary
+		name added there but not here would be filtered out before that branch.
+	**/
+	static function isCStringName(name:String):Bool
+		return name == "CString" || name == "CStringRef" || name == "CStringArg";
 
 	function isImportedType(path:String):Bool {
 		final contract = contractsByPath.get(path);
