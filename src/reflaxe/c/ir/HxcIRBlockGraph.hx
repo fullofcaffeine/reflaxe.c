@@ -59,11 +59,13 @@ import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 	edges as "this block can fail", and their generated C depends on that
 	difference. The saved-predicate meaning, "any instruction or `throw`
 	failure edge", is computed by the shared exposure walk
-	(`HxcIRLocalExposure.hasFailureEdge`). The owned-child clean-exit test is
-	planned to join this class under its own name in the `haxe_c-oogu.2` step
-	that ports that flow. They are not one predicate: the owned-child test also
+	(`HxcIRLocalExposure.hasFailureEdge`). The owned-child clean-exit test
+	stays beside its only user, `HxcIROwnedChildFlow`'s `cleanExit`, and runs
+	only for the blocks that flow reconstructs; a graph field would compute it
+	for every function. They are not one predicate: the owned-child test also
 	rejects terminator cleanups and a missing terminator, and it looks at one
-	declaration rather than OR-ing duplicates.
+	declaration rather than OR-ing duplicates. That flow gives up on any
+	duplicate block ID, so the difference never decides its answer.
 
 	## Unknown targets
 

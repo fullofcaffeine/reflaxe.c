@@ -152,6 +152,7 @@ class HxcIRGolden {
 		#if hxc_saved_predicate_only
 		verifySavedPredicate(new HxcIRValidator());
 		verifySavedPredicateLoopCut(new HxcIRValidator());
+		verifySavedPredicateUnpublishedJoin(new HxcIRValidator());
 		Sys.println("saved predicate contracts passed");
 		return;
 		#end
@@ -305,6 +306,7 @@ class HxcIRGolden {
 		verifyReceiverReassignmentCoalescing(validator);
 		verifySavedPredicate(validator);
 		verifySavedPredicateLoopCut(validator);
+		verifySavedPredicateUnpublishedJoin(validator);
 		verifyOwnedChildProofs(validator);
 		verifyCheckedLocalReloads(validator);
 		verifySharedExposure();
@@ -2583,6 +2585,109 @@ class HxcIRGolden {
 			final kept = access.instructions.indexOf(guard) != -1;
 			if (kept != loops)
 				throw 'saved predicate loop cut: loops=${loops} must ${loops ? "keep" : "remove"} the field guard';
+		}
+	}
+
+	/**
+		Pin the other half of the `IRFSAcyclicCut` join rule: a FORWARD edge from
+		a block that published nothing also cuts the join (haxe_c-oogu.2).
+
+		The entry saves `selected != null` in `saved` and branches to `left` and
+		`right`. Both jump forward to `head`, which branches on `saved` into
+		`read`, a guarded field read of `selected`. Nothing replaces either
+		local, so both edges into `head` carry the same saved decision.
+
+		- `clean`: both arms publish, the join keeps the decision, and the guard
+		  is redundant.
+		- `cleanup`: `right` jumps to `head` through an edge that runs a cleanup,
+		  so `right` does not publish.
+		- `failure`: `right` holds a call whose failure edge also goes to
+		  `head`, so the flow does not visit `right` at all.
+
+		In the last two shapes `right` ranks below `head`, so the edge is not
+		retreating; only the "did not publish" rule cuts it. A schedule that
+		skipped such an edge instead of cutting would join `left` alone, prove
+		the read, and remove a guard that the `right` route still needs.
+		`verifyOwnedChildBranches` covers the same rule for the owned-child flow
+		with its `failure` and `cleanup` effects.
+	**/
+	static function verifySavedPredicateUnpublishedJoin(validator:HxcIRValidator):Void {
+		final file = "test/hxc_ir/fixtures/SavedPredicateUnpublishedJoin.hx";
+		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		for (shape in ["clean", "cleanup", "failure"]) {
+			final program = classProgram(file, [], "fixture.SavedPredicateUnpublishedJoin");
+			final fn = program.modules[0].functions[0];
+			fn.parameters.push(parameter("input", reference, file, 1));
+			fn.parameters.push(parameter("choose", IRTBool, file, 1));
+			fn.locals.push(local("selected", reference, IRLSAutomatic, IRISUninitialized, file, 2));
+			fn.locals.push(local("saved", IRTBool, IRLSAutomatic, IRISUninitialized, file, 3));
+			fn.blocks[0] = block(fn.entryBlockId, [
+				instruction("init.selected", null, IRIOInitialize(IRPLocal("selected"), "input", IRISUninitialized, IRISInitialized), file, 2),
+				instruction("load.selected", result("before", reference), IRIOLoad(IRPLocal("selected")), file, 3),
+				instruction("literal.null", result("absent", reference), IRIOConstant(IRCNull), file, 3),
+				instruction("compare", result("present", IRTBool), IRIOBinary("haxe.class-reference.not-equal", "before", "absent", IRIStatic), file, 3),
+				instruction("init.saved", null, IRIOInitialize(IRPLocal("saved"), "present", IRISUninitialized, IRISInitialized), file, 3)
+			], IRTBranch("choose", edge("left"), edge("right")), file, 3);
+			fn.blocks.push(block("left", [], IRTJump(edge("head")), file, 4));
+			switch shape {
+				case "clean":
+					fn.blocks.push(block("right", [], IRTJump(edge("head")), file, 5));
+				case "cleanup":
+					fn.locals.push(local("cleanup.scratch", IRTInt(32, true), IRLSAutomatic, IRISInitialized, file, 1));
+					fn.cleanupRegions.push({
+						id: "cleanup.tail",
+						parentId: null,
+						source: span(file, 5),
+						actions: [
+							cleanupAction("destroy", IRCADestroy(IRPLocal("cleanup.scratch"), IRISInitialized, IRISDestroyed), file, 5)
+						]
+					});
+					fn.blocks.push(block("right", [], IRTJump({
+						targetBlockId: "head",
+						arguments: [],
+						cleanup: [{regionId: "cleanup.tail", actionId: "destroy"}]
+					}), file, 5));
+				case "failure":
+					program.modules[0].functions.push(voidFunction("fn.unpublished-join.effect", "unpublishedJoinEffect", file, 9, IRFCStatus(IRFException)));
+					fn.blocks.push(block("right", [
+						instruction("right.failure", null, IRIOCall(call(IRCDDirect("fn.unpublished-join.effect"), [], IRTVoid, {
+							kind: IRFException,
+							target: IRFTBlock("head"),
+							arguments: [],
+							cleanup: []
+						})), file, 5)
+					], IRTJump(edge("head")), file, 5));
+				case _:
+					throw 'saved predicate unpublished join: unknown shape $shape';
+			}
+			fn.blocks.push(block("head", [
+				instruction("load.saved", result("decision", IRTBool), IRIOLoad(IRPLocal("saved")), file, 6)
+			], IRTBranch("decision", edge("read"), edge("exit")), file, 6));
+			final guard = instruction("field.guard", null, IRIONullCheck("after", IRNCPCheckedAbort("portable", "debug")), file, 7);
+			final fieldRead = instruction("read.field", result("answer", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("after"), "value")), file, 7);
+			final access = block("read", [
+				instruction("reload", result("after", reference), IRIOLoad(IRPLocal("selected")), file, 7),
+				guard,
+				fieldRead
+			], IRTJump(edge("exit")), file, 7);
+			fn.blocks.push(access);
+			fn.blocks.push(block("exit", [], IRTReturn(null, []), file, 8));
+			validator.requireValid(program, PROFILE);
+
+			final clean = shape == "clean";
+			final graph = HxcIRBlockGraph.of(fn);
+			final flow = new HxcIRSavedPredicateFlow(new HxcIRControlFlowFacts(graph), new HxcIRLocalExposure(fn, graph));
+			final proven = flow.fieldValue(fieldRead);
+			if (!clean && (proven != null || flow.hasProvenFields()))
+				throw 'saved predicate unpublished join: an unpublished forward edge ($shape) must cut `head`, proved $proven';
+			if (clean && proven != "after")
+				throw "saved predicate unpublished join: two clean arms must prove the read through `after`, proved " + proven;
+
+			new CBodyNullCheckCoalescing().run(program, IRNCPCheckedAbort("portable", "debug"));
+			validator.requireValid(program, PROFILE);
+			final kept = access.instructions.indexOf(guard) != -1;
+			if (kept == clean)
+				throw 'saved predicate unpublished join: shape $shape must ${clean ? "remove" : "keep"} the field guard';
 		}
 	}
 

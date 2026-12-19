@@ -14,22 +14,20 @@ import reflaxe.c.ir.HxcIR;
 	by the existing independent borrow/lifetime rules.
 **/
 class HxcIROwnedChildProofs {
-	final locals:Map<String, HxcIRLocal> = [];
-	final borrowedLocals:Map<String, Bool> = [];
+	final scope:OwnedChildLocals;
 	var checked:Map<String, ParentCheck> = [];
 	var values:Map<String, OwnedChildFact> = [];
 	var localValues:Map<String, OwnedChildFact> = [];
 
-	/** Start a block with independently reconstructed local contents, never immutable value facts. */
-	public function new(fn:HxcIRFunction, ?incoming:Map<String, OwnedChildFact>, ?parents:Map<String, ParentCheck>) {
-		if (incoming != null)
-			localValues = incoming.copy();
-		if (parents != null)
-			checked = parents.copy();
-		for (local in fn.locals)
-			locals.set(local.id, local);
-		for (id in fn.borrowedClassLocalIds)
-			borrowedLocals.set(id, true);
+	/**
+		Start a block with independently reconstructed local contents, never
+		immutable value facts. `incoming` and `parents` are copied, so the
+		caller's maps stay unchanged; `scope` is shared and only read.
+	**/
+	public function new(scope:OwnedChildLocals, incoming:Map<String, OwnedChildFact>, parents:Map<String, ParentCheck>) {
+		this.scope = scope;
+		localValues = incoming.copy();
+		checked = parents.copy();
 	}
 
 	/** Snapshot local contents independently from the parent checks that justify new borrows. */
@@ -114,12 +112,12 @@ class HxcIROwnedChildProofs {
 					});
 			case IRIOInitialize(IRPLocal(localId), valueId, IRISUninitialized, IRISInitialized):
 				final fact = values.get(valueId);
-				final local = locals.get(localId);
+				final local = scope.locals.get(localId);
 				localValues.remove(localId);
 				if (fact != null
 					&& fact.nullable
 					&& local != null
-					&& borrowedLocals.exists(localId)
+					&& scope.borrowed.exists(localId)
 					&& local.storage == IRLSAutomatic
 					&& local.initialState == IRISUninitialized
 					&& pointerInstance(local.type, true) == fact.instance
@@ -157,6 +155,57 @@ class HxcIROwnedChildProofs {
 	function clear():Void {
 		checked = [];
 		localValues = [];
+	}
+}
+
+/**
+	The function-wide local tables that every `HxcIROwnedChildProofs` block
+	tracker reads: each local declaration by ID, and the locals that lowering
+	marked as borrowed class references (`fn.borrowedClassLocalIds`).
+
+	Each tracker used to rebuild both maps from the function when it was
+	created. The owned-child flow creates one tracker per block it
+	reconstructs, and one more per `forBlock` request, so that rebuild cost
+	`blocks x locals` per function. `HxcIROwnedChildFlow` now builds one
+	`OwnedChildLocals` per function and pass and hands it to every tracker,
+	which only reads it.
+
+	The maps are filled exactly as the trackers filled them, so the answers
+	do not change: a repeated local ID keeps its **last** declaration (a later
+	`set` replaces an earlier one). The flow turns itself off on any duplicate
+	ID before it builds this object, so that rule is not reached in practice.
+
+	## Lifetime
+
+	The tables describe `fn.locals` and `fn.borrowedClassLocalIds` when the
+	object was built. They stay true while the owning flow is in use: the
+	null-check coalescer only removes `IRIONullCheck` instructions between
+	building the flow and its last `forBlock` request, and never touches
+	`fn.locals` or `fn.borrowedClassLocalIds`; the validator does not edit the
+	function. A pass that adds, removes, or replaces a local must
+	build a new flow.
+
+	## Why this shape
+
+	A small class rather than slots from `HxcIRInstructionIndex`: the index
+	keeps the **first** declaration of a repeated local and does not record
+	the borrowed-local list at all, so reusing it would need a second
+	numbering rule for one consumer. Two string maps built once per function
+	are cheap and keep the tracker's lookups unchanged.
+**/
+class OwnedChildLocals {
+	/** Local declarations by ID; a repeated ID keeps its last declaration. */
+	public final locals:Map<String, HxcIRLocal> = [];
+
+	/** IDs listed in `fn.borrowedClassLocalIds`. */
+	public final borrowed:Map<String, Bool> = [];
+
+	/** Read the function's locals and borrowed-local list once. */
+	public function new(fn:HxcIRFunction) {
+		for (local in fn.locals)
+			locals.set(local.id, local);
+		for (id in fn.borrowedClassLocalIds)
+			borrowed.set(id, true);
 	}
 }
 
