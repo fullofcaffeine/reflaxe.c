@@ -7,7 +7,10 @@ import haxe.io.Bytes;
 
 	Source-position caches, generated manifests, and build caches use SHA-256,
 	so this module preserves
-	that exact public algorithm. The Eval macro host gets a streaming
+	that exact public algorithm. On Eval, inputs of at least
+	`NativeSha256.MINIMUM_NATIVE_BYTES` bytes go to a native hasher when one is
+	available and passes its self-check (`NativeSha256`); every other input,
+	and every input when no helper is available, uses the interpreted path. The Eval macro host gets a streaming
 	implementation because the standard library first expands the whole input
 	into boxed integer arrays; multi-megabyte generated C then creates far more
 	temporary data than the source itself. Other Haxe targets keep the standard
@@ -16,11 +19,27 @@ import haxe.io.Bytes;
 **/
 function sha256Hex(input:Bytes):String {
 	#if eval
-	return new EvalSha256().digest(input).toHex();
+	// A native hasher, when available, handles large inputs (NativeSha256).
+	final native = NativeSha256.digestHex(input);
+	if (native != null)
+		return native;
+	NativeSha256.recordEval(input.length);
+	return evalSha256Hex(input);
 	#else
 	return haxe.crypto.Sha256.make(input).toHex();
 	#end
 }
+
+#if eval
+/**
+	The interpreted SHA-256 for Eval, without the native helper.
+
+	`NativeSha256` uses it to self-check a helper before trusting it, and tests
+	compare the two paths with it.
+**/
+function evalSha256Hex(input:Bytes):String
+	return new EvalSha256().digest(input).toHex();
+#end
 
 #if eval
 /**
