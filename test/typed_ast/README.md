@@ -34,3 +34,13 @@ request. A new request creates a new tracking instance, so server reuse cannot
 hide file edits. The separate persistent position cache still requires matching
 source content and typed expressions. The full suite retains compiler-server
 and generated-output checks; this focused check does not replace them.
+
+Run `python3 test/typed_ast/run.py --output-path-reuse-only` for the
+output-path reuse probe; `npm run test:incremental-backend` also runs it. One
+owned Haxe server builds the incremental fixture at a stable output path and
+at fresh transaction paths, before and after an edit that keeps the file's
+size and time. Every request must equal its cold oracle or be refused with
+the named-record fresh-process remedy. The probe prints a JSON record of
+reuse counters and identities. On failure it keeps its working directory and
+names it. Findings are in `docs/test-performance.md`, "Stable and fresh
+output paths on one server".
