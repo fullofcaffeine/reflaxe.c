@@ -10,6 +10,10 @@ name: Compile-time baseline
 # five independent sequences, each against its own fresh compile server: a cold
 # prime request, an unchanged warm request, and a warm request after one private
 # Haxe edit.
+# Before measuring, every job waits, for at most 15 minutes, until the
+# runner's boot load meets the profilers' representative-load rule, and
+# records that wait in runner.txt (examples/caxecraft/host_load.py,
+# haxe_c-wlap.25).
 # Both profilers record a checked phase tree (input capture, lowering,
 # validation, naming, C construction, printing, reports) and stop at generated
 # C. The eval-methods job runs one plain and one `-D times.eval` cold build of
@@ -90,6 +94,9 @@ jobs:
           # On its own line so that a failed probe stops the step instead of
           # writing an empty value.
           cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          # Wait, for at most 15 minutes, until the runner's boot load meets
+          # the profilers' representative-load rule (haxe_c-wlap.25).
+          settle="$(python3 examples/caxecraft/host_load.py --max-seconds 900)"
           {
             echo "head_sha=$HEAD_SHA"
             echo "runner_os=$RUNNER_OS"
@@ -98,6 +105,7 @@ jobs:
             echo "cpus=$(getconf _NPROCESSORS_ONLN)"
             echo "cpu_model=$cpu_model"
             echo "load_before=$(uptime)"
+            echo "$settle"
           } > "$RUNNER_TEMP/baseline/runner.txt"
 
       - name: Profile cold and warm compiles
@@ -158,6 +166,9 @@ jobs:
           # On its own line so that a failed probe stops the step instead of
           # writing an empty value.
           cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          # Wait, for at most 15 minutes, until the runner's boot load meets
+          # the profilers' representative-load rule (haxe_c-wlap.25).
+          settle="$(python3 examples/caxecraft/host_load.py --max-seconds 900)"
           {
             echo "head_sha=$HEAD_SHA"
             echo "runner_os=$RUNNER_OS"
@@ -166,6 +177,7 @@ jobs:
             echo "cpus=$(getconf _NPROCESSORS_ONLN)"
             echo "cpu_model=$cpu_model"
             echo "load_before=$(uptime)"
+            echo "$settle"
           } > "$RUNNER_TEMP/baseline/runner.txt"
 
       - name: Profile one-module edits
@@ -218,6 +230,9 @@ jobs:
           # On its own line so that a failed probe stops the step instead of
           # writing an empty value.
           cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          # Wait, for at most 15 minutes, until the runner's boot load meets
+          # the profilers' representative-load rule (haxe_c-wlap.25).
+          settle="$(python3 examples/caxecraft/host_load.py --max-seconds 900)"
           {
             echo "head_sha=$HEAD_SHA"
             echo "runner_os=$RUNNER_OS"
@@ -226,6 +241,7 @@ jobs:
             echo "cpus=$(getconf _NPROCESSORS_ONLN)"
             echo "cpu_model=$cpu_model"
             echo "load_before=$(uptime)"
+            echo "$settle"
           } > "$RUNNER_TEMP/baseline/runner.txt"
 
       - name: Rank interpreted Haxe methods

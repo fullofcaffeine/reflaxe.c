@@ -543,8 +543,10 @@ class ToolchainShardTests(unittest.TestCase):
             (
                 "examples/caxecraft/profile_compiler.py",
                 "examples/caxecraft/host_cpu.py",
+                "examples/caxecraft/host_load.py",
                 "test/governance/test_caxecraft_timing.py",
                 "test/governance/test_host_cpu.py",
+                "test/governance/test_host_load.py",
             )
         )
         self.assertEqual(
