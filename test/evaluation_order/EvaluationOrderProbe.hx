@@ -20,6 +20,7 @@ import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlan;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanner;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowRegion;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanVerifier;
+import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowWorkReport;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyDeferredBreakReason;
 import reflaxe.c.lowering.CBodyEmitter;
 import reflaxe.c.lowering.CBodyEmissionError;
@@ -62,6 +63,24 @@ typedef EvaluationGotoProvenance = {
 	final targetBlockId:String;
 	final targetLabel:String;
 	final occurrence:Int;
+}
+
+/**
+	The early-return ladder layouts used by the control-flow work checks.
+
+	A closed enum, not a Boolean flag, because each layout reaches a different
+	planner path: whole-function proofs, proofs inside one loop's region, or
+	switch arms instead of if arms.
+**/
+enum EvaluationLadderShape {
+	/** Each check is an `if` that returns or goes on, at the top of the function. */
+	ELSTopLevel;
+
+	/** The same checks form a `while` body, so proofs use the loop's region and escape targets. */
+	ELSWhileLoop;
+
+	/** Each check is a one-case `switch` whose case returns and whose default goes on. */
+	ELSSwitch;
 }
 
 typedef EvaluationControlFlowProof = {
@@ -503,10 +522,16 @@ class EvaluationOrderProbe {
 		if (ladderResult.work.normalJoinCandidateProofs > ladderResult.work.normalJoinSearches)
 			throw new haxe.Exception('early-return ladder used ${ladderResult.work.normalJoinCandidateProofs} candidate proofs for '
 				+ '${ladderResult.work.normalJoinSearches} searches; the same-analysis validator must reuse each successful build proof');
+		// A completion search counts rules only for its local region, the blocks
+		// its arms reach before the candidate. Here each region is one early
+		// return, so all searches together stay within one visit per block.
 		final maximumCompletionWork = ladderResult.work.completionSetSearches * earlyReturnLadder.blocks.length;
-		if (ladderResult.work.completionSetInitialBlockScans * 4 >= maximumCompletionWork * 3)
-			throw new haxe.Exception('early-return ladder initialized ${ladderResult.work.completionSetInitialBlockScans} completion rules; '
-				+ 'lazy reverse discovery must stay below three quarters of the $maximumCompletionWork rules required by full-graph scans');
+		if (ladderResult.work.completionSetInitialBlockScans > ladderResult.work.completionRegionBlockVisits)
+			throw new haxe.Exception('early-return ladder initialized ${ladderResult.work.completionSetInitialBlockScans} completion rules for '
+				+ '${ladderResult.work.completionRegionBlockVisits} region blocks; a search may count a rule only for a block in its region');
+		if (ladderResult.work.completionRegionBlockVisits > earlyReturnLadder.blocks.length)
+			throw new haxe.Exception('early-return ladder placed ${ladderResult.work.completionRegionBlockVisits} blocks in completion regions; '
+				+ 'each search must look only at its own arms (at most ${earlyReturnLadder.blocks.length} in all)');
 		if (ladderResult.work.completionSetWorklistDequeues > maximumCompletionWork)
 			throw new haxe.Exception('early-return ladder dequeued ${ladderResult.work.completionSetWorklistDequeues} completion blocks; '
 				+ 'the reverse worklist may resolve each block at most once per search');
@@ -524,18 +549,10 @@ class EvaluationOrderProbe {
 		// and sorted every block, so a 2,001-block ladder made about one million
 		// distance visits (haxe_c-wlap.6). The lazy ranking stops once the next
 		// check is certain, so its visits must grow in a straight line with the
-		// ladder. The separate proof walks (`forwardReachabilityBlockVisits`)
-		// are still quadratic here; a later step of haxe_c-wlap.6 owns them.
+		// ladder.
 		final longLadderSteps = 300;
-		final longLadderBlocks:Array<HxcIRBlock> = [];
-		for (index in 0...longLadderSteps) {
-			final next = index == longLadderSteps - 1 ? "common-tail" : 'check-${index + 1}';
-			longLadderBlocks.push(syntheticBlock('check-$index', IRTBranch("condition", plainEdge('early-return-$index'), plainEdge(next)), source));
-		}
-		for (index in 0...longLadderSteps)
-			longLadderBlocks.push(syntheticBlock('early-return-$index', IRTReturn(null, []), source));
-		longLadderBlocks.push(syntheticBlock("common-tail", IRTReturn(null, []), source));
-		final longLadder = syntheticFunction("synthetic.long-early-return-ladder", [condition], "check-0", longLadderBlocks, source);
+		final longLadder = syntheticEarlyReturnLadder("synthetic.long-early-return-ladder", condition, longLadderSteps, ELSTopLevel, source);
+		final longLadderBlocks = longLadder.blocks;
 		final longLadderResult = planner.planWithWorkReport(longLadder);
 		requireStructured('${longLadderBlocks.length}-block early-return ladder', longLadder, longLadderResult.plan, verifier);
 		final longLadderWork = longLadderResult.work;
@@ -544,6 +561,22 @@ class EvaluationOrderProbe {
 		if (longLadderWork.normalJoinDistanceBlockVisits > longLadderBlocks.length)
 			throw new haxe.Exception('long early-return ladder made ${longLadderWork.normalJoinDistanceBlockVisits} normal-join distance visits; '
 				+ 'the lazy ranking must stay within one visit per block (${longLadderBlocks.length})');
+		// Each proof also asks which blocks lie in the candidate's
+		// continuation: the candidate and everything it reaches. Every proof
+		// once walked that whole continuation, the rest of the ladder, so this
+		// ladder made about 90,000 forward visits. The proofs now share one
+		// component index for the function, which answers the ladder's
+		// questions without a walk, and each completion search looks only at
+		// the blocks its own arms reach (haxe_c-wlap.6).
+		if (longLadderWork.forwardReachabilityBlockVisits > 2 * longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder made ${longLadderWork.forwardReachabilityBlockVisits} forward-reachability visits; '
+				+ 'the continuation index must stay within two visits per block (${2 * longLadderBlocks.length})');
+		if (longLadderWork.completionRegionBlockVisits > longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder placed ${longLadderWork.completionRegionBlockVisits} blocks in completion regions; '
+				+ 'each search must look only at its own arms (at most ${longLadderBlocks.length} in all)');
+		if (longLadderWork.continuationQueries > longLadderWork.normalJoinCandidateProofs * 2)
+			throw new haxe.Exception('long early-return ladder asked ${longLadderWork.continuationQueries} continuation questions for '
+				+ '${longLadderWork.normalJoinCandidateProofs} proofs; each proof has one other arm to ask about');
 		// The work count would also stay small if the ranking stopped too early
 		// and picked a worse join, so check the chosen joins: each check before
 		// the last must rejoin at the next check, the arm that keeps going. The
@@ -565,6 +598,8 @@ class EvaluationOrderProbe {
 			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("long early-return ladder selected an unstructured plan");
 		}
+		requireLinearLadderWork(planner, verifier, condition, source);
+		requireRegionAbruptMemo(planner, verifier, condition, source);
 		// A long straight-line function once overflowed the interpreter stack:
 		// the strongly-connected-component walk recursed once per block on
 		// the longest path (haxe_c-wlap.42). 5,000 blocks is well past the
@@ -976,6 +1011,142 @@ class EvaluationOrderProbe {
 			gotoProvenance: emission.gotoProvenance
 		};
 	}
+
+	/**
+		Build an early-return ladder: each check either returns or goes on to the next.
+
+		`ELSWhileLoop` makes the checks a `while` body whose last step jumps
+		back to the loop header, so the proofs use the loop's own region and its
+		break and continue targets instead of the whole function. `ELSSwitch`
+		branches on an integer selector instead of the Boolean condition.
+	**/
+	static function syntheticEarlyReturnLadder(id:String, condition:HxcIRParameter, steps:Int, shape:EvaluationLadderShape,
+			source:HxcSourceSpan):HxcIRFunction {
+		final selector:HxcIRParameter = {
+			id: "selector",
+			type: IRTInt(32, true),
+			source: source
+		};
+		final insideLoop = shape == ELSWhileLoop;
+		final blocks:Array<HxcIRBlock> = [];
+		final tail = insideLoop ? "loop-latch" : "common-tail";
+		if (insideLoop)
+			blocks.push(syntheticBlock("loop-header", IRTBranch("condition", plainEdge("check-0"), plainEdge("loop-exit")), source));
+		for (index in 0...steps) {
+			final next = index == steps - 1 ? tail : 'check-${index + 1}';
+			final terminator = switch shape {
+				case ELSSwitch: IRTSwitch("selector", [{value: IRCInt("1"), edge: plainEdge('early-return-$index')}], plainEdge(next));
+				case ELSTopLevel | ELSWhileLoop: IRTBranch("condition", plainEdge('early-return-$index'), plainEdge(next));
+			};
+			blocks.push(syntheticBlock('check-$index', terminator, source));
+		}
+		for (index in 0...steps)
+			blocks.push(syntheticBlock('early-return-$index', IRTReturn(null, []), source));
+		if (insideLoop) {
+			blocks.push(syntheticBlock("loop-latch", IRTJump(plainEdge("loop-header")), source));
+			blocks.push(syntheticBlock("loop-exit", IRTReturn(null, []), source));
+		} else {
+			blocks.push(syntheticBlock("common-tail", IRTReturn(null, []), source));
+		}
+		return syntheticFunction(id, [shape == ELSSwitch ? selector : condition], insideLoop ? "loop-header" : "check-0", blocks, source);
+	}
+
+	/**
+		Require planning work to grow in a straight line with an early-return ladder.
+
+		One size can pass a fixed limit while the work still grows with the
+		square of the function's length; haxe_c-wlap.6 removed such growth from
+		three separate searches. So this plans each ladder shape at about 300
+		and 1,200 blocks and allows the work per block to grow by at most 15
+		percent. A square-shaped search would make it grow about four times.
+		The check uses counters only, never elapsed time, so a busy machine
+		cannot make it fail.
+
+		The ratio is computed in floating point: quadratic work multiplied by a
+		block count and a scale factor passes 2^31, where a 32-bit `Int`
+		product would wrap around and let the regression through. Each plan
+		must also be structured, so a fallback that skips the searches cannot
+		pass by doing less work.
+	**/
+	static function requireLinearLadderWork(planner:CBodyControlFlowPlanner, verifier:CBodyControlFlowPlanVerifier, condition:HxcIRParameter,
+			source:HxcSourceSpan):Void {
+		for (shape in [ELSTopLevel, ELSWhileLoop, ELSSwitch]) {
+			final label = switch shape {
+				case ELSTopLevel: "top-level";
+				case ELSWhileLoop: "while-loop";
+				case ELSSwitch: "switch";
+			};
+			final small = syntheticEarlyReturnLadder('synthetic.$label-ladder-small', condition, 150, shape, source);
+			final large = syntheticEarlyReturnLadder('synthetic.$label-ladder-large', condition, 600, shape, source);
+			final smallResult = planner.planWithWorkReport(small);
+			final largeResult = planner.planWithWorkReport(large);
+			requireStructured('${small.blocks.length}-block $label early-return ladder', small, smallResult.plan, verifier);
+			requireStructured('${large.blocks.length}-block $label early-return ladder', large, largeResult.plan, verifier);
+			final smallWork = totalControlFlowWork(smallResult.work);
+			final largeWork = totalControlFlowWork(largeResult.work);
+			final smallWorkPerBlock = smallWork / small.blocks.length;
+			final largeWorkPerBlock = largeWork / large.blocks.length;
+			if (largeWorkPerBlock > 1.15 * smallWorkPerBlock)
+				throw new haxe.Exception('$label early-return ladder work grew from $smallWork at ${small.blocks.length} blocks to $largeWork at '
+					+ '${large.blocks.length} blocks; planning work per block may grow at most 15 percent');
+			// Inside a loop every proof uses the loop's region. Its continuation
+			// index must be built once for each escape set, at most four, not once
+			// per proof: a miss in the region memo would rebuild it every time.
+			if (shape == ELSWhileLoop) {
+				final work = largeResult.work;
+				if (work.forwardReachabilitySearches > 4)
+					throw new haxe.Exception('while-loop early-return ladder started ${work.forwardReachabilitySearches} forward walks for '
+						+ '${work.normalJoinCandidateProofs} proofs; the loop region must share its continuation index');
+			}
+		}
+	}
+
+	/**
+		Require each allowed region to compute its abrupt-completion set once.
+
+		Inside a loop, a candidate that leads straight to the next iteration
+		needs the set of blocks whose every path returns. Each early exit of this
+		ladder jumps to one shared return, so the loop's search tries several
+		such candidates. The set depends only on the region, and the
+		function has two regions (the whole function and the loop), so it may
+		be computed at most twice; later proofs must reuse it.
+	**/
+	static function requireRegionAbruptMemo(planner:CBodyControlFlowPlanner, verifier:CBodyControlFlowPlanVerifier, condition:HxcIRParameter,
+			source:HxcSourceSpan):Void {
+		final steps = 8;
+		final blocks:Array<HxcIRBlock> = [];
+		blocks.push(syntheticBlock("loop-header", IRTBranch("condition", plainEdge("check-0"), plainEdge("loop-exit")), source));
+		for (index in 0...steps) {
+			final next = index == steps - 1 ? "loop-latch" : 'check-${index + 1}';
+			blocks.push(syntheticBlock('check-$index', IRTBranch("condition", plainEdge('early-exit-$index'), plainEdge(next)), source));
+		}
+		for (index in 0...steps)
+			blocks.push(syntheticBlock('early-exit-$index', IRTJump(plainEdge("shared-return")), source));
+		blocks.push(syntheticBlock("shared-return", IRTReturn(null, []), source));
+		blocks.push(syntheticBlock("loop-latch", IRTJump(plainEdge("loop-header")), source));
+		blocks.push(syntheticBlock("loop-exit", IRTReturn(null, []), source));
+		final fn = syntheticFunction("synthetic.loop-shared-return-ladder", [condition], "loop-header", blocks, source);
+		final result = planner.planWithWorkReport(fn);
+		requireStructured("loop ladder with a shared return", fn, result.plan, verifier);
+		final work = result.work;
+		if (work.abruptCompletionSetSearches > 2)
+			throw new haxe.Exception('loop ladder with a shared return computed ${work.abruptCompletionSetSearches} abrupt-completion sets; '
+				+ 'each of its two regions may compute the set at most once');
+		if (work.abruptCompletionSetReuses == 0)
+			throw new haxe.Exception('loop ladder with a shared return never reused its abrupt-completion set; the region memo did not run');
+	}
+
+	/**
+		Add every counted unit of control-flow search work into one total.
+
+		`forwardReachabilityBlockVisits` already includes the bounded
+		continuation walks, so `continuationSearchBlockVisits` is left out
+		rather than counted twice.
+	**/
+	static function totalControlFlowWork(work:CBodyControlFlowWorkReport):Int
+		return work.normalJoinCandidateProofs + work.normalJoinDistanceBlockVisits + work.completionRegionBlockVisits + work.completionSetInitialBlockScans
+			+ work.completionSetWorklistDequeues + work.abruptCompletionSetInitialBlockScans + work.abruptCompletionSetWorklistDequeues
+			+ work.forwardReachabilityBlockVisits + work.continuationQueries + work.prefixDisjointBlockVisits + work.immediatePostDominatorScanTests;
 
 	static function requireStructured(label:String, fn:HxcIRFunction, plan:CBodyControlFlowPlan, verifier:CBodyControlFlowPlanVerifier):Void {
 		switch plan {
