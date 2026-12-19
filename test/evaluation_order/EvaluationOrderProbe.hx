@@ -528,6 +528,51 @@ class EvaluationOrderProbe {
 		longChainBlocks.push(syntheticBlock("step-4999", IRTReturn(null, []), source));
 		final longChain = syntheticFunction("synthetic.long-straight-chain", [condition], "step-0", longChainBlocks, source);
 		requireStructured("5,000-block straight-line function", longChain, planner.plan(longChain), verifier);
+		// A chain of if/else diamonds asks for many immediate post-dominators.
+		// Each answer once scanned every block against every candidate, so a
+		// 1,999-block chain made 1.56 million post-dominance tests. Blocks that
+		// reach the exit now read the answer from an index (haxe_c-wlap.6), so
+		// the fallback scan must not run at all.
+		final diamondChainBlocks:Array<HxcIRBlock> = [];
+		for (index in 0...200) {
+			final next = index == 199 ? "chain-tail" : 'chain-branch-${index + 1}';
+			diamondChainBlocks.push(syntheticBlock('chain-branch-$index', IRTBranch("condition", plainEdge('chain-yes-$index'), plainEdge('chain-no-$index')),
+				source));
+			diamondChainBlocks.push(syntheticBlock('chain-yes-$index', IRTJump(plainEdge(next)), source));
+			diamondChainBlocks.push(syntheticBlock('chain-no-$index', IRTJump(plainEdge(next)), source));
+		}
+		diamondChainBlocks.push(syntheticBlock("chain-tail", IRTReturn(null, []), source));
+		final diamondChain = syntheticFunction("synthetic.diamond-chain", [condition], "chain-branch-0", diamondChainBlocks, source);
+		final diamondChainResult = planner.planWithWorkReport(diamondChain);
+		requireStructured("200-diamond if/else chain", diamondChain, diamondChainResult.plan, verifier);
+		final diamondChainWork = diamondChainResult.work;
+		if (diamondChainWork.immediatePostDominatorComputations < 200)
+			throw new haxe.Exception('diamond chain computed only ${diamondChainWork.immediatePostDominatorComputations} immediate post-dominators');
+		if (diamondChainWork.immediatePostDominatorScanTests != 0)
+			throw new haxe.Exception('diamond chain made ${diamondChainWork.immediatePostDominatorScanTests} post-dominance scan tests; '
+				+ 'exit-reaching blocks must use the post-dominator index');
+		// The counters alone would also pass if the index always missed and the
+		// planner fell back to a normal-join search, so check every answer:
+		// each diamond's join must be proven by its immediate post-dominator,
+		// the next branch (or the tail after the last one).
+		switch diamondChainResult.plan {
+			case CCFStructured(root, _):
+				if (root.nodes.length != 201)
+					throw new haxe.Exception('diamond chain plan has ${root.nodes.length} top-level nodes; expected 201');
+				for (index in 0...200)
+					switch root.nodes[index] {
+						case CFNIf(blockId, _, _, _, CBPPostDominator(join)):
+							final expected = index == 199 ? "chain-tail" : 'chain-branch-${index + 1}';
+							if (blockId != 'chain-branch-$index' || join != expected)
+								throw new haxe.Exception('diamond $index joined `$blockId` at `$join`; expected `chain-branch-$index` at `$expected`');
+						case _:
+							throw new haxe.Exception('diamond $index was not planned as an if proven by its immediate post-dominator');
+					}
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("diamond chain selected an unstructured plan");
+		}
+		if (diamondChainWork.normalJoinSearches != 0)
+			throw new haxe.Exception('diamond chain ran ${diamondChainWork.normalJoinSearches} normal-join searches; every join has a post-dominator proof');
 		final sharedTargetBranch = syntheticFunction("synthetic.shared-target-branch", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("nested"), plainEdge("join")), source),
 			syntheticBlock("nested", IRTBranch("condition", plainEdge("shared-arm"), plainEdge("shared-arm")), source),
