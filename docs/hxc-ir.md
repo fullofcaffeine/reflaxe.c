@@ -671,7 +671,15 @@ slot and receiver separately from the explicit source arguments.
   top of those facts. The checked-local and saved-predicate analyses read
   local-exposure, failure-edge, and identity facts; the owned-child flow
   (`HxcIROwnedChildFlow`) reads only the identity, `finally`, `setjmp`, and
-  unknown-target facts, so it never triggers the exposure walk;
+  unknown-target facts, so it never triggers the exposure walk.
+  The saved-predicate flow runs on the shared forward-dataflow driver
+  (`HxcIRDataflow.solveForward` with the `IRFSAcyclicCut` schedule). It is one
+  pass in reverse postorder, not a fixed point: when an incoming edge comes
+  back from a later block (a loop's back edge) or from a block that published
+  no exit state, the block starts with no facts. A loop header therefore never
+  inherits a saved decision from its own body. `HxcIRGolden`'s
+  `verifySavedPredicateLoopCut` pins that answer, because a fixed-point
+  schedule would remove more guards and change generated C;
 - tagged construction names a declared case and supplies exactly its ordered
   payload types; matching uses a case from the value's concrete instance;
   payload projection returns the exact named field type and carries the

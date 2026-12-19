@@ -151,6 +151,7 @@ class HxcIRGolden {
 	static function main():Void {
 		#if hxc_saved_predicate_only
 		verifySavedPredicate(new HxcIRValidator());
+		verifySavedPredicateLoopCut(new HxcIRValidator());
 		Sys.println("saved predicate contracts passed");
 		return;
 		#end
@@ -303,6 +304,7 @@ class HxcIRGolden {
 		validator.requireValid(interfaceUpcastProgram(null), PROFILE);
 		verifyReceiverReassignmentCoalescing(validator);
 		verifySavedPredicate(validator);
+		verifySavedPredicateLoopCut(validator);
 		verifyOwnedChildProofs(validator);
 		verifyCheckedLocalReloads(validator);
 		verifySharedExposure();
@@ -2518,6 +2520,69 @@ class HxcIRGolden {
 					throw 'saved decision incorrectly removed the guard in ${variant}';
 				requireInvalidMarker(program, "requires a preceding dominating null check", 'saved decision after ${variant}');
 			}
+		}
+	}
+
+	/**
+		Pin the saved-predicate flow's single-pass schedule (`IRFSAcyclicCut` in
+		`HxcIRDataflow`, haxe_c-oogu.2).
+
+		The entry saves `selected != null` in `saved` and jumps to `head`, which
+		branches on `saved` into `read`, a guarded field read of `selected`.
+		Nothing in the function ever replaces `selected` or `saved`.
+
+		- When `read` leaves through `exit`, `head` has one forward predecessor,
+		  so the true edge proves `selected` present and the guard is redundant.
+		- When `read` jumps back to `head`, that edge is retreating: in reverse
+		  postorder `read` comes after `head`. The schedule cuts it, so `head`
+		  starts from no facts and the guard must stay, even though the loop
+		  changes nothing. A fixed-point schedule would prove the read in both
+		  shapes. Adopting one would remove this guard and change generated C,
+		  so that change must be deliberate and must update this check.
+	**/
+	static function verifySavedPredicateLoopCut(validator:HxcIRValidator):Void {
+		final file = "test/hxc_ir/fixtures/SavedPredicateLoop.hx";
+		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		for (loops in [false, true]) {
+			final program = classProgram(file, [], "fixture.SavedPredicateLoop");
+			final fn = program.modules[0].functions[0];
+			fn.parameters.push(parameter("input", reference, file, 1));
+			fn.locals.push(local("selected", reference, IRLSAutomatic, IRISUninitialized, file, 2));
+			fn.locals.push(local("saved", IRTBool, IRLSAutomatic, IRISUninitialized, file, 3));
+			fn.blocks[0] = block(fn.entryBlockId, [
+				instruction("init.selected", null, IRIOInitialize(IRPLocal("selected"), "input", IRISUninitialized, IRISInitialized), file, 2),
+				instruction("load.selected", result("before", reference), IRIOLoad(IRPLocal("selected")), file, 3),
+				instruction("literal.null", result("absent", reference), IRIOConstant(IRCNull), file, 3),
+				instruction("compare", result("present", IRTBool), IRIOBinary("haxe.class-reference.not-equal", "before", "absent", IRIStatic), file, 3),
+				instruction("init.saved", null, IRIOInitialize(IRPLocal("saved"), "present", IRISUninitialized, IRISInitialized), file, 3)
+			], IRTJump(edge("head")), file, 3);
+			fn.blocks.push(block("head", [
+				instruction("load.saved", result("decision", IRTBool), IRIOLoad(IRPLocal("saved")), file, 4)
+			], IRTBranch("decision", edge("read"), edge("exit")), file, 4));
+			final guard = instruction("field.guard", null, IRIONullCheck("after", IRNCPCheckedAbort("portable", "debug")), file, 5);
+			final fieldRead = instruction("read.field", result("answer", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("after"), "value")), file, 5);
+			final access = block("read", [
+				instruction("reload", result("after", reference), IRIOLoad(IRPLocal("selected")), file, 5),
+				guard,
+				fieldRead
+			], IRTJump(edge(loops ? "head" : "exit")), file, 5);
+			fn.blocks.push(access);
+			fn.blocks.push(block("exit", [], IRTReturn(null, []), file, 6));
+			validator.requireValid(program, PROFILE);
+
+			final graph = HxcIRBlockGraph.of(fn);
+			final flow = new HxcIRSavedPredicateFlow(new HxcIRControlFlowFacts(graph), new HxcIRLocalExposure(fn, graph));
+			final proven = flow.fieldValue(fieldRead);
+			if (loops && (proven != null || flow.hasProvenFields()))
+				throw "saved predicate loop cut: a retreating edge must give `head` an empty join, proved " + proven;
+			if (!loops && proven != "after")
+				throw "saved predicate loop cut: a forward-only path must prove the read through `after`, proved " + proven;
+
+			new CBodyNullCheckCoalescing().run(program, IRNCPCheckedAbort("portable", "debug"));
+			validator.requireValid(program, PROFILE);
+			final kept = access.instructions.indexOf(guard) != -1;
+			if (kept != loops)
+				throw 'saved predicate loop cut: loops=${loops} must ${loops ? "keep" : "remove"} the field guard';
 		}
 	}
 
