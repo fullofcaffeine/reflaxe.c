@@ -21,7 +21,9 @@ if ! command -v haxelib >/dev/null 2>&1; then
 fi
 
 formatter_help="$(haxelib run formatter --help 2>&1 || true)"
-reported_version="$(printf '%s\n' "$formatter_help" | awk '/^Haxe Formatter / {print $3; exit}')"
+# awk reads all of its input (no early exit) from a here-string, so no writer
+# can get SIGPIPE under pipefail (haxe_c-wlap.29).
+reported_version="$(awk '/^Haxe Formatter / && !found {print $3; found = 1}' <<<"$formatter_help")"
 if [[ "$reported_version" != "$FORMATTER_VERSION" ]]; then
 	echo "[guard:hx-format] ERROR: expected formatter $FORMATTER_VERSION, found ${reported_version:-none}." >&2
 	echo "[guard:hx-format] Install: haxelib install formatter $FORMATTER_VERSION" >&2
