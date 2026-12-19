@@ -320,11 +320,19 @@ class CBodyControlFlowWorkReport {
 	public final immediatePostDominatorComputations:Int;
 	public final immediatePostDominatorCacheHits:Int;
 
+	/**
+		Post-dominance tests made by the fallback scan of `immediatePostDominator`.
+		Only a block with no path to a block that leaves the function (a return,
+		a throw that leaves the function, or an unreachable terminator) can use
+		that scan. A function in which every block has such a path reports zero.
+	**/
+	public final immediatePostDominatorScanTests:Int;
+
 	public function new(normalJoinSearches:Int, normalJoinCandidateProofs:Int, normalJoinDistanceSearches:Int, normalJoinDistanceBlockVisits:Int,
 			completionSetSearches:Int, completionSetInitialBlockScans:Int, completionSetWorklistDequeues:Int, abruptCompletionSetSearches:Int,
 			abruptCompletionSetInitialBlockScans:Int, abruptCompletionSetWorklistDequeues:Int, forwardReachabilitySearches:Int,
 			forwardReachabilityBlockVisits:Int, prefixDisjointSearches:Int, prefixDisjointBlockVisits:Int, immediatePostDominatorQueries:Int,
-			immediatePostDominatorComputations:Int, immediatePostDominatorCacheHits:Int) {
+			immediatePostDominatorComputations:Int, immediatePostDominatorCacheHits:Int, immediatePostDominatorScanTests:Int) {
 		this.normalJoinSearches = normalJoinSearches;
 		this.normalJoinCandidateProofs = normalJoinCandidateProofs;
 		this.normalJoinDistanceSearches = normalJoinDistanceSearches;
@@ -342,11 +350,12 @@ class CBodyControlFlowWorkReport {
 		this.immediatePostDominatorQueries = immediatePostDominatorQueries;
 		this.immediatePostDominatorComputations = immediatePostDominatorComputations;
 		this.immediatePostDominatorCacheHits = immediatePostDominatorCacheHits;
+		this.immediatePostDominatorScanTests = immediatePostDominatorScanTests;
 	}
 
 	/** Report that an exact cache hit performed no graph searches this request. */
 	public static function zero():CBodyControlFlowWorkReport
-		return new CBodyControlFlowWorkReport(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+		return new CBodyControlFlowWorkReport(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /**
@@ -1532,6 +1541,19 @@ private class CBodyControlFlowAnalysis {
 	var immediatePostDominatorQueries:Int = 0;
 	var immediatePostDominatorComputations:Int = 0;
 	var immediatePostDominatorCacheHits:Int = 0;
+	var immediatePostDominatorScanTests:Int = 0;
+
+	/** Blocks with a path to the function exit; built on the first query. */
+	var exitReachingBlocks:Null<Map<String, Bool>> = null;
+
+	/** How many reachable blocks have no path to the exit; set with `exitReachingBlocks`. */
+	var nonExitReachingCount:Int = 0;
+
+	/**
+		Each exit-reaching block, keyed by the exact words of its post-dominator
+		set; built on the first query. See `immediatePostDominator`.
+	**/
+	var blockByPostDominatorSet:Null<Map<String, String>> = null;
 
 	public function new(fn:HxcIRFunction) {
 		this.fn = fn;
@@ -1710,7 +1732,7 @@ private class CBodyControlFlowAnalysis {
 			completionSetSearches, completionSetInitialBlockScans, completionSetWorklistDequeues, abruptCompletionSetSearches,
 			abruptCompletionSetInitialBlockScans, abruptCompletionSetWorklistDequeues, forwardReachabilitySearches, forwardReachabilityBlockVisits,
 			prefixDisjointSearches, prefixDisjointBlockVisits, immediatePostDominatorQueries, immediatePostDominatorComputations,
-			immediatePostDominatorCacheHits);
+			immediatePostDominatorCacheHits, immediatePostDominatorScanTests);
 	}
 
 	public function dominates(dominator:String, blockId:String):Bool {
@@ -1736,33 +1758,161 @@ private class CBodyControlFlowAnalysis {
 			return immediatePostDominatorByBlock.get(blockId);
 		}
 		immediatePostDominatorComputations++;
-		if (!postDominatorBits.exists(blockId)) {
-			immediatePostDominatorComputed.set(blockId, true);
-			return null;
+		final words = postDominatorBits.get(blockId);
+		var result:Null<String> = null;
+		if (words != null && blockId != EXIT_ID) {
+			final reachesExit = exitReaching().exists(blockId);
+			result = reachesExit ? indexedImmediatePostDominator(blockId, words) : nonExitReachingCount >= 3 ? null : scannedImmediatePostDominator(blockId);
 		}
-		final candidates = [
-			for (candidate in orderedReachable)
-				if (candidate != blockId && postDominates(candidate, blockId)) candidate
-		];
+		if (result != null)
+			immediatePostDominatorByBlock.set(blockId, result);
+		immediatePostDominatorComputed.set(blockId, true);
+		return result;
+	}
+
+	/**
+		Read the immediate post-dominator of a block that can reach the exit.
+
+		What: the nearest block that every path from this block to the exit
+		passes. Why: the former scan tested every block against every candidate,
+		which was quadratic on a chain of if/else diamonds (1.56 million tests
+		for 1,999 blocks, haxe_c-wlap.6).
+
+		How: `computePostDominators` starts every block at the full set and
+		removes blocks that some path avoids. For a block with a path to the
+		exit, that fixed point is the true post-dominator set, because each
+		path to the exit removes the blocks it avoids, and successors with no
+		path to the exit keep the full set, which removes nothing. The strict
+		post-dominators of such a block are totally ordered, so their sets are
+		nested: the nearest one is the block whose own set is this block's set
+		without this block. Two distinct exit-reaching blocks cannot
+		post-dominate each other, so no two of them share a set, and one lookup
+		in an index keyed by the set's words finds the answer. When only the
+		synthetic exit post-dominates the block, no real block has that set and
+		the answer is null, as before.
+
+		Alternative: compute the post-dominator tree directly, for example with
+		the Cooper-Harvey-Kennedy algorithm, and drop the dense sets, whose only
+		caller is now this query. The index is the smaller change that keeps
+		today's answers exactly, including the scan's answers for blocks with
+		no path to the exit. Revisit it if `computePostDominators` itself shows
+		up in large-function timings.
+	**/
+	function indexedImmediatePostDominator(blockId:String, words:Array<Int>):Null<String> {
+		final withoutBlock = words.copy();
+		final position = requireInt(reachablePosition, blockId);
+		withoutBlock[position >> 5] = withoutBlock[position >> 5] & ~(1 << (position & 31));
+		return postDominatorSetIndex().get(bitWordsKey(withoutBlock));
+	}
+
+	/**
+		Find the immediate post-dominator by the original candidate scan.
+
+		Only a block with no path to the exit uses this. Its set stays at the
+		fixed point's full start value, so the index cannot answer for it. The
+		scan keeps the previous answer exactly: the first candidate in block
+		order that post-dominates no other candidate. One query can make up to
+		about n * n tests for n blocks, but `immediatePostDominator` calls it
+		only when at most two blocks have no path to the exit, so it runs for
+		at most two blocks per function. With three or more such blocks, the
+		answer is always null: every candidate lies in the full set of some
+		other block that cannot reach the exit. The planner also rejects a
+		natural loop without an exit decision, so admitted plans rarely reach
+		this path at all.
+	**/
+	function scannedImmediatePostDominator(blockId:String):Null<String> {
+		final candidates:Array<String> = [];
+		for (candidate in orderedReachable) {
+			if (candidate == blockId)
+				continue;
+			immediatePostDominatorScanTests++;
+			if (postDominates(candidate, blockId))
+				candidates.push(candidate);
+		}
 		for (candidate in candidates) {
 			var immediate = true;
 			for (other in candidates) {
 				if (other == candidate)
 					continue;
+				immediatePostDominatorScanTests++;
 				if (postDominates(candidate, other)) {
 					immediate = false;
 					break;
 				}
 			}
-			if (immediate) {
-				immediatePostDominatorByBlock.set(blockId, candidate);
-				immediatePostDominatorComputed.set(blockId, true);
+			if (immediate)
 				return candidate;
-			}
 		}
-		immediatePostDominatorComputed.set(blockId, true);
 		return null;
 	}
+
+	/**
+		Return the blocks that have a path to the function exit.
+
+		A block with no admitted successor ends the function, which is the edge
+		that `computePostDominators` gives to the synthetic exit. A backward
+		walk from those blocks over admitted predecessors marks the rest.
+	**/
+	function exitReaching():Map<String, Bool> {
+		final existing = exitReachingBlocks;
+		if (existing != null)
+			return existing;
+		final found:Map<String, Bool> = [];
+		final pending:Array<String> = [];
+		for (blockId in orderedReachable) {
+			var hasSuccessor = false;
+			for (target in successors(blockId))
+				if (reachable.exists(target)) {
+					hasSuccessor = true;
+					break;
+				}
+			if (!hasSuccessor) {
+				found.set(blockId, true);
+				pending.push(blockId);
+			}
+		}
+		var reachingCount = pending.length;
+		while (pending.length > 0) {
+			final blockId = pending.pop();
+			if (blockId == null)
+				break;
+			final incoming = predecessors.get(blockId);
+			if (incoming == null)
+				continue;
+			for (predecessor in incoming)
+				if (reachable.exists(predecessor) && !found.exists(predecessor)) {
+					found.set(predecessor, true);
+					pending.push(predecessor);
+					reachingCount++;
+				}
+		}
+		nonExitReachingCount = orderedReachable.length - reachingCount;
+		exitReachingBlocks = found;
+		return found;
+	}
+
+	function postDominatorSetIndex():Map<String, String> {
+		final existing = blockByPostDominatorSet;
+		if (existing != null)
+			return existing;
+		final index:Map<String, String> = [];
+		final reaching = exitReaching();
+		for (blockId in orderedReachable) {
+			if (!reaching.exists(blockId))
+				continue;
+			final key = bitWordsKey(requireBitWords(postDominatorBits, blockId, "post-dominator"));
+			final previousOwner = index.get(key);
+			if (previousOwner != null)
+				return fail('blocks `$previousOwner` and `$blockId` in `${fn.id}` have the same post-dominator set; '
+					+ 'exit-reaching post-dominator sets must be distinct');
+			index.set(key, blockId);
+		}
+		blockByPostDominatorSet = index;
+		return index;
+	}
+
+	static function bitWordsKey(words:Array<Int>):String
+		return words.join(",");
 
 	public function requireValueAtTerminator(block:HxcIRBlock, valueId:String):Void {
 		for (parameter in fn.parameters)
