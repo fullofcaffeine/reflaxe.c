@@ -672,14 +672,20 @@ slot and receiver separately from the explicit source arguments.
   local-exposure, failure-edge, and identity facts; the owned-child flow
   (`HxcIROwnedChildFlow`) reads only the identity, `finally`, `setjmp`, and
   unknown-target facts, so it never triggers the exposure walk.
-  The saved-predicate flow runs on the shared forward-dataflow driver
-  (`HxcIRDataflow.solveForward` with the `IRFSAcyclicCut` schedule). It is one
-  pass in reverse postorder, not a fixed point: when an incoming edge comes
-  back from a later block (a loop's back edge) or from a block that published
-  no exit state, the block starts with no facts. A loop header therefore never
-  inherits a saved decision from its own body. `HxcIRGolden`'s
-  `verifySavedPredicateLoopCut` pins that answer, because a fixed-point
-  schedule would remove more guards and change generated C;
+  The saved-predicate and owned-child flows both run on the shared
+  forward-dataflow driver (`HxcIRDataflow.solveForward` with the
+  `IRFSAcyclicCut` schedule). It is one pass in reverse postorder, not a fixed
+  point: when an incoming edge comes back from a later block (a loop's back
+  edge) or from a block that published no exit state, the block starts with no
+  facts. A loop header therefore never inherits a saved decision or a borrowed
+  child from its own body. `HxcIRGolden`'s `verifySavedPredicateLoopCut` pins
+  the back-edge answer and `verifySavedPredicateUnpublishedJoin` pins the
+  unpublished-forward-edge answer, because a fixed-point schedule, or one that
+  skipped an unpublished edge instead of cutting it, would remove more guards
+  and change generated C. The owned-child flow publishes a block's facts only
+  when no instruction can fail and no edge runs a cleanup, and it rebuilds
+  each unreachable block separately from empty facts, because validation
+  checks those blocks too;
 - tagged construction names a declared case and supplies exactly its ordered
   payload types; matching uses a case from the value's concrete instance;
   payload projection returns the exact named field type and carries the
