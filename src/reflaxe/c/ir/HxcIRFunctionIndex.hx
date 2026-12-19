@@ -13,11 +13,10 @@ import reflaxe.c.ir.HxcIR;
 	analysis, and `HxcIRBlockGraph` works with slots and converts back to strings
 	only at its public edge.
 
-	Today the index numbers blocks only, because the block graph is its only
-	consumer. Numbering values, instructions, and locals is planned for a later
-	step of `haxe_c-oogu.2`, together with its first consumer; that layer goes
-	stale when the null-check coalescer edits instruction lists, so it will be
-	rebuildable rather than shared with this one.
+	The index numbers blocks only. Values, instructions, and locals are
+	numbered by `HxcIRInstructionIndex`, a separate layer: it goes stale when
+	the null-check coalescer edits instruction lists, so its owner rebuilds it,
+	while this index and the block graph built on it stay valid.
 
 	## Numbering order and duplicate IDs
 

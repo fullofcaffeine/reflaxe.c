@@ -2404,13 +2404,15 @@ private class HxcIRValidationState {
 			proofsByBlock.set(block.id, proofs);
 			nullProofsByBlock.set(block.id, nullProofs);
 		}
+		// One shared exposure and identity scan serves all three analyses.
+		final exposure = new HxcIRLocalExposure(fn, controlFlow.graph);
 		return {
 			controlFlow: controlFlow,
 			proofsByBlock: proofsByBlock,
 			nullProofsByBlock: nullProofsByBlock,
-			ownedChildren: new HxcIROwnedChildFlow(fn, controlFlow),
-			savedPredicates: new HxcIRSavedPredicateFlow(fn, controlFlow),
-			checkedLocals: new HxcIRCheckedLocalProofs(fn)
+			ownedChildren: new HxcIROwnedChildFlow(controlFlow, exposure),
+			savedPredicates: new HxcIRSavedPredicateFlow(controlFlow, exposure),
+			checkedLocals: new HxcIRCheckedLocalProofs(exposure)
 		};
 	}
 

@@ -664,6 +664,14 @@ slot and receiver separately from the explicit source arguments.
     (`HxcIROwnedChildProofs`);
   - a nullable field read guarded by a saved Boolean presence test
     (`HxcIRSavedPredicateFlow`);
+
+  The checked-local, owned-child, and saved-predicate analyses read their
+  facts from one shared scan per function per pass (`HxcIRLocalExposure`,
+  `haxe_c-oogu.2`), and each keeps its own eligibility and bail-out rule on
+  top of those facts. The checked-local and saved-predicate analyses read
+  local-exposure, failure-edge, and identity facts; the owned-child flow
+  (`HxcIROwnedChildFlow`) reads only the identity, `finally`, `setjmp`, and
+  unknown-target facts, so it never triggers the exposure walk;
 - tagged construction names a declared case and supplies exactly its ordered
   payload types; matching uses a case from the value's concrete instance;
   payload projection returns the exact named field type and carries the
