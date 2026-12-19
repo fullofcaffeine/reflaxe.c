@@ -56,6 +56,10 @@ PROFILE_WORKLOADS = (
     "runtime-free",
     "runtime-content-generation",
     "runtime-level-loader",
+    # The loader's request with the full symbol and runtime reports, so one
+    # baseline keeps measuring large-artifact construction and hashing
+    # (haxe_c-wlap.26); its HXML otherwise selects the concise reports.
+    "runtime-level-loader-full-reports",
     "playable",
     "editor-shell",
 )
@@ -2537,6 +2541,24 @@ def compiler_revision() -> dict[str, object]:
     }
 
 
+def report_detail(arguments: Sequence[str], define: str) -> str:
+    """Return the report detail one request really selects for `define`.
+
+    `arguments` are the resolved Haxe arguments, with every HXML expanded in
+    place, so the last `-D define=value` wins, as it does in Haxe. A request
+    with no such define uses the compiler default, `full`. Reading the
+    arguments keeps the profile's labels true when a workload overrides its
+    HXML, as `runtime-level-loader-full-reports` does (haxe_c-wlap.26).
+    """
+
+    detail = "full"
+    prefix = define + "="
+    for index in range(len(arguments) - 1):
+        if arguments[index] in ("-D", "--define") and arguments[index + 1].startswith(prefix):
+            detail = arguments[index + 1][len(prefix):]
+    return detail
+
+
 def workload_arguments(
     output: Path, workload: str, *, phase_timing: bool = True
 ) -> tuple[str, ...]:
@@ -2558,13 +2580,25 @@ def workload_arguments(
             times=True,
             phase_timing=phase_timing,
         )
-    elif workload in ("runtime-content-generation", "runtime-level-loader"):
+    elif workload in (
+        "runtime-content-generation",
+        "runtime-level-loader",
+        "runtime-level-loader-full-reports",
+    ):
         hxml = {
             "runtime-content-generation": "runtime-content-generation-c.hxml",
             "runtime-level-loader": "runtime-level-loader-c.hxml",
+            "runtime-level-loader-full-reports": "runtime-level-loader-c.hxml",
         }[workload]
+        # Defines after the HXML override its concise report choices.
+        full_reports = (
+            ("-D", "hxc_symbol_report=full", "-D", "hxc_runtime_report=full")
+            if workload == "runtime-level-loader-full-reports"
+            else ()
+        )
         arguments = [
             hxml,
+            *full_reports,
             "-D",
             "hxc_runtime_diagnostics=off",
             "-D",
@@ -2773,15 +2807,11 @@ def profile(
                 "runtimePolicy": (
                     "none" if workload == "runtime-free" else "auto"
                 ),
-                "symbolReportDetail": (
-                    "summary"
-                    if workload in ("playable", "editor-shell")
-                    else "full"
+                "symbolReportDetail": report_detail(
+                    cold_resolved, "hxc_symbol_report"
                 ),
-                "runtimeReportDetail": (
-                    "summary"
-                    if workload in ("playable", "editor-shell")
-                    else "full"
+                "runtimeReportDetail": report_detail(
+                    cold_resolved, "hxc_runtime_report"
                 ),
                 "normalArtifactCount": len(baseline),
                 "normalArtifactSha256": artifact_digest(baseline),

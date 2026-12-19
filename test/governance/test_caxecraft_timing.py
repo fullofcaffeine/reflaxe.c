@@ -860,6 +860,81 @@ class CaxecraftTimingTests(unittest.TestCase):
             ),
         )
 
+    def test_full_report_loader_workload_overrides_the_concise_reports(
+        self,
+    ) -> None:
+        """Keep one baseline that writes the full symbol and runtime reports.
+
+        The loader's HXML selects the concise reports; this workload repeats
+        its request and then selects the full forms, so large-artifact
+        construction and hashing stay measured (haxe_c-wlap.26).
+        """
+
+        profiler = load_module(
+            "caxecraft_runtime_level_loader_full_reports_subject",
+            ROOT / "examples/caxecraft/profile_compiler.py",
+        )
+        output = Path("generated-runtime-level-loader-full-reports-profile")
+
+        with (
+            mock.patch.object(profiler.sys, "platform", "linux"),
+            mock.patch.object(
+                profiler,
+                "resolve_haxe_arguments",
+                side_effect=lambda arguments, *, locale: tuple(arguments),
+            ),
+        ):
+            arguments = profiler.workload_arguments(
+                output, "runtime-level-loader-full-reports"
+            )
+
+        self.assertIn("runtime-level-loader-full-reports", profiler.PROFILE_WORKLOADS)
+        self.assertEqual(
+            arguments,
+            (
+                "runtime-level-loader-c.hxml",
+                "-D",
+                "hxc_symbol_report=full",
+                "-D",
+                "hxc_runtime_report=full",
+                "-D",
+                "hxc_runtime_diagnostics=off",
+                "-D",
+                "caxecraft_posix_hosted",
+                "-D",
+                "hxc_project_layout=split",
+                "-D",
+                "reflaxe_c_phase_timing",
+                "--times",
+                "--custom-target",
+                f"c={output}",
+            ),
+        )
+
+    def test_profile_report_labels_follow_the_resolved_defines(self) -> None:
+        """The last report define wins, so loader and full-report labels differ."""
+
+        profiler = load_module(
+            "caxecraft_report_detail_subject",
+            ROOT / "examples/caxecraft/profile_compiler.py",
+        )
+        concise_loader = (
+            "-cp", "src", "-D", "hxc_symbol_report=summary",
+            "-D", "hxc_runtime_report=summary", "-D", "hxc_project_layout=split",
+        )
+        full_loader = (
+            "-cp", "src", "-D", "hxc_symbol_report=summary",
+            "-D", "hxc_runtime_report=summary",
+            "-D", "hxc_symbol_report=full", "-D", "hxc_runtime_report=full",
+        )
+        content_generation = ("-cp", "src", "--define", "hxc_symbol_report=summary")
+        self.assertEqual(profiler.report_detail(concise_loader, "hxc_symbol_report"), "summary")
+        self.assertEqual(profiler.report_detail(concise_loader, "hxc_runtime_report"), "summary")
+        self.assertEqual(profiler.report_detail(full_loader, "hxc_symbol_report"), "full")
+        self.assertEqual(profiler.report_detail(full_loader, "hxc_runtime_report"), "full")
+        self.assertEqual(profiler.report_detail(content_generation, "hxc_symbol_report"), "summary")
+        self.assertEqual(profiler.report_detail(content_generation, "hxc_runtime_report"), "full")
+
     def test_pinned_haxe_resolution_uses_the_haxerc_version(self) -> None:
         caxecraft = load_module(
             "caxecraft_pin_subject", ROOT / "examples/caxecraft/run.py"
