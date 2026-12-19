@@ -45,7 +45,7 @@ class CBodyNullCheckCoalescing {
 		final proofsByBlock = collectWholeBlockProofs(fn, controlFlow);
 		for (block in fn.blocks) {
 			final available:Map<String, Bool> = [];
-			for (dominator in controlFlow.strictDominatorsOf(block.id)) {
+			for (dominator in controlFlow.strictDominatorsView(block.id)) {
 				final proofs = proofsByBlock.get(dominator);
 				if (proofs != null)
 					for (proofKey in proofs.keys())

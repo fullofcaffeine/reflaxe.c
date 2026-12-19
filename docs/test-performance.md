@@ -1923,7 +1923,10 @@ validation both need that proof. The old algorithm gave every reachable block a
 hash-map set of possible dominators, then repeatedly copied and intersected the
 sets until no answer changed. The replacement assigns blocks integer indices,
 computes one immediate-dominator tree in reverse postorder, and derives the same
-stable answers from that tree.
+stable answers from that tree. That tree now lives in `HxcIRBlockGraph`
+(`haxe_c-oogu.2`): `dominates` compares the blocks' entry and exit times in one
+walk of the tree, and each sorted strict-dominator list is built only when a
+caller asks for it.
 
 The focused regression uses an independent definition: it temporarily removes
 each proposed dominator and asks whether graph search can still reach the
