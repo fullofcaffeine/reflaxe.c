@@ -1,5 +1,8 @@
 package reflaxe.c;
 
+#if macro
+import reflaxe.c.NativeSha256;
+#end
 import haxe.Json;
 #if macro
 import haxe.macro.Context;
@@ -366,6 +369,9 @@ class CDiagnostic {
 		// before Context.fatalError stops the macro request; normal diagnostics
 		// allocate no profile state and emit exactly the same compiler message.
 		CPhaseTiming.abortRequest();
+		// Context.fatalError cannot be caught, so close the native SHA-256 helper
+		// first; a live helper would otherwise outlive the failed request.
+		NativeSha256.endRequest();
 		Context.fatalError(humanMessage(id, detail, profile), pos);
 		throw new haxe.Exception("Context.fatalError returned after a fatal compiler diagnostic");
 	}

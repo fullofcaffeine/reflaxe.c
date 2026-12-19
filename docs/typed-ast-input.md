@@ -65,9 +65,12 @@ to omit raw positions.
 
 Reflaxe adds the exact transient metadata
 `@:build(reflaxe.ReflectCompiler.addToBuildCache())` after compiler-server cache
-reuse. The normalized metadata view removes only that framework-owned hook so a
-cold and cached request describe the same program. The raw compiler declaration
-is retained unchanged, and all source-authored metadata remains visible.
+reuse. Reflaxe also adds `@:reflaxe.typedIn(token, owner)` to every typed
+module type: a per-request, time-based token that records which request typed
+it (`haxe_c-wlap.8`). The normalized metadata view removes only these two
+framework-owned marks so a cold and cached request describe the same program.
+The raw compiler declaration is retained unchanged, and all source-authored
+metadata remains visible.
 
 ### Exact record-field positions under the Haxe server
 

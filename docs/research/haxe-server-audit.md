@@ -170,8 +170,10 @@ reviewed input and output still matches
 
 A one-Haxe-module edit now has a truthful **generation** inventory, but not yet
 a truthful incremental native timing. The opt-in
-`reflaxe_c_incremental_input_report` asks Reflaxe which class declarations Haxe
-rebuilt on the current server request; it does not claim that non-class module
+`reflaxe_c_incremental_input_report` asks Reflaxe which class declarations were
+typed since the last published output (a per-type token, `haxe_c-wlap.8`; the
+build hook's rebuilt classes stay in the report as raw evidence); it does not
+claim that non-class module
 fields, HxcIR, CAST, or generated files were reused. The Caxecraft edit profiler
 then compares those later layers independently.
 

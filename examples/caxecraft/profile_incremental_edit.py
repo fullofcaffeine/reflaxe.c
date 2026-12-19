@@ -33,6 +33,7 @@ from pathlib import Path
 CASE = Path(__file__).resolve().parent
 ROOT = CASE.parents[1]
 sys.path.insert(0, str(CASE))
+from host_cpu import cpu_model  # noqa: E402
 from profile_compiler import (  # noqa: E402
     CompilerProfileFailure,
     compiler_revision,
@@ -974,7 +975,8 @@ def profile_incremental_edit() -> dict[str, object]:
         report["host"] = {
             "platform": sys.platform,
             "machine": platform.machine(),
-            "processor": platform.processor(),
+            # Compare edit timings only between matching processors.
+            "cpuModel": cpu_model(),
             "logicalCpuCount": logical_cpus,
             "loadAverageOneMinuteStart": starting_load,
             "loadAverageOneMinuteEnd": ending_load,

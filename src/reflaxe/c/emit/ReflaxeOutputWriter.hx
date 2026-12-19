@@ -6,6 +6,7 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CProfileCounterId;
+import reflaxe.ReflectCompiler;
 import reflaxe.output.OutputManager;
 import sys.FileSystem;
 import sys.io.File;
@@ -23,6 +24,18 @@ class ReflaxeOutputWriter {
 
 	public function new() {}
 
+	/**
+		Validate the output ownership boundary, then hand every artifact to Reflaxe.
+
+		`generatedFiles` must be the complete artifact set for this request:
+		after the saves, Reflaxe deletes every path that the previous ownership
+		manifest listed and this call did not pass, and it records exactly the
+		passed paths as the new ownership manifest. Every check (output root,
+		prior manifest, duplicates, symbolic-link prefixes, unowned destinations)
+		runs before the first save and throws `ProjectEmissionError` on failure,
+		so a rejected request writes and deletes nothing. The call also clears
+		Reflaxe's cached-rebuild flag (see `declareCompleteOutput`).
+	**/
 	public function write(output:OutputManager, generatedFiles:Array<GeneratedFile>):Void {
 		final outputDir = output.outputDir;
 		if (outputDir == null) {
@@ -68,6 +81,7 @@ class ReflaxeOutputWriter {
 			}
 		}
 
+		declareCompleteOutput();
 		for (file in files) {
 			output.saveFile(file.relativePath, file.contents);
 		}
@@ -213,6 +227,36 @@ class ReflaxeOutputWriter {
 
 	static function fail(detail:String, ?paths:Array<String>):Void
 		throw new ProjectEmissionError(detail, paths);
+
+	/**
+		Tell Reflaxe's output manager that this request passes every artifact.
+
+		Reflaxe serves per-class backends: on a warm compile-server request its
+		build-cache filter hands such a backend only the classes Haxe typed
+		again, sets `ReflectCompiler.isCachedRebuild`, and then keeps every old
+		file, because the backend did not regenerate the unchanged ones. haxe.c
+		is a whole-program compiler: `filterTypes` captures the complete typed
+		program and `write` receives the complete artifact set on every
+		request. Reflaxe may skip saving a byte-identical file, but it still
+		records it as written now. Leaving the flag set made warm builds skip
+		stale deletion, so a module that dropped out of the program kept its C
+		files on disk, and using it again later failed as an unowned existing
+		file (haxe_c-wlap.34).
+
+		Clearing the flag after validation and before the first save restores
+		Reflaxe's ordinary full-output behavior for this request: the ownership
+		manifest lists exactly the files passed now, and the output manager
+		deletes only files that the previous manifest listed and this request
+		did not pass. The build cache itself stays on, because
+		`IncrementalInputInventory` reads
+		`ReflectCompiler.getRebuiltClassPaths()`. That is why this clears the
+		flag here instead of defining `reflaxe.disallow_build_cache_check`.
+	**/
+	static function declareCompleteOutput():Void {
+		#if !reflaxe.disallow_build_cache_check
+		ReflectCompiler.isCachedRebuild = false;
+		#end
+	}
 }
 #else
 class ReflaxeOutputWriter {

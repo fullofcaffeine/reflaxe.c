@@ -16,6 +16,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+
 SUCCESS_SENTINEL = "content-digest: OK"
 
 
@@ -30,7 +35,7 @@ def run_digest_vectors(haxe: str) -> None:
     """Keep the digest implementation anchored to public and differential vectors."""
     environment = os.environ.copy()
     environment["HAXE_NO_SERVER"] = "1"
-    result = subprocess.run(
+    result = run_bounded_process(
         [
             haxe,
             "--class-path",
@@ -98,7 +103,7 @@ def run_cache_request(
     )
     environment = os.environ.copy()
     environment.pop("HAXE_NO_SERVER", None)
-    result = subprocess.run(
+    result = run_bounded_process(
         [
             haxe,
             "--connect",
@@ -244,6 +249,109 @@ def run_cache_lifecycle(haxe: str) -> None:
             server.wait(timeout=5)
 
 
+HELPER_SIGNATURE = "import base64;exec(base64.b64decode("
+
+
+def descendant_commands(root_pid: int) -> list[str]:
+    """Return the command lines of every process below `root_pid`."""
+
+    listing = subprocess.run(
+        ["ps", "-axo", "pid=,ppid=,command="],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    children: dict[int, list[tuple[int, str]]] = {}
+    for line in listing.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 2:
+            continue
+        pid, ppid = int(parts[0]), int(parts[1])
+        children.setdefault(ppid, []).append((pid, parts[2] if len(parts) > 2 else ""))
+    found: list[str] = []
+    pending = [root_pid]
+    while pending:
+        for pid, command in children.get(pending.pop(), []):
+            found.append(command)
+            pending.append(pid)
+    return found
+
+
+def run_native_helper_fatal_lifecycle(haxe: str) -> None:
+    """A fatal diagnostic must stop the native SHA-256 helper with its request.
+
+    The request starts a helper, then fails with HXC9000. The `haxe --connect`
+    client must return within the normal bound, and no helper may remain
+    below the server afterwards (haxe_c-wlap.26).
+    """
+
+    if os.name != "posix":
+        return
+    port = available_port()
+    endpoint = str(port)
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+    server = subprocess.Popen(
+        [haxe, "--wait", endpoint],
+        cwd=ROOT,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        wait_for_server(server, port)
+        started = time.monotonic()
+        result = run_bounded_process(
+            [
+                haxe,
+                "--connect",
+                endpoint,
+                "--class-path",
+                "src",
+                "--class-path",
+                "test/content_digest",
+                "--no-output",
+                "--macro",
+                "NativeSha256FatalProbe.run()",
+            ],
+            cwd=ROOT,
+            env=environment,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if result.returncode == 0 or "HXC9000" not in result.stderr or "fatal-lifecycle probe" not in result.stderr:
+            raise RuntimeError(
+                "native SHA-256 fatal-lifecycle probe did not fail with its diagnostic\n"
+                f"exit={result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+        elapsed = time.monotonic() - started
+        if elapsed > 20:
+            raise RuntimeError(
+                f"the failed request took {elapsed:.1f} s to return; a helper may hold its connection"
+            )
+        # Closing the helper's input does not wait for it to exit, so allow a
+        # short grace period before calling a remaining helper a leak.
+        deadline = time.monotonic() + 2
+        leftovers = [command for command in descendant_commands(server.pid) if HELPER_SIGNATURE in command]
+        while leftovers and time.monotonic() < deadline:
+            time.sleep(0.1)
+            leftovers = [command for command in descendant_commands(server.pid) if HELPER_SIGNATURE in command]
+        if leftovers:
+            raise RuntimeError(
+                f"a native SHA-256 helper outlived its failed request: {leftovers!r}"
+            )
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)
+
+
 def main() -> int:
     haxe = development_tool("haxe")
     if shutil.which(haxe) is None:
@@ -255,6 +363,7 @@ def main() -> int:
     try:
         run_digest_vectors(haxe)
         run_cache_lifecycle(haxe)
+        run_native_helper_fatal_lifecycle(haxe)
     except (
         OSError,
         RuntimeError,

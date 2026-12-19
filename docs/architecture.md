@@ -206,11 +206,14 @@ below retain only the exact target-owned evidence named by their contracts.
 
 The separate `reflaxe_c_incremental_input_report` diagnostic describes what
 Haxe and Reflaxe supplied to one request. A cold request reports the complete
-class set. A server request reports the exact class paths Haxe marked rebuilt,
-the class declarations they matched, and the remaining class declarations
-whose frontend representations were reused. Non-class declarations remain
-explicitly conservative because Haxe's server callback exposes a rebuilt-class
-set, not a complete changed-module proof. This inventory authorizes no HxcIR,
+class set. A server request reports the classes typed since the server last
+published output, the class declarations they matched, and the remaining class
+declarations whose frontend representations were reused. Reflaxe derives that
+set from a per-request token on every typed type, so it also covers a module
+that an editor diagnostics request or a failed build typed and that Haxe then
+restored from its cache; the report keeps Reflaxe's older build-hook list as
+separate raw evidence (`haxe_c-wlap.8`). Non-class declarations remain
+explicitly conservative in this report. This inventory authorizes no HxcIR,
 CAST, artifact, or native reuse: each later layer must compare its own immutable
 facts and complete key.
 
@@ -266,6 +269,25 @@ path, role, and full text are equal; unequal text always uses the normal UTF-8
 and SHA-256 path. The cache records hit, miss, retained-entry, and retained-byte
 counts. It never retains `TypedExpr`, Haxe types or positions, HxcIR, CAST,
 `CompilationContext`, or an output manager.
+
+When the compiler runs in Eval, the normal SHA-256 path hands inputs of at
+least 1,024 bytes to a native hasher if one is available
+(`src/reflaxe/c/NativeSha256.hx`, `haxe_c-wlap.26`). It is an optional host
+dependency: `python3`, or `python`, started with `-I` to run a fixed hashing
+script. The compiler reads the helper's banner before writing anything to it,
+trusts it only after a self-check digest equals the interpreted
+implementation's, and falls back to the interpreted path for that request on
+any failure. Digests are identical either way, so artifacts and manifests do
+not depend on whether Python is present. One helper serves one compiler
+request; it is closed at the request's end, on the abort paths, and before a
+fatal diagnostic, and on POSIX it closes inherited descriptors so it never holds
+the compiler server's sockets. The define `reflaxe_c_disable_native_sha256`
+forces the interpreted path. Known limits: a helper killed from outside while
+the compiler writes to it can end the compiler with a broken-pipe signal, which
+the pinned Haxe launcher and `haxe --connect` then report as exit 0
+(`haxe_c-wlap.40`); a helper that stops answering blocks the request; and
+Windows behaviour has not yet been tested on a real host, where inherited
+sockets are not closed.
 
 Publication follows Reflaxe's output lifecycle. The request starts with a fresh
 lookup, generated files receive their addresses, Reflaxe writes the complete
@@ -398,13 +420,20 @@ modify persistent evidence. The
 construction without replacing the prior generation.
 `reflaxe_c_body_function_replay_cache_report` and the structured profile expose
 hit, miss, shared-revision match, missing-function miss, changed-input miss,
-retained-function, retained-function-input, and retained-program-revision
-counts. The JSON report also names the closed program decision: disabled, no
-prior generation, schema changed, program changed, or matched. Sizes are Haxe
-string code units, not claimed UTF-8 bytes. Compiler-created adapter functions
-remain on their deterministic ordinary construction path; the cache currently
-owns the prepared source and function-literal builders whose complete inputs
-and outputs are explicit.
+`frontendSourcePlanHits`, `frontendSourcePlanFallbacks`, retained-function,
+retained-function-input, and retained-program-revision counts. The JSON report
+also names the closed program decision: disabled, no prior generation, schema
+changed, program changed, or matched. Sizes are Haxe string code units, not
+claimed UTF-8 bytes.
+
+The frontend captures canonical typed text and deterministic expression order
+while it repairs positions for the current request. Ordinary method replay
+identity reuses this source plan instead of printing and traversing the same
+typed expression again. The plan stays request-local and never enters the
+prior replay generation. Constructors, initializers, function literals, and
+compiler-created adapters use the deterministic fallback path. The cache owns
+only prepared source and function-literal builders with explicit inputs and
+outputs.
 
 The same diagnostic boundary divides semantic analysis into helper selection,
 name-request registration, deterministic symbol finalization, representation
@@ -511,7 +540,7 @@ complete rationale, direct-lowering alternative, sibling comparison, extraction
 criteria, and implementation-language analysis are in [the HxcIR semantic
 contract](hxc-ir.md#why-a-second-ir-when-haxe-already-has-one).
 
-The schema-23 semantic core is implemented under `src/reflaxe/c/ir/` and its
+The schema-27 semantic core is implemented under `src/reflaxe/c/ir/` and its
 normative internal invariants are documented in [HxcIR semantic
 contract](hxc-ir.md). Immutable values are block-local and definition-ordered;
 mutable storage uses structural places; cross-block data uses typed block
@@ -650,8 +679,9 @@ survive the request, and adapter captures are cleared before `CCompiler` runs. S
 `TypedAstInventory` exposes a path-stable implementation report for unsupported
 node planning. It classifies declarations, class/field kinds, expression nodes,
 types, and metadata without serializing raw host positions. The exact
-Reflaxe-injected build-cache hook is excluded from the normalized metadata view
-because it appears only after cache reuse; source-authored metadata and the raw
+Reflaxe-injected build-cache hook and its per-request `@:reflaxe.typedIn` token
+are excluded from the normalized metadata view because they are server state,
+not source; source-authored metadata and the raw
 declaration remain intact. Forward/reversed input and cold/compiler-server
 fixtures are byte-identical. The inventory itself still performs no semantic
 lowering; its report is emitted immediately before the E2 body pipeline
@@ -664,8 +694,10 @@ normalized primary source range, remediation, notes, and related locations.
 Production call sites cannot embed raw ID prefixes. Unsupported source
 (`HXC1001`), the scaffold capability boundary (`HXC1000`), and internal
 compiler failure (`HXC9000`) remain structurally distinct. Public CLI/event
-framing and native-tool attachments remain E8.T09 rather than leaking into the
-compiler core. See [diagnostic contract](diagnostics.md).
+framing adapts these records without changing the compiler core: a schema-2
+`hxc` response contains an ordered stream of schema-1 events, and exact
+native-tool text travels as a typed attachment. See the [diagnostic
+contract](diagnostics.md) and [`hxc` CLI contract](hxc-cli.md).
 
 Repository-owned Haxe is also protected by the [typed boundary
 policy](typed-boundaries.md). Compiler semantics contain no `Dynamic`, `Any`,
@@ -799,15 +831,19 @@ graphs still fail closed pending tracing-collector ownership. Concrete primitive
 deterministically and now participate in the shared E3.T03 report.
 See [Haxe enum lowering](enum-lowering.md).
 
-E3.T03 extends the reachable static-function worklist with closed generic
-instances. It infers typed arguments at direct calls, expands aliases, accepts
-only already-proven primitive and enum representations, and shares equivalent
-instances by a length-prefixed full semantic key. SHA-256 is only a compact
-instance suffix; request-local registries retain the full key and reject digest
-collisions. Registering an instance before scanning its body closes recursive
-generic calls, while hard function/type-count and estimated-C-byte budgets stop
-expanding graphs with source-positioned `HXC1001` instead of silently boxing.
-The typed `hxc.specializations.json` sidecar records canonical instances,
+E3.T03 extends the reachable function worklist with closed generic instances.
+It infers typed arguments at direct calls and constructions, expands aliases,
+accepts already-proven primitive, enum, record, Array, String, abstract-carrier,
+nullable, and ordinary managed-class representations, and shares equivalent
+instances by a length-prefixed full semantic key. Owner arguments precede
+method arguments. SHA-256 is only a compact instance suffix; request-local
+registries retain the full key and reject digest collisions. Registering an
+instance before scanning its body closes recursive generic calls, while hard
+function/type-count and estimated-C-byte budgets stop expanding graphs with
+source-positioned `HXC1001` instead of silently boxing. Closed generic class
+calls are admitted only after the reachable graph proves one effective target;
+generic virtual/interface slots remain fail-closed. The typed
+`hxc.specializations.json` sidecar records canonical functions and constructors,
 source-rooted reasons, recursion, and code-size attribution. See
 [deterministic generic specialization](generic-specialization.md).
 
@@ -840,6 +876,28 @@ Before validation, `CBodyNullCheckCoalescing` uses the shared HxcIR control-flow
 analysis to remove repeated checks of one immutable class receiver only when an
 earlier check runs on every route to the use. The validator recomputes that
 dominance proof; neither the CAST builder nor printer repairs missing safety.
+A second, narrower proof (`HxcIRCheckedLocalProofs`) covers a local that is
+read several times: in
+
+```haxe
+var selected = value;          // nullable class reference
+final first = selected.left;   // checked
+final extra = unrelated(1);
+final second = selected.right; // reload: proven by the first check
+```
+
+each read loads the local again as a new HxcIR value, so the dominance proof
+cannot see the repetition. Once a retained check succeeds on a value loaded
+from a local, later loads of that same local in the same block are non-null
+until a store, initialization, or declaration of the local, an exception
+operation, or (defensively) a failure edge. Facts never cross a block edge, and
+the local must be an automatic nullable pointer whose every use in the whole
+function is a direct load or write of the local itself, so no exposed address
+can change it behind a call. The facts are transient: they name exact values,
+never feed the older per-local keys or dominance summaries, and a reload used
+outside its block keeps its explicit check. The validator replays the same
+tracker over the optimized function, so every removed check is re-derived
+(`haxe_c-rl9u.3`; contracts in `test/hxc_ir` `verifyCheckedLocalReloads`).
 Direct-call arguments remain ordered HxcIR instructions, conversions precede
 their calls, and each consumed call result plus every observable or aliased load
 becomes a typed stable-value temporary instead of a C subexpression with weaker
@@ -1009,7 +1067,7 @@ artifact read for an empty plan.
 
 The schema-3 feature catalog also owns each feature's semantic contract,
 selection roots, rejected direct/local alternatives, executable evidence,
-internal runtime ABI 0.16.0, and exact source/build provenance. Every artifact has a reviewed SHA-256, packaging
+internal runtime ABI 0.19.0, and exact source/build provenance. Every artifact has a reviewed SHA-256, packaging
 rechecks those bytes, and the sorted source set has one aggregate digest. Every
 nonempty closure contains `runtime-base`; generated private headers therefore
 emit a structural same-major assertion against `HXC_RUNTIME_ABI_MAJOR`. Empty

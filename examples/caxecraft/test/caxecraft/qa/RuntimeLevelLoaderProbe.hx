@@ -1,5 +1,13 @@
 package caxecraft.qa;
 
+import caxecraft.app.ActivePlayableLevel;
+import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
+import caxecraft.app.EnemyRoster.EnemyAlert;
+import caxecraft.app.EnemyRoster.EnemyObservation;
+import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.anyEnemyStanding;
+import caxecraft.app.EnemyRoster.enemyCharacters;
+import caxecraft.app.EnemyRoster.observeEnemies;
 import caxecraft.app.EditorTestPlayRuntime;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayError;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayStartResult;
@@ -8,6 +16,7 @@ import caxecraft.content.ActiveContent.ContentPublicationResult;
 import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
 import caxecraft.content.ContentPackageStore;
+import caxecraft.content.ContentGenerationSequence;
 import caxecraft.content.LoadedContentGeneration.ContentGenerationBuildError;
 import caxecraft.content.LoadedContentGeneration.ContentGenerationBuildFault;
 import caxecraft.content.LoadedContentGeneration.ContentGenerationId;
@@ -15,28 +24,46 @@ import caxecraft.content.LoadedContentGeneration.LoadedContentGenerationTrace;
 import caxecraft.content.ResolvedLevelPlan.LevelPlayerOptions;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelAuthority;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelAuthoredTrace;
+import caxecraft.content.RuntimeLevelLoader.RuntimeLevelEditableSourceClaim;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadResult;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelSource;
 import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevel;
 import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevelWithFault;
+import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.CharacterDamagePolicy;
+import caxecraft.domain.GameSession.CharacterDamageCause;
+import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.domain.Vitals.applyDamage;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
+import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
+import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
+import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
+import caxecraft.gameplay.BerryDropState;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.SwordCombat.SwordStrike;
+import caxecraft.gameplay.SwordCombat.decideAmong as decideSwordStrike;
+import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
+import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
 import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ContentId;
+import caxecraft.scenario.CaxeFlow.FlowEvent;
+import caxecraft.scenario.CaxeFlowEventRegistry.flowEventOccurrence;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
+import caxecraft.scenario.CaxeFlowRuntime.FlowTickResult;
+import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import haxe.io.Bytes;
 
 /**
@@ -106,6 +133,11 @@ function selfCheck():Int {
 		case PackageStoreOpened(value): value;
 		case PackageStoreRejected(_): return 1;
 	};
+	if (!spatialFlowCheck(store, registry, options))
+		return 141;
+	final enemyRosterStatus = playableEnemyRosterCheck(store, registry, options);
+	if (enemyRosterStatus != 0)
+		return enemyRosterStatus;
 	final presentationPath = "test/fixtures/caxemap/runtime-presentation.caxemap";
 	final presentationCandidate = switch loadRuntimeLevel(NativePackageFile(store, presentationPath), ContentGenerationId.fromSequence(99), registry,
 		registry, options) {
@@ -169,6 +201,19 @@ function selfCheck():Int {
 		|| initialFlowTick.flow.activeObjective == null
 		|| initialFlowTick.flow.activeObjective.text() != "objective.marker")
 		return 111;
+	final editedCell = World.coord(10, 1, 10);
+	if (!flowSession.placeTerrain(editedCell, BlockKind.Grass, new ContentId("caxecraft:grass-block")))
+		return 128;
+	final placementFlow = idleFlowTick(flowSession);
+	if (placementFlow == null
+		|| !sameText(observedActors(placementFlow, "block-changed"), ["player.start"])
+		|| !sameText(observedActors(placementFlow, "use-item"), ["player.start"]))
+		return 129;
+	if (!flowSession.removeTerrain(editedCell))
+		return 130;
+	final removalFlow = idleFlowTick(flowSession);
+	if (removalFlow == null || !sameText(observedActors(removalFlow, "block-changed"), ["player.start"]))
+		return 131;
 	if (flowActors.length != 2
 		|| !guideEntity.isValid()
 		|| !enemyEntity.isValid()
@@ -319,9 +364,10 @@ function selfCheck():Int {
 		|| equipmentTick.flow.activeObjective == null
 		|| equipmentTick.flow.activeObjective.text() != "objective.equipped")
 		return 118;
-	if (!flowSession.damageCharacter(enemyEntity, 1).resolved
-		|| !flowSession.damageCharacter(enemyEntity, 1).resolved
-		|| !flowSession.damageCharacter(enemyEntity, 1).defeated)
+	final swordCause = CharacterDamageCause.LocalPlayerItem(new ContentId("caxecraft:copper-sword"));
+	if (!flowSession.damageCharacter({target: enemyEntity, amount: 1, cause: swordCause}).resolved
+		|| !flowSession.damageCharacter({target: enemyEntity, amount: 1, cause: swordCause}).resolved
+		|| !flowSession.damageCharacter({target: enemyEntity, amount: 1, cause: swordCause}).defeated)
 		return 126;
 	final defeatTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
@@ -333,7 +379,9 @@ function selfCheck():Int {
 		|| defeatTick.flow.firedRules.length != 1
 		|| defeatTick.flow.firedRules[0].text() != "rule.fixture-defeat"
 		|| defeatTick.flow.activeObjective == null
-		|| defeatTick.flow.activeObjective.text() != "objective.defeated")
+		|| defeatTick.flow.activeObjective.text() != "objective.defeated"
+		|| !sameText(observedActors(defeatTick.flow, "use-item"), ["player.start", "player.start", "player.start"])
+		|| !sameText(observedActors(defeatTick.flow, "entity-defeated"), ["player.start"]))
 		return 127;
 	final logicalPath = "scenarios/first-playable/map.caxemap";
 	final checkedIn = switch store.read(logicalPath) {
@@ -356,7 +404,10 @@ function selfCheck():Int {
 	final embeddedFacts = embedded.authoredTrace();
 	if (!expectedResolvedLevel(embedded))
 		return 6;
-	final editorTestPlay = new EditorTestPlayRuntime(registry, registry, 101);
+	final generationSequence = new ContentGenerationSequence();
+	if (generationSequence.allocate().value() != 1)
+		return 141;
+	final editorTestPlay = new EditorTestPlayRuntime(registry, registry, generationSequence);
 	switch editorTestPlay.start({
 		canonical: Bytes.ofString("CAXEMAP 1\nend-map\n"),
 		playerOptions: options
@@ -367,7 +418,16 @@ function selfCheck():Int {
 	};
 	if (editorTestPlay.level() != null || editorTestPlay.stop())
 		return 129;
-	final editorTestPlayBytes = presentationCandidate.sourceBytes();
+	final editableSource = switch presentationCandidate.claimEditableSource() {
+		case EditableSourceClaimed(source): source;
+		case EditableSourceAlreadyClaimed: return 140;
+	};
+	switch presentationCandidate.claimEditableSource() {
+		case EditableSourceAlreadyClaimed:
+		case EditableSourceClaimed(_):
+			return 140;
+	}
+	final editorTestPlayBytes = editableSource.bytes;
 	final semanticallyValidButUnpresentable = withoutFluidRecord(editorTestPlayBytes);
 	switch editorTestPlay.start({canonical: semanticallyValidButUnpresentable, playerOptions: options}) {
 		case EditorTestPlayRejected(EditorTestPlayPresentationRejected(_)):
@@ -382,7 +442,7 @@ function selfCheck():Int {
 			return 130;
 	};
 	final firstEditorRun = editorTestPlay.level();
-	if (firstEditorRun == null || firstEditorRun.generationId().value() != 101)
+	if (firstEditorRun == null || firstEditorRun.generationId().value() != 4)
 		return 131;
 	final editorRunItemsBefore = firstEditorRun.semanticTrace().activeItems;
 	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), ItemKind.Bread, 2);
@@ -399,11 +459,30 @@ function selfCheck():Int {
 	};
 	final secondEditorRun = editorTestPlay.level();
 	if (secondEditorRun == null
-		|| secondEditorRun.generationId().value() != 102
+		|| secondEditorRun.generationId().value() != 5
 		|| secondEditorRun.semanticTrace().activeItems != editorRunItemsBefore)
 		return 135;
 	if (!editorTestPlay.stop())
 		return 136;
+	// Exercise enough complete disposable graphs for the native harness to
+	// distinguish a reclaimable lifecycle from a two-run coincidence. The
+	// external collector observes zero live objects after this Haxe frame exits.
+	for (cycle in 0...8) {
+		switch editorTestPlay.start({canonical: editorTestPlayBytes, playerOptions: options}) {
+			case EditorTestPlayStarted:
+			case EditorTestPlayRejected(_):
+				return 142;
+		};
+		final cycleOwner = editorTestPlay.level();
+		if (cycleOwner == null
+			|| cycleOwner.generationId().value() != 6 + cycle
+			|| cycleOwner.semanticTrace().activeItems != editorRunItemsBefore)
+			return 143;
+		if (!editorTestPlay.stop() || editorTestPlay.level() != null)
+			return 144;
+	}
+	if (generationSequence.allocate().value() != 14)
+		return 145;
 
 	final active = new ActiveContent(embedded.generation());
 	final embeddedTrace = active.semanticTrace();
@@ -469,6 +548,314 @@ function selfCheck():Int {
 	traceActorMechanics = digestActorMechanics(nativeCandidate);
 	traceAuthority = authorityCode(nativeReceipt.authority);
 	return traceByteLength == checkedIn.bytes.length && traceAuthority == 2 ? 0 : 18;
+}
+
+/**
+ * Exercise the real loader-to-session spatial event boundary with synthetic data.
+ *
+ * The fixture keeps actor names, zone geometry, and rule outcomes reloadable. It
+ * checks local-first actor order, spawn-inside events, a fast swept crossing,
+ * the exclusive maximum face, and disable/re-enable membership reset.
+ */
+function spatialFlowCheck(store:ContentPackageStore, registry:FocusedContentRegistry, options:LevelPlayerOptions):Bool {
+	final candidate = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-flow-spatial.caxemap"),
+		ContentGenerationId.fromSequence(98), registry, registry, options) {
+		case RuntimeLevelReady(value): value;
+		case RuntimeLevelRejected(_): return false;
+	};
+	final session = candidate.generation().session();
+	final initial = idleFlowTick(session);
+	if (initial == null
+		|| !sameText(observedActors(initial, "enter-zone"), ["player.start", "guide.nia"])
+		|| !hasFired(initial, "rule.player-enter")
+		|| !hasFired(initial, "rule.guide-enter"))
+		return false;
+
+	if (!session.reviveLocalPlayerAt(createBody(0.5, 1.0, 1.5)).resolved)
+		return false;
+	final ordinaryLeave = idleFlowTick(session);
+	if (ordinaryLeave == null || observedActors(ordinaryLeave, "leave-zone").length != 1 || hasFired(ordinaryLeave, "rule.swept-leave"))
+		return false;
+
+	if (!session.reviveLocalPlayerAt(createBody(5.5, 1.0, 1.5)).resolved)
+		return false;
+	final swept = idleFlowTick(session);
+	if (swept == null
+		|| !sameText(observedActors(swept, "enter-zone"), ["player.start"])
+		|| !sameText(observedActors(swept, "leave-zone"), ["player.start"])
+		|| !hasFired(swept, "rule.player-enter")
+		|| !hasFired(swept, "rule.swept-enter")
+		|| !hasFired(swept, "rule.swept-leave"))
+		return false;
+
+	// Reaching the excluded maximum face does not enter the half-open zone.
+	if (!session.reviveLocalPlayerAt(createBody(4.0, 1.0, 0.5)).resolved)
+		return false;
+	final maximumFace = idleFlowTick(session);
+	if (maximumFace == null || zoneEventCount(maximumFace) != 0)
+		return false;
+	if (!session.reviveLocalPlayerAt(createBody(4.0, 1.0, 3.5)).resolved)
+		return false;
+	final tangent = idleFlowTick(session);
+	if (tangent == null || zoneEventCount(tangent) != 0)
+		return false;
+
+	if (!session.reviveLocalPlayerAt(createBody(2.5, 1.0, 1.5)).resolved)
+		return false;
+	final entered = idleFlowTick(session);
+	if (entered == null || observedActors(entered, "enter-zone").length != 1)
+		return false;
+	final saved = session.caxeFlowSnapshot();
+	if (saved == null)
+		return false;
+	final restoredCandidate = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-flow-spatial.caxemap"),
+		ContentGenerationId.fromSequence(97), registry, registry, options) {
+		case RuntimeLevelReady(value): value;
+		case RuntimeLevelRejected(_): return false;
+	};
+	final restoredSession = restoredCandidate.generation().session();
+	if (restoredSession.restoreCaxeFlowSnapshot({
+		executor: saved.executor,
+		pendingEvents: [flowEventOccurrence(FlowEvent.LevelEntered(new ScenarioId("level.stale")))],
+		actors: saved.actors,
+		memberships: saved.memberships
+	}))
+		return false;
+	if (!restoredSession.restoreCaxeFlowSnapshot(saved))
+		return false;
+	final resumed = idleFlowTick(restoredSession);
+	if (resumed == null || zoneEventCount(resumed) != 0)
+		return false;
+
+	if (!restoredSession.queueFlowEvent(flowEventOccurrence(FlowEvent.SignalReceived(new ContentId("caxecraft:disable-zone")))))
+		return false;
+	final disabled = idleFlowTick(restoredSession);
+	if (disabled == null || !hasFired(disabled, "rule.disable-zone") || zoneEventCount(disabled) != 0)
+		return false;
+	if (!restoredSession.queueFlowEvent(flowEventOccurrence(FlowEvent.SignalReceived(new ContentId("caxecraft:enable-zone")))))
+		return false;
+	final enabled = idleFlowTick(restoredSession);
+	if (enabled == null || !hasFired(enabled, "rule.enable-zone") || zoneEventCount(enabled) != 0)
+		return false;
+	final reentered = idleFlowTick(restoredSession);
+	return reentered != null
+		&& sameText(observedActors(reentered, "enter-zone"), ["player.start", "guide.nia"])
+		&& hasFired(reentered, "rule.player-enter")
+		&& hasFired(reentered, "rule.guide-enter");
+}
+
+/**
+	Check that a level's enemy count is creator data, not an engine requirement.
+
+	A peaceful level and a level with two enemies must both become playable
+	views (haxe_c-xge.20.4.15). Before this rule the application shell accepted
+	exactly one enemy and left any other level on the campaign screen.
+	Returns zero, or the stable number of the first broken expectation.
+**/
+function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedContentRegistry, options:LevelPlayerOptions):Int {
+	final peaceful = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-peaceful.caxemap"),
+		ContentGenerationId.fromSequence(120), registry, registry, options) {
+		case RuntimeLevelReady(candidate): candidate;
+		case RuntimeLevelRejected(_): return 146;
+	};
+	final peacefulOwner = switch ActivePlayableLevel.create(peaceful) {
+		case PlayableLevelCreated(owner): owner;
+		case PlayableLevelCreationRejected(_): return 147;
+	};
+	final swordReady = Inventory.select(Inventory.starter(), 4);
+	if (!Inventory.selectedIs(swordReady, ItemKind.CopperSword) || swordReady.sword <= 0)
+		return 150;
+	final peacefulSession = peacefulOwner.session();
+	final peacefulPlayer = peacefulSession.view().localPlayer;
+	final peacefulEnemies = observeEnemies(peacefulSession, peacefulOwner.level(), peacefulSession.actorControllerStateSnapshots());
+	if (peacefulOwner.level().enemyActorCount() != 0
+		|| peacefulEnemies == null
+		|| peacefulEnemies.length != 0
+		|| anyEnemyStanding(peacefulEnemies)
+		|| alertEnemy(peacefulEnemies, peacefulPlayer.body.x, peacefulPlayer.body.z) != Calm)
+		return 151;
+	final emptySwing = decideSwordStrike(startSwordCombat(), swordReady, peacefulPlayer.vitals, enemyCharacters(peacefulEnemies), peacefulPlayer.body.x,
+		peacefulPlayer.body.z, 1.0, 0.0);
+	if (!missesWith(emptySwing, SwordCombatDecision.TargetMissed))
+		return 152;
+	// A peaceful level keeps running: one idle tick commits, and the roster
+	// read afterwards is still a valid empty list.
+	if (idleFlowTick(peacefulSession) == null)
+		return 156;
+	final tickedEnemies = observeEnemies(peacefulSession, peacefulOwner.level(), peacefulSession.actorControllerStateSnapshots());
+	if (tickedEnemies == null || tickedEnemies.length != 0)
+		return 159;
+
+	final twoEnemies = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-two-enemies.caxemap"),
+		ContentGenerationId.fromSequence(121), registry, registry, options) {
+		case RuntimeLevelReady(candidate): candidate;
+		case RuntimeLevelRejected(_): return 148;
+	};
+	final twoOwner = switch ActivePlayableLevel.create(twoEnemies) {
+		case PlayableLevelCreated(owner): owner;
+		case PlayableLevelCreationRejected(_): return 149;
+	};
+	final twoLevel = twoOwner.level();
+	if (twoLevel.enemyActorCount() != 2
+		|| twoLevel.enemyActorScenarioIdAt(0).text() != "enemy.alpha"
+		|| twoLevel.enemyActorScenarioIdAt(1).text() != "enemy.beta"
+		|| !twoLevel.hasEnemyActor(twoLevel.enemyActorIdAt(1))
+		|| twoLevel.hasEnemyActor(EntityId.invalid()))
+		return 153;
+	final twoSession = twoOwner.session();
+	final twoPlayer = twoSession.view().localPlayer;
+	final twoObserved = observeEnemies(twoSession, twoLevel, twoSession.actorControllerStateSnapshots());
+	if (twoObserved == null
+		|| twoObserved.length != 2
+		|| twoObserved[0].entityId != twoLevel.enemyActorIdAt(0)
+		|| twoObserved[1].entityId != twoLevel.enemyActorIdAt(1)
+		|| !anyEnemyStanding(twoObserved))
+		return 154;
+	// enemy.alpha stands 2 blocks east of the spawn and enemy.beta 2.5 east
+	// and 1 north, so facing east both are in reach and the nearer one wins.
+	final characters = enemyCharacters(twoObserved);
+	final eastSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, 1.0, 0.0);
+	final reversed = [characters[1], characters[0]];
+	final reversedSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, reversed, twoPlayer.body.x, twoPlayer.body.z, 1.0, 0.0);
+	final northSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, 0.0, 1.0);
+	final westSwing = decideSwordStrike(startSwordCombat(), swordReady, twoPlayer.vitals, characters, twoPlayer.body.x, twoPlayer.body.z, -1.0, 0.0);
+	if (!strikes(eastSwing, 0)
+		|| !strikes(reversedSwing, 1)
+		|| !strikes(northSwing, 1)
+		|| !missesWith(westSwing, SwordCombatDecision.TargetMissed))
+		return 155;
+
+	// The HUD warns about the nearest standing enemy in a warning phase, in
+	// either list order: a resting enemy nearby never hides a charging one
+	// farther away, and a defeated enemy never raises a warning.
+	final alpha = twoObserved[0];
+	final beta = twoObserved[1];
+	final px = twoPlayer.body.x;
+	final pz = twoPlayer.body.z;
+	if (alertEnemy([withPhase(alpha, Resting), withPhase(beta, Charging)], px, pz) != Approaching
+		|| alertEnemy([withPhase(alpha, Stunned), withPhase(beta, Windup)], px, pz) != Vulnerable
+		|| alertEnemy([withPhase(beta, Windup), withPhase(alpha, Stunned)], px, pz) != Vulnerable
+		|| alertEnemy([defeatedObservation(withPhase(alpha, TailSweep)), withPhase(beta, Roaring)], px, pz) != WindingUp
+		|| alertEnemy([withPhase(alpha, Resting), withPhase(beta, Wandering)], px, pz) != Calm)
+		return 157;
+
+	// Each defeated enemy adds its own drop, a standing one adds none, and a
+	// drop in reach is found even when it is not the first one listed.
+	final alphaDrop = berryDropFromDefeatedCharacter(defeatedObservation(alpha).character, 2);
+	final betaDrop = berryDropFromDefeatedCharacter(defeatedObservation(beta).character, 3);
+	final standingDrop = berryDropFromDefeatedCharacter(alpha.character, 2);
+	final noDrops:Array<BerryDropState> = [];
+	final drops = withBerryDrop(withBerryDrop(noDrops, alphaDrop), betaDrop);
+	// One block east and half a block north of enemy.beta reaches its drop
+	// but not enemy.alpha's.
+	final nearBetaX = beta.character.body.x + 1.0;
+	final nearBetaY = beta.character.body.y;
+	final nearBetaZ = beta.character.body.z + 0.5;
+	if (standingDrop.active
+		|| drops.length != 2
+		|| drops[0].amount != 2
+		|| drops[1].amount != 3
+		|| withBerryDrop(drops, standingDrop).length != 2
+		|| noDrops.length != 0
+		|| anyBerryDropInRange(drops, px, twoPlayer.body.y, pz)
+		|| anyBerryDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
+		|| !anyBerryDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
+		return 158;
+	return 0;
+}
+
+/** Copy an observed enemy with another controller phase, for HUD warning checks. */
+function withPhase(enemy:EnemyObservation, phase:ActorControllerPhase):EnemyObservation
+	return {
+		entityId: enemy.entityId,
+		presentationAsset: enemy.presentationAsset,
+		presentationCellIndex: enemy.presentationCellIndex,
+		character: enemy.character,
+		phase: phase
+	};
+
+/** Copy an observed enemy whose health has run out. */
+function defeatedObservation(enemy:EnemyObservation):EnemyObservation {
+	final character = enemy.character;
+	return {
+		entityId: enemy.entityId,
+		presentationAsset: enemy.presentationAsset,
+		presentationCellIndex: enemy.presentationCellIndex,
+		character: {
+			id: character.id,
+			body: character.body,
+			aquatic: character.aquatic,
+			aquaticProfile: character.aquaticProfile,
+			vitals: applyDamage(character.vitals, character.vitals.health)
+		},
+		phase: enemy.phase
+	};
+}
+
+/** True when the strike lands on the character at `index` of the supplied list. */
+function strikes(strike:SwordStrike, index:Int):Bool
+	return switch strike {
+		case Struck(targetIndex): targetIndex == index;
+		case NotStruck(_): false;
+	};
+
+/** True when the strike does not land, for exactly `reason`. */
+function missesWith(strike:SwordStrike, reason:SwordCombatDecision):Bool
+	return switch strike {
+		case Struck(_): false;
+		case NotStruck(actual): actual == reason;
+	};
+
+/** Advance one no-input session tick and return only a successful Flow result. */
+function idleFlowTick(session:caxecraft.domain.GameSession):Null<FlowTickResult> {
+	final result = session.tick({
+		intent: aquaticInput(0.0, 0.0, false, false),
+		damagePolicy: CharacterDamagePolicy.Invulnerable,
+		waterUpdateBudget: 0
+	});
+	return result.committed && result.flow != null && result.flow.diagnostics.length == 0 ? result.flow : null;
+}
+
+/** Return actor IDs for one observed event while preserving runtime order. */
+function observedActors(result:FlowTickResult, eventName:String):Array<String> {
+	final actors:Array<String> = [];
+	for (entry in result.trace)
+		switch entry {
+			case FlowTraceEntry.EventObserved(event, actor) if (event.text() == eventName && actor != null):
+				actors.push(actor.text());
+			case _:
+		}
+	return actors;
+}
+
+/** Count enter and leave observations without exposing executor state. */
+function zoneEventCount(result:FlowTickResult):Int {
+	var count = 0;
+	for (entry in result.trace)
+		switch entry {
+			case FlowTraceEntry.EventObserved(event, _) if (event.text() == "enter-zone" || event.text() == "leave-zone"):
+				count++;
+			case _:
+		}
+	return count;
+}
+
+/** True when one exact reloadable rule fired in this tick. */
+function hasFired(result:FlowTickResult, expected:String):Bool {
+	for (id in result.firedRules)
+		if (id.text() == expected)
+			return true;
+	return false;
+}
+
+/** Compare short ordered text observations without a test-framework dependency. */
+function sameText(left:Array<String>, right:Array<String>):Bool {
+	if (left.length != right.length)
+		return false;
+	for (index in 0...left.length)
+		if (left[index] != right[index])
+			return false;
+	return true;
 }
 
 /** Remove the one reviewed fluid record without adding string conversion to C. */
