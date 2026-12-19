@@ -2813,7 +2813,7 @@ private class HxcIRValidationState {
 		final ownedChildProofs = dominanceProofs.ownedChildren.forBlock(block.id);
 		final boundsProofs:Map<String, Bool> = [];
 		final nullProofs:Map<String, Bool> = [];
-		for (dominator in dominanceProofs.controlFlow.strictDominatorsOf(block.id)) {
+		for (dominator in dominanceProofs.controlFlow.strictDominatorsView(block.id)) {
 			final proofs = dominanceProofs.nullProofsByBlock.get(dominator);
 			if (proofs != null)
 				for (valueId in proofs.keys())
@@ -6917,7 +6917,7 @@ private class HxcIRValidationState {
 
 	/** Accept a proof only when its complete block precedes every path here. */
 	static function hasDominatingBoundsProof(key:String, blockId:String, facts:HxcIRDominanceProofs):Bool {
-		for (dominator in facts.controlFlow.strictDominatorsOf(blockId)) {
+		for (dominator in facts.controlFlow.strictDominatorsView(blockId)) {
 			final proofs = facts.proofsByBlock.get(dominator);
 			if (proofs != null && proofs.exists(key))
 				return true;
