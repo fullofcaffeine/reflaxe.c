@@ -1282,21 +1282,22 @@ whole run; that ceiling is not a budget. The edit profiler keeps its fixed
 
 Before a job measures, it waits until the runner is quiet enough
 (`haxe_c-wlap.25`). In the first baseline run, every macOS job started to
-measure one to two minutes after the runner booted, at a one-minute load of
-39 to 122 on 3 to 5 CPUs. The profiler classed every one of those samples
+measure one to two minutes after the runner booted, at a one-minute load of 39
+to 122 on 3 to 5 CPUs. The profiler classed every one of those samples
 "contended", so the run gave no usable macOS numbers. Now
-`examples/caxecraft/host_load.py` reads the load every 15 seconds, for at
-most 15 minutes, until the load is at most half of the logical CPUs. That is
-the same rule that the profilers use to classify a sample, and the module
-owns it for both profilers. `runner.txt` records `settle_result` (`settled`,
+`examples/caxecraft/host_load.py` reads the load every 15 seconds, for at most
+15 minutes, until the load is at most half of the logical CPUs. That is the
+same rule that the profilers use to classify a sample, and the module owns it
+for both profilers. `runner.txt` records `settle_result` (`settled`,
 `timed-out`, or `load-unavailable`), `settle_wait_seconds`,
 `settle_threshold_load`, `settle_load_start`, and `settle_load_end`. A timeout
 does not stop the job: the job measures anyway, and the profiler classifies
-each sample as before. The wait cannot remove the load of the measured
-compile itself. On a 3-CPU runner, that load alone can be more than the
-threshold, so a settled wait does not by itself make the samples
-representative. While it waits, the helper prints one progress line on
-standard error for each reading, so the job log shows the wait.
+each sample as before. The wait cannot remove the load of the measured compile
+itself. On a 3-CPU runner, that load, added to the load already on a macOS
+runner, can be more than the threshold, so a settled wait does not by itself
+make the samples representative. While it waits, the helper prints one
+progress line on standard error for each reading, so the job log shows the
+wait.
 
 Runners with the same image and CPU count can use different processors. For
 that reason, each profile records `host.cpuModel`, and `runner.txt` records
@@ -1542,8 +1543,8 @@ runner booted, at one-minute load 39 to 122 on 3 to 5 CPUs, and the profiler
 classified all of them `contended`. Their numbers (for example `playable`
 cold median 128.4 s) are not a baseline. The workflow now waits for the boot
 load to settle before it measures (see "Hosted compile-time baseline
-workflow" above). A rerun with that wait is still needed for macOS numbers
-(`haxe_c-wlap.25`).
+workflow" above). The rerun with that wait is described in "macOS contended
+reference after the settle wait (2026-12-18)" below.
 
 Native work is not in these numbers. In Governance run
 [48268722638](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268722638)
@@ -1624,6 +1625,98 @@ reports stay the compiler default, so a build that keeps the default still
 pays to construct them. `haxe_c-wlap.26` owns making cold construction of
 large artifacts cheaper on Eval, and `haxe_c-wlap.27` owns a focused check of
 the concise runtime report format, which this lane is the first to read.
+
+#### macOS contended reference after the settle wait (2026-12-18)
+
+This section records what hosted macOS runners measured after the settle
+wait, and why the profiler still labels nearly all of those samples
+`contended` (`haxe_c-wlap.25`). The rows below are contended evidence, not a
+baseline. The rules in this document for contended samples still apply.
+
+Terms used here:
+
+- The **one-minute load average** is roughly the smoothed number of threads
+  that run or wait for a CPU. Linux and macOS compute it differently, so
+  compare each platform's readings only with its own threshold.
+- The **highest load reading** of a sample is the higher of two readings, one
+  at the start and one at the end of the sample. The profiler reads nothing
+  in between.
+- The **request** is the haxe.c part of one compile. It excludes Haxe start-up
+  and typing. A sample's wall time includes them.
+- **CPU share** is the request's CPU time divided by its wall time.
+- **MAD** is the median absolute deviation: the typical distance of a sample
+  from the median.
+
+Run [50434651727](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/50434651727)
+measured commit `6a40e93c` on `macos-latest` runners with 3 CPUs, each
+reporting `Apple M1 (Virtual)`. The `runtime-free` and `playable` jobs used
+image `macos26 20261215.0569.1`. The `runtime-level-loader`, `editor-shell`,
+and one-module edit jobs used `macos26 20261207.0551.1`. Each job first
+waited for the boot load to settle. The jobs waited 241 to 452 s, and the
+one-minute load fell from between 17.9 and 116.9 to between 1.2 and 1.4.
+
+| Workload | Artifacts | Cold median (MAD) | Warm median (MAD) | Settle wait | CPU share, cold / warm | Highest load reading (row) | Contended samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `runtime-free` | 33 | 4.6 s (0.4) | 2.1 s (0.1) | 452 s | 0.92 to 0.96 / 0.89 to 0.94 | 1.82 | 8 of 10 |
+| `runtime-level-loader` | 223 | 27.6 s (1.8) | 17.6 s (0.5) | 346 s | 0.98 to 0.99 / 0.98 to 0.99 | 2.83 | 10 of 10 |
+| `playable` | 450 | 79.2 s (7.1) | 65.2 s (12.2) | 241 s | 0.98 to 0.99 / 0.97 to 0.98 | 2.51 | 10 of 10 |
+| `editor-shell` | 451 | 90.3 s (1.4) | 50.6 s (4.9) | 347 s | 0.98 to 0.99 / 0.97 to 0.98 | 3.00 | 10 of 10 |
+
+Each row has five cold and five warm samples, so 38 of the 40 repeated-build
+samples are `contended`. The two exceptions are `runtime-free` cold samples
+whose highest reading was 1.38: a compile of about 6 s (its request about
+1 s) barely moves a one-minute average, so short compiles can pass the rule. The one-module edit
+job waited 421 s. Its five sequences gave a cold prime of 98.0 s (MAD 15.7),
+an unchanged warm request of 76.9 s (MAD 16.0), and a one-module edit of
+87.0 s (MAD 17.9), and all five are `contended`. During its last edited
+request the load rose from 1.88 to 5.98, far more than one compile thread
+adds, so other work also ran on that runner. The edit profiler records no
+request CPU time, so the effect on these medians cannot be checked.
+
+**Why the samples are `contended`.** The rule allows a highest reading of
+half the logical CPUs, which is 1.5 on these runners. When the wait ended,
+the load was 1.2 to 1.4, only 0.1 to 0.3 under the threshold, and still
+falling from the boot load: the five-minute averages were 10.9 to 16.1. One
+busy compile thread adds about 1.0, so any request long enough to move the
+one-minute average crosses the threshold. The load reading cannot separate
+the compile, the profiler that drives it, and other macOS work. Readings
+above about 2.4 show that other work ran at times. For example, between two
+`editor-shell` cold samples, with no request running, the load rose from
+2.73 to 3.00. Ubuntu runners started at 0.70 to 0.84 on 4 CPUs (threshold
+2.0) and needed no wait. During the compiles they read 0.81 to 1.14, so
+their samples are `representative`.
+
+**What the CPU share shows, and its limit.** In every sample of the three
+large workloads, the request's CPU share was 0.97 to 0.99. Ubuntu samples of
+the same run show 0.99 to 1.00. So the compile rarely waited for a free CPU inside
+the virtual machine. That does not make the samples stable: identical work
+took 40.0 to 95.3 s of CPU time across the `editor-shell` warm samples, and
+50.8 to 83.2 s across the `playable` warm samples, against a 1 to 2 percent
+spread on Ubuntu. The share cannot see a slower or shared physical
+processor, because a virtual machine can count time that the host took away
+as the thread's CPU time. The share also covers only the request, which is
+84 to 98 percent of each large sample's wall time. The `runtime-free`
+requests last only 0.8 to 1.4 s (whole samples 1.7 to 5.7 s). Their share is
+0.89 to 0.96, and the run does not show what the rest of each request waited
+for.
+
+**Decision on classification** (reviewed in `haxe_c-wlap.25`). The load rule
+stays as it is, and no threshold changes. The profiler's own label stands for
+every macOS sample; there is no macOS-specific reclassification. These rows are `contended` evidence, not a baseline. Use them only to
+notice a large macOS change, in a later run on the same image version with
+the settle wait, and write the `contended` label beside any such comparison.
+Never use them for a budget, a timeout, a cross-platform comparison, or a
+performance claim. A rule that also uses the request's CPU share is a
+proposal (`haxe_c-wlap.45`), not part of this rule. This run shows that the
+share alone is not enough: samples with a share of 0.97 to 0.99 still varied
+up to 2.4 times in CPU time.
+
+Two observations for the speed work:
+
+- The macOS `playable` warm samples rose from 53.0 to 90.1 s within one job,
+  so this run cannot say how much a warm request saves on macOS.
+- These numbers stop at generated C. The macOS Raylib desktop job in
+  `governance.yml` adds native compilation and linking (`haxe_c-wlap.20`).
 
 ### One-module incremental-edit inventory
 
