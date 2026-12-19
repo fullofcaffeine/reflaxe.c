@@ -177,15 +177,21 @@ private typedef CBodyLoopDecision = {
 	final postTest:Bool;
 }
 
-private typedef CBodyNormalJoinCandidate = {
-	final blockId:String;
-	final abrupt:Bool;
-	final reachCount:Int;
-	final maximumDistance:Int;
-	final totalDistance:Int;
-}
+/**
+	One successful join proof retained only by its immutable function analysis.
 
-/** One successful join proof retained only by its immutable function analysis. */
+	`allowed` is the caller's own map, not a copy. Every caller passes either
+	`CBodyControlFlowAnalysis.reachable` or one `CBodyNaturalLoop.nodes` set, and
+	neither changes after a proof can use it: `reachable` is filled once by the
+	analysis constructor, and a loop's set receives its absorbed escape regions
+	in `loopDecision` before the builder plans any branch inside that loop.
+	`buildLoop` then sets `nodesFrozen`, and a later absorption fails with an
+	internal error instead of silently changing a set that a proof holds. A
+	copy per proof would cost one whole-region map each time: an early-return
+	ladder with N blocks makes about N/2 proofs over the whole function, so its
+	certificates held about N²/2 copied entries. The escape and bypass sets are
+	still copied, because they hold at most three blocks.
+**/
 private typedef CBodyNormalJoinCertificate = {
 	final candidate:String;
 	final starts:Array<String>;
@@ -198,6 +204,13 @@ private class CBodyNaturalLoop {
 	public final headerBlockId:String;
 	public final nodes:Map<String, Bool> = [];
 	public final backedgeSources:Map<String, Bool> = [];
+
+	/**
+		True once `buildLoop` has absorbed this loop's escape regions. After that,
+		normal-join certificates keep `nodes` by reference, so the set must not
+		change again; `absorbAcyclicEscapeRegions` fails if it is asked to.
+	**/
+	public var nodesFrozen:Bool = false;
 
 	public function new(headerBlockId:String) {
 		this.headerBlockId = headerBlockId;
@@ -290,8 +303,9 @@ class CBodyControlFlowPlanningResult {
 
 	A "candidate proof" is the expensive check that every normal path reaches a
 	possible join and that branch prefixes do not overlap. A "distance search"
-	walks the admitted graph once from one branch start. Each completion-set
-	search lazily initializes predecessor rules reached from a completed block or
+	is one breadth-first walk from one branch start; the ranking inside a
+	normal-join search walks only as far as its candidate order needs. Each
+	completion-set search lazily initializes predecessor rules reached from a completed block or
 	an admitted boundary, then dequeues a block only when all of that block's
 	required successors have completed. An *immediate post-dominator* is the first
 	block that every path from a source block must reach; plan construction and
@@ -302,10 +316,35 @@ class CBodyControlFlowPlanningResult {
 **/
 @:noCompletion
 class CBodyControlFlowWorkReport {
+	/** Calls to `normalJoin`, the ranked search for a join that has no post-dominator proof. */
 	public final normalJoinSearches:Int;
+
+	/**
+		Candidate proofs that found no reusable certificate: one for each
+		candidate a search tries, plus one for each validator or loop-boundary
+		proof that found no certificate.
+	**/
 	public final normalJoinCandidateProofs:Int;
+
+	/**
+		Distance walks started: one for each start of every search that reaches
+		the ranking, plus one for each start of a validator or loop-boundary
+		proof that found no certificate.
+	**/
 	public final normalJoinDistanceSearches:Int;
+
+	/**
+		Blocks expanded by those distance walks.
+
+		A search's ranking walk stops as soon as the order of the candidates it
+		tries is certain, so it counts only the blocks needed for that order. A
+		validator or loop-boundary walk still runs to the end and counts every
+		block it reaches. Before haxe_c-wlap.6 every walk ran to the end, and an
+		early-return ladder with N blocks reported about N²/4 visits; the lazy
+		ranking reports about N/2.
+	**/
 	public final normalJoinDistanceBlockVisits:Int;
+
 	public final completionSetSearches:Int;
 	public final completionSetInitialBlockScans:Int;
 	public final completionSetWorklistDequeues:Int;
@@ -636,6 +675,8 @@ private class CBodyControlFlowBuilder {
 
 	function buildLoop(loop:CBodyNaturalLoop, outerAllowed:Map<String, Bool>):{final node:CBodyControlFlowNode; final exitBlockId:String;} {
 		final decision = loopDecision(loop);
+		// Normal-join certificates hold `loop.nodes` by reference from here on.
+		loop.nodesFrozen = true;
 		final context:CBodyLoopContext = {
 			headerBlockId: loop.headerBlockId,
 			breakTargetBlockId: decision.exitBlockId,
@@ -793,6 +834,8 @@ private class CBodyControlFlowBuilder {
 		loop exit as legal.
 	**/
 	function absorbAcyclicEscapeRegions(loop:CBodyNaturalLoop, exitBlockId:String):Void {
+		if (loop.nodesFrozen)
+			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` was asked to absorb escape regions after its node set was frozen');
 		final absorbed:Map<String, Bool> = [];
 		var changed = true;
 		while (changed) {
@@ -1483,7 +1526,9 @@ private class CBodyControlFlowAnalysis {
 	// analysis. A successful proof remains valid when validation removes the
 	// builder's already-planned exclusions. The public verifier creates a fresh
 	// analysis, so it still proves an externally supplied plan independently.
-	final normalJoinCertificates:Array<CBodyNormalJoinCertificate> = [];
+	// Certificates are grouped by candidate, so a lookup reads only the proofs
+	// for that one block instead of every proof made so far.
+	final normalJoinCertificates:Map<String, Array<CBodyNormalJoinCertificate>> = [];
 	// Normal-join candidates are checked one at a time. Generation stamps reuse
 	// dense block-indexed scratch storage without clearing the whole function for
 	// every candidate. A predecessor rule is initialized only after one of its
@@ -1938,6 +1983,16 @@ private class CBodyControlFlowAnalysis {
 		also own disjoint pre-candidate block sets; otherwise building a tree
 		would duplicate the shared block. Prefer a valid enclosing stop so a
 		nested plan cannot consume its parent's continuation.
+
+		Candidates are proven best first. A candidate ranks higher when more
+		starts reach it, then when its farthest start is nearer, then when the
+		starts' total distance is smaller, and finally by source block order;
+		return, throw and unreachable blocks rank last. `CBodyNormalJoinRanking`
+		hands out candidates in exactly that order while it walks the graph, so
+		a search that proves the first candidate walks only the blocks needed to
+		rank it. The earlier version walked every start to the end, scored every
+		block, and sorted the whole list first. On an early-return ladder that
+		cost grew with the square of the function's length (haxe_c-wlap.6).
 	**/
 	public function normalJoin(starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>, iterationBypassTargets:Map<String, Bool>,
 			unavailable:Map<String, Bool>, preferredCandidate:Null<String>):Null<String> {
@@ -1953,63 +2008,32 @@ private class CBodyControlFlowAnalysis {
 			&& !unavailable.exists(preferredCandidate)
 			&& isBoundaryJoinWithAvailability(preferredCandidate, starts, allowed, escapeTargets, unavailable))
 			return preferredCandidate;
-		final distances = distancesForStarts(starts, allowed, escapeTargets);
+		normalJoinDistanceSearches += starts.length;
+		final ranking = new CBodyNormalJoinRanking(this, starts, allowed, escapeTargets, unavailable);
+		var result:Null<String> = null;
+		// The enclosing stop is proven first, with its exact reach facts. If it
+		// fails, the ranking may still hand it out again in its ordinary place;
+		// that repeated proof matches the earlier exhaustive search.
 		if (preferredCandidate != null
 			&& allowed.exists(preferredCandidate)
 			&& !escapeTargets.exists(preferredCandidate)
 			&& !unavailable.exists(preferredCandidate)
-			&& isNormalJoinWithAvailability(preferredCandidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable, distances,
-				requireAbruptCompletion))
-			return preferredCandidate;
-
-		final candidates:Array<CBodyNormalJoinCandidate> = [];
-		for (candidate in orderedReachable) {
-			if (!allowed.exists(candidate) || escapeTargets.exists(candidate) || unavailable.exists(candidate))
-				continue;
-			var reachCount = 0;
-			var maximum = 0;
-			var total = 0;
-			for (distanceByBlock in distances) {
-				final distance = distanceByBlock.get(candidate);
-				if (distance == null)
-					continue;
-				reachCount++;
-				if (distance > maximum)
-					maximum = distance;
-				total += distance;
+			&& isNormalJoinWithAvailability(preferredCandidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
+				ranking.settledReachFacts(preferredCandidate), requireAbruptCompletion)) {
+			result = preferredCandidate;
+		} else {
+			var candidate = ranking.next();
+			while (candidate != null) {
+				if (isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
+					ranking.settledReachFacts(candidate), requireAbruptCompletion)) {
+					result = candidate;
+					break;
+				}
+				candidate = ranking.next();
 			}
-			// The final proof requires at least one normally continuing arm to
-			// reach the candidate. Rejecting an absent candidate here avoids a
-			// completion fixed point that can only return false.
-			if (reachCount == 0)
-				continue;
-			candidates.push({
-				blockId: candidate,
-				abrupt: isAbruptTerminal(requireBlock(candidate)),
-				reachCount: reachCount,
-				maximumDistance: maximum,
-				totalDistance: total
-			});
 		}
-		// This is the exact score used by the previous exhaustive search. Sorting
-		// first is semantics-preserving: the first valid candidate has the same
-		// score and source block-order tie break as the former retained minimum.
-		candidates.sort((left, right) -> {
-			if (left.abrupt != right.abrupt)
-				return left.abrupt ? 1 : -1;
-			if (left.reachCount != right.reachCount)
-				return right.reachCount - left.reachCount;
-			if (left.maximumDistance != right.maximumDistance)
-				return left.maximumDistance - right.maximumDistance;
-			if (left.totalDistance != right.totalDistance)
-				return left.totalDistance - right.totalDistance;
-			return compareBlockIds(left.blockId, right.blockId);
-		});
-		for (candidate in candidates)
-			if (isNormalJoinWithAvailability(candidate.blockId, starts, allowed, escapeTargets, iterationBypassTargets, unavailable, distances,
-				requireAbruptCompletion))
-				return candidate.blockId;
-		return null;
+		normalJoinDistanceBlockVisits += ranking.blockVisits;
+		return result;
 	}
 
 	public function isNormalJoin(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
@@ -2018,7 +2042,7 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-			distancesForStarts(starts, allowed, escapeTargets), null);
+			eagerReachFacts(candidate, starts, allowed, escapeTargets), null);
 	}
 
 	/**
@@ -2047,38 +2071,43 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable,
-			distancesForStarts(starts, allowed, remainingEscapes), null);
+			eagerReachFacts(candidate, starts, allowed, remainingEscapes), null);
 	}
 
+	/**
+		Decide whether one start-indexed reach fact list proves a candidate.
+
+		`reachesCandidate[i]` is true exactly when `starts[i]` reaches `candidate`
+		inside the allowed region without passing an escape target. The proof
+		needs only these yes/no facts, not distances, so the lazy ranking and the
+		eager walks below can share it. A wrong fact would change which arms the
+		proof excuses, so a list of the wrong length is an internal error.
+	**/
 	function isNormalJoinWithAvailability(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, distances:Array<Map<String, Int>>,
+			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, reachesCandidate:Array<Bool>,
 			abruptCompletion:Null<Void->Map<String, Bool>>):Bool {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		normalJoinCandidateProofs++;
+		if (reachesCandidate.length != starts.length)
+			return fail('normal-join proof in `${fn.id}` has ${reachesCandidate.length} reach facts for ${starts.length} starts');
 		if (!allowed.exists(candidate) || escapeTargets.exists(candidate))
 			return false;
-		var hasContinuingPath = false;
-		for (distance in distances)
-			if (distance.exists(candidate)) {
-				hasContinuingPath = true;
-				break;
-			}
-		if (!hasContinuingPath)
+		var candidateReachCount = 0;
+		for (reaches in reachesCandidate)
+			if (reaches)
+				candidateReachCount++;
+		if (candidateReachCount == 0)
 			return false;
 		if (isLinearEscapePrefix(candidate, allowed, escapeTargets)) {
 			final abrupt = abruptCompletion == null ? abruptCompletionSet(allowed) : abruptCompletion();
-			var candidateReachCount = 0;
-			for (distance in distances)
-				if (distance.exists(candidate))
-					candidateReachCount++;
-			for (index => distance in distances)
+			for (index => reaches in reachesCandidate)
 				// Several normal switch arms may share work before the next iteration
 				// while another arm breaks the loop. Keep the break inside that arm and
 				// emit the genuinely shared tail once. Requiring two reaching arms avoids
 				// moving a one-arm continue prefix after the switch merely because a
 				// sibling breaks. Return-only arms use the independent abrupt proof.
-				if (!distance.exists(candidate)
+				if (!reaches
 					&& !abrupt.exists(starts[index])
 					&& !isLinearEscapePrefix(starts[index], allowed, iterationBypassTargets)
 					&& !(candidateReachCount > 1 && isLinearEscapePrefix(starts[index], allowed, escapeTargets)))
@@ -2088,14 +2117,20 @@ private class CBodyControlFlowAnalysis {
 		if (!completionIncludesStarts(candidate, starts, allowed, escapeTargets, continuation))
 			return false;
 		final disjoint = prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation);
-		if (disjoint)
-			normalJoinCertificates.push({
+		if (disjoint) {
+			var certificates = normalJoinCertificates.get(candidate);
+			if (certificates == null) {
+				certificates = [];
+				normalJoinCertificates.set(candidate, certificates);
+			}
+			certificates.push({
 				candidate: candidate,
 				starts: starts.copy(),
-				allowed: allowed.copy(),
+				allowed: allowed,
 				escapeTargets: escapeTargets.copy(),
 				iterationBypassTargets: iterationBypassTargets.copy()
 			});
+		}
 		return disjoint;
 	}
 
@@ -2106,15 +2141,21 @@ private class CBodyControlFlowAnalysis {
 		cannot invalidate a proof that the arm prefixes are disjoint, so validation's
 		empty unavailable set may consume the certificate. A later builder query with
 		its own exclusions must run the proof again.
+
+		The validator normally passes the same `allowed` map that the builder
+		used, so a reference test settles that comparison at once; another map
+		with the same blocks still matches through the full set comparison.
 	**/
 	function hasNormalJoinCertificate(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
 			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>):Bool {
 		if (unavailable.keys().hasNext())
 			return false;
-		for (certificate in normalJoinCertificates)
-			if (certificate.candidate == candidate
-				&& sameOrderedIds(certificate.starts, starts)
-				&& sameIdSet(certificate.allowed, allowed)
+		final certificates = normalJoinCertificates.get(candidate);
+		if (certificates == null)
+			return false;
+		for (certificate in certificates)
+			if (sameOrderedIds(certificate.starts, starts)
+				&& (certificate.allowed == allowed || sameIdSet(certificate.allowed, allowed))
 				&& sameIdSet(certificate.escapeTargets, escapeTargets)
 				&& sameIdSet(certificate.iterationBypassTargets, iterationBypassTargets))
 				return true;
@@ -2468,6 +2509,21 @@ private class CBodyControlFlowAnalysis {
 	}
 
 	/**
+		Report which starts reach one already named candidate, by full walks.
+
+		The validator and the loop-boundary proof ask about one exact block, so
+		they have no ranking to share. They walk every start to the end, as the
+		search did before the lazy ranking existed. These walks add to the same
+		distance-search counters as `CBodyNormalJoinRanking`.
+	**/
+	function eagerReachFacts(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Array<Bool> {
+		final result:Array<Bool> = [];
+		for (distances in distancesForStarts(starts, allowed, escapeTargets))
+			result.push(distances.exists(candidate));
+		return result;
+	}
+
+	/**
 		Measure paths that remain inside the current structural region.
 
 		A loop's break and continue targets end the current iteration. Walking
@@ -2475,6 +2531,7 @@ private class CBodyControlFlowAnalysis {
 		iteration as possible joins for the current branch. The later join proof
 		already treats these targets as completion boundaries; distance ranking
 		must use the same boundary or it can prefer a valid-but-wrong candidate.
+		`CBodyNormalJoinRanking` applies the same boundary to its lazy walks.
 	**/
 	function distancesForStarts(starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Array<Map<String, Int>> {
 		final result:Array<Map<String, Int>> = [];
@@ -2508,7 +2565,8 @@ private class CBodyControlFlowAnalysis {
 		return distances;
 	}
 
-	static function isAbruptTerminal(block:HxcIRBlock):Bool {
+	/** Whether a block leaves the function by return, throw, or an unreachable terminator. */
+	public static function isAbruptTerminal(block:HxcIRBlock):Bool {
 		if (block.terminator == null)
 			return false;
 		return switch block.terminator.kind {
@@ -2968,6 +3026,345 @@ private class CBodyControlFlowAnalysis {
 
 	static function fail<T>(detail:String):T
 		throw new CBodyEmissionError(detail);
+}
+
+/**
+	One block that the lazy normal-join ranking has reached from at least one start.
+
+	It holds the block's score as far as the walks have gone: how many starts
+	have reached it, and the largest and total distance from those starts.
+	`pendingStarts` counts the walks that are still running and have not reached
+	the block yet. While that count is above zero, a later step can still add a
+	reach. When it falls to zero the block is *settled*: its score is final.
+
+	This is a mutable class, not a `typedef` record, because each walk step
+	updates the score in place. One object exists for each reached block, and
+	it lives only for one `normalJoin` query.
+**/
+private class CBodyNormalJoinRankedBlock {
+	public final blockId:String;
+
+	/** Whether the block may become a join: it is reachable and the builder has not already planned it. */
+	public final candidate:Bool;
+
+	/** Whether the block ends in return, throw, or unreachable; such a block ranks after every other one. */
+	public final abrupt:Bool;
+
+	public var reachCount:Int = 0;
+	public var maximumDistance:Int = 0;
+	public var totalDistance:Int = 0;
+	public var pendingStarts:Int;
+	public var settled:Bool = false;
+
+	public function new(blockId:String, candidate:Bool, abrupt:Bool, pendingStarts:Int) {
+		this.blockId = blockId;
+		this.candidate = candidate;
+		this.abrupt = abrupt;
+		this.pendingStarts = pendingStarts;
+	}
+
+	/** The largest reach count this block can still finish with. */
+	public inline function reachBound():Int
+		return reachCount + pendingStarts;
+}
+
+/**
+	Hands out normal-join candidates best first, walking the graph only as far as it must.
+
+	**What.** `next()` returns the same candidates, in the same order, as the
+	earlier exhaustive search: run one breadth-first walk from every start to
+	the end, score every reached block, sort, then try each block in turn. The
+	score sorts by: not abrupt first, more starts reaching it, smaller largest
+	distance, smaller total distance, then source block order.
+
+	**Why.** The first candidate tried is often the join; on an early-return
+	ladder every search proves its first one. The exhaustive search still
+	walked the whole rest of the function for every branch, so a ladder with N
+	blocks cost about N²/4 block visits. This ranking stops after one or two
+	steps there.
+
+	**How.** Each start keeps its own walk inside the allowed blocks minus the
+	escape targets; a start outside that region has nothing to walk and is
+	*exhausted* (finished) at once. One step advances one walk by one whole
+	distance level. A block is settled when every walk has either reached it or
+	finished, and a settled candidate waits in a heap ordered by the exact score.
+	The best waiting candidate may be handed out only when no block that is not
+	yet settled can still beat it:
+
+	- Any such block can finish with at most `reachBound()` reaches. A block that
+	  no walk has reached yet can finish with at most one reach per running
+	  walk. So the candidate is safe when its reach count is larger than every
+	  such bound.
+	- When the reach counts tie, a running walk that has finished level `r` can
+	  only add a distance of at least `r + 1`. So a tied block must finish with a
+	  larger largest distance than the candidate when the candidate's largest
+	  distance is at most the smallest finished level of the running walks.
+	- An abrupt candidate ranks after every other kind, so it waits until every
+	  walk has finished.
+
+	These rules hold whichever walk is advanced next. The ranking advances the
+	running walk whose current level holds the fewest blocks, so short walks,
+	such as an arm that returns at once, finish first.
+
+	A running count per reach bound gives the largest bound in time
+	proportional to the number of starts. The alternative, scanning every open
+	block before each hand-out, would bring back the square-shaped cost.
+	Finishing one walk updates every open block once, so the block work is
+	about (number of starts) × (blocks reached). Choosing the next walk and
+	checking whether the top candidate may be handed out each cost time
+	proportional to the number of starts S, once per advance, so a wide switch
+	whose valid candidate comes late can cost about S × S × (walk depth). The
+	early-return ladder has two starts and stays linear.
+**/
+private class CBodyNormalJoinRanking {
+	final analysis:CBodyControlFlowAnalysis;
+	final allowed:Map<String, Bool>;
+	final escapeTargets:Map<String, Bool>;
+	final unavailable:Map<String, Bool>;
+
+	/** Exact distance from each start for every block its walk has reached so far. */
+	final distancesByStart:Array<Map<String, Int>> = [];
+
+	/** Blocks at the walk's current finished level; the next step expands them. */
+	final frontierByStart:Array<Array<String>> = [];
+
+	/** The largest distance whose blocks are all known for each start. */
+	final finishedLevelByStart:Array<Int> = [];
+
+	final exhaustedByStart:Array<Bool> = [];
+	var runningStarts:Int = 0;
+	final rankedById:Map<String, CBodyNormalJoinRankedBlock> = [];
+
+	/** Reached blocks that may not be settled yet, in reach order; settled entries are dropped lazily. */
+	var openBlocks:Array<CBodyNormalJoinRankedBlock> = [];
+
+	/** For each reach bound, how many open, non-abrupt candidates have it. */
+	final openCandidatesByBound:Array<Int> = [];
+
+	/** Settled candidates as a binary min-heap ordered by `compare`. */
+	final settledCandidates:Array<CBodyNormalJoinRankedBlock> = [];
+
+	/** Blocks expanded by every walk step; the analysis adds this to its work report. */
+	public var blockVisits(default, null):Int = 0;
+
+	public function new(analysis:CBodyControlFlowAnalysis, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
+			unavailable:Map<String, Bool>) {
+		this.analysis = analysis;
+		this.allowed = allowed;
+		this.escapeTargets = escapeTargets;
+		this.unavailable = unavailable;
+		for (_ in 0...starts.length + 1)
+			openCandidatesByBound.push(0);
+		for (start in starts) {
+			final running = allowed.exists(start) && !escapeTargets.exists(start);
+			distancesByStart.push([]);
+			frontierByStart.push(running ? [start] : []);
+			finishedLevelByStart.push(0);
+			exhaustedByStart.push(!running);
+			if (running)
+				runningStarts++;
+		}
+		for (index => start in starts)
+			if (!exhaustedByStart[index]) {
+				distancesByStart[index].set(start, 0);
+				reach(start, 0);
+			}
+	}
+
+	/**
+		Return the next candidate in exact score order, or null when none is left.
+
+		The caller may stop after any candidate. Asking again after a failed
+		proof continues the same walks, so no block is walked twice.
+	**/
+	public function next():Null<String> {
+		while (true) {
+			if (settledCandidates.length > 0 && canHandOut(settledCandidates[0]))
+				return popSettledCandidate().blockId;
+			if (runningStarts == 0)
+				return null;
+			advance();
+		}
+	}
+
+	/**
+		Report, for each start in order, whether it reaches `blockId`.
+
+		The answer must be exact, so the walks advance until the block is settled
+		or every walk has finished. A block that `next()` returned is already
+		settled and needs no further walking.
+	**/
+	public function settledReachFacts(blockId:String):Array<Bool> {
+		while (runningStarts > 0) {
+			final block = rankedById.get(blockId);
+			if (block != null && block.settled)
+				break;
+			advance();
+		}
+		return [for (distances in distancesByStart) distances.exists(blockId)];
+	}
+
+	/** Record a first reach of `blockId` by one running walk at `distance`. */
+	function reach(blockId:String, distance:Int):Void {
+		var block = rankedById.get(blockId);
+		if (block == null) {
+			// Only candidates need a score. Testing reachability matches the earlier
+			// search, which scored only blocks listed in `orderedReachable`.
+			final candidate = analysis.reachable.exists(blockId) && !unavailable.exists(blockId);
+			final abrupt = candidate && CBodyControlFlowAnalysis.isAbruptTerminal(analysis.requireBlock(blockId));
+			block = new CBodyNormalJoinRankedBlock(blockId, candidate, abrupt, runningStarts);
+			rankedById.set(blockId, block);
+			openBlocks.push(block);
+			countOpen(block, 1);
+		}
+		// A reach moves one start from pending to reached, so the bound is unchanged.
+		block.reachCount++;
+		block.pendingStarts--;
+		if (distance > block.maximumDistance)
+			block.maximumDistance = distance;
+		block.totalDistance += distance;
+		if (block.pendingStarts == 0) {
+			countOpen(block, -1);
+			settle(block);
+		}
+	}
+
+	/** Advance the running walk with the fewest blocks at its current level by one level. */
+	function advance():Void {
+		var chosen = -1;
+		for (index in 0...frontierByStart.length)
+			if (!exhaustedByStart[index] && (chosen == -1 || frontierByStart[index].length < frontierByStart[chosen].length))
+				chosen = index;
+		final level = finishedLevelByStart[chosen];
+		final distances = distancesByStart[chosen];
+		final nextFrontier:Array<String> = [];
+		for (blockId in frontierByStart[chosen]) {
+			blockVisits++;
+			for (target in analysis.successors(blockId))
+				if (allowed.exists(target) && !escapeTargets.exists(target) && !distances.exists(target)) {
+					distances.set(target, level + 1);
+					nextFrontier.push(target);
+					reach(target, level + 1);
+				}
+		}
+		finishedLevelByStart[chosen] = level + 1;
+		frontierByStart[chosen] = nextFrontier;
+		if (nextFrontier.length == 0)
+			exhaust(chosen);
+	}
+
+	/** Mark one walk finished: every open block it never reached loses one possible reach. */
+	function exhaust(startIndex:Int):Void {
+		exhaustedByStart[startIndex] = true;
+		runningStarts--;
+		final distances = distancesByStart[startIndex];
+		final stillOpen:Array<CBodyNormalJoinRankedBlock> = [];
+		for (block in openBlocks) {
+			if (block.settled)
+				continue;
+			if (!distances.exists(block.blockId)) {
+				countOpen(block, -1);
+				block.pendingStarts--;
+				if (block.pendingStarts == 0) {
+					settle(block);
+					continue;
+				}
+				countOpen(block, 1);
+			}
+			stillOpen.push(block);
+		}
+		openBlocks = stillOpen;
+	}
+
+	function settle(block:CBodyNormalJoinRankedBlock):Void {
+		block.settled = true;
+		if (block.candidate)
+			pushSettledCandidate(block);
+	}
+
+	/** Add or remove an open non-abrupt candidate from the count for its reach bound. */
+	function countOpen(block:CBodyNormalJoinRankedBlock, delta:Int):Void {
+		if (block.candidate && !block.abrupt)
+			openCandidatesByBound[block.reachBound()] += delta;
+	}
+
+	/** Apply the hand-out rules from the class comment to the best settled candidate. */
+	function canHandOut(best:CBodyNormalJoinRankedBlock):Bool {
+		if (runningStarts == 0)
+			return true;
+		if (best.abrupt)
+			return false;
+		// Every open block's bound is at least the number of running walks, and
+		// so is the bound of a block no walk has reached yet.
+		var bound = runningStarts;
+		var index = openCandidatesByBound.length - 1;
+		while (index > bound) {
+			if (openCandidatesByBound[index] > 0) {
+				bound = index;
+				break;
+			}
+			index--;
+		}
+		if (best.reachCount != bound)
+			return best.reachCount > bound;
+		var smallestFinishedLevel = -1;
+		for (index in 0...finishedLevelByStart.length)
+			if (!exhaustedByStart[index] && (smallestFinishedLevel == -1 || finishedLevelByStart[index] < smallestFinishedLevel))
+				smallestFinishedLevel = finishedLevelByStart[index];
+		return best.maximumDistance <= smallestFinishedLevel;
+	}
+
+	/** The exact score order of the earlier exhaustive sort; block order makes it total. */
+	function compare(left:CBodyNormalJoinRankedBlock, right:CBodyNormalJoinRankedBlock):Int {
+		if (left.abrupt != right.abrupt)
+			return left.abrupt ? 1 : -1;
+		if (left.reachCount != right.reachCount)
+			return right.reachCount - left.reachCount;
+		if (left.maximumDistance != right.maximumDistance)
+			return left.maximumDistance - right.maximumDistance;
+		if (left.totalDistance != right.totalDistance)
+			return left.totalDistance - right.totalDistance;
+		return analysis.compareBlockIds(left.blockId, right.blockId);
+	}
+
+	function pushSettledCandidate(block:CBodyNormalJoinRankedBlock):Void {
+		final heap = settledCandidates;
+		var index = heap.length;
+		heap.push(block);
+		while (index > 0) {
+			final parent = (index - 1) >> 1;
+			if (compare(heap[index], heap[parent]) >= 0)
+				break;
+			final swap = heap[parent];
+			heap[parent] = heap[index];
+			heap[index] = swap;
+			index = parent;
+		}
+	}
+
+	function popSettledCandidate():CBodyNormalJoinRankedBlock {
+		final heap = settledCandidates;
+		final best = heap[0];
+		final last = heap.pop();
+		if (last == null || heap.length == 0)
+			return best;
+		heap[0] = last;
+		var index = 0;
+		while (true) {
+			final left = index * 2 + 1;
+			if (left >= heap.length)
+				break;
+			final right = left + 1;
+			final child = right < heap.length && compare(heap[right], heap[left]) < 0 ? right : left;
+			if (compare(heap[child], heap[index]) >= 0)
+				break;
+			final swap = heap[child];
+			heap[child] = heap[index];
+			heap[index] = swap;
+			index = child;
+		}
+		return best;
+	}
 }
 
 /**
