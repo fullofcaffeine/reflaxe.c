@@ -1,6 +1,12 @@
 import ManagedRootFrameContract.verifyManagedRootFrames;
 import haxe.Json;
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRBlockGraph;
+import reflaxe.c.ir.HxcIRCheckedLocalProofs;
+import reflaxe.c.ir.HxcIRControlFlowAnalysis.HxcIRControlFlowFacts;
+import reflaxe.c.ir.HxcIRLocalExposure;
+import reflaxe.c.ir.HxcIROwnedChildFlow;
+import reflaxe.c.ir.HxcIRSavedPredicateFlow;
 import reflaxe.c.ir.HxcIRDiagnostic;
 import reflaxe.c.ir.HxcIRDumper;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
@@ -299,6 +305,7 @@ class HxcIRGolden {
 		verifySavedPredicate(validator);
 		verifyOwnedChildProofs(validator);
 		verifyCheckedLocalReloads(validator);
+		verifySharedExposure();
 		verifyOwnedChildCleanupFlow(validator);
 		final coverageDump = coverageBeforeTraversal;
 
@@ -2673,6 +2680,114 @@ class HxcIRGolden {
 
 		requireInvalidMarker(checkedLocalReloadProgram("copy", false), marker, "copied reload without its own check");
 		validator.requireValid(checkedLocalReloadProgram("copy-checked", false), PROFILE);
+	}
+
+	/**
+		The three null-check analyses share one exposure and identity scan per
+		function per pass, and that scan follows the coalescer's edits honestly
+		(haxe_c-oogu.2). The function below interests two walking analyses: a
+		nullable local with repeated checks (checked-local reloads) and a
+		presence test (saved predicates). Each used to walk it separately.
+	**/
+	static function verifySharedExposure():Void {
+		function sharedProgram():HxcIRProgram {
+			final program = checkedLocalReloadProgram("plain", true);
+			final file = "test/hxc_ir/fixtures/CheckedLocalReload.hx";
+			final cell = IRTPointer(IRTInstance("instance.class.root"), true);
+			final body = program.modules[0].functions[0].blocks[0].instructions;
+			body.push(instruction("presence.null", result("presence.absent", cell), IRIOConstant(IRCNull), file, 8));
+			body.push(instruction("presence.test", result("presence.value", IRTBool),
+				IRIOBinary("haxe.class-reference.not-equal", "first.ref", "presence.absent", IRIStatic), file, 8));
+			return program;
+		}
+		final fn = sharedProgram().modules[0].functions[0];
+		final graph = HxcIRBlockGraph.of(fn);
+		final flow = new HxcIRControlFlowFacts(graph);
+		final exposure = new HxcIRLocalExposure(fn, graph);
+		// No borrow: the owned-child flow stops at its own first filter.
+		new HxcIROwnedChildFlow(flow, exposure);
+		if (exposure.identityBuilds != 0 || exposure.exposureWalks != 0)
+			throw "shared exposure: a function without a borrow must not build owned-child facts";
+		new HxcIRSavedPredicateFlow(flow, exposure);
+		if (exposure.exposureWalks != 1)
+			throw "shared exposure: the saved-predicate flow must make the one walk, made " + exposure.exposureWalks;
+		if (!new HxcIRCheckedLocalProofs(exposure).active)
+			throw "shared exposure: the checked-local analysis must still find `selected`";
+		if (exposure.exposureWalks != 1)
+			throw "shared exposure: three analyses must share one walk, made " + exposure.exposureWalks;
+
+		// Removing a null check renumbers instructions but keeps the walk.
+		final body = fn.blocks[0].instructions;
+		for (index => node in body)
+			if (node.id == "third.check") {
+				body.splice(index, 1);
+				break;
+			}
+		exposure.requireCurrent();
+		if (!new HxcIRCheckedLocalProofs(exposure).active || exposure.exposureWalks != 1 || exposure.identityBuilds != 2)
+			throw "shared exposure: a removed null check must rebuild identity only, walks="
+				+ exposure.exposureWalks
+				+ " builds="
+				+ exposure.identityBuilds;
+
+		// Any other edit could change exposure, so the stale facts are refused.
+		// The baseline is the first fact request, so each case asks for one first.
+		function refuses(label:String, edit:Array<HxcIRInstruction>->Void):Void {
+			final edited = sharedProgram().modules[0].functions[0];
+			final owner = new HxcIRLocalExposure(edited, HxcIRBlockGraph.of(edited));
+			owner.identity();
+			edit(edited.blocks[0].instructions);
+			var refused = false;
+			try {
+				owner.requireCurrent();
+			} catch (error:haxe.Exception) {
+				refused = error.message.indexOf("changed beyond null-check removal") >= 0;
+			}
+			if (!refused)
+				throw "shared exposure: " + label + " must be refused";
+		}
+		refuses("an added instruction", instructions -> instructions.push(instructions[0]));
+		refuses("an equal-content replacement", instructions -> {
+			final original = instructions[1];
+			instructions[1] = {
+				id: original.id,
+				result: original.result,
+				kind: original.kind,
+				source: original.source
+			};
+		});
+		refuses("removing an instruction that is not a null check", instructions -> {
+			for (index => node in instructions)
+				if (node.id == "first.field") {
+					instructions.splice(index, 1);
+					break;
+				}
+		});
+
+		// The coalescer itself walks this function once, where it used to walk
+		// twice, and still keeps only the first check of `selected`.
+		final coalescer = new CBodyNullCheckCoalescing();
+		final coalesced = sharedProgram();
+		coalescer.run(coalesced, IRNCPCheckedAbort("portable", "debug"));
+		if (coalescer.mostExposureWalks != 1)
+			throw "shared exposure: the coalescer must walk a function at most once, made " + coalescer.mostExposureWalks;
+		if (remainingNullChecks(coalesced, 0).join(",") != "first.check")
+			throw "shared exposure: the coalescer must keep only the first check, kept: " + remainingNullChecks(coalesced, 0).join(",");
+
+		// A borrow builds identity without a walk; a target that names no block
+		// turns the owned-child flow off.
+		function ownedChildFlow(fn:HxcIRFunction):{flow:HxcIROwnedChildFlow, exposure:HxcIRLocalExposure} {
+			final graph = HxcIRBlockGraph.of(fn);
+			final exposure = new HxcIRLocalExposure(fn, graph);
+			return {flow: new HxcIROwnedChildFlow(new HxcIRControlFlowFacts(graph), exposure), exposure: exposure};
+		}
+		final borrowed = ownedChildFlow(ownedChildDiamond(false).modules[0].functions[0]);
+		if (borrowed.exposure.identityBuilds != 1 || borrowed.exposure.exposureWalks != 0 || borrowed.flow.forBlock("entry") == null)
+			throw "shared exposure: the owned-child flow must use identity only and stay active";
+		final stray = ownedChildDiamond(false).modules[0].functions[0];
+		stray.blocks.push(block("stray", [], IRTJump({targetBlockId: "missing", arguments: [], cleanup: []}), "test/hxc_ir/fixtures/OwnedChildBranches.hx", 5));
+		if (ownedChildFlow(stray).flow.forBlock("entry") != null)
+			throw "shared exposure: a jump to a missing block must turn the owned-child flow off";
 	}
 
 	/** A checked parent seeds a local before a diamond, optionally inside a loop. */

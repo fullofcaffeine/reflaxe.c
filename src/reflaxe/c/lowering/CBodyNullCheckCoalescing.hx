@@ -2,6 +2,7 @@ package reflaxe.c.lowering;
 
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRCheckedLocalProofs;
+import reflaxe.c.ir.HxcIRLocalExposure;
 import reflaxe.c.ir.HxcIROwnedChildProofs;
 import reflaxe.c.ir.HxcIROwnedChildFlow;
 import reflaxe.c.ir.HxcIRSavedPredicateFlow;
@@ -28,6 +29,14 @@ import reflaxe.c.ir.HxcIRControlFlowAnalysis.HxcIRControlFlowFacts;
 	AST emission; this pass never edits generated C text.
 **/
 class CBodyNullCheckCoalescing {
+	/**
+		The most `HxcIRLocalExposure` walks any one function needed in this
+		coalescer's runs; a cost counter. The three analyses share one exposure
+		per function, so this stays at most 1. A test-only seam until a later
+		`haxe_c-oogu.2` step plumbs it into `CPhaseTiming`.
+	**/
+	public var mostExposureWalks(default, null):Int = 0;
+
 	public function new() {}
 
 	/** Optimize every reachable function without changing the HxcIR schema. */
@@ -39,9 +48,12 @@ class CBodyNullCheckCoalescing {
 
 	function coalesceFunction(fn:HxcIRFunction, expectedPolicy:Null<HxcIRNullCheckPolicy>):Void {
 		final controlFlow = new HxcIRControlFlowAnalysis().analyze(fn);
-		final retainedWitnesses = removeOwnedChildChecks(fn, controlFlow);
+		// Shared by the three analyses below. They only remove null checks in
+		// between, which keeps its walk valid; see `HxcIRLocalExposure`.
+		final exposure = new HxcIRLocalExposure(fn, controlFlow.graph);
+		final retainedWitnesses = removeOwnedChildChecks(fn, controlFlow, exposure);
 		if (expectedPolicy != null)
-			removeSavedFieldChecks(fn, controlFlow, expectedPolicy, retainedWitnesses);
+			removeSavedFieldChecks(fn, controlFlow, exposure, expectedPolicy, retainedWitnesses);
 		final proofsByBlock = collectWholeBlockProofs(fn, controlFlow);
 		for (block in fn.blocks) {
 			final available:Map<String, Bool> = [];
@@ -70,7 +82,9 @@ class CBodyNullCheckCoalescing {
 					block.instructions.push(instruction);
 			}
 		}
-		removeCheckedLocalReloadChecks(fn, retainedWitnesses);
+		removeCheckedLocalReloadChecks(fn, exposure, retainedWitnesses);
+		if (exposure.exposureWalks > mostExposureWalks)
+			mostExposureWalks = exposure.exposureWalks;
 	}
 
 	/**
@@ -83,7 +97,7 @@ class CBodyNullCheckCoalescing {
 		policy differs from the proving check, or when its envelope could not be
 		dropped cleanly. The validator replays the same tracker on the result.
 	**/
-	function removeCheckedLocalReloadChecks(fn:HxcIRFunction, witnesses:Map<String, Bool>):Void {
+	function removeCheckedLocalReloadChecks(fn:HxcIRFunction, exposure:HxcIRLocalExposure, witnesses:Map<String, Bool>):Void {
 		// A removal needs at least two checks in one block; most functions have fewer.
 		var hasRepeatedCheck = false;
 		for (block in fn.blocks) {
@@ -98,7 +112,7 @@ class CBodyNullCheckCoalescing {
 		}
 		if (!hasRepeatedCheck)
 			return;
-		final proofs = new HxcIRCheckedLocalProofs(fn);
+		final proofs = new HxcIRCheckedLocalProofs(exposure);
 		if (!proofs.active)
 			return;
 		final retainedValues = HxcIRValidator.valuesNeedingExplicitNullChecks(fn);
@@ -141,9 +155,9 @@ class CBodyNullCheckCoalescing {
 		its operand must also be covered. The compilation policy must match because
 		the comparison itself has no checked-abort policy to serve as a witness.
 	**/
-	function removeSavedFieldChecks(fn:HxcIRFunction, controlFlow:HxcIRControlFlowFacts, expectedPolicy:HxcIRNullCheckPolicy,
+	function removeSavedFieldChecks(fn:HxcIRFunction, controlFlow:HxcIRControlFlowFacts, exposure:HxcIRLocalExposure, expectedPolicy:HxcIRNullCheckPolicy,
 			witnesses:Map<String, Bool>):Void {
-		final predicates = new HxcIRSavedPredicateFlow(fn, controlFlow);
+		final predicates = new HxcIRSavedPredicateFlow(controlFlow, exposure);
 		if (!predicates.hasProvenFields())
 			return;
 		final retained = HxcIRValidator.valuesNeedingExplicitNullChecks(fn, predicates);
@@ -172,8 +186,8 @@ class CBodyNullCheckCoalescing {
 		become legacy explicit checks. Keep guards on operands used outside their
 		block, and retain all parent witnesses before the older dominance pass runs.
 	**/
-	function removeOwnedChildChecks(fn:HxcIRFunction, controlFlow:HxcIRControlFlowFacts):Map<String, Bool> {
-		final flow = new HxcIROwnedChildFlow(fn, controlFlow);
+	function removeOwnedChildChecks(fn:HxcIRFunction, controlFlow:HxcIRControlFlowFacts, exposure:HxcIRLocalExposure):Map<String, Bool> {
+		final flow = new HxcIROwnedChildFlow(controlFlow, exposure);
 		final witnesses = flow.retainedWitnesses();
 		if (!witnesses.iterator().hasNext())
 			return witnesses;

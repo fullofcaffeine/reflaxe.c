@@ -1,10 +1,7 @@
 package reflaxe.c.ir;
 
 import reflaxe.c.ir.HxcIR;
-import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
-import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
 import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
-import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 
 /**
 	Proves later reloads of an unchanged local non-null after one retained null
@@ -37,15 +34,15 @@ import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 	  its own.
 
 	An ordinary call cannot replace the local, because only an exposed address
-	could reach it from elsewhere. Exposure is decided once per function: a
-	local qualifies only if it is an automatic nullable pointer whose every use
-	in the whole function (instructions, cleanup actions, exception cleanups,
-	and nested places) is a direct load, store, initialization, default
-	initialization, declaration, or destroy cleanup of the local itself. Taking
-	its address, using it inside another place, or a lifetime change
-	disqualifies only that local. A duplicate local, value, block, or
-	instruction ID, or a `setjmp` frame, turns the analysis off for the whole
-	function, so every check stays.
+	could reach it from elsewhere. Exposure is decided once per function by the
+	shared `HxcIRLocalExposure` scan: a local qualifies only if it is an
+	automatic nullable pointer whose every use in the whole function
+	(instructions, cleanup actions, exception cleanups, and nested places) is a
+	direct load, store, initialization, default initialization, declaration, or
+	destroy cleanup of the local itself. Taking its address, using it inside
+	another place, or a lifetime change disqualifies only that local. A
+	duplicate local, value, block, or instruction ID, or a `setjmp` frame, turns
+	the analysis off for the whole function, so every check stays.
 
 	The facts are transient: they name exact SSA values, are offered only to
 	consumers that do not write the validator's older per-local keys (see
@@ -65,24 +62,39 @@ class HxcIRCheckedLocalProofs {
 	function get_active():Bool
 		return eligible.keys().hasNext();
 
-	/** Decide which locals qualify. Pure: reads the function, retains no instruction. */
-	public function new(fn:HxcIRFunction) {
+	/**
+		Decide which locals qualify. Pure: reads the function, retains no
+		instruction.
+
+		The direct-use scan and the identity flags come from the shared
+		per-function `exposure`. This analysis's own rule, applied on top, is:
+		an automatic nullable pointer that is used only directly, in a function
+		with no duplicate ID and no `setjmp` frame. Unlike the saved-predicate
+		and owned-child flows, a `finally` cleanup does not turn it off: its
+		facts never leave the block that proves them.
+	**/
+	public function new(exposure:HxcIRLocalExposure) {
+		final fn = exposure.fn;
 		// Cheap first filter: without a candidate local, skip the whole-function walk.
 		var hasCandidate = false;
 		for (local in fn.locals)
-			if (local.storage == IRLSAutomatic && local.type.match(IRTPointer(_, true))) {
+			if (isCandidate(local)) {
 				hasCandidate = true;
 				break;
 			}
 		if (!hasCandidate)
 			return;
-		final uses = new CheckedLocalUses(fn);
-		walkFunction(fn, new HxcIRTraversalSite(null, fn.id, null, fn.source), uses);
-		if (!uses.valid)
+		exposure.requireCurrent();
+		if (exposure.hasDuplicateId() || exposure.identity().hasSetJmp)
 			return;
-		for (localId in uses.candidates.keys())
-			eligible.set(localId, true);
+		for (local in fn.locals)
+			if (isCandidate(local) && exposure.usedOnlyDirectly(local.id))
+				eligible.set(local.id, true);
 	}
+
+	/** This analysis's eligibility: an automatic nullable pointer of any pointee. */
+	static function isCandidate(local:HxcIRLocal):Bool
+		return local.storage == IRLSAutomatic && local.type.match(IRTPointer(_, true));
 
 	/** A fresh tracker for one block; facts from other blocks never enter it. */
 	public function forBlock():HxcIRCheckedLocalTracker
@@ -203,80 +215,5 @@ class HxcIRCheckedLocalTracker {
 		checked.clear();
 		loadedFrom.clear();
 		loadsByLocal.clear();
-	}
-}
-
-/**
-	Finds the locals whose only uses are direct loads and writes of the local
-	itself, using the authoritative traversal so no nested place is missed.
-**/
-private class CheckedLocalUses extends HxcIRTraversalVisitor {
-	public final candidates:Map<String, Bool> = [];
-	public var valid(default, null):Bool = true;
-
-	final locals:Map<String, Bool> = [];
-	final values:Map<String, Bool> = [];
-	final blocks:Map<String, Bool> = [];
-	final instructions:Map<String, Bool> = [];
-	var direct:Null<String>;
-
-	public function new(fn:HxcIRFunction) {
-		super();
-		for (local in fn.locals) {
-			record(locals, local.id);
-			if (local.storage == IRLSAutomatic)
-				switch local.type {
-					case IRTPointer(_, true):
-						candidates.set(local.id, true);
-					case _:
-				}
-		}
-		for (parameter in fn.parameters)
-			record(values, parameter.id);
-	}
-
-	function record(index:Map<String, Bool>, id:String):Void {
-		if (index.exists(id))
-			valid = false;
-		index.set(id, true);
-	}
-
-	override public function onBlock(block:HxcIRBlock, site:HxcIRTraversalSite):Void {
-		record(blocks, block.id);
-		for (parameter in block.parameters)
-			record(values, parameter.id);
-		direct = null;
-	}
-
-	override public function onInstruction(instruction:HxcIRInstruction, site:HxcIRTraversalSite):Void {
-		record(instructions, instruction.id);
-		if (instruction.result != null)
-			record(values, instruction.result.id);
-		direct = switch instruction.kind {
-			case IRIOLoad(IRPLocal(id)) | IRIOInitialize(IRPLocal(id), _, _, _) | IRIOStore(IRPLocal(id), _) | IRIODeclareUninitialized(IRPLocal(id)) |
-				IRIODefaultInitialize(IRPLocal(id), _, _): id;
-			case IRIOException(IREFrameSetJmp(_)):
-				valid = false;
-				null;
-			case _: null;
-		};
-	}
-
-	override public function onTerminator(terminator:HxcIRTerminator, site:HxcIRTraversalSite):Void
-		direct = null;
-
-	override public function onCleanupAction(action:HxcIRCleanupAction, site:HxcIRTraversalSite):Void {
-		direct = switch action.kind {
-			case IRCADestroy(IRPLocal(id), _, _): id;
-			case _: null;
-		};
-	}
-
-	override public function onPlace(place:HxcIRPlace, site:HxcIRTraversalSite):Void {
-		switch place {
-			case IRPLocal(id) if (id != direct):
-				candidates.remove(id);
-			case _:
-		}
 	}
 }

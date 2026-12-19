@@ -2,9 +2,6 @@ package reflaxe.c.ir;
 
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRControlFlowAnalysis.HxcIRControlFlowFacts;
-import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
-import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
-import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 
 /**
 	Recover the meaning of a saved Boolean before a nullable class field read.
@@ -20,18 +17,35 @@ import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 class HxcIRSavedPredicateFlow {
 	final fields:Map<String, String> = [];
 
-	/** Compute facts from ordinary instructions; neither consumer supplies proof annotations. */
-	public function new(fn:HxcIRFunction, graph:HxcIRControlFlowFacts) {
+	/**
+		Compute facts from ordinary instructions; neither consumer supplies
+		proof annotations.
+
+		Exposure, failure edges, and identity come from the shared per-function
+		`exposure`, built on the same block graph as `graph`. This analysis gives
+		up on a contained-runtime exception strategy or, as its cheap first
+		filter, a function with no `haxe.class-reference.not-equal` presence
+		test; then on any duplicate ID, a `setjmp` frame, or a `finally`
+		cleanup. It skips blocks with a failure edge; `PredicateSlots` applies
+		its own local eligibility.
+	**/
+	public function new(graph:HxcIRControlFlowFacts, exposure:HxcIRLocalExposure) {
+		final fn = exposure.fn;
 		if (fn.exceptionStrategy == IRESContainedRuntime || !hasPresenceTest(fn))
 			return;
-		final slots = new PredicateSlots(fn);
-		walkFunction(fn, new HxcIRTraversalSite(null, fn.id, null, fn.source), slots);
-		if (!slots.valid)
+		exposure.requireCurrent();
+		final identity = exposure.identity();
+		if (exposure.hasDuplicateId() || identity.hasSetJmp || identity.hasFinallyCleanup)
 			return;
+		final slots = new PredicateSlots(fn, exposure);
+		final blocks = exposure.graph.index;
 		final exits:Map<String, PredicateExit> = [];
 		for (id in graph.orderedBlockIds()) {
-			final block = slots.blocks.get(id);
-			if (block == null || block.terminator == null || slots.failureBlocks.exists(id))
+			final slot = blocks.blockSlot(id);
+			if (slot < 0)
+				continue;
+			final block = blocks.block(slot);
+			if (block.terminator == null || exposure.hasFailureEdge(slot))
 				continue;
 			var state:Null<PresenceFacts> = null;
 			if (id != fn.entryBlockId)
@@ -243,24 +257,22 @@ private class PredicateBlock {
 	}
 }
 
-/** Exclude exposed storage and ambiguous identities before inferring any local facts. */
-private class PredicateSlots extends HxcIRTraversalVisitor {
+/**
+	The locals this analysis may reason about: automatic nullable class
+	references and automatic Booleans that the shared exposure scan found are
+	used only directly. A plain class, not a traversal visitor: the walk itself
+	belongs to `HxcIRLocalExposure`.
+**/
+private class PredicateSlots {
+	/** Qualifying pointer local -> the class instance it refers to. */
 	public final pointers:Map<String, String> = [];
+
+	/** Qualifying Boolean locals. */
 	public final booleans:Map<String, Bool> = [];
-	public final blocks:Map<String, HxcIRBlock> = [];
-	public final failureBlocks:Map<String, Bool> = [];
-	public var valid(default, null):Bool = true;
 
-	final values:Map<String, Bool> = [];
-	final instructions:Map<String, Bool> = [];
-	var direct:Null<String>;
-
-	public function new(fn:HxcIRFunction) {
-		super();
-		final locals:Map<String, Bool> = [];
-		for (local in fn.locals) {
-			record(locals, local.id);
-			if (local.storage == IRLSAutomatic)
+	public function new(fn:HxcIRFunction, exposure:HxcIRLocalExposure) {
+		for (local in fn.locals)
+			if (local.storage == IRLSAutomatic && exposure.usedOnlyDirectly(local.id))
 				switch local.type {
 					case IRTPointer(IRTInstance(instance), true):
 						pointers.set(local.id, instance);
@@ -268,64 +280,5 @@ private class PredicateSlots extends HxcIRTraversalVisitor {
 						booleans.set(local.id, true);
 					case _:
 				}
-		}
-		for (parameter in fn.parameters)
-			record(values, parameter.id);
-	}
-
-	function record(index:Map<String, Bool>, id:String):Void {
-		if (index.exists(id))
-			valid = false;
-		index.set(id, true);
-	}
-
-	override public function onBlock(block:HxcIRBlock, site:HxcIRTraversalSite):Void {
-		if (blocks.exists(block.id))
-			valid = false;
-		blocks.set(block.id, block);
-		for (parameter in block.parameters)
-			record(values, parameter.id);
-		direct = null;
-	}
-
-	override public function onInstruction(instruction:HxcIRInstruction, site:HxcIRTraversalSite):Void {
-		record(instructions, instruction.id);
-		if (instruction.result != null)
-			record(values, instruction.result.id);
-		direct = switch instruction.kind {
-			case IRIOLoad(IRPLocal(id)) | IRIOInitialize(IRPLocal(id), _, _, _) | IRIOStore(IRPLocal(id), _) | IRIODeclareUninitialized(IRPLocal(id)) |
-				IRIODefaultInitialize(IRPLocal(id), _, _): id;
-			case IRIOException(IREFrameSetJmp(_)):
-				valid = false;
-				null;
-			case _: null;
-		};
-	}
-
-	override public function onTerminator(terminator:HxcIRTerminator, site:HxcIRTraversalSite):Void
-		direct = null;
-
-	override public function onFailureEdge(edge:HxcIRFailureEdge, site:HxcIRTraversalSite):Void {
-		if (site.blockId != null)
-			failureBlocks.set(site.blockId, true);
-	}
-
-	override public function onCleanupAction(action:HxcIRCleanupAction, site:HxcIRTraversalSite):Void {
-		direct = switch action.kind {
-			case IRCADestroy(IRPLocal(id), _, _): id;
-			case IRCAFinally(_):
-				valid = false;
-				null;
-			case _: null;
-		};
-	}
-
-	override public function onPlace(place:HxcIRPlace, site:HxcIRTraversalSite):Void {
-		switch place {
-			case IRPLocal(id) if (id != direct):
-				pointers.remove(id);
-				booleans.remove(id);
-			case _:
-		}
 	}
 }

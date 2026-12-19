@@ -28,77 +28,51 @@ class HxcIROwnedChildFlow {
 	final active:Map<String, Bool> = [];
 	final witnesses:Map<String, Bool> = [];
 
-	/** Inspect only functions containing an embedded-child borrow; unrelated bodies stay cheap. */
-	public function new(fn:HxcIRFunction, flow:HxcIRControlFlowFacts) {
-		this.fn = fn;
+	/**
+		Inspect only functions containing an embedded-child borrow; unrelated
+		bodies stay cheap.
+
+		Identity facts come from the shared per-function `exposure`, built on
+		the same block graph as `flow`; this flow needs no structural walk. It
+		gives up when the function has a `finally` cleanup, a contained-runtime
+		exception strategy, a `setjmp` frame, any duplicate ID, or a block
+		target that names no block.
+	**/
+	public function new(flow:HxcIRControlFlowFacts, exposure:HxcIRLocalExposure) {
+		fn = exposure.fn;
+		if (fn.exceptionStrategy == IRESContainedRuntime)
+			return;
+		var hasBorrow = false;
+		for (block in fn.blocks) {
+			for (instruction in block.instructions)
+				if (instruction.kind.match(IRIOBorrowClassField(_))) {
+					hasBorrow = true;
+					break;
+				}
+			if (hasBorrow)
+				break;
+		}
+		if (!hasBorrow)
+			return;
+		exposure.requireCurrent();
+		final identity = exposure.identity();
 		// The ordinary graph omits implicit entries into finally blocks. Such a
 		// block can also reach a normal join, so clearing only its entry is unsafe.
 		// Keep this exclusion shared with validation: an omitted guard must fail
 		// validation even when no optimizer produced the input.
-		for (region in fn.cleanupRegions)
-			for (action in region.actions)
-				switch action.kind {
-					case IRCAFinally(_):
-						return;
-					case _:
-				}
-		if (fn.exceptionStrategy == IRESContainedRuntime)
+		if (identity.hasFinallyCleanup)
 			return;
-		var hasBorrow = false;
-		final blocks:Map<String, HxcIRBlock> = [];
-		final instructions:Map<String, Bool> = [];
-		final values:Map<String, Bool> = [];
-		for (block in fn.blocks)
-			for (instruction in block.instructions)
-				switch instruction.kind {
-					case IRIOBorrowClassField(_):
-						hasBorrow = true;
-					// C emission can defer setjmp until its result is consumed.
-					// Until validation fixes that placement, the IR instruction is
-					// not a sufficient boundary for facts after runtime re-entry.
-					case IRIOException(IREFrameSetJmp(_)):
-						return;
-					case _:
-				}
-		if (!hasBorrow)
+		// C emission can defer setjmp until its result is consumed. Until
+		// validation fixes that placement, the IR instruction is not a
+		// sufficient boundary for facts after runtime re-entry.
+		if (identity.hasSetJmp)
 			return;
-		// Ambiguous identities must remain visible to ordinary validation, never
-		// become a reason to erase a check before that validation occurs.
-		for (parameter in fn.parameters) {
-			if (values.exists(parameter.id))
-				return;
-			values.set(parameter.id, true);
-		}
-		final locals:Map<String, Bool> = [];
-		for (local in fn.locals) {
-			if (locals.exists(local.id))
-				return;
-			locals.set(local.id, true);
-		}
-		for (block in fn.blocks) {
-			if (blocks.exists(block.id))
-				return;
-			blocks.set(block.id, block);
-			for (parameter in block.parameters) {
-				if (values.exists(parameter.id))
-					return;
-				values.set(parameter.id, true);
-			}
-			for (instruction in block.instructions) {
-				if (instructions.exists(instruction.id))
-					return;
-				instructions.set(instruction.id, true);
-				if (instruction.result != null) {
-					if (values.exists(instruction.result.id))
-						return;
-					values.set(instruction.result.id, true);
-				}
-			}
-		}
-		for (block in fn.blocks)
-			for (target in HxcIRControlFlowAnalysis.blockTargets(block))
-				if (!blocks.exists(target))
-					return;
+		// Ambiguous identities and unknown targets must remain visible to
+		// ordinary validation, never become a reason to erase a check before
+		// that validation occurs.
+		if (exposure.hasDuplicateId() || exposure.graph.hasUnknownTarget())
+			return;
+		final blocks = exposure.graph.index;
 		final order = flow.orderedBlockIds();
 		final rank:Map<String, Int> = [];
 		for (index => id in order)
@@ -106,9 +80,10 @@ class HxcIROwnedChildFlow {
 		final outgoing:Map<String, Map<String, OwnedChildFact>> = [];
 		final outgoingParents:Map<String, Map<String, ParentCheck>> = [];
 		for (id in order) {
-			final block = blocks.get(id);
-			if (block == null)
+			final slot = blocks.blockSlot(id);
+			if (slot < 0)
 				continue;
+			final block = blocks.block(slot);
 			var parents:Map<String, ParentCheck> = [];
 			var joined:Null<Map<String, OwnedChildFact>> = null;
 			if (id != fn.entryBlockId)

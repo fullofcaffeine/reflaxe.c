@@ -57,11 +57,21 @@ import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 
 	The owned-child and saved-predicate flows each count a different set of
 	edges as "this block can fail", and their generated C depends on that
-	difference. Their predicates are planned to join this class, each under its
-	own name, in the later `haxe_c-oogu.2` steps that port those flows, where a
-	cross-check proves each meaning. They are not one predicate: the owned-child
-	clean-exit test also rejects terminator cleanups, a `throw`, and a missing
-	terminator, and it looks at one declaration rather than OR-ing duplicates.
+	difference. The saved-predicate meaning, "any instruction or `throw`
+	failure edge", is computed by the shared exposure walk
+	(`HxcIRLocalExposure.hasFailureEdge`). The owned-child clean-exit test is
+	planned to join this class under its own name in the `haxe_c-oogu.2` step
+	that ports that flow. They are not one predicate: the owned-child test also
+	rejects terminator cleanups and a missing terminator, and it looks at one
+	declaration rather than OR-ing duplicates.
+
+	## Unknown targets
+
+	`hasUnknownTarget` reports whether any block declaration, including a
+	shadowed duplicate, names an edge or `IRFTBlock` failure target that no
+	block declares. The edge lists above silently drop such a target, so an
+	analysis that must not reason about a malformed graph asks this first. It
+	is computed on the first request and cached.
 
 	## Lifetime
 
@@ -101,6 +111,7 @@ class HxcIRBlockGraph {
 	final treeExit:Array<Int>;
 	final strictDominatorIds:Array<Null<Array<String>>>;
 	final blockTargetFailureJumps:Array<Bool>;
+	var unknownTarget:Null<Bool> = null;
 
 	/** Build the graph for an index. The index is shared, not copied. */
 	public function new(index:HxcIRFunctionIndex) {
@@ -252,6 +263,78 @@ class HxcIRBlockGraph {
 	/** Some instruction can jump to a block of this function before the terminator. */
 	public inline function hasBlockTargetFailureJump(slot:Int):Bool
 		return blockTargetFailureJumps[slot];
+
+	/** Some block declaration names a target block that no block declares. */
+	public function hasUnknownTarget():Bool {
+		final cached = unknownTarget;
+		if (cached != null)
+			return cached;
+		var found = false;
+		for (position in 0...index.declarationCount())
+			if (declaresUnknownTarget(index, index.declaration(position))) {
+				found = true;
+				break;
+			}
+		unknownTarget = found;
+		return found;
+	}
+
+	/**
+		True when one declaration names a target that no block declares.
+
+		It visits the same targets as `collectSuccessors` here and the reference
+		`HxcIRControlFlowAnalysis.blockTargets`: instruction `IRFTBlock` failure
+		targets, then terminator targets, including a `throw` to a block. A new
+		edge kind must be added to all three.
+	**/
+	static function declaresUnknownTarget(index:HxcIRFunctionIndex, block:HxcIRBlock):Bool {
+		for (instruction in block.instructions) {
+			final failure = instructionFailureEdge(instruction.kind);
+			if (failure != null)
+				switch failure.target {
+					case IRFTBlock(target) if (index.blockSlot(target) < 0):
+						return true;
+					case IRFTBlock(_) | IRFTPropagate | IRFTUnwind | IRFTAbort:
+				}
+		}
+		if (block.terminator == null)
+			return false;
+		return switch block.terminator.kind {
+			case IRTJump(edge):
+				unknown(index, edge);
+			case IRTBranch(_, whenTrue, whenFalse): unknown(index, whenTrue) || unknown(index, whenFalse);
+			case IRTSwitch(_, cases, defaultEdge): unknown(index, defaultEdge) || unknownSwitchCase(index, cases);
+			case IRTTagSwitch(_, cases, null):
+				unknownTagCase(index, cases);
+			case IRTTagSwitch(_, cases, defaultEdge): unknown(index, defaultEdge) || unknownTagCase(index, cases);
+			case IRTThrow(_, failure):
+				switch failure.target {
+					case IRFTBlock(target): index.blockSlot(target) < 0;
+					case IRFTPropagate | IRFTUnwind | IRFTAbort: false;
+				}
+			case IRTReturn(_, _) | IRTUnreachable:
+				false;
+		};
+	}
+
+	static inline function unknown(index:HxcIRFunctionIndex, edge:HxcIRBlockEdge):Bool
+		return index.blockSlot(edge.targetBlockId) < 0;
+
+	/** Stops at the first case whose target names no block. */
+	static function unknownSwitchCase(index:HxcIRFunctionIndex, cases:Array<HxcIRSwitchCase>):Bool {
+		for (item in cases)
+			if (unknown(index, item.edge))
+				return true;
+		return false;
+	}
+
+	/** Stops at the first case whose target names no block. */
+	static function unknownTagCase(index:HxcIRFunctionIndex, cases:Array<HxcIRTagSwitchCase>):Bool {
+		for (item in cases)
+			if (unknown(index, item.edge))
+				return true;
+		return false;
+	}
 
 	/**
 		True when one declaration has an instruction whose failure edge jumps to
