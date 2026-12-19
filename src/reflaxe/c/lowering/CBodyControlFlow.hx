@@ -2633,6 +2633,21 @@ private class CBodyControlFlowAnalysis {
 		}
 	}
 
+	/**
+		Return the strongly connected components of the admitted subgraph.
+
+		This is Tarjan's algorithm. It runs with an explicit frame stack instead
+		of recursion: a recursive walk nests one interpreter call for each block
+		on the longest depth-first path. A 2,001-block early-return ladder, about
+		1,000 blocks deep, overflowed the Eval stack, and so did a 5,000-block
+		straight chain, which the evaluation-order probe now plans
+		(haxe_c-wlap.42). Each frame keeps its block, its successor list, and the
+		position of the next successor.
+		The walk visits successors in the same order as the recursive form,
+		pops a component when its root finishes, and passes a finished child's
+		low link to its parent at that moment, so the components and their order
+		are unchanged.
+	**/
 	function stronglyConnectedComponents(admitted:Map<String, Bool>):Array<Array<String>> {
 		final indexByBlock:Map<String, Int> = [];
 		final lowByBlock:Map<String, Int> = [];
@@ -2640,39 +2655,52 @@ private class CBodyControlFlowAnalysis {
 		final stack:Array<String> = [];
 		var nextIndex = 0;
 		final components:Array<Array<String>> = [];
-		function strongConnect(blockId:String):Void {
+		final frames:Array<CBodyComponentFrame> = [];
+		function enter(blockId:String):Void {
 			indexByBlock.set(blockId, nextIndex);
 			lowByBlock.set(blockId, nextIndex);
 			nextIndex++;
 			stack.push(blockId);
 			onStack.set(blockId, true);
-			for (target in successors(blockId)) {
-				if (!admitted.exists(target))
+			frames.push(new CBodyComponentFrame(blockId, successors(blockId)));
+		}
+		for (root in orderedReachable) {
+			if (!admitted.exists(root) || indexByBlock.exists(root))
+				continue;
+			enter(root);
+			while (frames.length > 0) {
+				final frame = frames[frames.length - 1];
+				final blockId = frame.blockId;
+				if (frame.nextTarget < frame.targets.length) {
+					final target = frame.targets[frame.nextTarget++];
+					if (!admitted.exists(target))
+						continue;
+					if (!indexByBlock.exists(target))
+						enter(target);
+					else if (onStack.exists(target))
+						lowByBlock.set(blockId, minInt(requireInt(lowByBlock, blockId), requireInt(indexByBlock, target)));
 					continue;
-				if (!indexByBlock.exists(target)) {
-					strongConnect(target);
-					lowByBlock.set(blockId, minInt(requireInt(lowByBlock, blockId), requireInt(lowByBlock, target)));
-				} else if (onStack.exists(target)) {
-					lowByBlock.set(blockId, minInt(requireInt(lowByBlock, blockId), requireInt(indexByBlock, target)));
 				}
-			}
-			if (requireInt(lowByBlock, blockId) == requireInt(indexByBlock, blockId)) {
-				final component:Array<String> = [];
-				while (stack.length > 0) {
-					final item = stack.pop();
-					if (item == null)
-						break;
-					onStack.remove(item);
-					component.push(item);
-					if (item == blockId)
-						break;
+				frames.pop();
+				if (requireInt(lowByBlock, blockId) == requireInt(indexByBlock, blockId)) {
+					final component:Array<String> = [];
+					while (stack.length > 0) {
+						final item = stack.pop();
+						if (item == null)
+							break;
+						onStack.remove(item);
+						component.push(item);
+						if (item == blockId)
+							break;
+					}
+					components.push(component);
 				}
-				components.push(component);
+				if (frames.length > 0) {
+					final parentId = frames[frames.length - 1].blockId;
+					lowByBlock.set(parentId, minInt(requireInt(lowByBlock, parentId), requireInt(lowByBlock, blockId)));
+				}
 			}
 		}
-		for (blockId in orderedReachable)
-			if (admitted.exists(blockId) && !indexByBlock.exists(blockId))
-				strongConnect(blockId);
 		return components;
 	}
 
@@ -2790,4 +2818,26 @@ private class CBodyControlFlowAnalysis {
 
 	static function fail<T>(detail:String):T
 		throw new CBodyEmissionError(detail);
+}
+
+/**
+	One suspended block in the iterative strongly-connected-component walk.
+
+	It records what a recursive call would keep on the interpreter stack: the
+	block, its successors in edge order, and the index of the next successor to
+	visit. `backwardAnalysisOrder` uses an inferred `{id, next}` record for its
+	frames instead. That record leaves every field writable. This class keeps
+	`blockId` and `targets` final and starts the `nextTarget` cursor at 0 in its
+	constructor, and it gives the frame a named type. A frame lives only during
+	one `stronglyConnectedComponents` call.
+**/
+private class CBodyComponentFrame {
+	public final blockId:String;
+	public final targets:Array<String>;
+	public var nextTarget:Int = 0;
+
+	public function new(blockId:String, targets:Array<String>) {
+		this.blockId = blockId;
+		this.targets = targets;
+	}
 }

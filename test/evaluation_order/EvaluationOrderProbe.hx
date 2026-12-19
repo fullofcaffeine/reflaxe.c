@@ -518,6 +518,16 @@ class EvaluationOrderProbe {
 		if (ladderResult.work.abruptCompletionSetWorklistDequeues > maximumAbruptCompletionWork)
 			throw new haxe.Exception('early-return ladder dequeued ${ladderResult.work.abruptCompletionSetWorklistDequeues} abrupt-completion blocks; '
 				+ 'the reverse worklist may resolve each block at most once per search');
+		// A long straight-line function once overflowed the interpreter stack:
+		// the strongly-connected-component walk recursed once per block on
+		// the longest path (haxe_c-wlap.42). 5,000 blocks is well past the
+		// depth that failed.
+		final longChainBlocks:Array<HxcIRBlock> = [];
+		for (index in 0...4999)
+			longChainBlocks.push(syntheticBlock('step-$index', IRTJump(plainEdge('step-${index + 1}')), source));
+		longChainBlocks.push(syntheticBlock("step-4999", IRTReturn(null, []), source));
+		final longChain = syntheticFunction("synthetic.long-straight-chain", [condition], "step-0", longChainBlocks, source);
+		requireStructured("5,000-block straight-line function", longChain, planner.plan(longChain), verifier);
 		final sharedTargetBranch = syntheticFunction("synthetic.shared-target-branch", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("nested"), plainEdge("join")), source),
 			syntheticBlock("nested", IRTBranch("condition", plainEdge("shared-arm"), plainEdge("shared-arm")), source),
