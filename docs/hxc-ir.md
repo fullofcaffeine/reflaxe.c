@@ -672,6 +672,16 @@ slot and receiver separately from the explicit source arguments.
   local-exposure, failure-edge, and identity facts; the owned-child flow
   (`HxcIROwnedChildFlow`) reads only the identity, `finally`, `setjmp`, and
   unknown-target facts, so it never triggers the exposure walk.
+  The coalescer removes a guard only while its operand stays inside one
+  block's proof: a value used in two or more blocks, or by any terminator,
+  keeps its explicit checks, and a check whose instruction ID is repeated
+  keeps its envelope. It reads both answers from `HxcIRUseDef`, integer
+  tables of who reads each value, which the same exposure builds at most
+  once per edit phase and rebuilds after removed null checks. `HxcIRUseDef`
+  is also the one owner of the full value-use enumerators that validation
+  uses, so both see the same operands. The validator's narrower
+  `atomicInstructionOperandValueUses` helper deliberately leaves out the
+  values inside an atomic operation's place.
   The saved-predicate and owned-child flows both run on the shared
   forward-dataflow driver (`HxcIRDataflow.solveForward` with the
   `IRFSAcyclicCut` schedule). It is one pass in reverse postorder, not a fixed

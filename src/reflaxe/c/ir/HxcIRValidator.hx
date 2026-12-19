@@ -156,13 +156,13 @@ class ValidatedHxcIRProgram {
 class HxcIRValidator {
 	public static inline final SCHEMA_VERSION = 27;
 
-	/** Every SSA value one instruction consumes, including call receivers and failure arguments. */
+	/**
+		Every SSA value one instruction consumes, including call receivers and
+		failure arguments. Delegates to the canonical enumerator in
+		`HxcIRUseDef`, so validation and optimizers see the same operand set.
+	**/
 	public static function instructionValueUses(kind:HxcIRInstructionKind):Array<String>
-		return HxcIRValidationState.instructionValueUses(kind);
-
-	/** Operand-use query shared with optimizers; cleanup involvement remains conservative. */
-	public static function valuesNeedingExplicitNullChecks(fn:HxcIRFunction, ?predicates:HxcIRSavedPredicateFlow):Map<String, Bool>
-		return HxcIRValidationState.valuesNeedingExplicitNullChecks(fn, predicates);
+		return HxcIRUseDef.instructionValueUses(kind);
 
 	/**
 		Recognize the one primitive comparison that can preserve a borrowed local.
@@ -2165,7 +2165,7 @@ private class HxcIRValidationState {
 										instruction.source);
 							}
 						}
-						for (dispatchUse in dispatchValueUses(call.dispatch)) {
+						for (dispatchUse in HxcIRUseDef.dispatchValueUses(call.dispatch)) {
 							final evidence = evidenceByValue.get(dispatchUse);
 							if (evidence != null)
 								add(evidence.valuePath, 'call-scoped ${evidence.label} cannot be a dispatch receiver or callable', instruction.source);
@@ -2177,7 +2177,7 @@ private class HxcIRValidationState {
 									add(evidence.valuePath, 'call-scoped ${evidence.label} cannot enter a failure edge', instruction.source);
 							}
 					case other:
-						for (use in nonCallInstructionValueUses(other)) {
+						for (use in HxcIRUseDef.nonCallInstructionValueUses(other)) {
 							final evidence = evidenceByValue.get(use);
 							if (evidence != null)
 								add(evidence.valuePath, 'call-scoped ${evidence.label} escapes through another HxcIR operation', instruction.source);
@@ -2186,7 +2186,7 @@ private class HxcIRValidationState {
 			}
 			if (block.terminator != null) {
 				callScopedTerminatorVisits++;
-				for (use in terminatorValueUses(block.terminator.kind)) {
+				for (use in HxcIRUseDef.terminatorValueUses(block.terminator.kind)) {
 					final evidence = evidenceByValue.get(use);
 					if (evidence != null)
 						add(evidence.valuePath, 'call-scoped ${evidence.label} escapes through control flow or return', block.terminator.source);
@@ -2208,105 +2208,6 @@ private class HxcIRValidationState {
 		}
 	}
 
-	/**
-		Keep guards whose immutable operand escapes the block-local proof domain.
-		Reuse validation's exhaustive operand queries, including nested places and
-		failure arguments. Terminator operands are retained conservatively, including
-		arguments renamed by a successor block. Cleanup is outside this SSA query:
-		callers must separately prove terminal-only stable-local cleanup or retain
-		the guards. This query does not grant lifetime or cleanup-order authority.
-	**/
-	public static function valuesNeedingExplicitNullChecks(fn:HxcIRFunction, ?predicates:HxcIRSavedPredicateFlow):Map<String, Bool> {
-		final firstBlock:Map<String, String> = [];
-		final retained:Map<String, Bool> = [];
-		function use(id:String, block:String):Void {
-			final previous = firstBlock.get(id);
-			if (previous != null && previous != block)
-				retained.set(id, true);
-			else
-				firstBlock.set(id, block);
-		}
-		for (block in fn.blocks) {
-			for (instruction in block.instructions) {
-				final ids = instructionValueUses(instruction.kind);
-				for (id in ids) {
-					use(id, block.id);
-					// Saved decisions authorize specific field reads. A different
-					// consumer can still need the explicit guard or propagate it.
-					if (predicates != null && predicates.fieldValue(instruction) != id)
-						switch instruction.kind {
-							case IRIONullCheck(_, _):
-							case _:
-								retained.set(id, true);
-						}
-				}
-			}
-			if (block.terminator != null)
-				for (id in terminatorValueUses(block.terminator.kind))
-					retained.set(id, true);
-		}
-		return retained;
-	}
-
-	/** Every SSA value one instruction consumes, including call receivers and failure arguments. */
-	public static function instructionValueUses(kind:HxcIRInstructionKind):Array<String> {
-		return switch kind {
-			case IRIOCall(call): call.arguments.concat(dispatchValueUses(call.dispatch)).concat(call.failure == null ? [] : call.failure.arguments);
-			case _: nonCallInstructionValueUses(kind);
-		};
-	}
-
-	static function dispatchValueUses(dispatch:HxcIRCallDispatch):Array<String>
-		return switch dispatch {
-			case IRCDVirtual(_, receiver) | IRCDInterface(_, _, receiver) | IRCDClosure(receiver): [receiver];
-			case IRCDDirect(_) | IRCDNative(_) | IRCDRuntime(_, _) | IRCDIntrinsic(_): [];
-		};
-
-	/** Enumerate every SSA value consumed by a non-call instruction. */
-	static function nonCallInstructionValueUses(kind:HxcIRInstructionKind):Array<String> {
-		return switch kind {
-			case IRIOSequence(_) | IRIOConstant(_) | IRIOFunctionReference(_): [];
-			case IRIOLoad(place) | IRIOAddress(place) | IRIOBorrowClassField(place) | IRIODeallocate(place, _) | IRIORetain(place, _) |
-				IRIORelease(place, _) | IRIOTrace(place, _) | IRIODeclareUninitialized(place) | IRIODeclareManagedCarrier(place, _) |
-				IRIOMoveManagedCarrier(place) | IRIODefaultInitialize(place, _, _) | IRIOZeroInitializeFixedArray(place, _, _) | IRIOBorrowSpan(place) |
-				IRIOBindVirtualTable(place, _) | IRIOLifetime(place, _, _, _):
-				placeValueUses(place);
-			case IRIOStore(place, valueId) | IRIOInitialize(place, valueId, _, _) | IRIOAcquireManagedCarrier(place, valueId, _):
-				placeValueUses(place).concat([valueId]);
-			case IRIOUnary(_, valueId, _) | IRIOProject(valueId, _) | IRIOMatchTag(valueId, _) | IRIOProjectTag(valueId, _, _, _) | IRIONullCheck(valueId, _):
-				[valueId];
-			case IRIOConvert(valueId, _, _, _, failure):
-				failure == null ? [valueId] : [valueId].concat(failure.arguments);
-			case IRIOAllocate(_, _, _, failure):
-				failure == null ? [] : failure.arguments.copy();
-			case IRIOBinary(_, left, right, _): [left, right];
-			case IRIOConstructAggregate(_, fields): fields.map(field -> field.valueId);
-			case IRIOZeroAggregate(_): [];
-			case IRIOConstructInterface(_, objectValueId, _): [objectValueId];
-			case IRIOUpcastInterface(valueId, _, _, _): [valueId];
-			case IRIOConstructTag(_, _, payload): payload.copy();
-			case IRIOInitializeFixedArray(place, valueIds, _, _): placeValueUses(place).concat(valueIds);
-			case IRIOInitializeSpan(place, sourceArray, _, _): placeValueUses(place).concat(placeValueUses(sourceArray));
-			case IRIOBoundsCheck(collection, indexValueId, _): placeValueUses(collection).concat([indexValueId]);
-			case IRIODynamic(operation): dynamicInstructionValueUses(operation);
-			case IRIOAtomic(operation): atomicInstructionValueUses(operation);
-			case IRIOException(_): [];
-			case IRIOCall(_): [];
-		};
-	}
-
-	static function atomicInstructionValueUses(operation:HxcIRAtomicInstruction):Array<String> {
-		return switch operation {
-			case IRALoad(place, _): placeValueUses(place);
-			case IRAInitialize(place, valueId) | IRAStore(place, valueId, _) | IRAExchange(place, valueId, _) | IRAFetchAdd(place, valueId, _) |
-				IRAFetchSub(place, valueId,
-					_) | IRAFetchAnd(place, valueId, _) | IRAFetchOr(place, valueId, _) | IRAFetchXor(place, valueId, _): placeValueUses(place)
-					.concat([valueId]);
-			case IRACompareExchange(place, expectedValueId, replacementValueId, _, _):
-				placeValueUses(place).concat([expectedValueId, replacementValueId]);
-		};
-	}
-
 	static function atomicInstructionOperandValueUses(operation:HxcIRAtomicInstruction):Array<String>
 		return switch operation {
 			case IRALoad(_, _): [];
@@ -2320,50 +2221,6 @@ private class HxcIRValidationState {
 			case IRAInitialize(place, _) | IRALoad(place, _) | IRAStore(place, _, _) | IRAExchange(place, _, _) | IRACompareExchange(place, _, _, _, _) |
 				IRAFetchAdd(place, _, _) | IRAFetchSub(place, _, _) | IRAFetchAnd(place, _, _) | IRAFetchOr(place, _, _) | IRAFetchXor(place, _, _): place;
 		};
-
-	static function dynamicInstructionValueUses(operation:HxcIRDynamicInstruction):Array<String>
-		return switch operation {
-			case IRDBox(valueId, _): [valueId];
-			case IRDBoxNull(_) | IRDBoxTypeToken(_): [];
-			case IRDUnbox(valueId, _, failure) | IRDGet(valueId, _, failure): [valueId].concat(failure.arguments);
-			case IRDSet(receiverValueId, valueId, _, failure): [receiverValueId, valueId].concat(failure.arguments);
-			case IRDCall(callableValueId, arguments, _, failure) | IRDInvoke(callableValueId, arguments, _, failure):
-				[callableValueId].concat(arguments).concat(failure.arguments);
-			case IRDEqual(leftValueId, rightValueId, _): [leftValueId, rightValueId];
-		};
-
-	static function placeValueUses(place:HxcIRPlace):Array<String> {
-		return switch place {
-			case IRPLocal(_) | IRPGlobal(_): [];
-			case IRPDereference(valueId): [valueId];
-			case IRPField(base, _): placeValueUses(base);
-			case IRPIndex(base, indexValueId): placeValueUses(base).concat([indexValueId]);
-		};
-	}
-
-	static function terminatorValueUses(kind:HxcIRTerminatorKind):Array<String> {
-		function edgeUses(edge:HxcIRBlockEdge):Array<String>
-			return edge.arguments.copy();
-		return switch kind {
-			case IRTJump(edge): edgeUses(edge);
-			case IRTBranch(condition, whenTrue, whenFalse): [condition].concat(edgeUses(whenTrue)).concat(edgeUses(whenFalse));
-			case IRTSwitch(valueId, cases, defaultEdge):
-				final result = [valueId];
-				for (item in cases)
-					for (argument in edgeUses(item.edge))
-						result.push(argument);
-				result.concat(edgeUses(defaultEdge));
-			case IRTTagSwitch(valueId, cases, defaultEdge):
-				final result = [valueId];
-				for (item in cases)
-					for (argument in edgeUses(item.edge))
-						result.push(argument);
-				defaultEdge == null ? result : result.concat(edgeUses(defaultEdge));
-			case IRTReturn(valueId, _): valueId == null ? [] : [valueId];
-			case IRTThrow(valueId, edge): [valueId].concat(edge.arguments);
-			case IRTUnreachable: [];
-		};
-	}
 
 	/**
 		Find bounds and null checks that dominate later control-flow blocks.

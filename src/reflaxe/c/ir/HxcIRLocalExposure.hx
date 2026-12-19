@@ -36,6 +36,8 @@ import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 	- **Identity.** The per-namespace duplicate flags and the `setjmp` and
 	  `finally` presence flags of `HxcIRInstructionIndex`, plus the duplicate
 	  block flag and the unknown-target flag of the block layer.
+	- **Uses.** The `HxcIRUseDef` tables built on that identity: who reads
+	  each value, and which values must keep explicit null checks.
 
 	## How it is computed
 
@@ -56,7 +58,8 @@ import reflaxe.c.ir.HxcIRTraversal.walkFunction;
 
 	- If nothing changed, all facts stand.
 	- If the only change is removed `IRIONullCheck` instructions, the
-	  instruction numbering is rebuilt (its IDs changed) but the walk's facts
+	  instruction numbering is rebuilt (its IDs changed) and the use-def
+	  tables are dropped, because a removed check was a use; the walk's facts
 	  stand. A null check names no place, has no failure edge, and is neither a
 	  `setjmp` nor a cleanup action, so removing it cannot change a local's
 	  exposure or a block's failure edges. This is what keeps the coalescer at
@@ -96,7 +99,15 @@ class HxcIRLocalExposure {
 	**/
 	public var identityBuilds(default, null):Int = 0;
 
+	/**
+		How many `HxcIRUseDef` tables this object has built, including
+		rebuilds after removed null checks; a cost counter. A test-only seam
+		until a later `haxe_c-oogu.2` step plumbs it into `CPhaseTiming`.
+	**/
+	public var useDefBuilds(default, null):Int = 0;
+
 	var instructions:Null<HxcIRInstructionIndex> = null;
+	var uses:Null<HxcIRUseDef> = null;
 	var exposedLocals:Null<Array<Bool>> = null;
 	var failureBlocks:Null<Array<Bool>> = null;
 
@@ -126,7 +137,10 @@ class HxcIRLocalExposure {
 			case IRICNullChecksRemoved:
 				// Locals are unchanged, so the walk's local slots still match
 				// the new numbering, and the block slots come from the graph.
+				// The removed checks were uses, so the use-def is rebuilt on
+				// its next request.
 				instructions = buildIdentity();
+				uses = null;
 			case IRICChanged:
 				throw new haxe.Exception('HxcIR function `${fn.id}` changed beyond null-check removal; build a new block graph and exposure');
 		}
@@ -146,6 +160,24 @@ class HxcIRLocalExposure {
 			return current;
 		final built = buildIdentity();
 		instructions = built;
+		return built;
+	}
+
+	/**
+		The use-def tables for the function as it is now. Calls
+		`requireCurrent()` first, so after removed null checks it builds fresh
+		tables on fresh identity, and after any other edit it throws; it never
+		returns tables that describe an earlier instruction list. Within one
+		edit phase the tables are built once and shared.
+	**/
+	public function useDef():HxcIRUseDef {
+		requireCurrent();
+		final current = uses;
+		if (current != null)
+			return current;
+		final built = new HxcIRUseDef(fn, identity(), graph.index);
+		useDefBuilds++;
+		uses = built;
 		return built;
 	}
 
