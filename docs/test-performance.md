@@ -1262,8 +1262,8 @@ configured to run them on GitHub-hosted Ubuntu and macOS runners:
 
 - `npm run profile:caxecraft-compiler -- --workload <name> --runs 5` for the
   `runtime-free`, `runtime-level-loader`, `playable`, and `editor-shell`
-  workloads: five cold compiler processes and five warm compile-server
-  requests each;
+  workloads, plus `runtime-level-loader-full-reports` on Ubuntu only: five
+  cold compiler processes and five warm compile-server requests each;
 - `npm run profile:caxecraft-incremental-edit -- --runs 5`: five independent
   sequences, each against its own fresh compile server, measuring a cold prime
   request, an unchanged warm request, and a warm request after one private
@@ -1496,8 +1496,12 @@ compare those two runs with this table.
 
 The `runtime-level-loader` row was measured while that lane wrote the full
 symbol and runtime reports. Since `haxe_c-wlap.24` it writes the concise
-forms, so later runs of this workload measure a smaller project; compare
-them with this row only with that change in mind.
+forms, so later runs of this workload measure a smaller project; compare them
+with this row only with that change in mind. Since `haxe_c-wlap.26`, the
+workflow also runs `runtime-level-loader-full-reports` on Ubuntu. It repeats
+the loader's request with the full reports, so one baseline still measures
+building and hashing large generated files, and it is the closer comparison
+for this row (the program has grown since: one local run wrote 223 artifacts).
 
 The one-module edit job ran five independent sequences, each against its own
 fresh compile server. It adds two diagnostic reports and builds from a copied
