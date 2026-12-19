@@ -45,9 +45,11 @@ enum HxcIRInstructionChange {
 	- **Instructions** in block order, then statement order.
 
 	A repeated ID keeps the number of its first occurrence and sets the
-	namespace's duplicate flag. Valid HxcIR has no duplicates, but analyses run
-	before validation too, and several of them turn themselves off when an ID is
-	ambiguous so that the validator, not an optimizer, reports the problem.
+	namespace's duplicate flag. For instruction IDs the index also counts the
+	occurrences, so `hasUniqueInstructionId` can answer per ID. Valid HxcIR
+	has no duplicates, but analyses run before validation too, and several of
+	them turn themselves off when an ID is ambiguous so that the validator,
+	not an optimizer, reports the problem.
 
 	The index also records two whole-function facts that its loops already
 	visit and that several analyses use to turn themselves off: a `setjmp`
@@ -94,10 +96,10 @@ class HxcIRInstructionIndex {
 	/** Number of distinct local IDs. */
 	public final localCount:Int;
 
-	/** Number of distinct value IDs. Planned consumer: the use-def layer (`haxe_c-oogu.2`, step 5). */
+	/** Number of distinct value IDs; `HxcIRUseDef` sizes its value rows from it. */
 	public final valueCount:Int;
 
-	/** Number of distinct instruction IDs. Planned consumer: the use-def layer (`haxe_c-oogu.2`, step 5). */
+	/** Number of distinct instruction IDs. */
 	public final instructionCount:Int;
 
 	/** Some local ID is declared twice. */
@@ -121,6 +123,7 @@ class HxcIRInstructionIndex {
 	final localIds:Array<String> = [];
 	final valueIds:Array<String> = [];
 	final instructionIds:Array<String> = [];
+	final instructionOccurrences:Array<Int> = [];
 
 	final parameters:Array<HxcIRParameter>;
 	final locals:Array<HxcIRLocal>;
@@ -157,8 +160,14 @@ class HxcIRInstructionIndex {
 				if (!number(valueSlots, valueIds, parameter.id))
 					repeatedValue = true;
 			for (instruction in block.instructions) {
-				if (!number(instructionSlots, instructionIds, instruction.id))
+				final previous = instructionSlots.get(instruction.id);
+				if (previous == null) {
+					number(instructionSlots, instructionIds, instruction.id);
+					instructionOccurrences.push(1);
+				} else {
 					repeatedInstruction = true;
+					instructionOccurrences[previous]++;
+				}
 				if (instruction.result != null && !number(valueSlots, valueIds, instruction.result.id))
 					repeatedValue = true;
 				switch instruction.kind {
@@ -192,22 +201,31 @@ class HxcIRInstructionIndex {
 		return slot == null ? -1 : slot;
 	}
 
-	/**
-		Slot of a value ID, or `-1` when nothing defines it. No caller yet; the
-		planned consumer is the use-def layer (`haxe_c-oogu.2`, step 5).
-	**/
+	/** Slot of a value ID, or `-1` when nothing defines it. */
 	public function valueSlot(id:String):Int {
 		final slot = valueSlots.get(id);
 		return slot == null ? -1 : slot;
 	}
 
-	/**
-		Slot of an instruction ID, or `-1` when no instruction has it. No caller
-		yet; the planned consumer is the use-def layer (`haxe_c-oogu.2`, step 5).
-	**/
+	/** Slot of an instruction ID, or `-1` when no instruction has it. */
 	public function instructionSlot(id:String):Int {
 		final slot = instructionSlots.get(id);
 		return slot == null ? -1 : slot;
+	}
+
+	/**
+		Whether exactly one instruction of the function has the ID `id`. An ID
+		that no instruction has answers `false`.
+
+		Removing a null check also removes its source envelope, which is safe
+		only when no other instruction shares the ID; the coalescer asks this
+		before each removal. The answer describes the function when this index
+		was built, so a caller that removes checks in a loop gets the answer from
+		before the loop, as the per-phase ID count maps it replaces did.
+	**/
+	public function hasUniqueInstructionId(id:String):Bool {
+		final slot = instructionSlots.get(id);
+		return slot != null && instructionOccurrences[slot] == 1;
 	}
 
 	/**

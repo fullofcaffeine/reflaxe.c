@@ -37,6 +37,17 @@ class CBodyNullCheckCoalescing {
 	**/
 	public var mostExposureWalks(default, null):Int = 0;
 
+	/**
+		The most `HxcIRUseDef` tables any one function needed in this
+		coalescer's runs; a cost counter. The tables are built at most once per
+		edit phase, so this is at most 3: once before the owned-child removal,
+		once more if checks were removed before the saved-field removal, and
+		once more if checks were removed before the checked-local removal. A
+		test-only seam until a later `haxe_c-oogu.2` step plumbs it into
+		`CPhaseTiming`.
+	**/
+	public var mostUseDefBuilds(default, null):Int = 0;
+
 	public function new() {}
 
 	/** Optimize every reachable function without changing the HxcIR schema. */
@@ -85,6 +96,8 @@ class CBodyNullCheckCoalescing {
 		removeCheckedLocalReloadChecks(fn, exposure, retainedWitnesses);
 		if (exposure.exposureWalks > mostExposureWalks)
 			mostExposureWalks = exposure.exposureWalks;
+		if (exposure.useDefBuilds > mostUseDefBuilds)
+			mostUseDefBuilds = exposure.useDefBuilds;
 	}
 
 	/**
@@ -115,13 +128,10 @@ class CBodyNullCheckCoalescing {
 		final proofs = new HxcIRCheckedLocalProofs(exposure);
 		if (!proofs.active)
 			return;
-		final retainedValues = HxcIRValidator.valuesNeedingExplicitNullChecks(fn);
-		final counts:Map<String, Int> = [];
-		for (block in fn.blocks)
-			for (instruction in block.instructions) {
-				final count = counts.get(instruction.id);
-				counts.set(instruction.id, count == null ? 1 : count + 1);
-			}
+		// Rebuilt here when earlier passes removed checks; then fixed for the loop.
+		final useDef = exposure.useDef();
+		final retainedValues = useDef.retainedForNullChecks();
+		final identity = useDef.index;
 		for (block in fn.blocks) {
 			final tracker = proofs.forBlock();
 			final kept:Array<HxcIRInstruction> = [];
@@ -131,9 +141,9 @@ class CBodyNullCheckCoalescing {
 						final proving = tracker.provingPolicy(valueId);
 						proving != null
 						&& HxcIROwnedChildProofs.samePolicy(proving, policy)
-						&& !retainedValues.exists(valueId)
+						&& !retainedValues.contains(valueId)
 						&& !witnesses.exists(instruction.id)
-						&& HxcIRValidator.canDiscardNullCheckEnvelope(instruction, counts.get(instruction.id) == 1);
+						&& HxcIRValidator.canDiscardNullCheckEnvelope(instruction, identity.hasUniqueInstructionId(instruction.id));
 					case _:
 						false;
 				};
@@ -160,7 +170,8 @@ class CBodyNullCheckCoalescing {
 		final predicates = new HxcIRSavedPredicateFlow(controlFlow, exposure);
 		if (!predicates.hasProvenFields())
 			return;
-		final retained = HxcIRValidator.valuesNeedingExplicitNullChecks(fn, predicates);
+		final useDef = exposure.useDef();
+		final retained = useDef.retainedForNullChecks(predicates);
 		for (block in fn.blocks) {
 			var index = block.instructions.length - 1;
 			while (--index >= 0) {
@@ -168,7 +179,7 @@ class CBodyNullCheckCoalescing {
 				switch check.kind {
 					case IRIONullCheck(id, policy)
 						if (predicates.fieldValue(block.instructions[index + 1]) == id
-							&& !retained.exists(id)
+							&& !retained.contains(id)
 							&& !witnesses.exists(check.id)
 							&& HxcIROwnedChildProofs.samePolicy(expectedPolicy, policy)
 							&& HxcIRValidator.canDiscardNullCheckEnvelope(check, true)):
@@ -191,13 +202,11 @@ class CBodyNullCheckCoalescing {
 		final witnesses = flow.retainedWitnesses();
 		if (!witnesses.iterator().hasNext())
 			return witnesses;
-		final retainedValues = HxcIRValidator.valuesNeedingExplicitNullChecks(fn);
-		final counts:Map<String, Int> = [];
-		for (block in fn.blocks)
-			for (instruction in block.instructions) {
-				final count = counts.get(instruction.id);
-				counts.set(instruction.id, count == null ? 1 : count + 1);
-			}
+		// Taken once, before this loop removes anything: like the scans they
+		// replace, these answers describe the function as this phase began.
+		final useDef = exposure.useDef();
+		final retainedValues = useDef.retainedForNullChecks();
+		final identity = useDef.index;
 		for (block in fn.blocks) {
 			if (controlFlow.hasInstructionFailureJump(block.id))
 				continue;
@@ -217,11 +226,11 @@ class CBodyNullCheckCoalescing {
 						final known = facts.policy(valueId);
 						final witness = facts.witness(valueId);
 						if (!witnesses.exists(instruction.id)
-							&& !retainedValues.exists(valueId)
+							&& !retainedValues.contains(valueId)
 							&& known != null
 							&& witness != null
 							&& HxcIROwnedChildProofs.samePolicy(known, policy)
-							&& HxcIRValidator.canDiscardNullCheckEnvelope(instruction, counts.get(instruction.id) == 1)) {
+							&& HxcIRValidator.canDiscardNullCheckEnvelope(instruction, identity.hasUniqueInstructionId(instruction.id))) {
 							remove = true;
 							witnesses.set(witness, true);
 						}

@@ -310,6 +310,7 @@ class HxcIRGolden {
 		verifyOwnedChildProofs(validator);
 		verifyCheckedLocalReloads(validator);
 		verifySharedExposure();
+		verifyUseDef();
 		verifyOwnedChildCleanupFlow(validator);
 		final coverageDump = coverageBeforeTraversal;
 
@@ -2423,9 +2424,83 @@ class HxcIRGolden {
 		shared destination can also reach the read with a null pointer. Each guarded
 		input must validate, then removing the guard must expose that exact unsafe read.
 	**/
-	static function verifySavedPredicate(validator:HxcIRValidator):Void {
+	/**
+		The saved-predicate fixture for one variant: the entry saves
+		`selected != null`, and block `read` reloads `selected` as `after`,
+		guards it, and reads its field. `verifySavedPredicate` and
+		`verifyUseDef` share it.
+	**/
+	static function savedPredicateProgram(variant:SavedPredicateCase):HxcIRProgram {
 		final file = "test/class_layout/fixtures/saved_predicate/Main.hx";
 		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		final program = classProgram(file, [], "fixture.SavedPredicate");
+		final fn = program.modules[0].functions[0];
+		fn.parameters.push(parameter("input", reference, file, 1));
+		fn.locals.push(local("selected", reference, IRLSAutomatic, IRISUninitialized, file, 2));
+		fn.locals.push(local("saved", IRTBool, IRLSAutomatic, IRISUninitialized, file, 3));
+		final body = [
+			instruction("init.selected", null, IRIOInitialize(IRPLocal("selected"), "input", IRISUninitialized, IRISInitialized), file, 2),
+			instruction("load.selected", result("before", reference), IRIOLoad(IRPLocal("selected")), file, 3),
+			instruction("literal.null", result("absent", reference), IRIOConstant(IRCNull), file, 3),
+			instruction("compare", result("present", IRTBool), IRIOBinary("haxe.class-reference.not-equal", "before", "absent", IRIStatic), file, 3)
+		];
+		final acrossJoin = variant == AbsentSavesFalse || variant == AbsentSavesTrue;
+		if (acrossJoin)
+			body.push(instruction("declare.saved", null, IRIODeclareUninitialized(IRPLocal("saved")), file, 3));
+		else
+			body.push(instruction("init.saved", null, IRIOInitialize(IRPLocal("saved"), "present", IRISUninitialized, IRISInitialized), file, 3));
+		switch variant {
+			case PointerAliasWrite:
+				body.push(instruction("take.address", result("address", IRTPointer(reference, false)), IRIOAddress(IRPLocal("selected")), file, 4));
+				body.push(instruction("replace", null, IRIOStore(IRPDereference("address"), "absent"), file, 4));
+			case DecisionAliasWrite:
+				body.push(instruction("take.address", result("address", IRTPointer(IRTBool, false)), IRIOAddress(IRPLocal("saved")), file, 4));
+				body.push(instruction("literal.true", result("yes", IRTBool), IRIOConstant(IRCBool(true)), file, 4));
+				body.push(instruction("replace", null, IRIOStore(IRPDereference("address"), "yes"), file, 4));
+			case Present | AbsentSavesFalse | AbsentSavesTrue | FalseBranch | BothBranches | ReplacedOnBackedge:
+		}
+		final load = instruction("load.saved", result("decision", IRTBool), IRIOLoad(IRPLocal("saved")), file, 5);
+		if (acrossJoin) {
+			// An inlined method can assign one Boolean local in two arms. Only the
+			// present arm may supply a true value that protects the later field read.
+			fn.parameters.push(parameter("enabled", IRTBool, file, 1));
+			fn.blocks[0] = block(fn.entryBlockId, body, IRTBranch("present", edge("present.arm"), edge("absent.arm")), file, 3);
+			fn.blocks.push(block("present.arm", [
+				instruction("save.enabled", null, IRIOStore(IRPLocal("saved"), "enabled"), file, 4)
+			], IRTJump(edge("join")), file, 4));
+			fn.blocks.push(block("absent.arm", [
+				instruction("fallback", result("literal", IRTBool), IRIOConstant(IRCBool(variant == AbsentSavesTrue)), file, 4),
+				instruction("save.fallback", null, IRIOStore(IRPLocal("saved"), "literal"), file, 4)
+			], IRTJump(edge("join")), file, 4));
+			fn.blocks.push(block("join", [load], IRTBranch("decision", edge("read"), edge("exit")), file, 5));
+		} else {
+			body.push(load);
+			fn.blocks[0] = block(fn.entryBlockId, body,
+				IRTBranch("decision", edge(variant == FalseBranch ? "exit" : "read"),
+					edge(variant == FalseBranch || variant == BothBranches ? "read" : "exit")),
+				file, 5);
+		}
+		final guard = instruction("field.guard", null, IRIONullCheck("after", IRNCPCheckedAbort("portable", "debug")), file, 6);
+		final access = block("read", [
+			instruction("reload", result("after", reference), IRIOLoad(IRPLocal("selected")), file, 6),
+			guard,
+			instruction("read.field", result("answer", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("after"), "value")), file, 6)
+		],
+			variant == ReplacedOnBackedge ? IRTBranch("again", edge("replace"), edge("exit")) : IRTReturn(null, []), file, 6);
+		fn.blocks.push(access);
+		if (variant == ReplacedOnBackedge) {
+			fn.parameters.push(parameter("again", IRTBool, file, 1));
+			fn.blocks.push(block("replace", [
+				instruction("new.null", result("replacement", reference), IRIOConstant(IRCNull), file, 7),
+				instruction("replace.it", null, IRIOStore(IRPLocal("selected"), "replacement"), file, 7)
+			], IRTJump(edge("read")), file, 7));
+		}
+		fn.blocks.push(block("exit", [], IRTReturn(null, []), file, 7));
+		return program;
+	}
+
+	static function verifySavedPredicate(validator:HxcIRValidator):Void {
+		final file = "test/class_layout/fixtures/saved_predicate/Main.hx";
 		final cases:Array<SavedPredicateCase> = [
 			PointerAliasWrite,
 			DecisionAliasWrite,
@@ -2437,69 +2512,10 @@ class HxcIRGolden {
 			AbsentSavesTrue
 		];
 		for (variant in cases) {
-			final program = classProgram(file, [], "fixture.SavedPredicate");
+			final program = savedPredicateProgram(variant);
 			final fn = program.modules[0].functions[0];
-			fn.parameters.push(parameter("input", reference, file, 1));
-			fn.locals.push(local("selected", reference, IRLSAutomatic, IRISUninitialized, file, 2));
-			fn.locals.push(local("saved", IRTBool, IRLSAutomatic, IRISUninitialized, file, 3));
-			final body = [
-				instruction("init.selected", null, IRIOInitialize(IRPLocal("selected"), "input", IRISUninitialized, IRISInitialized), file, 2),
-				instruction("load.selected", result("before", reference), IRIOLoad(IRPLocal("selected")), file, 3),
-				instruction("literal.null", result("absent", reference), IRIOConstant(IRCNull), file, 3),
-				instruction("compare", result("present", IRTBool), IRIOBinary("haxe.class-reference.not-equal", "before", "absent", IRIStatic), file, 3)
-			];
-			final acrossJoin = variant == AbsentSavesFalse || variant == AbsentSavesTrue;
-			if (acrossJoin)
-				body.push(instruction("declare.saved", null, IRIODeclareUninitialized(IRPLocal("saved")), file, 3));
-			else
-				body.push(instruction("init.saved", null, IRIOInitialize(IRPLocal("saved"), "present", IRISUninitialized, IRISInitialized), file, 3));
-			switch variant {
-				case PointerAliasWrite:
-					body.push(instruction("take.address", result("address", IRTPointer(reference, false)), IRIOAddress(IRPLocal("selected")), file, 4));
-					body.push(instruction("replace", null, IRIOStore(IRPDereference("address"), "absent"), file, 4));
-				case DecisionAliasWrite:
-					body.push(instruction("take.address", result("address", IRTPointer(IRTBool, false)), IRIOAddress(IRPLocal("saved")), file, 4));
-					body.push(instruction("literal.true", result("yes", IRTBool), IRIOConstant(IRCBool(true)), file, 4));
-					body.push(instruction("replace", null, IRIOStore(IRPDereference("address"), "yes"), file, 4));
-				case Present | AbsentSavesFalse | AbsentSavesTrue | FalseBranch | BothBranches | ReplacedOnBackedge:
-			}
-			final load = instruction("load.saved", result("decision", IRTBool), IRIOLoad(IRPLocal("saved")), file, 5);
-			if (acrossJoin) {
-				// An inlined method can assign one Boolean local in two arms. Only the
-				// present arm may supply a true value that protects the later field read.
-				fn.parameters.push(parameter("enabled", IRTBool, file, 1));
-				fn.blocks[0] = block(fn.entryBlockId, body, IRTBranch("present", edge("present.arm"), edge("absent.arm")), file, 3);
-				fn.blocks.push(block("present.arm", [
-					instruction("save.enabled", null, IRIOStore(IRPLocal("saved"), "enabled"), file, 4)
-				], IRTJump(edge("join")), file, 4));
-				fn.blocks.push(block("absent.arm", [
-					instruction("fallback", result("literal", IRTBool), IRIOConstant(IRCBool(variant == AbsentSavesTrue)), file, 4),
-					instruction("save.fallback", null, IRIOStore(IRPLocal("saved"), "literal"), file, 4)
-				], IRTJump(edge("join")), file, 4));
-				fn.blocks.push(block("join", [load], IRTBranch("decision", edge("read"), edge("exit")), file, 5));
-			} else {
-				body.push(load);
-				fn.blocks[0] = block(fn.entryBlockId, body,
-					IRTBranch("decision", edge(variant == FalseBranch ? "exit" : "read"),
-						edge(variant == FalseBranch || variant == BothBranches ? "read" : "exit")),
-					file, 5);
-			}
-			final guard = instruction("field.guard", null, IRIONullCheck("after", IRNCPCheckedAbort("portable", "debug")), file, 6);
-			final access = block("read", [
-				instruction("reload", result("after", reference), IRIOLoad(IRPLocal("selected")), file, 6),
-				guard,
-				instruction("read.field", result("answer", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("after"), "value")), file, 6)
-			],
-				variant == ReplacedOnBackedge ? IRTBranch("again", edge("replace"), edge("exit")) : IRTReturn(null, []), file, 6);
-			fn.blocks.push(access);
-			if (variant == ReplacedOnBackedge) {
-				fn.parameters.push(parameter("again", IRTBool, file, 1));
-				fn.blocks.push(block("replace", [
-					instruction("new.null", result("replacement", reference), IRIOConstant(IRCNull), file, 7),
-					instruction("replace.it", null, IRIOStore(IRPLocal("selected"), "replacement"), file, 7)
-				], IRTJump(edge("read")), file, 7));
-			}
-			fn.blocks.push(block("exit", [], IRTReturn(null, []), file, 7));
+			final access = [for (node in fn.blocks) if (node.id == "read") node][0];
+			final guard = access.instructions[1];
 			validator.requireValid(program, PROFILE);
 			if (variant == Present) {
 				for (policy in [
@@ -2941,6 +2957,8 @@ class HxcIRGolden {
 		coalescer.run(coalesced, IRNCPCheckedAbort("portable", "debug"));
 		if (coalescer.mostExposureWalks != 1)
 			throw "shared exposure: the coalescer must walk a function at most once, made " + coalescer.mostExposureWalks;
+		if (coalescer.mostUseDefBuilds != 1)
+			throw "shared exposure: one removal phase must build the use-def tables once, built " + coalescer.mostUseDefBuilds;
 		if (remainingNullChecks(coalesced, 0).join(",") != "first.check")
 			throw "shared exposure: the coalescer must keep only the first check, kept: " + remainingNullChecks(coalesced, 0).join(",");
 
@@ -2958,6 +2976,108 @@ class HxcIRGolden {
 		stray.blocks.push(block("stray", [], IRTJump({targetBlockId: "missing", arguments: [], cleanup: []}), "test/hxc_ir/fixtures/OwnedChildBranches.hx", 5));
 		if (ownedChildFlow(stray).flow.forBlock("entry") != null)
 			throw "shared exposure: a jump to a missing block must turn the owned-child flow off";
+	}
+
+	/**
+		`HxcIRUseDef` lays out both use-def directions as compressed sparse rows
+		and answers which null checks must stay explicit (haxe_c-oogu.2). The
+		function below has a value used in two blocks (`first.ref`), a value
+		used only by a terminator (`first.value`), and an undefined ID used in
+		two blocks (`ghost.ref`), which keeps an extra slot and its facts, so it
+		is retained as a string map would retain it. With saved predicates, a
+		value whose only other use is the proven field read is not retained,
+		and one more use retains it. The exposure that owns the tables rebuilds
+		them after a removed null check and reuses them otherwise.
+	**/
+	static function verifyUseDef():Void {
+		final file = "test/hxc_ir/fixtures/CheckedLocalReload.hx";
+		final policy = IRNCPCheckedAbort("portable", "debug");
+		final fn = checkedLocalReloadProgram("separate-block", true).modules[0].functions[0];
+		final reloads = fn.blocks[1].instructions.copy();
+		reloads.push(instruction("first.again", result("again.value", IRTInt(32, true)), IRIOLoad(IRPField(IRPDereference("first.ref"), "value")), file, 7));
+		reloads.push(instruction("ghost.check", null, IRIONullCheck("ghost.ref", policy), file, 7));
+		fn.blocks[1] = block("reloads", reloads, IRTReturn("first.value", []), file, 7);
+		fn.blocks.push(block("tail", [instruction("ghost.again", null, IRIONullCheck("ghost.ref", policy), file, 8)], IRTReturn(null, []), file, 8));
+
+		final exposure = new HxcIRLocalExposure(fn, HxcIRBlockGraph.of(fn));
+		final uses = exposure.useDef();
+		function ints(values:haxe.ds.ReadOnlyArray<Int>):String
+			return [for (value in values) Std.string(value)].join(",");
+		// Slots: value 0, first.ref 1, first.value 2, second.ref 3, second.value 4,
+		// third.ref 5, third.value 6, again.value 7, then undefined ghost.ref 8.
+		final layout = [
+			ints(uses.operandStart),
+			ints(uses.operandValue),
+			ints(uses.useStart),
+			ints(uses.useInstr)
+		].join(" | ");
+		final expected = "0,1,1,2,3,3,4,5,5,6,7,8,9,10 | 0,1,1,3,3,5,5,1,8,8 | 0,1,4,5,7,7,9,9,9,11 | 0,2,3,10,-2,5,6,8,9,11,12";
+		if (layout != expected || uses.valueCount != 9 || uses.instructionPositions != 13)
+			throw "use-def: unexpected CSR layout " + layout;
+		if (uses.valueSlot("ghost.ref") != 8 || uses.valueSlot("nothing") != -1)
+			throw "use-def: an undefined use needs an extra slot and an unused ID none";
+		if (!uses.usedInSeveralBlocks(1) || uses.usedInSeveralBlocks(3) || !uses.hasTerminatorUse(2) || uses.hasTerminatorUse(1))
+			throw "use-def: wrong block-level flags";
+		final retained = uses.retainedForNullChecks();
+		final kept = [
+			for (id in [
+				"value",
+				"first.ref",
+				"first.value",
+				"second.ref",
+				"third.ref",
+				"ghost.ref",
+				"nothing"
+			])
+				if (retained.contains(id)) id
+		].join(",");
+		if (kept != "first.ref,first.value,ghost.ref")
+			throw "use-def: retained values must be those used in two blocks or by a terminator, got " + kept;
+		if (!retained.contains("ghost.ref"))
+			throw "use-def: an undefined ID used in two blocks must be retained";
+
+		// A saved decision authorizes only its own field read: `after` is used
+		// by its guard and that read, so it is not retained; one more use of
+		// `after` retains it, while the plain answer stays unretained.
+		for (extraUse in [false, true]) {
+			final saved = savedPredicateProgram(Present).modules[0].functions[0];
+			final read = [for (node in saved.blocks) if (node.id == "read") node][0];
+			if (extraUse)
+				read.instructions.push(instruction("keep.after", null, IRIOStore(IRPLocal("selected"), "after"), file, 6));
+			final graph = HxcIRBlockGraph.of(saved);
+			final savedExposure = new HxcIRLocalExposure(saved, graph);
+			final predicates = new HxcIRSavedPredicateFlow(new HxcIRControlFlowFacts(graph), savedExposure);
+			if (predicates.fieldValue(read.instructions[2]) != "after")
+				throw "use-def: the saved-predicate fixture must prove the read of `after`";
+			final savedUses = savedExposure.useDef();
+			if (savedUses.retainedForNullChecks().contains("after"))
+				throw "use-def: `after` stays in one block, so the plain answer must not retain it";
+			if (savedUses.retainedForNullChecks(predicates).contains("after") != extraUse)
+				throw extraUse ? "use-def: a use of `after` other than its saved field read must retain it" : "use-def: the saved field read alone must not retain `after`";
+		}
+		if (!uses.index.hasUniqueInstructionId("first.check") || uses.index.hasUniqueInstructionId("missing"))
+			throw "use-def: wrong unique-ID answers";
+
+		// Within one edit phase the tables are shared; a removed check rebuilds them.
+		if (exposure.useDef() != uses || exposure.useDefBuilds != 1)
+			throw "use-def: an unchanged function must reuse its tables";
+		for (index => node in fn.blocks[1].instructions)
+			if (node.id == "second.check") {
+				fn.blocks[1].instructions.splice(index, 1);
+				break;
+			}
+		final rebuilt = exposure.useDef();
+		final secondRef = rebuilt.valueSlot("second.ref");
+		if (rebuilt == uses || exposure.useDefBuilds != 2 || rebuilt.useStart[secondRef + 1] - rebuilt.useStart[secondRef] != 1)
+			throw "use-def: a removed null check must rebuild the tables without its use";
+
+		// A repeated instruction ID is not unique, so its check keeps its envelope.
+		final repeated = checkedLocalReloadProgram("plain", true).modules[0].functions[0];
+		final body = repeated.blocks[0].instructions;
+		body.push(instruction("first.check", null, IRIONullCheck("first.ref", policy), file, 8));
+		final repeatedUses = new HxcIRLocalExposure(repeated, HxcIRBlockGraph.of(repeated)).useDef();
+		if (repeatedUses.index.hasUniqueInstructionId("first.check") || !repeatedUses.index.hasUniqueInstructionId("second.check"))
+			throw "use-def: a repeated instruction ID must not count as unique";
 	}
 
 	/** A checked parent seeds a local before a diamond, optionally inside a loop. */
