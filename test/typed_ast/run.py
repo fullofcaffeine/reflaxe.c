@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -28,6 +29,12 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 EXPECTED = Path(__file__).resolve().parent / "expected/typed-ast-inventory.json"
 REPORT_PREFIX = "HXC_TYPED_AST_INVENTORY="
 INCREMENTAL_REPORT_PREFIX = "HXC_INCREMENTAL_INPUT="
+# Bounds shared by the incremental server checks and recorded in their reports.
+# A request bound is further multiplied by HXC_TEST_TIMEOUT_SCALE in the
+# bounded-process runner.
+INCREMENTAL_REQUEST_SECONDS = 60
+SERVER_START_SECONDS = 10
+SERVER_STOP_SECONDS = 5
 CONSTRUCTOR_REPORT_PREFIX = "HXC_CONSTRUCTOR_LOWERING="
 CONTROL_FLOW_CACHE_REPORT_PREFIX = "HXC_CONTROL_FLOW_PLAN_CACHE="
 BODY_FUNCTION_REPLAY_REPORT_PREFIX = "HXC_BODY_FUNCTION_REPLAY_CACHE="
@@ -421,7 +428,7 @@ def available_port() -> int:
 
 
 def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + SERVER_START_SECONDS
     while time.monotonic() < deadline:
         if server.poll() is not None:
             stdout, stderr = server.communicate()
@@ -433,7 +440,7 @@ def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
                 return
         except OSError:
             time.sleep(0.05)
-    raise TypedAstProbeFailure("Haxe compiler server did not accept connections within 10 seconds")
+    raise TypedAstProbeFailure(f"Haxe compiler server did not accept connections within {SERVER_START_SECONDS} seconds")
 
 
 def check_compiler_server_isolation() -> None:
@@ -588,7 +595,7 @@ def run_successful_incremental_command(
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=INCREMENTAL_REQUEST_SECONDS,
     )
     if process.returncode != 0:
         raise TypedAstProbeFailure(
@@ -971,10 +978,10 @@ def stop_server(server: subprocess.Popen[str]) -> None:
 
     server.terminate()
     try:
-        server.wait(timeout=5)
+        server.wait(timeout=SERVER_STOP_SECONDS)
     except subprocess.TimeoutExpired:
         server.kill()
-        server.wait(timeout=5)
+        server.wait(timeout=SERVER_STOP_SECONDS)
 
 
 def replace_fixture_text(
@@ -2500,6 +2507,253 @@ def check_compiler_server_rebuild_inventory() -> None:
             stop_server(restarted)
 
 
+def replay_summary(result: CompileResult, label: str) -> dict[str, object]:
+    """Keep one request's reuse facts and output identity in a small record.
+
+    `haxeRetypedClasses` counts classes whose build macro Haxe ran again in a
+    warm request. A cold request has no such list (Haxe typed everything), so
+    it reports null rather than a misleading zero. `reportedRebuiltClasses`
+    is the conservative typed-since-publication count, which can stay high
+    after a request in another output-path context published last.
+    """
+
+    replay = require_body_function_replay_report(result, label)
+    frontend = result.incremental_report
+    cold = frontend.get("mode") == "cold-complete"
+    control_flow = result.control_flow_cache_report or {}
+    tree = require_generated_tree(result, label)
+    tree_digest = hashlib.sha256()
+    for path in sorted(tree):
+        tree_digest.update(path.encode("utf-8") + b"\0" + hashlib.sha256(tree[path]).digest())
+    return {
+        "frontendMode": frontend.get("mode"),
+        "reportedRebuiltClasses": len(
+            text_array(frontend, "rebuiltClassDeclarations", label=label)
+        ),
+        "haxeRetypedClasses": None
+        if cold
+        else len(text_array(frontend, "haxeRebuiltClassPaths", label=label)),
+        "replay": {
+            "programDecision": replay.get("programDecision"),
+            "hits": replay.get("hits"),
+            "misses": replay.get("misses"),
+        },
+        "controlFlowPlanCache": {
+            "hits": control_flow.get("hits"),
+            "misses": control_flow.get("misses"),
+        },
+        "generatedTreeSha256": tree_digest.hexdigest(),
+    }
+
+
+def source_identity(path: Path) -> dict[str, object]:
+    """Describe one source file by content digest, byte size, and file time."""
+
+    data = path.read_bytes()
+    status = path.stat()
+    return {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "bytes": len(data),
+        "mtimeNs": status.st_mtime_ns,
+    }
+
+
+def check_server_output_path_reuse() -> None:
+    """Measure warm reuse when one server writes to stable and fresh output paths.
+
+    Caxecraft builds each generation into a fresh transaction directory, while
+    the other incremental probes keep one output root. This check runs one
+    fixed sequence against one owned Haxe server and records what each request
+    reused, instead of assuming that a new output path invalidates (or keeps)
+    the server's caches (haxe_c-w26f.5):
+
+    1. a fresh-process build of the original source (the cold oracle);
+    2. a server prime and a repeat at one stable output path;
+    3. a build into a fresh transaction directory;
+    4. the stable path again;
+    5. an edit of WorkerResult.hx that keeps its byte size and file time,
+       requested at the stable path, at a fresh path, and at the stable path
+       again;
+    6. a restart of the server (a fresh process), then the stable path;
+    7. a fresh-process build of the edited source (the edited oracle).
+
+    Every request must equal its source-matched cold oracle in HxcIR and in
+    every generated byte. After the edit, a request may instead be refused by
+    the named-record position check with HXC9000 and its fresh-process remedy,
+    leaving its output unchanged; that refusal is the compiler's fail-closed
+    contract for this file (docs/typed-ast-input.md). Stale output fails. The
+    restarted server must build the edit at the stable path.
+
+    The report printed as one JSON line records each request's reuse counters,
+    output identity, the source identity before and after the edit, the
+    server generations, and the request deadlines. The working directory is
+    removed only when the check passes; on failure it is kept and named.
+    """
+
+    root = Path(tempfile.mkdtemp(prefix="hxc-typed-ast-output-reuse-"))
+    report: dict[str, object] = {
+        "deadlines": {
+            "requestSeconds": INCREMENTAL_REQUEST_SECONDS,
+            "timeoutScale": os.environ.get("HXC_TEST_TIMEOUT_SCALE", "1"),
+            "serverStartSeconds": SERVER_START_SECONDS,
+            "serverStopSeconds": SERVER_STOP_SECONDS,
+        },
+        "servers": [],
+        "requests": {},
+    }
+    requests: dict[str, object] = report["requests"]  # type: ignore[assignment]
+    servers: list[dict[str, object]] = report["servers"]  # type: ignore[assignment]
+    environment = os.environ.copy()
+    environment.pop("HAXE_NO_SERVER", None)
+
+    def start_server() -> tuple[subprocess.Popen[str], str]:
+        port = available_port()
+        started = subprocess.Popen(
+            [development_tool("haxe"), "--wait", str(port)],
+            cwd=ROOT,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            wait_for_server(started, port)
+        except BaseException:
+            stop_server(started)
+            raise
+        servers.append({"generation": len(servers) + 1, "endpoint": f"127.0.0.1:{port}"})
+        return started, str(port)
+
+    passed = False
+    server: subprocess.Popen[str] | None = None
+    try:
+        editable = root / "incremental"
+        shutil.copytree(FIXTURES / "incremental", editable)
+        source = editable / "WorkerResult.hx"
+        report["sourceBeforeEdit"] = source_identity(source)
+        cold_original = compile_successful_incremental_fixture(
+            editable, connect=None, output=root / "cold-original"
+        )
+        stable = root / "stable"
+        server, endpoint = start_server()
+
+        def warm(label: str, output: Path) -> CompileResult:
+            try:
+                result = compile_successful_incremental_fixture(
+                    editable, connect=endpoint, output=output
+                )
+            except TypedAstProbeFailure as error:
+                raise TypedAstProbeFailure(f"{label}: {error}") from error
+            summary = replay_summary(result, label)
+            summary["output"] = output.name
+            summary["server"] = len(servers)
+            requests[label] = summary
+            return result
+
+        for label, output in (
+            ("stable prime", stable),
+            ("stable repeat", stable),
+            ("fresh transaction", root / "transaction-1"),
+            ("stable again", stable),
+        ):
+            assert_equivalent_incremental_result(cold_original, warm(label, output), label)
+
+        stable_before_edit = output_snapshot(stable)
+        before = source.stat()
+        original = source.read_bytes()
+        edited_bytes = original.replace(b"changed: 4,", b"changed: 5,", 1)
+        if edited_bytes == original or len(edited_bytes) != before.st_size:
+            raise TypedAstProbeFailure(
+                "output-path reuse edit anchor was not a same-size edit"
+            )
+        source.write_bytes(edited_bytes)
+        os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+        report["sourceAfterEdit"] = source_identity(source)
+        if source.stat().st_mtime_ns != before.st_mtime_ns:
+            raise TypedAstProbeFailure(
+                "output-path reuse edit did not keep the file's modification time"
+            )
+        cold_edited = compile_successful_incremental_fixture(
+            editable, connect=None, output=root / "cold-edited"
+        )
+
+        # Haxe's server decides from the file time whether a module changed,
+        # so a context that already typed WorkerResult keeps its old tree.
+        # WorkerResult holds a named record, whose position check compares
+        # the current source bytes and refuses rather than emit stale output.
+        def after_edit(label: str, output: Path) -> None:
+            before_request = output_snapshot(output) if output.exists() else {}
+            try:
+                result = compile_successful_incremental_fixture(
+                    editable, connect=endpoint, output=output
+                )
+            except TypedAstProbeFailure as error:
+                message = str(error)
+                if (
+                    "HXC9000" not in message
+                    or "WorkerResult" not in message
+                    or "no earlier declaration-position record" not in message
+                    or "fresh Haxe compiler process" not in message
+                ):
+                    raise TypedAstProbeFailure(
+                        f"{label} failed without the named-record fresh-process remedy: {message}"
+                    ) from error
+                after_request = output_snapshot(output) if output.exists() else {}
+                if after_request != before_request:
+                    raise TypedAstProbeFailure(
+                        f"{label} was refused but changed its output"
+                    ) from error
+                unchanged = hashlib.sha256()
+                for path in sorted(after_request):
+                    unchanged.update(path.encode("utf-8") + b"\0" + hashlib.sha256(after_request[path]).digest())
+                requests[label] = {
+                    "outcome": "refused: HXC9000 named-record position check",
+                    "output": output.name,
+                    "server": len(servers),
+                    "unchangedOutputSha256": unchanged.hexdigest(),
+                }
+                return
+            assert_equivalent_incremental_result(cold_edited, result, label)
+            summary = replay_summary(result, label)
+            summary["outcome"] = "built the edited source"
+            summary["output"] = output.name
+            summary["server"] = len(servers)
+            requests[label] = summary
+
+        after_edit("same-mtime edit at stable path", stable)
+        after_edit("same-mtime edit at fresh path", root / "transaction-2")
+        after_edit("same-mtime edit at stable path again", stable)
+
+        # The remedy: a fresh server process must build the edit at the
+        # stable path.
+        stop_server(server)
+        server, endpoint = start_server()
+        after_edit("same-mtime edit at stable path after server restart", stable)
+        restarted = requests["same-mtime edit at stable path after server restart"]
+        if not isinstance(restarted, dict) or restarted.get("outcome") != "built the edited source":
+            raise TypedAstProbeFailure(
+                "a fresh server process still refused the edit at the stable path"
+            )
+        passed = True
+    finally:
+        stopped = True
+        try:
+            if server is not None:
+                stop_server(server)
+        except BaseException:
+            stopped = False
+            raise
+        finally:
+            print("typed-ast: output-path reuse: " + json.dumps(report, sort_keys=True))
+            if passed and stopped:
+                shutil.rmtree(root, ignore_errors=True)
+            else:
+                print(
+                    f"typed-ast: output-path reuse kept its working directory for inspection: {root}",
+                    file=sys.stderr,
+                )
+
+
 def check_function_source_anchor_server() -> None:
     """Prove exact function source evidence across bounded server request shapes."""
 
@@ -2653,12 +2907,15 @@ def main() -> int:
             check_capture_sort_reads()
         elif arguments == ["--invalidation-matrix"]:
             check_backend_invalidation_catalog()
+            check_server_output_path_reuse()
         elif arguments == ["--source-anchor-only"]:
             check_function_source_anchor_server()
         elif arguments == ["--source-identity-only"]:
             check_source_identity_snapshot()
         elif arguments == ["--source-digest-only"]:
             check_source_digest_reuse()
+        elif arguments == ["--output-path-reuse-only"]:
+            check_server_output_path_reuse()
         elif not arguments:
             check_capture_sort_reads()
             check_source_identity_snapshot()
@@ -2668,7 +2925,7 @@ def main() -> int:
             check_compiler_server_rebuild_inventory()
         else:
             raise TypedAstProbeFailure(
-                "usage: test/typed_ast/run.py [--capture-sort-only|--invalidation-matrix|--source-anchor-only|--source-identity-only|--source-digest-only]"
+                "usage: test/typed_ast/run.py [--capture-sort-only|--invalidation-matrix|--source-anchor-only|--source-identity-only|--source-digest-only|--output-path-reuse-only]"
             )
     except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired, TypedAstProbeFailure) as error:
         print(f"typed-ast: ERROR: {error}", file=os.sys.stderr)
@@ -2678,6 +2935,9 @@ def main() -> int:
         return 0
     if sys.argv[1:] == ["--source-identity-only"]:
         print("typed-ast: OK: request-local file identity and changed-source positions")
+        return 0
+    if sys.argv[1:] == ["--output-path-reuse-only"]:
+        print("typed-ast: OK: warm requests at stable and fresh output paths equal their cold oracles or refuse visibly")
         return 0
     if sys.argv[1:] == ["--source-digest-only"]:
         print("typed-ast: OK: equal-byte digest reuse preserves independent source reads")
@@ -2691,7 +2951,9 @@ def main() -> int:
             "dropped-and-restored module, and hand-edited or deleted output "
             "cases matched fresh-process HxcIR, "
             "generated bytes, and ownership lists; a corrupt ownership manifest "
-            "stopped the build unwritten and the next build recovered"
+            "stopped the build unwritten and the next build recovered; "
+            "warm requests at stable and fresh output paths equaled their cold "
+            "oracles or refused visibly"
         )
         return 0
     if sys.argv[1:] == ["--source-anchor-only"]:
