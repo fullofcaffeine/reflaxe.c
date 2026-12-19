@@ -405,7 +405,7 @@ AFFECTED_OWNER_RULES = (
     (
         re.compile(
             r"^(?:examples/caxecraft/(?!"
-            r"(?:(?:profile_(?:compiler|incremental_edit)|host_cpu)\.py"
+            r"(?:(?:profile_(?:compiler|incremental_edit)|host_(?:cpu|load))\.py"
             r"|content-json(?:-c)?\.hxml"
             r"|src/caxecraft/content/ContentJson\.hx"
             r"|test/caxecraft/qa/ContentJsonProbe\.hx"

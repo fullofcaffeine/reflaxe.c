@@ -1280,6 +1280,24 @@ profiler's 600-second maximum only so that one slow sample cannot discard a
 whole run; that ceiling is not a budget. The edit profiler keeps its fixed
 360-second request bound.
 
+Before a job measures, it waits until the runner is quiet enough
+(`haxe_c-wlap.25`). In the first baseline run, every macOS job started to
+measure one to two minutes after the runner booted, at a one-minute load of
+39 to 122 on 3 to 5 CPUs. The profiler classed every one of those samples
+"contended", so the run gave no usable macOS numbers. Now
+`examples/caxecraft/host_load.py` reads the load every 15 seconds, for at
+most 15 minutes, until the load is at most half of the logical CPUs. That is
+the same rule that the profilers use to classify a sample, and the module
+owns it for both profilers. `runner.txt` records `settle_result` (`settled`,
+`timed-out`, or `load-unavailable`), `settle_wait_seconds`,
+`settle_threshold_load`, `settle_load_start`, and `settle_load_end`. A timeout
+does not stop the job: the job measures anyway, and the profiler classifies
+each sample as before. The wait cannot remove the load of the measured
+compile itself. On a 3-CPU runner, that load alone can be more than the
+threshold, so a settled wait does not by itself make the samples
+representative. While it waits, the helper prints one progress line on
+standard error for each reading, so the job log shows the wait.
+
 Runners with the same image and CPU count can use different processors. For
 that reason, each profile records `host.cpuModel`, and `runner.txt` records
 `cpu_model`. Both come from `examples/caxecraft/host_cpu.py`, which prints
@@ -1522,8 +1540,10 @@ as much as an unchanged warm build.
 The macOS jobs ran too, but every one started one to two minutes after the
 runner booted, at one-minute load 39 to 122 on 3 to 5 CPUs, and the profiler
 classified all of them `contended`. Their numbers (for example `playable`
-cold median 128.4 s) are not a baseline. A later macOS run should wait for
-boot load to settle before measuring.
+cold median 128.4 s) are not a baseline. The workflow now waits for the boot
+load to settle before it measures (see "Hosted compile-time baseline
+workflow" above). A rerun with that wait is still needed for macOS numbers
+(`haxe_c-wlap.25`).
 
 Native work is not in these numbers. In Governance run
 [48268722638](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/48268722638)

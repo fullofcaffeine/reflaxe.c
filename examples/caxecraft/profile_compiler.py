@@ -31,6 +31,8 @@ CASE = Path(__file__).resolve().parent
 ROOT = CASE.parents[1]
 sys.path.insert(0, str(CASE))
 from host_cpu import cpu_model  # noqa: E402
+# One load rule for every profiler and the baseline workflow's settle wait.
+from host_load import host_condition, load_average  # noqa: E402,F401
 from run import (  # noqa: E402
     CaxecraftFailure,
     HaxeInstallation,
@@ -2495,25 +2497,6 @@ def sample_summary(samples: Sequence[dict[str, object]]) -> dict[str, object]:
         ],
         "dominantExclusiveDetail": dominant_detail,
     }
-
-
-def load_average() -> float | None:
-    try:
-        value = float(os.getloadavg()[0])
-    except (AttributeError, OSError):
-        return None
-    return round(value, 3)
-
-
-def host_condition(loads: Sequence[float | None], logical_cpus: int) -> str:
-    available = [load for load in loads if load is not None]
-    if not available:
-        return "load-unavailable"
-    return (
-        "representative"
-        if max(available) / logical_cpus <= 0.5
-        else "contended"
-    )
 
 
 def compiler_revision() -> dict[str, object]:
