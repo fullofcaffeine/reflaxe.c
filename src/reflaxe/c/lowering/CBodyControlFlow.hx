@@ -212,20 +212,15 @@ private class CBodyNaturalLoop {
 	**/
 	public var nodesFrozen:Bool = false;
 
+	/**
+		Pure facts about the frozen `nodes` region, built on the first proof that
+		uses it. See `CBodyRegionFacts`; the analysis attaches them only once
+		`nodesFrozen` is true, so they can never describe an older node set.
+	**/
+	public var regionFacts:Null<CBodyRegionFacts> = null;
+
 	public function new(headerBlockId:String) {
 		this.headerBlockId = headerBlockId;
-	}
-}
-
-/** One natural-loop completion rule waiting for its remaining exits. */
-private class CBodyCompletionLoopRule {
-	public final nodes:Array<Int>;
-	public var remaining:Int;
-	public var resolved:Bool = false;
-
-	public function new(nodes:Array<Int>, remaining:Int) {
-		this.nodes = nodes;
-		this.remaining = remaining;
 	}
 }
 
@@ -305,9 +300,11 @@ class CBodyControlFlowPlanningResult {
 	possible join and that branch prefixes do not overlap. A "distance search"
 	is one breadth-first walk from one branch start; the ranking inside a
 	normal-join search walks only as far as its candidate order needs. Each
-	completion-set search lazily initializes predecessor rules reached from a completed block or
-	an admitted boundary, then dequeues a block only when all of that block's
-	required successors have completed. An *immediate post-dominator* is the first
+	completion-set search works on a local region, the blocks its starts reach
+	before the candidate, and dequeues a block only when all of that block's
+	required successors have completed. A *continuation question* asks whether
+	a block lies in the candidate's continuation; most are answered from a
+	shared component index without walking. An *immediate post-dominator* is the first
 	block that every path from a source block must reach; plan construction and
 	validation may ask for that same settled graph fact. Its query, computation,
 	and cache-hit counts prove that repeated questions reuse the fact without
@@ -346,13 +343,44 @@ class CBodyControlFlowWorkReport {
 	public final normalJoinDistanceBlockVisits:Int;
 
 	public final completionSetSearches:Int;
+
+	/**
+		Completion rules initialized: one for each block with successors in a
+		search's local region (see `completionRegionBlockVisits`).
+	**/
 	public final completionSetInitialBlockScans:Int;
+
 	public final completionSetWorklistDequeues:Int;
+
+	/**
+		Abrupt-completion sets computed. Each allowed region computes its set
+		once; a later search over the same region reuses it and counts in
+		`abruptCompletionSetReuses` instead.
+	**/
 	public final abruptCompletionSetSearches:Int;
+
 	public final abruptCompletionSetInitialBlockScans:Int;
 	public final abruptCompletionSetWorklistDequeues:Int;
+
+	/**
+		Forward walks started: one for each continuation index built (one per
+		allowed region and escape set), plus one for each proof whose
+		continuation questions needed a bounded walk.
+	**/
 	public final forwardReachabilitySearches:Int;
+
+	/**
+		Blocks visited by forward-reachability work: every block a continuation
+		index puts in its graph, plus every block a bounded continuation walk
+		expands.
+
+		Before haxe_c-wlap.6 each candidate proof walked the candidate's whole
+		continuation, so an early-return ladder with N blocks reported about N²/4
+		visits. The index answers that ladder's questions from its order alone and
+		reports about N.
+	**/
 	public final forwardReachabilityBlockVisits:Int;
+
 	public final prefixDisjointSearches:Int;
 	public final prefixDisjointBlockVisits:Int;
 	public final immediatePostDominatorQueries:Int;
@@ -367,11 +395,28 @@ class CBodyControlFlowWorkReport {
 	**/
 	public final immediatePostDominatorScanTests:Int;
 
+	/** Questions of the form "is this block in the candidate's continuation?". */
+	public final continuationQueries:Int;
+
+	/** Blocks expanded by the bounded walks that answer the questions the index order cannot. */
+	public final continuationSearchBlockVisits:Int;
+
+	/**
+		Blocks placed in the local regions of completion searches. A region holds
+		only the blocks a start can reach before the candidate, so a search no
+		longer seeds every return in the function.
+	**/
+	public final completionRegionBlockVisits:Int;
+
+	/** Completion searches that reused their region's abrupt-completion set. */
+	public final abruptCompletionSetReuses:Int;
+
 	public function new(normalJoinSearches:Int, normalJoinCandidateProofs:Int, normalJoinDistanceSearches:Int, normalJoinDistanceBlockVisits:Int,
 			completionSetSearches:Int, completionSetInitialBlockScans:Int, completionSetWorklistDequeues:Int, abruptCompletionSetSearches:Int,
 			abruptCompletionSetInitialBlockScans:Int, abruptCompletionSetWorklistDequeues:Int, forwardReachabilitySearches:Int,
 			forwardReachabilityBlockVisits:Int, prefixDisjointSearches:Int, prefixDisjointBlockVisits:Int, immediatePostDominatorQueries:Int,
-			immediatePostDominatorComputations:Int, immediatePostDominatorCacheHits:Int, immediatePostDominatorScanTests:Int) {
+			immediatePostDominatorComputations:Int, immediatePostDominatorCacheHits:Int, immediatePostDominatorScanTests:Int, continuationQueries:Int,
+			continuationSearchBlockVisits:Int, completionRegionBlockVisits:Int, abruptCompletionSetReuses:Int) {
 		this.normalJoinSearches = normalJoinSearches;
 		this.normalJoinCandidateProofs = normalJoinCandidateProofs;
 		this.normalJoinDistanceSearches = normalJoinDistanceSearches;
@@ -390,11 +435,15 @@ class CBodyControlFlowWorkReport {
 		this.immediatePostDominatorComputations = immediatePostDominatorComputations;
 		this.immediatePostDominatorCacheHits = immediatePostDominatorCacheHits;
 		this.immediatePostDominatorScanTests = immediatePostDominatorScanTests;
+		this.continuationQueries = continuationQueries;
+		this.continuationSearchBlockVisits = continuationSearchBlockVisits;
+		this.completionRegionBlockVisits = completionRegionBlockVisits;
+		this.abruptCompletionSetReuses = abruptCompletionSetReuses;
 	}
 
 	/** Report that an exact cache hit performed no graph searches this request. */
 	public static function zero():CBodyControlFlowWorkReport
-		return new CBodyControlFlowWorkReport(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+		return new CBodyControlFlowWorkReport(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 
 /**
@@ -1516,7 +1565,6 @@ private class CBodyControlFlowAnalysis {
 	final successorsByBlock:Map<String, Array<String>> = [];
 	final successorIndicesByBlock:Array<Array<Int>> = [];
 	final predecessorIndicesByBlock:Array<Array<Int>> = [];
-	final abruptTerminalIndices:Array<Int> = [];
 	final completionLoopTemplates:Array<CBodyCompletionLoopTemplate> = [];
 	// These facts belong only to this immutable function analysis. The separate
 	// map records null results too, so "no post-dominator" is computed once.
@@ -1531,16 +1579,38 @@ private class CBodyControlFlowAnalysis {
 	final normalJoinCertificates:Map<String, Array<CBodyNormalJoinCertificate>> = [];
 	// Normal-join candidates are checked one at a time. Generation stamps reuse
 	// dense block-indexed scratch storage without clearing the whole function for
-	// every candidate. A predecessor rule is initialized only after one of its
-	// successors becomes complete or reaches an admitted boundary.
+	// every candidate. `completionRemainingByIndex` is written for every block of
+	// a search's region before it is read, so it needs no stamp.
 	final completionResultGenerationByIndex:Array<Int> = [];
-	final completionResultOrderByIndex:Array<Int> = [];
 	final completionStartGenerationByIndex:Array<Int> = [];
 	final completionRemainingByIndex:Array<Int> = [];
-	final completionRemainingGenerationByIndex:Array<Int> = [];
-	final completionInitializedAfterOrderByIndex:Array<Int> = [];
 	final completionReady:Array<Int> = [];
 	var completionSearchGeneration:Int = 0;
+	// A completion search works only on its local region: the blocks its
+	// starts reach before the candidate. These stamps mark region members and
+	// the loop templates the region touches, again without whole-function
+	// clearing. `completionTemplateRemaining` is -1 for a template that is not
+	// admitted in the current region or has already resolved.
+	final completionRegion:Array<Int> = [];
+	final completionRegionGenerationByIndex:Array<Int> = [];
+	final completionRegionTemplates:Array<Int> = [];
+	final completionTemplateGenerationByIndex:Array<Int> = [];
+	final completionTemplateRemainingByIndex:Array<Int> = [];
+
+	/** For each block index, the completion templates whose loop contains it. */
+	final templatesByNodeIndex:Array<Array<Int>> = [];
+
+	/** For each block index, the completion templates that it leaves the loop to. */
+	final templatesByExitIndex:Array<Array<Int>> = [];
+
+	/** Every natural loop, in header block order; `regionFacts` scans it on a lookup miss. */
+	final naturalLoops:Array<CBodyNaturalLoop> = [];
+
+	/** Facts for the whole-function region `reachable`, built on first use. */
+	var wholeFunctionFacts:Null<CBodyRegionFacts> = null;
+
+	/** The region facts that the last proof used; consecutive proofs usually share one region. */
+	var lastRegionFacts:Null<CBodyRegionFacts> = null;
 
 	public final orderedReachable:Array<String> = [];
 	public final reachable:Map<String, Bool> = [];
@@ -1587,6 +1657,10 @@ private class CBodyControlFlowAnalysis {
 	var immediatePostDominatorComputations:Int = 0;
 	var immediatePostDominatorCacheHits:Int = 0;
 	var immediatePostDominatorScanTests:Int = 0;
+	var continuationQueries:Int = 0;
+	var continuationSearchBlockVisits:Int = 0;
+	var completionRegionBlockVisits:Int = 0;
+	var abruptCompletionSetReuses:Int = 0;
 
 	/** Blocks with a path to the function exit; built on the first query. */
 	var exitReachingBlocks:Null<Map<String, Bool>> = null;
@@ -1612,13 +1686,11 @@ private class CBodyControlFlowAnalysis {
 			blockOrder.set(block.id, index);
 			predecessors.set(block.id, []);
 			completionResultGenerationByIndex.push(0);
-			completionResultOrderByIndex.push(0);
 			completionStartGenerationByIndex.push(0);
 			completionRemainingByIndex.push(-1);
-			completionRemainingGenerationByIndex.push(0);
-			completionInitializedAfterOrderByIndex.push(0);
-			if (isAbruptTerminal(block))
-				abruptTerminalIndices.push(index);
+			completionRegionGenerationByIndex.push(0);
+			templatesByNodeIndex.push([]);
+			templatesByExitIndex.push([]);
 		}
 		for (block in fn.blocks)
 			successorsByBlock.set(block.id, collectSuccessors(block));
@@ -1777,7 +1849,8 @@ private class CBodyControlFlowAnalysis {
 			completionSetSearches, completionSetInitialBlockScans, completionSetWorklistDequeues, abruptCompletionSetSearches,
 			abruptCompletionSetInitialBlockScans, abruptCompletionSetWorklistDequeues, forwardReachabilitySearches, forwardReachabilityBlockVisits,
 			prefixDisjointSearches, prefixDisjointBlockVisits, immediatePostDominatorQueries, immediatePostDominatorComputations,
-			immediatePostDominatorCacheHits, immediatePostDominatorScanTests);
+			immediatePostDominatorCacheHits, immediatePostDominatorScanTests, continuationQueries, continuationSearchBlockVisits, completionRegionBlockVisits,
+			abruptCompletionSetReuses);
 	}
 
 	public function dominates(dominator:String, blockId:String):Bool {
@@ -1997,12 +2070,6 @@ private class CBodyControlFlowAnalysis {
 	public function normalJoin(starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>, iterationBypassTargets:Map<String, Bool>,
 			unavailable:Map<String, Bool>, preferredCandidate:Null<String>):Null<String> {
 		normalJoinSearches++;
-		var abruptCompletion:Null<Map<String, Bool>> = null;
-		function requireAbruptCompletion():Map<String, Bool> {
-			if (abruptCompletion == null)
-				abruptCompletion = abruptCompletionSet(allowed);
-			return abruptCompletion;
-		}
 		if (preferredCandidate != null
 			&& escapeTargets.exists(preferredCandidate)
 			&& !unavailable.exists(preferredCandidate)
@@ -2019,13 +2086,13 @@ private class CBodyControlFlowAnalysis {
 			&& !escapeTargets.exists(preferredCandidate)
 			&& !unavailable.exists(preferredCandidate)
 			&& isNormalJoinWithAvailability(preferredCandidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-				ranking.settledReachFacts(preferredCandidate), requireAbruptCompletion)) {
+				ranking.settledReachFacts(preferredCandidate))) {
 			result = preferredCandidate;
 		} else {
 			var candidate = ranking.next();
 			while (candidate != null) {
 				if (isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-					ranking.settledReachFacts(candidate), requireAbruptCompletion)) {
+					ranking.settledReachFacts(candidate))) {
 					result = candidate;
 					break;
 				}
@@ -2042,7 +2109,7 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-			eagerReachFacts(candidate, starts, allowed, escapeTargets), null);
+			eagerReachFacts(candidate, starts, allowed, escapeTargets));
 	}
 
 	/**
@@ -2071,7 +2138,7 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable,
-			eagerReachFacts(candidate, starts, allowed, remainingEscapes), null);
+			eagerReachFacts(candidate, starts, allowed, remainingEscapes));
 	}
 
 	/**
@@ -2082,10 +2149,14 @@ private class CBodyControlFlowAnalysis {
 		needs only these yes/no facts, not distances, so the lazy ranking and the
 		eager walks below can share it. A wrong fact would change which arms the
 		proof excuses, so a list of the wrong length is an internal error.
+
+		The rest of the proof asks which blocks lie in the candidate's
+		continuation. A `CBodyContinuation` answers each question exactly; the
+		earlier proof built the whole continuation first, which made an
+		early-return ladder's proofs cost about N²/4 block visits in all.
 	**/
 	function isNormalJoinWithAvailability(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, reachesCandidate:Array<Bool>,
-			abruptCompletion:Null<Void->Map<String, Bool>>):Bool {
+			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, reachesCandidate:Array<Bool>):Bool {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		normalJoinCandidateProofs++;
@@ -2099,8 +2170,9 @@ private class CBodyControlFlowAnalysis {
 				candidateReachCount++;
 		if (candidateReachCount == 0)
 			return false;
+		final facts = regionFacts(allowed);
 		if (isLinearEscapePrefix(candidate, allowed, escapeTargets)) {
-			final abrupt = abruptCompletion == null ? abruptCompletionSet(allowed) : abruptCompletion();
+			final abrupt = abruptCompletionFor(facts);
 			for (index => reaches in reachesCandidate)
 				// Several normal switch arms may share work before the next iteration
 				// while another arm breaks the loop. Keep the break inside that arm and
@@ -2113,10 +2185,14 @@ private class CBodyControlFlowAnalysis {
 					&& !(candidateReachCount > 1 && isLinearEscapePrefix(starts[index], allowed, escapeTargets)))
 					return false;
 		}
-		final continuation = forwardReachable(candidate, allowed, escapeTargets);
-		if (!completionIncludesStarts(candidate, starts, allowed, escapeTargets, continuation))
-			return false;
-		final disjoint = prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation);
+		final continuation = new CBodyContinuation(this, continuationIndex(facts, escapeTargets), candidate);
+		final complete = completionIncludesStarts(candidate, starts, facts, escapeTargets, continuation);
+		final disjoint = complete && prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation);
+		continuationQueries += continuation.queries;
+		continuationSearchBlockVisits += continuation.searchVisits;
+		forwardReachabilityBlockVisits += continuation.searchVisits;
+		if (continuation.searched)
+			forwardReachabilitySearches++;
 		if (disjoint) {
 			var certificates = normalJoinCertificates.get(candidate);
 			if (certificates == null) {
@@ -2184,191 +2260,330 @@ private class CBodyControlFlowAnalysis {
 		return leftCount == rightCount;
 	}
 
-	function completionIncludesStarts(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			continuation:Map<String, Bool>):Bool {
+	/**
+		Decide whether every start's normal paths end at the candidate or abruptly.
+
+		**What.** A block is *complete* when the candidate is the only place its
+		normal paths can continue to. The candidate itself is complete. So is a
+		return, throw, or unreachable block in the allowed region that is not in
+		the candidate's own continuation (`CBodyContinuation`). A block whose
+		successors are all complete, escape targets, or the candidate is
+		complete; a successor outside the allowed region never completes. A loop
+		template whose exits all complete makes all of its blocks complete. The
+		search answers whether every start that is not an escape target is
+		complete. These are the smallest sets the rules allow (a least fixed
+		point), so the answer does not depend on the order of the work.
+
+		**Why.** The earlier search seeded every abrupt block of the whole
+		function and checked every loop template on every proof. An early-return
+		ladder with N blocks makes about N/2 proofs, so those seeds alone cost
+		about N²/4, even though one proof needs only its own two arms.
+
+		**How.** Whether a block is complete depends only on its successors and
+		on the exits of the admitted templates that contain it. So the search
+		first collects the *local region*: the starts, then every allowed
+		successor that is not an escape target or the candidate, and every
+		allowed exit of each admitted template that a region block belongs to.
+		Every fact that a region block's rule reads lies inside the region, so
+		running the same rules only there gives the same answer as running them
+		over the whole function. Each block's rule counts its successors once,
+		and a completed block lowers the count of each predecessor in the region
+		once.
+	**/
+	function completionIncludesStarts(candidate:String, starts:Array<String>, facts:CBodyRegionFacts, escapeTargets:Map<String, Bool>,
+			continuation:CBodyContinuation):Bool {
 		completionSetSearches++;
+		final allowed = facts.allowed;
 		final blockCount = orderedReachable.length;
 		completionSearchGeneration++;
 		if (completionSearchGeneration <= 0) {
 			for (index in 0...blockCount) {
 				completionResultGenerationByIndex[index] = 0;
 				completionStartGenerationByIndex[index] = 0;
-				completionRemainingGenerationByIndex[index] = 0;
+				completionRegionGenerationByIndex[index] = 0;
 			}
+			for (index in 0...completionTemplateGenerationByIndex.length)
+				completionTemplateGenerationByIndex[index] = 0;
 			completionSearchGeneration = 1;
 		}
 		final generation = completionSearchGeneration;
 		final resultGenerationByIndex = completionResultGenerationByIndex;
-		final resultOrderByIndex = completionResultOrderByIndex;
 		final startGenerationByIndex = completionStartGenerationByIndex;
 		final remainingByIndex = completionRemainingByIndex;
-		final remainingGenerationByIndex = completionRemainingGenerationByIndex;
-		final initializedAfterOrderByIndex = completionInitializedAfterOrderByIndex;
+		final regionGenerationByIndex = completionRegionGenerationByIndex;
+		final templateGenerationByIndex = completionTemplateGenerationByIndex;
+		final templateRemainingByIndex = completionTemplateRemainingByIndex;
+		final region = completionRegion;
+		final regionTemplates = completionRegionTemplates;
 		final ready = completionReady;
+		region.resize(0);
+		regionTemplates.resize(0);
 		ready.resize(0);
 		final candidateIndex = requireInt(blockOrder, candidate);
-		var completionOrder = 0;
+
+		function include(blockIndex:Int):Void {
+			if (regionGenerationByIndex[blockIndex] == generation)
+				return;
+			regionGenerationByIndex[blockIndex] = generation;
+			region.push(blockIndex);
+		}
+
+		// A start that is the candidate is complete at once. Any other start
+		// outside the allowed region can never complete: every rule that marks
+		// a block complete requires an allowed block.
 		var remainingStarts = 0;
 		for (start in starts) {
-			if (escapeTargets.exists(start))
+			if (escapeTargets.exists(start) || start == candidate)
 				continue;
+			if (!allowed.exists(start))
+				return false;
 			final startIndex = requireInt(blockOrder, start);
 			if (startGenerationByIndex[startIndex] != generation) {
 				startGenerationByIndex[startIndex] = generation;
 				remainingStarts++;
+				include(startIndex);
 			}
 		}
 		if (remainingStarts == 0)
 			return true;
 
+		// Collect the region and count each block's rule in the same pass. The
+		// escape targets and the candidate never hold a block back, so they are
+		// not counted. A successor outside the allowed region is counted but
+		// left out of the region: it never completes, so it keeps its
+		// predecessor's count above zero.
+		var regionIndex = 0;
+		while (regionIndex < region.length) {
+			completionRegionBlockVisits++;
+			final blockIndex = region[regionIndex++];
+			final outgoing = successorIndicesByBlock[blockIndex];
+			if (outgoing.length == 0) {
+				remainingByIndex[blockIndex] = -1;
+			} else {
+				completionSetInitialBlockScans++;
+				var remaining = 0;
+				for (targetIndex in outgoing) {
+					final targetId = orderedReachable[targetIndex];
+					if (targetIndex == candidateIndex || escapeTargets.exists(targetId))
+						continue;
+					remaining++;
+					if (allowed.exists(targetId))
+						include(targetIndex);
+				}
+				remainingByIndex[blockIndex] = remaining;
+			}
+			for (templateIndex in templatesByNodeIndex[blockIndex]) {
+				if (templateGenerationByIndex[templateIndex] == generation)
+					continue;
+				templateGenerationByIndex[templateIndex] = generation;
+				if (!templateAdmitted(facts, templateIndex)) {
+					templateRemainingByIndex[templateIndex] = -1;
+					continue;
+				}
+				regionTemplates.push(templateIndex);
+				for (targetIndex in completionLoopTemplates[templateIndex].exits) {
+					final targetId = orderedReachable[targetIndex];
+					if (targetIndex != candidateIndex && !escapeTargets.exists(targetId) && allowed.exists(targetId))
+						include(targetIndex);
+				}
+			}
+		}
+
 		function markComplete(blockIndex:Int):Void {
 			if (resultGenerationByIndex[blockIndex] == generation)
 				return;
-			completionOrder++;
 			resultGenerationByIndex[blockIndex] = generation;
-			resultOrderByIndex[blockIndex] = completionOrder;
 			if (startGenerationByIndex[blockIndex] == generation)
 				remainingStarts--;
 			ready.push(blockIndex);
 		}
 
-		/**
-			Initialize one reverse rule only when a completed successor can affect it.
-
-			The completion order distinguishes successors that were already complete
-			when the rule was counted from successors that complete later. This keeps
-			each required edge counted once even when several seeds share a predecessor.
-		**/
-		function initializePredecessor(blockIndex:Int):Void {
-			if (remainingGenerationByIndex[blockIndex] == generation || resultGenerationByIndex[blockIndex] == generation)
-				return;
-			final blockId = orderedReachable[blockIndex];
-			if (!allowed.exists(blockId))
-				return;
-			final outgoing = successorIndicesByBlock[blockIndex];
-			if (outgoing.length == 0)
-				return;
-			completionSetInitialBlockScans++;
-			var remaining = 0;
-			for (targetIndex in outgoing) {
-				final targetId = orderedReachable[targetIndex];
-				if (!escapeTargets.exists(targetId)
-					&& targetIndex != candidateIndex
-					&& (!allowed.exists(targetId) || resultGenerationByIndex[targetIndex] != generation))
-					remaining++;
-			}
-			remainingByIndex[blockIndex] = remaining;
-			remainingGenerationByIndex[blockIndex] = generation;
-			initializedAfterOrderByIndex[blockIndex] = completionOrder;
-			if (remaining == 0)
-				markComplete(blockIndex);
+		function resolveTemplate(templateIndex:Int):Void {
+			templateRemainingByIndex[templateIndex] = -1;
+			for (blockIndex in completionLoopTemplates[templateIndex].nodes)
+				if (regionGenerationByIndex[blockIndex] == generation)
+					markComplete(blockIndex);
 		}
 
-		markComplete(candidateIndex);
 		// A loop's continue/header target starts a later iteration. Do not walk
 		// through it while deciding which abrupt paths belong to this iteration;
 		// otherwise a later iteration can make the current return arm look like
 		// part of the candidate's continuation and hide the real local join.
-		for (blockIndex in abruptTerminalIndices) {
+		for (blockIndex in region) {
 			final blockId = orderedReachable[blockIndex];
-			if (allowed.exists(blockId) && !continuation.exists(blockId))
+			if (isAbruptTerminal(requireBlock(blockId)) && !continuation.contains(blockId))
+				markComplete(blockIndex);
+			else if (remainingByIndex[blockIndex] == 0)
 				markComplete(blockIndex);
 		}
-		if (remainingStarts == 0)
-			return true;
-		// Escape targets are completion boundaries, not completed blocks. Wake only
-		// their incoming rules so an unrelated region is never scanned.
-		for (escapeTarget in escapeTargets.keys()) {
-			final escapeIndex = blockOrder.get(escapeTarget);
-			if (escapeIndex != null)
-				for (predecessorIndex in predecessorIndicesByBlock[escapeIndex])
-					initializePredecessor(predecessorIndex);
-		}
-		if (remainingStarts == 0)
-			return true;
-
-		final loopRulesByExit:Map<Int, Array<CBodyCompletionLoopRule>> = [];
-		final immediatelyReadyLoops:Array<CBodyCompletionLoopRule> = [];
-		for (template in completionLoopTemplates) {
-			if (template.exits.length == 0)
-				continue;
-			var admitted = true;
-			for (blockIndex in template.nodes)
-				if (!allowed.exists(orderedReachable[blockIndex])) {
-					admitted = false;
-					break;
-				}
-			if (!admitted)
-				continue;
-			var unresolvedExitCount = 0;
-			for (targetIndex in template.exits) {
-				final targetId = orderedReachable[targetIndex];
-				if (!escapeTargets.exists(targetId) && targetIndex != candidateIndex && resultGenerationByIndex[targetIndex] != generation)
-					unresolvedExitCount++;
-			}
-			final rule = new CBodyCompletionLoopRule(template.nodes, unresolvedExitCount);
-			if (rule.remaining == 0) {
-				immediatelyReadyLoops.push(rule);
-			} else {
-				for (targetIndex in template.exits) {
-					final targetId = orderedReachable[targetIndex];
-					if (escapeTargets.exists(targetId)
-						|| targetIndex == candidateIndex
-						|| resultGenerationByIndex[targetIndex] == generation
-						|| !allowed.exists(targetId))
-						continue;
-					var rules = loopRulesByExit.get(targetIndex);
-					if (rules == null) {
-						rules = [];
-						loopRulesByExit.set(targetIndex, rules);
-					}
-					rules.push(rule);
-				}
-			}
+		for (templateIndex in regionTemplates) {
+			var remaining = 0;
+			for (targetIndex in completionLoopTemplates[templateIndex].exits)
+				if (targetIndex != candidateIndex && !escapeTargets.exists(orderedReachable[targetIndex]))
+					remaining++;
+			templateRemainingByIndex[templateIndex] = remaining;
+			if (remaining == 0)
+				resolveTemplate(templateIndex);
 		}
 
-		function resolveLoop(rule:CBodyCompletionLoopRule):Void {
-			if (rule.resolved || rule.remaining != 0)
-				return;
-			rule.resolved = true;
-			for (blockIndex in rule.nodes)
-				markComplete(blockIndex);
-		}
-		for (rule in immediatelyReadyLoops)
-			resolveLoop(rule);
-		if (remainingStarts == 0)
-			return true;
 		var readyIndex = 0;
-		while (readyIndex < ready.length) {
+		while (remainingStarts > 0 && readyIndex < ready.length) {
 			completionSetWorklistDequeues++;
 			final completedIndex = ready[readyIndex++];
 			for (predecessorIndex in predecessorIndicesByBlock[completedIndex]) {
-				if (resultGenerationByIndex[predecessorIndex] == generation)
+				if (regionGenerationByIndex[predecessorIndex] != generation || resultGenerationByIndex[predecessorIndex] == generation)
 					continue;
-				if (remainingGenerationByIndex[predecessorIndex] != generation) {
-					initializePredecessor(predecessorIndex);
-					continue;
-				}
 				final remaining = remainingByIndex[predecessorIndex];
-				if (remaining == 0 || resultOrderByIndex[completedIndex] <= initializedAfterOrderByIndex[predecessorIndex])
+				if (remaining <= 0)
 					continue;
-				final next = remaining - 1;
-				remainingByIndex[predecessorIndex] = next;
-				if (next == 0)
+				remainingByIndex[predecessorIndex] = remaining - 1;
+				if (remaining == 1)
 					markComplete(predecessorIndex);
 			}
-			final loopRules = loopRulesByExit.get(completedIndex);
-			if (loopRules != null)
-				for (rule in loopRules) {
-					if (rule.resolved || rule.remaining <= 0)
-						continue;
-					rule.remaining--;
-					resolveLoop(rule);
-				}
-			if (remainingStarts == 0)
-				return true;
+			for (templateIndex in templatesByExitIndex[completedIndex]) {
+				if (templateGenerationByIndex[templateIndex] != generation)
+					continue;
+				final remaining = templateRemainingByIndex[templateIndex];
+				if (remaining <= 0)
+					continue;
+				templateRemainingByIndex[templateIndex] = remaining - 1;
+				if (remaining == 1)
+					resolveTemplate(templateIndex);
+			}
 		}
-		return false;
+		return remainingStarts == 0;
+	}
+
+	/**
+		Find the facts object for one allowed region, building it on first use.
+
+		Every proof passes either `reachable` or the frozen `nodes` of one
+		natural loop. Neither changes once a proof can use it (see
+		`CBodyNormalJoinCertificate`), so the whole-function facts live in this
+		analysis and each loop's facts live on that loop. A map keyed by the
+		region object would be an object-keyed map, which Eval looks up by
+		scanning every key, so the lookup compares references instead: first
+		the region of the previous proof, which consecutive proofs usually
+		share, then each loop once.
+
+		Any other map is an internal error. Nothing would promise that such a
+		map stays unchanged, so its facts could not be kept, and rebuilding
+		them on every proof would quietly bring back a whole-region walk per
+		proof.
+	**/
+	function regionFacts(allowed:Map<String, Bool>):CBodyRegionFacts {
+		final last = lastRegionFacts;
+		if (last != null && last.allowed == allowed)
+			return last;
+		var found:Null<CBodyRegionFacts> = null;
+		if (allowed == reachable) {
+			found = wholeFunctionFacts;
+			if (found == null) {
+				found = new CBodyRegionFacts(allowed);
+				wholeFunctionFacts = found;
+			}
+		} else {
+			for (loop in naturalLoops)
+				if (loop.nodesFrozen && loop.nodes == allowed) {
+					found = loop.regionFacts;
+					if (found == null) {
+						found = new CBodyRegionFacts(allowed);
+						loop.regionFacts = found;
+					}
+					break;
+				}
+		}
+		if (found == null)
+			return fail('normal-join proof in `${fn.id}` received an allowed region that is neither the reachable set nor a frozen loop');
+		lastRegionFacts = found;
+		return found;
+	}
+
+	/** Return the region's abrupt-completion set, computing it on the first request. */
+	function abruptCompletionFor(facts:CBodyRegionFacts):Map<String, Bool> {
+		final known = facts.abruptCompletion;
+		if (known != null) {
+			abruptCompletionSetReuses++;
+			return known;
+		}
+		final computed = abruptCompletionSet(facts.allowed);
+		facts.abruptCompletion = computed;
+		return computed;
+	}
+
+	/** Whether every block of one loop template lies in the region; checked once per region. */
+	function templateAdmitted(facts:CBodyRegionFacts, templateIndex:Int):Bool {
+		final known = facts.templateAdmission.get(templateIndex);
+		if (known != null)
+			return known;
+		var admitted = true;
+		for (blockIndex in completionLoopTemplates[templateIndex].nodes)
+			if (!facts.allowed.exists(orderedReachable[blockIndex])) {
+				admitted = false;
+				break;
+			}
+		facts.templateAdmission.set(templateIndex, admitted);
+		return admitted;
+	}
+
+	/**
+		Return the continuation index for one region and escape set, building it once.
+
+		The escape set holds at most three blocks, so its sorted ids, each with
+		its length in front, make an exact string key.
+	**/
+	function continuationIndex(facts:CBodyRegionFacts, escapeTargets:Map<String, Bool>):CBodyContinuationIndex {
+		final escapeIds = [for (blockId in escapeTargets.keys()) blockId];
+		escapeIds.sort((left, right) -> left < right ? -1 : (left > right ? 1 : 0));
+		final key = [for (blockId in escapeIds) '${blockId.length}:$blockId'].join("");
+		final known = facts.continuationIndexByEscapes.get(key);
+		if (known != null)
+			return known;
+		final built = buildContinuationIndex(facts.allowed, escapeTargets);
+		facts.continuationIndexByEscapes.set(key, built);
+		return built;
+	}
+
+	/**
+		Build the strongly connected components of the allowed region minus the escape targets.
+
+		See `CBodyContinuationIndex` for how a proof uses them. Tarjan's
+		algorithm emits a component only after every component it reaches, so
+		the emission number already orders the components; each component's
+		`low` is the smallest emission number it reaches, found in that same
+		order.
+	**/
+	function buildContinuationIndex(allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):CBodyContinuationIndex {
+		forwardReachabilitySearches++;
+		final admitted:Map<String, Bool> = [];
+		final roots:Array<String> = [];
+		for (blockId in allowed.keys())
+			if (!escapeTargets.exists(blockId) && blocks.exists(blockId)) {
+				admitted.set(blockId, true);
+				roots.push(blockId);
+			}
+		roots.sort(compareBlockIds);
+		forwardReachabilityBlockVisits += roots.length;
+		final components = stronglyConnectedComponents(admitted, roots);
+		final componentByBlock:Map<String, Int> = [];
+		for (componentIndex => component in components)
+			for (blockId in component)
+				componentByBlock.set(blockId, componentIndex);
+		final lowByComponent:Array<Int> = [];
+		for (componentIndex => component in components) {
+			var low = componentIndex;
+			for (blockId in component)
+				for (target in successors(blockId)) {
+					final targetComponent = componentByBlock.get(target);
+					if (targetComponent == null || targetComponent == componentIndex)
+						continue;
+					if (targetComponent > componentIndex)
+						return fail('continuation index for `${fn.id}` found component $componentIndex reaching later component $targetComponent');
+					low = minInt(low, lowByComponent[targetComponent]);
+				}
+			lowByComponent.push(low);
+		}
+		return new CBodyContinuationIndex(componentByBlock, lowByComponent);
 	}
 
 	/**
@@ -2422,8 +2637,17 @@ private class CBodyControlFlowAnalysis {
 		return result;
 	}
 
+	/**
+		Check that no block belongs to two arms, or to an arm and the shared continuation.
+
+		Each arm is walked from its start up to the candidate, escape targets,
+		and abrupt blocks. A block that the candidate also reaches would be
+		emitted twice: once inside the arm and once after the structured branch.
+		The walk asks `continuation` about each block it owns, so it never
+		builds the candidate's whole continuation.
+	**/
 	function prefixesAreDisjoint(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			unavailable:Map<String, Bool>, continuation:Map<String, Bool>):Bool {
+			unavailable:Map<String, Bool>, continuation:CBodyContinuation):Bool {
 		prefixDisjointSearches++;
 		final ownerByBlock:Map<String, Int> = [];
 		// A block reached after the candidate belongs to the shared continuation.
@@ -2451,7 +2675,7 @@ private class CBodyControlFlowAnalysis {
 					continue;
 				if (!allowed.exists(current) || unavailable.exists(current))
 					return false;
-				if (continuation.exists(current))
+				if (continuation.contains(current))
 					return false;
 				seen.set(current, true);
 				final owner = ownerByBlock.get(current);
@@ -2464,24 +2688,6 @@ private class CBodyControlFlowAnalysis {
 			}
 		}
 		return true;
-	}
-
-	function forwardReachable(start:String, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Map<String, Bool> {
-		forwardReachabilitySearches++;
-		final result:Map<String, Bool> = [];
-		final pending:Array<String> = [start];
-		var index = 0;
-		while (index < pending.length) {
-			forwardReachabilityBlockVisits++;
-			final current = pending[index++];
-			if (!allowed.exists(current) || result.exists(current))
-				continue;
-			result.set(current, true);
-			for (target in successors(current))
-				if (!escapeTargets.exists(target) && !result.exists(target))
-					pending.push(target);
-		}
-		return result;
 	}
 
 	/**
@@ -2795,6 +3001,18 @@ private class CBodyControlFlowAnalysis {
 						exitsByIndex.set(targetIndex, true);
 			final exitIndices = [for (targetIndex in exitsByIndex.keys()) targetIndex];
 			exitIndices.sort((left, right) -> left - right);
+			naturalLoops.push(loop);
+			// A loop with no exit can never resolve, so the completion search
+			// ignores it; leaving it out of the indexes keeps that rule in one place.
+			final templateIndex = completionLoopTemplates.length;
+			if (exitIndices.length > 0) {
+				for (nodeIndex in nodeIndices)
+					templatesByNodeIndex[nodeIndex].push(templateIndex);
+				for (exitIndex in exitIndices)
+					templatesByExitIndex[exitIndex].push(templateIndex);
+			}
+			completionTemplateGenerationByIndex.push(0);
+			completionTemplateRemainingByIndex.push(-1);
 			completionLoopTemplates.push(new CBodyCompletionLoopTemplate(nodeIndices, exitIndices));
 		}
 	}
@@ -2808,7 +3026,7 @@ private class CBodyControlFlowAnalysis {
 	}
 
 	function scanIrreducibleComponents(admitted:Map<String, Bool>, entries:Map<String, Bool>):Void {
-		for (component in stronglyConnectedComponents(admitted)) {
+		for (component in stronglyConnectedComponents(admitted, orderedReachable)) {
 			final members = setOf(component);
 			final cyclic = component.length > 1 || successors(component[0]).indexOf(component[0]) != -1;
 			if (!cyclic)
@@ -2855,8 +3073,15 @@ private class CBodyControlFlowAnalysis {
 		pops a component when its root finishes, and passes a finished child's
 		low link to its parent at that moment, so the components and their order
 		are unchanged.
+
+		`roots` names the blocks to start walks from, in order. The irreducible
+		scan passes every reachable block; a continuation index passes only its
+		own region, so building it costs time in proportion to that region
+		instead of the whole function. Any order finds the same components,
+		but a fixed order keeps their numbering, and so the work counts,
+		deterministic.
 	**/
-	function stronglyConnectedComponents(admitted:Map<String, Bool>):Array<Array<String>> {
+	function stronglyConnectedComponents(admitted:Map<String, Bool>, roots:Array<String>):Array<Array<String>> {
 		final indexByBlock:Map<String, Int> = [];
 		final lowByBlock:Map<String, Int> = [];
 		final onStack:Map<String, Bool> = [];
@@ -2872,7 +3097,7 @@ private class CBodyControlFlowAnalysis {
 			onStack.set(blockId, true);
 			frames.push(new CBodyComponentFrame(blockId, successors(blockId)));
 		}
-		for (root in orderedReachable) {
+		for (root in roots) {
 			if (!admitted.exists(root) || indexByBlock.exists(root))
 				continue;
 			enter(root);
@@ -3364,6 +3589,220 @@ private class CBodyNormalJoinRanking {
 			index = child;
 		}
 		return best;
+	}
+}
+
+/**
+	Pure facts about one allowed region, kept for every proof that uses it.
+
+	A region is the block set a proof may use: the whole function
+	(`CBodyControlFlowAnalysis.reachable`) or one loop's frozen node set. Each
+	fact below depends only on the region and on the function's fixed graph,
+	so it is computed once and reused. This is a mutable class, not a record,
+	because the facts fill in lazily. Its owner keeps it as long as the
+	analysis lives; see `CBodyControlFlowAnalysis.regionFacts`.
+**/
+private class CBodyRegionFacts {
+	public final allowed:Map<String, Bool>;
+
+	/** Blocks whose every path ends in return, throw, or unreachable; null until first needed. */
+	public var abruptCompletion:Null<Map<String, Bool>> = null;
+
+	/** One continuation index per escape set, keyed by the escape ids. */
+	public final continuationIndexByEscapes:Map<String, CBodyContinuationIndex> = [];
+
+	/** Whether each loop template checked so far lies wholly in the region, by template index. */
+	public final templateAdmission:Map<Int, Bool> = [];
+
+	public function new(allowed:Map<String, Bool>) {
+		this.allowed = allowed;
+	}
+}
+
+/**
+	The component order that answers most continuation questions at once.
+
+	The *continuation* of a candidate block is the candidate plus every block
+	it reaches while staying in the region and away from the escape targets.
+	Call that graph G'. This index stores G''s strongly connected components
+	(groups of blocks that all reach one another) by their Tarjan emission
+	number, and for each component its `low`: the smallest emission number
+	it reaches, itself included.
+
+	Tarjan's algorithm emits a component only after every component it
+	reaches. So if a block p reaches a block q in another component, then p's
+	number is larger than q's and p's `low` is at most q's. A question that
+	breaks either rule has the answer "no" without a walk. On an early-return
+	ladder, "does the next check reach this check's return?" always breaks one
+	of them, whichever arm the walk visited first.
+
+	The earlier design walked each candidate's whole continuation for every
+	proof. Another exact choice is a transitive-closure table: one bit set per
+	block holding everything it reaches. That table costs about N² bits to
+	build for N blocks, while this index costs one Tarjan walk, and together
+	with the lazy walk in `CBodyContinuation` it answers the questions the
+	order cannot settle in at most one continuation walk per proof.
+
+	The index is immutable and lives as long as its `CBodyRegionFacts`.
+**/
+private class CBodyContinuationIndex {
+	/** Emission number of the component that holds each block of G'; absent means not in G'. */
+	public final componentByBlock:Map<String, Int>;
+
+	public final lowByComponent:Array<Int>;
+
+	public function new(componentByBlock:Map<String, Int>, lowByComponent:Array<Int>) {
+		this.componentByBlock = componentByBlock;
+		this.lowByComponent = lowByComponent;
+	}
+}
+
+/**
+	Answers "is this block in the candidate's continuation?" for one proof.
+
+	**What.** `contains(q)` is true exactly when `q` is the candidate or the
+	candidate reaches `q` through blocks of the region that are not escape
+	targets. That is the set the earlier proof built in full for every
+	candidate, by one walk over the whole continuation.
+
+	**Why.** That walk was the last part of the proof that grew with the size
+	of the function. An early-return ladder with N blocks made about N/2
+	proofs, each walking the rest of the ladder: about N²/4 block visits.
+
+	**How.** `CBodyContinuationIndex` answers "yes" when both blocks share a
+	component and "no" when the component order rules `q` out. Otherwise one
+	breadth-first walk from the candidate runs only through blocks whose
+	component number is at least the smallest one asked about so far, because
+	only such blocks can reach the block asked about. A block with a smaller
+	number is reached but put aside in a heap. A later question about a
+	smaller number takes those blocks back, so the walk resumes and never
+	expands a block twice; every block it reaches is remembered as a "yes".
+	A proof's walk therefore costs at most one walk over the continuation, as
+	before, and usually nothing.
+**/
+private class CBodyContinuation {
+	final analysis:CBodyControlFlowAnalysis;
+	final index:CBodyContinuationIndex;
+	final candidate:String;
+	final candidateComponent:Int;
+	final reached:Map<String, Bool> = [];
+	final frontier:Array<String> = [];
+	var frontierIndex:Int = 0;
+
+	/**
+		Reached blocks that the walk has not expanded, as a binary max-heap.
+
+		`parkedComponents[i]` is the component number of `parkedBlocks[i]` and
+		is the heap's sort key; the two arrays always move together. Parallel
+		arrays avoid one small object per parked block.
+	**/
+	final parkedBlocks:Array<String> = [];
+
+	final parkedComponents:Array<Int> = [];
+
+	/** Blocks whose component number is at least this bound may be expanded. */
+	var bound:Int;
+
+	public var queries(default, null):Int = 0;
+	public var searchVisits(default, null):Int = 0;
+
+	/** Whether any question needed the walk. */
+	public var searched(default, null):Bool = false;
+
+	public function new(analysis:CBodyControlFlowAnalysis, index:CBodyContinuationIndex, candidate:String) {
+		this.analysis = analysis;
+		this.index = index;
+		this.candidate = candidate;
+		final component = index.componentByBlock.get(candidate);
+		if (component == null)
+			throw new CBodyEmissionError('continuation candidate `$candidate` in `${analysis.fn.id}` is outside its region or is an escape target');
+		candidateComponent = component;
+		bound = component;
+	}
+
+	public function contains(blockId:String):Bool {
+		queries++;
+		if (blockId == candidate)
+			return true;
+		final component = index.componentByBlock.get(blockId);
+		if (component == null)
+			return false;
+		if (component == candidateComponent)
+			return true;
+		if (component > candidateComponent || index.lowByComponent[candidateComponent] > index.lowByComponent[component])
+			return false;
+		if (reached.exists(blockId))
+			return true;
+		if (!searched) {
+			searched = true;
+			reached.set(candidate, true);
+			frontier.push(candidate);
+		}
+		if (component < bound) {
+			bound = component;
+			while (parkedBlocks.length > 0 && parkedComponents[0] >= bound)
+				frontier.push(popParked());
+		}
+		while (frontierIndex < frontier.length) {
+			final current = frontier[frontierIndex++];
+			searchVisits++;
+			for (target in analysis.successors(current)) {
+				if (reached.exists(target))
+					continue;
+				final targetComponent = index.componentByBlock.get(target);
+				if (targetComponent == null)
+					continue;
+				reached.set(target, true);
+				if (targetComponent < bound)
+					park(target, targetComponent);
+				else
+					frontier.push(target);
+			}
+			if (reached.exists(blockId))
+				return true;
+		}
+		return false;
+	}
+
+	function park(blockId:String, component:Int):Void {
+		var position = parkedBlocks.length;
+		parkedBlocks.push(blockId);
+		parkedComponents.push(component);
+		while (position > 0) {
+			final parent = (position - 1) >> 1;
+			if (parkedComponents[parent] >= component)
+				break;
+			parkedBlocks[position] = parkedBlocks[parent];
+			parkedComponents[position] = parkedComponents[parent];
+			position = parent;
+		}
+		parkedBlocks[position] = blockId;
+		parkedComponents[position] = component;
+	}
+
+	function popParked():String {
+		final top = parkedBlocks[0];
+		final lastBlock = parkedBlocks.pop();
+		final lastComponent = parkedComponents.pop();
+		final size = parkedBlocks.length;
+		if (size == 0 || lastBlock == null || lastComponent == null)
+			return top;
+		var position = 0;
+		while (true) {
+			final left = position * 2 + 1;
+			if (left >= size)
+				break;
+			final right = left + 1;
+			final child = right < size && parkedComponents[right] > parkedComponents[left] ? right : left;
+			if (parkedComponents[child] <= lastComponent)
+				break;
+			parkedBlocks[position] = parkedBlocks[child];
+			parkedComponents[position] = parkedComponents[child];
+			position = child;
+		}
+		parkedBlocks[position] = lastBlock;
+		parkedComponents[position] = lastComponent;
+		return top;
 	}
 }
 
