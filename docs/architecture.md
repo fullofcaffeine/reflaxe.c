@@ -270,6 +270,25 @@ and SHA-256 path. The cache records hit, miss, retained-entry, and retained-byte
 counts. It never retains `TypedExpr`, Haxe types or positions, HxcIR, CAST,
 `CompilationContext`, or an output manager.
 
+When the compiler runs in Eval, the normal SHA-256 path hands inputs of at
+least 1,024 bytes to a native hasher if one is available
+(`src/reflaxe/c/NativeSha256.hx`, `haxe_c-wlap.26`). It is an optional host
+dependency: `python3`, or `python`, started with `-I` to run a fixed hashing
+script. The compiler reads the helper's banner before writing anything to it,
+trusts it only after a self-check digest equals the interpreted
+implementation's, and falls back to the interpreted path for that request on
+any failure. Digests are identical either way, so artifacts and manifests do
+not depend on whether Python is present. One helper serves one compiler
+request; it is closed at the request's end, on the abort paths, and before a
+fatal diagnostic, and on POSIX it closes inherited descriptors so it never holds
+the compiler server's sockets. The define `reflaxe_c_disable_native_sha256`
+forces the interpreted path. Known limits: a helper killed from outside while
+the compiler writes to it can end the compiler with a broken-pipe signal, which
+the pinned Haxe launcher and `haxe --connect` then report as exit 0
+(`haxe_c-wlap.40`); a helper that stops answering blocks the request; and
+Windows behaviour has not yet been tested on a real host, where inherited
+sockets are not closed.
+
 Publication follows Reflaxe's output lifecycle. The request starts with a fresh
 lookup, generated files receive their addresses, Reflaxe writes the complete
 artifact set, applies its stale-file policy, and writes its ownership metadata.

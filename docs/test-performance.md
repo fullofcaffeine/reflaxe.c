@@ -2823,6 +2823,23 @@ source-side runtime requests and validated HxcIR observations agree, so it must
 not be skipped merely because closure projection is now cheap. Any further
 change needs narrower attribution inside that proof.
 
+### Native SHA-256 on Eval
+
+The interpreted SHA-256 was the largest single cost in the hosted per-method
+profile of a cold Caxecraft build: about 18 s (run 50360896866). The owner
+chose a native hasher with an interpreted fallback (`haxe_c-wlap.33`), and
+`haxe_c-wlap.26` added it; `docs/architecture.md` describes the helper and its
+limits. Compile times therefore depend on whether `python3` (or `python`) is
+available on the build host, while every digest and artifact stays identical.
+
+Each profiled request records five deterministic counters:
+`digest.native-sha256-calls` and `digest.native-sha256-bytes` for inputs the
+helper hashed, `digest.eval-sha256-calls` and `digest.eval-sha256-bytes` for
+inputs hashed in Eval (inputs under 1,024 bytes, and every input when no helper
+was available), and `digest.native-sha256-helpers` for helpers started. The
+saving itself must be read from a hosted profile; no timing claim is made from
+a loaded local host.
+
 ### Eval cost rules for compiler code
 
 The compiler runs inside the Haxe 5 Eval interpreter, so ordinary-looking

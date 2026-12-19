@@ -10,6 +10,7 @@ import reflaxe.data.ClassVarData;
 import reflaxe.data.EnumOptionData;
 import reflaxe.output.DataAndFileInfo;
 import reflaxe.output.StringOrBytes;
+import reflaxe.c.NativeSha256;
 import reflaxe.c.CDiagnostic.CDiagnosticId;
 import reflaxe.c.CPhaseTiming.CProfileCounterId;
 import reflaxe.c.CPhaseTiming.CPhaseTimer;
@@ -40,6 +41,21 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 	}
 
 	override public function filterTypes(moduleTypes:Array<ModuleType>):Array<ModuleType> {
+		// The first compiler hook of a request: source files are hashed during
+		// capture, so the native SHA-256 helper's request starts here. The
+		// wrappers here and in onCompileEnd and generateFilesManually close the
+		// helper on a thrown error and rethrow the same value; Eval then reports
+		// the uncaught exception at that `throw`, not at its original site.
+		NativeSha256.beginRequest(Context.defined(NativeSha256.DISABLE_DEFINE));
+		try {
+			return captureTypes(moduleTypes);
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function captureTypes(moduleTypes:Array<ModuleType>):Array<ModuleType> {
 		// This runs before Reflaxe filters callbacks, so typedefs and externs are
 		// retained even when no individual callback would compile them. Capture
 		// expressions now as well: the framework may replace field expressions
@@ -84,6 +100,15 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 	}
 
 	override public function onCompileEnd():Void {
+		try {
+			compileRequest();
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function compileRequest():Void {
 		final context = requireContext();
 		final program = currentProgram;
 		currentProgram = null;
@@ -100,8 +125,18 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 	}
 
 	override public function generateFilesManually():Void {
+		try {
+			writeGeneratedFiles();
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function writeGeneratedFiles():Void {
 		if (output == null) {
 			GeneratedFileDigestCache.abortRequest();
+			NativeSha256.endRequest();
 			CBodyControlFlowPlanCache.abortRequest();
 			CBodyFunctionReplayCache.abortRequest();
 			CSymbolRegistry.abortCacheRequest();
@@ -117,6 +152,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			CPhaseTiming.stop(outputTimer);
 			outputTimer = null;
 			GeneratedFileDigestCache.abortRequest();
+			NativeSha256.endRequest();
 			CBodyControlFlowPlanCache.abortRequest();
 			CBodyFunctionReplayCache.abortRequest();
 			CSymbolRegistry.abortCacheRequest();
@@ -140,6 +176,13 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		final functionReplayStats = CBodyFunctionReplayCache.completeRequest();
 		final controlFlowStats = CBodyControlFlowPlanCache.completeRequest();
 		GeneratedFileDigestCache.completeRequest(generatedFiles);
+		final digests = NativeSha256.requestCounts();
+		CPhaseTiming.setCounter(CPCounterDigestNativeCalls, digests.nativeCalls);
+		CPhaseTiming.setCounterFloat(CPCounterDigestNativeBytes, digests.nativeBytes);
+		CPhaseTiming.setCounter(CPCounterDigestEvalCalls, digests.evalCalls);
+		CPhaseTiming.setCounterFloat(CPCounterDigestEvalBytes, digests.evalBytes);
+		CPhaseTiming.setCounter(CPCounterDigestNativeHelpers, digests.helpersStarted);
+		NativeSha256.endRequest();
 		CSymbolRegistry.completeCacheRequest();
 		if (Context.defined(CBodyFunctionReplayCache.REPORT_DEFINE))
 			Sys.println(CBodyFunctionReplayCache.REPORT_PREFIX + Json.stringify(functionReplayStats));

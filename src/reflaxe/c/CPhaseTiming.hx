@@ -163,6 +163,11 @@ enum abstract CProfileCounterId(String) to String {
 	var CPCounterGeneratedDigestCacheRetainedBytes = "artifacts.digest-cache-retained-bytes";
 	var CPCounterGeneratedDigestCacheRetainedEntries = "artifacts.digest-cache-retained-entries";
 	var CPCounterGeneratedFiles = "artifacts.files";
+	var CPCounterDigestNativeCalls = "digest.native-sha256-calls";
+	var CPCounterDigestNativeBytes = "digest.native-sha256-bytes";
+	var CPCounterDigestEvalCalls = "digest.eval-sha256-calls";
+	var CPCounterDigestEvalBytes = "digest.eval-sha256-bytes";
+	var CPCounterDigestNativeHelpers = "digest.native-sha256-helpers";
 	var CPCounterGeneratedBytes = "artifacts.bytes";
 	var CPCounterPriorOwnedFiles = "output.prior-owned-files";
 	var CPCounterPlannedOutputFiles = "output.planned-files";
