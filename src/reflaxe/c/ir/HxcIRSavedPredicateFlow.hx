@@ -2,6 +2,9 @@ package reflaxe.c.ir;
 
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRControlFlowAnalysis.HxcIRControlFlowFacts;
+import reflaxe.c.ir.HxcIRDataflow.HxcIRFlowSchedule;
+import reflaxe.c.ir.HxcIRDataflow.HxcIRForwardProblem;
+import reflaxe.c.ir.HxcIRDataflow.solveForward;
 
 /**
 	Recover the meaning of a saved Boolean before a nullable class field read.
@@ -13,6 +16,12 @@ import reflaxe.c.ir.HxcIRControlFlowAnalysis.HxcIRControlFlowFacts;
 	The analysis follows forward jump and branch edges. All incoming edges must
 	agree before a fact survives a join. Each Boolean carries at most one implied
 	pointer, which bounds the size of the proof even for nested conditions.
+
+	The block loop is the shared `IRFSAcyclicCut` schedule of `HxcIRDataflow`:
+	one pass in reverse postorder. A loop's back edge, or an edge from a block
+	that published nothing, leaves its target with no facts, so a loop header
+	never inherits a saved decision from its own body. The rules this analysis
+	adds to that schedule are listed on `PredicateProblem` below.
 **/
 class HxcIRSavedPredicateFlow {
 	final fields:Map<String, String> = [];
@@ -22,7 +31,8 @@ class HxcIRSavedPredicateFlow {
 		proof annotations.
 
 		Exposure, failure edges, and identity come from the shared per-function
-		`exposure`, built on the same block graph as `graph`. This analysis gives
+		`exposure`, which must be built on `graph.graph`: the schedule walks
+		that graph, and the block facts use its slots. This analysis gives
 		up on a contained-runtime exception strategy or, as its cheap first
 		filter, a function with no `haxe.class-reference.not-equal` presence
 		test; then on any duplicate ID, a `setjmp` frame, or a `finally`
@@ -37,53 +47,12 @@ class HxcIRSavedPredicateFlow {
 		final identity = exposure.identity();
 		if (exposure.hasDuplicateId() || identity.hasSetJmp || identity.hasFinallyCleanup)
 			return;
-		final slots = new PredicateSlots(fn, exposure);
-		final blocks = exposure.graph.index;
-		final exits:Map<String, PredicateExit> = [];
-		for (id in graph.orderedBlockIds()) {
-			final slot = blocks.blockSlot(id);
-			if (slot < 0)
-				continue;
-			final block = blocks.block(slot);
-			if (block.terminator == null || exposure.hasFailureEdge(slot))
-				continue;
-			var state:Null<PresenceFacts> = null;
-			if (id != fn.entryBlockId)
-				for (prior in graph.predecessorsOf(id)) {
-					final exit = exits.get(prior);
-					// A missing exit includes backedges, cleanup and failure transfers.
-					if (exit == null) {
-						state = new PresenceFacts();
-						break;
-					}
-					final incoming = exit.base.copy();
-					if (exit.trueTarget == id && exit.implied != null)
-						incoming.present = exit.implied;
-					if (state == null)
-						state = incoming;
-					else
-						state.intersect(incoming);
-				}
-			final facts = state == null ? new PresenceFacts() : state;
-			final transfer = new PredicateBlock(slots, facts);
-			for (instruction in block.instructions) {
-				final receiver = transfer.fieldReceiver(instruction);
-				if (receiver != null)
-					fields.set(instruction.id, receiver);
-				transfer.observe(instruction);
-			}
-			switch block.terminator.kind {
-				case IRTJump(edge) if (edge.cleanup.length == 0):
-					exits.set(id, {base: facts, trueTarget: null, implied: null});
-				case IRTBranch(condition, yes, no) if (yes.cleanup.length == 0 && no.cleanup.length == 0):
-					exits.set(id, {
-						base: facts,
-						trueTarget: yes.targetBlockId == no.targetBlockId ? null : yes.targetBlockId,
-						implied: transfer.pointerWhenTrue(condition)
-					});
-				case _:
-			}
-		}
+		// The solver walks `graph`'s slots while the problem reads the
+		// exposure's block table by the same slot numbers, so both must be the
+		// one block graph (internal invariant; never reached from input).
+		if (exposure.graph != graph.graph)
+			throw new haxe.Exception('saved-predicate flow in `${fn.id}`: the exposure and the control-flow facts use different block graphs');
+		solveForward(graph.graph, new PredicateProblem(exposure, new PredicateSlots(fn, exposure), fields), IRFSAcyclicCut);
 	}
 
 	/** Only an actual field-use instruction can consume this independently reconstructed fact. */
@@ -116,11 +85,109 @@ class HxcIRSavedPredicateFlow {
 	}
 }
 
-/** Edge-local evidence. A true branch may additionally establish one pointer's presence. */
+/**
+	Edge-local evidence for one published exit. A true branch may additionally
+	establish one pointer's presence: `trueTarget` is the block slot of that
+	true edge, or `-1` for a jump or a branch whose arms share one target.
+**/
 private typedef PredicateExit = {
 	final base:PresenceFacts;
-	final trueTarget:Null<String>;
+	final trueTarget:Int;
 	final implied:Null<String>;
+}
+
+/**
+	The saved-predicate rules as hooks of the shared `IRFSAcyclicCut` driver.
+
+	- A block with no terminator or with a failure edge is not visited.
+	- The entry and a cut join start from empty facts.
+	- An edge contributes a copy of its predecessor's exit facts; a branch's
+	  true edge also makes the implied pointer present when the two arms go to
+	  different blocks. Joins meet with `PresenceFacts.intersect`, and an empty
+	  state absorbs every later meet, so the join stops there.
+	- The transfer records each proven field read before it observes the
+	  instruction, and the exit state is the very object the transfer changed.
+	- Only a jump, or a branch, with no edge cleanup publishes. `transfer`
+	  stores that exit in `exits`, and `publishes` reports whether it did.
+
+	The join state lives in `state` between `beginJoin` and `transfer`; exits
+	live in an array indexed by block slot, so no map is keyed by a block.
+**/
+private class PredicateProblem extends HxcIRForwardProblem {
+	final blocks:HxcIRFunctionIndex;
+	final exposure:HxcIRLocalExposure;
+	final slots:PredicateSlots;
+	final fields:Map<String, String>;
+	final exits:Array<Null<PredicateExit>>;
+	var state:Null<PresenceFacts> = null;
+
+	public function new(exposure:HxcIRLocalExposure, slots:PredicateSlots, fields:Map<String, String>) {
+		super();
+		blocks = exposure.graph.index;
+		this.exposure = exposure;
+		this.slots = slots;
+		this.fields = fields;
+		exits = [for (_ in 0...blocks.blockCount) null];
+	}
+
+	override public function visits(block:Int):Bool
+		return blocks.block(block).terminator != null && !exposure.hasFailureEdge(block);
+
+	override public function seedEntry(block:Int):Void
+		state = new PresenceFacts();
+
+	override public function beginJoin(block:Int):Void
+		state = null;
+
+	override public function joinEdge(predecessor:Int, block:Int):Bool {
+		final exit = exits[predecessor];
+		// The driver joins only published predecessors (internal invariant).
+		if (exit == null)
+			throw new haxe.Exception('saved-predicate flow: block slot $predecessor joined without an exit');
+		final incoming = exit.base.copy();
+		if (exit.trueTarget == block && exit.implied != null)
+			incoming.present = exit.implied;
+		final current = state;
+		if (current == null) {
+			state = incoming;
+			return !incoming.isEmpty();
+		}
+		current.intersect(incoming);
+		return !current.isEmpty();
+	}
+
+	override public function joinCut(block:Int):Void
+		state = new PresenceFacts();
+
+	override public function transfer(block:Int):Void {
+		final current = state;
+		final facts = current == null ? new PresenceFacts() : current;
+		state = null;
+		final node = blocks.block(block);
+		final transfer = new PredicateBlock(slots, facts);
+		for (instruction in node.instructions) {
+			final receiver = transfer.fieldReceiver(instruction);
+			if (receiver != null)
+				fields.set(instruction.id, receiver);
+			transfer.observe(instruction);
+		}
+		final terminator = node.terminator;
+		if (terminator != null)
+			switch terminator.kind {
+				case IRTJump(edge) if (edge.cleanup.length == 0):
+					exits[block] = {base: facts, trueTarget: -1, implied: null};
+				case IRTBranch(condition, yes, no) if (yes.cleanup.length == 0 && no.cleanup.length == 0):
+					exits[block] = {
+						base: facts,
+						trueTarget: yes.targetBlockId == no.targetBlockId ? -1 : blocks.blockSlot(yes.targetBlockId),
+						implied: transfer.pointerWhenTrue(condition)
+					};
+				case _:
+			}
+	}
+
+	override public function publishes(block:Int):Bool
+		return exits[block] != null;
 }
 
 /** A false literal cannot reach a true branch. Other known decisions require one present pointer. */
@@ -135,6 +202,10 @@ private class PresenceFacts {
 	public var saved:Map<String, SavedDecision> = [];
 
 	public function new() {}
+
+	/** No present pointer and no saved decision: a meet cannot change this state. */
+	public function isEmpty():Bool
+		return present == null && !saved.keys().hasNext();
 
 	public function copy():PresenceFacts {
 		final result = new PresenceFacts();
