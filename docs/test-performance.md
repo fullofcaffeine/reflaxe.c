@@ -2082,6 +2082,8 @@ far faster than the source program.
 The replacement keeps the exact selection rule but changes the work order:
 compute graph distances once, rank candidates using the existing score, then
 run the expensive validity proof until the first valid candidate is found.
+Since `haxe_c-wlap.6` the ranking itself is lazy and the proof no longer walks
+the rest of the function; see "Near-linear structured control flow" below.
 Successor lists are also derived once per request instead of rebuilt during
 every graph walk. A deterministic 30-branch work-counter fixture prevents a
 return to exhaustive candidate proof.
@@ -2166,7 +2168,9 @@ limited to one function in one compile. The validator still interprets and
 checks every plan node itself; it reuses only an immutable graph fact, never the
 builder's decision that a plan is valid. A reducible-diamond fixture proves one
 computation plus a later cache hit and accounts for every query with
-machine-independent work counters.
+machine-independent work counters. Since `haxe_c-wlap.6` the first
+computation is itself a single index lookup; see "Near-linear structured
+control flow" below.
 
 One-sample full-playable profiles were both **contended diagnostics**, with
 different host load, so their 25.795s and 22.318s wall values are not an
@@ -2177,6 +2181,85 @@ tree digest
 `65d62650fe99b2fcac78ffe9e4a66293e2ab3b11f352be89c44ecff06db4749d`.
 This is a small, bounded reuse win; generated-file hashing and other larger
 allocation owners remain higher priorities.
+
+### Near-linear structured control flow (2026-12-19)
+
+Control-flow planning turns each function's HxcIR blocks into C `if`, loop,
+and `switch` structure. Before `haxe_c-wlap.6`, several of its steps did work
+for every branch that grew with the size of the whole function, so a long
+function cost about the square of its block count. An *early-return ladder*,
+a long run of `if (c) return;` checks, showed it most clearly: a 2,001-block
+ladder took 17.9 s to plan in Eval on a loaded local host, and one 714-block
+function in the playable game did two thirds of all the planner's search
+work.
+
+Five changes removed that cost for the common shapes. Each keeps every plan
+and every generated C byte exactly as before. A temporary cross-check ran the
+old code beside the new code on every query, across the evaluation-order
+probe and all 30 snapshot suites, and a deliberate mutation proved each
+cross-check live before it was removed.
+
+- **Iterative component walk** (`haxe_c-wlap.42`). The strongly connected
+  component walk used recursion, one interpreter call per block on the
+  longest path, and a 5,000-block straight chain overflowed the Eval stack.
+  It now keeps its own frame stack.
+- **Immediate post-dominator index.** A block's nearest post-dominator (the
+  next block that every path from it must reach) was found by testing every
+  block against every candidate. For a block that can reach the exit, it is
+  now the one block whose own post-dominator set equals this block's set
+  without this block, which one index lookup finds.
+- **Lazy normal-join ranking.** The *normal join* is the block where a
+  branch's ordinary paths meet again. The search ran a full walk from every
+  arm, scored every block, and sorted them. It now walks from all arms level
+  by level and hands out a candidate only when no unexplored block could
+  still rank before it in the old order.
+- **Continuation index.** Each join proof asked whether certain blocks lie
+  on the path after the candidate. One index per region, built from the
+  components numbered in Tarjan emission order with each component's lowest
+  reachable number, answers most questions without walking. The rest take
+  one bounded walk per proof.
+- **Local completion and region facts.** The completion check runs over the
+  region the arms can reach instead of the whole function. Its facts are
+  computed once per region: the whole function, or one loop whose node set is
+  frozen.
+
+The deterministic counters on synthetic early-return ladders now grow in
+proportion to the block count. At 2,001 blocks the distance-walk visits fell
+from 1,001,000 to 1,001 and the forward-walk visits from 1,000,000 to 2,001.
+The evaluation-order probe guards this: from 301 to 1,201 blocks, the work per
+block of top-level, `while`-loop, and `switch` ladders may grow at most
+15 percent.
+
+Hosted evidence, `playable` cold, `ubuntu-latest` with `Intel(R) Xeon(R)
+6975P-C` in both runs, all samples representative. The runs are
+[50434651727](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/50434651727)
+(before, commit `6a40e93c`) and
+[50460101692](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/50460101692)
+(after, commit `9cef2d98`).
+
+| Median exclusive detail | Before | After |
+| --- | ---: | ---: |
+| body control-flow construction | 1,544 ms | 1,019 ms |
+| body control-flow validation | 229 ms | 164 ms |
+| All body control-flow details | 3,654 ms | 3,185 ms |
+| Cold wall median | 63.6 s | 62.8 s |
+
+| Deterministic counter, whole build | Before | After |
+| --- | ---: | ---: |
+| Distance-walk visits | 201,817 | 79,344 |
+| Forward-walk visits | 178,565 | 32,230 |
+| The 714-block function: distance / forward visits | 128,888 / 125,868 | 49,020 / 1,544 |
+
+The other control-flow details moved by about 5 percent in each direction,
+which is within run-to-run noise. Warm builds reuse cached plans, so they do
+not run these details.
+
+Limits: two synthetic shapes are still quadratic, though cheaper than
+before: nested loops, and a shared return tail inside a loop. The eager
+validator, loop-boundary, and preferred-candidate paths still walk from every
+arm, which is most of the 49,020 visits left in the 714-block function.
+`haxe_c-wlap.47` owns them. Deep `else if` chains can still exhaust the
+interpreter stack in other recursive walks (`haxe_c-wlap.43`).
 
 ### Function-attributed typed-body work
 
