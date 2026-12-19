@@ -518,6 +518,53 @@ class EvaluationOrderProbe {
 		if (ladderResult.work.abruptCompletionSetWorklistDequeues > maximumAbruptCompletionWork)
 			throw new haxe.Exception('early-return ladder dequeued ${ladderResult.work.abruptCompletionSetWorklistDequeues} abrupt-completion blocks; '
 				+ 'the reverse worklist may resolve each block at most once per search');
+		// Every branch of an early-return ladder asks for a normal join, and
+		// before the last check the best candidate is the next check. Ranking
+		// candidates once walked the whole rest of the function for each branch
+		// and sorted every block, so a 2,001-block ladder made about one million
+		// distance visits (haxe_c-wlap.6). The lazy ranking stops once the next
+		// check is certain, so its visits must grow in a straight line with the
+		// ladder. The separate proof walks (`forwardReachabilityBlockVisits`)
+		// are still quadratic here; a later step of haxe_c-wlap.6 owns them.
+		final longLadderSteps = 300;
+		final longLadderBlocks:Array<HxcIRBlock> = [];
+		for (index in 0...longLadderSteps) {
+			final next = index == longLadderSteps - 1 ? "common-tail" : 'check-${index + 1}';
+			longLadderBlocks.push(syntheticBlock('check-$index', IRTBranch("condition", plainEdge('early-return-$index'), plainEdge(next)), source));
+		}
+		for (index in 0...longLadderSteps)
+			longLadderBlocks.push(syntheticBlock('early-return-$index', IRTReturn(null, []), source));
+		longLadderBlocks.push(syntheticBlock("common-tail", IRTReturn(null, []), source));
+		final longLadder = syntheticFunction("synthetic.long-early-return-ladder", [condition], "check-0", longLadderBlocks, source);
+		final longLadderResult = planner.planWithWorkReport(longLadder);
+		requireStructured('${longLadderBlocks.length}-block early-return ladder', longLadder, longLadderResult.plan, verifier);
+		final longLadderWork = longLadderResult.work;
+		if (longLadderWork.normalJoinSearches < longLadderSteps)
+			throw new haxe.Exception('long early-return ladder ran only ${longLadderWork.normalJoinSearches} normal-join searches');
+		if (longLadderWork.normalJoinDistanceBlockVisits > longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder made ${longLadderWork.normalJoinDistanceBlockVisits} normal-join distance visits; '
+				+ 'the lazy ranking must stay within one visit per block (${longLadderBlocks.length})');
+		// The work count would also stay small if the ranking stopped too early
+		// and picked a worse join, so check the chosen joins: each check before
+		// the last must rejoin at the next check, the arm that keeps going. The
+		// last check's arms both return, so neither arm keeps going there.
+		switch longLadderResult.plan {
+			case CCFStructured(root, _):
+				if (root.nodes.length < longLadderSteps)
+					throw new haxe.Exception('long early-return ladder plan has only ${root.nodes.length} top-level nodes');
+				for (index in 0...longLadderSteps - 1) {
+					final expected = 'check-${index + 1}';
+					switch root.nodes[index] {
+						case CFNIf(blockId, _, _, _, CBPNormalJoin(join)):
+							if (blockId != 'check-$index' || join != expected)
+								throw new haxe.Exception('ladder step $index joined `$blockId` at `$join`; expected `check-$index` at `$expected`');
+						case _:
+							throw new haxe.Exception('ladder step $index was not planned as an if with a normal-join proof');
+					}
+				}
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("long early-return ladder selected an unstructured plan");
+		}
 		// A long straight-line function once overflowed the interpreter stack:
 		// the strongly-connected-component walk recursed once per block on
 		// the longest path (haxe_c-wlap.42). 5,000 blocks is well past the
