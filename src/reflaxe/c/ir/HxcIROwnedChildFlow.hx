@@ -48,9 +48,10 @@ import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 	facts, and `retainedWitnesses()` a copy of every parent check that some
 	fact relies on, so a consumer can change neither the stored answers nor
 	another consumer's tracker. The object belongs to one function and one
-	pass. The coalescer removes null checks while it still reads these
-	answers. The stored answers describe the function as it was before any
-	removal, and they are not recomputed. That is sound for two reasons.
+	pass. The coalescer reads every answer while it plans, before it removes
+	any null check, so the stored answers describe the function as it was
+	before those removals. The planned function must still support them, and
+	it does for two reasons.
 	First, the coalescer never removes a check that `retainedWitnesses()`
 	names, so no stored fact loses the check it relies on. Second, removing a
 	check changes no edge, failure edge, cleanup, or local declaration. A

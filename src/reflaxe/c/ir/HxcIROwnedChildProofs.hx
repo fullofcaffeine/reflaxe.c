@@ -179,9 +179,9 @@ class HxcIROwnedChildProofs {
 
 	The tables describe `fn.locals` and `fn.borrowedClassLocalIds` when the
 	object was built. They stay true while the owning flow is in use: the
-	null-check coalescer only removes `IRIONullCheck` instructions between
-	building the flow and its last `forBlock` request, and never touches
-	`fn.locals` or `fn.borrowedClassLocalIds`; the validator does not edit the
+	null-check coalescer edits nothing between building the flow and its last
+	`forBlock` request, later removes only `IRIONullCheck` instructions, and
+	never touches `fn.locals` or `fn.borrowedClassLocalIds`; the validator does not edit the
 	function. A pass that adds, removes, or replaces a local must
 	build a new flow.
 

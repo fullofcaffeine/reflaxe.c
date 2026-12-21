@@ -89,8 +89,9 @@ import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 	binary search over strings in that list. Here `dominates` compares four
 	integers, with no string comparison and no list. The sorted lists are still
 	built the same way, by copying the parent's list and inserting one ID, but
-	only for blocks somebody asks about. That saving is small today, because
-	both current callers ask for almost every block. Map-based sets keyed by
+	only for blocks somebody asks about. That saving is small in validation,
+	which asks for almost every block; the null-check coalescer uses the
+	immediate dominators instead and builds no list. Map-based sets keyed by
 	block objects are ruled out by Eval cost rule 1, and a type-parameterized
 	framework is avoided so that the all-sources gate, which also lowers this
 	module through haxe.c, keeps its pinned boundary.
