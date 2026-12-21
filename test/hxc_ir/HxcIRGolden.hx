@@ -309,6 +309,9 @@ class HxcIRGolden {
 		verifySavedPredicateUnpublishedJoin(validator);
 		verifyOwnedChildProofs(validator);
 		verifyCheckedLocalReloads(validator);
+		verifyDominatorUnionCoalescing(validator);
+		verifyDominatorUnionFailureJump(validator);
+		verifyDominatorUnionDuplicateBlock();
 		verifySharedExposure();
 		verifyUseDef();
 		verifyOwnedChildCleanupFlow(validator);
@@ -2539,6 +2542,18 @@ class HxcIRGolden {
 				requireInvalidMarker(program, "requires a preceding dominating null check", 'saved decision after ${variant}');
 			}
 		}
+
+		// Two guards in a row before one proven read: removing the second makes
+		// the first one "immediately before" the read, so both must go.
+		final doubled = savedPredicateProgram(Present);
+		final reads = [for (node in doubled.modules[0].functions[0].blocks) if (node.id == "read") node][0];
+		reads.instructions.insert(1, instruction("field.guard.first", null, IRIONullCheck("after", IRNCPCheckedAbort("portable", "debug")), file, 6));
+		validator.requireValid(doubled, PROFILE);
+		final coalescer = new CBodyNullCheckCoalescing();
+		coalescer.run(doubled, IRNCPCheckedAbort("portable", "debug"));
+		validator.requireValid(doubled, PROFILE);
+		if (coalescer.savedFieldChecksRemoved != 2 || reads.instructions.length != 2)
+			throw "saved predicate: both repeated guards before one proven read must go, removed " + coalescer.savedFieldChecksRemoved;
 	}
 
 	/**
@@ -2866,6 +2881,149 @@ class HxcIRGolden {
 
 		requireInvalidMarker(checkedLocalReloadProgram("copy", false), marker, "copied reload without its own check");
 		validator.requireValid(checkedLocalReloadProgram("copy-checked", false), PROFILE);
+	}
+
+	/**
+		Dominance coalescing as a union over the dominator tree (haxe_c-oogu.2).
+
+		In `entry -> left | right -> join`, a check in `entry` covers the same
+		check in `left` and `join`; a check made only in `left` does not reach
+		`join`, because the route through `right` skips it; a repeat inside one
+		block goes; and a check with another policy stays. `join -> middle -> tail`
+		has no check in `middle`, so `tail` proves that facts pass down the whole
+		dominator tree, not only from the immediate dominator. Thirty-one other
+		checks come first in `entry`, so `input` gets proof number 31 (the sign
+		bit of the first 32-bit word) and `other` gets 32 (the second word).
+		Only the dominance step removes anything here, and its counter says so.
+	**/
+	static function verifyDominatorUnionCoalescing(validator:HxcIRValidator):Void {
+		final file = "test/hxc_ir/fixtures/DominatorUnion.hx";
+		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		final debug = IRNCPCheckedAbort("portable", "debug");
+		final program = classProgram(file, [], "fixture.DominatorUnion");
+		final fn = program.modules[0].functions[0];
+		final entry:Array<HxcIRInstruction> = [];
+		for (number in 0...31) {
+			fn.parameters.push(parameter('filler.$number', reference, file, 1));
+			entry.push(instruction('entry.filler.$number', null, IRIONullCheck('filler.$number', debug), file, 2));
+			entry.push(instruction('entry.filler.$number.again', null, IRIONullCheck('filler.$number', debug), file, 2));
+		}
+		fn.parameters.push(parameter("input", reference, file, 1));
+		fn.parameters.push(parameter("other", reference, file, 1));
+		fn.parameters.push(parameter("choose", IRTBool, file, 1));
+		entry.push(instruction("entry.input", null, IRIONullCheck("input", debug), file, 2));
+		fn.blocks[0] = block(fn.entryBlockId, entry, IRTBranch("choose", edge("left"), edge("right")), file, 2);
+		fn.blocks.push(block("left", [
+			instruction("left.input", null, IRIONullCheck("input", debug), file, 3),
+			instruction("left.other", null, IRIONullCheck("other", debug), file, 3)
+		], IRTJump(edge("join")), file, 3));
+		fn.blocks.push(block("right", [], IRTJump(edge("join")), file, 4));
+		fn.blocks.push(block("join", [
+			instruction("join.input", null, IRIONullCheck("input", debug), file, 5),
+			instruction("join.other", null, IRIONullCheck("other", debug), file, 5),
+			instruction("join.other.again", null, IRIONullCheck("other", debug), file, 6),
+			instruction("join.input.release", null, IRIONullCheck("input", IRNCPCheckedAbort("portable", "release")), file, 7)
+		], IRTJump(edge("middle")), file, 5));
+		fn.blocks.push(block("middle", [], IRTJump(edge("tail")), file, 8));
+		fn.blocks.push(block("tail", [
+			instruction("tail.input", null, IRIONullCheck("input", debug), file, 9),
+			instruction("tail.other", null, IRIONullCheck("other", debug), file, 9)
+		], IRTReturn(null, []), file, 9));
+		validator.requireValid(program, PROFILE);
+		final coalescer = new CBodyNullCheckCoalescing();
+		coalescer.run(program);
+		validator.requireValid(program, PROFILE);
+		if (remainingNullChecks(program, 0).length != 32)
+			throw "dominator union: the entry block must keep all 32 checks, kept " + remainingNullChecks(program, 0).length;
+		if (remainingNullChecks(program, 1).join(",") != "left.other")
+			throw "dominator union: `left` must reuse the entry check of `input`, kept: " + remainingNullChecks(program, 1).join(",");
+		if (remainingNullChecks(program, 3).join(",") != "join.other,join.input.release")
+			throw "dominator union: `join` must keep the branch-local and other-policy checks only, kept: " + remainingNullChecks(program, 3).join(",");
+		if (remainingNullChecks(program, 5).length != 0)
+			throw "dominator union: `tail` must inherit both proofs through the check-free `middle`, kept: " + remainingNullChecks(program, 5).join(",");
+		final removed = [
+			coalescer.ownedChildChecksRemoved,
+			coalescer.savedFieldChecksRemoved,
+			coalescer.dominanceChecksRemoved,
+			coalescer.checkedLocalChecksRemoved
+		];
+		if (removed.join(",") != "0,0,36,0")
+			throw "dominator union: removed-check counters (owned-child, saved-field, dominance, checked-local) must be 0,0,36,0, were " + removed.join(",");
+	}
+
+	/**
+		A dominating block that can leave early proves nothing for later blocks.
+
+		`entry` strictly dominates `join`, but its call can fail and jump there
+		before `entry.input` runs. The check in `join` must therefore stay.
+	**/
+	static function verifyDominatorUnionFailureJump(validator:HxcIRValidator):Void {
+		final file = "test/hxc_ir/fixtures/DominatorUnionFailureJump.hx";
+		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		final debug = IRNCPCheckedAbort("portable", "debug");
+		final program = classProgram(file, [], "fixture.DominatorUnionFailureJump");
+		final fn = program.modules[0].functions[0];
+		program.modules[0].functions.push(voidFunction("fn.dominator-union.effect", "dominatorUnionEffect", file, 9, IRFCStatus(IRFException)));
+		fn.parameters.push(parameter("input", reference, file, 1));
+		fn.blocks[0] = block(fn.entryBlockId, [
+			instruction("entry.failure", null, IRIOCall(call(IRCDDirect("fn.dominator-union.effect"), [], IRTVoid, {
+				kind: IRFException,
+				target: IRFTBlock("join"),
+				arguments: [],
+				cleanup: []
+			})), file, 2),
+			instruction("entry.input", null, IRIONullCheck("input", debug), file, 3)
+		], IRTJump(edge("join")), file, 2);
+		fn.blocks.push(block("join", [instruction("join.input", null, IRIONullCheck("input", debug), file, 4)], IRTReturn(null, []), file, 4));
+		validator.requireValid(program, PROFILE);
+		new CBodyNullCheckCoalescing().run(program);
+		validator.requireValid(program, PROFILE);
+		if (remainingNullChecks(program, 1).join(",") != "join.input")
+			throw "dominator union: a failure jump that skips `entry.input` must keep the check in `join`";
+	}
+
+	/**
+		When malformed input declares one block ID twice, only the last
+		declaration is the graph node, so only its checks count as proofs. The
+		program is deliberately not validated: the validator rejects it, and this
+		pins that coalescing does not credit the shadowed declaration first.
+		The second program lists one block object twice, so both positions share
+		one instruction list, which must be edited only once.
+	**/
+	static function verifyDominatorUnionDuplicateBlock():Void {
+		final file = "test/hxc_ir/fixtures/DominatorUnionDuplicateBlock.hx";
+		final reference = IRTPointer(IRTInstance("instance.class.root"), true);
+		final debug = IRNCPCheckedAbort("portable", "debug");
+		final program = classProgram(file, [], "fixture.DominatorUnionDuplicateBlock");
+		final fn = program.modules[0].functions[0];
+		fn.parameters.push(parameter("input", reference, file, 1));
+		fn.parameters.push(parameter("other", reference, file, 1));
+		fn.blocks[0] = block(fn.entryBlockId, [], IRTJump(edge("twice")), file, 2);
+		fn.blocks.push(block("twice", [instruction("shadowed.input", null, IRIONullCheck("input", debug), file, 3)], IRTJump(edge("tail")), file, 3));
+		fn.blocks.push(block("twice", [instruction("last.other", null, IRIONullCheck("other", debug), file, 4)], IRTJump(edge("tail")), file, 4));
+		fn.blocks.push(block("tail", [
+			instruction("tail.input", null, IRIONullCheck("input", debug), file, 5),
+			instruction("tail.other", null, IRIONullCheck("other", debug), file, 5)
+		], IRTReturn(null, []), file, 5));
+		new CBodyNullCheckCoalescing().run(program);
+		final shared = classProgram(file, [], "fixture.DominatorUnionSharedBlock");
+		final sharedFn = shared.modules[0].functions[0];
+		sharedFn.parameters.push(parameter("input", reference, file, 1));
+		sharedFn.parameters.push(parameter("other", reference, file, 1));
+		sharedFn.blocks[0] = block(sharedFn.entryBlockId, [], IRTJump(edge("same")), file, 6);
+		final same = block("same", [
+			instruction("same.input", null, IRIONullCheck("input", debug), file, 7),
+			instruction("same.input.again", null, IRIONullCheck("input", debug), file, 7),
+			instruction("same.other", null, IRIONullCheck("other", debug), file, 7)
+		], IRTReturn(null, []), file, 7);
+		sharedFn.blocks.push(same);
+		sharedFn.blocks.push(same);
+		final sharedCoalescer = new CBodyNullCheckCoalescing();
+		sharedCoalescer.run(shared);
+		if (remainingNullChecks(shared, 1).join(",") != "same.input,same.other" || sharedCoalescer.dominanceChecksRemoved != 1)
+			throw "dominator union: one block object listed twice must lose only its repeated check, kept: " + remainingNullChecks(shared, 1).join(",");
+		if (remainingNullChecks(program, 3).join(",") != "tail.input")
+			throw "dominator union: only the last declaration of a repeated block ID may prove, kept: " + remainingNullChecks(program, 3).join(",");
 	}
 
 	/**

@@ -682,6 +682,20 @@ slot and receiver separately from the explicit source arguments.
   uses, so both see the same operands. The validator's narrower
   `atomicInstructionOperandValueUses` helper deliberately leaves out the
   values inside an atomic operation's place.
+  The coalescer works in four steps: owned-child checks, saved-field checks,
+  dominated checks, then checked-local reloads. Each step first plans its full
+  set of removals and only then edits the instruction lists, so its input does
+  not change while it decides. The dominated-check step has its own rule: it
+  removes a check when a strict dominator, or an earlier check in the same
+  block, already made the same check with the same policy. There are two
+  exceptions. A block that can jump to another block when an instruction fails
+  proves nothing for later blocks, because it can leave before its check runs.
+  A check that an owned-child proof relies on always stays. The step numbers
+  the repeated checks and unions them down the dominator tree as bit sets
+  (`HxcIRDominatorUnion`). It does not intersect the checks made on every
+  incoming path. When only the two arms of a branch check a value, the check at
+  their join therefore stays. `HxcIRGolden`'s
+  `verifyDominatorUnionCoalescing` pins which checks this step removes.
   The saved-predicate and owned-child flows both run on the shared
   forward-dataflow driver (`HxcIRDataflow.solveForward` with the
   `IRFSAcyclicCut` schedule). It is one pass in reverse postorder, not a fixed
