@@ -66,5 +66,19 @@ class Main {
 
 		final number:ReferenceDynamic = 0;
 		Sys.println('scalar:${number == null}:${null == number}');
+
+		final literal:ReferenceDynamic = null;
+		final literalText:Null<String> = literal;
+		final literalNumbers:Null<Array<Int>> = literal;
+		final literalItem:Null<Item> = literal;
+		Sys.println('literal:${literalText == null}:${literalNumbers == null}:${literalItem == null}:${number == literal}');
+
+		final first = new Item(1);
+		first.next = new Item(2);
+		final chain:ReferenceDynamic = first;
+		final second:ReferenceDynamic = chain.next;
+		final third:ReferenceDynamic = second.next;
+		final secondValue:Int = chain.next.value;
+		Sys.println('read:${second != null}:${third == null}:$secondValue');
 	}
 }
