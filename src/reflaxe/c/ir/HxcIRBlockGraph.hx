@@ -34,6 +34,8 @@ import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 	- **Dominator-tree entry and exit times** from one depth-first walk of that
 	  tree. `A` dominates `B` exactly when `B`'s interval lies inside `A`'s, so
 	  `dominates` needs no list or set.
+	- **Immediate post-dominators**, computed only on request: the same tree
+	  built backward from the function's end.
 	- **One failure predicate** per slot, described below.
 
 	## How it is computed
@@ -194,6 +196,47 @@ class HxcIRBlockGraph {
 			&& ranks[candidate] >= 0
 			&& treeEntry[candidate] <= treeEntry[slot]
 			&& treeExit[slot] <= treeExit[candidate];
+
+	/**
+		The immediate post-dominator of every block slot, or `-1` for none.
+
+		A block `P` post-dominates block `B` when every route from `B` to the end
+		of the function passes through `P`. The nearest such block is where the
+		arms of an `if` meet again, which is why the structured-C planner asks.
+
+		This is the dominator problem on reversed edges, so it uses the same
+		algorithm. The end is one synthetic exit slot, `blockCount`, that follows
+		every block without a successor. The answer is `-1` when only
+		that exit post-dominates a block, when the block is unreachable, and when
+		it cannot reach the exit at all, such as `while (true) {}`: no route to
+		the end exists, so no block can be the place where such routes meet.
+
+		Failures that leave the function from the middle of a block are not
+		edges, so they do not count as routes to the end. Each call computes the
+		whole table; the caller keeps it.
+	**/
+	public function immediatePostDominators():Array<Int> {
+		final exit = index.blockCount;
+		final incoming:Array<Array<Int>> = [];
+		final outgoing:Array<Array<Int>> = [];
+		final exits:Array<Int> = [];
+		for (slot in 0...exit) {
+			outgoing.push(predecessors[slot]);
+			if (successors[slot].length == 0) {
+				exits.push(slot);
+				incoming.push([exit]);
+			} else
+				incoming.push(successors[slot]);
+		}
+		outgoing.push(exits);
+		incoming.push([]);
+		final order = computeReversePostorder(exit, outgoing);
+		final exitRanks = [for (_ in 0...exit + 1) -1];
+		for (position => slot in order)
+			exitRanks[slot] = position;
+		final parents = computeImmediateDominators(exit, order, incoming, exitRanks);
+		return [for (slot in 0...exit) parents[slot] == exit ? -1 : parents[slot]];
+	}
 
 	/**
 		IDs of every block that strictly dominates `slot`, sorted by UTF-8 bytes.
@@ -444,9 +487,10 @@ class HxcIRBlockGraph {
 		Compute one immediate parent in the dominator tree for each reachable block.
 
 		`-1` means that the fixed point has not reached the block yet. The entry
-		points to itself, giving `intersectDominators` a finite root. Only
-		reachable predecessors are passed in; an unreachable one would be skipped
-		anyway because its parent stays `-1`.
+		points to itself, giving `intersectDominators` a finite root. A
+		predecessor that the entry cannot reach is skipped, because its parent
+		stays `-1`. `immediatePostDominators` relies on that: there the entry is
+		the synthetic exit and a "predecessor" is a block's successor.
 	**/
 	static function computeImmediateDominators(entrySlot:Int, reversePostorder:Array<Int>, predecessors:Array<Array<Int>>, ranks:Array<Int>):Array<Int> {
 		final immediateDominators:Array<Int> = [for (_ in ranks) -1];

@@ -494,11 +494,8 @@ class EvaluationOrderProbe {
 			case CCFStructured(_, _) | CCFLegacyIrreducible(_):
 				throw new haxe.Exception("direct exception did not report its explicit continuation strategy");
 		}
-		if (diamondResult.work.immediatePostDominatorQueries <= diamondResult.work.immediatePostDominatorComputations)
-			throw new haxe.Exception("reducible diamond did not reuse its immediate post-dominator fact during plan validation");
-		if (diamondResult.work.immediatePostDominatorQueries != diamondResult.work.immediatePostDominatorComputations
-			+ diamondResult.work.immediatePostDominatorCacheHits)
-			throw new haxe.Exception("immediate post-dominator work counters do not account for every diamond query");
+		if (diamondResult.work.immediatePostDominatorQueries < 2)
+			throw new haxe.Exception("reducible diamond must ask for its immediate post-dominator while planning and again while validating");
 		final normalJoinBranch = syntheticFunction("synthetic.normal-join-branch", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("nested"), plainEdge("common-tail")), source),
 			syntheticBlock("nested", IRTBranch("condition", plainEdge("early-return"), plainEdge("common-tail")), source),
@@ -612,9 +609,8 @@ class EvaluationOrderProbe {
 		requireStructured("5,000-block straight-line function", longChain, planner.plan(longChain), verifier);
 		// A chain of if/else diamonds asks for many immediate post-dominators.
 		// Each answer once scanned every block against every candidate, so a
-		// 1,999-block chain made 1.56 million post-dominance tests. Blocks that
-		// reach the exit now read the answer from an index (haxe_c-wlap.6), so
-		// the fallback scan must not run at all.
+		// 1,999-block chain made 1.56 million post-dominance tests. Every answer
+		// is now one read from the block graph's post-dominator table.
 		final diamondChainBlocks:Array<HxcIRBlock> = [];
 		for (index in 0...200) {
 			final next = index == 199 ? "chain-tail" : 'chain-branch-${index + 1}';
@@ -628,12 +624,9 @@ class EvaluationOrderProbe {
 		final diamondChainResult = planner.planWithWorkReport(diamondChain);
 		requireStructured("200-diamond if/else chain", diamondChain, diamondChainResult.plan, verifier);
 		final diamondChainWork = diamondChainResult.work;
-		if (diamondChainWork.immediatePostDominatorComputations < 200)
-			throw new haxe.Exception('diamond chain computed only ${diamondChainWork.immediatePostDominatorComputations} immediate post-dominators');
-		if (diamondChainWork.immediatePostDominatorScanTests != 0)
-			throw new haxe.Exception('diamond chain made ${diamondChainWork.immediatePostDominatorScanTests} post-dominance scan tests; '
-				+ 'exit-reaching blocks must use the post-dominator index');
-		// The counters alone would also pass if the index always missed and the
+		if (diamondChainWork.immediatePostDominatorQueries < 200)
+			throw new haxe.Exception('diamond chain asked for only ${diamondChainWork.immediatePostDominatorQueries} immediate post-dominators');
+		// The counters alone would also pass if the table were always empty and the
 		// planner fell back to a normal-join search, so check every answer:
 		// each diamond's join must be proven by its immediate post-dominator,
 		// the next branch (or the tail after the last one).
@@ -1146,7 +1139,7 @@ class EvaluationOrderProbe {
 	static function totalControlFlowWork(work:CBodyControlFlowWorkReport):Int
 		return work.normalJoinCandidateProofs + work.normalJoinDistanceBlockVisits + work.completionRegionBlockVisits + work.completionSetInitialBlockScans
 			+ work.completionSetWorklistDequeues + work.abruptCompletionSetInitialBlockScans + work.abruptCompletionSetWorklistDequeues
-			+ work.forwardReachabilityBlockVisits + work.continuationQueries + work.prefixDisjointBlockVisits + work.immediatePostDominatorScanTests;
+			+ work.forwardReachabilityBlockVisits + work.continuationQueries + work.prefixDisjointBlockVisits;
 
 	static function requireStructured(label:String, fn:HxcIRFunction, plan:CBodyControlFlowPlan, verifier:CBodyControlFlowPlanVerifier):Void {
 		switch plan {

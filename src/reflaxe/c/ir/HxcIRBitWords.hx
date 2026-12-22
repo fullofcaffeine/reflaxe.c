@@ -21,9 +21,7 @@ package reflaxe.c.ir;
 	must therefore ask whether a masked word is `!= 0`, never whether it is
 	`> 0`. A helper that fills a set to "every fact" would also need a
 	remainder mask for the last, partly used word; no current caller needs a
-	full set, so none is provided. `CBodyControlFlow` keeps its own private
-	copies of these operations, including that full-set helper, for its
-	dominator and post-dominator sets.
+	full set, so none is provided.
 **/
 /** How many words hold `bitCount` bits. */
 inline function bitWordCount(bitCount:Int):Int
