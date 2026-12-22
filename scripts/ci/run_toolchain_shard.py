@@ -89,11 +89,14 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:aggregate-lowering",
         "test:class-layout",
         "test:constructor-lowering",
+    ),
+    "lowering-semantics": (
+        # These three object suites run here because this shard has time to
+        # spare. With them, lowering-objects reached the 30-minute job limit
+        # on a slow hosted runner (haxe_c-33dw).
         "test:virtual-dispatch",
         "test:enum-lowering",
         "test:generic-specialization",
-    ),
-    "lowering-semantics": (
         "test:evaluation-order",
         "test:static-initialization",
         "test:arithmetic-semantics",

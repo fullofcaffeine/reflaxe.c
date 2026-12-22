@@ -1346,11 +1346,11 @@ class ToolchainShardTests(unittest.TestCase):
         snapshot_field = (
             self.runner.SNAPSHOT_CONTENT_PREFIX + "test:generic-specialization"
         )
-        baseline["lowering-objects"][snapshot_field] = "old"
+        baseline["lowering-semantics"][snapshot_field] = "old"
         current = {
             shard: dict(values) for shard, values in baseline.items()
         }
-        current["lowering-objects"][snapshot_field] = "new"
+        current["lowering-semantics"][snapshot_field] = "new"
         calls: list[tuple[str, tuple[str, ...] | None]] = []
 
         def fake_run_shard(
@@ -1411,7 +1411,7 @@ class ToolchainShardTests(unittest.TestCase):
                 )
             )
             refreshed = json.loads(
-                (evidence_dir / "lowering-objects.json").read_text(
+                (evidence_dir / "lowering-semantics.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -1420,7 +1420,7 @@ class ToolchainShardTests(unittest.TestCase):
             calls,
             [
                 (
-                    "lowering-objects",
+                    "lowering-semantics",
                     ("test:generic-specialization",),
                 )
             ],
@@ -1429,7 +1429,7 @@ class ToolchainShardTests(unittest.TestCase):
             summary["snapshotOnlyReruns"],
             [
                 {
-                    "shard": "lowering-objects",
+                    "shard": "lowering-semantics",
                     "scripts": ["test:generic-specialization"],
                     "priorEvidenceAgeSeconds": 1,
                 }
@@ -1440,13 +1440,13 @@ class ToolchainShardTests(unittest.TestCase):
             {
                 "kind": "snapshot-refresh",
                 "priorEvidenceKey": self.runner.evidence_key(
-                    baseline["lowering-objects"]
+                    baseline["lowering-semantics"]
                 ),
                 "scripts": ["test:generic-specialization"],
             },
         )
 
-    def test_catalog_assigns_generic_snapshot_bytes_to_object_lowering(self) -> None:
+    def test_catalog_assigns_generic_snapshot_bytes_to_semantics_shard(self) -> None:
         scripts = self.runner.load_scripts()
         outputs = self.runner.load_snapshot_outputs(scripts)
         generic = [
@@ -1457,7 +1457,7 @@ class ToolchainShardTests(unittest.TestCase):
         ]
         self.assertEqual(len(generic), 1)
         self.assertEqual(generic[0].owner_script, "test:generic-specialization")
-        self.assertIn(generic[0].owner_script, self.runner.SHARDS["lowering-objects"])
+        self.assertIn(generic[0].owner_script, self.runner.SHARDS["lowering-semantics"])
         self.assertNotIn(generic[0].owner_script, self.runner.SHARDS["contracts"])
 
     def test_snapshot_content_digest_changes_only_for_the_selected_owner(self) -> None:
