@@ -347,8 +347,15 @@ justified package. `none` reports every blocker and leaves no output.
 
 The compiler keeps neighboring typed code outside this carrier. It can also
 remove an exact `Dynamic` round trip when no Dynamic behavior is observable.
+
 For example, the differential fixture restores one `Array<Int>` immediately,
 so HxcIR keeps its direct values and records no false boxing reason.
+
+A call through `Dynamic` returns the exact type of its target, and boxing that
+result is a separate HxcIR instruction. The separation matters for memory
+safety: boxing can allocate a wrapper, which can start a collection, and the
+result must already be registered with the collector at that point. The case
+`test/differential/dynamic-runtime/results` checks this under real pressure.
 
 The admitted slice covers exact primitives, managed String, null, one mutable
 record, one concrete class, one fieldless enum, non-capturing functions, and

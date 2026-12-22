@@ -325,9 +325,9 @@ class RuntimeRequirementAnalyzer {
 					case IRDMField(typeId, _): typeId;
 					case IRDMMethod(_): internal('validated Dynamic get operation `$operationId` names a method member');
 				}
-			case [IRDCall(_, _, _, _), IRDOKCall(_, shapeId)] | [IRDInvoke(_, _, _, _), IRDOKInvoke(_, shapeId)]:
-				dynamicCallShape(plan, shapeId).resultTypeId;
-			case [IRDBoxNull(_), IRDOKBox(_)] | [IRDBoxTypeToken(_), IRDOKBox(_)] | [IRDUnbox(_, _, _), IRDOKUnbox(_)] | [IRDSet(_, _, _, _), IRDOKSet(_)] |
+			// A call returns its exact typed result; the box after it does the allocation.
+			case [IRDCall(_, _, _, _), IRDOKCall(_, _)] | [IRDInvoke(_, _, _, _), IRDOKInvoke(_, _)] | [IRDBoxNull(_), IRDOKBox(_)] |
+				[IRDBoxTypeToken(_), IRDOKBox(_)] | [IRDUnbox(_, _, _), IRDOKUnbox(_)] | [IRDSet(_, _, _, _), IRDOKSet(_)] |
 				[IRDEqual(_, _, _), IRDOKEqual(_, _)]: null;
 			case _:
 				internal('validated Dynamic instruction `${dynamicOperationName(instruction)}` and operation `$operationId` disagree');
@@ -356,13 +356,6 @@ class RuntimeRequirementAnalyzer {
 			if (member.id == id)
 				return member;
 		return internal('validated Dynamic operation names unknown member `$id`');
-	}
-
-	static function dynamicCallShape(plan:HxcIRDynamicPlan, id:String):HxcIRDynamicCallShape {
-		for (shape in plan.callShapes)
-			if (shape.id == id)
-				return shape;
-		return internal('validated Dynamic operation names unknown call shape `$id`');
 	}
 
 	static function collectCleanup(action:HxcIRCleanupAction, observations:Array<RuntimeIntentObservation>):Void {

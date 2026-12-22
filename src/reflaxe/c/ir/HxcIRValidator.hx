@@ -4077,6 +4077,16 @@ private class HxcIRValidationState {
 			if (instruction.result != null && instruction.result.type != IRTDynamic)
 				add(path, "Dynamic operation result must have Dynamic type", instruction.source);
 		}
+		// The call returns the callee's exact value. Boxing it is a separate
+		// instruction, so the value has its own root before a wrapper is allocated.
+		function requireDynamicCallResult(shape:HxcIRDynamicCallShape):Void {
+			final adapter = shape.resultTypeId == null ? null : dynamicTypes.get(shape.resultTypeId);
+			final sourceType = adapter == null ? null : adapter.sourceType;
+			if (sourceType == null)
+				requireDynamicResult();
+			else if (instruction.result != null && typeKey(instruction.result.type) != typeKey(sourceType))
+				add(path, "Dynamic call result does not match the exact result type of its call shape", instruction.source);
+		}
 		function validateDynamicFailure(failure:HxcIRFailureEdge):Void {
 			validateFailureEdge(failure, '$path.failure', instruction.source, available, blocks, regions);
 			if (failure.kind != IRFResultError)
@@ -4161,13 +4171,13 @@ private class HxcIRValidationState {
 					switch planned.kind {
 						case IRDOKCall(_, callShapeId):
 							final shape = dynamicCallShapes.get(callShapeId);
-							if (shape != null
-								&& arguments.length != shape.parameterTypeIds.length) add(path,
+							if (shape != null && arguments.length != shape.parameterTypeIds.length)
+								add(path,
 									("Dynamic call provides " + arguments.length + " argument(s) for " + shape.parameterTypeIds.length + " parameter(s)"),
 									instruction.source);
+							if (shape != null) requireDynamicCallResult(shape);
 						case _:
 					}
-				requireDynamicResult();
 				validateDynamicFailure(failure);
 			case IRDInvoke(receiverValueId, arguments, operationId, failure):
 				requireDynamicValue(receiverValueId, "receiver");
@@ -4178,14 +4188,14 @@ private class HxcIRValidationState {
 					switch planned.kind {
 						case IRDOKInvoke(_, callShapeId):
 							final shape = dynamicCallShapes.get(callShapeId);
-							if (shape != null
-								&& arguments.length != shape.parameterTypeIds.length) add(path,
+							if (shape != null && arguments.length != shape.parameterTypeIds.length)
+								add(path,
 									("Dynamic member call provides " + arguments.length + " argument(s) for " + shape.parameterTypeIds.length +
 										" parameter(s)"),
 									instruction.source);
+							if (shape != null) requireDynamicCallResult(shape);
 						case _:
 					}
-				requireDynamicResult();
 				validateDynamicFailure(failure);
 			case IRDEqual(leftValueId, rightValueId, operationId):
 				requireDynamicValue(leftValueId, "left");

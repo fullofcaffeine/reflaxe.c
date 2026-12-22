@@ -1742,7 +1742,7 @@ class CBodyEmitter {
 					case IRIOStore(place, valueId) | IRIOInitialize(place, valueId, _, _):
 						referenced.set(valueId, true);
 						markPlaceValues(place, referenced);
-					case IRIOConvert(valueId, _, _, _, _):
+					case IRIOConvert(valueId, _, _, _, _) | IRIODynamic(IRDBox(valueId, _)):
 						referenced.set(valueId, true);
 					case IRIOLoad(place) | IRIOAddress(place) | IRIOBorrowClassField(place):
 						markPlaceValues(place, referenced);
@@ -2105,9 +2105,7 @@ class CBodyEmitter {
 		final result = requireResult(instruction, functionId);
 		if (result.type != IRTDynamic)
 			return fail(("Dynamic instruction `" + instruction.id + "` in `" + functionId + "` has a non-Dynamic carrier result"));
-		final name = state.temporaryNames.get(result.id);
-		if (name == null)
-			return fail(("Dynamic result `" + result.id + "` in `" + functionId + "` has no finalized temporary"));
+		final name = requireDynamicResultName(state, instruction, functionId);
 		statements.push(SDecl({
 			storage: [],
 			alignments: [],
@@ -2120,6 +2118,13 @@ class CBodyEmitter {
 		if (!state.referencedValues.exists(result.id))
 			statements.push(ignoreExpression(EIdentifier(name)));
 		return name;
+	}
+
+	/** The finalized C temporary for the result of one Dynamic instruction. */
+	function requireDynamicResultName(state:CBodyEmissionState, instruction:HxcIRInstruction, functionId:String):CIdentifier {
+		final result = requireResult(instruction, functionId);
+		final name = state.temporaryNames.get(result.id);
+		return name == null ? fail(("Dynamic result `" + result.id + "` in `" + functionId + "` has no finalized temporary")) : name;
 	}
 
 	/** Emit one frame operation while retaining `setjmp` in its owning function. */
@@ -2379,7 +2384,7 @@ class CBodyEmitter {
 			case IRDOKCall(typeId, shapeId): {adapter: requireDynamicType(typeId, fn.id), shape: requireDynamicShape(shapeId, fn.id)};
 			case _: return fail(("Dynamic call `" + instruction.id + "` in `" + fn.id + "` selected a non-call operation"));
 		};
-		final resultName = declareDynamicResult(statements, state, instruction, fn.id);
+		final resultName = requireDynamicResultName(state, instruction, fn.id);
 		final callable = emitDynamicTypedRead(statements, state, carrier, selected.adapter, failure, new CIdentifier(resultName.value + "_callable"),
 			instruction.id, fn);
 		final arguments = emitDynamicArguments(statements, state, argumentIds, selected.shape, failure, resultName, instruction.id, fn);
@@ -2397,7 +2402,7 @@ class CBodyEmitter {
 		final targetId = selected.member.targetFunctionId;
 		if (targetId == null)
 			return fail(("Dynamic invoke `" + instruction.id + "` in `" + fn.id + "` lost its direct method target"));
-		final resultName = declareDynamicResult(statements, state, instruction, fn.id);
+		final resultName = requireDynamicResultName(state, instruction, fn.id);
 		final owner = emitDynamicTypedRead(statements, state, receiver, requireDynamicType(selected.member.owner.id, fn.id), failure,
 			new CIdentifier(resultName.value + "_owner"), instruction.id, fn);
 		final arguments:Array<CExpr> = [owner];
@@ -2419,12 +2424,17 @@ class CBodyEmitter {
 		return result;
 	}
 
-	/** Materialize a typed call result once, then box it through the exact result adapter. */
+	/**
+		Evaluate the call once and keep its exact typed result.
+
+		A Void call publishes the canonical Dynamic null instead. Boxing any other
+		result is the next HxcIR instruction's work.
+	**/
 	function emitDynamicCallResult(statements:Array<CStmt>, state:CBodyEmissionState, instruction:HxcIRInstruction, call:CExpr,
 			shape:CPreparedBodyDynamicCallShape, resultName:CIdentifier, fn:HxcIRFunction):Void {
-		final resultAdapter = shape.resultType;
-		if (resultAdapter == null) {
+		if (shape.resultType == null) {
 			statements.push(SExpr(call));
+			final carrierName = declareDynamicResult(statements, state, instruction, fn.id);
 			var nullAdapter:Null<CLoweredBodyDynamicType> = null;
 			final dynamicPlanValue = dynamicPlan;
 			if (dynamicPlanValue != null)
@@ -2435,15 +2445,11 @@ class CBodyEmitter {
 					}
 			if (nullAdapter == null)
 				return fail(("Void Dynamic call `" + instruction.id + "` in `" + fn.id + "` lost the canonical null adapter"));
-			emitStatusAbort(statements, dynamicInitCall(CBRNDynamicInitNull, nullAdapter, [], resultName), state.boundsAbortName, instruction.id, fn.id);
+			emitStatusAbort(statements, dynamicInitCall(CBRNDynamicInitNull, nullAdapter, [], carrierName), state.boundsAbortName, instruction.id, fn.id);
 			return;
 		}
-		final loweredAdapter = requireDynamicType(resultAdapter.id, fn.id);
-		final mapping = loweredAdapter.prepared.mapping;
-		if (mapping == null)
-			return fail(("Dynamic call `" + instruction.id + "` in `" + fn.id + "` lost its exact result type"));
-		final typedName = new CIdentifier(resultName.value + "_typed_result");
-		final declaration = typedDeclarator(mapping.irType, DName(typedName));
+		final result = requireResult(instruction, fn.id);
+		final declaration = typedDeclarator(result.type, DName(resultName));
 		statements.push(SDecl({
 			storage: [],
 			alignments: [],
@@ -2452,7 +2458,9 @@ class CBodyEmitter {
 			initializer: IExpr(call),
 			attributes: []
 		}));
-		emitDynamicBoxInto(statements, state, instruction, EIdentifier(typedName), loweredAdapter, resultName, fn);
+		state.values.set(result.id, EIdentifier(resultName));
+		if (!state.referencedValues.exists(result.id))
+			statements.push(ignoreExpression(EIdentifier(resultName)));
 	}
 
 	/** Box an already-evaluated typed expression into an existing result carrier. */
