@@ -822,6 +822,17 @@ enum HxcIRManagedRootProjection {
 
 	/** Select the exact managed base held by a Dynamic value's active tag. */
 	IRMRPDynamicPayload;
+
+	/**
+		Select the object behind an interface value, but only while its method
+		table is one of `managedTableIds`.
+
+		An interface value is an object pointer plus a method table. The table
+		names the concrete class. One interface can have collector-managed and
+		stack-stored implementations, and the collector rejects a stack address,
+		so the path lists the tables of the managed classes, in program order.
+	**/
+	IRMRPInterfaceObject(interfaceInstanceId:String, managedTableIds:Array<String>);
 }
 
 /**

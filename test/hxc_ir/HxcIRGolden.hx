@@ -178,6 +178,7 @@ class HxcIRGolden {
 		BodyControlFlowOrderProbe.run();
 		final validator = new HxcIRValidator();
 		checkCollectorNodeViews(validator);
+		checkInterfaceRoots();
 		final dumper = new HxcIRDumper();
 		if (HXC_IR_TRAVERSAL_SCHEMA_VERSION != HxcIRValidator.SCHEMA_VERSION)
 			throw "HxcIR traversal schema sentinel was not reviewed with the validator schema";
@@ -1925,6 +1926,104 @@ class HxcIRGolden {
 		for (mutation in [NodeViewReverse, NodeViewOtherDeclaration, NodeViewOtherArguments])
 			requireInvalidMarker(collectorNodeViewProgram(mutation), "pointer conversion may only preserve its pointee type",
 				"collector node view must preserve exact layout and ownership direction");
+	}
+
+	/**
+		An interface value roots the object behind it, but only through the tables
+		of collector-managed classes, and the validator rejects a plan without it.
+	**/
+	static function checkInterfaceRoots():Void {
+		for (expected in [
+			{stackClassOnly: false, key: "interface-object(instance.scored,[table.boxed])"},
+			{stackClassOnly: true, key: ""}
+		]) {
+			final program = interfaceParameterProgram(expected.stackClassOnly);
+			new HxcIRManagedRootPlanner().run(program);
+			final roots = program.modules[0].functions[0].managedRoots;
+			final keys = roots == null ? "" : roots.map(root -> HxcIRManagedRootPaths.key(root.projections)).join(";");
+			if (keys != expected.key)
+				throw 'interface parameter roots were `$keys`, expected `${expected.key}`';
+		}
+		final missing = "is missing exact root path `interface-object(instance.scored,[table.boxed])`";
+		final program = interfaceParameterProgram(false);
+		requireInvalidMarker(program, missing, "an interface parameter without its root");
+		new HxcIRManagedRootPlanner().run(program);
+		for (diagnostic in invalidDiagnostics(program))
+			if (diagnostic.indexOf(missing) != -1)
+				throw "the validator rejected the planned interface root";
+	}
+
+	/**
+		One function with an interface parameter. A managed class and a class with
+		direct storage implement the interface, or only the direct one does.
+
+		The program is just large enough for root planning. Its method tables are
+		empty, so the validator also reports unrelated dispatch problems.
+	**/
+	static function interfaceParameterProgram(stackClassOnly:Bool):HxcIRProgram {
+		final file = "test/hxc_ir/fixtures/InterfaceRoots.hx";
+		final source = span(file, 1);
+		function table(name:String):HxcIRVirtualTable
+			return {
+				id: 'table.$name',
+				layoutId: "layout.scored",
+				classInstanceId: 'instance.$name',
+				entries: [],
+				source: source
+			};
+		function type(name:String, kind:HxcIRTypeKind):HxcIRTypeDeclaration
+			return {
+				id: 'type.$name',
+				displayName: name,
+				kind: kind,
+				source: source
+			};
+		function instance(name:String, representation:HxcIRRepresentation):HxcIRTypeInstance
+			return {
+				id: 'instance.$name',
+				declarationId: 'type.$name',
+				arguments: [],
+				representation: representation,
+				source: source
+			};
+		final empty = IRTKClass({baseInstanceId: null, fields: [], header: IRCHNone});
+		final base = minimalProgram("interface.roots", [], terminator(IRTReturn(null, []), file, 2), [], [], file);
+		final fn = base.modules[0].functions[0];
+		fn.parameters.push({
+			id: "scored",
+			type: IRTInstance("instance.scored"),
+			source: source
+		});
+		return {
+			schemaVersion: base.schemaVersion,
+			dynamicPlan: base.dynamicPlan,
+			dispatch: {
+				layouts: [
+					{
+						id: "layout.scored",
+						rootInstanceId: "instance.scored",
+						slotIds: [],
+						source: source
+					}
+				],
+				slots: [],
+				tables: stackClassOnly ? [table("direct")] : [table("boxed"), table("direct")]
+			},
+			modules: [
+				{
+					id: "interface.roots",
+					types: [type("scored", IRTKReference), type("boxed", empty), type("direct", empty)],
+					typeInstances: [
+						instance("scored", IRRDirect),
+						instance("boxed", IRRManaged("gc")),
+						instance("direct", IRRDirect)
+					],
+					globals: [],
+					functions: [fn],
+					source: source
+				}
+			]
+		};
 	}
 
 	/** Build a pointer view with one recursive tag and independently chosen identities. */

@@ -992,6 +992,18 @@ class CBodyEmitter {
 					if (index + 1 != projections.length)
 						fail('managed root in `$functionId` continues after its Dynamic payload projection');
 					dynamicPayload = true;
+				case IRMRPInterfaceObject(instanceId, managedTableIds):
+					switch currentType {
+						case IRTInstance(actual) if (actual == instanceId):
+						case _: fail(("managed root in `" + functionId + "` applies interface `" + instanceId + "` to `" + (typeKey(currentType)) + "`"));
+					}
+					if (index + 1 != projections.length)
+						fail('managed root in `$functionId` continues after its interface object projection');
+					final layout = requireInterfaceLayout(instanceId);
+					final guard = interfaceObjectGuard(current, layout, managedTableIds, functionId);
+					if (guard != null)
+						guards.push(guard);
+					current = EMember(current, requireInterfaceObjectMember(layout), false);
 			}
 		return {
 			value: current,
@@ -1001,7 +1013,32 @@ class CBodyEmitter {
 		};
 	}
 
-	/** Combine the tag and presence checks that protect one projected root. */
+	/**
+		The check that an interface value carries a collector-managed object, or
+		`null` when every class behind the interface is managed.
+
+		Without the check, a stack-stored implementation would put a stack address
+		into a root slot, and the collector rejects such an address.
+	**/
+	function interfaceObjectGuard(value:CExpr, layout:CBodyEmitterVirtualLayout, managedTableIds:Array<String>, functionId:String):Null<CExpr> {
+		for (tableId in managedTableIds)
+			if (requireVirtualTable(tableId).layout.id != layout.id)
+				fail('managed root in `$functionId` selects table `$tableId` of another interface');
+		final hasOtherTable = Lambda.exists(virtualTables, table -> table.layout.id == layout.id && managedTableIds.indexOf(table.id) < 0);
+		if (!hasOtherTable)
+			return null;
+		final active = EMember(value, requireInterfaceTableMember(layout), false);
+		var guard:Null<CExpr> = null;
+		for (tableId in managedTableIds) {
+			final matches = EBinary(Equal, active, EUnary(AddressOf, EIdentifier(requireVirtualTable(tableId).cName)));
+			guard = guard == null ? matches : EBinary(LogicalOr, guard, matches);
+		}
+		if (guard == null)
+			fail('managed root in `$functionId` selects no managed table of its interface');
+		return guard;
+	}
+
+	/** Combine the tag, presence, and table checks that protect one projected root. */
 	static function managedRootGuard(guards:Array<CExpr>):CExpr {
 		if (guards.length == 0)
 			throw new CBodyEmissionError("managed-root guard requires at least one condition");

@@ -615,6 +615,53 @@ def cpp_lane(toolchain: Toolchain, build: Path) -> None:
     require_success(run([str(executable)]), f"{toolchain.family} C++17 collector header run")
 
 
+def render_interface_roots(root: Path) -> Path:
+    """Compile the interface fixture and check that mixed classes are told apart."""
+    generated = root / "interface-roots"
+    require_success(
+        run([
+            str(ROOT / "node_modules/.bin/haxe"),
+            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+            "-main", "InterfaceRootFixture", "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            "--custom-target", f"c={generated}",
+        ]),
+        "interface root Haxe compilation",
+    )
+    source = (generated / "src/program.c").read_text(encoding="utf-8")
+    updates = [
+        line for line in source.splitlines()
+        if "hxc_l_gc_roots[" in line and ".object" in line
+    ]
+    if not updates:
+        raise GcTestFailure("no interface value publishes its object as a root")
+    for line in updates:
+        if ".table == &" not in line or "BoxedScore" not in line or "StackScore" in line:
+            raise GcTestFailure(f"interface root does not select only the managed class: {line.strip()}")
+    return generated
+
+
+def interface_root_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
+    """Run the interface fixture under real collection pressure and sanitizers."""
+    sources = sorted(generated.rglob("*.c"))
+    for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True)):
+        label = f"{toolchain.family} {optimization} interface roots"
+        executable = build / f"interface-roots-{optimization}"
+        sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
+        command = [
+            toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
+            f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
+            *(str(path) for path in sources), "-o", str(executable),
+        ]
+        require_success(run(command), f"{label} build")
+        result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
+        require_success(result, f"{label} run")
+        if result.stderr or not re.fullmatch(r"InterfaceRootFixture.hx:[0-9]+: interface-roots: OK\n", result.stdout):
+            raise GcTestFailure(f"{label} failed\nstdout:\n{result.stdout}stderr:\n{result.stderr}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--toolchain", choices=("auto", "gcc", "clang"), default="auto")
@@ -624,6 +671,7 @@ def main() -> int:
         help="check native interval hooks without unrelated Haxe generation or collector lanes",
     )
     focused.add_argument("--leaf-getters-only", action="store_true", help="check getter frames and native pressure lifetime only")
+    focused.add_argument("--interface-roots-only", action="store_true", help="check objects held only through an interface value")
     arguments = parser.parse_args()
     toolchains = resolve(arguments.toolchain)
     if arguments.leaf_getters_only:
@@ -636,6 +684,16 @@ def main() -> int:
                 build.mkdir()
                 leaf_getter_lane(toolchain, build, generated)
         print("gc-runtime: leaf getters: OK: emitted frames, runtime reports, pressure lifetime, and sanitizers")
+        return 0
+    if arguments.interface_roots_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-interface-roots-") as temporary:
+            root = Path(temporary)
+            generated = render_interface_roots(root)
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                interface_root_lane(toolchain, build, generated)
+        print("gc-runtime: interface roots: OK: managed and stack classes, pressure lifetime, and sanitizers")
         return 0
     if arguments.interval_observer_only:
         with tempfile.TemporaryDirectory(prefix="haxe-c-interval-observer-") as temporary:
@@ -656,6 +714,7 @@ def main() -> int:
         root = Path(temporary)
         leaf_getters = render_leaf_getters(root)
         render_leaf_getters(root, keep_all_frames=True)
+        interface_roots = render_interface_roots(root)
         generated_root_source = root / "generated-root-frame.c"
         generated_root_source.write_text(first_root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:
@@ -671,10 +730,11 @@ def main() -> int:
             generated_root_frame_lane(toolchain, build, generated_root_source)
             generated_project_lane(toolchain, build, first_projects)
             leaf_getter_lane(toolchain, build, leaf_getters)
+            interface_root_lane(toolchain, build, interface_roots)
     families = ", ".join(toolchain.family for toolchain in toolchains)
     print(
         "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, "
-        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interval hooks, freestanding allocation, "
+        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, interval hooks, freestanding allocation, "
         f"C++17, and sanitizers passed ({families})"
     )
     return 0
