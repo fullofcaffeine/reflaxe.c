@@ -201,7 +201,7 @@ class CCompiler {
 				|| Context.defined(VIRTUAL_DISPATCH_REPORT_DEFINE)
 				|| Context.defined(INSPECTION_REPORTS_DEFINE);
 			final lowered = new CBodyLowering(context).lower(graph.functions, graph.globals, staticInitialization.initializerInputs, graph.constructors,
-				graph.dispatch, program, typedCContract, captureHxcIRDump);
+				graph.dispatch, program, typedCContract, captureHxcIRDump, resolveKeepAllRootFrames(context.profile));
 			CPhaseTiming.stop(loweringTimer);
 			final projectLayout = layoutPlanner.plan(configuration.projectLayout, loweredProjectModulePaths(lowered));
 			final dispatchReport = new CDispatchReportBuilder().build(graph.dispatch, lowered.dispatch);
@@ -720,6 +720,17 @@ class CCompiler {
 			case invalid:
 				CDiagnostic.fatal(CDiagnosticId.InvalidConfiguration, 'invalid hxc_runtime_report `$invalid`; expected full or summary.',
 					compilationPosition(), profile);
+		};
+	}
+
+	/** Whether `hxc_gc_root_frames=all` asks every managed function to keep its collector root frame. */
+	static function resolveKeepAllRootFrames(profile:CProfile):Bool {
+		return switch Context.definedValue("hxc_gc_root_frames") {
+			case null | "" | "auto": false;
+			case "all": true;
+			case invalid:
+				CDiagnostic.fatal(CDiagnosticId.InvalidConfiguration, 'invalid hxc_gc_root_frames `$invalid`; expected auto or all.', compilationPosition(),
+					profile);
 		};
 	}
 

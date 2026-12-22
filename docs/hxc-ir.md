@@ -938,6 +938,17 @@ keeps those slots live until the function exits. Shortening a slot's lifetime
 later is an optimization; it must not change which objects remain reachable at
 a collector safepoint.
 
+The planner also records on each function whether it is *collection-free*:
+no collection can happen while it runs. A function is collection-free when each
+of its operations is on the closed safe list in `HxcIRCollectionEffects` and
+every function it calls directly is collection-free. Functions that only call
+each other can qualify. The answer depends on the whole program, so the planner
+computes it for every build, including for bodies replayed from an earlier
+compile-server request. The validator repeats the check for each marked
+function and rejects a wrong mark. The dump prints ` collection-free` on the
+line of a marked function that has managed roots. Such a function keeps its semantic roots but has no root frame
+in C; see [the collector guide](gc-runtime.md#roots-in-plain-language).
+
 `HxcIRLiveness` is the analysis meant for that later step (`haxe_c-oogu.3`); the
 planner does not use it yet. It reports which values and which locals are read
 again after each instruction, on the normal route or on a failure jump. Both
@@ -953,7 +964,8 @@ depend on an object whose own value is dead.
 `test/hxc_ir/LivenessContract.hx` compares the answers with a step-by-step path
 search over generated functions.
 
-The C emitter turns the plan into one stack array of `const void *` values and
+For a function that is not collection-free, the C emitter turns the plan into
+one stack array of `const void *` values and
 one `hxc_gc_root_frame`. Parameter slots start with the incoming pointer or the
 guarded pointer selected by their path; result slots start null and are assigned
 as soon as the result exists. The

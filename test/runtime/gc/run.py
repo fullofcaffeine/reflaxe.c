@@ -343,15 +343,20 @@ def generated_project_lane(
         )
 
 
-def render_leaf_getters(root: Path) -> Path:
-    """Compile real Haxe and check both frame omission and retained caller roots."""
-    generated = root / "leaf-getters"
+def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
+    """Compile real Haxe and check both frame omission and retained caller roots.
+
+    With `keep_all_frames`, build with `hxc_gc_root_frames=all` and require the
+    methods that normally have no frame to have one.
+    """
+    generated = root / ("all-root-frames" if keep_all_frames else "leaf-getters")
     require_success(
         run([
             str(ROOT / "node_modules/.bin/haxe"),
             "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
             "-main", "LeafGetterFixture", "-D", "hxc_runtime=auto",
             "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            *(("-D", "hxc_gc_root_frames=all") if keep_all_frames else ()),
             "--custom-target", f"c={generated}",
         ]),
         "leaf getter Haxe compilation",
@@ -365,26 +370,31 @@ def render_leaf_getters(root: Path) -> Path:
         if len(matches) != 1:
             raise GcTestFailure(f"expected one generated body for {suffix}, found {len(matches)}")
         return matches[0]
-    for getter in ("LeafGetterOwner_value", "LeafGetterOwner_view"):
-        if "hxc_gc_" in body(getter):
-            raise GcTestFailure(f"collection-free getter {getter} retained runtime GC calls")
-    for caller in ("LeafGetterFixture_makeOwner", "LeafGetterFixture_consumeAfterPressure", "LeafGetterFixture_main"):
+    for method in ("value", "view", "add", "addTwice"):
+        if ("hxc_gc_root_frame_push" in body(f"LeafGetterOwner_{method}")) != keep_all_frames:
+            raise GcTestFailure(
+                f"collection-free method {method} has the wrong root frame (keep_all_frames={keep_all_frames})"
+            )
+    for caller in (
+        "LeafGetterFixture_makeOwner", "LeafGetterFixture_consumeAfterPressure",
+        "LeafGetterFixture_changeAroundPressure", "LeafGetterFixture_main",
+    ):
         for operation in ("hxc_gc_root_frame_push", "hxc_gc_root_frame_pop"):
             if operation not in body(caller):
                 raise GcTestFailure(f"collecting/calling control {caller} lost {operation}")
     fixture = (ROOT / "test/runtime/gc/LeafGetterFixture.hx").read_text(encoding="utf-8")
     getter_lines = {
         fixture[:match.start()].count("\n") + 1
-        for match in re.finditer(r"public function (?:value|view)\(", fixture)
+        for match in re.finditer(r"public function (?:value|view|add|addTwice)\(", fixture)
     }
-    if len(getter_lines) != 2:
+    if len(getter_lines) != 4:
         raise GcTestFailure("leaf getter source locations became ambiguous")
     plan = json.loads((generated / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
     frame_reasons = [reason for reason in plan["rootReasons"] if reason["operationId"] == "root-frame"]
     if not frame_reasons:
         raise GcTestFailure("runtime report lost the calling controls' physical frames")
-    if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons):
-        raise GcTestFailure("runtime report claims a physical frame in an exempt getter")
+    if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons) != keep_all_frames:
+        raise GcTestFailure("runtime report disagrees with the emitted frames of the collection-free methods")
     return generated
 
 
@@ -620,6 +630,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="haxe-c-leaf-getters-") as temporary:
             root = Path(temporary)
             generated = render_leaf_getters(root)
+            render_leaf_getters(root, keep_all_frames=True)
             for toolchain in toolchains:
                 build = root / toolchain.family
                 build.mkdir()
@@ -644,6 +655,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="haxe-c-gc-runtime-") as temporary:
         root = Path(temporary)
         leaf_getters = render_leaf_getters(root)
+        render_leaf_getters(root, keep_all_frames=True)
         generated_root_source = root / "generated-root-frame.c"
         generated_root_source.write_text(first_root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:

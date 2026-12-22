@@ -1695,7 +1695,8 @@ class CBodyEmitter {
 
 	static function referencedValueIds(fn:HxcIRFunction):Map<String, Bool> {
 		final referenced:Map<String, Bool> = [];
-		if (fn.managedRoots != null)
+		// A root slot reads its value in C only when the function has a frame.
+		if (fn.managedRoots != null && requiresManagedRootFrame(fn))
 			for (root in fn.managedRoots)
 				referenced.set(root.valueId, true);
 		for (block in fn.blocks) {
