@@ -1,0 +1,70 @@
+/** One alias for the only untyped boundary that this fixture needs. */
+private typedef ReferenceDynamic = Dynamic;
+
+/** A managed object, so a null of this type has no wrapper around it. */
+private final class Item {
+	public var value:Int;
+	public var next:Null<Item> = null;
+
+	public function new(value:Int)
+		this.value = value;
+}
+
+/**
+	Keep null meaning null after a typed value is stored in `Dynamic`.
+
+	A null String, Array, or object still carries its own type inside a Dynamic
+	value. Comparison must look at the value, not only at that type. Each line
+	prints the answers for one type; Eval prints the same lines.
+**/
+class Main {
+	static function text(found:Bool):Null<String>
+		return found ? "x" : null;
+
+	static function numbers(found:Bool):Null<Array<Int>>
+		return found ? [1] : null;
+
+	static function item(found:Bool):Null<Item>
+		return found ? new Item(4) : null;
+
+	static function main():Void {
+		final noText:ReferenceDynamic = text(false);
+		final someText:ReferenceDynamic = text(true);
+		final emptyText:ReferenceDynamic = "";
+		Sys.println('text:${noText == null}:${null == noText}:${noText != null}:${someText == null}:${noText == emptyText}:${noText == someText}');
+		final otherText:ReferenceDynamic = text(false);
+		final otherNumbers:ReferenceDynamic = numbers(false);
+		final otherItem:ReferenceDynamic = item(false);
+
+		final noNumbers:ReferenceDynamic = numbers(false);
+		final someNumbers:ReferenceDynamic = numbers(true);
+		Sys.println('array:${noNumbers == null}:${null != noNumbers}:${someNumbers == null}:${noNumbers == someNumbers}');
+
+		final noItem:ReferenceDynamic = item(false);
+		final someItem:ReferenceDynamic = item(true);
+		Sys.println('object:${noItem == null}:${null != noItem}:${someItem == null}:${noItem == someItem}:${noItem == noText}:${someItem == someText}');
+
+		Sys.println('same:${noText == otherText}:${noNumbers == otherNumbers}:${noItem == otherItem}');
+
+		final backText:Null<String> = noText;
+		final backNumbers:Null<Array<Int>> = noNumbers;
+		final backItem:Null<Item> = noItem;
+		Sys.println('typed:${backText == null}:${backNumbers == null}:${backItem == null}');
+
+		final lookup:ReferenceDynamic = item;
+		final missing:ReferenceDynamic = lookup(false);
+		final present:ReferenceDynamic = lookup(true);
+		Sys.println('call:${missing == null}:${present == null}');
+
+		final owner = new Item(1);
+		owner.next = new Item(2);
+		final record:ReferenceDynamic = owner;
+		final before:Null<Item> = record.next;
+		record.next = item(false);
+		final after:Null<Item> = record.next;
+		Sys.println('field:${before == null}:${after == null}:${owner.next == null}');
+
+		final number:ReferenceDynamic = 0;
+		Sys.println('scalar:${number == null}:${null == number}');
+	}
+}

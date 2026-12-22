@@ -862,7 +862,7 @@ class RuntimeFeatureCatalog {
 			case "bytes.h": "dc9f59ab163486e2fc06f988cd931065eda3f480dfadae6917ee08ab60e9a4f5";
 			case "bytes_string.h": "7e51a3fd0924ebee6ab1f9c2778c2162061f4d8b946721ae08ec072243f5e0d2";
 			case "date_time.h": "07086c9185ea03a13dc6bf39d02f00f99b7cbd8151ba0bdf90d7e457c07880d4";
-			case "dynamic.h": "6acbca9069ce4670988e682c5c214a32968fadee892ea4490d0844674c2e24b2";
+			case "dynamic.h": "333236ee793c3c1091d50a5fe8e3426cf8a3c3713766133990644bc009e47513";
 			case "exception.h": "630008640e511d979dec4291dffec66c202706bec4bb020616ace2ce0dcf2235";
 			case "gc.h": "dfb187c47d51e8d5b8bd9ca873e8eaace54dd9b9446ec91f0c41c24ce99eba2d";
 			case "io.h": "4b92f03451dc4d04ea74c857ca3ce54d52fbe80d31f155b93781ee2fab946589";
@@ -896,7 +896,7 @@ class RuntimeFeatureCatalog {
 			case "bytes.c": "10a4c6c17d1cedc31562fef6708fd54351e094ec4be631848d6348bb82ced46c";
 			case "bytes_string.c": "21e54e678dfbd41d215499314b330dde189374d132c3e13360adc3a9fa23019b";
 			case "date_time.c": "546e3f244d3187993254aca85dd4acfd64bd3c259b1531d736c950ce9de51b24";
-			case "dynamic.c": "804371b7eb2bfa6dbcb6598ff729754b312a2ba7b24a94a615915c30dee68503";
+			case "dynamic.c": "1cb3cfda2fa5dcf6b64b3c0e6cfb2d0503d232ac5f6d9be6f56840e5581afb5f";
 			case "exception.c": "e6660d0b55b56be3cd436af8f0c16a7668b70f7e82031687a5a149e029c12741";
 			case "gc.c": "f361e114a9182416deee356098cd3226a206d0f3de95183528163873e880017f";
 			case "io.c": "898b3f351b60a91f25fd1ffdfe8d832e95a5a6a738ffe226ac33581f1fcb5b0f";

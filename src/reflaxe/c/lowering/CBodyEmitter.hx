@@ -2339,7 +2339,7 @@ class CBodyEmitter {
 			case IRDMMethod(_): return fail(("Dynamic get `" + instruction.id + "` in `" + fn.id + "` selected a method member"));
 		};
 		final resultName = declareDynamicResult(statements, state, instruction, fn.id);
-		final owner = emitDynamicTypedRead(statements, state, receiver, requireDynamicType(member.owner.id, fn.id), failure,
+		final owner = emitDynamicTargetRead(statements, state, receiver, requireDynamicType(member.owner.id, fn.id), failure,
 			new CIdentifier(resultName.value + "_owner"), instruction.id, fn);
 		final field = dynamicMemberField(owner, member, instruction.id, fn.id);
 		emitDynamicBoxInto(statements, state, instruction, field, requireDynamicType(valueTypeId, fn.id), resultName, fn);
@@ -2359,7 +2359,7 @@ class CBodyEmitter {
 			case IRDMMethod(_): return fail(("Dynamic set `" + instruction.id + "` in `" + fn.id + "` selected a method member"));
 		};
 		final resultName = declareDynamicResult(statements, state, instruction, fn.id);
-		final owner = emitDynamicTypedRead(statements, state, receiver, requireDynamicType(member.owner.id, fn.id), failure,
+		final owner = emitDynamicTargetRead(statements, state, receiver, requireDynamicType(member.owner.id, fn.id), failure,
 			new CIdentifier(resultName.value + "_owner"), instruction.id, fn);
 		final valueAdapter = requireDynamicType(valueTypeId, fn.id);
 		final value = emitDynamicTypedRead(statements, state, assigned, valueAdapter, failure, new CIdentifier(resultName.value + "_assigned"),
@@ -2385,7 +2385,7 @@ class CBodyEmitter {
 			case _: return fail(("Dynamic call `" + instruction.id + "` in `" + fn.id + "` selected a non-call operation"));
 		};
 		final resultName = requireDynamicResultName(state, instruction, fn.id);
-		final callable = emitDynamicTypedRead(statements, state, carrier, selected.adapter, failure, new CIdentifier(resultName.value + "_callable"),
+		final callable = emitDynamicTargetRead(statements, state, carrier, selected.adapter, failure, new CIdentifier(resultName.value + "_callable"),
 			instruction.id, fn);
 		final arguments = emitDynamicArguments(statements, state, argumentIds, selected.shape, failure, resultName, instruction.id, fn);
 		emitDynamicCallResult(statements, state, instruction, ECall(callable, arguments), selected.shape, resultName, fn);
@@ -2403,7 +2403,7 @@ class CBodyEmitter {
 		if (targetId == null)
 			return fail(("Dynamic invoke `" + instruction.id + "` in `" + fn.id + "` lost its direct method target"));
 		final resultName = requireDynamicResultName(state, instruction, fn.id);
-		final owner = emitDynamicTypedRead(statements, state, receiver, requireDynamicType(selected.member.owner.id, fn.id), failure,
+		final owner = emitDynamicTargetRead(statements, state, receiver, requireDynamicType(selected.member.owner.id, fn.id), failure,
 			new CIdentifier(resultName.value + "_owner"), instruction.id, fn);
 		final arguments:Array<CExpr> = [owner];
 		for (argument in emitDynamicArguments(statements, state, argumentIds, selected.shape, failure, resultName, instruction.id, fn))
@@ -2544,6 +2544,25 @@ class CBodyEmitter {
 		};
 	}
 
+	/**
+		Read the value that a member access or call goes through.
+
+		A null object or function has an exact type but nothing to use. It takes the
+		same failure route as a wrong type, so generated C never reads address zero.
+	**/
+	function emitDynamicTargetRead(statements:Array<CStmt>, state:CBodyEmissionState, carrier:CExpr, adapter:CLoweredBodyDynamicType,
+			failure:HxcIRFailureEdge, name:CIdentifier, instructionId:String, fn:HxcIRFunction):CExpr {
+		final target = emitDynamicTypedRead(statements, state, carrier, adapter, failure, name, instructionId, fn);
+		if (adapter.prepared.storage == IRDSManagedReference || adapter.prepared.category == IRDCFunction) {
+			final failed:Array<CStmt> = [];
+			emitCleanupSteps(failed, failure.cleanup, fn, state.values, state.localNames, state.globalNames, state.spanLengthNames, state.boundsAbortName);
+			emitManagedRootFramePop(failed, fn, state.boundsAbortName);
+			emitFailureTarget(failed, failure, fn, state.boundsAbortName, 'Dynamic instruction `$instructionId` null target');
+			statements.push(SIf(EBinary(Equal, target, ENull), SBlock(failed), null));
+		}
+		return target;
+	}
+
 	/** Resolve a field to its finalized C member without emitting its source name. */
 	function dynamicMemberField(owner:CExpr, member:CPreparedBodyDynamicMember, instructionId:String, functionId:String):CExpr {
 		final mapping = member.owner.mapping;
@@ -2623,8 +2642,13 @@ class CBodyEmitter {
 	/** Compare exact carriers without any cross-family numeric coercion. */
 	function dynamicEqualityExpression(left:CExpr, right:CExpr, leftAdapter:CLoweredBodyDynamicType, rightAdapter:CLoweredBodyDynamicType,
 			instructionId:String, functionId:String):CExpr {
-		if (leftAdapter.prepared.id != rightAdapter.prepared.id)
-			return EBool(false);
+		// Two nulls are equal whatever their types are. Haxe also compares an Int
+		// with a Float by value, which is missing here (haxe_c-oogu.20).
+		if (leftAdapter.prepared.id != rightAdapter.prepared.id) {
+			final leftIsNull = dynamicNullExpression(left, leftAdapter, instructionId, functionId);
+			final rightIsNull = dynamicNullExpression(right, rightAdapter, instructionId, functionId);
+			return leftIsNull == null || rightIsNull == null ? EBool(false) : EBinary(LogicalAnd, leftIsNull, rightIsNull);
+		}
 		final exact = EBinary(LogicalAnd, dynamicHasType(left, leftAdapter), dynamicHasType(right, rightAdapter));
 		final payloadEqual:CExpr = switch leftAdapter.prepared.storage {
 			case IRDSInlineNull | IRDSStaticToken: EBool(true);
@@ -2641,7 +2665,7 @@ class CBodyEmitter {
 				final rightValue = dynamicWrapperValue(right, rightAdapter, instructionId, functionId);
 				switch leftAdapter.prepared.category {
 					case IRDCString:
-						stringViewEqualExpression(leftValue, rightValue, true, true);
+						stringViewEqualExpression(leftValue, rightValue, false, false);
 					case IRDCArray | IRDCFunction:
 						EBinary(Equal, leftValue, rightValue);
 					case IRDCObject:
@@ -2657,6 +2681,28 @@ class CBodyEmitter {
 				}
 		};
 		return EBinary(LogicalAnd, exact, payloadEqual);
+	}
+
+	/**
+		Test one exact Dynamic value for null, or return `null` when its type has no
+		null value.
+
+		A null String, Array, function, or object keeps its own type in the carrier,
+		so the test looks at the payload. The type test comes first because it
+		decides which payload member C may read.
+	**/
+	function dynamicNullExpression(value:CExpr, adapter:CLoweredBodyDynamicType, instructionId:String, functionId:String):Null<CExpr> {
+		final payloadIsNull = switch adapter.prepared.category {
+			case IRDCNull: return dynamicHasType(value, adapter);
+			case IRDCObject if (adapter.prepared.storage == IRDSManagedReference):
+				EBinary(Equal, dynamicPayload(value, CBRNDynamicPayloadObjectField), ENull);
+			case IRDCString:
+				EBinary(Equal, EMember(dynamicWrapperValue(value, adapter, instructionId, functionId), new CIdentifier("data"), false), ENull);
+			case IRDCArray | IRDCFunction:
+				EBinary(Equal, dynamicWrapperValue(value, adapter, instructionId, functionId), ENull);
+			case IRDCBool | IRDCInt | IRDCFloat | IRDCObject | IRDCEnum | IRDCTypeValue: return null;
+		};
+		return EBinary(LogicalAnd, dynamicHasType(value, adapter), payloadIsNull);
 	}
 
 	/** Read one exact typed value from a descriptor-guarded wrapper payload. */

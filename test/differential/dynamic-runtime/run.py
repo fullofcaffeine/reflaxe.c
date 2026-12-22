@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -28,6 +29,8 @@ CASE = Path(__file__).resolve().parent
 FIXTURE = CASE / "fixtures"
 DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
+NULLS = CASE / "nulls"
+NULL_MEMBER = CASE / "null-member"
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
 TYPED = CASE / "typed"
@@ -813,8 +816,13 @@ def compile_and_run(
     flags: tuple[str, ...],
     *,
     expected: str = EXPECTED,
+    aborts: bool = False,
 ) -> None:
-    """Compile one generated project and require exact Eval parity."""
+    """Compile one generated project and require exact Eval parity.
+
+    With `aborts`, the program must print `expected` and then stop through
+    `abort`, without a sanitizer report.
+    """
 
     executable = build / label
     command = [
@@ -853,7 +861,8 @@ def compile_and_run(
         text=True,
         timeout=60,
     )
-    if executed.returncode != 0 or executed.stdout != expected or executed.stderr:
+    expected_code = -signal.SIGABRT if aborts else 0
+    if executed.returncode != expected_code or executed.stdout != expected or executed.stderr:
         raise DynamicLoweringFailure(
             f"{toolchain.family} {label} execution drifted\n"
             f"exit={executed.returncode} stdout={executed.stdout!r} stderr={executed.stderr!r}"
@@ -962,6 +971,31 @@ def run_result_case(root: Path, toolchains: list[Toolchain]) -> None:
     run_native(toolchains, project, build, expected="wrong results: 0\n")
 
 
+def run_null_cases(root: Path, toolchains: list[Toolchain]) -> None:
+    """Compare typed nulls like Eval, and stop cleanly at a null member access."""
+
+    evaluated = run_bounded_process(
+        [development_tool("haxe"), "-cp", str(NULLS), "-main", "Main", "--interp"],
+        cwd=ROOT, env=haxe_environment(), capture_output=True, text=True, timeout=45,
+    )
+    if evaluated.returncode or not evaluated.stdout.startswith("text:true:true:false:") or evaluated.stderr:
+        raise DynamicLoweringFailure(f"null Eval oracle drifted: {evaluated!r}")
+    project = root / "nulls"
+    require_compile(compile_haxe(NULLS, project), "Dynamic null values")
+    build = root / "nulls-native"
+    build.mkdir()
+    run_native(toolchains, project, build, expected=evaluated.stdout)
+
+    member = root / "null-member"
+    require_compile(compile_haxe(NULL_MEMBER, member), "Dynamic null member")
+    member_build = root / "null-member-native"
+    member_build.mkdir()
+    for toolchain in toolchains:
+        compile_and_run(toolchain, member, member_build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
+        if toolchain.family == "clang":
+            compile_and_run(toolchain, member, member_build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
+
+
 def main() -> None:
     """Run the focused exact Dynamic acceptance lanes."""
 
@@ -981,6 +1015,7 @@ def main() -> None:
         root = Path(temporary)
         run_discovery_cases(root, toolchains)
         run_result_case(root, toolchains)
+        run_null_cases(root, toolchains)
         project = render_projects(root)
         build = root / "native"
         build.mkdir()

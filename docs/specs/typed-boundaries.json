@@ -311,6 +311,36 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/null-member/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan field member of one exact class",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read a field through the real Dynamic type to prove that a null object stops the program instead of reading address zero.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/nulls/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for String, Array<Int>, one class and Int",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store typed null values in the real Dynamic type to prove that comparison looks at the value and not only at its type.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/results/Main.hx",
       "line": 2,
       "column": 36,

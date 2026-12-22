@@ -90,7 +90,10 @@ typedef struct hxc_value {
 /** Check descriptor version plus the exact category/storage pairing. */
 HXC_API bool hxc_dynamic_type_is_valid(const hxc_dynamic_type *type);
 
-/** Check the descriptor, active tag, and required non-null pointer payload. */
+/**
+ * Check the descriptor and active tag. A wrapper or static token also needs a
+ * non-null payload; a managed reference can be null.
+ */
 HXC_API bool hxc_value_is_valid(const hxc_value *value);
 
 /** Construct the canonical null value. The output is unchanged on failure. */
@@ -123,8 +126,9 @@ HXC_API hxc_status hxc_value_init_float64(
 /**
  * Construct an exact managed object reference.
  *
- * `managed_object` must be the non-null collector allocation base. The runtime
- * does not discover or retain it; the generated root plan owns that proof.
+ * `managed_object` is the collector allocation base, or null for a null object
+ * of this exact type. The runtime does not discover or retain it; the
+ * generated root plan owns that proof.
  */
 HXC_API hxc_status hxc_value_init_managed_reference(
   const hxc_dynamic_type *type,
@@ -151,7 +155,13 @@ HXC_API hxc_status hxc_value_init_static_token(
   hxc_value *out_value
 );
 
-/** Report whether one valid carrier is the canonical Dynamic null. */
+/**
+ * Report whether one valid carrier is the canonical Dynamic null or a null
+ * managed reference.
+ *
+ * A null String, Array or function lies inside a wrapper that this function
+ * cannot read, so it reports false for them. Generated code tests those itself.
+ */
 HXC_API hxc_status hxc_value_is_null(
   const hxc_value *value,
   bool *out_is_null
@@ -196,8 +206,8 @@ HXC_API hxc_status hxc_value_read_static_token(
 /**
  * Project the collector root hidden by a Dynamic carrier.
  *
- * Scalars and static type tokens produce null. Managed references and wrappers
- * produce their exact non-null allocation base. The output is unchanged when
+ * Scalars, static type tokens and null objects produce null. Other managed
+ * references and all wrappers produce their exact allocation base. The output is unchanged when
  * the carrier is malformed.
  */
 HXC_API hxc_status hxc_value_managed_payload(

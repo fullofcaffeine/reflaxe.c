@@ -334,7 +334,7 @@ stays in a typed wrapper field; it never passes through `void *` or an integer.
 
 Constructors and readers validate both the immutable type descriptor and the
 active payload tag before inspecting a union member. Invalid tags, mismatched
-descriptor categories, null managed payloads, and wrong readers return
+descriptor categories, null wrappers, and wrong readers return
 `HXC_STATUS_INVALID_ARGUMENT` without changing the caller's output. The scalar
 carrier closure is exactly `runtime-base + status + dynamic`; it allocates
 nothing and does not select object descriptors or collection.
@@ -356,6 +356,19 @@ result is a separate HxcIR instruction. The separation matters for memory
 safety: boxing can allocate a wrapper, which can start a collection, and the
 result must already be registered with the collector at that point. The case
 `test/differential/dynamic-runtime/results` checks this under real pressure.
+
+A null String, Array, or object keeps its own type inside the carrier. A
+comparison with null therefore looks at the stored value. Two values of
+different types are equal when both are null. The case
+`test/differential/dynamic-runtime/nulls` compares these answers with Eval.
+
+Reading a member of a null object stops the program before any memory is read.
+This is a deliberate difference: Eval returns null for a field read through a
+null `Dynamic` value, but generated C has no exact typed value to return. The
+case `test/differential/dynamic-runtime/null-member` checks the stop.
+
+Two comparisons are still wrong: an Int never equals a Float, and one record
+converted to `Dynamic` twice does not equal itself (`haxe_c-oogu.20`).
 
 The admitted slice covers exact primitives, managed String, null, one mutable
 record, one concrete class, one fieldless enum, non-capturing functions, and
