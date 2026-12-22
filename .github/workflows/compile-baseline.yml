@@ -34,8 +34,18 @@ name: Compile-time baseline
 # again. Ordinary pushes never start it, and a new run never cancels one that
 # is still measuring.
 
+# To compare two commits, dispatch with `compare_ref`. Then only the
+# same-runner-comparison job runs. Hosted runners with one label can have
+# different processors, so two separate runs often cannot be compared.
+
 on:
   workflow_dispatch:
+    inputs:
+      compare_ref:
+        description: Older commit to compare with the dispatched one on a single runner (full SHA)
+        required: false
+        default: ""
+        type: string
   pull_request:
     types:
       - labeled
@@ -52,7 +62,7 @@ concurrency:
 jobs:
   repeated-builds:
     name: Cold and warm (${{ matrix.workload }}, ${{ matrix.os }})
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.compare_ref == '') || github.event.label.name == 'compile-baseline' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -135,7 +145,7 @@ jobs:
 
   one-module-edit:
     name: One-module edit (playable, ${{ matrix.os }})
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.compare_ref == '') || github.event.label.name == 'compile-baseline' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -205,7 +215,7 @@ jobs:
 
   eval-methods:
     name: Interpreted method profile (playable, ubuntu-latest)
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'compile-baseline' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.compare_ref == '') || github.event.label.name == 'compile-baseline' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -266,6 +276,88 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: compile-baseline-ubuntu-latest-eval-methods
+          path: ${{ runner.temp }}/baseline/
+          if-no-files-found: error
+          retention-days: 30
+
+  same-runner-comparison:
+    name: Compare two commits (playable, ubuntu-latest)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_ref != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          path: head
+
+      - name: Check out the older commit
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: ${{ inputs.compare_ref }}
+          path: base
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Resolve exact Haxe and Lix tools for both commits
+        shell: bash
+        run: |
+          (cd base && npm ci)
+          (cd head && npm ci)
+
+      - name: Record runner facts before measuring
+        shell: bash
+        working-directory: head
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          # On its own line so that a failed probe stops the step instead of
+          # writing an empty value.
+          cpu_model="$(python3 examples/caxecraft/host_cpu.py)"
+          # Wait, for at most 15 minutes, until the runner's boot load meets
+          # the profilers' representative-load rule (haxe_c-wlap.25).
+          settle="$(python3 examples/caxecraft/host_load.py --max-seconds 900)"
+          {
+            echo "head_sha=$HEAD_SHA"
+            echo "base_sha=$(git -C "$GITHUB_WORKSPACE/base" rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            echo "runner_arch=$RUNNER_ARCH"
+            echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "cpus=$(getconf _NPROCESSORS_ONLN)"
+            echo "cpu_model=$cpu_model"
+            echo "load_before=$(uptime)"
+            echo "$settle"
+          } > "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Profile both commits in alternation
+        shell: bash
+        # The order base, head, head, base, base, head spreads a slow drift of
+        # the runner over both commits.
+        run: |
+          round=0
+          for side in base head head base base head; do
+            round=$((round + 1))
+            (cd "$side" && npm run profile:caxecraft-compiler -- \
+              --workload playable --transport cold --runs 2 --timeout-seconds 600 \
+              --output "$RUNNER_TEMP/baseline/$round-$side.json")
+          done
+
+      - name: Record runner load after measuring
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          echo "load_after=$(uptime)" >> "$RUNNER_TEMP/baseline/runner.txt"
+
+      - name: Preserve the profiles
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compile-comparison-ubuntu-latest-playable
           path: ${{ runner.temp }}/baseline/
           if-no-files-found: error
           retention-days: 30

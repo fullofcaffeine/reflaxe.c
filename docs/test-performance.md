@@ -1315,6 +1315,19 @@ add the `compile-baseline` label to a pull request; remove and re-add the
 label to measure again. Ordinary pushes never start it, and a new run never
 cancels one that is still measuring.
 
+To compare two commits, dispatch the workflow on the newer one and give the
+older one as `compare_ref`:
+
+```sh
+gh workflow run compile-baseline.yml --ref <branch> -f compare_ref=<full-sha>
+```
+
+Then only the `same-runner-comparison` job runs. It builds the playable game
+cold from both commits on one Ubuntu runner, twice in each of six alternating
+rounds, so both commits use the same processor. The artifact
+`compile-comparison-ubuntu-latest-playable` has one profile per round, named
+`<round>-base.json` or `<round>-head.json`. The job does not judge the result.
+
 Bounds of this measurement, compared with Beads issue `haxe_c-wlap.1`:
 
 - The smallest program is the profiler's `runtime-free` workload
