@@ -2194,7 +2194,6 @@ struct hxc_array_ref *hxc_caxecraft_localization_RuntimeUiCatalog_readTemplates(
       {
         abort();
       }
-      (void)(struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaDuplicateId, .hxc_payload.hxc_SchemaDuplicateId.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n59, .hxc_payload.hxc_SchemaDuplicateId.hxc_id = hxc_l_tmp_enum_payload_1_owner_n26 };
       hxc_l_tmp_conditional_managed_result_n24 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaDuplicateId, .hxc_payload.hxc_SchemaDuplicateId.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n59, .hxc_payload.hxc_SchemaDuplicateId.hxc_id = hxc_l_tmp_enum_payload_1_owner_n26 };
     }
     else
@@ -2204,7 +2203,6 @@ struct hxc_array_ref *hxc_caxecraft_localization_RuntimeUiCatalog_readTemplates(
       {
         abort();
       }
-      (void)(struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaNonCanonicalOrder, .hxc_payload.hxc_SchemaNonCanonicalOrder.hxc_path = hxc_l_tmp_enum_payload_0_owner_n27 };
       hxc_l_tmp_conditional_managed_result_n24 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaNonCanonicalOrder, .hxc_payload.hxc_SchemaNonCanonicalOrder.hxc_path = hxc_l_tmp_enum_payload_0_owner_n27 };
     }
     struct hxc_caxecraft_content_RuntimeSchemaErrorKind hxc_l_tmp_conditional_managed_move_result_n65 = hxc_l_tmp_conditional_managed_result_n24;
@@ -2315,7 +2313,6 @@ hxc_string hxc_caxecraft_localization_RuntimeUiCatalog_readText(struct hxc_caxec
   {
     abort();
   }
-  (void)hxc_l_text;
   hxc_l_value = hxc_l_text;
   if (hxc_string_retain(hxc_l_value) != HXC_STATUS_OK)
   {

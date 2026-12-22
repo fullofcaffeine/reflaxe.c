@@ -645,12 +645,31 @@ def render_interface_roots(root: Path) -> Path:
     return generated
 
 
-def interface_root_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
-    """Run the interface fixture under real collection pressure and sanitizers."""
+def render_ignored_results(root: Path) -> list[Path]:
+    """Compile calls with ignored managed results in both root-frame modes."""
+    projects = []
+    for mode in ("auto", "all"):
+        generated = root / f"ignored-results-{mode}"
+        require_success(
+            run([
+                str(ROOT / "node_modules/.bin/haxe"),
+                "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+                "-main", "IgnoredResultFixture", "-D", "hxc_runtime=auto",
+                "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+                "-D", f"hxc_gc_root_frames={mode}", "--custom-target", f"c={generated}",
+            ]),
+            f"ignored result Haxe compilation ({mode})",
+        )
+        projects.append(generated)
+    return projects
+
+
+def fixture_lane(toolchain: Toolchain, build: Path, generated: Path, fixture: str, name: str) -> None:
+    """Run one generated fixture under real collection pressure and sanitizers."""
     sources = sorted(generated.rglob("*.c"))
     for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True)):
-        label = f"{toolchain.family} {optimization} interface roots"
-        executable = build / f"interface-roots-{optimization}"
+        label = f"{toolchain.family} {optimization} {generated.name}"
+        executable = build / f"{generated.name}-{optimization}"
         sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
         command = [
             toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
@@ -662,8 +681,19 @@ def interface_root_lane(toolchain: Toolchain, build: Path, generated: Path) -> N
             toolchain.cc, toolchain.family, command
         ))
         require_success(result, f"{label} run")
-        if result.stderr or not re.fullmatch(r"InterfaceRootFixture.hx:[0-9]+: interface-roots: OK\n", result.stdout):
+        if result.stderr or not re.fullmatch(rf"{fixture}\.hx:[0-9]+: {name}: OK\n", result.stdout):
             raise GcTestFailure(f"{label} failed\nstdout:\n{result.stdout}stderr:\n{result.stderr}")
+
+
+def interface_root_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
+    """Keep objects alive that only an interface value holds."""
+    fixture_lane(toolchain, build, generated, "InterfaceRootFixture", "interface-roots")
+
+
+def ignored_result_lane(toolchain: Toolchain, build: Path, projects: list[Path]) -> None:
+    """Compile and run ignored managed results without a C warning in either mode."""
+    for generated in projects:
+        fixture_lane(toolchain, build, generated, "IgnoredResultFixture", "ignored-results")
 
 
 def main() -> int:
@@ -676,6 +706,7 @@ def main() -> int:
     )
     focused.add_argument("--leaf-getters-only", action="store_true", help="check getter frames and native pressure lifetime only")
     focused.add_argument("--interface-roots-only", action="store_true", help="check objects held only through an interface value")
+    focused.add_argument("--ignored-results-only", action="store_true", help="check calls whose managed result is ignored")
     arguments = parser.parse_args()
     toolchains = resolve(arguments.toolchain)
     if arguments.leaf_getters_only:
@@ -699,6 +730,16 @@ def main() -> int:
                 interface_root_lane(toolchain, build, generated)
         print("gc-runtime: interface roots: OK: managed and stack classes, pressure lifetime, and sanitizers")
         return 0
+    if arguments.ignored_results_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-ignored-results-") as temporary:
+            root = Path(temporary)
+            projects = render_ignored_results(root)
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                ignored_result_lane(toolchain, build, projects)
+        print("gc-runtime: ignored results: OK: every call form, both root-frame modes, strict warnings, and sanitizers")
+        return 0
     if arguments.interval_observer_only:
         with tempfile.TemporaryDirectory(prefix="haxe-c-interval-observer-") as temporary:
             for toolchain in toolchains:
@@ -719,6 +760,7 @@ def main() -> int:
         leaf_getters = render_leaf_getters(root)
         render_leaf_getters(root, keep_all_frames=True)
         interface_roots = render_interface_roots(root)
+        ignored_results = render_ignored_results(root)
         generated_root_source = root / "generated-root-frame.c"
         generated_root_source.write_text(first_root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:
@@ -735,10 +777,11 @@ def main() -> int:
             generated_project_lane(toolchain, build, first_projects)
             leaf_getter_lane(toolchain, build, leaf_getters)
             interface_root_lane(toolchain, build, interface_roots)
+            ignored_result_lane(toolchain, build, ignored_results)
     families = ", ".join(toolchain.family for toolchain in toolchains)
     print(
         "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, "
-        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, interval hooks, freestanding allocation, "
+        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, ignored results, interval hooks, freestanding allocation, "
         f"C++17, and sanitizers passed ({families})"
     )
     return 0

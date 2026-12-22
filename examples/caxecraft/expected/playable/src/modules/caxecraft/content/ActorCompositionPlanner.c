@@ -109,7 +109,6 @@ struct hxc_caxecraft_content_ActorCompositionResult hxc_caxecraft_content_ActorC
             abort();
           }
           hxc_string hxc_l_tmp_record_field_contentId_owned_load_result_n17 = hxc_l_tmp_record_field_contentId_owner_n12;
-          (void)(struct hxc_caxecraft_content_ActorCompositionPlanner_CharacterCandidate){ .hxc_authoredId = hxc_l_tmp_record_field_authoredId_owned_load_result_n15, .hxc_contentId = hxc_l_tmp_record_field_contentId_owned_load_result_n17, .hxc_expected = hxc_caxecraft_content_ActorContentKind_EnemyContent, .hxc_role = (struct hxc_caxecraft_content_CharacterSpawnRole){ .hxc_tag = hxc_caxecraft_content_CharacterSpawnRole_EnemyActor }, .hxc_transform = hxc_l_transform_hf99cbe0f1295 };
           hxc_l_candidate_h4af786a80451 = (struct hxc_caxecraft_content_ActorCompositionPlanner_CharacterCandidate){ .hxc_authoredId = hxc_l_tmp_record_field_authoredId_owned_load_result_n15, .hxc_contentId = hxc_l_tmp_record_field_contentId_owned_load_result_n17, .hxc_expected = hxc_caxecraft_content_ActorContentKind_EnemyContent, .hxc_role = (struct hxc_caxecraft_content_CharacterSpawnRole){ .hxc_tag = hxc_caxecraft_content_CharacterSpawnRole_EnemyActor }, .hxc_transform = hxc_l_transform_hf99cbe0f1295 };
           if (hxc_string_release(&hxc_l_entityType) != HXC_STATUS_OK)
           {
@@ -163,7 +162,6 @@ struct hxc_caxecraft_content_ActorCompositionResult hxc_caxecraft_content_ActorC
           {
             abort();
           }
-          (void)(struct hxc_caxecraft_content_ActorCompositionPlanner_CharacterCandidate){ .hxc_authoredId = hxc_l_tmp_record_field_authoredId_owned_load_result_n29, .hxc_contentId = hxc_l_tmp_record_field_contentId_owned_load_result_n31, .hxc_expected = hxc_caxecraft_content_ActorContentKind_NpcContent, .hxc_role = (struct hxc_caxecraft_content_CharacterSpawnRole){ .hxc_tag = hxc_caxecraft_content_CharacterSpawnRole_DialogueNpc, .hxc_payload.hxc_DialogueNpc.hxc_dialogue = hxc_l_tmp_enum_payload_0_owner_n18 }, .hxc_transform = hxc_l_tmp_load_result_n32 };
           hxc_l_candidate_h4af786a80451 = (struct hxc_caxecraft_content_ActorCompositionPlanner_CharacterCandidate){ .hxc_authoredId = hxc_l_tmp_record_field_authoredId_owned_load_result_n29, .hxc_contentId = hxc_l_tmp_record_field_contentId_owned_load_result_n31, .hxc_expected = hxc_caxecraft_content_ActorContentKind_NpcContent, .hxc_role = (struct hxc_caxecraft_content_CharacterSpawnRole){ .hxc_tag = hxc_caxecraft_content_CharacterSpawnRole_DialogueNpc, .hxc_payload.hxc_DialogueNpc.hxc_dialogue = hxc_l_tmp_enum_payload_0_owner_n18 }, .hxc_transform = hxc_l_tmp_load_result_n32 };
           if (hxc_string_release(&hxc_l_dialogue) != HXC_STATUS_OK)
           {
@@ -257,7 +255,6 @@ struct hxc_caxecraft_content_ActorCompositionResult hxc_caxecraft_content_ActorC
   }
   struct hxc_array_ref *hxc_l_tmp_enum_payload_project_n49 = hxc_l_g_h2cf03206ee40.hxc_payload.hxc_Planned.hxc_bindings;
   struct hxc_array_ref *hxc_l_bindings = hxc_l_tmp_enum_payload_project_n49;
-  (void)hxc_l_bindings;
   hxc_l_identities = hxc_l_bindings;
   if (hxc_array_ref_retain(hxc_l_identities) != HXC_STATUS_OK)
   {
@@ -431,7 +428,6 @@ struct hxc_caxecraft_content_ActorCompositionResult hxc_caxecraft_content_ActorC
     {
       abort();
     }
-    (void)hxc_l_profile;
     hxc_l_mechanics = hxc_l_profile;
     if (hxc_record_2b4afaaf_retain(&hxc_l_mechanics) != HXC_STATUS_OK)
     {

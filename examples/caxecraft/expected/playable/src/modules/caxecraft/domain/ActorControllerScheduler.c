@@ -259,12 +259,10 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_result_n13 = { 0 };
   if (hxc_l_tmp_load_result_n21)
   {
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_InteractionAvailable, .hxc_payload.hxc_InteractionAvailable.hxc_characterId = hxc_l_character.hxc_id };
     hxc_l_tmp_conditional_managed_result_n13 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_InteractionAvailable, .hxc_payload.hxc_InteractionAvailable.hxc_characterId = hxc_l_character.hxc_id };
   }
   else
   {
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
     hxc_l_tmp_conditional_managed_result_n13 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
   }
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_move_result_n25 = hxc_l_tmp_conditional_managed_result_n13;
@@ -363,12 +361,10 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
         struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_result_n38 = { 0 };
         if (hxc_l_tmp_load_result_n145 <= (double)hxc_l_tmp_load_result_n146 * 1.0 * (double)hxc_l_tmp_load_result_n147)
         {
-          (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_LocalPlayerAttack, .hxc_payload.hxc_LocalPlayerAttack.hxc_characterId = hxc_l_character.hxc_id };
           hxc_l_tmp_conditional_managed_result_n38 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_LocalPlayerAttack, .hxc_payload.hxc_LocalPlayerAttack.hxc_characterId = hxc_l_character.hxc_id };
         }
         else
         {
-          (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
           hxc_l_tmp_conditional_managed_result_n38 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
         }
         struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_move_result_n151 = hxc_l_tmp_conditional_managed_result_n38;
@@ -539,7 +535,6 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_result_n5 = { 0 };
   if (hxc_l_state.hxc_dropPublished)
   {
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
     hxc_l_tmp_conditional_managed_result_n5 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
   }
   else
@@ -549,7 +544,6 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
     {
       abort();
     }
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_DropRequested, .hxc_payload.hxc_DropRequested.hxc_characterId = hxc_l_character.hxc_id, .hxc_payload.hxc_DropRequested.hxc_drop = hxc_l_tmp_enum_payload_1_owner_n6 };
     hxc_l_tmp_conditional_managed_result_n5 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_DropRequested, .hxc_payload.hxc_DropRequested.hxc_characterId = hxc_l_character.hxc_id, .hxc_payload.hxc_DropRequested.hxc_drop = hxc_l_tmp_enum_payload_1_owner_n6 };
   }
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_move_result_n8 = hxc_l_tmp_conditional_managed_result_n5;
@@ -905,7 +899,6 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_result_n6 = { 0 };
   if (hxc_l_state.hxc_dropPublished)
   {
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
     hxc_l_tmp_conditional_managed_result_n6 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_NoControllerEvent };
   }
   else
@@ -915,7 +908,6 @@ struct hxc_caxecraft_domain_ActorControllerDecision hxc_caxecraft_domain_ActorCo
     {
       abort();
     }
-    (void)(struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_DropRequested, .hxc_payload.hxc_DropRequested.hxc_characterId = hxc_l_character.hxc_id, .hxc_payload.hxc_DropRequested.hxc_drop = hxc_l_tmp_enum_payload_1_owner_n7 };
     hxc_l_tmp_conditional_managed_result_n6 = (struct hxc_caxecraft_domain_ActorControllerEvent){ .hxc_tag = hxc_caxecraft_domain_ActorControllerEvent_DropRequested, .hxc_payload.hxc_DropRequested.hxc_characterId = hxc_l_character.hxc_id, .hxc_payload.hxc_DropRequested.hxc_drop = hxc_l_tmp_enum_payload_1_owner_n7 };
   }
   struct hxc_caxecraft_domain_ActorControllerEvent hxc_l_tmp_conditional_managed_move_result_n8 = hxc_l_tmp_conditional_managed_result_n6;

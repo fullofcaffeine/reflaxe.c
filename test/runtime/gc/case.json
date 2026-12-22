@@ -30,6 +30,7 @@
     "runtime/hxrt/test/leaf_getter_observer.c",
     "runtime/hxrt/test/leaf_getter_observer.h",
     "test/runtime/gc/LeafGetterFixture.hx",
+    "test/runtime/gc/IgnoredResultFixture.hx",
     "test/runtime/gc/InterfaceRootFixture.hx"
   ],
   "runner": {
@@ -45,7 +46,7 @@
     "exitCode": 0,
     "stdout": {
       "mode": "regex",
-      "value": "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, interval hooks, freestanding allocation, C\\+\\+17, and sanitizers passed \\(.+\\)$"
+      "value": "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, ignored results, interval hooks, freestanding allocation, C\\+\\+17, and sanitizers passed \\(.+\\)$"
     },
     "artifacts": [
       {
