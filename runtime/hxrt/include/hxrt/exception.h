@@ -20,9 +20,12 @@ extern "C" {
 typedef struct hxc_exception_frame hxc_exception_frame;
 typedef struct hxc_exception_cleanup hxc_exception_cleanup;
 
-/** Publish or clear the managed object hidden in one frame payload. */
+/**
+ * Publish or clear the managed object hidden in one frame payload.
+ * The context is volatile because generated root slots are volatile.
+ */
 typedef hxc_status (*hxc_exception_root_update_fn)(
-  void *context,
+  volatile void *context,
   const void *managed_payload
 );
 
@@ -31,7 +34,7 @@ typedef hxc_status (*hxc_exception_cleanup_fn)(void *context);
 
 /** Store a frame's managed payload in one compiler-owned root slot. */
 HXC_API hxc_status hxc_exception_root_slot_update(
-  void *context,
+  volatile void *context,
   const void *managed_payload
 );
 
@@ -51,7 +54,7 @@ struct hxc_exception_frame {
   /* These fields can change after setjmp and are read after longjmp. */
   volatile hxc_value payload;
   hxc_exception_root_update_fn root_update;
-  void *root_context;
+  volatile void *root_context;
   bool active;
   volatile bool has_payload;
 };
@@ -74,7 +77,7 @@ struct hxc_exception_frame {
 HXC_API hxc_status hxc_exception_frame_push(
   hxc_exception_frame *frame,
   hxc_exception_root_update_fn root_update,
-  void *root_context
+  volatile void *root_context
 );
 
 /** Copy the caught payload while the frame and any managed root remain active. */

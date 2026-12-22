@@ -12,7 +12,7 @@ static _Thread_local hxc_exception_cleanup *hxc_exception_top_cleanup = NULL;
 static _Thread_local bool hxc_exception_is_unwinding = false;
 
 hxc_status hxc_exception_root_slot_update(
-  void *context,
+  volatile void *context,
   const void *managed_payload
 ) {
   const void *volatile *slot = (const void *volatile *)context;
@@ -71,7 +71,7 @@ static hxc_status hxc_exception_cancel_raise(
 hxc_status hxc_exception_frame_push(
   hxc_exception_frame *frame,
   hxc_exception_root_update_fn root_update,
-  void *root_context
+  volatile void *root_context
 ) {
   if (frame == NULL || frame->active || frame->has_payload || hxc_exception_is_unwinding) {
     return HXC_STATUS_INVALID_ARGUMENT;
