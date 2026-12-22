@@ -2010,8 +2010,17 @@ class CBodyEmitter {
 						return fail(("Dynamic equality `" + instruction.id + "` in `" + fn.id + "` selected a non-equality operation"));
 				};
 				final result = requireResult(instruction, fn.id);
-				final expression = dynamicEqualityExpression(requireValue(state.values, leftValueId, fn.id), requireValue(state.values, rightValueId, fn.id),
-					adapters.left, adapters.right, instruction.id, fn.id);
+				final left = requireValue(state.values, leftValueId, fn.id);
+				final right = requireValue(state.values, rightValueId, fn.id);
+				final expression = dynamicEqualityExpression(left, right, adapters.left, adapters.right, instruction.id, fn.id);
+				switch expression {
+					case EBool(_):
+						// The types alone decide the answer, so the comparison reads
+						// neither operand. Mark both as used for strict C compilers.
+						statements.push(ignoreExpression(left));
+						statements.push(ignoreExpression(right));
+					case _:
+				}
 				recordPureResult(statements, state.values, state.referencedValues, instruction, result, expression, state.lineDirectives, fn.id);
 			case IRDGet(receiverValueId, operationId, failure):
 				emitDynamicGet(statements, state, instruction, requireValue(state.values, receiverValueId, fn.id), operationId, failure, fn);
@@ -2161,15 +2170,24 @@ class CBodyEmitter {
 		throw new CBodyEmissionError(("function `" + fn.id + "` cannot resolve exception region `" + regionId + "`"));
 	}
 
-	/** Read one exact scalar or managed-reference payload with its HxcIR failure edge. */
-	function emitDynamicUnbox(statements:Array<CStmt>, state:CBodyEmissionState, instruction:HxcIRInstruction, carrier:CExpr, adapter:CLoweredBodyDynamicType,
+	/**
+		Read one exact typed value from a Dynamic value with its HxcIR failure edge.
+
+		The result starts as zero, which is null for a String, Array, or object. The null literal has its own type in the carrier, so for these
+		targets the read is skipped and the result stays null. Any other type that
+		does not match, and null for a target without a null value, takes the
+		failure edge.
+	**/
+	function emitDynamicUnbox(outer:Array<CStmt>, state:CBodyEmissionState, instruction:HxcIRInstruction, carrier:CExpr, adapter:CLoweredBodyDynamicType,
 			failure:HxcIRFailureEdge, fn:HxcIRFunction):Void {
 		final result = requireResult(instruction, fn.id);
 		final name = state.temporaryNames.get(result.id);
 		if (name == null)
 			return fail(("Dynamic unbox result `" + result.id + "` in `" + fn.id + "` has no finalized temporary"));
 		final declaration = typedDeclarator(result.type, DName(name));
-		statements.push(SDecl({
+		final nullType = acceptsDynamicNull(adapter) ? dynamicNullType() : null;
+		final statements = nullType == null ? outer : [];
+		outer.push(SDecl({
 			storage: [],
 			alignments: [],
 			type: declaration.type,
@@ -2215,9 +2233,35 @@ class CBodyEmitter {
 		};
 		if (call != null)
 			emitDynamicFailureCheck(statements, call, failure, state, instruction.id, fn);
+		if (nullType != null)
+			outer.push(SIf(EUnary(LogicalNot, dynamicHasType(carrier, nullType)), SBlock(statements), null));
 		state.values.set(result.id, EIdentifier(name));
 		if (!state.referencedValues.exists(result.id))
-			statements.push(ignoreExpression(EIdentifier(name)));
+			outer.push(ignoreExpression(EIdentifier(name)));
+	}
+
+	/**
+		Tell whether a typed read may turn the null literal into this type.
+
+		The zero value of a String, Array, or object is null, and generated C tests
+		it before use. A typed function value is never null in generated C, and a
+		call does not test it, so null must stop at the read instead.
+	**/
+	static function acceptsDynamicNull(adapter:CLoweredBodyDynamicType):Bool
+		return switch adapter.prepared.category {
+			case IRDCString | IRDCArray: true;
+			case IRDCObject: adapter.prepared.storage == IRDSManagedReference;
+			case IRDCNull | IRDCBool | IRDCInt | IRDCFloat | IRDCEnum | IRDCFunction | IRDCTypeValue: false;
+		};
+
+	/** Return the type of the null literal, or `null` when the program never boxes one. */
+	function dynamicNullType():Null<CLoweredBodyDynamicType> {
+		final plan = dynamicPlan;
+		if (plan != null)
+			for (type in plan.types)
+				if (type.prepared.category == IRDCNull)
+					return type;
+		return null;
 	}
 
 	/** Allocate and initialize one exact typed wrapper before publishing its carrier. */
