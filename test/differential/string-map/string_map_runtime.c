@@ -243,7 +243,10 @@ static int prove_basic_contract(void) {
   CHECK(!found);
   CHECK(hxc_string_map_ref_release(alias) == HXC_STATUS_OK);
   CHECK(hxc_string_map_ref_release(copy) == HXC_STATUS_OK);
-  CHECK(hxc_string_map_ref_release(map) == HXC_STATUS_OK);
+  /* The exception runtime passes the address of the variable. */
+  CHECK(hxc_string_map_ref_release_slot(NULL) == HXC_STATUS_INVALID_ARGUMENT);
+  CHECK(hxc_string_map_ref_release_slot(&map) == HXC_STATUS_OK && map == NULL);
+  CHECK(hxc_string_map_ref_release_slot(&map) == HXC_STATUS_OK);
   return 0;
 }
 

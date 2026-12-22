@@ -675,7 +675,15 @@ hxc_status hxc_iterator_ref_next_move(
 }
 
 hxc_status hxc_iterator_ref_release_slot(void *context) {
-  return context == NULL
-    ? HXC_STATUS_INVALID_ARGUMENT
-    : hxc_iterator_ref_release((hxc_iterator_ref *)context);
+  /* The context is the address of the variable, not the object it points to. */
+  hxc_iterator_ref **slot = (hxc_iterator_ref **)context;
+  hxc_status status;
+  if (slot == NULL) {
+    return HXC_STATUS_INVALID_ARGUMENT;
+  }
+  status = hxc_iterator_ref_release(*slot);
+  if (status == HXC_STATUS_OK) {
+    *slot = NULL;
+  }
+  return status;
 }

@@ -528,7 +528,15 @@ hxc_status hxc_int_bool_map_ref_to_string(
 }
 
 hxc_status hxc_int_bool_map_ref_release_slot(void *context) {
-  return context == NULL
-    ? HXC_STATUS_INVALID_ARGUMENT
-    : hxc_int_bool_map_ref_release((hxc_int_bool_map_ref *)context);
+  /* The context is the address of the variable, not the object it points to. */
+  hxc_int_bool_map_ref **slot = (hxc_int_bool_map_ref **)context;
+  hxc_status status;
+  if (slot == NULL) {
+    return HXC_STATUS_INVALID_ARGUMENT;
+  }
+  status = hxc_int_bool_map_ref_release(*slot);
+  if (status == HXC_STATUS_OK) {
+    *slot = NULL;
+  }
+  return status;
 }

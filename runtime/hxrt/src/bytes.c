@@ -389,7 +389,19 @@ hxc_status hxc_bytes_ref_compare(
 }
 
 hxc_status hxc_bytes_ref_release_slot(void *context) {
-  return context == NULL
-    ? HXC_STATUS_INVALID_ARGUMENT
-    : hxc_bytes_ref_release((hxc_bytes_ref *)context);
+  /* The context is the address of the variable, not the object it points to. */
+  hxc_bytes_ref **slot = (hxc_bytes_ref **)context;
+  hxc_status status;
+  if (slot == NULL) {
+    return HXC_STATUS_INVALID_ARGUMENT;
+  }
+  /* An empty variable owns nothing, as for the other release callbacks. */
+  if (*slot == NULL) {
+    return HXC_STATUS_OK;
+  }
+  status = hxc_bytes_ref_release(*slot);
+  if (status == HXC_STATUS_OK) {
+    *slot = NULL;
+  }
+  return status;
 }

@@ -127,6 +127,28 @@ class Main {
 		return k;
 	}
 
+	/** Each turn takes one arm, so only the values of that arm are released. */
+	static function chooseArm(limit:Int):Int {
+		var total = 0;
+		var k = 0;
+		while (k < limit) {
+			switch (k) {
+				case 0:
+					final small = numbers(k);
+					total += small[1];
+				case 2:
+					final large = numbers(k);
+					total += large[0] * 10;
+				case 3:
+					total += numbers(k).length;
+				case _:
+					total += 100;
+			}
+			k++;
+		}
+		return total;
+	}
+
 	static function forward(make:Int->Array<Int>, k:Int):Array<Int>
 		return make(k);
 
@@ -167,6 +189,7 @@ class Main {
 			arrays += applyNumbers(first, numbers, k) + throughValue(sameNumbers, k)[1];
 			arrays += callNumbers(numbers, k) + forward(numbers, k)[1] + producer.numbers(k).length;
 		}
+		arrays += chooseArm(maker.numbers(4)[1]);
 		Sys.println('maps:$maps texts:$texts keys:$keys arrays:$arrays');
 	}
 }

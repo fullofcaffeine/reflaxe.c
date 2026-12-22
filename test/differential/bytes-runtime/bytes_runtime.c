@@ -288,7 +288,10 @@ int main(void) {
   HXC_TEST_CHECK(failed == NULL);
   arena.failure_armed = false;
 
-  HXC_TEST_CHECK(hxc_bytes_ref_release(text) == HXC_STATUS_OK);
+  /* The exception runtime passes the address of the variable. */
+  HXC_TEST_CHECK(hxc_bytes_ref_release_slot(NULL) == HXC_STATUS_INVALID_ARGUMENT);
+  HXC_TEST_CHECK(hxc_bytes_ref_release_slot(&text) == HXC_STATUS_OK && text == NULL);
+  HXC_TEST_CHECK(hxc_bytes_ref_release_slot(&text) == HXC_STATUS_OK);
   HXC_TEST_CHECK(hxc_bytes_ref_release(invalid_utf8) == HXC_STATUS_OK);
   HXC_TEST_CHECK(hxc_bytes_ref_release(utf8) == HXC_STATUS_OK);
   HXC_TEST_CHECK(hxc_bytes_ref_release(unterminated) == HXC_STATUS_OK);

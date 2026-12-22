@@ -1518,7 +1518,10 @@ static int hxc_test_array_iterators(
       == HXC_STATUS_INVALID_ARGUMENT
   );
   HXC_TEST_CHECK(hxc_iterator_ref_release(alias) == HXC_STATUS_OK);
-  HXC_TEST_CHECK(hxc_iterator_ref_release(iterator) == HXC_STATUS_OK);
+  /* The exception runtime passes the address of the variable. */
+  HXC_TEST_CHECK(hxc_iterator_ref_release_slot(NULL) == HXC_STATUS_INVALID_ARGUMENT);
+  HXC_TEST_CHECK(hxc_iterator_ref_release_slot(&iterator) == HXC_STATUS_OK && iterator == NULL);
+  HXC_TEST_CHECK(hxc_iterator_ref_release_slot(&iterator) == HXC_STATUS_OK);
   iterator = NULL;
   alias = NULL;
   HXC_TEST_CHECK(values->references == 1u);

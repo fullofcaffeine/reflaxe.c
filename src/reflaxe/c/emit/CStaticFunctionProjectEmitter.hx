@@ -354,6 +354,10 @@ class CStaticFunctionProjectEmitter {
 		for (prototype in bodyEmitter.arrayElementLifecyclePrototypes()) {
 			headerUnit.declarations.push(prototype);
 		}
+		final functionBodies = [for (fn in lowered.functions) fn.ir];
+		for (prototype in bodyEmitter.exceptionReleasePrototypes(functionBodies)) {
+			headerUnit.declarations.push(prototype);
+		}
 		final typeOwners = typeOwnerModules(lowered);
 		final aggregateForwards = bodyEmitter.aggregateForwardDeclarations();
 		final aggregateTypes = aggregateTypePlans(lowered, bodyEmitter);
@@ -425,6 +429,9 @@ class CStaticFunctionProjectEmitter {
 			support.push(prototype);
 		}
 		for (definition in bodyEmitter.arrayElementLifecycleDefinitions()) {
+			support.push(definition);
+		}
+		for (definition in bodyEmitter.exceptionReleaseDefinitions(functionBodies)) {
 			support.push(definition);
 		}
 		final helperNames:Map<String, CIdentifier> = [];

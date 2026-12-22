@@ -395,6 +395,15 @@ compiler-supplied root slot. Taking the payload transfers that slot to the
 handler's ordinary generated root frame before the exception frame is popped.
 Throwing callees register their collector root frames as reverse-order exception
 cleanups, so a non-local transfer cannot leave an automatic root frame linked.
+
+Inside such a `try`, every reference-counted local is registered in the same
+way. This includes hidden locals that keep a temporary result alive while a
+later argument is computed. A callback receives the address of the C variable,
+releases the value, and then clears the variable. Records, enums, and optionals
+use a small generated callback around their destroy function. The fixture
+`test/exception_lowering/fixtures/owners` checks each type with an allocation
+count, with and without a throw.
+
 A raise without an active frame, a managed
 payload without a root slot, stale cleanup state, or a failing cleanup returns
 a status to the generated fail-stop boundary instead of making an unchecked
