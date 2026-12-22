@@ -367,8 +367,13 @@ This is a deliberate difference: Eval returns null for a field read through a
 null `Dynamic` value, but generated C has no exact typed value to return. The
 case `test/differential/dynamic-runtime/null-member` checks the stop.
 
-Two comparisons are still wrong: an Int never equals a Float, and one record
-converted to `Dynamic` twice does not equal itself (`haxe_c-oogu.20`).
+An Int and a Float in `Dynamic` compare by value, as in Haxe. The case
+`test/differential/dynamic-runtime/numbers` compares these answers with Eval.
+
+A record is a C value, so each conversion to `Dynamic` copies it into a new
+wrapper. Generated C then cannot tell whether two wrappers hold one Haxe object.
+The compiler rejects the comparison of two such values with `HXC1001`, because
+the answer could be false for one object. Compare the fields instead.
 
 The admitted slice covers exact primitives, managed String, null, one mutable
 record, one concrete class, one fieldless enum, non-capturing functions, and

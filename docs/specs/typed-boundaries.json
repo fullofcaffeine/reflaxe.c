@@ -311,6 +311,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/negative/record-equality/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store one record in two real Dynamic values to prove that the compiler rejects a comparison whose answer it cannot know.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the comparison and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/null-member/Main.hx",
       "line": 2,
       "column": 36,
@@ -335,6 +350,21 @@
       "typedModel": "HxcIRDynamicPlan adapters for String, Array<Int>, one class and Int",
       "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
       "justification": "The fixture must store typed null values in the real Dynamic type to prove that comparison looks at the value and not only at its type.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/numbers/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for Int, Float, Bool and String",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store numbers in the real Dynamic type to prove that an Int and a Float compare by value.",
       "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
       "testEvidence": [
         "test/differential/dynamic-runtime/run.py"
