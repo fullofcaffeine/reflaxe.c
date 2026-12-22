@@ -48,6 +48,32 @@ class CPreparedBodyDynamicType {
 		this.typeValueKey = typeValueKey;
 	}
 
+	/**
+		Tell whether a value of this type can be equal to a value of the other type.
+
+		This is the compile-time half of the comparison that `CBodyEmitter` prints:
+		the same exact type, an Int with a Float, or two types that both have null.
+		Two records also answer true, although C cannot compare them correctly. The
+		caller must see that pair to reject it.
+	**/
+	public function canEqual(other:CPreparedBodyDynamicType):Bool {
+		if (id == other.id || hasNullValue() && other.hasNullValue())
+			return true;
+		return switch [category, other.category] {
+			case [IRDCInt, IRDCFloat] | [IRDCFloat, IRDCInt]: true;
+			case [IRDCObject, IRDCObject]: true;
+			case _: false;
+		};
+	}
+
+	/** Tell whether the carrier can hold null under this exact type. */
+	function hasNullValue():Bool
+		return switch category {
+			case IRDCNull | IRDCString | IRDCArray | IRDCFunction: true;
+			case IRDCObject: storage == IRDSManagedReference;
+			case IRDCBool | IRDCInt | IRDCFloat | IRDCEnum | IRDCTypeValue: false;
+		};
+
 	public function irType(typeId:Int):HxcIRDynamicType
 		return {
 			id: id,

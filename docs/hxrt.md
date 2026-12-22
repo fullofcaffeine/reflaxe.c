@@ -362,6 +362,16 @@ comparison with null therefore looks at the stored value. Two values of
 different types are equal when both are null. The case
 `test/differential/dynamic-runtime/nulls` compares these answers with Eval.
 
+A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
+The compiler collects every type that is assigned to the local anywhere in the
+function. A comparison then tests each pair of types that can be equal. When one
+of the assigned types is not known, the compiler rejects the comparison with
+`HXC1001`. The case `test/differential/dynamic-runtime/flows` compares these
+answers with Eval. A `catch` variable that is assigned again has an unknown
+first type, so its comparison is rejected too. A local that holds a record on
+one path and an object on another is also rejected, because a record has no
+identity in the carrier.
+
 Reading a member of a null object stops the program before any memory is read.
 This is a deliberate difference: Eval returns null for a field read through a
 null `Dynamic` value, but generated C has no exact typed value to return. The
