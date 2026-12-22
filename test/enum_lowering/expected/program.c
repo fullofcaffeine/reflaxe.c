@@ -1555,9 +1555,9 @@ int32_t hxc_EnumFixture_pairedIdentityValue(enum hxc_IdentityKind hxc_l_kind, st
 
 struct hxc_RecursiveActionPlan hxc_EnumFixture_recursiveActionPlan(void)
 {
-  const void *volatile hxc_l_gc_roots[7] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[5] = { NULL, NULL, NULL, NULL, NULL };
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 7, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 5, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -1605,8 +1605,6 @@ struct hxc_RecursiveActionPlan hxc_EnumFixture_recursiveActionPlan(void)
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n5;
-  hxc_l_gc_roots[6] = (const void *)(struct hxc_RecursiveActionPlan){ .hxc_actions = hxc_l_tmp_array_create_result_n5 }.hxc_actions;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();

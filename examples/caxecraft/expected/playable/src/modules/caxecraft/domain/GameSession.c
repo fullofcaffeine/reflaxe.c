@@ -1630,13 +1630,13 @@ bool hxc_caxecraft_domain_GameSession_flowEventsCanCommit(struct hxc_caxecraft_d
 
 void hxc_caxecraft_domain_GameSession_installValidatedScenarioFlow(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_Scenario hxc_l_scenario, struct hxc_compiler_interface_dispatch_caxecraft_scenario_ScenarioContentRegistry_value hxc_l_registry, hxc_string hxc_l_playerId, struct hxc_array_ref *hxc_l_actorEntities, struct hxc_array_ref *hxc_l_actorIds, struct hxc_array_ref *hxc_l_itemContentIds, struct hxc_array_ref *hxc_l_objectIds, struct hxc_array_ref *hxc_l_objectPositionsMilli, struct hxc_array_ref *hxc_l_objectRadiiMilli, struct hxc_array_ref *hxc_l_objectBoundsMilli, struct hxc_array_ref *hxc_l_objectStateStarts, struct hxc_array_ref *hxc_l_objectStateCounts, struct hxc_array_ref *hxc_l_objectCollisionStates, struct hxc_array_ref *hxc_l_objectCollisionSolid, struct hxc_array_ref *hxc_l_zoneIds, struct hxc_array_ref *hxc_l_zoneBounds)
 {
-  const void *volatile hxc_l_gc_roots[8] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[7] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_self;
   hxc_l_gc_roots[1] = (const void *)hxc_l_scenario.hxc_flow.hxc_rules;
   hxc_l_gc_roots[2] = (const void *)hxc_l_scenario.hxc_flow.hxc_sequences;
   hxc_l_gc_roots[3] = (const void *)hxc_l_registry.object;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 8, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 7, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -2582,7 +2582,6 @@ void hxc_caxecraft_domain_GameSession_installValidatedScenarioFlow(struct hxc_ca
     }
     abort();
   }
-  hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_managed_class_result_n180;
   (*hxc_l_self).hxc_flowExecutor = hxc_l_tmp_managed_class_result_n180;
   struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n181 = (*hxc_l_self).hxc_pendingFlowEvents;
   hxc_string hxc_l_tmp_enum_payload_0_owner_n65 = hxc_l_scenario.hxc_id;

@@ -274,12 +274,17 @@ class CBodyFunctionReplayCache {
 		those passes from mutating the persistent prior generation.
 	**/
 	static function cloneFunction(value:HxcIRFunction):HxcIRFunction {
-		final managedRoots = value.managedRoots == null ? null : value.managedRoots.map(root -> {
-			id: root.id,
-			valueId: root.valueId,
-			projections: root.projections.copy(),
-			source: root.source
-		});
+		// `afterLastCollection` stays out, like `collectionFree`: a changed callee
+		// can change the answer, so the planner computes it again for every build.
+		final managedRoots:Null<Array<HxcIRManagedRoot>> = value.managedRoots == null ? null : [
+			for (root in value.managedRoots)
+				{
+					id: root.id,
+					valueId: root.valueId,
+					projections: root.projections.copy(),
+					source: root.source
+				}
+		];
 		final exceptionRegions = value.exceptionRegions == null ? null : value.exceptionRegions.map(region -> {
 			id: region.id,
 			frameStorageId: region.frameStorageId,

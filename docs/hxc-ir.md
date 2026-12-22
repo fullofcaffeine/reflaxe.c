@@ -956,8 +956,15 @@ function and rejects a wrong mark. The dump prints ` collection-free` on the
 line of a marked function that has managed roots. Such a function keeps its semantic roots but has no root frame
 in C; see [the collector guide](gc-runtime.md#roots-in-plain-language).
 
-`HxcIRLiveness` is the analysis meant for that later step (`haxe_c-oogu.3`); the
-planner does not use it yet. It reports which values and which locals are read
+In other functions the planner marks single roots. `afterLastCollection` means
+that no collection inside the function can happen once the value exists, on any
+route. It is always missing for parameters, and for every root of a function
+that handles exceptions or has cleanup outside the safe list. The validator
+computes the answer again and rejects a wrong mark. The dump prints
+` after-last-collection` on the root, and C gives that root no slot.
+
+`HxcIRLiveness` is the analysis meant for ending a root at its last use; the
+planner does not do that. It reports which values and which locals are read
 again after each instruction, on the normal route or on a failure jump. Both
 kinds matter: except for function parameters, a value is available only in its
 own block, so an object that crosses blocks is held by a local after the value
@@ -972,7 +979,7 @@ depend on an object whose own value is dead.
 search over generated functions.
 
 For a function that is not collection-free, the C emitter turns the plan into
-one stack array of `const void *` values and
+one stack array of `const void *` values, one per published root, and
 one `hxc_gc_root_frame`. Parameter slots start with the incoming pointer or the
 guarded pointer selected by their path; result slots start null and are assigned
 as soon as the result exists. The

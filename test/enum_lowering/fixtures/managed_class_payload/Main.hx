@@ -30,10 +30,13 @@ final class Main {
 	 * Select one fresh or borrowed collector-bearing enum through a direct join.
 	 *
 	 * The join carrier must start in a trace-safe zero state before either arm
-	 * can allocate, then contain exactly the selected tagged value.
+	 * can allocate, then contain exactly the selected tagged value. Collecting
+	 * right after the join means that only the selected enum can keep a fresh
+	 * Session alive, so C must register it behind its tag check.
 	 */
 	static function chooseEvent(useFresh:Bool, borrowed:SessionEvent):SessionEvent {
 		final selected = useFresh ? makeEvent(19) : borrowed;
+		forceCollectionPressure();
 		return copyEvent(selected);
 	}
 

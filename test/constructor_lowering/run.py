@@ -2644,8 +2644,10 @@ def compile_failure_fixture(destination: Path) -> None:
 
 def compile_default_fixture(destination: Path) -> None:
     result = custom_target(DEFAULT_RUNTIME, destination)
+    # The fixture creates one object and never allocates again, so no root is
+    # published: the five reasons are the object's storage and allocation.
     expected_summary = (
-        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 13 typed "
+        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 5 typed "
         "runtime root(s): runtime-base, status, alloc, object, gc."
     )
     if (

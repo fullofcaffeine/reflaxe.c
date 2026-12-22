@@ -347,7 +347,7 @@ def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
     """Compile real Haxe and check both frame omission and retained caller roots.
 
     With `keep_all_frames`, build with `hxc_gc_root_frames=all` and require the
-    methods that normally have no frame to have one.
+    functions that normally have no frame to have one.
     """
     generated = root / ("all-root-frames" if keep_all_frames else "leaf-getters")
     require_success(
@@ -375,8 +375,12 @@ def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
             raise GcTestFailure(
                 f"collection-free method {method} has the wrong root frame (keep_all_frames={keep_all_frames})"
             )
+    # The factory allocates, but its new object exists only after that last
+    # possible collection, so nothing in it needs a slot.
+    if ("hxc_gc_root_frame_push" in body("LeafGetterFixture_makeOwner")) != keep_all_frames:
+        raise GcTestFailure(f"factory makeOwner has the wrong root frame (keep_all_frames={keep_all_frames})")
     for caller in (
-        "LeafGetterFixture_makeOwner", "LeafGetterFixture_consumeAfterPressure",
+        "LeafGetterFixture_consumeAfterPressure",
         "LeafGetterFixture_changeAroundPressure", "LeafGetterFixture_main",
     ):
         for operation in ("hxc_gc_root_frame_push", "hxc_gc_root_frame_pop"):

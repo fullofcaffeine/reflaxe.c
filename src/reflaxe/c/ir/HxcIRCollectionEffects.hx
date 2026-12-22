@@ -51,6 +51,9 @@ private enum CollectionEffect {
 	A new operation or runtime feature is therefore unsafe until someone reviews
 	it and adds it here.
 
+	The same rule answers a second question for functions that can collect:
+	`resultsAfterLastCollection` finds the values that no collection can follow.
+
 	## Two users, one rule
 
 	`HxcIRManagedRootPlanner` finds the collection-free functions and records the
@@ -122,6 +125,95 @@ class HxcIRCollectionEffects {
 	}
 
 	/**
+		The instruction results that no collection inside `fn` can follow.
+
+		A root exists to survive a collection, so a value defined after the last
+		one gains nothing from it:
+
+		```
+		final a = new Node();     // rooted: the next line may collect
+		final b = new Node();     // last possible collection
+		final c = a.next;         // not rooted
+		return c == null ? b : c; // neither is b: it exists only after its own allocation
+		```
+
+		"After" means on every route: a result inside a loop that also allocates
+		is never in the answer, because the next turn collects. This asks only
+		whether a collection can still happen, not whether the value is still
+		used. It therefore needs no proof about Strings, field addresses, or spans
+		that borrow from the object.
+
+		The answer is empty when something other than one instruction can collect:
+		exception handling, cleanup that is not known to be safe, or a block graph
+		that names an unknown or repeated block. Function parameters are never in
+		it, because they exist before every instruction. `isCollectionFree` is the
+		same question as for `obstacle`.
+	**/
+	public function resultsAfterLastCollection(fn:HxcIRFunction, graph:HxcIRBlockGraph, isCollectionFree:String->Bool):Map<String, Bool> {
+		final late:Map<String, Bool> = [];
+		if (functionWideObstacle(fn) != null || graph.hasUnknownTarget() || graph.index.blockCount != fn.blocks.length)
+			return late;
+		// Per block slot: the position of its last possible collection, or -1.
+		final lastCollection:Array<Int> = [];
+		// Whether a collection can happen from the start of the block onward.
+		final canCollect:Array<Bool> = [];
+		for (slot in 0...graph.index.blockCount) {
+			final last = lastCollectionIn(graph.index.block(slot), isCollectionFree);
+			lastCollection.push(last);
+			canCollect.push(last >= 0);
+		}
+		// Carry the answer back along the edges until no block changes.
+		var changed = true;
+		while (changed) {
+			changed = false;
+			var slot = canCollect.length - 1;
+			while (slot >= 0) {
+				if (!canCollect[slot] && successorCanCollect(graph, slot, canCollect)) {
+					canCollect[slot] = true;
+					changed = true;
+				}
+				slot--;
+			}
+		}
+		for (slot in 0...canCollect.length)
+			if (!successorCanCollect(graph, slot, canCollect)) {
+				final instructions = graph.index.block(slot).instructions;
+				// The collecting instruction itself counts: its result is
+				// published only after the operation has finished.
+				for (position in (lastCollection[slot] < 0 ? 0 : lastCollection[slot])...instructions.length) {
+					final result = instructions[position].result;
+					if (result != null)
+						late.set(result.id, true);
+				}
+			}
+		return late;
+	}
+
+	/** The position of the last possible collection in a block, its instruction count when the end collects, or `-1`. */
+	function lastCollectionIn(block:HxcIRBlock, isCollectionFree:String->Bool):Int {
+		var position = block.instructions.length;
+		if (terminatorObstacle(block) != null)
+			return position;
+		while (--position >= 0) {
+			final collects = switch effectOf(block.instructions[position]) {
+				case Never: false;
+				case SameAs(target): !isCollectionFree(target);
+				case Possible(_): true;
+			};
+			if (collects)
+				return position;
+		}
+		return -1;
+	}
+
+	static function successorCanCollect(graph:HxcIRBlockGraph, slot:Int, canCollect:Array<Bool>):Bool {
+		for (successor in graph.successorsOf(slot))
+			if (canCollect[successor])
+				return true;
+		return false;
+	}
+
+	/**
 		The functions that `fn` calls directly, or `null` when an operation of its
 		own might collect whatever those functions do.
 	**/
@@ -142,24 +234,11 @@ class HxcIRCollectionEffects {
 		collection, which also ends the visit.
 	**/
 	function scan(fn:HxcIRFunction, onCall:(target:String, source:HxcSourceSpan) -> Bool, onPossible:(reason:String, source:HxcSourceSpan) -> Void):Void {
-		if (fn.exceptionStrategy == IRESContainedRuntime
-			|| (fn.exceptionRegions != null && fn.exceptionRegions.length > 0)
-			|| (fn.exceptionCleanups != null && fn.exceptionCleanups.length > 0)) {
-			onPossible("catches or unwinds exceptions", fn.source);
+		final functionWide = functionWideObstacle(fn);
+		if (functionWide != null) {
+			onPossible(functionWide.reason, functionWide.source);
 			return;
 		}
-		for (region in fn.cleanupRegions)
-			for (action in region.actions) {
-				final safe = switch action.kind {
-					case IRCADestroy(_, _, _): true;
-					case IRCARelease(_, implementation) | IRCADeallocate(_, implementation): isCollectorFree(implementation);
-					case IRCAFinally(_): false;
-				};
-				if (!safe) {
-					onPossible('cleanup `${action.id}` is not known to be collection-free', action.source);
-					return;
-				}
-			}
 		for (block in fn.blocks) {
 			for (instruction in block.instructions)
 				switch effectOf(instruction) {
@@ -171,18 +250,42 @@ class HxcIRCollectionEffects {
 						onPossible('instruction `${instruction.id}` $reason', instruction.source);
 						return;
 				}
-			final terminator = block.terminator;
-			if (terminator == null) {
-				onPossible('block `${block.id}` has no terminator', block.source);
+			final atEnd = terminatorObstacle(block);
+			if (atEnd != null) {
+				onPossible(atEnd.reason, atEnd.source);
 				return;
 			}
-			switch terminator.kind {
-				case IRTThrow(_, _):
-					onPossible('block `${block.id}` throws', terminator.source);
-					return;
-				case IRTJump(_) | IRTBranch(_, _, _) | IRTSwitch(_, _, _) | IRTTagSwitch(_, _, _) | IRTReturn(_, _) | IRTUnreachable:
-			}
 		}
+	}
+
+	/** A possible collection that no single instruction explains: exception handling or unsafe cleanup. */
+	static function functionWideObstacle(fn:HxcIRFunction):Null<HxcIRCollectionObstacle> {
+		if (fn.exceptionStrategy == IRESContainedRuntime
+			|| (fn.exceptionRegions != null && fn.exceptionRegions.length > 0)
+			|| (fn.exceptionCleanups != null && fn.exceptionCleanups.length > 0))
+			return {reason: "catches or unwinds exceptions", source: fn.source};
+		for (region in fn.cleanupRegions)
+			for (action in region.actions) {
+				final safe = switch action.kind {
+					case IRCADestroy(_, _, _): true;
+					case IRCARelease(_, implementation) | IRCADeallocate(_, implementation): isCollectorFree(implementation);
+					case IRCAFinally(_): false;
+				};
+				if (!safe)
+					return {reason: 'cleanup `${action.id}` is not known to be collection-free', source: action.source};
+			}
+		return null;
+	}
+
+	/** Why the end of a block might collect, or `null`. */
+	static function terminatorObstacle(block:HxcIRBlock):Null<HxcIRCollectionObstacle> {
+		final terminator = block.terminator;
+		if (terminator == null)
+			return {reason: 'block `${block.id}` has no terminator', source: block.source};
+		return switch terminator.kind {
+			case IRTThrow(_, _): {reason: 'block `${block.id}` throws', source: terminator.source};
+			case IRTJump(_) | IRTBranch(_, _, _) | IRTSwitch(_, _, _) | IRTTagSwitch(_, _, _) | IRTReturn(_, _) | IRTUnreachable: null;
+		};
 	}
 
 	/** Classify one instruction. The switch has no default, so a new kind needs a decision here. */

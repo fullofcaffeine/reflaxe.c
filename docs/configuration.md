@@ -196,8 +196,10 @@ silently weaken repository evidence.
 `hxc_gc_root_frames` controls an optimization in programs that use the garbage
 collector. A *root frame* is generated code that tells the collector which
 objects a function is using. `auto` is the default and leaves the frame out of
-functions during which no collection can happen. `all` keeps every frame, which
-is slower but helps to find out whether a missing frame causes a problem. See
+functions during which no collection can happen. It also leaves out single
+objects that exist only after a function's last possible collection. `all`
+registers every object in every function. This adds work, but it helps to find
+out whether a missing registration causes a problem. See
 [the collector guide](gc-runtime.md#roots-in-plain-language).
 
 `hxc_runtime_report` makes the same full-versus-interactive distinction for

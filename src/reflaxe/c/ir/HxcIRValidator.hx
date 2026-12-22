@@ -1733,6 +1733,7 @@ private class HxcIRValidationState {
 		}
 
 		final dominanceProofs = buildDominanceProofs(fn);
+		validateLateRoots(fn, path, dominanceProofs.controlFlow.graph);
 		for (block in sorted(fn.blocks, item -> item.id)) {
 			validateBlock(fn, block, ("" + path + ".block:" + block.id), locals, borrowedLocalIds, blocks, regions, exceptionRegions, exceptionCleanups,
 				instructionSites, valueSites, dominanceProofs);
@@ -2098,6 +2099,29 @@ private class HxcIRValidationState {
 		});
 		if (obstacle != null)
 			add('$path.collectionFree', 'function is marked collection-free, but ${obstacle.reason}', obstacle.source);
+	}
+
+	/**
+		Check every `afterLastCollection` mark instead of trusting it.
+
+		A wrong mark would leave a reference out of the C root frame while a
+		collection can still free its object. The answer is computed again from the
+		operations and block edges of this function, with the same proof for direct
+		calls as `validateCollectionFree`. `graph` must describe `fn` as it is now.
+	**/
+	function validateLateRoots(fn:HxcIRFunction, path:String, graph:HxcIRBlockGraph):Void {
+		final roots = fn.managedRoots;
+		if (roots == null || !Lambda.exists(roots, root -> root.afterLastCollection == true))
+			return;
+		final late = collectionEffects.resultsAfterLastCollection(fn, graph, id -> {
+			final target = functions.get(id);
+			return target != null && target.collectionFree == true;
+		});
+		for (index => root in roots)
+			if (root.afterLastCollection == true && !late.exists(root.valueId))
+				add('$path.managedRoot:$index:${root.id}',
+					'managed root `${root.id}` is marked as defined after the last possible collection, but a collection can still follow `${root.valueId}`',
+					root.source);
 	}
 
 	/**

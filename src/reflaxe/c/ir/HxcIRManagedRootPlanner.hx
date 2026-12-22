@@ -8,23 +8,24 @@ import reflaxe.c.ir.HxcIR;
 	A value is rooted only when its type instance explicitly selects the `gc`
 	representation. Parameters are live at function entry. Instruction results
 	become live immediately after their defining instruction. Values stay rooted
-	until the function exits in this first conservative plan; a later liveness pass
-	may shorten those ranges without changing reachability semantics.
+	until the function exits; the plan does not end a root at its last use.
 
-	The planner also records which functions are collection-free, meaning that no
-	collection can happen while they run. Those keep their roots here but need no
-	root frame in C (`HxcIRManagedRootFrame`).
+	The planner also records where a root would do nothing. A function is
+	collection-free when no collection can happen while it runs. In any other
+	function, a result that is defined after the last possible collection is marked
+	`afterLastCollection`. These roots stay in the plan but are not published in C
+	(`HxcIRManagedRootFrame`).
 **/
 class HxcIRManagedRootPlanner {
 	public function new() {}
 
 	/**
-		Replace the root plan and the `collectionFree` answer of every function.
+		Replace the root plan of every function, with its `collectionFree` and
+		`afterLastCollection` answers.
 
-		With `keepAllFrames` no function is marked collection-free, so every
-		function with managed roots registers them. That is the
-		`hxc_gc_root_frames=all` setting, for finding out whether a missing frame
-		causes a problem.
+		With `keepAllFrames` neither mark is set, so every function publishes every
+		managed root. That is the `hxc_gc_root_frames=all` setting, for finding out
+		whether a missing root causes a problem.
 	**/
 	public function run(program:HxcIRProgram, keepAllFrames:Bool = false):Void {
 		final paths = new HxcIRManagedRootPaths(program);
@@ -49,8 +50,10 @@ class HxcIRManagedRootPlanner {
 				}
 				fn.collectionFree = false;
 			}
-		if (!keepAllFrames)
-			markCollectionFree(program, new HxcIRCollectionEffects(paths));
+		if (!keepAllFrames) {
+			final effects = new HxcIRCollectionEffects(paths);
+			markLateRoots(program, effects, markCollectionFree(program, effects));
+		}
 	}
 
 	/**
@@ -61,8 +64,10 @@ class HxcIRManagedRootPlanner {
 		each removed function. Starting from "all safe" matters for recursion:
 		functions that only call each other stay marked, which is correct because
 		none of them ever allocates. Each call edge is followed at most once.
+
+		Returns the marked functions by ID.
 	**/
-	static function markCollectionFree(program:HxcIRProgram, effects:HxcIRCollectionEffects):Void {
+	static function markCollectionFree(program:HxcIRProgram, effects:HxcIRCollectionEffects):Map<String, HxcIRFunction> {
 		final free:Map<String, HxcIRFunction> = [];
 		final callers:Map<String, Array<String>> = [];
 		for (module in program.modules)
@@ -91,6 +96,26 @@ class HxcIRManagedRootPlanner {
 		}
 		for (fn in free)
 			fn.collectionFree = true;
+		return free;
+	}
+
+	/**
+		Mark the roots that are defined after the last possible collection.
+
+		This runs once the collection-free functions are known, because a call to
+		one of them is not a possible collection.
+	**/
+	static function markLateRoots(program:HxcIRProgram, effects:HxcIRCollectionEffects, free:Map<String, HxcIRFunction>):Void {
+		for (module in program.modules)
+			for (fn in module.functions) {
+				final roots = fn.managedRoots;
+				if (roots == null || roots.length == 0 || fn.collectionFree == true)
+					continue;
+				final late = effects.resultsAfterLastCollection(fn, HxcIRBlockGraph.of(fn), free.exists);
+				for (root in roots)
+					if (late.exists(root.valueId))
+						root.afterLastCollection = true;
+			}
 	}
 
 	static function root(ordinal:Int, valueId:String, projections:Array<HxcIRManagedRootProjection>, source:HxcSourceSpan):HxcIRManagedRoot

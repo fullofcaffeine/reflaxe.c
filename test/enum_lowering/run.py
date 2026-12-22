@@ -2044,7 +2044,6 @@ def check_managed_class_payload(*, requested_toolchain: str) -> None:
             b"hxc_SessionEvent",
             b"hxc_Main_chooseEventBySwitch",
             b"hxc_l_tmp_conditional_traced_result",
-            b"hxc_l_selected.hxc_tag == hxc_SessionEvent_Opened",
             b"hxc_gc_root_frame_push",
             b"hxc_SessionEvent_Opened",
             b"hxc_array_",
@@ -2054,6 +2053,16 @@ def check_managed_class_payload(*, requested_toolchain: str) -> None:
                 raise EnumLoweringFailure(
                     f"managed-class enum generated C omitted {marker!r}"
                 )
+        # `chooseEvent` collects right after its two branches join, so the joined
+        # value must be registered behind its tag check.
+        if re.search(
+            rb"hxc_l_gc_roots\[\d+\] = (hxc_l_tmp_conditional_traced_result_[A-Za-z0-9_]+)\.hxc_tag"
+            rb" == hxc_SessionEvent_Opened \? \(const void \*\)\1\.",
+            generated_c,
+        ) is None:
+            raise EnumLoweringFailure(
+                "managed-class enum join omitted its tag-guarded root"
+            )
         if re.search(
             rb"struct hxc_SessionEvent hxc_l_tmp_conditional_traced_result_[A-Za-z0-9_]+ = \{ 0 \};",
             generated_c,

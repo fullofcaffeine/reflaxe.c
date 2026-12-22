@@ -96,15 +96,36 @@ directly called function must be marked too. C emission, runtime reports, and
 symbol names all use the same mark. The HxcIR dump shows it as
 `collection-free` on functions with managed references, and the exact semantic roots stay in HxcIR either way.
 
+A function that can collect still has values that need no protection: those
+that exist only after its last possible collection. Of the objects in this
+example, C registers only `a`, because the second allocation may collect while
+`a` is in use:
+
+```haxe
+final a = new Node();
+final b = new Node(); // last possible collection
+final c = a.next;
+return c == null ? b : c;
+```
+
+"Last" covers every route through the function. A value created in a loop that
+also allocates keeps its slot, because the next turn collects. The planner marks
+the other values and the validator checks each mark with the same closed list.
+The HxcIR dump shows `after-last-collection` on such a root. A frame whose slots
+are all left out disappears too. This rule asks only whether a collection can
+still happen. The compiler does not end a root when its value is no longer used,
+because a String or a field address can still depend on the object.
+
 Leaving out a frame does not shorten any lifetime. For example, a call to
 `consume(owner.view())` must keep `owner` rooted while `consume` runs, even when
 `view` needs no frame. The caller's frame does that. To rule this optimization
 out while looking for a problem, build with `-D hxc_gc_root_frames=all`; every
-function with managed references then keeps its frame.
+function with managed references then keeps its frame, with every slot.
 
 The focused contract allocates inside the consumer, checks that pressure
 collection occurred, then reads the borrowed storage. It also changes an object
-through methods without frames before and after a collection:
+through methods without frames before and after a collection, and keeps the first
+object of a loop while later turns collect:
 
 ```sh
 python3 test/runtime/gc/run.py --leaf-getters-only

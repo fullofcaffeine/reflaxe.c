@@ -1,5 +1,6 @@
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRCollectionEffects;
+import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRManagedRootPlanner;
 import reflaxe.c.runtime.RuntimeFeatureCatalog;
@@ -19,6 +20,9 @@ private inline final MANAGED_INSTANCE = "instance.class.root";
 /** The start of the validator message that rejects a wrong `collectionFree` answer. */
 private inline final REJECTION = "function is marked collection-free, but";
 
+/** Part of the validator message that rejects a wrong `afterLastCollection` answer. */
+private inline final LATE_REJECTION = "is marked as defined after the last possible collection, but";
+
 /**
 	Prove which functions lose their garbage-collector root frame, and that a
 	wrong answer is caught.
@@ -34,6 +38,7 @@ function verifyManagedRootFrames(fixture:ManagedRootFrameFixture):Void {
 	requireOperationEffects(fixture);
 	requireFunctionShapes(fixture);
 	requireCallEffects(fixture);
+	requireLateRoots(fixture);
 	requireListedFeaturesAvoidCollector();
 }
 
@@ -225,6 +230,199 @@ private function requireCallEffects(fixture:ManagedRootFrameFixture):Void {
 	requireRejection(fixture, program, "a marked caller of an unmarked function");
 }
 
+/**
+	Which roots get a slot in a function that can collect.
+
+	Each case replaces the getter's body with small blocks. An instruction is
+	written as `allocate:x`, `load:x`, `call:x` (a function that allocates), or
+	`safe:x` (a collection-free function), where `x` names its managed result. The
+	expected list names the values that must be published; the receiver is always
+	one of them, because it exists before the first instruction.
+
+	Every root that must be published is then marked by hand, one at a time, and
+	the validator has to object.
+**/
+private function requireLateRoots(fixture:ManagedRootFrameFixture):Void {
+	final managed = IRTPointer(IRTInstance(MANAGED_INSTANCE), true);
+	function build(blocks:Array<{id:String, code:Array<String>, next:Array<String>}>, ?change:HxcIRFunction->Void):HxcIRProgram {
+		final program = fixture.makeProgram();
+		final functions = program.modules[0].functions;
+		final template = functions[0];
+		final source = template.source;
+		function direct(target:String):HxcIRInstructionKind
+			return IRIOCall({
+				dispatch: IRCDDirect(target),
+				arguments: [],
+				returnType: managed,
+				failure: null
+			});
+		final allocate = IRIOAllocate(IRTInstance(MANAGED_INSTANCE), IRAShared, IRIRuntime("gc"), null);
+		function bodyOf(blocks:Array<{id:String, code:Array<String>, next:Array<String>}>):Array<HxcIRBlock>
+			return [
+				for (block in blocks)
+					{
+						id: block.id,
+						parameters: [],
+						instructions: [
+							for (text in block.code) {
+								final parts = text.split(":");
+								{
+									id: "instruction." + parts[1],
+									kind: switch parts[0] {
+										case "allocate": allocate;
+										case "call": direct("fn.allocates");
+										case "safe": direct("fn.safe");
+										case "load": IRIOLoad(IRPField(IRPDereference(template.parameters[0].id), "values"));
+										case other: throw 'unknown test operation `$other`';
+									},
+									result: {id: parts[1], type: managed},
+									source: source
+								};
+							}
+						],
+						terminator: {
+							kind: switch block.next {
+								case []: IRTReturn(null, []);
+								case [only]: IRTJump({targetBlockId: only, arguments: [], cleanup: []});
+								case [yes, no]: IRTBranch(template.parameters[0].id, {targetBlockId: yes, arguments: [], cleanup: []},
+										{targetBlockId: no, arguments: [], cleanup: []});
+								case _: throw "a test block has at most two successors";
+							},
+							source: source
+						},
+						source: source
+					}
+			];
+		functions.resize(0);
+		final tested = withBlocks(template, "fn.tested", bodyOf(blocks));
+		if (change != null)
+			change(tested);
+		functions.push(tested);
+		functions.push(withBlocks(fixture.makeProgram().modules[0].functions[0], "fn.allocates", bodyOf([{id: "entry", code: ["allocate:x"], next: []}])));
+		functions.push(withBlocks(fixture.makeProgram().modules[0].functions[0], "fn.safe", bodyOf([{id: "entry", code: ["load:x"], next: []}])));
+		return program;
+	}
+	function require(label:String, blocks:Array<{id:String, code:Array<String>, next:Array<String>}>, expected:String, ?change:HxcIRFunction->Void):Void {
+		final program = build(blocks, change);
+		new HxcIRManagedRootPlanner().run(program);
+		final fn = program.modules[0].functions[0];
+		final receiver = fn.parameters[0].id;
+		final published = [
+			for (root in publishedManagedRoots(fn))
+				if (root.valueId != receiver) root.valueId
+		].join(",");
+		if (published != expected)
+			throw '$label: published roots were [$published], expected [$expected]';
+		final roots = fn.managedRoots;
+		if (roots == null)
+			throw '$label: the semantic roots disappeared';
+		if (hasMessage(fixture, program, LATE_REJECTION))
+			throw '$label: the validator rejected a correct mark';
+		for (root in roots)
+			if (root.afterLastCollection != true) {
+				root.afterLastCollection = true;
+				if (!hasMessage(fixture, program, LATE_REJECTION))
+					throw '$label: the validator accepted a wrong mark on `${root.valueId}`';
+				root.afterLastCollection = false;
+			}
+		new HxcIRManagedRootPlanner().run(program, true);
+		if (publishedManagedRoots(fn).length != roots.length)
+			throw '$label: keepAllFrames did not publish every root';
+	}
+
+	require("only the last allocation", [{id: "entry", code: ["allocate:a", "allocate:b"], next: []}], "a");
+	require("reads after the last allocation", [{id: "entry", code: ["load:a", "allocate:b", "load:c"], next: []}], "a");
+	require("a call that allocates", [{id: "entry", code: ["allocate:a", "load:b", "call:c", "load:d"], next: []}], "a,b");
+	require("a collection-free call", [{id: "entry", code: ["allocate:a", "load:b", "safe:c"], next: []}], "");
+	require("an allocation in a later block", [
+		{id: "entry", code: ["allocate:a"], next: ["middle"]},
+		{id: "middle", code: ["load:b"], next: ["last"]},
+		{id: "last", code: ["allocate:c", "load:d"], next: []}
+	], "a,b");
+	require("an allocation on one of two routes", [
+		{id: "entry", code: ["allocate:a"], next: ["left", "right"]},
+		{id: "left", code: ["load:b", "allocate:c"], next: ["join"]},
+		{id: "right", code: ["load:d"], next: ["join"]},
+		{id: "join", code: ["load:e"], next: []}
+	], "a,b");
+	require("a loop", [
+		{id: "entry", code: ["load:a"], next: ["loop"]},
+		{id: "loop", code: ["load:b", "allocate:c", "load:d"], next: ["loop", "exit"]},
+		{id: "exit", code: ["load:e"], next: []}
+	], "a,b,c,d");
+	require("a loop through a later block", [
+		{id: "entry", code: ["load:a"], next: ["loop"]},
+		{id: "loop", code: ["load:b"], next: ["back", "exit"]},
+		{id: "back", code: ["allocate:c", "load:d"], next: ["loop"]},
+		{id: "exit", code: ["load:e"], next: []}
+	], "a,b,c,d");
+	// Blocks listed against the direction of flow need more than one pass. The plan lists roots in block order.
+	require("blocks in an unusual order", [
+		{id: "entry", code: ["load:a"], next: ["second"]},
+		{id: "third", code: ["load:c"], next: ["fourth"]},
+		{id: "second", code: ["load:b"], next: ["third"]},
+		{id: "fourth", code: ["allocate:d", "load:e"], next: []}
+	], "a,c,b");
+	// Exception handling and unsafe cleanup can collect at places that no instruction shows.
+	function endWith(fn:HxcIRFunction, terminator:Null<HxcIRTerminator>):Void {
+		final entry = fn.blocks[0];
+		fn.blocks[0] = {
+			id: entry.id,
+			parameters: entry.parameters,
+			instructions: entry.instructions,
+			terminator: terminator,
+			source: entry.source
+		};
+	}
+	final straight = [{id: "entry", code: ["allocate:a", "load:b"], next: []}];
+	require("a throw at the end", straight, "a,b", fn -> endWith(fn, {
+		kind: IRTThrow("b", {
+			kind: IRFException,
+			target: IRFTPropagate,
+			arguments: [],
+			cleanup: []
+		}),
+		source: fn.source
+	}));
+	require("a missing terminator", straight, "a,b", fn -> endWith(fn, null));
+	require("an unknown jump target", straight, "a,b", fn -> endWith(fn, {
+		kind: IRTJump({targetBlockId: "missing", arguments: [], cleanup: []}),
+		source: fn.source
+	}));
+	require("unsafe cleanup", straight, "a,b", fn -> fn.cleanupRegions.push({
+		id: "region",
+		parentId: null,
+		actions: [
+			{
+				id: "action",
+				kind: IRCARelease(IRPLocal("local"), IRIRuntime("typed-map")),
+				idempotence: IRCExactlyOnce,
+				source: fn.source
+			}
+		],
+		source: fn.source
+	}));
+	require("a failure that is caught in a block that allocates", [
+		{id: "entry", code: ["allocate:a", "load:b"], next: []},
+		{id: "handler", code: ["allocate:c"], next: []}
+	], "a,b", fn -> fn.blocks[0].instructions.push({
+		id: "fails",
+		kind: IRIOCall({
+			dispatch: IRCDRuntime("string", "concat"),
+			arguments: [],
+			returnType: IRTVoid,
+			failure: {
+				kind: IRFException,
+				target: IRFTBlock("handler"),
+				arguments: [],
+				cleanup: []
+			}
+		}),
+		result: null,
+		source: fn.source
+	}));
+}
+
 /** No feature in the safe list may bring in the collector, directly or through another feature. */
 private function requireListedFeaturesAvoidCollector():Void {
 	final dependencies:Map<String, Array<String>> = [];
@@ -270,13 +468,17 @@ private function requireAnswer(fixture:ManagedRootFrameFixture, label:String, fr
 }
 
 private function requireRejection(fixture:ManagedRootFrameFixture, program:HxcIRProgram, label:String):Void {
-	for (message in fixture.diagnose(program))
-		if (message.indexOf(REJECTION) >= 0)
-			return;
-	throw '$label: the validator accepted a wrong collection-free mark';
+	if (!hasMessage(fixture, program, REJECTION))
+		throw '$label: the validator accepted a wrong collection-free mark';
 }
 
+private function hasMessage(fixture:ManagedRootFrameFixture, program:HxcIRProgram, text:String):Bool
+	return Lambda.exists(fixture.diagnose(program), message -> message.indexOf(text) >= 0);
+
 private function renamed(fn:HxcIRFunction, id:String):HxcIRFunction
+	return withBlocks(fn, id, fn.blocks);
+
+private function withBlocks(fn:HxcIRFunction, id:String, blocks:Array<HxcIRBlock>):HxcIRFunction
 	return {
 		id: id,
 		displayName: id,
@@ -288,8 +490,8 @@ private function renamed(fn:HxcIRFunction, id:String):HxcIRFunction
 		returnType: fn.returnType,
 		borrowedSpanReturn: fn.borrowedSpanReturn,
 		failureConvention: fn.failureConvention,
-		entryBlockId: fn.entryBlockId,
-		blocks: fn.blocks,
+		entryBlockId: blocks[0].id,
+		blocks: blocks,
 		cleanupRegions: fn.cleanupRegions,
 		source: fn.source
 	};
