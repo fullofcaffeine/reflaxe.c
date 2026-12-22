@@ -7,12 +7,14 @@ private final class FourCells {}
 /**
 	Hold a scalar and inline storage behind a collector-managed receiver.
 
-	The factory return forces this object to escape automatic storage. Its two
-	getters exercise the frame-free operations; construction still needs a frame.
+	The factory return forces this object to escape automatic storage. Its
+	getters, `add`, and `addTwice` never allocate and call nothing that does, so
+	they need no frame. The factory allocates and keeps its frame.
 **/
 private final class LeafGetterOwner {
 	final cells:CArray<Int, FourCells> = CArray.zero(4);
 	final number:Int;
+	var total:Int = 0;
 
 	/** Initialize distinct scalar and borrowed-storage observations. */
 	public function new(number:Int) {
@@ -23,6 +25,19 @@ private final class LeafGetterOwner {
 	/** Read one scalar without a call or allocation. */
 	public function value():Int {
 		return number;
+	}
+
+	/** Change the receiver in a branch, without allocating. */
+	public function add(amount:Int):Void {
+		if (amount > 0)
+			total += amount;
+	}
+
+	/** Call another method that needs no frame, then read the receiver again. */
+	public function addTwice(amount:Int):Int {
+		add(amount);
+		add(amount);
+		return total;
 	}
 
 	/** Lend the receiver's fixed storage for the immediate consuming call. */
@@ -69,10 +84,23 @@ class LeafGetterFixture {
 		return view[0];
 	}
 
+	/**
+		Pass an object through a method that has no frame, then collect.
+
+		`addTwice` registers nothing with the collector, so only this function's
+		own frame can protect `owner` during the later allocations.
+	**/
+	static function changeAroundPressure(owner:LeafGetterOwner):Int {
+		final before = owner.addTwice(5);
+		if (consumeAfterPressure(owner.view()) != owner.value())
+			return -1;
+		return before + owner.addTwice(5);
+	}
+
 	/** Keep the real receiver rooted while the immediate consumer allocates. */
 	static function main():Void {
 		final owner = makeOwner(73);
-		if (owner.value() == 73 && consumeAfterPressure(owner.view()) == 73)
+		if (owner.value() == 73 && consumeAfterPressure(owner.view()) == 73 && changeAroundPressure(owner) == 30)
 			trace("leaf-getter: OK");
 		else
 			trace("leaf-getter: FAIL");

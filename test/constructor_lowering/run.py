@@ -2645,7 +2645,7 @@ def compile_failure_fixture(destination: Path) -> None:
 def compile_default_fixture(destination: Path) -> None:
     result = custom_target(DEFAULT_RUNTIME, destination)
     expected_summary = (
-        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 14 typed "
+        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 13 typed "
         "runtime root(s): runtime-base, status, alloc, object, gc."
     )
     if (

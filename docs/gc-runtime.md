@@ -70,25 +70,39 @@ collection fail closed with `HXC_STATUS_INVALID_ARGUMENT`. If a generated trace
 callback reports such an address, that is a compiler/runtime-plan defect and
 collection reports `HXC_STATUS_INTERNAL_ERROR` without sweeping.
 
-The compiler retains exact semantic roots even when a getter needs no physical
-C frame. It omits the frame only for a validated, single-block getter with one
-managed receiver and one immediate field result. That result must be a scalar
-load or a read-only borrow of the receiver's fixed array. A fail-stop null check
-is also permitted. Calls, allocation, cleanup, other control flow, and unknown
-operations retain their frames. `HxcIRManagedRootFrame` owns this closed rule;
-C emission and runtime reports use the same decision.
+A function needs a root frame only if a collection can happen while it runs.
+Generated C can start a collection in one way: by allocating a managed class,
+Array, typed map, `Dynamic` wrapper, or a node of a recursive enum that holds
+managed values. A function that never does that, and
+calls only functions that never do, is *collection-free*. The compiler leaves
+its frame out.
 
-This does not shorten the receiver's required lifetime. For example, a call to
+`HxcIRCollectionEffects` owns a closed list of safe operations. Virtual,
+interface, closure, and native calls, `Array.sort`, `Dynamic` operations, and
+everything that throws or catches count as possible collections, as does any
+operation that is not listed. `HxcIRManagedRootPlanner` marks the
+collection-free functions after it has seen the whole program. The validator
+then checks every mark again: each operation must be on the list, and each
+directly called function must be marked too. C emission, runtime reports, and
+symbol names all use the same mark. The HxcIR dump shows it as
+`collection-free` on functions with managed references, and the exact semantic roots stay in HxcIR either way.
+
+Leaving out a frame does not shorten any lifetime. For example, a call to
 `consume(owner.view())` must keep `owner` rooted while `consume` runs, even when
-`view` needs no frame. The focused contract allocates inside the consumer,
-checks that pressure collection occurred, then reads the borrowed storage:
+`view` needs no frame. The caller's frame does that. To rule this optimization
+out while looking for a problem, build with `-D hxc_gc_root_frames=all`; every
+function with managed references then keeps its frame.
+
+The focused contract allocates inside the consumer, checks that pressure
+collection occurred, then reads the borrowed storage. It also changes an object
+through methods without frames before and after a collection:
 
 ```sh
 python3 test/runtime/gc/run.py --leaf-getters-only
 ```
 
 The full `npm run test:gc-runtime` command includes this contract. It checks
-generated getter and caller frames, runtime-report agreement, strict native
+generated method and caller frames with and without the option, runtime-report agreement, strict native
 execution, and AddressSanitizer/UndefinedBehaviorSanitizer results. HxcIR tests
 also retain rejection of missing semantic roots and unsafe receiver borrows.
 
@@ -104,14 +118,14 @@ state. Generated programs do not select `thread-gc` yet: today they run one
 managed thread, which reaches the collector only through allocation, an
 explicit collection, or an explicit safepoint.
 
-A frame-free getter cannot park implicitly. A pending collection must wait for
+A frame-free function cannot park implicitly. A pending collection must wait for
 its thread's next explicit safepoint. The native `thread_gc_contract.c` fixture
 checks this boundary with a pending request and a plain field read outside the
 coordinator mutex; it is runtime evidence, not generated-code evidence. This
 runtime contract does not permit asynchronous collection or managed execution
 by an unregistered thread. If a later collector design suspends threads
 asynchronously, or lets collection proceed while a thread runs, frame elision
-must be revisited first (`HxcIRManagedRootFrame`, `haxe_c-gy7d`).
+must be revisited first (`HxcIRCollectionEffects`, `haxe_c-oogu.3`).
 
 ## Collection and pressure
 

@@ -451,14 +451,6 @@ hxc_string hxc_caxecraft_app_CaxecraftApp_conversationSpeakerLabel(hxc_string hx
 
 struct hxc_array_ref *hxc_caxecraft_app_CaxecraftApp_dialogueActorSnapshots(struct hxc_caxecraft_domain_GameSession *hxc_l_session, struct hxc_caxecraft_app_PlayableLevelView *hxc_l_level)
 {
-  const void *volatile hxc_l_gc_roots[2] = { NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_session;
-  hxc_l_gc_roots[1] = (const void *)hxc_l_level;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 2, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   struct hxc_caxecraft_app_PlayableDialogueActor hxc_l_tmp_array_element_owner_n6 = { 0 };
   struct hxc_array_ref *hxc_l_tmp_array_create_result_n0 = NULL;
   if (hxc_array_ref_create_trivial(hxc_default_allocator(), sizeof(struct hxc_caxecraft_domain_Character), _Alignof(struct hxc_caxecraft_domain_Character), &hxc_l_tmp_array_create_result_n0) != HXC_STATUS_OK)
@@ -509,23 +501,11 @@ struct hxc_array_ref *hxc_caxecraft_app_CaxecraftApp_dialogueActorSnapshots(stru
     (void)hxc_l_tmp_array_push_result_n13;
     hxc_array_b0c1cde1_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n6);
   }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   return hxc_l_actors;
 }
 
 bool hxc_caxecraft_app_CaxecraftApp_dialogueActorsAreValid(struct hxc_caxecraft_domain_GameSession *hxc_l_session, struct hxc_caxecraft_app_PlayableLevelView *hxc_l_level, struct hxc_array_ref *hxc_l_states)
 {
-  const void *volatile hxc_l_gc_roots[2] = { NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_session;
-  hxc_l_gc_roots[1] = (const void *)hxc_l_level;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 2, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   struct hxc_caxecraft_app_PlayableDialogueActor hxc_l_tmp_array_element_owner_n7 = { 0 };
   int32_t hxc_l_g = 0;
   if (hxc_l_level == NULL)
@@ -571,17 +551,9 @@ bool hxc_caxecraft_app_CaxecraftApp_dialogueActorsAreValid(struct hxc_caxecraft_
     if (hxc_l_tmp_short_circuit_result_n8)
     {
       hxc_array_b0c1cde1_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n7);
-      if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-      {
-        abort();
-      }
       return false;
     }
     hxc_array_b0c1cde1_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n7);
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return true;
 }
@@ -3717,14 +3689,6 @@ void hxc_caxecraft_app_CaxecraftApp_drawWrappedText(hxc_string hxc_l_value, int3
 
 struct hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget hxc_caxecraft_app_CaxecraftApp_nearestAvailableInteraction(struct hxc_caxecraft_domain_GameSession *hxc_l_session, struct hxc_caxecraft_app_PlayableLevelView *hxc_l_level)
 {
-  const void *volatile hxc_l_gc_roots[2] = { NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_session;
-  hxc_l_gc_roots[1] = (const void *)hxc_l_level;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 2, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   struct hxc_caxecraft_app_PlayableDialogueActor hxc_l_tmp_array_element_owner_n11 = { 0 };
   hxc_string hxc_l_id_h33cf02b74d7d = { 0 };
   struct hxc_caxecraft_content_LoadedStatefulObjectBinding hxc_l_tmp_array_element_owner_n21 = { 0 };
@@ -3737,10 +3701,6 @@ struct hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget hxc_caxecraft_a
   struct hxc_caxecraft_domain_GameView hxc_l_view = hxc_l_tmp_instance_call_result_n0;
   if (!hxc_l_view.hxc_valid)
   {
-    if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-    {
-      abort();
-    }
     return (struct hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget){ .hxc_tag = hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget_NoAvailableInteraction };
   }
   struct hxc_caxecraft_domain_Character hxc_l_player = hxc_l_view.hxc_localPlayer;
@@ -3877,10 +3837,6 @@ struct hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget hxc_caxecraft_a
       abort();
     }
     hxc_array_4d8613ea_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n21);
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return hxc_l_selected;
 }

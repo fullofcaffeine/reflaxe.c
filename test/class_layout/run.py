@@ -1126,9 +1126,10 @@ def check_borrowed_child(*, requested_toolchain: str) -> None:
         first = custom_target(BORROWED_CHILD, first_output, main="Main", report=True)
         second = custom_target(BORROWED_CHILD, second_output, main="Main", report=True)
         # Count typed requirements before runtime-plan reason deduplication:
-        # 21 exact root slots + 5 representation/header + 9 operation requirements.
+        # 17 root slots in functions that can reach a collection (4 more are in
+        # collection-free functions) + 5 representation/header + 9 operations.
         expected_summary = (
-            "HXC2001: hxrt selected 7 dependency-closed feature(s) for 35 typed "
+            "HXC2001: hxrt selected 7 dependency-closed feature(s) for 31 typed "
             "runtime root(s): runtime-base, status, alloc, array, object, gc, string-literal."
         )
         for label, result in (("first", first), ("second", second)):
@@ -1337,7 +1338,7 @@ def generated_files(root: Path) -> set[str]:
 
 def require_compile_success(result: subprocess.CompletedProcess[str], label: str) -> None:
     expected_runtime_summary = (
-        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 41 typed "
+        "HXC2001: hxrt selected 5 dependency-closed feature(s) for 10 typed "
         "runtime root(s): runtime-base, status, alloc, object, gc."
     )
     if (

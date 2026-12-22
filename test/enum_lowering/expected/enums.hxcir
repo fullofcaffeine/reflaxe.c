@@ -1254,7 +1254,7 @@ module "EnumFixture" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":1:1-
       terminator return value="value.8" cleanup=[] @"test/enum_lowering/fixtures/positive/EnumFixture.hx":328:3-330:4
     end block "entry"
   end function "function.EnumFixture.recursiveActionPlan"
-  function "function.EnumFixture.recursiveActionPlanValue" name="EnumFixture.recursiveActionPlanValue" returns=i32 failure=infallible exception-strategy=none entry="entry" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":334:3-337:4
+  function "function.EnumFixture.recursiveActionPlanValue" name="EnumFixture.recursiveActionPlanValue" returns=i32 collection-free failure=infallible exception-strategy=none entry="entry" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":334:3-337:4
     managed-root "root.0" value="parameter.0" path="field(instance.closed-record.ae1876bc8dc0a9ddfc257b11edb212c1b8bbbbe8d961db867ac2fb87ca34e415,actions)" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":334:3-337:4
     managed-root "root.1" value="value.0" path="" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":334:17-334:29
     managed-root "root.2" value="value.2" path="tag(instance.enum.891dc52d12e6b77932c8d0e4e189b5f72e84cc5d94f1bea9b813b43f57f4901a,ChooseAction,0)" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":334:17-334:32

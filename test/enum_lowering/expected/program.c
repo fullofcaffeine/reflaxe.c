@@ -1616,35 +1616,22 @@ struct hxc_RecursiveActionPlan hxc_EnumFixture_recursiveActionPlan(void)
 
 int32_t hxc_EnumFixture_recursiveActionPlanValue(struct hxc_RecursiveActionPlan hxc_l_plan)
 {
-  const void *volatile hxc_l_gc_roots[16] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_plan.hxc_actions;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 16, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
-  hxc_l_gc_roots[1] = (const void *)hxc_l_plan.hxc_actions;
   struct hxc_RecursiveAction hxc_l_tmp_array_get_result_n1;
   if (hxc_array_ref_get_copy(hxc_l_plan.hxc_actions, (size_t)0, &hxc_l_tmp_array_get_result_n1) != HXC_STATUS_OK)
   {
     abort();
   }
-  hxc_l_gc_roots[2] = hxc_l_tmp_array_get_result_n1.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_tmp_array_get_result_n1.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
   struct hxc_RecursiveAction hxc_l_symbol = hxc_l_tmp_array_get_result_n1;
   struct hxc_RecursiveAction hxc_l_tmp_load_result_n2 = hxc_l_symbol;
-  hxc_l_gc_roots[3] = hxc_l_tmp_load_result_n2.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_tmp_load_result_n2.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
   int32_t hxc_l_tmp_conditional_result_n2 = 0;
   if (hxc_l_tmp_load_result_n2.hxc_tag == hxc_RecursiveAction_ChooseAction)
   {
-    hxc_l_gc_roots[4] = hxc_l_symbol.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_symbol.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
     if (hxc_l_symbol.hxc_tag != hxc_RecursiveAction_ChooseAction)
     {
       abort();
     }
     struct hxc_array_ref *hxc_l_tmp_enum_payload_project_n4 = hxc_l_symbol.hxc_payload.hxc_ChooseAction.hxc_choices;
-    hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_enum_payload_project_n4;
     struct hxc_array_ref *hxc_l_choices = hxc_l_tmp_enum_payload_project_n4;
-    hxc_l_gc_roots[6] = (const void *)hxc_l_choices;
     int32_t hxc_l_tmp_array_length_result_n6;
     if (hxc_array_ref_length(hxc_l_choices, &hxc_l_tmp_array_length_result_n6) != HXC_STATUS_OK)
     {
@@ -1653,20 +1640,16 @@ int32_t hxc_EnumFixture_recursiveActionPlanValue(struct hxc_RecursiveActionPlan 
     int32_t hxc_l_tmp_conditional_result_n4 = 0;
     if (hxc_l_tmp_array_length_result_n6 == 1)
     {
-      hxc_l_gc_roots[7] = (const void *)hxc_l_choices;
       struct hxc_RecursiveActionChoice hxc_l_tmp_array_get_result_n8;
       if (hxc_array_ref_get_copy(hxc_l_choices, (size_t)0, &hxc_l_tmp_array_get_result_n8) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n8.hxc_actions;
       struct hxc_RecursiveActionChoice hxc_l_a0_h20427e845f84 = hxc_l_tmp_array_get_result_n8;
       struct hxc_RecursiveActionChoice hxc_l_tmp_load_result_n9 = hxc_l_a0_h20427e845f84;
-      hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_load_result_n9.hxc_actions;
-      hxc_l_gc_roots[10] = (const void *)hxc_l_a0_h20427e845f84.hxc_actions;
+      (void)hxc_l_tmp_load_result_n9;
       struct hxc_array_ref *hxc_l_actions = hxc_l_a0_h20427e845f84.hxc_actions;
       int32_t hxc_l_weight = hxc_l_a0_h20427e845f84.hxc_weight;
-      hxc_l_gc_roots[11] = (const void *)hxc_l_actions;
       int32_t hxc_l_tmp_array_length_result_n13;
       if (hxc_array_ref_length(hxc_l_actions, &hxc_l_tmp_array_length_result_n13) != HXC_STATUS_OK)
       {
@@ -1675,20 +1658,16 @@ int32_t hxc_EnumFixture_recursiveActionPlanValue(struct hxc_RecursiveActionPlan 
       int32_t hxc_l_tmp_conditional_result_n8 = 0;
       if (hxc_l_tmp_array_length_result_n13 == 1)
       {
-        hxc_l_gc_roots[12] = (const void *)hxc_l_actions;
         struct hxc_RecursiveAction hxc_l_tmp_array_get_result_n15;
         if (hxc_array_ref_get_copy(hxc_l_actions, (size_t)0, &hxc_l_tmp_array_get_result_n15) != HXC_STATUS_OK)
         {
           abort();
         }
-        hxc_l_gc_roots[13] = hxc_l_tmp_array_get_result_n15.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_tmp_array_get_result_n15.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
         struct hxc_RecursiveAction hxc_l_a0_h761ba892ea54 = hxc_l_tmp_array_get_result_n15;
         struct hxc_RecursiveAction hxc_l_tmp_load_result_n16 = hxc_l_a0_h761ba892ea54;
-        hxc_l_gc_roots[14] = hxc_l_tmp_load_result_n16.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_tmp_load_result_n16.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
         int32_t hxc_l_tmp_conditional_result_n10 = 0;
         if (hxc_l_tmp_load_result_n16.hxc_tag == hxc_RecursiveAction_LeafAction)
         {
-          hxc_l_gc_roots[15] = hxc_l_a0_h761ba892ea54.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)hxc_l_a0_h761ba892ea54.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
           if (hxc_l_a0_h761ba892ea54.hxc_tag != hxc_RecursiveAction_LeafAction)
           {
             abort();
@@ -1729,10 +1708,6 @@ int32_t hxc_EnumFixture_recursiveActionPlanValue(struct hxc_RecursiveActionPlan 
   else
   {
     hxc_l_tmp_conditional_result_n2 = 0;
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return hxc_l_tmp_conditional_result_n2;
 }

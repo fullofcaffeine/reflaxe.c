@@ -318,6 +318,7 @@ private class HxcIRValidationState {
 	final dynamicCallShapes:Map<String, HxcIRDynamicCallShape> = [];
 	final dynamicOperations:Map<String, HxcIRDynamicOperation> = [];
 	final managedRootPaths:HxcIRManagedRootPaths;
+	final collectionEffects:HxcIRCollectionEffects;
 
 	/**
 		Count each local's declarations once when its function first needs them.
@@ -336,6 +337,7 @@ private class HxcIRValidationState {
 		this.program = program;
 		this.profile = profile;
 		this.managedRootPaths = new HxcIRManagedRootPaths(program);
+		this.collectionEffects = new HxcIRCollectionEffects(this.managedRootPaths);
 	}
 
 	public function validate():Array<HxcIRDiagnostic> {
@@ -1701,6 +1703,7 @@ private class HxcIRValidationState {
 
 		validateBorrowedSpanReturn(fn, path, parametersById, valueSites);
 		validateManagedRoots(fn, path, values, parametersById, valueSites, blockParameterIds);
+		validateCollectionFree(fn, path);
 		validateCallScopedCStringBuffers(fn, path, values, valueSites, blockParameterIds);
 
 		if (!blocks.exists(fn.entryBlockId)) {
@@ -2077,6 +2080,24 @@ private class HxcIRValidationState {
 					add('$path.managedRoots', 'managed value `$valueId` is missing exact root path `$projectionKey`', fn.source);
 			}
 		}
+	}
+
+	/**
+		Check a recorded `collectionFree` answer instead of trusting it.
+
+		A wrong `true` would remove the root frame of a function that allocates,
+		and the collector could then free an object still in use. Every operation
+		is classified again, and a direct call needs a marked target.
+	**/
+	function validateCollectionFree(fn:HxcIRFunction, path:String):Void {
+		if (fn.collectionFree != true)
+			return;
+		final obstacle = collectionEffects.obstacle(fn, id -> {
+			final target = functions.get(id);
+			return target != null && target.collectionFree == true;
+		});
+		if (obstacle != null)
+			add('$path.collectionFree', 'function is marked collection-free, but ${obstacle.reason}', obstacle.source);
 	}
 
 	/**

@@ -471,9 +471,16 @@ class CBodyLowering {
 		this.sourceMappingMode = sourceMappingMode == null ? CBSMNormalOnly : sourceMappingMode;
 	}
 
+	/**
+		Lower the reached bodies of one program and finalize their names.
+
+		`captureHxcIRDump` keeps the complete HxcIR text for a report.
+		`keepAllRootFrames` turns off the collection-free optimization; see
+		`HxcIRManagedRootPlanner.run`.
+	**/
 	public function lower(inputFunctions:Array<CBodyFunctionInput>, ?inputGlobals:Array<CBodyGlobalInput>, ?inputInitializers:Array<CBodyInitializerInput>,
 			?inputConstructors:Array<CBodyConstructorInput>, ?inputDispatch:CBodyDispatchGraph, ?typedProgram:TypedProgramInput,
-			?typedContract:TypedCContractSnapshot, captureHxcIRDump:Bool = false):CBodyLoweringResult {
+			?typedContract:TypedCContractSnapshot, captureHxcIRDump:Bool = false, keepAllRootFrames:Bool = false):CBodyLoweringResult {
 		if (inputFunctions.length == 0) {
 			throw new CBodyEmissionError("body lowering requires at least one typed function input");
 		}
@@ -720,7 +727,7 @@ class CBodyLowering {
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRProgramAssembly));
 		CPhaseTiming.startProgressDetail(Std.string(CDTHxcIRManagedRootPlanning));
 		final managedRootTimer = CPhaseTiming.startDetail(CDTHxcIRManagedRootPlanning);
-		new HxcIRManagedRootPlanner().run(program);
+		new HxcIRManagedRootPlanner().run(program, keepAllRootFrames);
 		CPhaseTiming.stopDetail(managedRootTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRManagedRootPlanning));
 		CPhaseTiming.startProgressDetail(Std.string(CDTHxcIRNullCheckCoalescing));

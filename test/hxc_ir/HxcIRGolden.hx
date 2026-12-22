@@ -277,7 +277,7 @@ class HxcIRGolden {
 		requireInvalidMarker(mutableAggregateBorrowProgram(MutableBorrowReturnEscape), "escapes through a return", "returned mutable-record borrow");
 		validator.requireValid(borrowedSpanReturnProgram(false), PROFILE);
 		validator.requireValid(borrowedSpanReturnProgram(false, true), PROFILE);
-		verifyManagedRootFrames(() -> borrowedSpanReturnProgram(false, true).modules[0].functions[0]);
+		verifyManagedRootFrames({makeProgram: () -> borrowedSpanReturnProgram(false, true), diagnose: invalidDiagnostics});
 		final unrootedManagedSpanDiagnostics = invalidDiagnostics(unrootedManagedBorrowedSpanReturnProgram());
 		var foundUnrootedSpanContract = false;
 		for (diagnostic in unrootedManagedSpanDiagnostics)

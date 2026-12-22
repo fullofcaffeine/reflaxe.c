@@ -838,9 +838,10 @@ enum HxcIRManagedRootProjection {
 	syntax is chosen. It also lets by-value records and enums remain readable C
 	structs instead of boxing them merely to satisfy the garbage collector.
 
-	A validated getter with no collection point can omit its physical C frame.
-	Its semantic roots remain here, including the receiver ownership proof for
-	a returned span. HxcIRManagedRootFrame owns that separate emission decision.
+	A function during which no collection can happen (`collectionFree`) omits its
+	physical C frame. Its semantic roots remain here, including the receiver
+	ownership proof for a returned span. HxcIRManagedRootFrame owns that separate
+	emission decision.
 **/
 typedef HxcIRManagedRoot = {
 	final id:String;
@@ -930,6 +931,16 @@ typedef HxcIRFunction = {
 		compiler-produced HxcIR always supplies it, including an empty list.
 	**/
 	final ?managedRoots:Array<HxcIRManagedRoot>;
+
+	/**
+		Whether no garbage collection can happen while this function runs.
+
+		HxcIRManagedRootPlanner records the answer after the whole program is
+		known, because it depends on every function this one calls. The validator
+		checks a `true` answer again. A missing answer means `false`, so a
+		hand-built or replayed function keeps its root frame until it is planned.
+	**/
+	var ?collectionFree:Bool;
 
 	/** Present only when source try/throw lowering selected an exception strategy. */
 	final ?exceptionStrategy:HxcIRExceptionStrategy;

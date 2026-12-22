@@ -154,8 +154,10 @@ class HxcIRDumper {
 		final start = output.length;
 		final borrowedReturn = fn.borrowedSpanReturn == null ? "" : ' borrowed-span-return=${borrowedSpanReturn(fn.borrowedSpanReturn)}';
 		final exceptionStrategy = fn.exceptionStrategy == null ? "none" : renderExceptionStrategy(fn.exceptionStrategy);
-		line('  function ${quote(fn.id)} name=${quote(fn.displayName)} returns=${typeRef(fn.returnType)}$borrowedReturn failure=${functionFailure(fn.failureConvention)} exception-strategy=$exceptionStrategy entry=${quote(fn.entryBlockId)} ${source(fn.source)}');
 		final managedRoots = fn.managedRoots == null ? [] : fn.managedRoots;
+		// Without managed roots the answer decides nothing, so it is not shown.
+		final collectionFree = managedRoots.length > 0 && fn.collectionFree == true ? " collection-free" : "";
+		line('  function ${quote(fn.id)} name=${quote(fn.displayName)} returns=${typeRef(fn.returnType)}$borrowedReturn$collectionFree failure=${functionFailure(fn.failureConvention)} exception-strategy=$exceptionStrategy entry=${quote(fn.entryBlockId)} ${source(fn.source)}');
 		for (root in managedRoots)
 			line('    managed-root ${quote(root.id)} value=${quote(root.valueId)} path=${quote(HxcIRManagedRootPaths.key(root.projections))} ${source(root.source)}');
 		final exceptionRegions = fn.exceptionRegions == null ? [] : fn.exceptionRegions;
