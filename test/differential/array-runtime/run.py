@@ -1767,7 +1767,6 @@ def run_to_string_negative_case(root: Path) -> None:
 
 def run_generated_negative_cases(root: Path) -> None:
     expected = {
-        "indirect_fresh_argument": "TCall(indirect-managed-argument-needs-explicit-ownership:0)",
         "join_non_string": "TCall(Array.join:element-not-managed-String:",
         "enum_payload_reassignment": "TBinop(OpAssign:unowned-Array-local-reassignment-not-admitted)",
         "nested_field_replacement": "TBinop(OpAssign:nested-Array-replacement-not-admitted)",

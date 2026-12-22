@@ -41,6 +41,7 @@ MODULE_FIELDS = FIXTURES / "module_fields"
 MODULE_FIELDS_UNSUPPORTED = FIXTURES / "module_fields_unsupported"
 DEFAULT_ARGUMENT = FIXTURES / "default"
 OPTIONAL_ARGUMENT = FIXTURES / "optional"
+CALL_RESULTS = FIXTURES / "call_results"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1576,6 +1577,53 @@ def check_direct_argument_defaults(selected: str | None) -> None:
                 )
 
 
+def check_call_result_ownership(selected: str | None) -> None:
+    """Require one release for every reference that a call returns."""
+    toolchain = available_compilers(selected)[0]
+    with tempfile.TemporaryDirectory(prefix="hxc-call-results-") as temporary:
+        root = Path(temporary)
+        oracle = run_bounded_process(
+            [development_tool("haxe"), "-cp", str(CALL_RESULTS), "-main", "Main", "--interp"],
+            cwd=ROOT, env={**os.environ, "HAXE_NO_SERVER": "1"},
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+        if oracle.returncode != 0 or not oracle.stdout.startswith("maps:") or oracle.stderr:
+            raise FunctionLoweringFailure(f"call-result Eval oracle drifted: {oracle!r}")
+        output = root / "c"
+        compiled = custom_target(CALL_RESULTS, output, runtime="auto")
+        if compiled.returncode != 0:
+            raise FunctionLoweringFailure(f"call results failed to compile\n{compiled.stdout}{compiled.stderr}")
+        for name, flags in (
+            ("O0", ("-O0",)),
+            ("O2", ("-O2",)),
+            ("sanitized", ("-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined")),
+        ):
+            executable = root / name
+            native = run_bounded_process(
+                [
+                    toolchain.compiler, *STRICT_FLAGS, *flags,
+                    "-Dmalloc=hxc_counted_malloc", "-Dfree=hxc_counted_free",
+                    "-I", str(output / "include"), "-I", str(ROOT / "runtime/hxrt/include"),
+                    *(str(path) for path in sorted((output / "src").rglob("*.c"))),
+                    *(str(path) for path in planned_runtime_sources(output)),
+                    str(NATIVE / "count_allocations.c"), "-o", str(executable),
+                ],
+                cwd=ROOT, check=False, capture_output=True, text=True, timeout=60,
+            )
+            if native.returncode != 0 or native.stdout or native.stderr:
+                raise FunctionLoweringFailure(f"call results {name} failed strict compilation\n{native.stdout}{native.stderr}")
+            ran = run_bounded_process(
+                [str(executable)], cwd=ROOT,
+                env=sanitizer_execution_environment(toolchain.compiler, toolchain.family, flags),
+                check=False, capture_output=True, text=True, timeout=10,
+            )
+            balanced = re.fullmatch(r"allocations: [1-9][0-9]*, live at exit: 0\n", ran.stderr)
+            if ran.returncode != 0 or ran.stdout != oracle.stdout or balanced is None:
+                raise FunctionLoweringFailure(
+                    f"call results {name}: exit={ran.returncode} stdout={ran.stdout!r} stderr={ran.stderr[:2000]!r}"
+                )
+
+
 def wait_for_compiler_server(server: subprocess.Popen[str], endpoint: tuple[str, int]) -> None:
     """Wait for the owned local server without hiding an early process failure."""
     deadline = time.monotonic() + 10
@@ -1647,6 +1695,8 @@ def check_argument_diagnostics() -> None:
             "TFunction(capturing-closure:outer-local:offset)",
             16,
         ),
+        "map_reassignment": ("TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)", 21),
+        "iterator_reassignment": ("TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)", 22),
     }
     with tempfile.TemporaryDirectory(prefix="hxc-function-negative-") as temporary:
         root = Path(temporary)
@@ -1736,6 +1786,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_module_fields()
         check_nonreturn_partitions(args.toolchain)
         check_direct_argument_defaults(args.toolchain)
+        check_call_result_ownership(args.toolchain)
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (
@@ -1750,7 +1801,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         return 1
     print(
         "function-lowering: OK: typed read-only/mutable parameters, calls/conversions, recursive private "
-        "prototypes/unity+split+package source partitions, non-capturing function selection and recursion, readable module-level functions, direct optional/default completion, exact function/rest diagnostics, strict int main(void), "
+        "prototypes/unity+split+package source partitions, non-capturing function selection and recursion, readable module-level functions, direct optional/default completion, balanced call-result ownership, exact function/rest diagnostics, strict int main(void), "
         "and zero-runtime production artifacts passed"
     )
     return 0
