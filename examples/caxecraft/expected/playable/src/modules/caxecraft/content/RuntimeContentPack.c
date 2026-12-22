@@ -2,7 +2,7 @@
 
 void hxc_compiler_constructor_caxecraft_content_RuntimeContentRegistry(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, hxc_string hxc_l_packId, int32_t hxc_l_packVersion, hxc_string hxc_l_logicalPath, hxc_string hxc_l_assetManifestId, hxc_string hxc_l_airBlock, hxc_string hxc_l_defaultAquaticProfileId, struct hxc_array_ref *hxc_l_features, struct hxc_array_ref *hxc_l_blocks, struct hxc_array_ref *hxc_l_fluids, struct hxc_array_ref *hxc_l_aquaticProfiles, struct hxc_array_ref *hxc_l_items, struct hxc_array_ref *hxc_l_npcs, struct hxc_array_ref *hxc_l_enemies, struct hxc_array_ref *hxc_l_drops, struct hxc_array_ref *hxc_l_effects, struct hxc_array_ref *hxc_l_editorObjects, struct hxc_array_ref *hxc_l_statefulObjects, struct hxc_array_ref *hxc_l_states)
 {
-  const void *volatile hxc_l_gc_roots[14] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[13] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_self;
   hxc_l_gc_roots[1] = (const void *)hxc_l_features;
   hxc_l_gc_roots[2] = (const void *)hxc_l_blocks;
@@ -17,7 +17,7 @@ void hxc_compiler_constructor_caxecraft_content_RuntimeContentRegistry(struct hx
   hxc_l_gc_roots[11] = (const void *)hxc_l_statefulObjects;
   hxc_l_gc_roots[12] = (const void *)hxc_l_states;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 14, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 13, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -70,7 +70,6 @@ void hxc_compiler_constructor_caxecraft_content_RuntimeContentRegistry(struct hx
   {
     abort();
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_array_copy_result_n5;
   (*hxc_l_self).hxc_editorObjects = hxc_l_tmp_array_copy_result_n5;
   (*hxc_l_self).hxc_statefulObjects = hxc_l_statefulObjects;
   (*hxc_l_self).hxc_states = hxc_l_states;
@@ -283,11 +282,11 @@ void hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeRefere
 
 void hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_self, hxc_string hxc_l_id, int32_t hxc_l_line, int32_t hxc_l_column, int32_t hxc_l_interactionRadiusMilli, int32_t hxc_l_widthMilli, int32_t hxc_l_heightMilli, int32_t hxc_l_depthMilli, struct hxc_array_ref *hxc_l_states)
 {
-  const void *volatile hxc_l_gc_roots[4] = { NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[3] = { NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_self;
   hxc_l_gc_roots[1] = (const void *)hxc_l_states;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 4, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 3, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -306,7 +305,6 @@ void hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeStatef
   {
     abort();
   }
-  hxc_l_gc_roots[3] = (const void *)hxc_l_tmp_array_copy_result_n0;
   (*hxc_l_self).hxc_states = hxc_l_tmp_array_copy_result_n0;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
@@ -326,11 +324,11 @@ void hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeStatef
 
 bool hxc_caxecraft_content_RuntimeContentPack_addKind(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_array_ref *hxc_l_kinds, struct hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId *hxc_l_entry, hxc_string hxc_l_kind)
 {
-  const void *volatile hxc_l_gc_roots[6] = { NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[4] = { NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_kinds;
   hxc_l_gc_roots[1] = (const void *)hxc_l_entry;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 6, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 4, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -404,9 +402,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_addKind(struct hxc_caxecraft_conte
   {
     abort();
   }
-  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_managed_class_result_n17;
   hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeKindId(hxc_l_tmp_managed_class_result_n17, hxc_l_tmp_class_field_load_result_n16, hxc_l_kind);
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_managed_class_result_n17;
   int32_t hxc_l_tmp_array_push_result_n18;
   if (hxc_array_ref_push_copy(hxc_l_kinds, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeKindId *){ hxc_l_tmp_managed_class_result_n17 }, &hxc_l_tmp_array_push_result_n18) != HXC_STATUS_OK)
   {
@@ -422,9 +418,9 @@ bool hxc_caxecraft_content_RuntimeContentPack_addKind(struct hxc_caxecraft_conte
 
 struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_RuntimeContentPack_decode(struct hxc_bytes_ref *hxc_l_input)
 {
-  const void *volatile hxc_l_gc_roots[6] = { NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[4] = { NULL, NULL, NULL, NULL };
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 6, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 4, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -444,9 +440,8 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   hxc_l_gc_roots[2] = (const void *)NULL;
   if (!(hxc_l_root == NULL))
   {
-    hxc_l_gc_roots[4] = (const void *)hxc_l_root;
+    hxc_l_gc_roots[3] = (const void *)hxc_l_root;
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n7 = hxc_caxecraft_content_RuntimeContentPack_decodeParsed(hxc_l_root);
-    hxc_l_gc_roots[5] = hxc_l_tmp_call_result_n7.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n7.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     hxc_optional_a967a598_destroy(&hxc_l_tmp_object_storage_n2.hxc_failure);
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
@@ -455,7 +450,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     return hxc_l_tmp_call_result_n7;
   }
   struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n5 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-  hxc_l_gc_roots[3] = hxc_l_tmp_call_result_n5.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n5.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
   hxc_optional_a967a598_destroy(&hxc_l_tmp_object_storage_n2.hxc_failure);
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
@@ -466,10 +460,10 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
 
 struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_RuntimeContentPack_decodeParsed(struct hxc_caxecraft_content_ContentJsonNode *hxc_l_root)
 {
-  const void *volatile hxc_l_gc_roots[180] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[145] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_root;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 180, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 145, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -600,7 +594,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   if (hxc_l_tmp_array_reference_equality_result_n5)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n8 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[4] = hxc_l_tmp_call_result_n8.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n8.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n4) != HXC_STATUS_OK)
     {
       abort();
@@ -617,18 +610,17 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n11 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n9, hxc_l_fields, (hxc_string){ (const uint8_t *)"schemaVersion", 13, true, NULL });
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_instance_call_result_n11;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_instance_call_result_n11;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_schemaNode = hxc_l_tmp_instance_call_result_n11;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n12 = hxc_l_reader;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_schemaNode;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_schemaNode;
   struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n14 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_tmp_load_result_n12, hxc_l_schemaNode, (hxc_string){ (const uint8_t *)"schemaVersion", 13, true, NULL }, 0, 2147483647);
   struct hxc_optional_value_h76f8e80e9d2b hxc_l_schemaVersion = hxc_l_tmp_instance_call_result_n14;
   if (!hxc_l_schemaVersion.hxc_has_value)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n17 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[8] = hxc_l_tmp_call_result_n17.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n17.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n4) != HXC_STATUS_OK)
     {
       abort();
@@ -661,7 +653,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
       abort();
     }
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n24 = hxc_l_schemaNode;
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_load_result_n24;
     hxc_l_tmp_enum_payload_0_owner_n11 = (hxc_string){ (const uint8_t *)"schemaVersion", 13, true, NULL };
     if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n11) != HXC_STATUS_OK)
     {
@@ -670,7 +661,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     hxc_l_tmp_instance_call_argument_1_owner_n12 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaUnsupportedVersion, .hxc_payload.hxc_SchemaUnsupportedVersion.hxc_path = hxc_l_tmp_enum_payload_0_owner_n11, .hxc_payload.hxc_SchemaUnsupportedVersion.hxc_expected = 2 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_tmp_load_result_n23, hxc_l_tmp_load_result_n24, hxc_l_tmp_instance_call_argument_1_owner_n12);
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n29 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[10] = hxc_l_tmp_call_result_n29.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n29.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n12);
     if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n4) != HXC_STATUS_OK)
     {
@@ -689,16 +679,15 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[7] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n33 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n31, hxc_l_fields, (hxc_string){ (const uint8_t *)"packId", 6, true, NULL });
-  hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n33;
+  hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_instance_call_result_n33;
   hxc_string hxc_l_tmp_call_result_n34 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_tmp_load_result_n30, hxc_l_tmp_instance_call_result_n33, (hxc_string){ (const uint8_t *)"packId", 6, true, NULL });
   hxc_l_packId = hxc_l_tmp_call_result_n34;
   bool hxc_l_tmp_string_null_equality_result_n14 = hxc_l_packId.data == NULL;
   if (hxc_l_tmp_string_null_equality_result_n14)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[13] = hxc_l_tmp_call_result_n38.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n38.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_packId) != HXC_STATUS_OK)
     {
       abort();
@@ -720,16 +709,15 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[9] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n42 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n40, hxc_l_fields, (hxc_string){ (const uint8_t *)"logicalPath", 11, true, NULL });
-  hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n42;
+  hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n42;
   hxc_string hxc_l_tmp_call_result_n43 = hxc_caxecraft_content_RuntimeContentPack_readLogicalPath(hxc_l_tmp_load_result_n39, hxc_l_tmp_instance_call_result_n42, (hxc_string){ (const uint8_t *)"logicalPath", 11, true, NULL });
   hxc_l_logicalPath = hxc_l_tmp_call_result_n43;
   bool hxc_l_tmp_string_null_equality_result_n16 = hxc_l_logicalPath.data == NULL;
   if (hxc_l_tmp_string_null_equality_result_n16)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n47 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[16] = hxc_l_tmp_call_result_n47.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n47.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_logicalPath) != HXC_STATUS_OK)
     {
       abort();
@@ -755,15 +743,14 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     abort();
   }
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n49 = hxc_l_reader;
-  hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n51 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n49, hxc_l_fields, (hxc_string){ (const uint8_t *)"packVersion", 11, true, NULL });
-  hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n51;
+  hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n51;
   struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n52 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_tmp_load_result_n48, hxc_l_tmp_instance_call_result_n51, (hxc_string){ (const uint8_t *)"packVersion", 11, true, NULL }, 1, 2147483647);
   struct hxc_optional_value_h76f8e80e9d2b hxc_l_packVersion = hxc_l_tmp_instance_call_result_n52;
   if (!hxc_l_packVersion.hxc_has_value)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n55 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[19] = hxc_l_tmp_call_result_n55.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n55.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_logicalPath) != HXC_STATUS_OK)
     {
       abort();
@@ -788,19 +775,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[13] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n58 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n56, hxc_l_fields, (hxc_string){ (const uint8_t *)"assetManifestId", 15, true, NULL });
-  hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n58;
+  hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_instance_call_result_n58;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_manifestNode = hxc_l_tmp_instance_call_result_n58;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n59 = hxc_l_reader;
-  hxc_l_gc_roots[22] = (const void *)hxc_l_manifestNode;
+  hxc_l_gc_roots[15] = (const void *)hxc_l_manifestNode;
   hxc_string hxc_l_tmp_instance_call_result_n61 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_tmp_load_result_n59, hxc_l_manifestNode, (hxc_string){ (const uint8_t *)"assetManifestId", 15, true, NULL }, 128);
   hxc_l_manifestId = hxc_l_tmp_instance_call_result_n61;
   bool hxc_l_tmp_string_null_equality_result_n20 = hxc_l_manifestId.data == NULL;
   if (hxc_l_tmp_string_null_equality_result_n20)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n65 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[23] = hxc_l_tmp_call_result_n65.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n65.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_manifestId) != HXC_STATUS_OK)
     {
       abort();
@@ -829,19 +815,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n68 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n66, hxc_l_fields, (hxc_string){ (const uint8_t *)"airBlock", 8, true, NULL });
-  hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n68;
+  hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n68;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_airNode = hxc_l_tmp_instance_call_result_n68;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n69 = hxc_l_reader;
-  hxc_l_gc_roots[26] = (const void *)hxc_l_airNode;
+  hxc_l_gc_roots[18] = (const void *)hxc_l_airNode;
   hxc_string hxc_l_tmp_call_result_n71 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_tmp_load_result_n69, hxc_l_airNode, (hxc_string){ (const uint8_t *)"airBlock", 8, true, NULL });
   hxc_l_air = hxc_l_tmp_call_result_n71;
   bool hxc_l_tmp_string_null_equality_result_n23 = hxc_l_air.data == NULL;
   if (hxc_l_tmp_string_null_equality_result_n23)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n75 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[27] = hxc_l_tmp_call_result_n75.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n75.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_air) != HXC_STATUS_OK)
     {
       abort();
@@ -874,19 +859,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[28] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n78 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n76, hxc_l_fields, (hxc_string){ (const uint8_t *)"defaultAquaticProfile", 21, true, NULL });
-  hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n78;
+  hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n78;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_defaultAquaticNode = hxc_l_tmp_instance_call_result_n78;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n79 = hxc_l_reader;
-  hxc_l_gc_roots[30] = (const void *)hxc_l_defaultAquaticNode;
+  hxc_l_gc_roots[21] = (const void *)hxc_l_defaultAquaticNode;
   hxc_string hxc_l_tmp_call_result_n81 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_tmp_load_result_n79, hxc_l_defaultAquaticNode, (hxc_string){ (const uint8_t *)"defaultAquaticProfile", 21, true, NULL });
   hxc_l_defaultAquatic = hxc_l_tmp_call_result_n81;
   bool hxc_l_tmp_string_null_equality_result_n26 = hxc_l_defaultAquatic.data == NULL;
   if (hxc_l_tmp_string_null_equality_result_n26)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n85 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[31] = hxc_l_tmp_call_result_n85.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n85.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -924,18 +908,17 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[32] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n89 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n87, hxc_l_fields, (hxc_string){ (const uint8_t *)"assetCells", 10, true, NULL });
-  hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n89;
+  hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n89;
   struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_tmp_call_result_n91 = hxc_caxecraft_content_RuntimeContentPack_readAssetInventory(hxc_l_tmp_load_result_n86, hxc_l_tmp_instance_call_result_n89, hxc_l_manifestId);
-  hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_call_result_n91;
+  hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_call_result_n91;
   struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets = hxc_l_tmp_call_result_n91;
-  hxc_l_gc_roots[35] = (const void *)hxc_l_assets;
-  hxc_l_gc_roots[36] = (const void *)NULL;
+  hxc_l_gc_roots[25] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[26] = (const void *)NULL;
   if (hxc_l_assets == NULL)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n94 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[37] = hxc_l_tmp_call_result_n94.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n94.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -973,19 +956,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[38] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[27] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n98 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n96, hxc_l_fields, (hxc_string){ (const uint8_t *)"features", 8, true, NULL });
-  hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_instance_call_result_n98;
+  hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_instance_call_result_n98;
   struct hxc_array_ref *hxc_l_tmp_call_result_n99 = hxc_caxecraft_content_RuntimeContentPack_readIdArray(hxc_l_tmp_load_result_n95, hxc_l_tmp_instance_call_result_n98, (hxc_string){ (const uint8_t *)"features", 8, true, NULL }, 1, 32);
-  hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_call_result_n99;
+  hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_call_result_n99;
   struct hxc_array_ref *hxc_l_features = hxc_l_tmp_call_result_n99;
-  hxc_l_gc_roots[41] = (const void *)hxc_l_features;
-  hxc_l_gc_roots[42] = (const void *)NULL;
+  hxc_l_gc_roots[30] = (const void *)hxc_l_features;
+  hxc_l_gc_roots[31] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n29 = hxc_l_features == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n29)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n103 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[43] = hxc_l_tmp_call_result_n103.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n103.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1023,19 +1005,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[44] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[32] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n107 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n105, hxc_l_fields, (hxc_string){ (const uint8_t *)"blocks", 6, true, NULL });
-  hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_instance_call_result_n107;
+  hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n107;
   struct hxc_array_ref *hxc_l_tmp_call_result_n108 = hxc_caxecraft_content_RuntimeContentPack_readBlocks(hxc_l_tmp_load_result_n104, hxc_l_tmp_instance_call_result_n107);
-  hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_call_result_n108;
+  hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_call_result_n108;
   struct hxc_array_ref *hxc_l_blocks = hxc_l_tmp_call_result_n108;
-  hxc_l_gc_roots[47] = (const void *)hxc_l_blocks;
-  hxc_l_gc_roots[48] = (const void *)NULL;
+  hxc_l_gc_roots[35] = (const void *)hxc_l_blocks;
+  hxc_l_gc_roots[36] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n31 = hxc_l_blocks == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n31)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n112 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[49] = hxc_l_tmp_call_result_n112.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n112.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1073,20 +1054,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[50] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[37] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n116 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n114, hxc_l_fields, (hxc_string){ (const uint8_t *)"fluids", 6, true, NULL });
-  hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_instance_call_result_n116;
-  hxc_l_gc_roots[52] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_instance_call_result_n116;
+  hxc_l_gc_roots[39] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n118 = hxc_caxecraft_content_RuntimeContentPack_readFluids(hxc_l_tmp_load_result_n113, hxc_l_tmp_instance_call_result_n116, hxc_l_assets);
-  hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_call_result_n118;
+  hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_call_result_n118;
   struct hxc_array_ref *hxc_l_fluids = hxc_l_tmp_call_result_n118;
-  hxc_l_gc_roots[54] = (const void *)hxc_l_fluids;
-  hxc_l_gc_roots[55] = (const void *)NULL;
+  hxc_l_gc_roots[41] = (const void *)hxc_l_fluids;
+  hxc_l_gc_roots[42] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n33 = hxc_l_fluids == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n33)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n122 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[56] = hxc_l_tmp_call_result_n122.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n122.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1124,19 +1104,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[57] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[43] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n126 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n124, hxc_l_fields, (hxc_string){ (const uint8_t *)"aquaticProfiles", 15, true, NULL });
-  hxc_l_gc_roots[58] = (const void *)hxc_l_tmp_instance_call_result_n126;
+  hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_instance_call_result_n126;
   struct hxc_array_ref *hxc_l_tmp_call_result_n127 = hxc_caxecraft_content_RuntimeContentPack_readAquaticProfiles(hxc_l_tmp_load_result_n123, hxc_l_tmp_instance_call_result_n126);
-  hxc_l_gc_roots[59] = (const void *)hxc_l_tmp_call_result_n127;
+  hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_call_result_n127;
   struct hxc_array_ref *hxc_l_aquaticProfiles = hxc_l_tmp_call_result_n127;
-  hxc_l_gc_roots[60] = (const void *)hxc_l_aquaticProfiles;
-  hxc_l_gc_roots[61] = (const void *)NULL;
+  hxc_l_gc_roots[46] = (const void *)hxc_l_aquaticProfiles;
+  hxc_l_gc_roots[47] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n35 = hxc_l_aquaticProfiles == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n35)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n131 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[62] = hxc_l_tmp_call_result_n131.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n131.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1174,20 +1153,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[63] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[48] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n135 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n133, hxc_l_fields, (hxc_string){ (const uint8_t *)"items", 5, true, NULL });
-  hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_instance_call_result_n135;
-  hxc_l_gc_roots[65] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_instance_call_result_n135;
+  hxc_l_gc_roots[50] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n137 = hxc_caxecraft_content_RuntimeContentPack_readItems(hxc_l_tmp_load_result_n132, hxc_l_tmp_instance_call_result_n135, hxc_l_assets);
-  hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_call_result_n137;
+  hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_call_result_n137;
   struct hxc_array_ref *hxc_l_items = hxc_l_tmp_call_result_n137;
-  hxc_l_gc_roots[67] = (const void *)hxc_l_items;
-  hxc_l_gc_roots[68] = (const void *)NULL;
+  hxc_l_gc_roots[52] = (const void *)hxc_l_items;
+  hxc_l_gc_roots[53] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n37 = hxc_l_items == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n37)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n141 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[69] = hxc_l_tmp_call_result_n141.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n141.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1225,20 +1203,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[70] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[54] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n145 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n143, hxc_l_fields, (hxc_string){ (const uint8_t *)"npcs", 4, true, NULL });
-  hxc_l_gc_roots[71] = (const void *)hxc_l_tmp_instance_call_result_n145;
-  hxc_l_gc_roots[72] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_instance_call_result_n145;
+  hxc_l_gc_roots[56] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n147 = hxc_caxecraft_content_RuntimeContentPack_readNpcs(hxc_l_tmp_load_result_n142, hxc_l_tmp_instance_call_result_n145, hxc_l_assets);
-  hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_call_result_n147;
+  hxc_l_gc_roots[57] = (const void *)hxc_l_tmp_call_result_n147;
   struct hxc_array_ref *hxc_l_npcs = hxc_l_tmp_call_result_n147;
-  hxc_l_gc_roots[74] = (const void *)hxc_l_npcs;
-  hxc_l_gc_roots[75] = (const void *)NULL;
+  hxc_l_gc_roots[58] = (const void *)hxc_l_npcs;
+  hxc_l_gc_roots[59] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n39 = hxc_l_npcs == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n39)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n151 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[76] = hxc_l_tmp_call_result_n151.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n151.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1276,20 +1253,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[77] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[60] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n155 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n153, hxc_l_fields, (hxc_string){ (const uint8_t *)"enemies", 7, true, NULL });
-  hxc_l_gc_roots[78] = (const void *)hxc_l_tmp_instance_call_result_n155;
-  hxc_l_gc_roots[79] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_instance_call_result_n155;
+  hxc_l_gc_roots[62] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n157 = hxc_caxecraft_content_RuntimeContentPack_readEnemies(hxc_l_tmp_load_result_n152, hxc_l_tmp_instance_call_result_n155, hxc_l_assets);
-  hxc_l_gc_roots[80] = (const void *)hxc_l_tmp_call_result_n157;
+  hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_call_result_n157;
   struct hxc_array_ref *hxc_l_enemies = hxc_l_tmp_call_result_n157;
-  hxc_l_gc_roots[81] = (const void *)hxc_l_enemies;
-  hxc_l_gc_roots[82] = (const void *)NULL;
+  hxc_l_gc_roots[64] = (const void *)hxc_l_enemies;
+  hxc_l_gc_roots[65] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n41 = hxc_l_enemies == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n41)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n161 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[83] = hxc_l_tmp_call_result_n161.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n161.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1327,20 +1303,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[84] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[66] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n165 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n163, hxc_l_fields, (hxc_string){ (const uint8_t *)"drops", 5, true, NULL });
-  hxc_l_gc_roots[85] = (const void *)hxc_l_tmp_instance_call_result_n165;
-  hxc_l_gc_roots[86] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[67] = (const void *)hxc_l_tmp_instance_call_result_n165;
+  hxc_l_gc_roots[68] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n167 = hxc_caxecraft_content_RuntimeContentPack_readDrops(hxc_l_tmp_load_result_n162, hxc_l_tmp_instance_call_result_n165, hxc_l_assets);
-  hxc_l_gc_roots[87] = (const void *)hxc_l_tmp_call_result_n167;
+  hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_call_result_n167;
   struct hxc_array_ref *hxc_l_drops = hxc_l_tmp_call_result_n167;
-  hxc_l_gc_roots[88] = (const void *)hxc_l_drops;
-  hxc_l_gc_roots[89] = (const void *)NULL;
+  hxc_l_gc_roots[70] = (const void *)hxc_l_drops;
+  hxc_l_gc_roots[71] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n43 = hxc_l_drops == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n43)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n171 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[90] = hxc_l_tmp_call_result_n171.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n171.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1378,19 +1353,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[91] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[72] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n175 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n173, hxc_l_fields, (hxc_string){ (const uint8_t *)"effects", 7, true, NULL });
-  hxc_l_gc_roots[92] = (const void *)hxc_l_tmp_instance_call_result_n175;
+  hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_instance_call_result_n175;
   struct hxc_array_ref *hxc_l_tmp_call_result_n176 = hxc_caxecraft_content_RuntimeContentPack_readEffects(hxc_l_tmp_load_result_n172, hxc_l_tmp_instance_call_result_n175);
-  hxc_l_gc_roots[93] = (const void *)hxc_l_tmp_call_result_n176;
+  hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_call_result_n176;
   struct hxc_array_ref *hxc_l_effects = hxc_l_tmp_call_result_n176;
-  hxc_l_gc_roots[94] = (const void *)hxc_l_effects;
-  hxc_l_gc_roots[95] = (const void *)NULL;
+  hxc_l_gc_roots[75] = (const void *)hxc_l_effects;
+  hxc_l_gc_roots[76] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n45 = hxc_l_effects == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n45)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n180 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[96] = hxc_l_tmp_call_result_n180.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n180.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1428,19 +1402,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[97] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[77] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n184 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n182, hxc_l_fields, (hxc_string){ (const uint8_t *)"editorObjects", 13, true, NULL });
-  hxc_l_gc_roots[98] = (const void *)hxc_l_tmp_instance_call_result_n184;
+  hxc_l_gc_roots[78] = (const void *)hxc_l_tmp_instance_call_result_n184;
   struct hxc_array_ref *hxc_l_tmp_call_result_n185 = hxc_caxecraft_content_RuntimeContentPack_readEditorObjects(hxc_l_tmp_load_result_n181, hxc_l_tmp_instance_call_result_n184);
-  hxc_l_gc_roots[99] = (const void *)hxc_l_tmp_call_result_n185;
+  hxc_l_gc_roots[79] = (const void *)hxc_l_tmp_call_result_n185;
   struct hxc_array_ref *hxc_l_editorObjects = hxc_l_tmp_call_result_n185;
-  hxc_l_gc_roots[100] = (const void *)hxc_l_editorObjects;
-  hxc_l_gc_roots[101] = (const void *)NULL;
+  hxc_l_gc_roots[80] = (const void *)hxc_l_editorObjects;
+  hxc_l_gc_roots[81] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n47 = hxc_l_editorObjects == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n47)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n189 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[102] = hxc_l_tmp_call_result_n189.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n189.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1478,19 +1451,18 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[103] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[82] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n193 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n191, hxc_l_fields, (hxc_string){ (const uint8_t *)"states", 6, true, NULL });
-  hxc_l_gc_roots[104] = (const void *)hxc_l_tmp_instance_call_result_n193;
+  hxc_l_gc_roots[83] = (const void *)hxc_l_tmp_instance_call_result_n193;
   struct hxc_array_ref *hxc_l_tmp_call_result_n194 = hxc_caxecraft_content_RuntimeContentPack_readIdArray(hxc_l_tmp_load_result_n190, hxc_l_tmp_instance_call_result_n193, (hxc_string){ (const uint8_t *)"states", 6, true, NULL }, 0, 128);
-  hxc_l_gc_roots[105] = (const void *)hxc_l_tmp_call_result_n194;
+  hxc_l_gc_roots[84] = (const void *)hxc_l_tmp_call_result_n194;
   struct hxc_array_ref *hxc_l_states = hxc_l_tmp_call_result_n194;
-  hxc_l_gc_roots[106] = (const void *)hxc_l_states;
-  hxc_l_gc_roots[107] = (const void *)NULL;
+  hxc_l_gc_roots[85] = (const void *)hxc_l_states;
+  hxc_l_gc_roots[86] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n49 = hxc_l_states == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n49)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n198 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[108] = hxc_l_tmp_call_result_n198.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n198.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1528,20 +1500,19 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   {
     abort();
   }
-  hxc_l_gc_roots[109] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[87] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n202 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n200, hxc_l_fields, (hxc_string){ (const uint8_t *)"statefulObjects", 15, true, NULL });
-  hxc_l_gc_roots[110] = (const void *)hxc_l_tmp_instance_call_result_n202;
-  hxc_l_gc_roots[111] = (const void *)hxc_l_assets;
+  hxc_l_gc_roots[88] = (const void *)hxc_l_tmp_instance_call_result_n202;
+  hxc_l_gc_roots[89] = (const void *)hxc_l_assets;
   struct hxc_array_ref *hxc_l_tmp_call_result_n204 = hxc_caxecraft_content_RuntimeContentPack_readStatefulObjects(hxc_l_tmp_load_result_n199, hxc_l_tmp_instance_call_result_n202, hxc_l_assets);
-  hxc_l_gc_roots[112] = (const void *)hxc_l_tmp_call_result_n204;
+  hxc_l_gc_roots[90] = (const void *)hxc_l_tmp_call_result_n204;
   struct hxc_array_ref *hxc_l_statefulObjects = hxc_l_tmp_call_result_n204;
-  hxc_l_gc_roots[113] = (const void *)hxc_l_statefulObjects;
-  hxc_l_gc_roots[114] = (const void *)NULL;
+  hxc_l_gc_roots[91] = (const void *)hxc_l_statefulObjects;
+  hxc_l_gc_roots[92] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n51 = hxc_l_statefulObjects == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n51)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n208 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[115] = hxc_l_tmp_call_result_n208.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n208.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_defaultAquatic) != HXC_STATUS_OK)
     {
       abort();
@@ -1584,23 +1555,22 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     abort();
   }
   struct hxc_array_ref *hxc_l_tmp_load_result_n210 = hxc_l_fields;
-  hxc_l_gc_roots[116] = (const void *)hxc_l_tmp_load_result_n210;
+  hxc_l_gc_roots[93] = (const void *)hxc_l_tmp_load_result_n210;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n212 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n209, hxc_l_tmp_load_result_n210, hxc_l_reserved_h9f1dd188cce6);
-  hxc_l_gc_roots[117] = (const void *)hxc_l_tmp_instance_call_result_n212;
+  hxc_l_gc_roots[94] = (const void *)hxc_l_tmp_instance_call_result_n212;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_reservedNode_h3367a6dc2cf8 = hxc_l_tmp_instance_call_result_n212;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n213 = hxc_l_reader;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n214 = hxc_l_reservedNode_h3367a6dc2cf8;
-  hxc_l_gc_roots[118] = (const void *)hxc_l_tmp_load_result_n214;
+  hxc_l_gc_roots[95] = (const void *)hxc_l_tmp_load_result_n214;
   struct hxc_array_ref *hxc_l_tmp_instance_call_result_n216 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_tmp_load_result_n213, hxc_l_tmp_load_result_n214, hxc_l_reserved_h9f1dd188cce6, 0, 128);
-  hxc_l_gc_roots[119] = (const void *)hxc_l_tmp_instance_call_result_n216;
+  hxc_l_gc_roots[96] = (const void *)hxc_l_tmp_instance_call_result_n216;
   struct hxc_array_ref *hxc_l_values_hc947c8ce3e5e = hxc_l_tmp_instance_call_result_n216;
-  hxc_l_gc_roots[120] = (const void *)hxc_l_values_hc947c8ce3e5e;
-  hxc_l_gc_roots[121] = (const void *)NULL;
+  hxc_l_gc_roots[97] = (const void *)hxc_l_values_hc947c8ce3e5e;
+  hxc_l_gc_roots[98] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n55 = hxc_l_values_hc947c8ce3e5e == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n55)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n220 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[122] = hxc_l_tmp_call_result_n220.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n220.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_reserved_h9f1dd188cce6) != HXC_STATUS_OK)
     {
       abort();
@@ -1636,7 +1606,7 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     }
     return hxc_l_tmp_call_result_n220;
   }
-  hxc_l_gc_roots[123] = (const void *)hxc_l_values_hc947c8ce3e5e;
+  hxc_l_gc_roots[99] = (const void *)hxc_l_values_hc947c8ce3e5e;
   int32_t hxc_l_tmp_array_length_result_n222;
   if (hxc_array_ref_length(hxc_l_values_hc947c8ce3e5e, &hxc_l_tmp_array_length_result_n222) != HXC_STATUS_OK)
   {
@@ -1650,7 +1620,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
       abort();
     }
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n224 = hxc_l_reservedNode_h3367a6dc2cf8;
-    hxc_l_gc_roots[124] = (const void *)hxc_l_tmp_load_result_n224;
     hxc_l_tmp_enum_payload_0_owner_n56 = hxc_l_reserved_h9f1dd188cce6;
     if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n56) != HXC_STATUS_OK)
     {
@@ -1659,7 +1628,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     hxc_l_tmp_instance_call_argument_1_owner_n57 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaUnsupportedReservedKind, .hxc_payload.hxc_SchemaUnsupportedReservedKind.hxc_path = hxc_l_tmp_enum_payload_0_owner_n56 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_tmp_load_result_n223, hxc_l_tmp_load_result_n224, hxc_l_tmp_instance_call_argument_1_owner_n57);
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n230 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[125] = hxc_l_tmp_call_result_n230.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n230.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n57);
     if (hxc_string_release(&hxc_l_reserved_h9f1dd188cce6) != HXC_STATUS_OK)
     {
@@ -1707,23 +1675,22 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     abort();
   }
   struct hxc_array_ref *hxc_l_tmp_load_result_n232 = hxc_l_fields;
-  hxc_l_gc_roots[126] = (const void *)hxc_l_tmp_load_result_n232;
+  hxc_l_gc_roots[100] = (const void *)hxc_l_tmp_load_result_n232;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n234 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n231, hxc_l_tmp_load_result_n232, hxc_l_reserved_h4c644f20c823);
-  hxc_l_gc_roots[127] = (const void *)hxc_l_tmp_instance_call_result_n234;
+  hxc_l_gc_roots[101] = (const void *)hxc_l_tmp_instance_call_result_n234;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_reservedNode_h78bc87769790 = hxc_l_tmp_instance_call_result_n234;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n235 = hxc_l_reader;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n236 = hxc_l_reservedNode_h78bc87769790;
-  hxc_l_gc_roots[128] = (const void *)hxc_l_tmp_load_result_n236;
+  hxc_l_gc_roots[102] = (const void *)hxc_l_tmp_load_result_n236;
   struct hxc_array_ref *hxc_l_tmp_instance_call_result_n238 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_tmp_load_result_n235, hxc_l_tmp_load_result_n236, hxc_l_reserved_h4c644f20c823, 0, 128);
-  hxc_l_gc_roots[129] = (const void *)hxc_l_tmp_instance_call_result_n238;
+  hxc_l_gc_roots[103] = (const void *)hxc_l_tmp_instance_call_result_n238;
   struct hxc_array_ref *hxc_l_values_h8fc7624487dd = hxc_l_tmp_instance_call_result_n238;
-  hxc_l_gc_roots[130] = (const void *)hxc_l_values_h8fc7624487dd;
-  hxc_l_gc_roots[131] = (const void *)NULL;
+  hxc_l_gc_roots[104] = (const void *)hxc_l_values_h8fc7624487dd;
+  hxc_l_gc_roots[105] = (const void *)NULL;
   bool hxc_l_tmp_array_reference_equality_result_n61 = hxc_l_values_h8fc7624487dd == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n61)
   {
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n242 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[132] = hxc_l_tmp_call_result_n242.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n242.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_reserved_h4c644f20c823) != HXC_STATUS_OK)
     {
       abort();
@@ -1763,7 +1730,7 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     }
     return hxc_l_tmp_call_result_n242;
   }
-  hxc_l_gc_roots[133] = (const void *)hxc_l_values_h8fc7624487dd;
+  hxc_l_gc_roots[106] = (const void *)hxc_l_values_h8fc7624487dd;
   int32_t hxc_l_tmp_array_length_result_n244;
   if (hxc_array_ref_length(hxc_l_values_h8fc7624487dd, &hxc_l_tmp_array_length_result_n244) != HXC_STATUS_OK)
   {
@@ -1777,7 +1744,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
       abort();
     }
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n246 = hxc_l_reservedNode_h78bc87769790;
-    hxc_l_gc_roots[134] = (const void *)hxc_l_tmp_load_result_n246;
     hxc_l_tmp_enum_payload_0_owner_n62 = hxc_l_reserved_h4c644f20c823;
     if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n62) != HXC_STATUS_OK)
     {
@@ -1786,7 +1752,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     hxc_l_tmp_instance_call_argument_1_owner_n63 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaUnsupportedReservedKind, .hxc_payload.hxc_SchemaUnsupportedReservedKind.hxc_path = hxc_l_tmp_enum_payload_0_owner_n62 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_tmp_load_result_n245, hxc_l_tmp_load_result_n246, hxc_l_tmp_instance_call_argument_1_owner_n63);
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n252 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[135] = hxc_l_tmp_call_result_n252.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n252.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n63);
     if (hxc_string_release(&hxc_l_reserved_h4c644f20c823) != HXC_STATUS_OK)
     {
@@ -1827,7 +1792,7 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     }
     return hxc_l_tmp_call_result_n252;
   }
-  hxc_l_gc_roots[136] = (const void *)hxc_l_features;
+  hxc_l_gc_roots[107] = (const void *)hxc_l_features;
   int32_t hxc_l_tmp_array_length_result_n254;
   if (hxc_array_ref_length(hxc_l_features, &hxc_l_tmp_array_length_result_n254) != HXC_STATUS_OK)
   {
@@ -1836,13 +1801,13 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   bool hxc_l_tmp_short_circuit_result_n64 = hxc_l_tmp_array_length_result_n254 != 1;
   if (!(hxc_l_tmp_array_length_result_n254 != 1))
   {
-    hxc_l_gc_roots[137] = (const void *)hxc_l_features;
+    hxc_l_gc_roots[108] = (const void *)hxc_l_features;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId *hxc_l_tmp_array_get_result_n256;
     if (hxc_array_ref_get_copy(hxc_l_features, (size_t)0, &hxc_l_tmp_array_get_result_n256) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[138] = (const void *)hxc_l_tmp_array_get_result_n256;
+    hxc_l_gc_roots[109] = (const void *)hxc_l_tmp_array_get_result_n256;
     if (hxc_l_tmp_array_get_result_n256 == NULL)
     {
       abort();
@@ -1859,9 +1824,7 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
       abort();
     }
     struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n262 = hxc_l_reader;
-    hxc_l_gc_roots[139] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n264 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_tmp_load_result_n262, hxc_l_fields, (hxc_string){ (const uint8_t *)"features", 8, true, NULL });
-    hxc_l_gc_roots[140] = (const void *)hxc_l_tmp_instance_call_result_n264;
     hxc_l_tmp_enum_payload_0_owner_n66 = (hxc_string){ (const uint8_t *)"features", 8, true, NULL };
     if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n66) != HXC_STATUS_OK)
     {
@@ -1870,7 +1833,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     hxc_l_tmp_instance_call_argument_1_owner_n67 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_enum_payload_0_owner_n66 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_tmp_load_result_n261, hxc_l_tmp_instance_call_result_n264, hxc_l_tmp_instance_call_argument_1_owner_n67);
     struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n269 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-    hxc_l_gc_roots[141] = hxc_l_tmp_call_result_n269.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n269.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n67);
     if (hxc_string_release(&hxc_l_reserved_h4c644f20c823) != HXC_STATUS_OK)
     {
@@ -1913,70 +1875,70 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
   }
   hxc_string hxc_l_tmp_load_result_n270 = hxc_l_air;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n271 = hxc_l_airNode;
-  hxc_l_gc_roots[142] = (const void *)hxc_l_tmp_load_result_n271;
+  hxc_l_gc_roots[110] = (const void *)hxc_l_tmp_load_result_n271;
   if (hxc_l_tmp_load_result_n271 == NULL)
   {
     abort();
   }
   int32_t hxc_l_tmp_class_field_load_result_n272 = (*hxc_l_tmp_load_result_n271).hxc_line;
-  hxc_l_gc_roots[143] = (const void *)hxc_l_airNode;
+  hxc_l_gc_roots[111] = (const void *)hxc_l_airNode;
   int32_t hxc_l_tmp_class_field_load_result_n274 = (*hxc_l_airNode).hxc_column;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n275 = NULL;
   if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n275) != HXC_STATUS_OK)
   {
     abort();
   }
-  hxc_l_gc_roots[144] = (const void *)hxc_l_tmp_managed_class_result_n275;
+  hxc_l_gc_roots[112] = (const void *)hxc_l_tmp_managed_class_result_n275;
   hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n275, hxc_l_tmp_load_result_n270, hxc_l_tmp_class_field_load_result_n272, hxc_l_tmp_class_field_load_result_n274);
-  hxc_l_gc_roots[145] = (const void *)hxc_l_tmp_managed_class_result_n275;
+  hxc_l_gc_roots[113] = (const void *)hxc_l_tmp_managed_class_result_n275;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_airReference = hxc_l_tmp_managed_class_result_n275;
   hxc_string hxc_l_tmp_load_result_n276 = hxc_l_defaultAquatic;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n277 = hxc_l_defaultAquaticNode;
-  hxc_l_gc_roots[146] = (const void *)hxc_l_tmp_load_result_n277;
+  hxc_l_gc_roots[114] = (const void *)hxc_l_tmp_load_result_n277;
   if (hxc_l_tmp_load_result_n277 == NULL)
   {
     abort();
   }
   int32_t hxc_l_tmp_class_field_load_result_n278 = (*hxc_l_tmp_load_result_n277).hxc_line;
-  hxc_l_gc_roots[147] = (const void *)hxc_l_defaultAquaticNode;
+  hxc_l_gc_roots[115] = (const void *)hxc_l_defaultAquaticNode;
   int32_t hxc_l_tmp_class_field_load_result_n280 = (*hxc_l_defaultAquaticNode).hxc_column;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n281 = NULL;
   if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n281) != HXC_STATUS_OK)
   {
     abort();
   }
-  hxc_l_gc_roots[148] = (const void *)hxc_l_tmp_managed_class_result_n281;
+  hxc_l_gc_roots[116] = (const void *)hxc_l_tmp_managed_class_result_n281;
   hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n281, hxc_l_tmp_load_result_n276, hxc_l_tmp_class_field_load_result_n278, hxc_l_tmp_class_field_load_result_n280);
-  hxc_l_gc_roots[149] = (const void *)hxc_l_tmp_managed_class_result_n281;
+  hxc_l_gc_roots[117] = (const void *)hxc_l_tmp_managed_class_result_n281;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_defaultAquaticReference = hxc_l_tmp_managed_class_result_n281;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n282 = hxc_l_reader;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n283 = hxc_l_airReference;
-  hxc_l_gc_roots[150] = (const void *)hxc_l_tmp_load_result_n283;
+  hxc_l_gc_roots[118] = (const void *)hxc_l_tmp_load_result_n283;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n284 = hxc_l_defaultAquaticReference;
-  hxc_l_gc_roots[151] = (const void *)hxc_l_tmp_load_result_n284;
+  hxc_l_gc_roots[119] = (const void *)hxc_l_tmp_load_result_n284;
   struct hxc_array_ref *hxc_l_tmp_load_result_n285 = hxc_l_features;
-  hxc_l_gc_roots[152] = (const void *)hxc_l_tmp_load_result_n285;
+  hxc_l_gc_roots[120] = (const void *)hxc_l_tmp_load_result_n285;
   struct hxc_array_ref *hxc_l_tmp_load_result_n286 = hxc_l_blocks;
-  hxc_l_gc_roots[153] = (const void *)hxc_l_tmp_load_result_n286;
+  hxc_l_gc_roots[121] = (const void *)hxc_l_tmp_load_result_n286;
   struct hxc_array_ref *hxc_l_tmp_load_result_n287 = hxc_l_fluids;
-  hxc_l_gc_roots[154] = (const void *)hxc_l_tmp_load_result_n287;
+  hxc_l_gc_roots[122] = (const void *)hxc_l_tmp_load_result_n287;
   struct hxc_array_ref *hxc_l_tmp_load_result_n288 = hxc_l_aquaticProfiles;
-  hxc_l_gc_roots[155] = (const void *)hxc_l_tmp_load_result_n288;
+  hxc_l_gc_roots[123] = (const void *)hxc_l_tmp_load_result_n288;
   struct hxc_array_ref *hxc_l_tmp_load_result_n289 = hxc_l_items;
-  hxc_l_gc_roots[156] = (const void *)hxc_l_tmp_load_result_n289;
+  hxc_l_gc_roots[124] = (const void *)hxc_l_tmp_load_result_n289;
   struct hxc_array_ref *hxc_l_tmp_load_result_n290 = hxc_l_npcs;
-  hxc_l_gc_roots[157] = (const void *)hxc_l_tmp_load_result_n290;
+  hxc_l_gc_roots[125] = (const void *)hxc_l_tmp_load_result_n290;
   struct hxc_array_ref *hxc_l_tmp_load_result_n291 = hxc_l_enemies;
-  hxc_l_gc_roots[158] = (const void *)hxc_l_tmp_load_result_n291;
+  hxc_l_gc_roots[126] = (const void *)hxc_l_tmp_load_result_n291;
   struct hxc_array_ref *hxc_l_tmp_load_result_n292 = hxc_l_drops;
-  hxc_l_gc_roots[159] = (const void *)hxc_l_tmp_load_result_n292;
+  hxc_l_gc_roots[127] = (const void *)hxc_l_tmp_load_result_n292;
   struct hxc_array_ref *hxc_l_tmp_load_result_n293 = hxc_l_effects;
-  hxc_l_gc_roots[160] = (const void *)hxc_l_tmp_load_result_n293;
+  hxc_l_gc_roots[128] = (const void *)hxc_l_tmp_load_result_n293;
   struct hxc_array_ref *hxc_l_tmp_load_result_n294 = hxc_l_editorObjects;
-  hxc_l_gc_roots[161] = (const void *)hxc_l_tmp_load_result_n294;
+  hxc_l_gc_roots[129] = (const void *)hxc_l_tmp_load_result_n294;
   struct hxc_array_ref *hxc_l_tmp_load_result_n295 = hxc_l_statefulObjects;
-  hxc_l_gc_roots[162] = (const void *)hxc_l_tmp_load_result_n295;
-  hxc_l_gc_roots[163] = (const void *)hxc_l_states;
+  hxc_l_gc_roots[130] = (const void *)hxc_l_tmp_load_result_n295;
+  hxc_l_gc_roots[131] = (const void *)hxc_l_states;
   bool hxc_l_tmp_call_result_n297 = hxc_caxecraft_content_RuntimeContentPack_validatePack(hxc_l_tmp_load_result_n282, hxc_l_tmp_load_result_n283, hxc_l_tmp_load_result_n284, hxc_l_tmp_load_result_n285, hxc_l_tmp_load_result_n286, hxc_l_tmp_load_result_n287, hxc_l_tmp_load_result_n288, hxc_l_tmp_load_result_n289, hxc_l_tmp_load_result_n290, hxc_l_tmp_load_result_n291, hxc_l_tmp_load_result_n292, hxc_l_tmp_load_result_n293, hxc_l_tmp_load_result_n294, hxc_l_tmp_load_result_n295, hxc_l_states);
   if (!!hxc_l_tmp_call_result_n297)
   {
@@ -1991,38 +1953,36 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     hxc_string hxc_l_tmp_load_result_n305 = hxc_l_air;
     hxc_string hxc_l_tmp_load_result_n306 = hxc_l_defaultAquatic;
     struct hxc_array_ref *hxc_l_tmp_load_result_n307 = hxc_l_features;
-    hxc_l_gc_roots[165] = (const void *)hxc_l_tmp_load_result_n307;
+    hxc_l_gc_roots[132] = (const void *)hxc_l_tmp_load_result_n307;
     struct hxc_array_ref *hxc_l_tmp_load_result_n308 = hxc_l_blocks;
-    hxc_l_gc_roots[166] = (const void *)hxc_l_tmp_load_result_n308;
+    hxc_l_gc_roots[133] = (const void *)hxc_l_tmp_load_result_n308;
     struct hxc_array_ref *hxc_l_tmp_load_result_n309 = hxc_l_fluids;
-    hxc_l_gc_roots[167] = (const void *)hxc_l_tmp_load_result_n309;
+    hxc_l_gc_roots[134] = (const void *)hxc_l_tmp_load_result_n309;
     struct hxc_array_ref *hxc_l_tmp_load_result_n310 = hxc_l_aquaticProfiles;
-    hxc_l_gc_roots[168] = (const void *)hxc_l_tmp_load_result_n310;
+    hxc_l_gc_roots[135] = (const void *)hxc_l_tmp_load_result_n310;
     struct hxc_array_ref *hxc_l_tmp_load_result_n311 = hxc_l_items;
-    hxc_l_gc_roots[169] = (const void *)hxc_l_tmp_load_result_n311;
+    hxc_l_gc_roots[136] = (const void *)hxc_l_tmp_load_result_n311;
     struct hxc_array_ref *hxc_l_tmp_load_result_n312 = hxc_l_npcs;
-    hxc_l_gc_roots[170] = (const void *)hxc_l_tmp_load_result_n312;
+    hxc_l_gc_roots[137] = (const void *)hxc_l_tmp_load_result_n312;
     struct hxc_array_ref *hxc_l_tmp_load_result_n313 = hxc_l_enemies;
-    hxc_l_gc_roots[171] = (const void *)hxc_l_tmp_load_result_n313;
+    hxc_l_gc_roots[138] = (const void *)hxc_l_tmp_load_result_n313;
     struct hxc_array_ref *hxc_l_tmp_load_result_n314 = hxc_l_drops;
-    hxc_l_gc_roots[172] = (const void *)hxc_l_tmp_load_result_n314;
+    hxc_l_gc_roots[139] = (const void *)hxc_l_tmp_load_result_n314;
     struct hxc_array_ref *hxc_l_tmp_load_result_n315 = hxc_l_effects;
-    hxc_l_gc_roots[173] = (const void *)hxc_l_tmp_load_result_n315;
+    hxc_l_gc_roots[140] = (const void *)hxc_l_tmp_load_result_n315;
     struct hxc_array_ref *hxc_l_tmp_load_result_n316 = hxc_l_editorObjects;
-    hxc_l_gc_roots[174] = (const void *)hxc_l_tmp_load_result_n316;
+    hxc_l_gc_roots[141] = (const void *)hxc_l_tmp_load_result_n316;
     struct hxc_array_ref *hxc_l_tmp_load_result_n317 = hxc_l_statefulObjects;
-    hxc_l_gc_roots[175] = (const void *)hxc_l_tmp_load_result_n317;
+    hxc_l_gc_roots[142] = (const void *)hxc_l_tmp_load_result_n317;
     struct hxc_array_ref *hxc_l_tmp_load_result_n318 = hxc_l_states;
-    hxc_l_gc_roots[176] = (const void *)hxc_l_tmp_load_result_n318;
+    hxc_l_gc_roots[143] = (const void *)hxc_l_tmp_load_result_n318;
     struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_tmp_managed_class_result_n319 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentRegistry_descriptor, (void **)&hxc_l_tmp_managed_class_result_n319) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[177] = (const void *)hxc_l_tmp_managed_class_result_n319;
+    hxc_l_gc_roots[144] = (const void *)hxc_l_tmp_managed_class_result_n319;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentRegistry(hxc_l_tmp_managed_class_result_n319, hxc_l_tmp_load_result_n300, hxc_l_tmp_load_result_n301.hxc_value, hxc_l_tmp_load_result_n303, hxc_l_tmp_load_result_n304, hxc_l_tmp_load_result_n305, hxc_l_tmp_load_result_n306, hxc_l_tmp_load_result_n307, hxc_l_tmp_load_result_n308, hxc_l_tmp_load_result_n309, hxc_l_tmp_load_result_n310, hxc_l_tmp_load_result_n311, hxc_l_tmp_load_result_n312, hxc_l_tmp_load_result_n313, hxc_l_tmp_load_result_n314, hxc_l_tmp_load_result_n315, hxc_l_tmp_load_result_n316, hxc_l_tmp_load_result_n317, hxc_l_tmp_load_result_n318);
-    hxc_l_gc_roots[178] = (const void *)hxc_l_tmp_managed_class_result_n319;
-    hxc_l_gc_roots[179] = (struct hxc_caxecraft_content_RuntimeContentPackResult){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady, .hxc_payload.hxc_RuntimeContentPackReady.hxc_registry = hxc_l_tmp_managed_class_result_n319 }.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPackResult){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady, .hxc_payload.hxc_RuntimeContentPackReady.hxc_registry = hxc_l_tmp_managed_class_result_n319 }.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
     if (hxc_string_release(&hxc_l_reserved_h4c644f20c823) != HXC_STATUS_OK)
     {
       abort();
@@ -2063,7 +2023,6 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
     return (struct hxc_caxecraft_content_RuntimeContentPackResult){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady, .hxc_payload.hxc_RuntimeContentPackReady.hxc_registry = hxc_l_tmp_managed_class_result_n319 };
   }
   struct hxc_caxecraft_content_RuntimeContentPackResult hxc_l_tmp_call_result_n299 = hxc_caxecraft_content_RuntimeContentPack_rejected(hxc_l_reader);
-  hxc_l_gc_roots[164] = hxc_l_tmp_call_result_n299.hxc_tag == hxc_caxecraft_content_RuntimeContentPackResult_RuntimeContentPackReady ? (const void *)hxc_l_tmp_call_result_n299.hxc_payload.hxc_RuntimeContentPackReady.hxc_registry : NULL;
   if (hxc_string_release(&hxc_l_reserved_h4c644f20c823) != HXC_STATUS_OK)
   {
     abort();
@@ -2269,12 +2228,6 @@ hxc_string hxc_caxecraft_content_RuntimeContentPack_kindOf(struct hxc_array_ref 
 
 struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_caxecraft_content_RuntimeContentPack_optionalReference(struct hxc_caxecraft_content_LocatedOptionalString hxc_l_value)
 {
-  const void *volatile hxc_l_gc_roots[4] = { NULL, NULL, NULL, NULL };
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 4, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   bool hxc_l_tmp_string_null_equality_result_n1 = hxc_l_value.hxc_value.data == NULL;
   if (!hxc_l_tmp_string_null_equality_result_n1)
   {
@@ -2283,36 +2236,23 @@ struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_cax
     {
       abort();
     }
-    hxc_l_gc_roots[1] = (const void *)hxc_l_tmp_managed_class_result_n6;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n6, hxc_l_value.hxc_value, hxc_l_value.hxc_line, hxc_l_value.hxc_column);
-    hxc_l_gc_roots[2] = (const void *)hxc_l_tmp_managed_class_result_n6;
-    hxc_l_gc_roots[3] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady, .hxc_payload.hxc_RuntimeReferenceReady.hxc_reference = hxc_l_tmp_managed_class_result_n6 }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady, .hxc_payload.hxc_RuntimeReferenceReady.hxc_reference = hxc_l_tmp_managed_class_result_n6 }.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
-    if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-    {
-      abort();
-    }
     return (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady, .hxc_payload.hxc_RuntimeReferenceReady.hxc_reference = hxc_l_tmp_managed_class_result_n6 };
-  }
-  hxc_l_gc_roots[0] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference }.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference };
 }
 
 struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeContentPack_readActorPresentation(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, hxc_string hxc_l_path, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[3] = { NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[2] = { NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 3, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 2, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
   struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n0 = hxc_caxecraft_content_RuntimeContentPack_readPresentation(hxc_l_reader, hxc_l_node, hxc_l_path, hxc_l_assets);
-  hxc_l_gc_roots[2] = (const void *)hxc_l_tmp_call_result_n0;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -2322,10 +2262,10 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfiles(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node)
 {
-  const void *volatile hxc_l_gc_roots[45] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[39] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 45, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 39, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -2357,7 +2297,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
   bool hxc_l_tmp_array_reference_equality_result_n3 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n3)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -2373,10 +2312,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -2412,13 +2351,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -2471,14 +2410,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     }
     hxc_l_tmp_instance_call_argument_2_owner_n12 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n12);
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[11] = (const void *)NULL;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[10] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n13 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n13)
     {
-      hxc_l_gc_roots[13] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n12) != HXC_STATUS_OK)
       {
         abort();
@@ -2501,12 +2439,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
       }
       return NULL;
     }
-    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -2515,9 +2453,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_static_call_argument_2_owner_n16 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n16);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"maximumBreathTicks", 18, true, NULL });
-    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".maximumBreathTicks", 19, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -2526,9 +2464,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n18 = hxc_l_tmp_string_concat_result_n34;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n36 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_instance_call_argument_1_owner_n18, 1, 12000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_maximumBreath = hxc_l_tmp_instance_call_result_n36;
-    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n38 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"breathRecoveryPerTick", 21, true, NULL });
-    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n38;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n38;
     hxc_string hxc_l_tmp_string_concat_result_n40 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".breathRecoveryPerTick", 22, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n40) != HXC_STATUS_OK)
     {
@@ -2537,9 +2475,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n20 = hxc_l_tmp_string_concat_result_n40;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n42 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n38, hxc_l_tmp_instance_call_argument_1_owner_n20, 1, 120);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_recovery = hxc_l_tmp_instance_call_result_n42;
-    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n44 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"horizontalControlMilli", 22, true, NULL });
-    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n44;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n44;
     hxc_string hxc_l_tmp_string_concat_result_n46 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".horizontalControlMilli", 23, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n46) != HXC_STATUS_OK)
     {
@@ -2548,9 +2486,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n22 = hxc_l_tmp_string_concat_result_n46;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n48 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n44, hxc_l_tmp_instance_call_argument_1_owner_n22, 0, 1000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_horizontal = hxc_l_tmp_instance_call_result_n48;
-    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n50 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"ascentAccelerationMilli", 23, true, NULL });
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n50;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n50;
     hxc_string hxc_l_tmp_string_concat_result_n52 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".ascentAccelerationMilli", 24, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n52) != HXC_STATUS_OK)
     {
@@ -2559,9 +2497,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n24 = hxc_l_tmp_string_concat_result_n52;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n54 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n50, hxc_l_tmp_instance_call_argument_1_owner_n24, 0, 40000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_ascent = hxc_l_tmp_instance_call_result_n54;
-    hxc_l_gc_roots[25] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"descentAccelerationMilli", 24, true, NULL });
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n56;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n56;
     hxc_string hxc_l_tmp_string_concat_result_n58 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".descentAccelerationMilli", 25, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n58) != HXC_STATUS_OK)
     {
@@ -2570,9 +2508,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n26 = hxc_l_tmp_string_concat_result_n58;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n60 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n56, hxc_l_tmp_instance_call_argument_1_owner_n26, 0, 40000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_descent = hxc_l_tmp_instance_call_result_n60;
-    hxc_l_gc_roots[27] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n62 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"buoyancyAccelerationMilli", 25, true, NULL });
-    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_instance_call_result_n62;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n62;
     hxc_string hxc_l_tmp_string_concat_result_n64 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".buoyancyAccelerationMilli", 26, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n64) != HXC_STATUS_OK)
     {
@@ -2581,9 +2519,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n28 = hxc_l_tmp_string_concat_result_n64;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n66 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n62, hxc_l_tmp_instance_call_argument_1_owner_n28, 0, 30000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_buoyancy = hxc_l_tmp_instance_call_result_n66;
-    hxc_l_gc_roots[29] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n68 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"dragPerTickMilli", 16, true, NULL });
-    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_instance_call_result_n68;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_instance_call_result_n68;
     hxc_string hxc_l_tmp_string_concat_result_n70 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".dragPerTickMilli", 17, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n70) != HXC_STATUS_OK)
     {
@@ -2592,9 +2530,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n30 = hxc_l_tmp_string_concat_result_n70;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n72 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n68, hxc_l_tmp_instance_call_argument_1_owner_n30, 0, 900);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_drag = hxc_l_tmp_instance_call_result_n72;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n74 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"drowningIntervalTicks", 21, true, NULL });
-    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_instance_call_result_n74;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n74;
     hxc_string hxc_l_tmp_string_concat_result_n76 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".drowningIntervalTicks", 22, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n76) != HXC_STATUS_OK)
     {
@@ -2603,9 +2541,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n32 = hxc_l_tmp_string_concat_result_n76;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n78 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n74, hxc_l_tmp_instance_call_argument_1_owner_n32, 1, 1200);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_drowning = hxc_l_tmp_instance_call_result_n78;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n80 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"underwaterMining", 16, true, NULL });
-    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_instance_call_result_n80;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_instance_call_result_n80;
     hxc_string hxc_l_tmp_string_concat_result_n82 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".underwaterMining", 17, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n82) != HXC_STATUS_OK)
     {
@@ -2614,9 +2552,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     hxc_l_tmp_instance_call_argument_1_owner_n34 = hxc_l_tmp_string_concat_result_n82;
     struct hxc_optional_value_hc2f19e60157e hxc_l_tmp_instance_call_result_n84 = hxc_caxecraft_content_RuntimeSchemaReader_boolean(hxc_l_reader, hxc_l_tmp_instance_call_result_n80, hxc_l_tmp_instance_call_argument_1_owner_n34);
     struct hxc_optional_value_hc2f19e60157e hxc_l_mining = hxc_l_tmp_instance_call_result_n84;
-    hxc_l_gc_roots[35] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n86 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"coldProtection", 14, true, NULL });
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_instance_call_result_n86;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n86;
     hxc_string hxc_l_tmp_string_concat_result_n88 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".coldProtection", 15, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n88) != HXC_STATUS_OK)
     {
@@ -2694,7 +2632,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     }
     if (hxc_l_tmp_short_circuit_result_n48)
     {
-      hxc_l_gc_roots[37] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n36) != HXC_STATUS_OK)
       {
         abort();
@@ -2766,16 +2703,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n115 = hxc_l_result;
-    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_load_result_n115;
+    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_load_result_n115;
     hxc_string hxc_l_tmp_load_result_n116 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n117 = hxc_l_idNode;
-    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_load_result_n117;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_load_result_n117;
     if (hxc_l_tmp_load_result_n117 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n118 = (*hxc_l_tmp_load_result_n117).hxc_line;
-    hxc_l_gc_roots[40] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[36] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n120 = (*hxc_l_idNode).hxc_column;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n121 = hxc_l_maximumBreath;
     if (!hxc_l_tmp_load_result_n121.hxc_has_value)
@@ -2832,9 +2769,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
     {
       abort();
     }
-    hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_managed_class_result_n141;
+    hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_managed_class_result_n141;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition(hxc_l_tmp_managed_class_result_n141, hxc_l_tmp_load_result_n116, hxc_l_tmp_class_field_load_result_n118, hxc_l_tmp_class_field_load_result_n120, hxc_l_tmp_load_result_n121.hxc_value, hxc_l_tmp_load_result_n123.hxc_value, hxc_l_tmp_load_result_n125.hxc_value, hxc_l_tmp_load_result_n127.hxc_value, hxc_l_tmp_load_result_n129.hxc_value, hxc_l_tmp_load_result_n131.hxc_value, hxc_l_tmp_load_result_n133.hxc_value, hxc_l_tmp_load_result_n135.hxc_value, hxc_l_tmp_load_result_n137.hxc_value, hxc_l_tmp_load_result_n139.hxc_value);
-    hxc_l_gc_roots[42] = (const void *)hxc_l_tmp_managed_class_result_n141;
+    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_managed_class_result_n141;
     int32_t hxc_l_tmp_array_push_result_n142;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n115, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *){ hxc_l_tmp_managed_class_result_n141 }, &hxc_l_tmp_array_push_result_n142) != HXC_STATUS_OK)
     {
@@ -2906,18 +2843,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
       abort();
     }
   }
-  hxc_l_gc_roots[12] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n144 = hxc_caxecraft_content_RuntimeContentPack_validateAquaticOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"aquaticProfiles", 15, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n144)
   {
-    hxc_l_gc_roots[44] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[43] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -2927,10 +2861,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readAquaticProfil
 
 struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_RuntimeContentPack_readAssetInventory(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, hxc_string hxc_l_manifestId)
 {
-  const void *volatile hxc_l_gc_roots[47] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[34] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 47, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 34, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -2966,7 +2900,6 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -2982,7 +2915,7 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_assets = hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_tmp_array_create_result_n4 = NULL;
   if (hxc_gc_allocate(&hxc_program_gc, &hxc_array_70e85228_descriptor, (void **)&hxc_l_tmp_array_create_result_n4) != HXC_STATUS_OK)
@@ -2993,10 +2926,10 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n4;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n4;
   struct hxc_array_ref *hxc_l_located = hxc_l_tmp_array_create_result_n4;
   int32_t hxc_l_g_h443e541545d5 = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n6;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n6) != HXC_STATUS_OK)
   {
@@ -3032,13 +2965,13 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n15;
     struct hxc_array_ref *hxc_l_tmp_load_result_n16 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n16;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n16;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n18;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n16, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n18) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n18;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n18;
     hxc_string hxc_l_tmp_load_result_n19 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n20 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n20) != HXC_STATUS_OK)
@@ -3055,14 +2988,13 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     }
     hxc_l_tmp_instance_call_argument_2_owner_n14 = hxc_l_tmp_array_create_result_n20;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n22 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n18, hxc_l_tmp_load_result_n19, hxc_l_tmp_instance_call_argument_2_owner_n14);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n22;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n22;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n22;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n15 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n15)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n14) != HXC_STATUS_OK)
       {
         abort();
@@ -3085,12 +3017,12 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n26 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_instance_call_result_n26;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n26;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n27 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n27;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_load_result_n27;
     hxc_string hxc_l_tmp_string_concat_result_n29 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n29) != HXC_STATUS_OK)
     {
@@ -3110,7 +3042,6 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     if (hxc_l_tmp_short_circuit_result_n20)
     {
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n37 = hxc_l_idNode;
-      hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_load_result_n37;
       hxc_string hxc_l_tmp_string_concat_result_n39 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n39) != HXC_STATUS_OK)
       {
@@ -3118,7 +3049,6 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       }
       hxc_l_tmp_instance_call_argument_1_owner_n21 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidString, .hxc_payload.hxc_SchemaInvalidString.hxc_path = hxc_l_tmp_string_concat_result_n39 };
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n37, hxc_l_tmp_instance_call_argument_1_owner_n21);
-      hxc_l_gc_roots[19] = (const void *)NULL;
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n21);
       if (hxc_string_release(&hxc_l_id) != HXC_STATUS_OK)
       {
@@ -3150,9 +3080,9 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       }
       return NULL;
     }
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n43 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"cells", 5, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n43;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n43;
     hxc_string hxc_l_tmp_string_concat_result_n45 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".cells", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n45) != HXC_STATUS_OK)
     {
@@ -3160,14 +3090,13 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     }
     hxc_l_tmp_instance_call_argument_1_owner_n23 = hxc_l_tmp_string_concat_result_n45;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n47 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_reader, hxc_l_tmp_instance_call_result_n43, hxc_l_tmp_instance_call_argument_1_owner_n23, 1, 256);
-    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n47;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n47;
     struct hxc_array_ref *hxc_l_cellNodes = hxc_l_tmp_instance_call_result_n47;
-    hxc_l_gc_roots[23] = (const void *)hxc_l_cellNodes;
-    hxc_l_gc_roots[24] = (const void *)NULL;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_cellNodes;
+    hxc_l_gc_roots[20] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n24 = hxc_l_cellNodes == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n24)
     {
-      hxc_l_gc_roots[25] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n23) != HXC_STATUS_OK)
       {
         abort();
@@ -3209,7 +3138,7 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     }
     hxc_l_cells = hxc_l_tmp_array_create_result_n50;
     int32_t hxc_l_g_h85f66c6284c4 = 0;
-    hxc_l_gc_roots[26] = (const void *)hxc_l_cellNodes;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_cellNodes;
     int32_t hxc_l_tmp_array_length_result_n52;
     if (hxc_array_ref_length(hxc_l_cellNodes, &hxc_l_tmp_array_length_result_n52) != HXC_STATUS_OK)
     {
@@ -3252,13 +3181,13 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       }
       hxc_l_cellPath = hxc_l_tmp_string_concat_result_n64;
       struct hxc_array_ref *hxc_l_tmp_load_result_n65 = hxc_l_cellNodes;
-      hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_load_result_n65;
+      hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_load_result_n65;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n67;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n65, (size_t)hxc_l_cellIndex, &hxc_l_tmp_array_get_result_n67) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_array_get_result_n67;
+      hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_array_get_result_n67;
       hxc_string hxc_l_tmp_instance_call_result_n69 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_array_get_result_n67, hxc_l_cellPath, 128);
       hxc_l_cell = hxc_l_tmp_instance_call_result_n69;
       bool hxc_l_tmp_string_null_equality_result_n34 = hxc_l_cell.data == NULL;
@@ -3272,13 +3201,11 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       if (hxc_l_tmp_short_circuit_result_n35)
       {
         struct hxc_array_ref *hxc_l_tmp_load_result_n75 = hxc_l_cellNodes;
-        hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_load_result_n75;
         struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n77;
         if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n75, (size_t)hxc_l_cellIndex, &hxc_l_tmp_array_get_result_n77) != HXC_STATUS_OK)
         {
           abort();
         }
-        hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_array_get_result_n77;
         hxc_l_tmp_enum_payload_0_owner_n36 = hxc_l_cellPath;
         if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n36) != HXC_STATUS_OK)
         {
@@ -3286,7 +3213,6 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
         }
         hxc_l_tmp_instance_call_argument_1_owner_n37 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidString, .hxc_payload.hxc_SchemaInvalidString.hxc_path = hxc_l_tmp_enum_payload_0_owner_n36 };
         hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n77, hxc_l_tmp_instance_call_argument_1_owner_n37);
-        hxc_l_gc_roots[39] = (const void *)NULL;
         hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n37);
         if (hxc_string_release(&hxc_l_cell) != HXC_STATUS_OK)
         {
@@ -3377,13 +3303,11 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
         if (hxc_l_tmp_string_equality_result_n41)
         {
           struct hxc_array_ref *hxc_l_tmp_load_result_n94 = hxc_l_cellNodes;
-          hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n94;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n96;
           if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n94, (size_t)hxc_l_cellIndex, &hxc_l_tmp_array_get_result_n96) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_array_get_result_n96;
           hxc_string hxc_l_tmp_string_concat_result_n98 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
           if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".cells", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n98) != HXC_STATUS_OK)
           {
@@ -3396,7 +3320,6 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
           }
           hxc_l_tmp_instance_call_argument_1_owner_n43 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaDuplicateValue, .hxc_payload.hxc_SchemaDuplicateValue.hxc_path = hxc_l_tmp_string_concat_result_n98, .hxc_payload.hxc_SchemaDuplicateValue.hxc_value = hxc_l_tmp_enum_payload_1_owner_n42 };
           hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n96, hxc_l_tmp_instance_call_argument_1_owner_n43);
-          hxc_l_gc_roots[42] = (const void *)NULL;
           hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n43);
           if (hxc_string_release(&hxc_l_previous) != HXC_STATUS_OK)
           {
@@ -3502,7 +3425,7 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       }
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n106 = hxc_l_assets;
-    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_load_result_n106;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_load_result_n106;
     hxc_string hxc_l_tmp_load_result_n107 = hxc_l_id;
     struct hxc_array_ref *hxc_l_tmp_load_result_n108 = hxc_l_cells;
     struct hxc_caxecraft_content_RuntimeAssetFacts *hxc_l_tmp_managed_class_result_n109 = NULL;
@@ -3510,9 +3433,9 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     {
       abort();
     }
-    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_managed_class_result_n109;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_managed_class_result_n109;
     hxc_compiler_constructor_caxecraft_content_RuntimeAssetFacts(hxc_l_tmp_managed_class_result_n109, hxc_l_tmp_load_result_n107, hxc_l_tmp_load_result_n108);
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_managed_class_result_n109;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_managed_class_result_n109;
     int32_t hxc_l_tmp_array_push_result_n110;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n106, &(struct hxc_caxecraft_content_RuntimeAssetFacts *){ hxc_l_tmp_managed_class_result_n109 }, &hxc_l_tmp_array_push_result_n110) != HXC_STATUS_OK)
     {
@@ -3520,25 +3443,25 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
     }
     (void)hxc_l_tmp_array_push_result_n110;
     struct hxc_array_ref *hxc_l_tmp_load_result_n111 = hxc_l_located;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n111;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_load_result_n111;
     hxc_string hxc_l_tmp_load_result_n112 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n113 = hxc_l_idNode;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n113;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_load_result_n113;
     if (hxc_l_tmp_load_result_n113 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n114 = (*hxc_l_tmp_load_result_n113).hxc_line;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n116 = (*hxc_l_idNode).hxc_column;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId *hxc_l_tmp_managed_class_result_n117 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId_descriptor, (void **)&hxc_l_tmp_managed_class_result_n117) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_managed_class_result_n117;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_managed_class_result_n117;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeLocatedId(hxc_l_tmp_managed_class_result_n117, hxc_l_tmp_load_result_n112, hxc_l_tmp_class_field_load_result_n114, hxc_l_tmp_class_field_load_result_n116);
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_managed_class_result_n117;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_managed_class_result_n117;
     int32_t hxc_l_tmp_array_push_result_n118;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n111, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId *){ hxc_l_tmp_managed_class_result_n117 }, &hxc_l_tmp_array_push_result_n118) != HXC_STATUS_OK)
     {
@@ -3578,27 +3501,25 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_located;
+  hxc_l_gc_roots[12] = (const void *)hxc_l_located;
   bool hxc_l_tmp_call_result_n120 = hxc_caxecraft_content_RuntimeContentPack_validateOrder(hxc_l_reader, hxc_l_node, (hxc_string){ (const uint8_t *)"assetCells", 10, true, NULL }, hxc_l_located);
   if (!!hxc_l_tmp_call_result_n120)
   {
     struct hxc_array_ref *hxc_l_tmp_load_result_n121 = hxc_l_assets;
-    hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_load_result_n121;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n121;
     struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_tmp_managed_class_result_n122 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeAssetInventory_descriptor, (void **)&hxc_l_tmp_managed_class_result_n122) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_managed_class_result_n122;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_managed_class_result_n122;
     hxc_compiler_constructor_caxecraft_content_RuntimeAssetInventory(hxc_l_tmp_managed_class_result_n122, hxc_l_manifestId, hxc_l_tmp_load_result_n121);
-    hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_managed_class_result_n122;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return hxc_l_tmp_managed_class_result_n122;
   }
-  hxc_l_gc_roots[43] = (const void *)NULL;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -3608,10 +3529,10 @@ struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_caxecraft_content_Runtim
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node)
 {
-  const void *volatile hxc_l_gc_roots[39] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[30] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 39, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 30, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -3646,7 +3567,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
   bool hxc_l_tmp_array_reference_equality_result_n3 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n3)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -3662,10 +3582,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -3701,13 +3621,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -3740,14 +3660,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     }
     hxc_l_tmp_instance_call_argument_2_owner_n12 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n12);
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[11] = (const void *)NULL;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[10] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n13 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n13)
     {
-      hxc_l_gc_roots[13] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n12) != HXC_STATUS_OK)
       {
         abort();
@@ -3770,12 +3689,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
       }
       return NULL;
     }
-    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -3784,9 +3703,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     hxc_l_tmp_static_call_argument_2_owner_n16 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n16);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"storageCode", 11, true, NULL });
-    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".storageCode", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -3795,9 +3714,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     hxc_l_tmp_instance_call_argument_1_owner_n18 = hxc_l_tmp_string_concat_result_n34;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n36 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_instance_call_argument_1_owner_n18, 0, 255);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_storage = hxc_l_tmp_instance_call_result_n36;
-    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n38 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"collision", 9, true, NULL });
-    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n38;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n38;
     hxc_string hxc_l_tmp_string_concat_result_n40 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".collision", 10, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n40) != HXC_STATUS_OK)
     {
@@ -3821,9 +3740,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     hxc_l_tmp_static_call_argument_3_owner_n21 = hxc_l_tmp_array_create_result_n42;
     hxc_string hxc_l_tmp_call_result_n44 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n38, hxc_l_tmp_static_call_argument_2_borrow_result_n41, hxc_l_tmp_static_call_argument_3_owner_n21);
     hxc_l_collision = hxc_l_tmp_call_result_n44;
-    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n46 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"edit", 4, true, NULL });
-    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n46;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n46;
     hxc_string hxc_l_tmp_string_concat_result_n48 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".edit", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n48) != HXC_STATUS_OK)
     {
@@ -3847,9 +3766,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     hxc_l_tmp_static_call_argument_3_owner_n24 = hxc_l_tmp_array_create_result_n50;
     hxc_string hxc_l_tmp_call_result_n52 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n46, hxc_l_tmp_static_call_argument_2_borrow_result_n49, hxc_l_tmp_static_call_argument_3_owner_n24);
     hxc_l_edit = hxc_l_tmp_call_result_n52;
-    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n54 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"dropItem", 8, true, NULL });
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n54;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n54;
     hxc_string hxc_l_tmp_string_concat_result_n56 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".dropItem", 9, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n56) != HXC_STATUS_OK)
     {
@@ -3858,9 +3777,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     hxc_l_tmp_instance_call_argument_1_owner_n26 = hxc_l_tmp_string_concat_result_n56;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n58 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_instance_call_result_n54, hxc_l_tmp_instance_call_argument_1_owner_n26);
     hxc_l_dropItem = hxc_l_tmp_instance_call_result_n58;
-    hxc_l_gc_roots[25] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n60 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"renderProfile", 13, true, NULL });
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n60;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n60;
     hxc_string hxc_l_tmp_string_concat_result_n62 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".renderProfile", 14, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n62) != HXC_STATUS_OK)
     {
@@ -3958,7 +3877,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     }
     if (hxc_l_tmp_short_circuit_result_n38)
     {
-      hxc_l_gc_roots[27] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_renderProfile) != HXC_STATUS_OK)
       {
         abort();
@@ -4045,13 +3963,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
     if (hxc_l_tmp_string_equality_result_result_n86 != hxc_l_tmp_string_null_equality_result_n41)
     {
       struct hxc_array_ref *hxc_l_tmp_load_result_n91 = hxc_l_values;
-      hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_load_result_n91;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n93;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n91, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n93) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_array_get_result_n93;
       hxc_string hxc_l_tmp_string_concat_result_n95 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".dropItem", 9, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n95) != HXC_STATUS_OK)
       {
@@ -4059,7 +3975,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
       }
       hxc_l_tmp_instance_call_argument_1_owner_n42 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n95 };
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n93, hxc_l_tmp_instance_call_argument_1_owner_n42);
-      hxc_l_gc_roots[30] = (const void *)NULL;
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n42);
       if (hxc_string_release(&hxc_l_renderProfile) != HXC_STATUS_OK)
       {
@@ -4137,16 +4052,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n98 = hxc_l_result;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n98;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_load_result_n98;
     hxc_string hxc_l_tmp_load_result_n99 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n100 = hxc_l_idNode;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n100;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_load_result_n100;
     if (hxc_l_tmp_load_result_n100 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n101 = (*hxc_l_tmp_load_result_n100).hxc_line;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n103 = (*hxc_l_idNode).hxc_column;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n104 = hxc_l_storage;
     if (!hxc_l_tmp_load_result_n104.hxc_has_value)
@@ -4163,16 +4078,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_call_result_n114 = hxc_caxecraft_content_RuntimeContentPack_optionalReference(hxc_l_tmp_load_result_n112.hxc_value);
-    hxc_l_gc_roots[34] = hxc_l_tmp_call_result_n114.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n114.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[27] = hxc_l_tmp_call_result_n114.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n114.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     hxc_string hxc_l_tmp_load_result_n115 = hxc_l_renderProfile;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_managed_class_result_n116 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n116) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_managed_class_result_n116;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_managed_class_result_n116;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition(hxc_l_tmp_managed_class_result_n116, hxc_l_tmp_load_result_n99, hxc_l_tmp_class_field_load_result_n101, hxc_l_tmp_class_field_load_result_n103, hxc_l_tmp_load_result_n104.hxc_value, hxc_l_tmp_string_equality_result_result_n108, hxc_l_tmp_string_equality_result_result_n111, hxc_l_tmp_call_result_n114, hxc_l_tmp_load_result_n115);
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_managed_class_result_n116;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_managed_class_result_n116;
     int32_t hxc_l_tmp_array_push_result_n117;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n98, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *){ hxc_l_tmp_managed_class_result_n116 }, &hxc_l_tmp_array_push_result_n117) != HXC_STATUS_OK)
     {
@@ -4249,18 +4164,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readBlocks(struct
       abort();
     }
   }
-  hxc_l_gc_roots[12] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n119 = hxc_caxecraft_content_RuntimeContentPack_validateBlockOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"blocks", 6, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n119)
   {
-    hxc_l_gc_roots[38] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[37] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -4426,11 +4338,11 @@ hxc_string hxc_caxecraft_content_RuntimeContentPack_readContentId(struct hxc_cax
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[43] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[37] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 43, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 37, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -4457,7 +4369,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -4473,10 +4384,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -4512,13 +4423,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -4547,14 +4458,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -4577,12 +4487,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -4591,12 +4501,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"item", 4, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_itemNode = hxc_l_tmp_instance_call_result_n32;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n33 = hxc_l_itemNode;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_load_result_n33;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n33;
     hxc_string hxc_l_tmp_string_concat_result_n35 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".item", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n35) != HXC_STATUS_OK)
     {
@@ -4605,9 +4515,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     hxc_l_tmp_static_call_argument_2_owner_n20 = hxc_l_tmp_string_concat_result_n35;
     hxc_string hxc_l_tmp_call_result_n37 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n33, hxc_l_tmp_static_call_argument_2_owner_n20);
     hxc_l_item = hxc_l_tmp_call_result_n37;
-    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n39 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"quantity", 8, true, NULL });
-    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n39;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n39;
     hxc_string hxc_l_tmp_string_concat_result_n41 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".quantity", 9, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n41) != HXC_STATUS_OK)
     {
@@ -4616,9 +4526,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     hxc_l_tmp_instance_call_argument_1_owner_n22 = hxc_l_tmp_string_concat_result_n41;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n43 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n39, hxc_l_tmp_instance_call_argument_1_owner_n22, 1, 64);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_quantity = hxc_l_tmp_instance_call_result_n43;
-    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n45 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"pickupRadiusMilli", 17, true, NULL });
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n45;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n45;
     hxc_string hxc_l_tmp_string_concat_result_n47 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".pickupRadiusMilli", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n47) != HXC_STATUS_OK)
     {
@@ -4627,9 +4537,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     hxc_l_tmp_instance_call_argument_1_owner_n24 = hxc_l_tmp_string_concat_result_n47;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n49 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n45, hxc_l_tmp_instance_call_argument_1_owner_n24, 100, 32000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_radius = hxc_l_tmp_instance_call_result_n49;
-    hxc_l_gc_roots[25] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n51 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"presentation", 12, true, NULL });
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n51;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n51;
     hxc_string hxc_l_tmp_string_concat_result_n53 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".presentation", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n53) != HXC_STATUS_OK)
     {
@@ -4637,7 +4547,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     }
     hxc_l_tmp_static_call_argument_2_owner_n26 = hxc_l_tmp_string_concat_result_n53;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n55 = hxc_caxecraft_content_RuntimeContentPack_readPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n51, hxc_l_tmp_static_call_argument_2_owner_n26, hxc_l_assets);
-    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_call_result_n55;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_call_result_n55;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n55;
     struct hxc_optional_caxecraft_content_RuntimeSchemaDiagnostic hxc_l_tmp_class_field_load_result_n56 = (*hxc_l_reader).hxc_failure;
     bool hxc_l_tmp_short_circuit_result_n27 = hxc_l_tmp_class_field_load_result_n56.hxc_has_value;
@@ -4669,13 +4579,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
     bool hxc_l_tmp_short_circuit_result_n33 = hxc_l_tmp_short_circuit_load_result_n66;
     if (!hxc_l_tmp_short_circuit_load_result_n66)
     {
-      hxc_l_gc_roots[28] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[29] = (const void *)NULL;
+      hxc_l_gc_roots[25] = (const void *)hxc_l_presentation;
+      hxc_l_gc_roots[26] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n33 = hxc_l_presentation == NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n33)
     {
-      hxc_l_gc_roots[30] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n26) != HXC_STATUS_OK)
       {
         abort();
@@ -4727,35 +4636,35 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n69 = hxc_l_result;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n69;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_load_result_n69;
     hxc_string hxc_l_tmp_load_result_n70 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n71 = hxc_l_idNode;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n71;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_load_result_n71;
     if (hxc_l_tmp_load_result_n71 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n72 = (*hxc_l_tmp_load_result_n71).hxc_line;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n74 = (*hxc_l_idNode).hxc_column;
     hxc_string hxc_l_tmp_load_result_n75 = hxc_l_item;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n76 = hxc_l_itemNode;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_load_result_n76;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_load_result_n76;
     if (hxc_l_tmp_load_result_n76 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n77 = (*hxc_l_tmp_load_result_n76).hxc_line;
-    hxc_l_gc_roots[35] = (const void *)hxc_l_itemNode;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_itemNode;
     int32_t hxc_l_tmp_class_field_load_result_n79 = (*hxc_l_itemNode).hxc_column;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n80 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n80) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_managed_class_result_n80;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_managed_class_result_n80;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n80, hxc_l_tmp_load_result_n75, hxc_l_tmp_class_field_load_result_n77, hxc_l_tmp_class_field_load_result_n79);
-    hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_managed_class_result_n80;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_managed_class_result_n80;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n81 = hxc_l_quantity;
     if (!hxc_l_tmp_load_result_n81.hxc_has_value)
     {
@@ -4767,15 +4676,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
       abort();
     }
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n85 = hxc_l_presentation;
-    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_load_result_n85;
+    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_load_result_n85;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_tmp_managed_class_result_n86 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n86) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_managed_class_result_n86;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_managed_class_result_n86;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition(hxc_l_tmp_managed_class_result_n86, hxc_l_tmp_load_result_n70, hxc_l_tmp_class_field_load_result_n72, hxc_l_tmp_class_field_load_result_n74, hxc_l_tmp_managed_class_result_n80, hxc_l_tmp_load_result_n81.hxc_value, hxc_l_tmp_load_result_n83.hxc_value, hxc_l_tmp_load_result_n85);
-    hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_managed_class_result_n86;
+    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_managed_class_result_n86;
     int32_t hxc_l_tmp_array_push_result_n87;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n69, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *){ hxc_l_tmp_managed_class_result_n86 }, &hxc_l_tmp_array_push_result_n87) != HXC_STATUS_OK)
     {
@@ -4827,18 +4736,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n89 = hxc_caxecraft_content_RuntimeContentPack_validateDropOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"drops", 5, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n89)
   {
-    hxc_l_gc_roots[42] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[41] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -4848,10 +4754,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readDrops(struct 
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node)
 {
-  const void *volatile hxc_l_gc_roots[122] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[106] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 122, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 106, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -4901,7 +4807,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
   bool hxc_l_tmp_array_reference_equality_result_n3 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n3)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -4917,10 +4822,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -4956,13 +4861,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -5007,14 +4912,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     }
     hxc_l_tmp_instance_call_argument_2_owner_n12 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n12);
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[11] = (const void *)NULL;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[10] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n13 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n13)
     {
-      hxc_l_gc_roots[13] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n12) != HXC_STATUS_OK)
       {
         abort();
@@ -5037,12 +4941,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
       }
       return NULL;
     }
-    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -5051,9 +4955,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n16 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_instance_call_result_n30 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_instance_call_argument_1_owner_n16, 64);
     hxc_l_id = hxc_l_tmp_instance_call_result_n30;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"kind", 4, true, NULL });
-    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".kind", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -5077,9 +4981,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_static_call_argument_3_owner_n19 = hxc_l_tmp_array_create_result_n36;
     hxc_string hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_static_call_argument_2_borrow_result_n35, hxc_l_tmp_static_call_argument_3_owner_n19);
     hxc_l_kind = hxc_l_tmp_call_result_n38;
-    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n40 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"label", 5, true, NULL });
-    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n40;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n40;
     hxc_string hxc_l_tmp_string_concat_result_n42 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".label", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n42) != HXC_STATUS_OK)
     {
@@ -5102,14 +5006,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     }
     hxc_l_tmp_instance_call_argument_2_owner_n22 = hxc_l_tmp_array_create_result_n44;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n46 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_instance_call_result_n40, hxc_l_tmp_instance_call_argument_1_borrow_result_n43, hxc_l_tmp_instance_call_argument_2_owner_n22);
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n46;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n46;
     struct hxc_array_ref *hxc_l_labelFields = hxc_l_tmp_instance_call_result_n46;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_labelFields;
-    hxc_l_gc_roots[23] = (const void *)NULL;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_labelFields;
+    hxc_l_gc_roots[20] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n23 = hxc_l_labelFields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n23)
     {
-      hxc_l_gc_roots[24] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n22) != HXC_STATUS_OK)
       {
         abort();
@@ -5160,9 +5063,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
       }
       return NULL;
     }
-    hxc_l_gc_roots[25] = (const void *)hxc_l_labelFields;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_labelFields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n50 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_labelFields, (hxc_string){ (const uint8_t *)"en", 2, true, NULL });
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n50;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n50;
     hxc_string hxc_l_tmp_string_concat_result_n52 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".label.en", 9, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n52) != HXC_STATUS_OK)
     {
@@ -5171,9 +5074,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n25 = hxc_l_tmp_string_concat_result_n52;
     hxc_string hxc_l_tmp_instance_call_result_n54 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_instance_call_result_n50, hxc_l_tmp_instance_call_argument_1_owner_n25, 64);
     hxc_l_labelEn = hxc_l_tmp_instance_call_result_n54;
-    hxc_l_gc_roots[27] = (const void *)hxc_l_labelFields;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_labelFields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_labelFields, (hxc_string){ (const uint8_t *)"es-MX", 5, true, NULL });
-    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_instance_call_result_n56;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n56;
     hxc_string hxc_l_tmp_string_concat_result_n58 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".label.es-MX", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n58) != HXC_STATUS_OK)
     {
@@ -5182,12 +5085,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n27 = hxc_l_tmp_string_concat_result_n58;
     hxc_string hxc_l_tmp_instance_call_result_n60 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_instance_call_result_n56, hxc_l_tmp_instance_call_argument_1_owner_n27, 64);
     hxc_l_labelEsMx = hxc_l_tmp_instance_call_result_n60;
-    hxc_l_gc_roots[29] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n62 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"objectType", 10, true, NULL });
-    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_instance_call_result_n62;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n62;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_objectNode = hxc_l_tmp_instance_call_result_n62;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n63 = hxc_l_objectNode;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n63;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_load_result_n63;
     hxc_string hxc_l_tmp_string_concat_result_n65 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".objectType", 11, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n65) != HXC_STATUS_OK)
     {
@@ -5196,12 +5099,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_static_call_argument_2_owner_n30 = hxc_l_tmp_string_concat_result_n65;
     hxc_string hxc_l_tmp_call_result_n67 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n63, hxc_l_tmp_static_call_argument_2_owner_n30);
     hxc_l_objectType = hxc_l_tmp_call_result_n67;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n69 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"initialState", 12, true, NULL });
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n69;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n69;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_stateNode = hxc_l_tmp_instance_call_result_n69;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n70 = hxc_l_stateNode;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_load_result_n70;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_load_result_n70;
     hxc_string hxc_l_tmp_string_concat_result_n72 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".initialState", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n72) != HXC_STATUS_OK)
     {
@@ -5210,12 +5113,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_static_call_argument_2_owner_n33 = hxc_l_tmp_string_concat_result_n72;
     hxc_string hxc_l_tmp_call_result_n74 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n70, hxc_l_tmp_static_call_argument_2_owner_n33);
     hxc_l_initialState = hxc_l_tmp_call_result_n74;
-    hxc_l_gc_roots[35] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n76 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"activeState", 11, true, NULL });
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_instance_call_result_n76;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_instance_call_result_n76;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_activeNode = hxc_l_tmp_instance_call_result_n76;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n77 = hxc_l_activeNode;
-    hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_load_result_n77;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n77;
     hxc_string hxc_l_tmp_string_concat_result_n79 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".activeState", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n79) != HXC_STATUS_OK)
     {
@@ -5224,12 +5127,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n36 = hxc_l_tmp_string_concat_result_n79;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n81 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_load_result_n77, hxc_l_tmp_instance_call_argument_1_owner_n36);
     hxc_l_activeState = hxc_l_tmp_instance_call_result_n81;
-    hxc_l_gc_roots[38] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[34] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n83 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"targetObjectType", 16, true, NULL });
-    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_instance_call_result_n83;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_instance_call_result_n83;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_targetObjectNode = hxc_l_tmp_instance_call_result_n83;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n84 = hxc_l_targetObjectNode;
-    hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n84;
+    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_load_result_n84;
     hxc_string hxc_l_tmp_string_concat_result_n86 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".targetObjectType", 17, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n86) != HXC_STATUS_OK)
     {
@@ -5238,12 +5141,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n39 = hxc_l_tmp_string_concat_result_n86;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n88 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_load_result_n84, hxc_l_tmp_instance_call_argument_1_owner_n39);
     hxc_l_targetObjectType = hxc_l_tmp_instance_call_result_n88;
-    hxc_l_gc_roots[41] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[37] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n90 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"targetInitialState", 18, true, NULL });
-    hxc_l_gc_roots[42] = (const void *)hxc_l_tmp_instance_call_result_n90;
+    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_instance_call_result_n90;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_targetInitialNode = hxc_l_tmp_instance_call_result_n90;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n91 = hxc_l_targetInitialNode;
-    hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_load_result_n91;
+    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_load_result_n91;
     hxc_string hxc_l_tmp_string_concat_result_n93 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".targetInitialState", 19, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n93) != HXC_STATUS_OK)
     {
@@ -5252,12 +5155,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     hxc_l_tmp_instance_call_argument_1_owner_n42 = hxc_l_tmp_string_concat_result_n93;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n95 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_load_result_n91, hxc_l_tmp_instance_call_argument_1_owner_n42);
     hxc_l_targetInitialState = hxc_l_tmp_instance_call_result_n95;
-    hxc_l_gc_roots[44] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[40] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n97 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"targetActiveState", 17, true, NULL });
-    hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_instance_call_result_n97;
+    hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_instance_call_result_n97;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_targetActiveNode = hxc_l_tmp_instance_call_result_n97;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n98 = hxc_l_targetActiveNode;
-    hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_load_result_n98;
+    hxc_l_gc_roots[42] = (const void *)hxc_l_tmp_load_result_n98;
     hxc_string hxc_l_tmp_string_concat_result_n100 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".targetActiveState", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n100) != HXC_STATUS_OK)
     {
@@ -5337,47 +5240,46 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     {
       hxc_string hxc_l_tmp_load_result_n141 = hxc_l_objectType;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n142 = hxc_l_objectNode;
-      hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_load_result_n142;
+      hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_load_result_n142;
       if (hxc_l_tmp_load_result_n142 == NULL)
       {
         abort();
       }
       int32_t hxc_l_tmp_class_field_load_result_n143 = (*hxc_l_tmp_load_result_n142).hxc_line;
-      hxc_l_gc_roots[48] = (const void *)hxc_l_objectNode;
+      hxc_l_gc_roots[44] = (const void *)hxc_l_objectNode;
       int32_t hxc_l_tmp_class_field_load_result_n145 = (*hxc_l_objectNode).hxc_column;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n146 = NULL;
       if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n146) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_managed_class_result_n146;
+      hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_managed_class_result_n146;
       hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n146, hxc_l_tmp_load_result_n141, hxc_l_tmp_class_field_load_result_n143, hxc_l_tmp_class_field_load_result_n145);
-      hxc_l_gc_roots[50] = (const void *)hxc_l_tmp_managed_class_result_n146;
+      hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_managed_class_result_n146;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_sourceTypeReference = hxc_l_tmp_managed_class_result_n146;
       hxc_string hxc_l_tmp_load_result_n147 = hxc_l_initialState;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n148 = hxc_l_stateNode;
-      hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_load_result_n148;
+      hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_load_result_n148;
       if (hxc_l_tmp_load_result_n148 == NULL)
       {
         abort();
       }
       int32_t hxc_l_tmp_class_field_load_result_n149 = (*hxc_l_tmp_load_result_n148).hxc_line;
-      hxc_l_gc_roots[52] = (const void *)hxc_l_stateNode;
+      hxc_l_gc_roots[48] = (const void *)hxc_l_stateNode;
       int32_t hxc_l_tmp_class_field_load_result_n151 = (*hxc_l_stateNode).hxc_column;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n152 = NULL;
       if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n152) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_managed_class_result_n152;
+      hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_managed_class_result_n152;
       hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n152, hxc_l_tmp_load_result_n147, hxc_l_tmp_class_field_load_result_n149, hxc_l_tmp_class_field_load_result_n151);
-      hxc_l_gc_roots[54] = (const void *)hxc_l_tmp_managed_class_result_n152;
+      hxc_l_gc_roots[50] = (const void *)hxc_l_tmp_managed_class_result_n152;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_sourceInitialReference = hxc_l_tmp_managed_class_result_n152;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_recipe = { 0 };
       bool hxc_l_tmp_string_null_equality_result_n68 = hxc_l_kind.data == NULL;
       if (hxc_l_tmp_string_null_equality_result_n68)
       {
-        hxc_l_gc_roots[57] = (const void *)NULL;
         hxc_optional_01d9fa01_destroy(&hxc_l_targetActiveState);
         if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n45) != HXC_STATUS_OK)
         {
@@ -5548,13 +5450,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
         if (hxc_l_tmp_short_circuit_result_n78)
         {
           struct hxc_array_ref *hxc_l_tmp_load_result_n179 = hxc_l_values;
-          hxc_l_gc_roots[59] = (const void *)hxc_l_tmp_load_result_n179;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n181;
           if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n179, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n181) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_array_get_result_n181;
           hxc_string hxc_l_tmp_string_concat_result_n183 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
           if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".kind", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n183) != HXC_STATUS_OK)
           {
@@ -5562,7 +5462,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
           }
           hxc_l_tmp_instance_call_argument_1_owner_n80 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n183 };
           hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n181, hxc_l_tmp_instance_call_argument_1_owner_n80);
-          hxc_l_gc_roots[61] = (const void *)NULL;
           hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n80);
           if (hxc_string_release(&hxc_l_targetActive) != HXC_STATUS_OK)
           {
@@ -5685,95 +5584,95 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
         else
         {
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n186 = hxc_l_sourceTypeReference;
-          hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_load_result_n186;
+          hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_load_result_n186;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n187 = hxc_l_sourceInitialReference;
-          hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_load_result_n187;
+          hxc_l_gc_roots[52] = (const void *)hxc_l_tmp_load_result_n187;
           hxc_string hxc_l_tmp_load_result_n188 = hxc_l_active;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n189 = hxc_l_activeNode;
-          hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_load_result_n189;
+          hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_load_result_n189;
           if (hxc_l_tmp_load_result_n189 == NULL)
           {
             abort();
           }
           int32_t hxc_l_tmp_class_field_load_result_n190 = (*hxc_l_tmp_load_result_n189).hxc_line;
-          hxc_l_gc_roots[65] = (const void *)hxc_l_activeNode;
+          hxc_l_gc_roots[54] = (const void *)hxc_l_activeNode;
           int32_t hxc_l_tmp_class_field_load_result_n192 = (*hxc_l_activeNode).hxc_column;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n193 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n193) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_managed_class_result_n193;
+          hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_managed_class_result_n193;
           hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n193, hxc_l_tmp_load_result_n188, hxc_l_tmp_class_field_load_result_n190, hxc_l_tmp_class_field_load_result_n192);
-          hxc_l_gc_roots[67] = (const void *)hxc_l_tmp_managed_class_result_n193;
-          hxc_l_gc_roots[68] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_activeState;
-          hxc_l_gc_roots[69] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_initialState;
-          hxc_l_gc_roots[70] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_objectType;
+          hxc_l_gc_roots[56] = (const void *)hxc_l_tmp_managed_class_result_n193;
+          hxc_l_gc_roots[57] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_activeState;
+          hxc_l_gc_roots[58] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_initialState;
+          hxc_l_gc_roots[59] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }.hxc_objectType;
           hxc_string hxc_l_tmp_load_result_n195 = hxc_l_targetType;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n196 = hxc_l_targetObjectNode;
-          hxc_l_gc_roots[71] = (const void *)hxc_l_tmp_load_result_n196;
+          hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_load_result_n196;
           if (hxc_l_tmp_load_result_n196 == NULL)
           {
             abort();
           }
           int32_t hxc_l_tmp_class_field_load_result_n197 = (*hxc_l_tmp_load_result_n196).hxc_line;
-          hxc_l_gc_roots[72] = (const void *)hxc_l_targetObjectNode;
+          hxc_l_gc_roots[61] = (const void *)hxc_l_targetObjectNode;
           int32_t hxc_l_tmp_class_field_load_result_n199 = (*hxc_l_targetObjectNode).hxc_column;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n200 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n200) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_managed_class_result_n200;
+          hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_managed_class_result_n200;
           hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n200, hxc_l_tmp_load_result_n195, hxc_l_tmp_class_field_load_result_n197, hxc_l_tmp_class_field_load_result_n199);
-          hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_managed_class_result_n200;
+          hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_managed_class_result_n200;
           hxc_string hxc_l_tmp_load_result_n201 = hxc_l_targetInitial;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n202 = hxc_l_targetInitialNode;
-          hxc_l_gc_roots[75] = (const void *)hxc_l_tmp_load_result_n202;
+          hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_load_result_n202;
           if (hxc_l_tmp_load_result_n202 == NULL)
           {
             abort();
           }
           int32_t hxc_l_tmp_class_field_load_result_n203 = (*hxc_l_tmp_load_result_n202).hxc_line;
-          hxc_l_gc_roots[76] = (const void *)hxc_l_targetInitialNode;
+          hxc_l_gc_roots[65] = (const void *)hxc_l_targetInitialNode;
           int32_t hxc_l_tmp_class_field_load_result_n205 = (*hxc_l_targetInitialNode).hxc_column;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n206 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n206) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[77] = (const void *)hxc_l_tmp_managed_class_result_n206;
+          hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_managed_class_result_n206;
           hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n206, hxc_l_tmp_load_result_n201, hxc_l_tmp_class_field_load_result_n203, hxc_l_tmp_class_field_load_result_n205);
-          hxc_l_gc_roots[78] = (const void *)hxc_l_tmp_managed_class_result_n206;
+          hxc_l_gc_roots[67] = (const void *)hxc_l_tmp_managed_class_result_n206;
           hxc_string hxc_l_tmp_load_result_n207 = hxc_l_targetActive;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n208 = hxc_l_targetActiveNode;
-          hxc_l_gc_roots[79] = (const void *)hxc_l_tmp_load_result_n208;
+          hxc_l_gc_roots[68] = (const void *)hxc_l_tmp_load_result_n208;
           if (hxc_l_tmp_load_result_n208 == NULL)
           {
             abort();
           }
           int32_t hxc_l_tmp_class_field_load_result_n209 = (*hxc_l_tmp_load_result_n208).hxc_line;
-          hxc_l_gc_roots[80] = (const void *)hxc_l_targetActiveNode;
+          hxc_l_gc_roots[69] = (const void *)hxc_l_targetActiveNode;
           int32_t hxc_l_tmp_class_field_load_result_n211 = (*hxc_l_targetActiveNode).hxc_column;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n212 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n212) != HXC_STATUS_OK)
           {
             abort();
           }
-          hxc_l_gc_roots[81] = (const void *)hxc_l_tmp_managed_class_result_n212;
+          hxc_l_gc_roots[70] = (const void *)hxc_l_tmp_managed_class_result_n212;
           hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n212, hxc_l_tmp_load_result_n207, hxc_l_tmp_class_field_load_result_n209, hxc_l_tmp_class_field_load_result_n211);
-          hxc_l_gc_roots[82] = (const void *)hxc_l_tmp_managed_class_result_n212;
-          hxc_l_gc_roots[83] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_activeState;
-          hxc_l_gc_roots[84] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_initialState;
-          hxc_l_gc_roots[85] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_objectType;
-          hxc_l_gc_roots[86] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-          hxc_l_gc_roots[87] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-          hxc_l_gc_roots[88] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-          hxc_l_gc_roots[89] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-          hxc_l_gc_roots[90] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-          hxc_l_gc_roots[91] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-          hxc_l_gc_roots[92] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-          hxc_l_gc_roots[93] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+          hxc_l_gc_roots[71] = (const void *)hxc_l_tmp_managed_class_result_n212;
+          hxc_l_gc_roots[72] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_activeState;
+          hxc_l_gc_roots[73] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_initialState;
+          hxc_l_gc_roots[74] = (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 }.hxc_objectType;
+          hxc_l_gc_roots[75] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+          hxc_l_gc_roots[76] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+          hxc_l_gc_roots[77] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+          hxc_l_gc_roots[78] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+          hxc_l_gc_roots[79] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+          hxc_l_gc_roots[80] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+          hxc_l_gc_roots[81] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+          hxc_l_gc_roots[82] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
           hxc_l_recipe = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n193, .hxc_initialState = hxc_l_tmp_load_result_n187, .hxc_objectType = hxc_l_tmp_load_result_n186 }, .hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_managed_class_result_n212, .hxc_initialState = hxc_l_tmp_managed_class_result_n206, .hxc_objectType = hxc_l_tmp_managed_class_result_n200 } };
           if (hxc_string_release(&hxc_l_targetActive) != HXC_STATUS_OK)
           {
@@ -5842,13 +5741,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
           if (hxc_l_tmp_short_circuit_result_n86)
           {
             struct hxc_array_ref *hxc_l_tmp_load_result_n234 = hxc_l_values;
-            hxc_l_gc_roots[94] = (const void *)hxc_l_tmp_load_result_n234;
             struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n236;
             if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n234, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n236) != HXC_STATUS_OK)
             {
               abort();
             }
-            hxc_l_gc_roots[95] = (const void *)hxc_l_tmp_array_get_result_n236;
             hxc_string hxc_l_tmp_string_concat_result_n238 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
             if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".kind", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n238) != HXC_STATUS_OK)
             {
@@ -5856,7 +5753,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
             }
             hxc_l_tmp_instance_call_argument_1_owner_n88 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n238 };
             hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n236, hxc_l_tmp_instance_call_argument_1_owner_n88);
-            hxc_l_gc_roots[96] = (const void *)NULL;
             hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n88);
             hxc_optional_01d9fa01_destroy(&hxc_l_targetActiveState);
             if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n45) != HXC_STATUS_OK)
@@ -5963,22 +5859,21 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
           else
           {
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n241 = hxc_l_sourceTypeReference;
-            hxc_l_gc_roots[97] = (const void *)hxc_l_tmp_load_result_n241;
-            hxc_l_gc_roots[98] = (const void *)hxc_l_sourceInitialReference;
-            hxc_l_gc_roots[99] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-            hxc_l_gc_roots[100] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-            hxc_l_gc_roots[101] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-            hxc_l_gc_roots[102] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-            hxc_l_gc_roots[103] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-            hxc_l_gc_roots[104] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-            hxc_l_gc_roots[105] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-            hxc_l_gc_roots[106] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+            hxc_l_gc_roots[83] = (const void *)hxc_l_tmp_load_result_n241;
+            hxc_l_gc_roots[84] = (const void *)hxc_l_sourceInitialReference;
+            hxc_l_gc_roots[85] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+            hxc_l_gc_roots[86] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+            hxc_l_gc_roots[87] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+            hxc_l_gc_roots[88] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+            hxc_l_gc_roots[89] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+            hxc_l_gc_roots[90] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+            hxc_l_gc_roots[91] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+            hxc_l_gc_roots[92] = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference }.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
             hxc_l_recipe = (struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType = hxc_l_tmp_load_result_n241, .hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState = hxc_l_sourceInitialReference };
           }
         }
         else
         {
-          hxc_l_gc_roots[58] = (const void *)NULL;
           hxc_optional_01d9fa01_destroy(&hxc_l_targetActiveState);
           if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n45) != HXC_STATUS_OK)
           {
@@ -6083,36 +5978,36 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
         }
       }
       struct hxc_array_ref *hxc_l_tmp_load_result_n248 = hxc_l_result;
-      hxc_l_gc_roots[107] = (const void *)hxc_l_tmp_load_result_n248;
+      hxc_l_gc_roots[93] = (const void *)hxc_l_tmp_load_result_n248;
       hxc_string hxc_l_tmp_load_result_n249 = hxc_l_id;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n250 = hxc_l_idNode;
-      hxc_l_gc_roots[108] = (const void *)hxc_l_tmp_load_result_n250;
+      hxc_l_gc_roots[94] = (const void *)hxc_l_tmp_load_result_n250;
       if (hxc_l_tmp_load_result_n250 == NULL)
       {
         abort();
       }
       int32_t hxc_l_tmp_class_field_load_result_n251 = (*hxc_l_tmp_load_result_n250).hxc_line;
-      hxc_l_gc_roots[109] = (const void *)hxc_l_idNode;
+      hxc_l_gc_roots[95] = (const void *)hxc_l_idNode;
       int32_t hxc_l_tmp_class_field_load_result_n253 = (*hxc_l_idNode).hxc_column;
       hxc_string hxc_l_tmp_load_result_n254 = hxc_l_labelEn;
       hxc_string hxc_l_tmp_load_result_n255 = hxc_l_labelEsMx;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_tmp_load_result_n256 = hxc_l_recipe;
-      hxc_l_gc_roots[110] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-      hxc_l_gc_roots[111] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-      hxc_l_gc_roots[112] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-      hxc_l_gc_roots[113] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-      hxc_l_gc_roots[114] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-      hxc_l_gc_roots[115] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-      hxc_l_gc_roots[116] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-      hxc_l_gc_roots[117] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+      hxc_l_gc_roots[96] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+      hxc_l_gc_roots[97] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+      hxc_l_gc_roots[98] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+      hxc_l_gc_roots[99] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+      hxc_l_gc_roots[100] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+      hxc_l_gc_roots[101] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+      hxc_l_gc_roots[102] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+      hxc_l_gc_roots[103] = hxc_l_tmp_load_result_n256.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_load_result_n256.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_tmp_managed_class_result_n257 = NULL;
       if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n257) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[118] = (const void *)hxc_l_tmp_managed_class_result_n257;
+      hxc_l_gc_roots[104] = (const void *)hxc_l_tmp_managed_class_result_n257;
       hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition(hxc_l_tmp_managed_class_result_n257, hxc_l_tmp_load_result_n249, hxc_l_tmp_class_field_load_result_n251, hxc_l_tmp_class_field_load_result_n253, hxc_l_tmp_load_result_n254, hxc_l_tmp_load_result_n255, hxc_l_tmp_load_result_n256);
-      hxc_l_gc_roots[119] = (const void *)hxc_l_tmp_managed_class_result_n257;
+      hxc_l_gc_roots[105] = (const void *)hxc_l_tmp_managed_class_result_n257;
       int32_t hxc_l_tmp_array_push_result_n258;
       if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n248, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *){ hxc_l_tmp_managed_class_result_n257 }, &hxc_l_tmp_array_push_result_n258) != HXC_STATUS_OK)
       {
@@ -6228,7 +6123,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     if (hxc_l_tmp_short_circuit_result_n63)
     {
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n136 = hxc_l_idNode;
-      hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_load_result_n136;
       hxc_string hxc_l_tmp_string_concat_result_n138 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n138) != HXC_STATUS_OK)
       {
@@ -6238,7 +6132,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n136, hxc_l_tmp_instance_call_argument_1_owner_n64);
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n64);
     }
-    hxc_l_gc_roots[56] = (const void *)NULL;
     hxc_optional_01d9fa01_destroy(&hxc_l_targetActiveState);
     if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n45) != HXC_STATUS_OK)
     {
@@ -6341,18 +6234,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
     }
     return NULL;
   }
-  hxc_l_gc_roots[12] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n260 = hxc_caxecraft_content_RuntimeContentPack_validateEditorObjectOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"editorObjects", 13, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n260)
   {
-    hxc_l_gc_roots[121] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[120] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -6362,10 +6252,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEditorObjects
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node)
 {
-  const void *volatile hxc_l_gc_roots[27] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[21] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 27, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 21, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -6390,7 +6280,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
   bool hxc_l_tmp_array_reference_equality_result_n3 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n3)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -6406,10 +6295,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -6445,13 +6334,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -6468,14 +6357,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
     }
     hxc_l_tmp_instance_call_argument_2_owner_n12 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n12);
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[11] = (const void *)NULL;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[10] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n13 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n13)
     {
-      hxc_l_gc_roots[13] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n12) != HXC_STATUS_OK)
       {
         abort();
@@ -6498,12 +6386,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
       }
       return NULL;
     }
-    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -6512,9 +6400,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
     hxc_l_tmp_static_call_argument_2_owner_n16 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n16);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"profile", 7, true, NULL });
-    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".profile", 8, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -6554,7 +6442,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
     }
     if (hxc_l_tmp_short_circuit_result_n22)
     {
-      hxc_l_gc_roots[19] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_profile) != HXC_STATUS_OK)
       {
         abort();
@@ -6598,25 +6485,25 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n46 = hxc_l_result;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_load_result_n46;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_load_result_n46;
     hxc_string hxc_l_tmp_load_result_n47 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n48 = hxc_l_idNode;
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_load_result_n48;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n48;
     if (hxc_l_tmp_load_result_n48 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n49 = (*hxc_l_tmp_load_result_n48).hxc_line;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n51 = (*hxc_l_idNode).hxc_column;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEffectDefinition *hxc_l_tmp_managed_class_result_n52 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeEffectDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n52) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_managed_class_result_n52;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_managed_class_result_n52;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeEffectDefinition(hxc_l_tmp_managed_class_result_n52, hxc_l_tmp_load_result_n47, hxc_l_tmp_class_field_load_result_n49, hxc_l_tmp_class_field_load_result_n51);
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_managed_class_result_n52;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_managed_class_result_n52;
     int32_t hxc_l_tmp_array_push_result_n53;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n46, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEffectDefinition *){ hxc_l_tmp_managed_class_result_n52 }, &hxc_l_tmp_array_push_result_n53) != HXC_STATUS_OK)
     {
@@ -6660,18 +6547,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
       abort();
     }
   }
-  hxc_l_gc_roots[12] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n55 = hxc_caxecraft_content_RuntimeContentPack_validateEffectOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"effects", 7, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n55)
   {
-    hxc_l_gc_roots[26] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[25] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -6681,11 +6565,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEffects(struc
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[58] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[49] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 58, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 49, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -6721,7 +6605,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -6737,10 +6620,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -6776,13 +6659,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -6835,14 +6718,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -6865,12 +6747,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -6879,9 +6761,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"behaviorProfile", 15, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".behaviorProfile", 16, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -6905,9 +6787,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_static_call_argument_3_owner_n20 = hxc_l_tmp_array_create_result_n36;
     hxc_string hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_static_call_argument_2_borrow_result_n35, hxc_l_tmp_static_call_argument_3_owner_n20);
     hxc_l_behavior = hxc_l_tmp_call_result_n38;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n40 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"maxHealth", 9, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n40;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n40;
     hxc_string hxc_l_tmp_string_concat_result_n42 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".maxHealth", 10, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n42) != HXC_STATUS_OK)
     {
@@ -6916,9 +6798,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n22 = hxc_l_tmp_string_concat_result_n42;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n44 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n40, hxc_l_tmp_instance_call_argument_1_owner_n22, 1, 10000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_health = hxc_l_tmp_instance_call_result_n44;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n46 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"noticeRadiusMilli", 17, true, NULL });
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n46;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n46;
     hxc_string hxc_l_tmp_string_concat_result_n48 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".noticeRadiusMilli", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n48) != HXC_STATUS_OK)
     {
@@ -6927,9 +6809,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n24 = hxc_l_tmp_string_concat_result_n48;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n50 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n46, hxc_l_tmp_instance_call_argument_1_owner_n24, 250, 64000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_notice = hxc_l_tmp_instance_call_result_n50;
-    hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n52 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"strikeRadiusMilli", 17, true, NULL });
-    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n52;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n52;
     hxc_string hxc_l_tmp_string_concat_result_n54 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".strikeRadiusMilli", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n54) != HXC_STATUS_OK)
     {
@@ -6938,9 +6820,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n26 = hxc_l_tmp_string_concat_result_n54;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n52, hxc_l_tmp_instance_call_argument_1_owner_n26, 250, 64000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_strike = hxc_l_tmp_instance_call_result_n56;
-    hxc_l_gc_roots[26] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n58 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"attackRadiusMilli", 17, true, NULL });
-    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_instance_call_result_n58;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n58;
     hxc_string hxc_l_tmp_string_concat_result_n60 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".attackRadiusMilli", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n60) != HXC_STATUS_OK)
     {
@@ -6949,9 +6831,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n28 = hxc_l_tmp_string_concat_result_n60;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n62 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n58, hxc_l_tmp_instance_call_argument_1_owner_n28, 250, 64000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_attack = hxc_l_tmp_instance_call_result_n62;
-    hxc_l_gc_roots[28] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n64 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"windupTicks", 11, true, NULL });
-    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n64;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_instance_call_result_n64;
     hxc_string hxc_l_tmp_string_concat_result_n66 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".windupTicks", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n66) != HXC_STATUS_OK)
     {
@@ -6960,9 +6842,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n30 = hxc_l_tmp_string_concat_result_n66;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n68 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n64, hxc_l_tmp_instance_call_argument_1_owner_n30, 1, 1200);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_windup = hxc_l_tmp_instance_call_result_n68;
-    hxc_l_gc_roots[30] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n70 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"recoveryTicks", 13, true, NULL });
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_instance_call_result_n70;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_instance_call_result_n70;
     hxc_string hxc_l_tmp_string_concat_result_n72 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".recoveryTicks", 14, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n72) != HXC_STATUS_OK)
     {
@@ -6971,9 +6853,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n32 = hxc_l_tmp_string_concat_result_n72;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n74 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n70, hxc_l_tmp_instance_call_argument_1_owner_n32, 1, 1200);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_recovery = hxc_l_tmp_instance_call_result_n74;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n76 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"stepMilli", 9, true, NULL });
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n76;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_instance_call_result_n76;
     hxc_string hxc_l_tmp_string_concat_result_n78 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".stepMilli", 10, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n78) != HXC_STATUS_OK)
     {
@@ -6982,12 +6864,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_instance_call_argument_1_owner_n34 = hxc_l_tmp_string_concat_result_n78;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n80 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n76, hxc_l_tmp_instance_call_argument_1_owner_n34, 1, 10000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_step = hxc_l_tmp_instance_call_result_n80;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n82 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"drop", 4, true, NULL });
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_instance_call_result_n82;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_instance_call_result_n82;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_dropNode = hxc_l_tmp_instance_call_result_n82;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n83 = hxc_l_dropNode;
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_load_result_n83;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n83;
     hxc_string hxc_l_tmp_string_concat_result_n85 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".drop", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n85) != HXC_STATUS_OK)
     {
@@ -6996,9 +6878,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     hxc_l_tmp_static_call_argument_2_owner_n37 = hxc_l_tmp_string_concat_result_n85;
     hxc_string hxc_l_tmp_call_result_n87 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n83, hxc_l_tmp_static_call_argument_2_owner_n37);
     hxc_l_drop = hxc_l_tmp_call_result_n87;
-    hxc_l_gc_roots[37] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[34] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n89 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"presentation", 12, true, NULL });
-    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_instance_call_result_n89;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_instance_call_result_n89;
     hxc_string hxc_l_tmp_string_concat_result_n91 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".presentation", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n91) != HXC_STATUS_OK)
     {
@@ -7006,7 +6888,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     }
     hxc_l_tmp_static_call_argument_2_owner_n39 = hxc_l_tmp_string_concat_result_n91;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n93 = hxc_caxecraft_content_RuntimeContentPack_readActorPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n89, hxc_l_tmp_static_call_argument_2_owner_n39, hxc_l_assets);
-    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_call_result_n93;
+    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_call_result_n93;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n93;
     struct hxc_optional_caxecraft_content_RuntimeSchemaDiagnostic hxc_l_tmp_class_field_load_result_n94 = (*hxc_l_reader).hxc_failure;
     bool hxc_l_tmp_short_circuit_result_n40 = hxc_l_tmp_class_field_load_result_n94.hxc_has_value;
@@ -7075,13 +6957,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     bool hxc_l_tmp_short_circuit_result_n53 = hxc_l_tmp_short_circuit_load_result_n117;
     if (!hxc_l_tmp_short_circuit_load_result_n117)
     {
-      hxc_l_gc_roots[40] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[41] = (const void *)NULL;
+      hxc_l_gc_roots[37] = (const void *)hxc_l_presentation;
+      hxc_l_gc_roots[38] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n53 = hxc_l_presentation == NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n53)
     {
-      hxc_l_gc_roots[42] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n39) != HXC_STATUS_OK)
       {
         abort();
@@ -7192,13 +7073,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     if (!hxc_l_tmp_short_circuit_result_n54)
     {
       struct hxc_array_ref *hxc_l_tmp_load_result_n129 = hxc_l_values;
-      hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_load_result_n129;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n131;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n129, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n131) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_array_get_result_n131;
       hxc_string hxc_l_tmp_string_concat_result_n133 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".attackRadiusMilli", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n133) != HXC_STATUS_OK)
       {
@@ -7206,7 +7085,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
       }
       hxc_l_tmp_instance_call_argument_1_owner_n55 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n133 };
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n131, hxc_l_tmp_instance_call_argument_1_owner_n55);
-      hxc_l_gc_roots[45] = (const void *)NULL;
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n55);
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n39) != HXC_STATUS_OK)
       {
@@ -7291,16 +7169,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n136 = hxc_l_result;
-    hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_load_result_n136;
+    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_load_result_n136;
     hxc_string hxc_l_tmp_load_result_n137 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n138 = hxc_l_idNode;
-    hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_load_result_n138;
+    hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n138;
     if (hxc_l_tmp_load_result_n138 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n139 = (*hxc_l_tmp_load_result_n138).hxc_line;
-    hxc_l_gc_roots[48] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[41] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n141 = (*hxc_l_idNode).hxc_column;
     hxc_string hxc_l_tmp_load_result_n142 = hxc_l_behavior;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n143 = hxc_l_health;
@@ -7340,32 +7218,32 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
     }
     hxc_string hxc_l_tmp_load_result_n157 = hxc_l_drop;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n158 = hxc_l_dropNode;
-    hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_load_result_n158;
+    hxc_l_gc_roots[42] = (const void *)hxc_l_tmp_load_result_n158;
     if (hxc_l_tmp_load_result_n158 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n159 = (*hxc_l_tmp_load_result_n158).hxc_line;
-    hxc_l_gc_roots[50] = (const void *)hxc_l_dropNode;
+    hxc_l_gc_roots[43] = (const void *)hxc_l_dropNode;
     int32_t hxc_l_tmp_class_field_load_result_n161 = (*hxc_l_dropNode).hxc_column;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n162 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n162) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_managed_class_result_n162;
+    hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_managed_class_result_n162;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n162, hxc_l_tmp_load_result_n157, hxc_l_tmp_class_field_load_result_n159, hxc_l_tmp_class_field_load_result_n161);
-    hxc_l_gc_roots[52] = (const void *)hxc_l_tmp_managed_class_result_n162;
+    hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_managed_class_result_n162;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n163 = hxc_l_presentation;
-    hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_load_result_n163;
+    hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_load_result_n163;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition *hxc_l_tmp_managed_class_result_n164 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n164) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[54] = (const void *)hxc_l_tmp_managed_class_result_n164;
+    hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_managed_class_result_n164;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition(hxc_l_tmp_managed_class_result_n164, hxc_l_tmp_load_result_n137, hxc_l_tmp_class_field_load_result_n139, hxc_l_tmp_class_field_load_result_n141, hxc_l_tmp_load_result_n142, hxc_l_tmp_load_result_n143.hxc_value, hxc_l_tmp_load_result_n145.hxc_value, hxc_l_tmp_load_result_n147.hxc_value, hxc_l_tmp_load_result_n149.hxc_value, hxc_l_tmp_load_result_n151.hxc_value, hxc_l_tmp_load_result_n153.hxc_value, hxc_l_tmp_load_result_n155.hxc_value, hxc_l_tmp_managed_class_result_n162, hxc_l_tmp_load_result_n163);
-    hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_managed_class_result_n164;
+    hxc_l_gc_roots[48] = (const void *)hxc_l_tmp_managed_class_result_n164;
     int32_t hxc_l_tmp_array_push_result_n165;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n136, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition *){ hxc_l_tmp_managed_class_result_n164 }, &hxc_l_tmp_array_push_result_n165) != HXC_STATUS_OK)
     {
@@ -7449,18 +7327,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n167 = hxc_caxecraft_content_RuntimeContentPack_validateEnemyOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"enemies", 7, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n167)
   {
-    hxc_l_gc_roots[57] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[56] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -7470,11 +7345,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readEnemies(struc
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[40] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[34] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 40, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 34, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -7509,7 +7384,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -7525,10 +7399,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -7564,13 +7438,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -7603,14 +7477,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -7633,12 +7506,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -7647,9 +7520,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"simulationProfile", 17, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".simulationProfile", 18, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -7669,9 +7542,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     hxc_l_tmp_static_call_argument_3_owner_n20 = hxc_l_tmp_array_create_result_n36;
     hxc_string hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_static_call_argument_2_borrow_result_n35, hxc_l_tmp_static_call_argument_3_owner_n20);
     hxc_l_simulation = hxc_l_tmp_call_result_n38;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n40 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"renderProfile", 13, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n40;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n40;
     hxc_string hxc_l_tmp_string_concat_result_n42 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".renderProfile", 14, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n42) != HXC_STATUS_OK)
     {
@@ -7691,9 +7564,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     hxc_l_tmp_static_call_argument_3_owner_n23 = hxc_l_tmp_array_create_result_n44;
     hxc_string hxc_l_tmp_call_result_n46 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n40, hxc_l_tmp_static_call_argument_2_borrow_result_n43, hxc_l_tmp_static_call_argument_3_owner_n23);
     hxc_l_render = hxc_l_tmp_call_result_n46;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n48 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"cameraProfile", 13, true, NULL });
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n48;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n48;
     hxc_string hxc_l_tmp_string_concat_result_n50 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".cameraProfile", 14, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n50) != HXC_STATUS_OK)
     {
@@ -7713,9 +7586,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     hxc_l_tmp_static_call_argument_3_owner_n26 = hxc_l_tmp_array_create_result_n52;
     hxc_string hxc_l_tmp_call_result_n54 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n48, hxc_l_tmp_static_call_argument_2_borrow_result_n51, hxc_l_tmp_static_call_argument_3_owner_n26);
     hxc_l_camera = hxc_l_tmp_call_result_n54;
-    hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"audioProfile", 12, true, NULL });
-    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n56;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n56;
     hxc_string hxc_l_tmp_string_concat_result_n58 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".audioProfile", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n58) != HXC_STATUS_OK)
     {
@@ -7735,9 +7608,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     hxc_l_tmp_static_call_argument_3_owner_n29 = hxc_l_tmp_array_create_result_n60;
     hxc_string hxc_l_tmp_call_result_n62 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n56, hxc_l_tmp_static_call_argument_2_borrow_result_n59, hxc_l_tmp_static_call_argument_3_owner_n29);
     hxc_l_audio = hxc_l_tmp_call_result_n62;
-    hxc_l_gc_roots[26] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n64 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"presentation", 12, true, NULL });
-    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_instance_call_result_n64;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n64;
     hxc_string hxc_l_tmp_string_concat_result_n66 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".presentation", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n66) != HXC_STATUS_OK)
     {
@@ -7745,7 +7618,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     }
     hxc_l_tmp_static_call_argument_2_owner_n31 = hxc_l_tmp_string_concat_result_n66;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n68 = hxc_caxecraft_content_RuntimeContentPack_readPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n64, hxc_l_tmp_static_call_argument_2_owner_n31, hxc_l_assets);
-    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_call_result_n68;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_call_result_n68;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n68;
     struct hxc_optional_caxecraft_content_RuntimeSchemaDiagnostic hxc_l_tmp_class_field_load_result_n69 = (*hxc_l_reader).hxc_failure;
     bool hxc_l_tmp_short_circuit_result_n32 = hxc_l_tmp_class_field_load_result_n69.hxc_has_value;
@@ -7786,13 +7659,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
     bool hxc_l_tmp_short_circuit_result_n42 = hxc_l_tmp_short_circuit_load_result_n84;
     if (!hxc_l_tmp_short_circuit_load_result_n84)
     {
-      hxc_l_gc_roots[29] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[30] = (const void *)NULL;
+      hxc_l_gc_roots[26] = (const void *)hxc_l_presentation;
+      hxc_l_gc_roots[27] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n42 = hxc_l_presentation == NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n42)
     {
-      hxc_l_gc_roots[31] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n31) != HXC_STATUS_OK)
       {
         abort();
@@ -7876,27 +7748,27 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n87 = hxc_l_result;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n87;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_load_result_n87;
     hxc_string hxc_l_tmp_load_result_n88 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n89 = hxc_l_idNode;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n89;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_load_result_n89;
     if (hxc_l_tmp_load_result_n89 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n90 = (*hxc_l_tmp_load_result_n89).hxc_line;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n92 = (*hxc_l_idNode).hxc_column;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n93 = hxc_l_presentation;
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_load_result_n93;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n93;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeFluidDefinition *hxc_l_tmp_managed_class_result_n94 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeFluidDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n94) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_managed_class_result_n94;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_managed_class_result_n94;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeFluidDefinition(hxc_l_tmp_managed_class_result_n94, hxc_l_tmp_load_result_n88, hxc_l_tmp_class_field_load_result_n90, hxc_l_tmp_class_field_load_result_n92, hxc_l_tmp_load_result_n93);
-    hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_managed_class_result_n94;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_managed_class_result_n94;
     int32_t hxc_l_tmp_array_push_result_n95;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n87, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeFluidDefinition *){ hxc_l_tmp_managed_class_result_n94 }, &hxc_l_tmp_array_push_result_n95) != HXC_STATUS_OK)
     {
@@ -7980,18 +7852,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n97 = hxc_caxecraft_content_RuntimeContentPack_validateFluidOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"fluids", 6, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n97)
   {
-    hxc_l_gc_roots[39] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[38] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -8001,10 +7870,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readFluids(struct
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, hxc_string hxc_l_path, int32_t hxc_l_minimum, int32_t hxc_l_maximum)
 {
-  const void *volatile hxc_l_gc_roots[20] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[15] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 20, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 15, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -8025,7 +7894,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
   bool hxc_l_tmp_array_reference_equality_result_n6 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n6)
   {
-    hxc_l_gc_roots[4] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -8041,10 +7909,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
   {
     abort();
   }
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -8062,13 +7930,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
     hxc_l_g = hxc_i32_add_wrapping(hxc_l_tmp_increment_load_result_n8, 1);
     int32_t hxc_l_index = hxc_l_tmp_increment_load_result_n8;
     struct hxc_array_ref *hxc_l_tmp_load_result_n9 = hxc_l_values;
-    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n9;
+    hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n9;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n11;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n9, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n11) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n11;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_array_get_result_n11;
     hxc_string hxc_l_tmp_string_concat_result_n12 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)"[", 1, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n12) != HXC_STATUS_OK)
     {
@@ -8099,7 +7967,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
     bool hxc_l_tmp_string_null_equality_result_n16 = hxc_l_value.data == NULL;
     if (hxc_l_tmp_string_null_equality_result_n16)
     {
-      hxc_l_gc_roots[10] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_value) != HXC_STATUS_OK)
       {
         abort();
@@ -8127,29 +7994,29 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n24 = hxc_l_result;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_tmp_load_result_n24;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n24;
     hxc_string hxc_l_tmp_load_result_n25 = hxc_l_value;
     struct hxc_array_ref *hxc_l_tmp_load_result_n26 = hxc_l_values;
-    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_load_result_n26;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n28;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n26, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n28) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_array_get_result_n28;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_array_get_result_n28;
     if (hxc_l_tmp_array_get_result_n28 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n29 = (*hxc_l_tmp_array_get_result_n28).hxc_line;
     struct hxc_array_ref *hxc_l_tmp_load_result_n30 = hxc_l_values;
-    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n30;
+    hxc_l_gc_roots[11] = (const void *)hxc_l_tmp_load_result_n30;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n32;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n30, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n32) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_tmp_array_get_result_n32;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_tmp_array_get_result_n32;
     if (hxc_l_tmp_array_get_result_n32 == NULL)
     {
       abort();
@@ -8160,9 +8027,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
     {
       abort();
     }
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_managed_class_result_n34;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_managed_class_result_n34;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeLocatedId(hxc_l_tmp_managed_class_result_n34, hxc_l_tmp_load_result_n25, hxc_l_tmp_class_field_load_result_n29, hxc_l_tmp_class_field_load_result_n33);
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_managed_class_result_n34;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_managed_class_result_n34;
     int32_t hxc_l_tmp_array_push_result_n35;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n24, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeLocatedId *){ hxc_l_tmp_managed_class_result_n34 }, &hxc_l_tmp_array_push_result_n35) != HXC_STATUS_OK)
     {
@@ -8190,18 +8057,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
       abort();
     }
   }
-  hxc_l_gc_roots[9] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n37 = hxc_caxecraft_content_RuntimeContentPack_validateOrder(hxc_l_reader, hxc_l_node, hxc_l_path, hxc_l_result);
   if (!hxc_l_tmp_call_result_n37)
   {
-    hxc_l_gc_roots[19] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[18] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -8211,11 +8075,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readIdArray(struc
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[45] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[36] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 45, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 36, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -8247,7 +8111,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -8263,10 +8126,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -8302,13 +8165,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -8341,14 +8204,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -8371,12 +8233,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -8385,9 +8247,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"maxStack", 8, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".maxStack", 9, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -8396,9 +8258,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     hxc_l_tmp_instance_call_argument_1_owner_n19 = hxc_l_tmp_string_concat_result_n34;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n36 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_instance_call_argument_1_owner_n19, 1, 64);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_maximumStack = hxc_l_tmp_instance_call_result_n36;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n38 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"useProfile", 10, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n38;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n38;
     hxc_string hxc_l_tmp_string_concat_result_n40 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".useProfile", 11, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n40) != HXC_STATUS_OK)
     {
@@ -8442,9 +8304,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     hxc_l_tmp_static_call_argument_3_owner_n22 = hxc_l_tmp_array_create_result_n42;
     hxc_string hxc_l_tmp_call_result_n44 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n38, hxc_l_tmp_static_call_argument_2_borrow_result_n41, hxc_l_tmp_static_call_argument_3_owner_n22);
     hxc_l_useText = hxc_l_tmp_call_result_n44;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n46 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"placementBlock", 14, true, NULL });
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n46;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n46;
     hxc_string hxc_l_tmp_string_concat_result_n48 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".placementBlock", 15, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n48) != HXC_STATUS_OK)
     {
@@ -8453,9 +8315,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     hxc_l_tmp_instance_call_argument_1_owner_n24 = hxc_l_tmp_string_concat_result_n48;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n50 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_instance_call_result_n46, hxc_l_tmp_instance_call_argument_1_owner_n24);
     hxc_l_placement = hxc_l_tmp_instance_call_result_n50;
-    hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n52 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"aquaticProfile", 14, true, NULL });
-    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n52;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n52;
     hxc_string hxc_l_tmp_string_concat_result_n54 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".aquaticProfile", 15, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n54) != HXC_STATUS_OK)
     {
@@ -8464,9 +8326,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     hxc_l_tmp_instance_call_argument_1_owner_n26 = hxc_l_tmp_string_concat_result_n54;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_nullableContentId(hxc_l_reader, hxc_l_tmp_instance_call_result_n52, hxc_l_tmp_instance_call_argument_1_owner_n26);
     hxc_l_aquatic = hxc_l_tmp_instance_call_result_n56;
-    hxc_l_gc_roots[26] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n58 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"icon", 4, true, NULL });
-    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_instance_call_result_n58;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n58;
     hxc_string hxc_l_tmp_string_concat_result_n60 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".icon", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n60) != HXC_STATUS_OK)
     {
@@ -8474,7 +8336,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     }
     hxc_l_tmp_static_call_argument_2_owner_n28 = hxc_l_tmp_string_concat_result_n60;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n62 = hxc_caxecraft_content_RuntimeContentPack_readPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n58, hxc_l_tmp_static_call_argument_2_owner_n28, hxc_l_assets);
-    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_call_result_n62;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_call_result_n62;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n62;
     struct hxc_optional_caxecraft_content_RuntimeSchemaDiagnostic hxc_l_tmp_class_field_load_result_n63 = (*hxc_l_reader).hxc_failure;
     bool hxc_l_tmp_short_circuit_result_n29 = hxc_l_tmp_class_field_load_result_n63.hxc_has_value;
@@ -8512,13 +8374,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     bool hxc_l_tmp_short_circuit_result_n36 = hxc_l_tmp_short_circuit_load_result_n75;
     if (!hxc_l_tmp_short_circuit_load_result_n75)
     {
-      hxc_l_gc_roots[29] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[30] = (const void *)NULL;
+      hxc_l_gc_roots[26] = (const void *)hxc_l_presentation;
+      hxc_l_gc_roots[27] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n36 = hxc_l_presentation == NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n36)
     {
-      hxc_l_gc_roots[31] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n28) != HXC_STATUS_OK)
       {
         abort();
@@ -8604,13 +8465,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
     if (hxc_l_tmp_short_circuit_result_n39)
     {
       struct hxc_array_ref *hxc_l_tmp_load_result_n93 = hxc_l_values;
-      hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_load_result_n93;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n95;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n93, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n95) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_array_get_result_n95;
       hxc_string hxc_l_tmp_string_concat_result_n97 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".useProfile", 11, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n97) != HXC_STATUS_OK)
       {
@@ -8618,7 +8477,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
       }
       hxc_l_tmp_instance_call_argument_1_owner_n42 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n97 };
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n95, hxc_l_tmp_instance_call_argument_1_owner_n42);
-      hxc_l_gc_roots[34] = (const void *)NULL;
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n42);
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n28) != HXC_STATUS_OK)
       {
@@ -8681,16 +8539,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n100 = hxc_l_result;
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_load_result_n100;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_load_result_n100;
     hxc_string hxc_l_tmp_load_result_n101 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n102 = hxc_l_idNode;
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_load_result_n102;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_load_result_n102;
     if (hxc_l_tmp_load_result_n102 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n103 = (*hxc_l_tmp_load_result_n102).hxc_line;
-    hxc_l_gc_roots[37] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n105 = (*hxc_l_idNode).hxc_column;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n106 = hxc_l_maximumStack;
     if (!hxc_l_tmp_load_result_n106.hxc_has_value)
@@ -8704,24 +8562,24 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_call_result_n112 = hxc_caxecraft_content_RuntimeContentPack_optionalReference(hxc_l_tmp_load_result_n110.hxc_value);
-    hxc_l_gc_roots[38] = hxc_l_tmp_call_result_n112.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n112.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[31] = hxc_l_tmp_call_result_n112.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n112.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     struct hxc_optional_caxecraft_content_LocatedOptionalString hxc_l_tmp_load_result_n113 = hxc_l_aquatic;
     if (!hxc_l_tmp_load_result_n113.hxc_has_value)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_call_result_n115 = hxc_caxecraft_content_RuntimeContentPack_optionalReference(hxc_l_tmp_load_result_n113.hxc_value);
-    hxc_l_gc_roots[39] = hxc_l_tmp_call_result_n115.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n115.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[32] = hxc_l_tmp_call_result_n115.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_call_result_n115.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n116 = hxc_l_presentation;
-    hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n116;
+    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n116;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_managed_class_result_n117 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n117) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_managed_class_result_n117;
+    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_managed_class_result_n117;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition(hxc_l_tmp_managed_class_result_n117, hxc_l_tmp_load_result_n101, hxc_l_tmp_class_field_load_result_n103, hxc_l_tmp_class_field_load_result_n105, hxc_l_tmp_load_result_n106.hxc_value, hxc_l_tmp_call_result_n109, hxc_l_tmp_call_result_n112, hxc_l_tmp_call_result_n115, hxc_l_tmp_load_result_n116);
-    hxc_l_gc_roots[42] = (const void *)hxc_l_tmp_managed_class_result_n117;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_managed_class_result_n117;
     int32_t hxc_l_tmp_array_push_result_n118;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n100, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *){ hxc_l_tmp_managed_class_result_n117 }, &hxc_l_tmp_array_push_result_n118) != HXC_STATUS_OK)
     {
@@ -8783,18 +8641,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readItems(struct 
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n120 = hxc_caxecraft_content_RuntimeContentPack_validateItemOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"items", 5, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n120)
   {
-    hxc_l_gc_roots[44] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[43] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -8855,11 +8710,11 @@ hxc_string hxc_caxecraft_content_RuntimeContentPack_readLogicalPath(struct hxc_c
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[38] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[32] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 38, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 32, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -8887,7 +8742,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -8903,10 +8757,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -8942,13 +8796,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -8977,14 +8831,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -9007,12 +8860,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -9021,9 +8874,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"behaviorProfile", 15, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".behaviorProfile", 16, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -9043,9 +8896,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     hxc_l_tmp_static_call_argument_3_owner_n20 = hxc_l_tmp_array_create_result_n36;
     hxc_string hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_static_call_argument_2_borrow_result_n35, hxc_l_tmp_static_call_argument_3_owner_n20);
     hxc_l_behavior = hxc_l_tmp_call_result_n38;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n40 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"maxHealth", 9, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n40;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n40;
     hxc_string hxc_l_tmp_string_concat_result_n42 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".maxHealth", 10, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n42) != HXC_STATUS_OK)
     {
@@ -9054,9 +8907,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     hxc_l_tmp_instance_call_argument_1_owner_n22 = hxc_l_tmp_string_concat_result_n42;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n44 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n40, hxc_l_tmp_instance_call_argument_1_owner_n22, 1, 10000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_health = hxc_l_tmp_instance_call_result_n44;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n46 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"interactionRadiusMilli", 22, true, NULL });
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n46;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n46;
     hxc_string hxc_l_tmp_string_concat_result_n48 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".interactionRadiusMilli", 23, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n48) != HXC_STATUS_OK)
     {
@@ -9065,9 +8918,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     hxc_l_tmp_instance_call_argument_1_owner_n24 = hxc_l_tmp_string_concat_result_n48;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n50 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n46, hxc_l_tmp_instance_call_argument_1_owner_n24, 250, 32000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_radius = hxc_l_tmp_instance_call_result_n50;
-    hxc_l_gc_roots[24] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n52 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"presentation", 12, true, NULL });
-    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n52;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_instance_call_result_n52;
     hxc_string hxc_l_tmp_string_concat_result_n54 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".presentation", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n54) != HXC_STATUS_OK)
     {
@@ -9075,7 +8928,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     }
     hxc_l_tmp_static_call_argument_2_owner_n26 = hxc_l_tmp_string_concat_result_n54;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n56 = hxc_caxecraft_content_RuntimeContentPack_readActorPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n52, hxc_l_tmp_static_call_argument_2_owner_n26, hxc_l_assets);
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_call_result_n56;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_call_result_n56;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n56;
     struct hxc_optional_caxecraft_content_RuntimeSchemaDiagnostic hxc_l_tmp_class_field_load_result_n57 = (*hxc_l_reader).hxc_failure;
     bool hxc_l_tmp_short_circuit_result_n27 = hxc_l_tmp_class_field_load_result_n57.hxc_has_value;
@@ -9107,13 +8960,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
     bool hxc_l_tmp_short_circuit_result_n33 = hxc_l_tmp_short_circuit_load_result_n67;
     if (!hxc_l_tmp_short_circuit_load_result_n67)
     {
-      hxc_l_gc_roots[27] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[28] = (const void *)NULL;
+      hxc_l_gc_roots[24] = (const void *)hxc_l_presentation;
+      hxc_l_gc_roots[25] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n33 = hxc_l_presentation == NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n33)
     {
-      hxc_l_gc_roots[29] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n26) != HXC_STATUS_OK)
       {
         abort();
@@ -9169,16 +9021,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n70 = hxc_l_result;
-    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_load_result_n70;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_load_result_n70;
     hxc_string hxc_l_tmp_load_result_n71 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n72 = hxc_l_idNode;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n72;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_load_result_n72;
     if (hxc_l_tmp_load_result_n72 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n73 = (*hxc_l_tmp_load_result_n72).hxc_line;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n75 = (*hxc_l_idNode).hxc_column;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n76 = hxc_l_health;
     if (!hxc_l_tmp_load_result_n76.hxc_has_value)
@@ -9191,15 +9043,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
       abort();
     }
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n80 = hxc_l_presentation;
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_load_result_n80;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_load_result_n80;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeNpcDefinition *hxc_l_tmp_managed_class_result_n81 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeNpcDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n81) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[34] = (const void *)hxc_l_tmp_managed_class_result_n81;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_managed_class_result_n81;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeNpcDefinition(hxc_l_tmp_managed_class_result_n81, hxc_l_tmp_load_result_n71, hxc_l_tmp_class_field_load_result_n73, hxc_l_tmp_class_field_load_result_n75, hxc_l_tmp_load_result_n76.hxc_value, hxc_l_tmp_load_result_n78.hxc_value, hxc_l_tmp_load_result_n80);
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_managed_class_result_n81;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_managed_class_result_n81;
     int32_t hxc_l_tmp_array_push_result_n82;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n70, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeNpcDefinition *){ hxc_l_tmp_managed_class_result_n81 }, &hxc_l_tmp_array_push_result_n82) != HXC_STATUS_OK)
     {
@@ -9255,18 +9107,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n84 = hxc_caxecraft_content_RuntimeContentPack_validateNpcOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"npcs", 4, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n84)
   {
-    hxc_l_gc_roots[37] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[36] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -9276,11 +9125,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readNpcs(struct h
 
 struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeContentPack_readPresentation(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, hxc_string hxc_l_path, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[85] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[67] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 85, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 67, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -9419,7 +9268,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   bool hxc_l_tmp_array_reference_equality_result_n13 = hxc_l_fields == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n13)
   {
-    hxc_l_gc_roots[16] = (const void *)NULL;
     if (hxc_array_ref_release(hxc_l_expected) != HXC_STATUS_OK)
     {
       abort();
@@ -9431,16 +9279,16 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     }
     return NULL;
   }
-  hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[16] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"asset", 5, true, NULL });
-  hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n25;
+  hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_instance_call_result_n25;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_assetNode = hxc_l_tmp_instance_call_result_n25;
-  hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
+  hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n27 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"cell", 4, true, NULL });
-  hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n27;
+  hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n27;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_cellNode = hxc_l_tmp_instance_call_result_n27;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n28 = hxc_l_assetNode;
-  hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_load_result_n28;
+  hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_load_result_n28;
   hxc_string hxc_l_tmp_string_concat_result_n29 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
   if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".asset", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n29) != HXC_STATUS_OK)
   {
@@ -9450,7 +9298,7 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   hxc_string hxc_l_tmp_instance_call_result_n31 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_load_result_n28, hxc_l_tmp_instance_call_argument_1_owner_n17, 128);
   hxc_l_asset = hxc_l_tmp_instance_call_result_n31;
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n32 = hxc_l_cellNode;
-  hxc_l_gc_roots[22] = (const void *)hxc_l_tmp_load_result_n32;
+  hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_load_result_n32;
   hxc_string hxc_l_tmp_string_concat_result_n33 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
   if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".cell", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n33) != HXC_STATUS_OK)
   {
@@ -9469,7 +9317,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   }
   if (hxc_l_tmp_short_circuit_result_n21)
   {
-    hxc_l_gc_roots[23] = (const void *)NULL;
     if (hxc_string_release(&hxc_l_cell) != HXC_STATUS_OK)
     {
       abort();
@@ -9505,7 +9352,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   if (!hxc_l_tmp_instance_call_result_n42)
   {
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n43 = hxc_l_assetNode;
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_load_result_n43;
     hxc_string hxc_l_tmp_string_concat_result_n44 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".asset", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n44) != HXC_STATUS_OK)
     {
@@ -9518,7 +9364,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     }
     hxc_l_tmp_instance_call_argument_1_owner_n24 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaUnknownAsset, .hxc_payload.hxc_SchemaUnknownAsset.hxc_path = hxc_l_tmp_string_concat_result_n44, .hxc_payload.hxc_SchemaUnknownAsset.hxc_id = hxc_l_tmp_enum_payload_1_owner_n23 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n43, hxc_l_tmp_instance_call_argument_1_owner_n24);
-    hxc_l_gc_roots[25] = (const void *)NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n24);
     if (hxc_string_release(&hxc_l_cell) != HXC_STATUS_OK)
     {
@@ -9553,7 +9398,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   if (hxc_l_index_hb9e10bda96bb < 0)
   {
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n53 = hxc_l_cellNode;
-    hxc_l_gc_roots[26] = (const void *)hxc_l_tmp_load_result_n53;
     hxc_string hxc_l_tmp_string_concat_result_n54 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".cell", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n54) != HXC_STATUS_OK)
     {
@@ -9572,7 +9416,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     }
     hxc_l_tmp_instance_call_argument_1_owner_n28 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaUnknownAssetCell, .hxc_payload.hxc_SchemaUnknownAssetCell.hxc_path = hxc_l_tmp_string_concat_result_n54, .hxc_payload.hxc_SchemaUnknownAssetCell.hxc_asset = hxc_l_tmp_enum_payload_1_owned_load_result_n56, .hxc_payload.hxc_SchemaUnknownAssetCell.hxc_cell = hxc_l_tmp_enum_payload_2_owner_n27 };
     hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n53, hxc_l_tmp_instance_call_argument_1_owner_n28);
-    hxc_l_gc_roots[27] = (const void *)NULL;
     hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n28);
     if (hxc_string_release(&hxc_l_cell) != HXC_STATUS_OK)
     {
@@ -9601,13 +9444,13 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     }
     return NULL;
   }
-  hxc_l_gc_roots[28] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_NoRuntimeModel }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_NoRuntimeModel }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
+  hxc_l_gc_roots[22] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_NoRuntimeModel }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_NoRuntimeModel }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
   hxc_l_model = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_NoRuntimeModel };
   if (hxc_l_hasModel)
   {
-    hxc_l_gc_roots[29] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[23] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n64 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"model", 5, true, NULL });
-    hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_instance_call_result_n64;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n64;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_modelNode = hxc_l_tmp_instance_call_result_n64;
     hxc_string hxc_l_tmp_string_concat_result_n65 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".model", 6, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n65) != HXC_STATUS_OK)
@@ -9617,38 +9460,38 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     hxc_l_modelPathPrefix = hxc_l_tmp_string_concat_result_n65;
     bool hxc_l_hasFrames = { 0 };
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n66 = hxc_l_modelNode;
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_load_result_n66;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_load_result_n66;
     if (hxc_l_tmp_load_result_n66 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_ContentJsonValue hxc_l_tmp_class_field_load_result_n67 = (*hxc_l_tmp_load_result_n66).hxc_value;
-    hxc_l_gc_roots[32] = hxc_l_tmp_class_field_load_result_n67.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_tmp_class_field_load_result_n67.hxc_payload.hxc_JsonArray.hxc_values : NULL;
-    hxc_l_gc_roots[33] = hxc_l_tmp_class_field_load_result_n67.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_tmp_class_field_load_result_n67.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
+    hxc_l_gc_roots[26] = hxc_l_tmp_class_field_load_result_n67.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_tmp_class_field_load_result_n67.hxc_payload.hxc_JsonArray.hxc_values : NULL;
+    hxc_l_gc_roots[27] = hxc_l_tmp_class_field_load_result_n67.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_tmp_class_field_load_result_n67.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
     hxc_l_g_h6aa19d61b4ba = hxc_l_tmp_class_field_load_result_n67;
     if (hxc_enum_3a7ff4b0_retain(&hxc_l_g_h6aa19d61b4ba) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[34] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonArray.hxc_values : NULL;
-    hxc_l_gc_roots[35] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
+    hxc_l_gc_roots[28] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonArray.hxc_values : NULL;
+    hxc_l_gc_roots[29] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
     if (hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject)
     {
-      hxc_l_gc_roots[39] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonArray.hxc_values : NULL;
-      hxc_l_gc_roots[40] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
+      hxc_l_gc_roots[31] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonArray ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonArray.hxc_values : NULL;
+      hxc_l_gc_roots[32] = hxc_l_g_h6aa19d61b4ba.hxc_tag == hxc_caxecraft_content_ContentJsonValue_JsonObject ? (const void *)hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonObject.hxc_fields : NULL;
       if (hxc_l_g_h6aa19d61b4ba.hxc_tag != hxc_caxecraft_content_ContentJsonValue_JsonObject)
       {
         abort();
       }
       struct hxc_array_ref *hxc_l_tmp_enum_payload_project_n70 = hxc_l_g_h6aa19d61b4ba.hxc_payload.hxc_JsonObject.hxc_fields;
-      hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_enum_payload_project_n70;
+      hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_enum_payload_project_n70;
       struct hxc_array_ref *hxc_l_values_h89d377a35acd = hxc_l_tmp_enum_payload_project_n70;
       bool hxc_l_found_had83340207c8 = false;
       int32_t hxc_l_g_h122837907dfa = 0;
       while (1)
       {
         int32_t hxc_l_tmp_load_result_n71 = hxc_l_g_h122837907dfa;
-        hxc_l_gc_roots[42] = (const void *)hxc_l_values_h89d377a35acd;
+        hxc_l_gc_roots[34] = (const void *)hxc_l_values_h89d377a35acd;
         int32_t hxc_l_tmp_array_length_result_n73;
         if (hxc_array_ref_length(hxc_l_values_h89d377a35acd, &hxc_l_tmp_array_length_result_n73) != HXC_STATUS_OK)
         {
@@ -9659,17 +9502,17 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
           break;
         }
         struct hxc_array_ref *hxc_l_tmp_load_result_n74 = hxc_l_values_h89d377a35acd;
-        hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_load_result_n74;
+        hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_load_result_n74;
         struct hxc_caxecraft_content_ContentJsonField *hxc_l_tmp_array_get_result_n76;
         if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n74, (size_t)hxc_l_g_h122837907dfa, &hxc_l_tmp_array_get_result_n76) != HXC_STATUS_OK)
         {
           abort();
         }
-        hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_array_get_result_n76;
+        hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_array_get_result_n76;
         struct hxc_caxecraft_content_ContentJsonField *hxc_l_field_hbb61b4c3c105 = hxc_l_tmp_array_get_result_n76;
         hxc_l_g_h122837907dfa = hxc_i32_add_wrapping(hxc_l_g_h122837907dfa, 1);
         struct hxc_caxecraft_content_ContentJsonField *hxc_l_tmp_load_result_n78 = hxc_l_field_hbb61b4c3c105;
-        hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_load_result_n78;
+        hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_load_result_n78;
         if (hxc_l_tmp_load_result_n78 == NULL)
         {
           abort();
@@ -9728,17 +9571,16 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     struct hxc_array_ref *hxc_l_tmp_conditional_managed_move_result_n86 = hxc_l_tmp_conditional_managed_result_n40;
     hxc_l_modelFieldNames = hxc_l_tmp_conditional_managed_move_result_n86;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n87 = hxc_l_modelNode;
-    hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_load_result_n87;
+    hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_load_result_n87;
     hxc_string hxc_l_tmp_load_result_n88 = hxc_l_modelPathPrefix;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n90 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_load_result_n87, hxc_l_tmp_load_result_n88, hxc_l_modelFieldNames);
-    hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_instance_call_result_n90;
+    hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_instance_call_result_n90;
     struct hxc_array_ref *hxc_l_modelFields = hxc_l_tmp_instance_call_result_n90;
-    hxc_l_gc_roots[48] = (const void *)hxc_l_modelFields;
-    hxc_l_gc_roots[49] = (const void *)NULL;
+    hxc_l_gc_roots[40] = (const void *)hxc_l_modelFields;
+    hxc_l_gc_roots[41] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n42 = hxc_l_modelFields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n42)
     {
-      hxc_l_gc_roots[50] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_modelFieldNames) != HXC_STATUS_OK)
       {
         abort();
@@ -9778,9 +9620,9 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
     }
     else
     {
-      hxc_l_gc_roots[51] = (const void *)hxc_l_modelFields;
+      hxc_l_gc_roots[42] = (const void *)hxc_l_modelFields;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n94 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_modelFields, (hxc_string){ (const uint8_t *)"cellsPerAxis", 12, true, NULL });
-      hxc_l_gc_roots[52] = (const void *)hxc_l_tmp_instance_call_result_n94;
+      hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_instance_call_result_n94;
       hxc_string hxc_l_tmp_string_concat_result_n96 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_modelPathPrefix, (hxc_string){ (const uint8_t *)".cellsPerAxis", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n96) != HXC_STATUS_OK)
       {
@@ -9791,7 +9633,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
       struct hxc_optional_value_h76f8e80e9d2b hxc_l_cellsPerAxis = hxc_l_tmp_instance_call_result_n98;
       if (!hxc_l_cellsPerAxis.hxc_has_value)
       {
-        hxc_l_gc_roots[53] = (const void *)NULL;
         if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n44) != HXC_STATUS_OK)
         {
           abort();
@@ -9837,9 +9678,9 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
       {
         if (hxc_l_hasFrames)
         {
-          hxc_l_gc_roots[54] = (const void *)hxc_l_modelFields;
+          hxc_l_gc_roots[44] = (const void *)hxc_l_modelFields;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n102 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_modelFields, (hxc_string){ (const uint8_t *)"frames", 6, true, NULL });
-          hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_instance_call_result_n102;
+          hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_instance_call_result_n102;
           hxc_string hxc_l_tmp_string_concat_result_n104 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
           if (hxc_string_concat_ref(hxc_l_modelPathPrefix, (hxc_string){ (const uint8_t *)".frames", 7, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n104) != HXC_STATUS_OK)
           {
@@ -9847,14 +9688,13 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
           }
           hxc_l_tmp_instance_call_argument_1_owner_n46 = hxc_l_tmp_string_concat_result_n104;
           struct hxc_array_ref *hxc_l_tmp_instance_call_result_n106 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_reader, hxc_l_tmp_instance_call_result_n102, hxc_l_tmp_instance_call_argument_1_owner_n46, 2, 16);
-          hxc_l_gc_roots[56] = (const void *)hxc_l_tmp_instance_call_result_n106;
+          hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_instance_call_result_n106;
           struct hxc_array_ref *hxc_l_frameNodes = hxc_l_tmp_instance_call_result_n106;
-          hxc_l_gc_roots[57] = (const void *)hxc_l_frameNodes;
-          hxc_l_gc_roots[58] = (const void *)NULL;
+          hxc_l_gc_roots[47] = (const void *)hxc_l_frameNodes;
+          hxc_l_gc_roots[48] = (const void *)NULL;
           bool hxc_l_tmp_array_reference_equality_result_n47 = hxc_l_frameNodes == NULL;
           if (hxc_l_tmp_array_reference_equality_result_n47)
           {
-            hxc_l_gc_roots[62] = (const void *)NULL;
             if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n46) != HXC_STATUS_OK)
             {
               abort();
@@ -9915,7 +9755,7 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
             }
             hxc_l_frameDurations = hxc_l_tmp_array_create_result_n110;
             int32_t hxc_l_g_hc708f03acf43 = 0;
-            hxc_l_gc_roots[63] = (const void *)hxc_l_frameNodes;
+            hxc_l_gc_roots[52] = (const void *)hxc_l_frameNodes;
             int32_t hxc_l_tmp_array_length_result_n112;
             if (hxc_array_ref_length(hxc_l_frameNodes, &hxc_l_tmp_array_length_result_n112) != HXC_STATUS_OK)
             {
@@ -9958,13 +9798,13 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               }
               hxc_l_framePathPrefix = hxc_l_tmp_string_concat_result_n124;
               struct hxc_array_ref *hxc_l_tmp_load_result_n125 = hxc_l_frameNodes;
-              hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_load_result_n125;
+              hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_load_result_n125;
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n127;
               if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n125, (size_t)hxc_l_index_h6cfef350b800, &hxc_l_tmp_array_get_result_n127) != HXC_STATUS_OK)
               {
                 abort();
               }
-              hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_array_get_result_n127;
+              hxc_l_gc_roots[54] = (const void *)hxc_l_tmp_array_get_result_n127;
               hxc_string hxc_l_tmp_load_result_n128 = hxc_l_framePathPrefix;
               struct hxc_array_ref *hxc_l_tmp_array_create_result_n129 = NULL;
               if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n129) != HXC_STATUS_OK)
@@ -9981,14 +9821,13 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               }
               hxc_l_tmp_instance_call_argument_2_owner_n58 = hxc_l_tmp_array_create_result_n129;
               struct hxc_array_ref *hxc_l_tmp_instance_call_result_n131 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n127, hxc_l_tmp_load_result_n128, hxc_l_tmp_instance_call_argument_2_owner_n58);
-              hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_instance_call_result_n131;
+              hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_instance_call_result_n131;
               struct hxc_array_ref *hxc_l_frameFields = hxc_l_tmp_instance_call_result_n131;
-              hxc_l_gc_roots[67] = (const void *)hxc_l_frameFields;
-              hxc_l_gc_roots[68] = (const void *)NULL;
+              hxc_l_gc_roots[56] = (const void *)hxc_l_frameFields;
+              hxc_l_gc_roots[57] = (const void *)NULL;
               bool hxc_l_tmp_array_reference_equality_result_n59 = hxc_l_frameFields == NULL;
               if (hxc_l_tmp_array_reference_equality_result_n59)
               {
-                hxc_l_gc_roots[72] = (const void *)NULL;
                 if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n58) != HXC_STATUS_OK)
                 {
                   abort();
@@ -10062,12 +9901,12 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
                 }
                 return NULL;
               }
-              hxc_l_gc_roots[73] = (const void *)hxc_l_frameFields;
+              hxc_l_gc_roots[61] = (const void *)hxc_l_frameFields;
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n135 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_frameFields, (hxc_string){ (const uint8_t *)"path", 4, true, NULL });
-              hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_instance_call_result_n135;
+              hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_instance_call_result_n135;
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_framePathNode = hxc_l_tmp_instance_call_result_n135;
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n136 = hxc_l_framePathNode;
-              hxc_l_gc_roots[75] = (const void *)hxc_l_tmp_load_result_n136;
+              hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_load_result_n136;
               hxc_string hxc_l_tmp_string_concat_result_n138 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
               if (hxc_string_concat_ref(hxc_l_framePathPrefix, (hxc_string){ (const uint8_t *)".path", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n138) != HXC_STATUS_OK)
               {
@@ -10076,9 +9915,9 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               hxc_l_tmp_instance_call_argument_1_owner_n62 = hxc_l_tmp_string_concat_result_n138;
               hxc_string hxc_l_tmp_instance_call_result_n140 = hxc_caxecraft_content_RuntimeSchemaReader_string(hxc_l_reader, hxc_l_tmp_load_result_n136, hxc_l_tmp_instance_call_argument_1_owner_n62, 128);
               hxc_l_framePath = hxc_l_tmp_instance_call_result_n140;
-              hxc_l_gc_roots[76] = (const void *)hxc_l_frameFields;
+              hxc_l_gc_roots[64] = (const void *)hxc_l_frameFields;
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n142 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_frameFields, (hxc_string){ (const uint8_t *)"durationTicks", 13, true, NULL });
-              hxc_l_gc_roots[77] = (const void *)hxc_l_tmp_instance_call_result_n142;
+              hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_instance_call_result_n142;
               hxc_string hxc_l_tmp_string_concat_result_n144 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
               if (hxc_string_concat_ref(hxc_l_framePathPrefix, (hxc_string){ (const uint8_t *)".durationTicks", 14, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n144) != HXC_STATUS_OK)
               {
@@ -10096,7 +9935,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               }
               if (hxc_l_tmp_short_circuit_result_n66)
               {
-                hxc_l_gc_roots[78] = (const void *)NULL;
                 if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n64) != HXC_STATUS_OK)
                 {
                   abort();
@@ -10186,7 +10024,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               if (!hxc_l_tmp_call_result_n152)
               {
                 struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n153 = hxc_l_framePathNode;
-                hxc_l_gc_roots[79] = (const void *)hxc_l_tmp_load_result_n153;
                 hxc_string hxc_l_tmp_string_concat_result_n155 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
                 if (hxc_string_concat_ref(hxc_l_framePathPrefix, (hxc_string){ (const uint8_t *)".path", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n155) != HXC_STATUS_OK)
                 {
@@ -10194,7 +10031,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
                 }
                 hxc_l_tmp_instance_call_argument_1_owner_n67 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidLogicalPath, .hxc_payload.hxc_SchemaInvalidLogicalPath.hxc_path = hxc_l_tmp_string_concat_result_n155 };
                 hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n153, hxc_l_tmp_instance_call_argument_1_owner_n67);
-                hxc_l_gc_roots[80] = (const void *)NULL;
                 hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n67);
                 if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n64) != HXC_STATUS_OK)
                 {
@@ -10345,10 +10181,10 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
             {
               abort();
             }
-            hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_managed_class_result_n169;
+            hxc_l_gc_roots[58] = (const void *)hxc_l_tmp_managed_class_result_n169;
             hxc_compiler_constructor_caxecraft_content_RuntimeVoxelClip(hxc_l_tmp_managed_class_result_n169, hxc_l_tmp_load_result_n165, hxc_l_tmp_load_result_n166, hxc_l_tmp_load_result_n167.hxc_value);
-            hxc_l_gc_roots[70] = (const void *)hxc_l_tmp_managed_class_result_n169;
-            hxc_l_gc_roots[71] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation, .hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip = hxc_l_tmp_managed_class_result_n169 }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation, .hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip = hxc_l_tmp_managed_class_result_n169 }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
+            hxc_l_gc_roots[59] = (const void *)hxc_l_tmp_managed_class_result_n169;
+            hxc_l_gc_roots[60] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation, .hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip = hxc_l_tmp_managed_class_result_n169 }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation, .hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip = hxc_l_tmp_managed_class_result_n169 }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
             hxc_enum_ae8fe099_destroy(&hxc_l_model);
             hxc_l_model = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation, .hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip = hxc_l_tmp_managed_class_result_n169 };
             if (hxc_array_ref_release(hxc_l_frameDurations) != HXC_STATUS_OK)
@@ -10367,12 +10203,12 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
         }
         else
         {
-          hxc_l_gc_roots[59] = (const void *)hxc_l_modelFields;
+          hxc_l_gc_roots[49] = (const void *)hxc_l_modelFields;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n172 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_modelFields, (hxc_string){ (const uint8_t *)"path", 4, true, NULL });
-          hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_instance_call_result_n172;
+          hxc_l_gc_roots[50] = (const void *)hxc_l_tmp_instance_call_result_n172;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_modelPathNode = hxc_l_tmp_instance_call_result_n172;
           struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n173 = hxc_l_modelPathNode;
-          hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_load_result_n173;
+          hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_load_result_n173;
           hxc_string hxc_l_tmp_string_concat_result_n175 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
           if (hxc_string_concat_ref(hxc_l_modelPathPrefix, (hxc_string){ (const uint8_t *)".path", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n175) != HXC_STATUS_OK)
           {
@@ -10384,7 +10220,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
           bool hxc_l_tmp_string_null_equality_result_n71 = hxc_l_modelPath.data == NULL;
           if (hxc_l_tmp_string_null_equality_result_n71)
           {
-            hxc_l_gc_roots[81] = (const void *)NULL;
             if (hxc_string_release(&hxc_l_modelPath) != HXC_STATUS_OK)
             {
               abort();
@@ -10440,7 +10275,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
             if (!hxc_l_tmp_call_result_n181)
             {
               struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n182 = hxc_l_modelPathNode;
-              hxc_l_gc_roots[82] = (const void *)hxc_l_tmp_load_result_n182;
               hxc_string hxc_l_tmp_string_concat_result_n184 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
               if (hxc_string_concat_ref(hxc_l_modelPathPrefix, (hxc_string){ (const uint8_t *)".path", 5, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n184) != HXC_STATUS_OK)
               {
@@ -10448,7 +10282,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               }
               hxc_l_tmp_instance_call_argument_1_owner_n72 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidLogicalPath, .hxc_payload.hxc_SchemaInvalidLogicalPath.hxc_path = hxc_l_tmp_string_concat_result_n184 };
               hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_load_result_n182, hxc_l_tmp_instance_call_argument_1_owner_n72);
-              hxc_l_gc_roots[83] = (const void *)NULL;
               hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n72);
               if (hxc_string_release(&hxc_l_modelPath) != HXC_STATUS_OK)
               {
@@ -10512,7 +10345,7 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
               {
                 abort();
               }
-              hxc_l_gc_roots[84] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelModel, .hxc_payload.hxc_RuntimeVoxelModel.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n188, .hxc_payload.hxc_RuntimeVoxelModel.hxc_cellsPerAxis = hxc_l_tmp_load_result_n189.hxc_value }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelModel, .hxc_payload.hxc_RuntimeVoxelModel.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n188, .hxc_payload.hxc_RuntimeVoxelModel.hxc_cellsPerAxis = hxc_l_tmp_load_result_n189.hxc_value }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
+              hxc_l_gc_roots[66] = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelModel, .hxc_payload.hxc_RuntimeVoxelModel.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n188, .hxc_payload.hxc_RuntimeVoxelModel.hxc_cellsPerAxis = hxc_l_tmp_load_result_n189.hxc_value }.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)(struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelModel, .hxc_payload.hxc_RuntimeVoxelModel.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n188, .hxc_payload.hxc_RuntimeVoxelModel.hxc_cellsPerAxis = hxc_l_tmp_load_result_n189.hxc_value }.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
               hxc_enum_ae8fe099_destroy(&hxc_l_model);
               hxc_l_model = (struct hxc_caxecraft_content_RuntimeModelPresentation){ .hxc_tag = hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelModel, .hxc_payload.hxc_RuntimeVoxelModel.hxc_path = hxc_l_tmp_enum_payload_0_owned_load_result_n188, .hxc_payload.hxc_RuntimeVoxelModel.hxc_cellsPerAxis = hxc_l_tmp_load_result_n189.hxc_value };
               if (hxc_string_release(&hxc_l_modelPath) != HXC_STATUS_OK)
@@ -10546,15 +10379,13 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   hxc_string hxc_l_tmp_load_result_n193 = hxc_l_cell;
   int32_t hxc_l_tmp_load_result_n194 = hxc_l_index_hb9e10bda96bb;
   struct hxc_caxecraft_content_RuntimeModelPresentation hxc_l_tmp_load_result_n195 = hxc_l_model;
-  hxc_l_gc_roots[36] = hxc_l_tmp_load_result_n195.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)hxc_l_tmp_load_result_n195.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
+  hxc_l_gc_roots[30] = hxc_l_tmp_load_result_n195.hxc_tag == hxc_caxecraft_content_RuntimeModelPresentation_RuntimeVoxelAnimation ? (const void *)hxc_l_tmp_load_result_n195.hxc_payload.hxc_RuntimeVoxelAnimation.hxc_clip : NULL;
   struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_managed_class_result_n196 = NULL;
   if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimePresentation_descriptor, (void **)&hxc_l_tmp_managed_class_result_n196) != HXC_STATUS_OK)
   {
     abort();
   }
-  hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_managed_class_result_n196;
   hxc_compiler_constructor_caxecraft_content_RuntimePresentation(hxc_l_tmp_managed_class_result_n196, hxc_l_tmp_load_result_n192, hxc_l_tmp_load_result_n193, hxc_l_tmp_load_result_n194, hxc_l_tmp_load_result_n195);
-  hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_managed_class_result_n196;
   hxc_enum_ae8fe099_destroy(&hxc_l_model);
   if (hxc_string_release(&hxc_l_cell) != HXC_STATUS_OK)
   {
@@ -10586,11 +10417,11 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
 
 struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjects(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_ContentJsonNode *hxc_l_node, struct hxc_caxecraft_content_RuntimeAssetInventory *hxc_l_assets)
 {
-  const void *volatile hxc_l_gc_roots[80] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[67] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_node;
   hxc_l_gc_roots[1] = (const void *)hxc_l_assets;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 80, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 67, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -10638,7 +10469,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
   bool hxc_l_tmp_array_reference_equality_result_n4 = hxc_l_values == NULL;
   if (hxc_l_tmp_array_reference_equality_result_n4)
   {
-    hxc_l_gc_roots[5] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -10654,10 +10484,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
   {
     abort();
   }
-  hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_array_create_result_n3;
+  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_array_create_result_n3;
   struct hxc_array_ref *hxc_l_result = hxc_l_tmp_array_create_result_n3;
   int32_t hxc_l_g_heff63f3f6248 = 0;
-  hxc_l_gc_roots[7] = (const void *)hxc_l_values;
+  hxc_l_gc_roots[6] = (const void *)hxc_l_values;
   int32_t hxc_l_tmp_array_length_result_n5;
   if (hxc_array_ref_length(hxc_l_values, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
   {
@@ -10693,13 +10523,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     hxc_l_path = hxc_l_tmp_string_concat_result_n14;
     struct hxc_array_ref *hxc_l_tmp_load_result_n15 = hxc_l_values;
-    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_load_result_n15;
+    hxc_l_gc_roots[7] = (const void *)hxc_l_tmp_load_result_n15;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n17;
     if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n15, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n17) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_array_get_result_n17;
+    hxc_l_gc_roots[8] = (const void *)hxc_l_tmp_array_get_result_n17;
     hxc_string hxc_l_tmp_load_result_n18 = hxc_l_path;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n19 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n19) != HXC_STATUS_OK)
@@ -10728,14 +10558,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     hxc_l_tmp_instance_call_argument_2_owner_n13 = hxc_l_tmp_array_create_result_n19;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n21 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n17, hxc_l_tmp_load_result_n18, hxc_l_tmp_instance_call_argument_2_owner_n13);
-    hxc_l_gc_roots[10] = (const void *)hxc_l_tmp_instance_call_result_n21;
+    hxc_l_gc_roots[9] = (const void *)hxc_l_tmp_instance_call_result_n21;
     struct hxc_array_ref *hxc_l_fields = hxc_l_tmp_instance_call_result_n21;
-    hxc_l_gc_roots[11] = (const void *)hxc_l_fields;
-    hxc_l_gc_roots[12] = (const void *)NULL;
+    hxc_l_gc_roots[10] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[11] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n14 = hxc_l_fields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n14)
     {
-      hxc_l_gc_roots[14] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n13) != HXC_STATUS_OK)
       {
         abort();
@@ -10758,12 +10587,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       return NULL;
     }
-    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[12] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n25 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n25;
+    hxc_l_gc_roots[13] = (const void *)hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_idNode = hxc_l_tmp_instance_call_result_n25;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n26 = hxc_l_idNode;
-    hxc_l_gc_roots[17] = (const void *)hxc_l_tmp_load_result_n26;
+    hxc_l_gc_roots[14] = (const void *)hxc_l_tmp_load_result_n26;
     hxc_string hxc_l_tmp_string_concat_result_n28 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n28) != HXC_STATUS_OK)
     {
@@ -10772,9 +10601,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     hxc_l_tmp_static_call_argument_2_owner_n17 = hxc_l_tmp_string_concat_result_n28;
     hxc_string hxc_l_tmp_call_result_n30 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n26, hxc_l_tmp_static_call_argument_2_owner_n17);
     hxc_l_id = hxc_l_tmp_call_result_n30;
-    hxc_l_gc_roots[18] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[15] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n32 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"interaction", 11, true, NULL });
-    hxc_l_gc_roots[19] = (const void *)hxc_l_tmp_instance_call_result_n32;
+    hxc_l_gc_roots[16] = (const void *)hxc_l_tmp_instance_call_result_n32;
     hxc_string hxc_l_tmp_string_concat_result_n34 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".interaction", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n34) != HXC_STATUS_OK)
     {
@@ -10798,9 +10627,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     hxc_l_tmp_static_call_argument_3_owner_n20 = hxc_l_tmp_array_create_result_n36;
     hxc_string hxc_l_tmp_call_result_n38 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n32, hxc_l_tmp_static_call_argument_2_borrow_result_n35, hxc_l_tmp_static_call_argument_3_owner_n20);
     hxc_l_interaction = hxc_l_tmp_call_result_n38;
-    hxc_l_gc_roots[20] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[17] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n40 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"interactionRadiusMilli", 22, true, NULL });
-    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n40;
+    hxc_l_gc_roots[18] = (const void *)hxc_l_tmp_instance_call_result_n40;
     hxc_string hxc_l_tmp_string_concat_result_n42 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".interactionRadiusMilli", 23, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n42) != HXC_STATUS_OK)
     {
@@ -10815,9 +10644,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       abort();
     }
     hxc_l_boundsPath = hxc_l_tmp_string_concat_result_n46;
-    hxc_l_gc_roots[22] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[19] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n48 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"bounds", 6, true, NULL });
-    hxc_l_gc_roots[23] = (const void *)hxc_l_tmp_instance_call_result_n48;
+    hxc_l_gc_roots[20] = (const void *)hxc_l_tmp_instance_call_result_n48;
     hxc_string hxc_l_tmp_load_result_n49 = hxc_l_boundsPath;
     struct hxc_array_ref *hxc_l_tmp_array_create_result_n50 = NULL;
     if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n50) != HXC_STATUS_OK)
@@ -10838,14 +10667,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     hxc_l_tmp_instance_call_argument_2_owner_n25 = hxc_l_tmp_array_create_result_n50;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n52 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_instance_call_result_n48, hxc_l_tmp_load_result_n49, hxc_l_tmp_instance_call_argument_2_owner_n25);
-    hxc_l_gc_roots[24] = (const void *)hxc_l_tmp_instance_call_result_n52;
+    hxc_l_gc_roots[21] = (const void *)hxc_l_tmp_instance_call_result_n52;
     struct hxc_array_ref *hxc_l_boundsFields = hxc_l_tmp_instance_call_result_n52;
-    hxc_l_gc_roots[25] = (const void *)hxc_l_boundsFields;
-    hxc_l_gc_roots[26] = (const void *)NULL;
+    hxc_l_gc_roots[22] = (const void *)hxc_l_boundsFields;
+    hxc_l_gc_roots[23] = (const void *)NULL;
     bool hxc_l_tmp_array_reference_equality_result_n26 = hxc_l_boundsFields == NULL;
     if (hxc_l_tmp_array_reference_equality_result_n26)
     {
-      hxc_l_gc_roots[27] = (const void *)NULL;
       if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n25) != HXC_STATUS_OK)
       {
         abort();
@@ -10900,9 +10728,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       return NULL;
     }
-    hxc_l_gc_roots[28] = (const void *)hxc_l_boundsFields;
+    hxc_l_gc_roots[24] = (const void *)hxc_l_boundsFields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n56 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_boundsFields, (hxc_string){ (const uint8_t *)"widthMilli", 10, true, NULL });
-    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n56;
+    hxc_l_gc_roots[25] = (const void *)hxc_l_tmp_instance_call_result_n56;
     hxc_string hxc_l_tmp_string_concat_result_n58 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_boundsPath, (hxc_string){ (const uint8_t *)".widthMilli", 11, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n58) != HXC_STATUS_OK)
     {
@@ -10911,9 +10739,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     hxc_l_tmp_instance_call_argument_1_owner_n28 = hxc_l_tmp_string_concat_result_n58;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n60 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n56, hxc_l_tmp_instance_call_argument_1_owner_n28, 1, 32000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_width = hxc_l_tmp_instance_call_result_n60;
-    hxc_l_gc_roots[30] = (const void *)hxc_l_boundsFields;
+    hxc_l_gc_roots[26] = (const void *)hxc_l_boundsFields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n62 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_boundsFields, (hxc_string){ (const uint8_t *)"heightMilli", 11, true, NULL });
-    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_instance_call_result_n62;
+    hxc_l_gc_roots[27] = (const void *)hxc_l_tmp_instance_call_result_n62;
     hxc_string hxc_l_tmp_string_concat_result_n64 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_boundsPath, (hxc_string){ (const uint8_t *)".heightMilli", 12, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n64) != HXC_STATUS_OK)
     {
@@ -10922,9 +10750,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     hxc_l_tmp_instance_call_argument_1_owner_n30 = hxc_l_tmp_string_concat_result_n64;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n66 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n62, hxc_l_tmp_instance_call_argument_1_owner_n30, 1, 32000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_height = hxc_l_tmp_instance_call_result_n66;
-    hxc_l_gc_roots[32] = (const void *)hxc_l_boundsFields;
+    hxc_l_gc_roots[28] = (const void *)hxc_l_boundsFields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n68 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_boundsFields, (hxc_string){ (const uint8_t *)"depthMilli", 10, true, NULL });
-    hxc_l_gc_roots[33] = (const void *)hxc_l_tmp_instance_call_result_n68;
+    hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_instance_call_result_n68;
     hxc_string hxc_l_tmp_string_concat_result_n70 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_boundsPath, (hxc_string){ (const uint8_t *)".depthMilli", 11, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n70) != HXC_STATUS_OK)
     {
@@ -10933,9 +10761,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     hxc_l_tmp_instance_call_argument_1_owner_n32 = hxc_l_tmp_string_concat_result_n70;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_instance_call_result_n72 = hxc_caxecraft_content_RuntimeSchemaReader_integer(hxc_l_reader, hxc_l_tmp_instance_call_result_n68, hxc_l_tmp_instance_call_argument_1_owner_n32, 1, 32000);
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_depth = hxc_l_tmp_instance_call_result_n72;
-    hxc_l_gc_roots[34] = (const void *)hxc_l_fields;
+    hxc_l_gc_roots[30] = (const void *)hxc_l_fields;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n74 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_fields, (hxc_string){ (const uint8_t *)"states", 6, true, NULL });
-    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_instance_call_result_n74;
+    hxc_l_gc_roots[31] = (const void *)hxc_l_tmp_instance_call_result_n74;
     hxc_string hxc_l_tmp_string_concat_result_n76 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
     if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".states", 7, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n76) != HXC_STATUS_OK)
     {
@@ -10943,7 +10771,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     hxc_l_tmp_instance_call_argument_1_owner_n34 = hxc_l_tmp_string_concat_result_n76;
     struct hxc_array_ref *hxc_l_tmp_instance_call_result_n78 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_reader, hxc_l_tmp_instance_call_result_n74, hxc_l_tmp_instance_call_argument_1_owner_n34, 1, 32);
-    hxc_l_gc_roots[36] = (const void *)hxc_l_tmp_instance_call_result_n78;
+    hxc_l_gc_roots[32] = (const void *)hxc_l_tmp_instance_call_result_n78;
     struct hxc_array_ref *hxc_l_stateNodes = hxc_l_tmp_instance_call_result_n78;
     bool hxc_l_tmp_string_null_equality_result_n35 = hxc_l_id.data == NULL;
     bool hxc_l_tmp_string_null_equality_result_result_n80 = hxc_l_tmp_string_null_equality_result_n35;
@@ -10981,14 +10809,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     bool hxc_l_tmp_short_circuit_result_n42 = hxc_l_tmp_short_circuit_load_result_n91;
     if (!hxc_l_tmp_short_circuit_load_result_n91)
     {
-      hxc_l_gc_roots[37] = (const void *)hxc_l_stateNodes;
-      hxc_l_gc_roots[38] = (const void *)NULL;
+      hxc_l_gc_roots[33] = (const void *)hxc_l_stateNodes;
+      hxc_l_gc_roots[34] = (const void *)NULL;
       bool hxc_l_tmp_array_reference_equality_result_n43 = hxc_l_stateNodes == NULL;
       hxc_l_tmp_short_circuit_result_n42 = hxc_l_tmp_array_reference_equality_result_n43;
     }
     if (hxc_l_tmp_short_circuit_result_n42)
     {
-      hxc_l_gc_roots[39] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n34) != HXC_STATUS_OK)
       {
         abort();
@@ -11078,13 +10905,11 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     if (hxc_l_tmp_binary_left_n45 != hxc_l_tmp_optional_scalar_result_load_result_n102)
     {
       struct hxc_array_ref *hxc_l_tmp_load_result_n104 = hxc_l_values;
-      hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n104;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n106;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n104, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n106) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_array_get_result_n106;
       hxc_string hxc_l_tmp_string_concat_result_n108 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_path, (hxc_string){ (const uint8_t *)".interactionRadiusMilli", 23, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n108) != HXC_STATUS_OK)
       {
@@ -11092,7 +10917,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       hxc_l_tmp_instance_call_argument_1_owner_n49 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaInvalidInvariant, .hxc_payload.hxc_SchemaInvalidInvariant.hxc_path = hxc_l_tmp_string_concat_result_n108 };
       hxc_caxecraft_content_RuntimeSchemaReader_reject(hxc_l_reader, hxc_l_tmp_array_get_result_n106, hxc_l_tmp_instance_call_argument_1_owner_n49);
-      hxc_l_gc_roots[42] = (const void *)NULL;
       hxc_enum_7ebbe54d_destroy(&hxc_l_tmp_instance_call_argument_1_owner_n49);
       if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n34) != HXC_STATUS_OK)
       {
@@ -11173,10 +10997,10 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     {
       abort();
     }
-    hxc_l_gc_roots[43] = (const void *)hxc_l_tmp_array_create_result_n111;
+    hxc_l_gc_roots[35] = (const void *)hxc_l_tmp_array_create_result_n111;
     struct hxc_array_ref *hxc_l_objectStates = hxc_l_tmp_array_create_result_n111;
     int32_t hxc_l_g_heca9e6b89464 = 0;
-    hxc_l_gc_roots[44] = (const void *)hxc_l_stateNodes;
+    hxc_l_gc_roots[36] = (const void *)hxc_l_stateNodes;
     int32_t hxc_l_tmp_array_length_result_n113;
     if (hxc_array_ref_length(hxc_l_stateNodes, &hxc_l_tmp_array_length_result_n113) != HXC_STATUS_OK)
     {
@@ -11219,13 +11043,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       hxc_l_statePath = hxc_l_tmp_string_concat_result_n125;
       struct hxc_array_ref *hxc_l_tmp_load_result_n126 = hxc_l_stateNodes;
-      hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_load_result_n126;
+      hxc_l_gc_roots[37] = (const void *)hxc_l_tmp_load_result_n126;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_array_get_result_n128;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n126, (size_t)hxc_l_stateIndex, &hxc_l_tmp_array_get_result_n128) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[46] = (const void *)hxc_l_tmp_array_get_result_n128;
+      hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_array_get_result_n128;
       hxc_string hxc_l_tmp_load_result_n129 = hxc_l_statePath;
       struct hxc_array_ref *hxc_l_tmp_array_create_result_n130 = NULL;
       if (hxc_array_ref_create(hxc_default_allocator(), (hxc_array_element_ops){ sizeof(hxc_string), _Alignof(hxc_string), NULL, hxc_array_87af1a2c_element_copy, hxc_array_87af1a2c_element_assign, hxc_array_87af1a2c_element_destroy }, &hxc_l_tmp_array_create_result_n130) != HXC_STATUS_OK)
@@ -11250,14 +11074,13 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       hxc_l_tmp_instance_call_argument_2_owner_n59 = hxc_l_tmp_array_create_result_n130;
       struct hxc_array_ref *hxc_l_tmp_instance_call_result_n132 = hxc_caxecraft_content_RuntimeSchemaReader_object(hxc_l_reader, hxc_l_tmp_array_get_result_n128, hxc_l_tmp_load_result_n129, hxc_l_tmp_instance_call_argument_2_owner_n59);
-      hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_instance_call_result_n132;
+      hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_instance_call_result_n132;
       struct hxc_array_ref *hxc_l_stateFields = hxc_l_tmp_instance_call_result_n132;
-      hxc_l_gc_roots[48] = (const void *)hxc_l_stateFields;
-      hxc_l_gc_roots[49] = (const void *)NULL;
+      hxc_l_gc_roots[40] = (const void *)hxc_l_stateFields;
+      hxc_l_gc_roots[41] = (const void *)NULL;
       bool hxc_l_tmp_array_reference_equality_result_n60 = hxc_l_stateFields == NULL;
       if (hxc_l_tmp_array_reference_equality_result_n60)
       {
-        hxc_l_gc_roots[51] = (const void *)NULL;
         if (hxc_array_ref_release(hxc_l_tmp_instance_call_argument_2_owner_n59) != HXC_STATUS_OK)
         {
           abort();
@@ -11348,12 +11171,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
         }
         return NULL;
       }
-      hxc_l_gc_roots[52] = (const void *)hxc_l_stateFields;
+      hxc_l_gc_roots[43] = (const void *)hxc_l_stateFields;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n136 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_stateFields, (hxc_string){ (const uint8_t *)"id", 2, true, NULL });
-      hxc_l_gc_roots[53] = (const void *)hxc_l_tmp_instance_call_result_n136;
+      hxc_l_gc_roots[44] = (const void *)hxc_l_tmp_instance_call_result_n136;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_stateNode = hxc_l_tmp_instance_call_result_n136;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n137 = hxc_l_stateNode;
-      hxc_l_gc_roots[54] = (const void *)hxc_l_tmp_load_result_n137;
+      hxc_l_gc_roots[45] = (const void *)hxc_l_tmp_load_result_n137;
       hxc_string hxc_l_tmp_string_concat_result_n139 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_statePath, (hxc_string){ (const uint8_t *)".id", 3, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n139) != HXC_STATUS_OK)
       {
@@ -11362,9 +11185,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       hxc_l_tmp_static_call_argument_2_owner_n63 = hxc_l_tmp_string_concat_result_n139;
       hxc_string hxc_l_tmp_call_result_n141 = hxc_caxecraft_content_RuntimeContentPack_readContentId(hxc_l_reader, hxc_l_tmp_load_result_n137, hxc_l_tmp_static_call_argument_2_owner_n63);
       hxc_l_stateId = hxc_l_tmp_call_result_n141;
-      hxc_l_gc_roots[55] = (const void *)hxc_l_stateFields;
+      hxc_l_gc_roots[46] = (const void *)hxc_l_stateFields;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n143 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_stateFields, (hxc_string){ (const uint8_t *)"collision", 9, true, NULL });
-      hxc_l_gc_roots[56] = (const void *)hxc_l_tmp_instance_call_result_n143;
+      hxc_l_gc_roots[47] = (const void *)hxc_l_tmp_instance_call_result_n143;
       hxc_string hxc_l_tmp_string_concat_result_n145 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_statePath, (hxc_string){ (const uint8_t *)".collision", 10, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n145) != HXC_STATUS_OK)
       {
@@ -11388,9 +11211,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       hxc_l_tmp_static_call_argument_3_owner_n66 = hxc_l_tmp_array_create_result_n147;
       hxc_string hxc_l_tmp_call_result_n149 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n143, hxc_l_tmp_static_call_argument_2_borrow_result_n146, hxc_l_tmp_static_call_argument_3_owner_n66);
       hxc_l_collision = hxc_l_tmp_call_result_n149;
-      hxc_l_gc_roots[57] = (const void *)hxc_l_stateFields;
+      hxc_l_gc_roots[48] = (const void *)hxc_l_stateFields;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n151 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_stateFields, (hxc_string){ (const uint8_t *)"render", 6, true, NULL });
-      hxc_l_gc_roots[58] = (const void *)hxc_l_tmp_instance_call_result_n151;
+      hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_instance_call_result_n151;
       hxc_string hxc_l_tmp_string_concat_result_n153 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_statePath, (hxc_string){ (const uint8_t *)".render", 7, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n153) != HXC_STATUS_OK)
       {
@@ -11414,9 +11237,9 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       hxc_l_tmp_static_call_argument_3_owner_n69 = hxc_l_tmp_array_create_result_n155;
       hxc_string hxc_l_tmp_call_result_n157 = hxc_caxecraft_content_RuntimeContentPack_readClosed(hxc_l_reader, hxc_l_tmp_instance_call_result_n151, hxc_l_tmp_static_call_argument_2_borrow_result_n154, hxc_l_tmp_static_call_argument_3_owner_n69);
       hxc_l_render = hxc_l_tmp_call_result_n157;
-      hxc_l_gc_roots[59] = (const void *)hxc_l_stateFields;
+      hxc_l_gc_roots[50] = (const void *)hxc_l_stateFields;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_instance_call_result_n159 = hxc_caxecraft_content_RuntimeSchemaReader_field(hxc_l_reader, hxc_l_stateFields, (hxc_string){ (const uint8_t *)"presentation", 12, true, NULL });
-      hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_instance_call_result_n159;
+      hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_instance_call_result_n159;
       hxc_string hxc_l_tmp_string_concat_result_n161 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
       if (hxc_string_concat_ref(hxc_l_statePath, (hxc_string){ (const uint8_t *)".presentation", 13, true, NULL }, hxc_default_allocator(), &hxc_l_tmp_string_concat_result_n161) != HXC_STATUS_OK)
       {
@@ -11424,7 +11247,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       }
       hxc_l_tmp_static_call_argument_2_owner_n71 = hxc_l_tmp_string_concat_result_n161;
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_call_result_n163 = hxc_caxecraft_content_RuntimeContentPack_readPresentation(hxc_l_reader, hxc_l_tmp_instance_call_result_n159, hxc_l_tmp_static_call_argument_2_owner_n71, hxc_l_assets);
-      hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_call_result_n163;
+      hxc_l_gc_roots[52] = (const void *)hxc_l_tmp_call_result_n163;
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_call_result_n163;
       bool hxc_l_tmp_string_null_equality_result_n72 = hxc_l_stateId.data == NULL;
       bool hxc_l_tmp_string_null_equality_result_result_n165 = hxc_l_tmp_string_null_equality_result_n72;
@@ -11445,13 +11268,12 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       bool hxc_l_tmp_short_circuit_result_n77 = hxc_l_tmp_short_circuit_load_result_n171;
       if (!hxc_l_tmp_short_circuit_load_result_n171)
       {
-        hxc_l_gc_roots[62] = (const void *)hxc_l_presentation;
-        hxc_l_gc_roots[63] = (const void *)NULL;
+        hxc_l_gc_roots[53] = (const void *)hxc_l_presentation;
+        hxc_l_gc_roots[54] = (const void *)NULL;
         hxc_l_tmp_short_circuit_result_n77 = hxc_l_presentation == NULL;
       }
       if (hxc_l_tmp_short_circuit_result_n77)
       {
-        hxc_l_gc_roots[64] = (const void *)NULL;
         if (hxc_string_release(&hxc_l_tmp_static_call_argument_2_owner_n71) != HXC_STATUS_OK)
         {
           abort();
@@ -11579,31 +11401,31 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
         return NULL;
       }
       struct hxc_array_ref *hxc_l_tmp_load_result_n174 = hxc_l_objectStates;
-      hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_load_result_n174;
+      hxc_l_gc_roots[55] = (const void *)hxc_l_tmp_load_result_n174;
       hxc_string hxc_l_tmp_load_result_n175 = hxc_l_stateId;
       struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n176 = hxc_l_stateNode;
-      hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_load_result_n176;
+      hxc_l_gc_roots[56] = (const void *)hxc_l_tmp_load_result_n176;
       if (hxc_l_tmp_load_result_n176 == NULL)
       {
         abort();
       }
       int32_t hxc_l_tmp_class_field_load_result_n177 = (*hxc_l_tmp_load_result_n176).hxc_line;
-      hxc_l_gc_roots[67] = (const void *)hxc_l_stateNode;
+      hxc_l_gc_roots[57] = (const void *)hxc_l_stateNode;
       int32_t hxc_l_tmp_class_field_load_result_n179 = (*hxc_l_stateNode).hxc_column;
       bool hxc_l_tmp_string_equality_result_n78 = hxc_l_collision.data != NULL && (hxc_l_collision.byte_length == (hxc_string){ (const uint8_t *)"solid", 5, true, NULL }.byte_length && (hxc_l_collision.byte_length == 0 || memcmp(hxc_l_collision.data, (hxc_string){ (const uint8_t *)"solid", 5, true, NULL }.data, hxc_l_collision.byte_length) == 0));
       bool hxc_l_tmp_string_equality_result_result_n182 = hxc_l_tmp_string_equality_result_n78;
       bool hxc_l_tmp_string_equality_result_n79 = hxc_l_render.data != NULL && (hxc_l_render.byte_length == (hxc_string){ (const uint8_t *)"visible", 7, true, NULL }.byte_length && (hxc_l_render.byte_length == 0 || memcmp(hxc_l_render.data, (hxc_string){ (const uint8_t *)"visible", 7, true, NULL }.data, hxc_l_render.byte_length) == 0));
       bool hxc_l_tmp_string_equality_result_result_n185 = hxc_l_tmp_string_equality_result_n79;
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n186 = hxc_l_presentation;
-      hxc_l_gc_roots[68] = (const void *)hxc_l_tmp_load_result_n186;
+      hxc_l_gc_roots[58] = (const void *)hxc_l_tmp_load_result_n186;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *hxc_l_tmp_managed_class_result_n187 = NULL;
       if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState_descriptor, (void **)&hxc_l_tmp_managed_class_result_n187) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_managed_class_result_n187;
+      hxc_l_gc_roots[59] = (const void *)hxc_l_tmp_managed_class_result_n187;
       hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState(hxc_l_tmp_managed_class_result_n187, hxc_l_tmp_load_result_n175, hxc_l_tmp_class_field_load_result_n177, hxc_l_tmp_class_field_load_result_n179, hxc_l_tmp_string_equality_result_result_n182, hxc_l_tmp_string_equality_result_result_n185, hxc_l_tmp_load_result_n186);
-      hxc_l_gc_roots[70] = (const void *)hxc_l_tmp_managed_class_result_n187;
+      hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_managed_class_result_n187;
       int32_t hxc_l_tmp_array_push_result_n188;
       if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n174, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *){ hxc_l_tmp_managed_class_result_n187 }, &hxc_l_tmp_array_push_result_n188) != HXC_STATUS_OK)
       {
@@ -11674,7 +11496,7 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     hxc_l_tmp_static_call_argument_1_owner_n80 = hxc_l_tmp_string_concat_result_n190;
     hxc_string hxc_l_tmp_static_call_argument_1_borrow_result_n191 = hxc_l_tmp_static_call_argument_1_owner_n80;
-    hxc_l_gc_roots[50] = (const void *)hxc_l_objectStates;
+    hxc_l_gc_roots[42] = (const void *)hxc_l_objectStates;
     bool hxc_l_tmp_call_result_n193 = hxc_caxecraft_content_RuntimeContentPack_validateStatefulObjectStateOrder(hxc_l_reader, hxc_l_tmp_static_call_argument_1_borrow_result_n191, hxc_l_objectStates);
     if (hxc_string_release(&hxc_l_tmp_static_call_argument_1_owner_n80) != HXC_STATUS_OK)
     {
@@ -11682,7 +11504,6 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
     }
     if (!hxc_l_tmp_call_result_n193)
     {
-      hxc_l_gc_roots[71] = (const void *)NULL;
       if (hxc_string_release(&hxc_l_tmp_instance_call_argument_1_owner_n34) != HXC_STATUS_OK)
       {
         abort();
@@ -11754,16 +11575,16 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       return NULL;
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n194 = hxc_l_result;
-    hxc_l_gc_roots[72] = (const void *)hxc_l_tmp_load_result_n194;
+    hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_load_result_n194;
     hxc_string hxc_l_tmp_load_result_n195 = hxc_l_id;
     struct hxc_caxecraft_content_ContentJsonNode *hxc_l_tmp_load_result_n196 = hxc_l_idNode;
-    hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_load_result_n196;
+    hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_load_result_n196;
     if (hxc_l_tmp_load_result_n196 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n197 = (*hxc_l_tmp_load_result_n196).hxc_line;
-    hxc_l_gc_roots[74] = (const void *)hxc_l_idNode;
+    hxc_l_gc_roots[63] = (const void *)hxc_l_idNode;
     int32_t hxc_l_tmp_class_field_load_result_n199 = (*hxc_l_idNode).hxc_column;
     struct hxc_optional_value_h76f8e80e9d2b hxc_l_tmp_load_result_n200 = hxc_l_radius;
     if (!hxc_l_tmp_load_result_n200.hxc_has_value)
@@ -11786,15 +11607,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       abort();
     }
     struct hxc_array_ref *hxc_l_tmp_load_result_n208 = hxc_l_objectStates;
-    hxc_l_gc_roots[75] = (const void *)hxc_l_tmp_load_result_n208;
+    hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_load_result_n208;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_tmp_managed_class_result_n209 = NULL;
     if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition_descriptor, (void **)&hxc_l_tmp_managed_class_result_n209) != HXC_STATUS_OK)
     {
       abort();
     }
-    hxc_l_gc_roots[76] = (const void *)hxc_l_tmp_managed_class_result_n209;
+    hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_managed_class_result_n209;
     hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition(hxc_l_tmp_managed_class_result_n209, hxc_l_tmp_load_result_n195, hxc_l_tmp_class_field_load_result_n197, hxc_l_tmp_class_field_load_result_n199, hxc_l_tmp_load_result_n200.hxc_value, hxc_l_tmp_load_result_n202.hxc_value, hxc_l_tmp_load_result_n204.hxc_value, hxc_l_tmp_load_result_n206.hxc_value, hxc_l_tmp_load_result_n208);
-    hxc_l_gc_roots[77] = (const void *)hxc_l_tmp_managed_class_result_n209;
+    hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_managed_class_result_n209;
     int32_t hxc_l_tmp_array_push_result_n210;
     if (hxc_array_ref_push_copy(hxc_l_tmp_load_result_n194, &(struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *){ hxc_l_tmp_managed_class_result_n209 }, &hxc_l_tmp_array_push_result_n210) != HXC_STATUS_OK)
     {
@@ -11866,18 +11687,15 @@ struct hxc_array_ref *hxc_caxecraft_content_RuntimeContentPack_readStatefulObjec
       abort();
     }
   }
-  hxc_l_gc_roots[13] = (const void *)hxc_l_result;
   bool hxc_l_tmp_call_result_n212 = hxc_caxecraft_content_RuntimeContentPack_validateStatefulObjectOrder(hxc_l_reader, (hxc_string){ (const uint8_t *)"statefulObjects", 15, true, NULL }, hxc_l_result);
   if (!hxc_l_tmp_call_result_n212)
   {
-    hxc_l_gc_roots[79] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
     }
     return NULL;
   }
-  hxc_l_gc_roots[78] = (const void *)hxc_l_result;
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
@@ -12037,15 +11855,8 @@ struct hxc_caxecraft_content_RuntimeContentPackResult hxc_caxecraft_content_Runt
 
 bool hxc_caxecraft_content_RuntimeContentPack_validVoxelModelPath(hxc_string hxc_l_path)
 {
-  const void *volatile hxc_l_gc_roots[1] = { NULL };
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   bool hxc_l_accepted = { 0 };
   struct hxc_caxecraft_content_ContentPackagePathResult hxc_l_tmp_call_result_n0 = hxc_caxecraft_content_ContentPackagePath_parse(hxc_l_path);
-  hxc_l_gc_roots[0] = hxc_l_tmp_call_result_n0.hxc_tag == hxc_caxecraft_content_ContentPackagePathResult_PathAccepted ? (const void *)hxc_l_tmp_call_result_n0.hxc_payload.hxc_PathAccepted.hxc_path : NULL;
   switch (hxc_l_tmp_call_result_n0.hxc_tag) {
     case hxc_caxecraft_content_ContentPackagePathResult_PathAccepted:
       {
@@ -12075,10 +11886,6 @@ bool hxc_caxecraft_content_RuntimeContentPack_validVoxelModelPath(hxc_string hxc
   {
     bool hxc_l_tmp_call_result_n4 = hxc_StringTools_endsWith(hxc_l_path, (hxc_string){ (const uint8_t *)".vox", 4, true, NULL });
     hxc_l_tmp_short_circuit_result_n3 = hxc_l_tmp_call_result_n4;
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return hxc_l_tmp_short_circuit_result_n3;
 }
@@ -12619,7 +12426,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validateOrder(struct hxc_caxecraft
 
 bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_reader, struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_airReference, struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_defaultAquaticReference, struct hxc_array_ref *hxc_l_features, struct hxc_array_ref *hxc_l_blocks, struct hxc_array_ref *hxc_l_fluids, struct hxc_array_ref *hxc_l_aquatic, struct hxc_array_ref *hxc_l_items, struct hxc_array_ref *hxc_l_npcs, struct hxc_array_ref *hxc_l_enemies, struct hxc_array_ref *hxc_l_drops, struct hxc_array_ref *hxc_l_effects, struct hxc_array_ref *hxc_l_editorObjects, struct hxc_array_ref *hxc_l_statefulObjects, struct hxc_array_ref *hxc_l_states)
 {
-  const void *volatile hxc_l_gc_roots[214] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[206] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_airReference;
   hxc_l_gc_roots[1] = (const void *)hxc_l_defaultAquaticReference;
   hxc_l_gc_roots[2] = (const void *)hxc_l_features;
@@ -12635,7 +12442,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
   hxc_l_gc_roots[12] = (const void *)hxc_l_statefulObjects;
   hxc_l_gc_roots[13] = (const void *)hxc_l_states;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 214, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 206, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -13152,15 +12959,12 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n115 = hxc_l_other;
-        hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_load_result_n115;
         if (hxc_l_tmp_load_result_n115 == NULL)
         {
           abort();
         }
         int32_t hxc_l_tmp_class_field_load_result_n116 = (*hxc_l_tmp_load_result_n115).hxc_base.hxc_line;
-        hxc_l_gc_roots[70] = (const void *)hxc_l_other;
         int32_t hxc_l_tmp_class_field_load_result_n118 = (*hxc_l_other).hxc_base.hxc_column;
-        hxc_l_gc_roots[71] = (const void *)hxc_l_other;
         int32_t hxc_l_tmp_class_field_load_result_n120 = (*hxc_l_other).hxc_storageCode;
         hxc_l_tmp_instance_call_argument_2_owner_n46 = (struct hxc_caxecraft_content_RuntimeSchemaErrorKind){ .hxc_tag = hxc_caxecraft_content_RuntimeSchemaErrorKind_SchemaDuplicateStorageCode, .hxc_payload.hxc_SchemaDuplicateStorageCode.hxc_code = hxc_l_tmp_class_field_load_result_n120 };
         hxc_caxecraft_content_RuntimeSchemaReader_rejectAt(hxc_l_reader, hxc_l_tmp_class_field_load_result_n116, hxc_l_tmp_class_field_load_result_n118, hxc_l_tmp_instance_call_argument_2_owner_n46);
@@ -13215,7 +13019,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     return false;
   }
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n132 = hxc_l_air;
-  hxc_l_gc_roots[72] = (const void *)hxc_l_tmp_load_result_n132;
+  hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_load_result_n132;
   if (hxc_l_tmp_load_result_n132 == NULL)
   {
     abort();
@@ -13225,7 +13029,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
   if (!(hxc_l_tmp_class_field_load_result_n133 != 0))
   {
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n134 = hxc_l_air;
-    hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_load_result_n134;
+    hxc_l_gc_roots[70] = (const void *)hxc_l_tmp_load_result_n134;
     if (hxc_l_tmp_load_result_n134 == NULL)
     {
       abort();
@@ -13238,7 +13042,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
   if (!hxc_l_tmp_short_circuit_load_result_n136)
   {
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n137 = hxc_l_air;
-    hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_load_result_n137;
+    hxc_l_gc_roots[71] = (const void *)hxc_l_tmp_load_result_n137;
     if (hxc_l_tmp_load_result_n137 == NULL)
     {
       abort();
@@ -13260,13 +13064,11 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n144 = hxc_l_air;
-    hxc_l_gc_roots[75] = (const void *)hxc_l_tmp_load_result_n144;
     if (hxc_l_tmp_load_result_n144 == NULL)
     {
       abort();
     }
     int32_t hxc_l_tmp_class_field_load_result_n145 = (*hxc_l_tmp_load_result_n144).hxc_base.hxc_line;
-    hxc_l_gc_roots[76] = (const void *)hxc_l_air;
     int32_t hxc_l_tmp_class_field_load_result_n147 = (*hxc_l_air).hxc_base.hxc_column;
     hxc_l_tmp_enum_payload_0_owner_n55 = (hxc_string){ (const uint8_t *)"airBlock", 8, true, NULL };
     if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n55) != HXC_STATUS_OK)
@@ -13283,7 +13085,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     return false;
   }
   struct hxc_array_ref *hxc_l_tmp_load_result_n151 = hxc_l_kinds;
-  hxc_l_gc_roots[77] = (const void *)hxc_l_tmp_load_result_n151;
+  hxc_l_gc_roots[72] = (const void *)hxc_l_tmp_load_result_n151;
   if (hxc_l_defaultAquaticReference == NULL)
   {
     abort();
@@ -13299,7 +13101,6 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
   }
   if (hxc_l_tmp_string_equality_result_result_n156)
   {
-    hxc_l_gc_roots[78] = (const void *)hxc_l_kinds;
     bool hxc_l_tmp_call_result_n158 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_defaultAquaticReference, (hxc_string){ (const uint8_t *)"defaultAquaticProfile", 21, true, NULL }, (hxc_string){ (const uint8_t *)"aquatic profile", 15, true, NULL }, hxc_l_kinds);
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
@@ -13325,19 +13126,19 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[79] = (const void *)hxc_l_tmp_array_get_result_n162;
+    hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_array_get_result_n162;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_block_h42f6ff2128c0 = hxc_l_tmp_array_get_result_n162;
     hxc_l_g_h466b37c3654f = hxc_i32_add_wrapping(hxc_l_g_h466b37c3654f, 1);
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeBlockDefinition *hxc_l_tmp_load_result_n164 = hxc_l_block_h42f6ff2128c0;
-    hxc_l_gc_roots[80] = (const void *)hxc_l_tmp_load_result_n164;
+    hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_load_result_n164;
     if (hxc_l_tmp_load_result_n164 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n165 = (*hxc_l_tmp_load_result_n164).hxc_dropItem;
-    hxc_l_gc_roots[81] = hxc_l_tmp_class_field_load_result_n165.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n165.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[75] = hxc_l_tmp_class_field_load_result_n165.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n165.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_g_h06eb470d909d = hxc_l_tmp_class_field_load_result_n165;
-    hxc_l_gc_roots[82] = hxc_l_g_h06eb470d909d.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h06eb470d909d.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[76] = hxc_l_g_h06eb470d909d.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h06eb470d909d.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     switch (hxc_l_g_h06eb470d909d.hxc_tag) {
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
         {
@@ -13345,18 +13146,18 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         }
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
         {
-          hxc_l_gc_roots[83] = hxc_l_g_h06eb470d909d.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h06eb470d909d.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+          hxc_l_gc_roots[77] = hxc_l_g_h06eb470d909d.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h06eb470d909d.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
           if (hxc_l_g_h06eb470d909d.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n168 = hxc_l_g_h06eb470d909d.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference;
-          hxc_l_gc_roots[84] = (const void *)hxc_l_tmp_enum_payload_project_n168;
+          hxc_l_gc_roots[78] = (const void *)hxc_l_tmp_enum_payload_project_n168;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_reference_h065dcec8be6e = hxc_l_tmp_enum_payload_project_n168;
           struct hxc_array_ref *hxc_l_tmp_load_result_n169 = hxc_l_kinds;
-          hxc_l_gc_roots[85] = (const void *)hxc_l_tmp_load_result_n169;
+          hxc_l_gc_roots[79] = (const void *)hxc_l_tmp_load_result_n169;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n170 = hxc_l_reference_h065dcec8be6e;
-          hxc_l_gc_roots[86] = (const void *)hxc_l_tmp_load_result_n170;
+          hxc_l_gc_roots[80] = (const void *)hxc_l_tmp_load_result_n170;
           if (hxc_l_tmp_load_result_n170 == NULL)
           {
             abort();
@@ -13370,8 +13171,8 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           if (hxc_l_tmp_string_equality_result_result_n175)
           {
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n176 = hxc_l_reference_h065dcec8be6e;
-            hxc_l_gc_roots[87] = (const void *)hxc_l_tmp_load_result_n176;
-            hxc_l_gc_roots[88] = (const void *)hxc_l_kinds;
+            hxc_l_gc_roots[81] = (const void *)hxc_l_tmp_load_result_n176;
+            hxc_l_gc_roots[82] = (const void *)hxc_l_kinds;
             bool hxc_l_tmp_call_result_n178 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_load_result_n176, (hxc_string){ (const uint8_t *)"block.dropItem", 14, true, NULL }, (hxc_string){ (const uint8_t *)"item", 4, true, NULL }, hxc_l_kinds);
             hxc_l_tmp_short_circuit_result_n65 = !hxc_l_tmp_call_result_n178;
           }
@@ -13414,19 +13215,19 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[89] = (const void *)hxc_l_tmp_array_get_result_n183;
+    hxc_l_gc_roots[83] = (const void *)hxc_l_tmp_array_get_result_n183;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_item_h726aed8b6f4a = hxc_l_tmp_array_get_result_n183;
     hxc_l_g_h86adc4c81552 = hxc_i32_add_wrapping(hxc_l_g_h86adc4c81552, 1);
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_load_result_n185 = hxc_l_item_h726aed8b6f4a;
-    hxc_l_gc_roots[90] = (const void *)hxc_l_tmp_load_result_n185;
+    hxc_l_gc_roots[84] = (const void *)hxc_l_tmp_load_result_n185;
     if (hxc_l_tmp_load_result_n185 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n186 = (*hxc_l_tmp_load_result_n185).hxc_placementBlock;
-    hxc_l_gc_roots[91] = hxc_l_tmp_class_field_load_result_n186.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n186.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[85] = hxc_l_tmp_class_field_load_result_n186.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n186.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_g_h6f4375fd2d8a = hxc_l_tmp_class_field_load_result_n186;
-    hxc_l_gc_roots[92] = hxc_l_g_h6f4375fd2d8a.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h6f4375fd2d8a.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[86] = hxc_l_g_h6f4375fd2d8a.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h6f4375fd2d8a.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     switch (hxc_l_g_h6f4375fd2d8a.hxc_tag) {
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
         {
@@ -13434,18 +13235,18 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         }
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
         {
-          hxc_l_gc_roots[93] = hxc_l_g_h6f4375fd2d8a.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h6f4375fd2d8a.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+          hxc_l_gc_roots[87] = hxc_l_g_h6f4375fd2d8a.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h6f4375fd2d8a.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
           if (hxc_l_g_h6f4375fd2d8a.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n189 = hxc_l_g_h6f4375fd2d8a.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference;
-          hxc_l_gc_roots[94] = (const void *)hxc_l_tmp_enum_payload_project_n189;
+          hxc_l_gc_roots[88] = (const void *)hxc_l_tmp_enum_payload_project_n189;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_reference_hc1688cc8d5de = hxc_l_tmp_enum_payload_project_n189;
           struct hxc_array_ref *hxc_l_tmp_load_result_n190 = hxc_l_kinds;
-          hxc_l_gc_roots[95] = (const void *)hxc_l_tmp_load_result_n190;
+          hxc_l_gc_roots[89] = (const void *)hxc_l_tmp_load_result_n190;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n191 = hxc_l_reference_hc1688cc8d5de;
-          hxc_l_gc_roots[96] = (const void *)hxc_l_tmp_load_result_n191;
+          hxc_l_gc_roots[90] = (const void *)hxc_l_tmp_load_result_n191;
           if (hxc_l_tmp_load_result_n191 == NULL)
           {
             abort();
@@ -13459,8 +13260,8 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           if (hxc_l_tmp_string_equality_result_result_n196)
           {
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n197 = hxc_l_reference_hc1688cc8d5de;
-            hxc_l_gc_roots[97] = (const void *)hxc_l_tmp_load_result_n197;
-            hxc_l_gc_roots[98] = (const void *)hxc_l_kinds;
+            hxc_l_gc_roots[91] = (const void *)hxc_l_tmp_load_result_n197;
+            hxc_l_gc_roots[92] = (const void *)hxc_l_kinds;
             bool hxc_l_tmp_call_result_n199 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_load_result_n197, (hxc_string){ (const uint8_t *)"item.placementBlock", 19, true, NULL }, (hxc_string){ (const uint8_t *)"block", 5, true, NULL }, hxc_l_kinds);
             hxc_l_tmp_short_circuit_result_n72 = !hxc_l_tmp_call_result_n199;
           }
@@ -13485,15 +13286,15 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         }
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_load_result_n201 = hxc_l_item_h726aed8b6f4a;
-    hxc_l_gc_roots[99] = (const void *)hxc_l_tmp_load_result_n201;
+    hxc_l_gc_roots[93] = (const void *)hxc_l_tmp_load_result_n201;
     if (hxc_l_tmp_load_result_n201 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n202 = (*hxc_l_tmp_load_result_n201).hxc_aquaticProfile;
-    hxc_l_gc_roots[100] = hxc_l_tmp_class_field_load_result_n202.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n202.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[94] = hxc_l_tmp_class_field_load_result_n202.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_tmp_class_field_load_result_n202.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_g_h4204f5336999 = hxc_l_tmp_class_field_load_result_n202;
-    hxc_l_gc_roots[101] = hxc_l_g_h4204f5336999.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h4204f5336999.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+    hxc_l_gc_roots[95] = hxc_l_g_h4204f5336999.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h4204f5336999.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
     switch (hxc_l_g_h4204f5336999.hxc_tag) {
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
         {
@@ -13501,18 +13302,18 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         }
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
         {
-          hxc_l_gc_roots[102] = hxc_l_g_h4204f5336999.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h4204f5336999.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
+          hxc_l_gc_roots[96] = hxc_l_g_h4204f5336999.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady ? (const void *)hxc_l_g_h4204f5336999.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference : NULL;
           if (hxc_l_g_h4204f5336999.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n205 = hxc_l_g_h4204f5336999.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference;
-          hxc_l_gc_roots[103] = (const void *)hxc_l_tmp_enum_payload_project_n205;
+          hxc_l_gc_roots[97] = (const void *)hxc_l_tmp_enum_payload_project_n205;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_reference_he95ecf24d55d = hxc_l_tmp_enum_payload_project_n205;
           struct hxc_array_ref *hxc_l_tmp_load_result_n206 = hxc_l_kinds;
-          hxc_l_gc_roots[104] = (const void *)hxc_l_tmp_load_result_n206;
+          hxc_l_gc_roots[98] = (const void *)hxc_l_tmp_load_result_n206;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n207 = hxc_l_reference_he95ecf24d55d;
-          hxc_l_gc_roots[105] = (const void *)hxc_l_tmp_load_result_n207;
+          hxc_l_gc_roots[99] = (const void *)hxc_l_tmp_load_result_n207;
           if (hxc_l_tmp_load_result_n207 == NULL)
           {
             abort();
@@ -13526,8 +13327,8 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           if (hxc_l_tmp_string_equality_result_result_n212)
           {
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n213 = hxc_l_reference_he95ecf24d55d;
-            hxc_l_gc_roots[106] = (const void *)hxc_l_tmp_load_result_n213;
-            hxc_l_gc_roots[107] = (const void *)hxc_l_kinds;
+            hxc_l_gc_roots[100] = (const void *)hxc_l_tmp_load_result_n213;
+            hxc_l_gc_roots[101] = (const void *)hxc_l_kinds;
             bool hxc_l_tmp_call_result_n215 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_load_result_n213, (hxc_string){ (const uint8_t *)"item.aquaticProfile", 19, true, NULL }, (hxc_string){ (const uint8_t *)"aquatic profile", 15, true, NULL }, hxc_l_kinds);
             hxc_l_tmp_short_circuit_result_n77 = !hxc_l_tmp_call_result_n215;
           }
@@ -13570,38 +13371,38 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[108] = (const void *)hxc_l_tmp_array_get_result_n220;
+    hxc_l_gc_roots[102] = (const void *)hxc_l_tmp_array_get_result_n220;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_drop = hxc_l_tmp_array_get_result_n220;
     hxc_l_g_h9dc81cdb26e9 = hxc_i32_add_wrapping(hxc_l_g_h9dc81cdb26e9, 1);
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_tmp_load_result_n222 = hxc_l_drop;
-    hxc_l_gc_roots[109] = (const void *)hxc_l_tmp_load_result_n222;
+    hxc_l_gc_roots[103] = (const void *)hxc_l_tmp_load_result_n222;
     if (hxc_l_tmp_load_result_n222 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_class_field_load_result_n223 = (*hxc_l_tmp_load_result_n222).hxc_item;
-    hxc_l_gc_roots[110] = (const void *)hxc_l_tmp_class_field_load_result_n223;
+    hxc_l_gc_roots[104] = (const void *)hxc_l_tmp_class_field_load_result_n223;
     if (hxc_l_tmp_class_field_load_result_n223 == NULL)
     {
       abort();
     }
     hxc_string hxc_l_tmp_class_field_load_result_n224 = (*hxc_l_tmp_class_field_load_result_n223).hxc_id;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_call_result_n225 = hxc_caxecraft_content_RuntimeContentPack_findItemDefinition(hxc_l_items, hxc_l_tmp_class_field_load_result_n224);
-    hxc_l_gc_roots[111] = (const void *)hxc_l_tmp_call_result_n225;
+    hxc_l_gc_roots[105] = (const void *)hxc_l_tmp_call_result_n225;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_item_h8772c19caf9f = hxc_l_tmp_call_result_n225;
-    hxc_l_gc_roots[112] = (const void *)hxc_l_item_h8772c19caf9f;
-    hxc_l_gc_roots[113] = (const void *)NULL;
+    hxc_l_gc_roots[106] = (const void *)hxc_l_item_h8772c19caf9f;
+    hxc_l_gc_roots[107] = (const void *)NULL;
     if (hxc_l_item_h8772c19caf9f == NULL)
     {
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_tmp_load_result_n227 = hxc_l_drop;
-      hxc_l_gc_roots[114] = (const void *)hxc_l_tmp_load_result_n227;
+      hxc_l_gc_roots[108] = (const void *)hxc_l_tmp_load_result_n227;
       if (hxc_l_tmp_load_result_n227 == NULL)
       {
         abort();
       }
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_class_field_load_result_n228 = (*hxc_l_tmp_load_result_n227).hxc_item;
-      hxc_l_gc_roots[115] = (const void *)hxc_l_tmp_class_field_load_result_n228;
-      hxc_l_gc_roots[116] = (const void *)hxc_l_kinds;
+      hxc_l_gc_roots[109] = (const void *)hxc_l_tmp_class_field_load_result_n228;
+      hxc_l_gc_roots[110] = (const void *)hxc_l_kinds;
       bool hxc_l_tmp_call_result_n230 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_class_field_load_result_n228, (hxc_string){ (const uint8_t *)"drop.item", 9, true, NULL }, (hxc_string){ (const uint8_t *)"item", 4, true, NULL }, hxc_l_kinds);
       if (!hxc_l_tmp_call_result_n230)
       {
@@ -13615,14 +13416,14 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     else
     {
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_tmp_load_result_n231 = hxc_l_drop;
-      hxc_l_gc_roots[117] = (const void *)hxc_l_tmp_load_result_n231;
+      hxc_l_gc_roots[111] = (const void *)hxc_l_tmp_load_result_n231;
       if (hxc_l_tmp_load_result_n231 == NULL)
       {
         abort();
       }
       int32_t hxc_l_tmp_class_field_load_result_n232 = (*hxc_l_tmp_load_result_n231).hxc_quantity;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_load_result_n233 = hxc_l_item_h8772c19caf9f;
-      hxc_l_gc_roots[118] = (const void *)hxc_l_tmp_load_result_n233;
+      hxc_l_gc_roots[112] = (const void *)hxc_l_tmp_load_result_n233;
       if (hxc_l_tmp_load_result_n233 == NULL)
       {
         abort();
@@ -13635,13 +13436,11 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeDropDefinition *hxc_l_tmp_load_result_n235 = hxc_l_drop;
-        hxc_l_gc_roots[119] = (const void *)hxc_l_tmp_load_result_n235;
         if (hxc_l_tmp_load_result_n235 == NULL)
         {
           abort();
         }
         int32_t hxc_l_tmp_class_field_load_result_n236 = (*hxc_l_tmp_load_result_n235).hxc_base.hxc_line;
-        hxc_l_gc_roots[120] = (const void *)hxc_l_drop;
         int32_t hxc_l_tmp_class_field_load_result_n238 = (*hxc_l_drop).hxc_base.hxc_column;
         hxc_l_tmp_enum_payload_0_owner_n81 = (hxc_string){ (const uint8_t *)"drop.quantity", 13, true, NULL };
         if (hxc_string_retain(hxc_l_tmp_enum_payload_0_owner_n81) != HXC_STATUS_OK)
@@ -13677,19 +13476,19 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[121] = (const void *)hxc_l_tmp_array_get_result_n245;
+    hxc_l_gc_roots[113] = (const void *)hxc_l_tmp_array_get_result_n245;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition *hxc_l_enemy = hxc_l_tmp_array_get_result_n245;
     hxc_l_g_h4c1d3e37451a = hxc_i32_add_wrapping(hxc_l_g_h4c1d3e37451a, 1);
     struct hxc_array_ref *hxc_l_tmp_load_result_n247 = hxc_l_kinds;
-    hxc_l_gc_roots[122] = (const void *)hxc_l_tmp_load_result_n247;
+    hxc_l_gc_roots[114] = (const void *)hxc_l_tmp_load_result_n247;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition *hxc_l_tmp_load_result_n248 = hxc_l_enemy;
-    hxc_l_gc_roots[123] = (const void *)hxc_l_tmp_load_result_n248;
+    hxc_l_gc_roots[115] = (const void *)hxc_l_tmp_load_result_n248;
     if (hxc_l_tmp_load_result_n248 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_class_field_load_result_n249 = (*hxc_l_tmp_load_result_n248).hxc_drop;
-    hxc_l_gc_roots[124] = (const void *)hxc_l_tmp_class_field_load_result_n249;
+    hxc_l_gc_roots[116] = (const void *)hxc_l_tmp_class_field_load_result_n249;
     if (hxc_l_tmp_class_field_load_result_n249 == NULL)
     {
       abort();
@@ -13703,14 +13502,14 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     if (hxc_l_tmp_string_equality_result_result_n254)
     {
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEnemyDefinition *hxc_l_tmp_load_result_n255 = hxc_l_enemy;
-      hxc_l_gc_roots[125] = (const void *)hxc_l_tmp_load_result_n255;
+      hxc_l_gc_roots[117] = (const void *)hxc_l_tmp_load_result_n255;
       if (hxc_l_tmp_load_result_n255 == NULL)
       {
         abort();
       }
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_class_field_load_result_n256 = (*hxc_l_tmp_load_result_n255).hxc_drop;
-      hxc_l_gc_roots[126] = (const void *)hxc_l_tmp_class_field_load_result_n256;
-      hxc_l_gc_roots[127] = (const void *)hxc_l_kinds;
+      hxc_l_gc_roots[118] = (const void *)hxc_l_tmp_class_field_load_result_n256;
+      hxc_l_gc_roots[119] = (const void *)hxc_l_kinds;
       bool hxc_l_tmp_call_result_n258 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_class_field_load_result_n256, (hxc_string){ (const uint8_t *)"enemy.drop", 10, true, NULL }, (hxc_string){ (const uint8_t *)"drop", 4, true, NULL }, hxc_l_kinds);
       hxc_l_tmp_short_circuit_result_n87 = !hxc_l_tmp_call_result_n258;
     }
@@ -13746,23 +13545,23 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[128] = (const void *)hxc_l_tmp_array_get_result_n263;
+    hxc_l_gc_roots[120] = (const void *)hxc_l_tmp_array_get_result_n263;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_object = hxc_l_tmp_array_get_result_n263;
     hxc_l_g_hc4f7af947d1e = hxc_i32_add_wrapping(hxc_l_g_hc4f7af947d1e, 1);
     int32_t hxc_l_g_h022a34b90c43 = 0;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_tmp_load_result_n265 = hxc_l_object;
-    hxc_l_gc_roots[129] = (const void *)hxc_l_tmp_load_result_n265;
+    hxc_l_gc_roots[121] = (const void *)hxc_l_tmp_load_result_n265;
     if (hxc_l_tmp_load_result_n265 == NULL)
     {
       abort();
     }
     struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n266 = (*hxc_l_tmp_load_result_n265).hxc_states;
-    hxc_l_gc_roots[130] = (const void *)hxc_l_tmp_class_field_load_result_n266;
+    hxc_l_gc_roots[122] = (const void *)hxc_l_tmp_class_field_load_result_n266;
     struct hxc_array_ref *hxc_l_g1 = hxc_l_tmp_class_field_load_result_n266;
     while (1)
     {
       int32_t hxc_l_tmp_load_result_n267 = hxc_l_g_h022a34b90c43;
-      hxc_l_gc_roots[131] = (const void *)hxc_l_g1;
+      hxc_l_gc_roots[123] = (const void *)hxc_l_g1;
       int32_t hxc_l_tmp_array_length_result_n269;
       if (hxc_array_ref_length(hxc_l_g1, &hxc_l_tmp_array_length_result_n269) != HXC_STATUS_OK)
       {
@@ -13773,19 +13572,19 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         break;
       }
       struct hxc_array_ref *hxc_l_tmp_load_result_n270 = hxc_l_g1;
-      hxc_l_gc_roots[132] = (const void *)hxc_l_tmp_load_result_n270;
+      hxc_l_gc_roots[124] = (const void *)hxc_l_tmp_load_result_n270;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *hxc_l_tmp_array_get_result_n272;
       if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n270, (size_t)hxc_l_g_h022a34b90c43, &hxc_l_tmp_array_get_result_n272) != HXC_STATUS_OK)
       {
         abort();
       }
-      hxc_l_gc_roots[133] = (const void *)hxc_l_tmp_array_get_result_n272;
+      hxc_l_gc_roots[125] = (const void *)hxc_l_tmp_array_get_result_n272;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *hxc_l_state = hxc_l_tmp_array_get_result_n272;
       hxc_l_g_h022a34b90c43 = hxc_i32_add_wrapping(hxc_l_g_h022a34b90c43, 1);
       struct hxc_array_ref *hxc_l_tmp_load_result_n274 = hxc_l_kinds;
-      hxc_l_gc_roots[134] = (const void *)hxc_l_tmp_load_result_n274;
+      hxc_l_gc_roots[126] = (const void *)hxc_l_tmp_load_result_n274;
       struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *hxc_l_tmp_load_result_n275 = hxc_l_state;
-      hxc_l_gc_roots[135] = (const void *)hxc_l_tmp_load_result_n275;
+      hxc_l_gc_roots[127] = (const void *)hxc_l_tmp_load_result_n275;
       if (hxc_l_tmp_load_result_n275 == NULL)
       {
         abort();
@@ -13799,25 +13598,25 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
       if (hxc_l_tmp_string_equality_result_result_n280)
       {
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectState *hxc_l_tmp_load_result_n281 = hxc_l_state;
-        hxc_l_gc_roots[136] = (const void *)hxc_l_tmp_load_result_n281;
+        hxc_l_gc_roots[128] = (const void *)hxc_l_tmp_load_result_n281;
         if (hxc_l_tmp_load_result_n281 == NULL)
         {
           abort();
         }
         hxc_string hxc_l_tmp_class_field_load_result_n282 = (*hxc_l_tmp_load_result_n281).hxc_base.hxc_id;
-        hxc_l_gc_roots[137] = (const void *)hxc_l_state;
+        hxc_l_gc_roots[129] = (const void *)hxc_l_state;
         int32_t hxc_l_tmp_class_field_load_result_n284 = (*hxc_l_state).hxc_base.hxc_line;
-        hxc_l_gc_roots[138] = (const void *)hxc_l_state;
+        hxc_l_gc_roots[130] = (const void *)hxc_l_state;
         int32_t hxc_l_tmp_class_field_load_result_n286 = (*hxc_l_state).hxc_base.hxc_column;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_managed_class_result_n287 = NULL;
         if (hxc_gc_allocate(&hxc_program_gc, &hxc_caxecraft_content_RuntimeContentPack_RuntimeReference_descriptor, (void **)&hxc_l_tmp_managed_class_result_n287) != HXC_STATUS_OK)
         {
           abort();
         }
-        hxc_l_gc_roots[139] = (const void *)hxc_l_tmp_managed_class_result_n287;
+        hxc_l_gc_roots[131] = (const void *)hxc_l_tmp_managed_class_result_n287;
         hxc_compiler_constructor_caxecraft_content_RuntimeContentPack_RuntimeReference(hxc_l_tmp_managed_class_result_n287, hxc_l_tmp_class_field_load_result_n282, hxc_l_tmp_class_field_load_result_n284, hxc_l_tmp_class_field_load_result_n286);
-        hxc_l_gc_roots[140] = (const void *)hxc_l_tmp_managed_class_result_n287;
-        hxc_l_gc_roots[141] = (const void *)hxc_l_kinds;
+        hxc_l_gc_roots[132] = (const void *)hxc_l_tmp_managed_class_result_n287;
+        hxc_l_gc_roots[133] = (const void *)hxc_l_kinds;
         bool hxc_l_tmp_call_result_n289 = hxc_caxecraft_content_RuntimeContentPack_rejectReference(hxc_l_reader, hxc_l_tmp_managed_class_result_n287, (hxc_string){ (const uint8_t *)"statefulObject.states", 21, true, NULL }, (hxc_string){ (const uint8_t *)"state", 5, true, NULL }, hxc_l_kinds);
         hxc_l_tmp_short_circuit_result_n95 = !hxc_l_tmp_call_result_n289;
       }
@@ -13854,71 +13653,71 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
     {
       abort();
     }
-    hxc_l_gc_roots[142] = (const void *)hxc_l_tmp_array_get_result_n294;
+    hxc_l_gc_roots[134] = (const void *)hxc_l_tmp_array_get_result_n294;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_entry_haa628f1bd869 = hxc_l_tmp_array_get_result_n294;
     hxc_l_g_h94a1d1eb8132 = hxc_i32_add_wrapping(hxc_l_g_h94a1d1eb8132, 1);
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_tmp_load_result_n296 = hxc_l_entry_haa628f1bd869;
-    hxc_l_gc_roots[143] = (const void *)hxc_l_tmp_load_result_n296;
+    hxc_l_gc_roots[135] = (const void *)hxc_l_tmp_load_result_n296;
     if (hxc_l_tmp_load_result_n296 == NULL)
     {
       abort();
     }
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_tmp_class_field_load_result_n297 = (*hxc_l_tmp_load_result_n296).hxc_recipe;
-    hxc_l_gc_roots[144] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-    hxc_l_gc_roots[145] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-    hxc_l_gc_roots[146] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-    hxc_l_gc_roots[147] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-    hxc_l_gc_roots[148] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-    hxc_l_gc_roots[149] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-    hxc_l_gc_roots[150] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-    hxc_l_gc_roots[151] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+    hxc_l_gc_roots[136] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+    hxc_l_gc_roots[137] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+    hxc_l_gc_roots[138] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+    hxc_l_gc_roots[139] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+    hxc_l_gc_roots[140] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+    hxc_l_gc_roots[141] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+    hxc_l_gc_roots[142] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+    hxc_l_gc_roots[143] = hxc_l_tmp_class_field_load_result_n297.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n297.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
     struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_g_hf6136f1929f7 = hxc_l_tmp_class_field_load_result_n297;
-    hxc_l_gc_roots[152] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-    hxc_l_gc_roots[153] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-    hxc_l_gc_roots[154] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-    hxc_l_gc_roots[155] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-    hxc_l_gc_roots[156] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-    hxc_l_gc_roots[157] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-    hxc_l_gc_roots[158] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-    hxc_l_gc_roots[159] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+    hxc_l_gc_roots[144] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+    hxc_l_gc_roots[145] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+    hxc_l_gc_roots[146] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+    hxc_l_gc_roots[147] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+    hxc_l_gc_roots[148] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+    hxc_l_gc_roots[149] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+    hxc_l_gc_roots[150] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+    hxc_l_gc_roots[151] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
     switch (hxc_l_g_hf6136f1929f7.hxc_tag) {
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject:
         {
-          hxc_l_gc_roots[160] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-          hxc_l_gc_roots[161] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-          hxc_l_gc_roots[162] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-          hxc_l_gc_roots[163] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-          hxc_l_gc_roots[164] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-          hxc_l_gc_roots[165] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-          hxc_l_gc_roots[166] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-          hxc_l_gc_roots[167] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+          hxc_l_gc_roots[152] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+          hxc_l_gc_roots[153] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+          hxc_l_gc_roots[154] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+          hxc_l_gc_roots[155] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+          hxc_l_gc_roots[156] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+          hxc_l_gc_roots[157] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+          hxc_l_gc_roots[158] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+          hxc_l_gc_roots[159] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
           if (hxc_l_g_hf6136f1929f7.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n300 = hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType;
-          hxc_l_gc_roots[168] = (const void *)hxc_l_tmp_enum_payload_project_n300;
+          hxc_l_gc_roots[160] = (const void *)hxc_l_tmp_enum_payload_project_n300;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_objectType = hxc_l_tmp_enum_payload_project_n300;
-          hxc_l_gc_roots[169] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-          hxc_l_gc_roots[170] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-          hxc_l_gc_roots[171] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-          hxc_l_gc_roots[172] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-          hxc_l_gc_roots[173] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-          hxc_l_gc_roots[174] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-          hxc_l_gc_roots[175] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-          hxc_l_gc_roots[176] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+          hxc_l_gc_roots[161] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+          hxc_l_gc_roots[162] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+          hxc_l_gc_roots[163] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+          hxc_l_gc_roots[164] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+          hxc_l_gc_roots[165] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+          hxc_l_gc_roots[166] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+          hxc_l_gc_roots[167] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+          hxc_l_gc_roots[168] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
           if (hxc_l_g_hf6136f1929f7.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n302 = hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState;
-          hxc_l_gc_roots[177] = (const void *)hxc_l_tmp_enum_payload_project_n302;
+          hxc_l_gc_roots[169] = (const void *)hxc_l_tmp_enum_payload_project_n302;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_initialState = hxc_l_tmp_enum_payload_project_n302;
           struct hxc_array_ref *hxc_l_tmp_load_result_n303 = hxc_l_kinds;
-          hxc_l_gc_roots[178] = (const void *)hxc_l_tmp_load_result_n303;
+          hxc_l_gc_roots[170] = (const void *)hxc_l_tmp_load_result_n303;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n304 = hxc_l_objectType;
-          hxc_l_gc_roots[179] = (const void *)hxc_l_tmp_load_result_n304;
-          hxc_l_gc_roots[180] = (const void *)hxc_l_initialState;
+          hxc_l_gc_roots[171] = (const void *)hxc_l_tmp_load_result_n304;
+          hxc_l_gc_roots[172] = (const void *)hxc_l_initialState;
           struct hxc_array_ref *hxc_l_tmp_array_create_result_n306 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_array_41c88330_descriptor, (void **)&hxc_l_tmp_array_create_result_n306) != HXC_STATUS_OK)
           {
@@ -13932,7 +13731,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           {
             abort();
           }
-          hxc_l_gc_roots[181] = (const void *)hxc_l_tmp_array_create_result_n306;
+          hxc_l_gc_roots[173] = (const void *)hxc_l_tmp_array_create_result_n306;
           bool hxc_l_tmp_call_result_n307 = hxc_caxecraft_content_RuntimeContentPack_validateEditorObjectStates(hxc_l_reader, hxc_l_tmp_load_result_n303, hxc_l_statefulObjects, hxc_l_tmp_load_result_n304, hxc_l_tmp_array_create_result_n306, (hxc_string){ (const uint8_t *)"objectType", 10, true, NULL }, (hxc_string){ (const uint8_t *)"initialState", 12, true, NULL });
           if (!hxc_l_tmp_call_result_n307)
           {
@@ -13946,47 +13745,47 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
         }
       case hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair:
         {
-          hxc_l_gc_roots[182] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-          hxc_l_gc_roots[183] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-          hxc_l_gc_roots[184] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-          hxc_l_gc_roots[185] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-          hxc_l_gc_roots[186] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-          hxc_l_gc_roots[187] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-          hxc_l_gc_roots[188] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-          hxc_l_gc_roots[189] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+          hxc_l_gc_roots[174] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+          hxc_l_gc_roots[175] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+          hxc_l_gc_roots[176] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+          hxc_l_gc_roots[177] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+          hxc_l_gc_roots[178] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+          hxc_l_gc_roots[179] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+          hxc_l_gc_roots[180] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+          hxc_l_gc_roots[181] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
           if (hxc_l_g_hf6136f1929f7.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_tmp_enum_payload_project_n309 = hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source;
-          hxc_l_gc_roots[190] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_activeState;
-          hxc_l_gc_roots[191] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_initialState;
-          hxc_l_gc_roots[192] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_objectType;
+          hxc_l_gc_roots[182] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_activeState;
+          hxc_l_gc_roots[183] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_initialState;
+          hxc_l_gc_roots[184] = (const void *)hxc_l_tmp_enum_payload_project_n309.hxc_objectType;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_source = hxc_l_tmp_enum_payload_project_n309;
-          hxc_l_gc_roots[193] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-          hxc_l_gc_roots[194] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-          hxc_l_gc_roots[195] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-          hxc_l_gc_roots[196] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-          hxc_l_gc_roots[197] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-          hxc_l_gc_roots[198] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-          hxc_l_gc_roots[199] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-          hxc_l_gc_roots[200] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+          hxc_l_gc_roots[185] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+          hxc_l_gc_roots[186] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+          hxc_l_gc_roots[187] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+          hxc_l_gc_roots[188] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+          hxc_l_gc_roots[189] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+          hxc_l_gc_roots[190] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+          hxc_l_gc_roots[191] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+          hxc_l_gc_roots[192] = hxc_l_g_hf6136f1929f7.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
           if (hxc_l_g_hf6136f1929f7.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair)
           {
             abort();
           }
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_tmp_enum_payload_project_n311 = hxc_l_g_hf6136f1929f7.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target;
-          hxc_l_gc_roots[201] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_activeState;
-          hxc_l_gc_roots[202] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_initialState;
-          hxc_l_gc_roots[203] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_objectType;
+          hxc_l_gc_roots[193] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_activeState;
+          hxc_l_gc_roots[194] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_initialState;
+          hxc_l_gc_roots[195] = (const void *)hxc_l_tmp_enum_payload_project_n311.hxc_objectType;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_target = hxc_l_tmp_enum_payload_project_n311;
           struct hxc_array_ref *hxc_l_tmp_load_result_n312 = hxc_l_kinds;
-          hxc_l_gc_roots[204] = (const void *)hxc_l_tmp_load_result_n312;
+          hxc_l_gc_roots[196] = (const void *)hxc_l_tmp_load_result_n312;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n313 = hxc_l_source.hxc_objectType;
-          hxc_l_gc_roots[205] = (const void *)hxc_l_tmp_record_field_load_result_n313;
+          hxc_l_gc_roots[197] = (const void *)hxc_l_tmp_record_field_load_result_n313;
           struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n314 = hxc_l_source.hxc_initialState;
-          hxc_l_gc_roots[206] = (const void *)hxc_l_tmp_record_field_load_result_n314;
-          hxc_l_gc_roots[207] = (const void *)hxc_l_source.hxc_activeState;
+          hxc_l_gc_roots[198] = (const void *)hxc_l_tmp_record_field_load_result_n314;
+          hxc_l_gc_roots[199] = (const void *)hxc_l_source.hxc_activeState;
           struct hxc_array_ref *hxc_l_tmp_array_create_result_n316 = NULL;
           if (hxc_gc_allocate(&hxc_program_gc, &hxc_array_41c88330_descriptor, (void **)&hxc_l_tmp_array_create_result_n316) != HXC_STATUS_OK)
           {
@@ -14004,18 +13803,18 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
           {
             abort();
           }
-          hxc_l_gc_roots[208] = (const void *)hxc_l_tmp_array_create_result_n316;
+          hxc_l_gc_roots[200] = (const void *)hxc_l_tmp_array_create_result_n316;
           bool hxc_l_tmp_call_result_n317 = hxc_caxecraft_content_RuntimeContentPack_validateEditorObjectStates(hxc_l_reader, hxc_l_tmp_load_result_n312, hxc_l_statefulObjects, hxc_l_tmp_record_field_load_result_n313, hxc_l_tmp_array_create_result_n316, (hxc_string){ (const uint8_t *)"objectType", 10, true, NULL }, (hxc_string){ (const uint8_t *)"sourceState", 11, true, NULL });
           bool hxc_l_tmp_short_circuit_result_n103 = !hxc_l_tmp_call_result_n317;
           if (!!hxc_l_tmp_call_result_n317)
           {
             struct hxc_array_ref *hxc_l_tmp_load_result_n318 = hxc_l_kinds;
-            hxc_l_gc_roots[209] = (const void *)hxc_l_tmp_load_result_n318;
+            hxc_l_gc_roots[201] = (const void *)hxc_l_tmp_load_result_n318;
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n319 = hxc_l_target.hxc_objectType;
-            hxc_l_gc_roots[210] = (const void *)hxc_l_tmp_record_field_load_result_n319;
+            hxc_l_gc_roots[202] = (const void *)hxc_l_tmp_record_field_load_result_n319;
             struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n320 = hxc_l_target.hxc_initialState;
-            hxc_l_gc_roots[211] = (const void *)hxc_l_tmp_record_field_load_result_n320;
-            hxc_l_gc_roots[212] = (const void *)hxc_l_target.hxc_activeState;
+            hxc_l_gc_roots[203] = (const void *)hxc_l_tmp_record_field_load_result_n320;
+            hxc_l_gc_roots[204] = (const void *)hxc_l_target.hxc_activeState;
             struct hxc_array_ref *hxc_l_tmp_array_create_result_n322 = NULL;
             if (hxc_gc_allocate(&hxc_program_gc, &hxc_array_41c88330_descriptor, (void **)&hxc_l_tmp_array_create_result_n322) != HXC_STATUS_OK)
             {
@@ -14033,7 +13832,7 @@ bool hxc_caxecraft_content_RuntimeContentPack_validatePack(struct hxc_caxecraft_
             {
               abort();
             }
-            hxc_l_gc_roots[213] = (const void *)hxc_l_tmp_array_create_result_n322;
+            hxc_l_gc_roots[205] = (const void *)hxc_l_tmp_array_create_result_n322;
             bool hxc_l_tmp_call_result_n323 = hxc_caxecraft_content_RuntimeContentPack_validateEditorObjectStates(hxc_l_reader, hxc_l_tmp_load_result_n318, hxc_l_statefulObjects, hxc_l_tmp_record_field_load_result_n319, hxc_l_tmp_array_create_result_n322, (hxc_string){ (const uint8_t *)"targetObjectType", 16, true, NULL }, (hxc_string){ (const uint8_t *)"targetState", 11, true, NULL });
             hxc_l_tmp_short_circuit_result_n103 = !hxc_l_tmp_call_result_n323;
           }
@@ -14528,10 +14327,10 @@ int32_t hxc_caxecraft_content_RuntimeContentRegistry_dropQuantityById(struct hxc
 
 struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeContentRegistry_editorObjectAt(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, int32_t hxc_l_index)
 {
-  const void *volatile hxc_l_gc_roots[75] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+  const void *volatile hxc_l_gc_roots[72] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
   hxc_l_gc_roots[0] = (const void *)hxc_l_self;
   struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 75, &hxc_l_gc_frame) != HXC_STATUS_OK)
+  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 72, &hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }
@@ -14554,7 +14353,6 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
   }
   if (hxc_l_tmp_short_circuit_result_n2)
   {
-    hxc_l_gc_roots[2] = (const void *)NULL;
     if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
     {
       abort();
@@ -14566,74 +14364,74 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
     abort();
   }
   struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_self).hxc_editorObjects;
-  hxc_l_gc_roots[3] = (const void *)hxc_l_tmp_class_field_load_result_n3;
+  hxc_l_gc_roots[2] = (const void *)hxc_l_tmp_class_field_load_result_n3;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_tmp_array_get_result_n4;
   if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n3, (size_t)hxc_l_index, &hxc_l_tmp_array_get_result_n4) != HXC_STATUS_OK)
   {
     abort();
   }
-  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_array_get_result_n4;
+  hxc_l_gc_roots[3] = (const void *)hxc_l_tmp_array_get_result_n4;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_entry = hxc_l_tmp_array_get_result_n4;
   struct hxc_caxecraft_content_EditorObjectRecipeKind hxc_l_kind = { 0 };
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_tmp_load_result_n5 = hxc_l_entry;
-  hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_load_result_n5;
+  hxc_l_gc_roots[4] = (const void *)hxc_l_tmp_load_result_n5;
   if (hxc_l_tmp_load_result_n5 == NULL)
   {
     abort();
   }
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_tmp_class_field_load_result_n6 = (*hxc_l_tmp_load_result_n5).hxc_recipe;
-  hxc_l_gc_roots[6] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-  hxc_l_gc_roots[7] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-  hxc_l_gc_roots[8] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-  hxc_l_gc_roots[9] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-  hxc_l_gc_roots[10] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-  hxc_l_gc_roots[11] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-  hxc_l_gc_roots[12] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-  hxc_l_gc_roots[13] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+  hxc_l_gc_roots[5] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+  hxc_l_gc_roots[6] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+  hxc_l_gc_roots[7] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+  hxc_l_gc_roots[8] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+  hxc_l_gc_roots[9] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+  hxc_l_gc_roots[10] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+  hxc_l_gc_roots[11] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+  hxc_l_gc_roots[12] = hxc_l_tmp_class_field_load_result_n6.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_tmp_class_field_load_result_n6.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind hxc_l_g = hxc_l_tmp_class_field_load_result_n6;
-  hxc_l_gc_roots[14] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-  hxc_l_gc_roots[15] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-  hxc_l_gc_roots[16] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-  hxc_l_gc_roots[17] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-  hxc_l_gc_roots[18] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-  hxc_l_gc_roots[19] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-  hxc_l_gc_roots[20] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-  hxc_l_gc_roots[21] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+  hxc_l_gc_roots[13] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+  hxc_l_gc_roots[14] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+  hxc_l_gc_roots[15] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+  hxc_l_gc_roots[16] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+  hxc_l_gc_roots[17] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+  hxc_l_gc_roots[18] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+  hxc_l_gc_roots[19] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+  hxc_l_gc_roots[20] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
   switch (hxc_l_g.hxc_tag) {
     case hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject:
       {
-        hxc_l_gc_roots[22] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-        hxc_l_gc_roots[23] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-        hxc_l_gc_roots[24] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-        hxc_l_gc_roots[25] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-        hxc_l_gc_roots[26] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-        hxc_l_gc_roots[27] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-        hxc_l_gc_roots[28] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-        hxc_l_gc_roots[29] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+        hxc_l_gc_roots[21] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+        hxc_l_gc_roots[22] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+        hxc_l_gc_roots[23] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+        hxc_l_gc_roots[24] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+        hxc_l_gc_roots[25] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+        hxc_l_gc_roots[26] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+        hxc_l_gc_roots[27] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+        hxc_l_gc_roots[28] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
         if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject)
         {
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n9 = hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType;
-        hxc_l_gc_roots[30] = (const void *)hxc_l_tmp_enum_payload_project_n9;
+        hxc_l_gc_roots[29] = (const void *)hxc_l_tmp_enum_payload_project_n9;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_objectType = hxc_l_tmp_enum_payload_project_n9;
-        hxc_l_gc_roots[31] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-        hxc_l_gc_roots[32] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-        hxc_l_gc_roots[33] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-        hxc_l_gc_roots[34] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-        hxc_l_gc_roots[35] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-        hxc_l_gc_roots[36] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-        hxc_l_gc_roots[37] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-        hxc_l_gc_roots[38] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+        hxc_l_gc_roots[30] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+        hxc_l_gc_roots[31] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+        hxc_l_gc_roots[32] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+        hxc_l_gc_roots[33] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+        hxc_l_gc_roots[34] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+        hxc_l_gc_roots[35] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+        hxc_l_gc_roots[36] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+        hxc_l_gc_roots[37] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
         if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject)
         {
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n11 = hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState;
-        hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_enum_payload_project_n11;
+        hxc_l_gc_roots[38] = (const void *)hxc_l_tmp_enum_payload_project_n11;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_initialState = hxc_l_tmp_enum_payload_project_n11;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n12 = hxc_l_objectType;
-        hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n12;
+        hxc_l_gc_roots[39] = (const void *)hxc_l_tmp_load_result_n12;
         if (hxc_l_tmp_load_result_n12 == NULL)
         {
           abort();
@@ -14646,7 +14444,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_enum_payload_0_owned_load_result_n14 = hxc_l_tmp_enum_payload_0_owner_n8;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n15 = hxc_l_initialState;
-        hxc_l_gc_roots[41] = (const void *)hxc_l_tmp_load_result_n15;
+        hxc_l_gc_roots[40] = (const void *)hxc_l_tmp_load_result_n15;
         if (hxc_l_tmp_load_result_n15 == NULL)
         {
           abort();
@@ -14663,42 +14461,42 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
       }
     case hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair:
       {
-        hxc_l_gc_roots[42] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-        hxc_l_gc_roots[43] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-        hxc_l_gc_roots[44] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-        hxc_l_gc_roots[45] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-        hxc_l_gc_roots[46] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-        hxc_l_gc_roots[47] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-        hxc_l_gc_roots[48] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-        hxc_l_gc_roots[49] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+        hxc_l_gc_roots[41] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+        hxc_l_gc_roots[42] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+        hxc_l_gc_roots[43] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+        hxc_l_gc_roots[44] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+        hxc_l_gc_roots[45] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+        hxc_l_gc_roots[46] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+        hxc_l_gc_roots[47] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+        hxc_l_gc_roots[48] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
         if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair)
         {
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_tmp_enum_payload_project_n20 = hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source;
-        hxc_l_gc_roots[50] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_activeState;
-        hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_initialState;
-        hxc_l_gc_roots[52] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_objectType;
+        hxc_l_gc_roots[49] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_activeState;
+        hxc_l_gc_roots[50] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_initialState;
+        hxc_l_gc_roots[51] = (const void *)hxc_l_tmp_enum_payload_project_n20.hxc_objectType;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_source = hxc_l_tmp_enum_payload_project_n20;
-        hxc_l_gc_roots[53] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
-        hxc_l_gc_roots[54] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
-        hxc_l_gc_roots[55] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
-        hxc_l_gc_roots[56] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
-        hxc_l_gc_roots[57] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
-        hxc_l_gc_roots[58] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
-        hxc_l_gc_roots[59] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
-        hxc_l_gc_roots[60] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
+        hxc_l_gc_roots[52] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_objectType : NULL;
+        hxc_l_gc_roots[53] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeStatefulEditorObject ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeStatefulEditorObject.hxc_initialState : NULL;
+        hxc_l_gc_roots[54] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_activeState : NULL;
+        hxc_l_gc_roots[55] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_initialState : NULL;
+        hxc_l_gc_roots[56] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_source.hxc_objectType : NULL;
+        hxc_l_gc_roots[57] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_activeState : NULL;
+        hxc_l_gc_roots[58] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_initialState : NULL;
+        hxc_l_gc_roots[59] = hxc_l_g.hxc_tag == hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair ? (const void *)hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target.hxc_objectType : NULL;
         if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectRecipeKind_RuntimeLinkedStatefulPair)
         {
           abort();
         }
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_tmp_enum_payload_project_n22 = hxc_l_g.hxc_payload.hxc_RuntimeLinkedStatefulPair.hxc_target;
-        hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_activeState;
-        hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_initialState;
-        hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_objectType;
+        hxc_l_gc_roots[60] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_activeState;
+        hxc_l_gc_roots[61] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_initialState;
+        hxc_l_gc_roots[62] = (const void *)hxc_l_tmp_enum_payload_project_n22.hxc_objectType;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulTransitionRecipe hxc_l_target = hxc_l_tmp_enum_payload_project_n22;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n23 = hxc_l_source.hxc_objectType;
-        hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_record_field_load_result_n23;
+        hxc_l_gc_roots[63] = (const void *)hxc_l_tmp_record_field_load_result_n23;
         if (hxc_l_tmp_record_field_load_result_n23 == NULL)
         {
           abort();
@@ -14711,7 +14509,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_record_field_objectType_owned_load_result_n25 = hxc_l_tmp_record_field_objectType_owner_n12;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n26 = hxc_l_source.hxc_initialState;
-        hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_record_field_load_result_n26;
+        hxc_l_gc_roots[64] = (const void *)hxc_l_tmp_record_field_load_result_n26;
         if (hxc_l_tmp_record_field_load_result_n26 == NULL)
         {
           abort();
@@ -14724,7 +14522,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_record_field_initialState_owned_load_result_n28 = hxc_l_tmp_record_field_initialState_owner_n13;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n29 = hxc_l_source.hxc_activeState;
-        hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_record_field_load_result_n29;
+        hxc_l_gc_roots[65] = (const void *)hxc_l_tmp_record_field_load_result_n29;
         if (hxc_l_tmp_record_field_load_result_n29 == NULL)
         {
           abort();
@@ -14737,7 +14535,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_record_field_activeState_owned_load_result_n31 = hxc_l_tmp_record_field_activeState_owner_n14;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n33 = hxc_l_target.hxc_objectType;
-        hxc_l_gc_roots[67] = (const void *)hxc_l_tmp_record_field_load_result_n33;
+        hxc_l_gc_roots[66] = (const void *)hxc_l_tmp_record_field_load_result_n33;
         if (hxc_l_tmp_record_field_load_result_n33 == NULL)
         {
           abort();
@@ -14750,7 +14548,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_record_field_objectType_owned_load_result_n35 = hxc_l_tmp_record_field_objectType_owner_n15;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n36 = hxc_l_target.hxc_initialState;
-        hxc_l_gc_roots[68] = (const void *)hxc_l_tmp_record_field_load_result_n36;
+        hxc_l_gc_roots[67] = (const void *)hxc_l_tmp_record_field_load_result_n36;
         if (hxc_l_tmp_record_field_load_result_n36 == NULL)
         {
           abort();
@@ -14763,7 +14561,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         }
         hxc_string hxc_l_tmp_record_field_initialState_owned_load_result_n38 = hxc_l_tmp_record_field_initialState_owner_n16;
         struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_record_field_load_result_n39 = hxc_l_target.hxc_activeState;
-        hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_record_field_load_result_n39;
+        hxc_l_gc_roots[68] = (const void *)hxc_l_tmp_record_field_load_result_n39;
         if (hxc_l_tmp_record_field_load_result_n39 == NULL)
         {
           abort();
@@ -14786,15 +14584,15 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
   struct hxc_caxecraft_content_EditorObjectRecipeKind hxc_l_tmp_managed_flow_carrier_move_result_n44 = hxc_l_kind;
   hxc_l_tmp_managed_flow_owner_n18 = hxc_l_tmp_managed_flow_carrier_move_result_n44;
   struct hxc_caxecraft_content_RuntimeContentPack_RuntimeEditorObjectDefinition *hxc_l_tmp_load_result_n45 = hxc_l_entry;
-  hxc_l_gc_roots[70] = (const void *)hxc_l_tmp_load_result_n45;
+  hxc_l_gc_roots[69] = (const void *)hxc_l_tmp_load_result_n45;
   if (hxc_l_tmp_load_result_n45 == NULL)
   {
     abort();
   }
   hxc_string hxc_l_tmp_class_field_load_result_n46 = (*hxc_l_tmp_load_result_n45).hxc_base.hxc_id;
-  hxc_l_gc_roots[71] = (const void *)hxc_l_entry;
+  hxc_l_gc_roots[70] = (const void *)hxc_l_entry;
   hxc_string hxc_l_tmp_class_field_load_result_n48 = (*hxc_l_entry).hxc_labelEn;
-  hxc_l_gc_roots[72] = (const void *)hxc_l_entry;
+  hxc_l_gc_roots[71] = (const void *)hxc_l_entry;
   hxc_string hxc_l_tmp_class_field_load_result_n50 = (*hxc_l_entry).hxc_labelEsMx;
   struct hxc_caxecraft_content_EditorObjectRecipeKind hxc_l_tmp_managed_flow_owner_load_result_n51 = hxc_l_tmp_managed_flow_owner_n18;
   struct hxc_caxecraft_content_EditorObjectRecipe *hxc_l_tmp_managed_class_result_n52 = NULL;
@@ -14802,9 +14600,7 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
   {
     abort();
   }
-  hxc_l_gc_roots[73] = (const void *)hxc_l_tmp_managed_class_result_n52;
   hxc_compiler_constructor_caxecraft_content_EditorObjectRecipe(hxc_l_tmp_managed_class_result_n52, hxc_l_tmp_class_field_load_result_n46, hxc_l_tmp_class_field_load_result_n48, hxc_l_tmp_class_field_load_result_n50, hxc_l_tmp_managed_flow_owner_load_result_n51);
-  hxc_l_gc_roots[74] = (const void *)hxc_l_tmp_managed_class_result_n52;
   hxc_enum_cba8e44a_destroy(&hxc_l_tmp_managed_flow_owner_n18);
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {

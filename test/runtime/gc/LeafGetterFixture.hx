@@ -9,7 +9,8 @@ private final class FourCells {}
 
 	The factory return forces this object to escape automatic storage. Its
 	getters, `add`, and `addTwice` never allocate and call nothing that does, so
-	they need no frame. The factory allocates and keeps its frame.
+	they need no frame. The factory needs none either: it returns its only object
+	right after the allocation, and its caller then protects that object.
 **/
 private final class LeafGetterOwner {
 	final cells:CArray<Int, FourCells> = CArray.zero(4);
@@ -97,10 +98,30 @@ class LeafGetterFixture {
 		return before + owner.addTwice(5);
 	}
 
+	/**
+		Keep the first object of a loop while later turns collect.
+
+		Inside the loop body nothing allocates after `made`. The next turn does,
+		so `made` still needs a slot in the frame.
+	**/
+	static function keepFirst(count:Int):LeafGetterOwner {
+		var kept:LeafGetterOwner = null;
+		var index = 0;
+		while (index < count) {
+			final made = makeOwner(index + 41);
+			if (index == 0)
+				kept = made;
+			index++;
+		}
+		return kept;
+	}
+
 	/** Keep the real receiver rooted while the immediate consumer allocates. */
 	static function main():Void {
 		final owner = makeOwner(73);
-		if (owner.value() == 73 && consumeAfterPressure(owner.view()) == 73 && changeAroundPressure(owner) == 30)
+		LeafGetterObserver.beginObservation();
+		final keptOverTurns = keepFirst(100000).value() == 41 && LeafGetterObserver.pressureOccurred();
+		if (keptOverTurns && owner.value() == 73 && consumeAfterPressure(owner.view()) == 73 && changeAroundPressure(owner) == 30)
 			trace("leaf-getter: OK");
 		else
 			trace("leaf-getter: FAIL");

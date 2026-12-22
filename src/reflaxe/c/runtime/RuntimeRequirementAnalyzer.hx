@@ -2,7 +2,7 @@ package reflaxe.c.runtime;
 
 import reflaxe.c.CDiagnostic.CDiagnosticId;
 import reflaxe.c.ir.HxcIR;
-import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
+import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
 import reflaxe.c.ir.HxcIRTraversal.walkHxcIR;
@@ -76,10 +76,8 @@ private class RuntimeReachabilityVisitor extends HxcIRTraversalVisitor {
 
 	override public function onFunction(fn:HxcIRFunction, site:HxcIRTraversalSite):Void {
 		functionCount++;
-		final roots = fn.managedRoots;
-		if (roots != null && requiresManagedRootFrame(fn))
-			for (root in roots)
-				frameRoots.push(root);
+		for (root in publishedManagedRoots(fn))
+			frameRoots.push(root);
 	}
 
 	override public function onBlock(block:HxcIRBlock, site:HxcIRTraversalSite):Void

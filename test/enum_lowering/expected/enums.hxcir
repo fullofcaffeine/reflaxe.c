@@ -1239,8 +1239,8 @@ module "EnumFixture" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":1:1-
     managed-root "root.2" value="value.4" path="field(instance.closed-record.24dfdaa46b8921aabd6f1681710db08e7c1ff6ea18a542a3c5ada33d91aff617,actions)" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:28-329:66
     managed-root "root.3" value="value.5" path="" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:27-329:67
     managed-root "root.4" value="value.6" path="tag(instance.enum.891dc52d12e6b77932c8d0e4e189b5f72e84cc5d94f1bea9b813b43f57f4901a,ChooseAction,0)" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:14-329:68
-    managed-root "root.5" value="value.7" path="" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:13-329:69
-    managed-root "root.6" value="value.8" path="field(instance.closed-record.ae1876bc8dc0a9ddfc257b11edb212c1b8bbbbe8d961db867ac2fb87ca34e415,actions)" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":328:10-330:4
+    managed-root "root.5" value="value.7" path="" after-last-collection @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:13-329:69
+    managed-root "root.6" value="value.8" path="field(instance.closed-record.ae1876bc8dc0a9ddfc257b11edb212c1b8bbbbe8d961db867ac2fb87ca34e415,actions)" after-last-collection @"test/enum_lowering/fixtures/positive/EnumFixture.hx":328:10-330:4
     block "entry" @"test/enum_lowering/fixtures/positive/EnumFixture.hx":328:3-330:4
       instruction "instruction.0.constant" result="value.0":i32 constant value=int(1) @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:37-329:38
       instruction "instruction.1.constant" result="value.1":i32 constant value=int(17) @"test/enum_lowering/fixtures/positive/EnumFixture.hx":329:61-329:63

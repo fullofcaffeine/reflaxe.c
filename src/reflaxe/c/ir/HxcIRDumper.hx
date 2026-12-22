@@ -159,7 +159,7 @@ class HxcIRDumper {
 		final collectionFree = managedRoots.length > 0 && fn.collectionFree == true ? " collection-free" : "";
 		line('  function ${quote(fn.id)} name=${quote(fn.displayName)} returns=${typeRef(fn.returnType)}$borrowedReturn$collectionFree failure=${functionFailure(fn.failureConvention)} exception-strategy=$exceptionStrategy entry=${quote(fn.entryBlockId)} ${source(fn.source)}');
 		for (root in managedRoots)
-			line('    managed-root ${quote(root.id)} value=${quote(root.valueId)} path=${quote(HxcIRManagedRootPaths.key(root.projections))} ${source(root.source)}');
+			line('    managed-root ${quote(root.id)} value=${quote(root.valueId)} path=${quote(HxcIRManagedRootPaths.key(root.projections))}${root.afterLastCollection == true ? " after-last-collection" : ""} ${source(root.source)}');
 		final exceptionRegions = fn.exceptionRegions == null ? [] : fn.exceptionRegions;
 		for (region in exceptionRegions)
 			line('    exception-region ${quote(region.id)} frame=${quote(region.frameStorageId)} payload=${quote(region.payloadValueId)} ${source(region.source)}');

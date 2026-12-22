@@ -6,6 +6,7 @@ import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
 import reflaxe.c.ast.CAST;
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
@@ -821,8 +822,8 @@ class CBodyEmitter {
 		frame therefore never contains uninitialized bytes or a guessed C address.
 	**/
 	function prepareManagedRootFrame(statements:Array<CStmt>, state:CBodyEmissionState, fn:HxcIRFunction):Void {
-		final roots = fn.managedRoots == null ? [] : fn.managedRoots;
-		if (!requiresManagedRootFrame(fn))
+		final roots = publishedManagedRoots(fn);
+		if (roots.length == 0)
 			return;
 		if (managedProgram == null)
 			fail(("managed-root function `" + fn.id + "` has no finalized executable collector plan"));
@@ -1732,10 +1733,9 @@ class CBodyEmitter {
 
 	static function referencedValueIds(fn:HxcIRFunction):Map<String, Bool> {
 		final referenced:Map<String, Bool> = [];
-		// A root slot reads its value in C only when the function has a frame.
-		if (fn.managedRoots != null && requiresManagedRootFrame(fn))
-			for (root in fn.managedRoots)
-				referenced.set(root.valueId, true);
+		// A root reads its value in C only when it has a slot in the frame.
+		for (root in publishedManagedRoots(fn))
+			referenced.set(root.valueId, true);
 		for (block in fn.blocks) {
 			for (instruction in block.instructions) {
 				switch instruction.kind {

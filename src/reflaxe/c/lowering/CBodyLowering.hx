@@ -29,6 +29,7 @@ import reflaxe.c.frontend.TypedFunctionSourceProvenance;
 import reflaxe.c.frontend.TypedFunctionSourceProvenance.TypedFunctionSourcePlan;
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.lowering.CBodyManagedTypeDiscovery.directManagedTypeFacts;
+import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
@@ -475,7 +476,7 @@ class CBodyLowering {
 		Lower the reached bodies of one program and finalize their names.
 
 		`captureHxcIRDump` keeps the complete HxcIR text for a report.
-		`keepAllRootFrames` turns off the collection-free optimization; see
+		`keepAllRootFrames` publishes every managed root in C; see
 		`HxcIRManagedRootPlanner.run`.
 	**/
 	public function lower(inputFunctions:Array<CBodyFunctionInput>, ?inputGlobals:Array<CBodyGlobalInput>, ?inputInitializers:Array<CBodyInitializerInput>,
@@ -906,10 +907,7 @@ class CBodyLowering {
 		collectDeclarationRuntimeRequirements(runtimeRequirements, preparedAggregates, preparedEnums, preparedClasses);
 		for (module in validatedProgram.modules)
 			for (fn in module.functions) {
-				if (!requiresManagedRootFrame(fn))
-					continue;
-				final roots = fn.managedRoots == null ? [] : fn.managedRoots;
-				for (root in roots)
+				for (root in publishedManagedRoots(fn))
 					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source, null));
 			}
 		runtimeRequirements.sort(compareRuntimeRequirements);
@@ -1299,7 +1297,7 @@ class CBodyLowering {
 				// A function without a physical frame (see HxcIRManagedRootFrame)
 				// emits no root array or frame, so it registers no names for them
 				// and the symbol report lists only names that appear in C.
-				if (fn.managedRoots == null || fn.managedRoots.length == 0 || !requiresManagedRootFrame(fn))
+				if (!requiresManagedRootFrame(fn))
 					continue;
 				final prepared = preparedById.get(fn.id);
 				if (prepared == null)
