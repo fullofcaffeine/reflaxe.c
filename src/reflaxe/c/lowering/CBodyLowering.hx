@@ -5723,11 +5723,16 @@ private class FunctionBuilder {
 				case TLocal(variable): discoveryTypedMapsByCompilerId.get(variable.id);
 				case _: null;
 			};
-			final deferredInterfaceLocal = switch expression.expr {
+			// `IMap` alone does not name a map representation. A local takes it from
+			// its initializer. A cast takes it from the value inside, which the walk
+			// visits next: Haxe writes `map.copy()` as a cast to `IMap` around the
+			// exact map, and value lowering checks that inner type again.
+			final deferredInterfaceView = switch expression.expr {
 				case TVar(variable, _): CBodyTypedMapRecognition.isIMapType(applyCurrentSpecialization(variable.t));
+				case TCast(_, _): CBodyTypedMapRecognition.isIMapType(expressionType);
 				case _: false;
 			};
-			if (knownLocal == null && !deferredInterfaceLocal)
+			if (knownLocal == null && !deferredInterfaceView)
 				bodyValueType(expressionType, expression.pos, "managed-representation-discovery:typed-map");
 		}
 		if (direct == null ? CBodyDateRecognition.isCoreDateType(expressionType) : direct.date) {

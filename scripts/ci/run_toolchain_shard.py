@@ -101,6 +101,8 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:static-initialization",
         "test:arithmetic-semantics",
         "test:primitive-differential",
+        "test:object-enum-map",
+        "test:vector-list",
         "test:span-lowering",
         "test:project-layout",
         # Two fast Caxecraft checks that no other CI job runs. They sit at the

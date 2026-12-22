@@ -70,7 +70,7 @@ NEGATIVE_EXPECTED = {
     "enum_float": "enum-value-map-key-not-admitted:FloatKey.Amount.value:double",
     "recursive_enum": "enum-value-map-key-not-admitted:recursive-enum:RecursiveKey",
     "interface_key": "object-map-key-not-admitted:haxe-interface-reference:",
-    "dynamic_key": "typed-map-key:the dynamic source semantic type cannot stand in for a primitive",
+    "dynamic_key": "object-map-key-not-admitted:haxe-dynamic",
     "nonfinal_string": "Std.string:class-requires-final-type:OpenKey",
     "custom_to_string": "Std.string:class-custom-toString-requires-dispatch:NamedKey",
     "enum_string_payload": "Std.string:enum-payload-not-yet-admitted:PayloadKey.Amount",
