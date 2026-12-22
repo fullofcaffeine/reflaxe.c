@@ -44,7 +44,7 @@ static hxc_status hxc_value_init_pointer(
 ) {
   hxc_value value = HXC_VALUE_INVALID_INITIALIZER;
   if (out_value == NULL
-      || payload == NULL
+      || (payload == NULL && expected_storage != HXC_DYNAMIC_STORAGE_MANAGED_REFERENCE)
       || !hxc_dynamic_type_is_valid(type)
       || type->storage != expected_storage) {
     return HXC_STATUS_INVALID_ARGUMENT;
@@ -87,8 +87,9 @@ bool hxc_value_is_valid(const hxc_value *value) {
     case HXC_DYNAMIC_STORAGE_INLINE_BOOL:
     case HXC_DYNAMIC_STORAGE_INLINE_INT32:
     case HXC_DYNAMIC_STORAGE_INLINE_FLOAT64:
-      return true;
+    /* A null object keeps its exact type and has an empty payload. */
     case HXC_DYNAMIC_STORAGE_MANAGED_REFERENCE:
+      return true;
     case HXC_DYNAMIC_STORAGE_MANAGED_WRAPPER:
       return value->payload.object != NULL;
     case HXC_DYNAMIC_STORAGE_STATIC_TOKEN:
@@ -219,7 +220,9 @@ hxc_status hxc_value_is_null(
   if (out_is_null == NULL || !hxc_value_is_valid(value)) {
     return HXC_STATUS_INVALID_ARGUMENT;
   }
-  *out_is_null = value->type->category == HXC_DYNAMIC_CATEGORY_NULL;
+  *out_is_null = value->type->category == HXC_DYNAMIC_CATEGORY_NULL
+    || (value->active_storage == HXC_DYNAMIC_STORAGE_MANAGED_REFERENCE
+      && value->payload.object == NULL);
   return HXC_STATUS_OK;
 }
 

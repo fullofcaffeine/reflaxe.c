@@ -214,6 +214,30 @@ static int check_reference_contract(void) {
   return 1;
 }
 
+/* A null object keeps its type, reads back as null and roots nothing. */
+static int check_null_reference_contract(void) {
+  hxc_value value = HXC_VALUE_INVALID_INITIALIZER;
+  fixture_object object = {INT32_C(41)};
+  void *payload = &object;
+  const void *root = &object;
+  bool is_null = false;
+
+  if (hxc_value_init_managed_reference(&object_type, NULL, &value) != HXC_STATUS_OK
+      || !hxc_value_is_valid(&value)
+      || value.type != &object_type
+      || hxc_value_is_null(&value, &is_null) != HXC_STATUS_OK
+      || !is_null
+      || hxc_value_read_managed_reference(&value, &payload) != HXC_STATUS_OK
+      || payload != NULL
+      || hxc_value_managed_payload(&value, &root) != HXC_STATUS_OK
+      || root != NULL) {
+    return 0;
+  }
+  return hxc_value_init_managed_reference(&object_type, &object, &value) == HXC_STATUS_OK
+    && hxc_value_is_null(&value, &is_null) == HXC_STATUS_OK
+    && !is_null;
+}
+
 static int check_failure_contract(void) {
   hxc_value value = HXC_VALUE_INVALID_INITIALIZER;
   hxc_value malformed = HXC_VALUE_INVALID_INITIALIZER;
@@ -251,7 +275,7 @@ static int check_failure_contract(void) {
   if (hxc_value_is_valid(&malformed)) {
     return 0;
   }
-  if (hxc_value_init_managed_reference(&object_type, NULL, &value) != HXC_STATUS_INVALID_ARGUMENT
+  if (hxc_value_init_managed_wrapper(&function_type, NULL, &value) != HXC_STATUS_INVALID_ARGUMENT
       || hxc_value_read_int32(&value, &integer) != HXC_STATUS_OK
       || integer != INT32_C(19)
       || hxc_value_init_managed_wrapper(&object_type, &value, &value) != HXC_STATUS_INVALID_ARGUMENT
@@ -266,6 +290,7 @@ int main(void) {
   if (!check_descriptor_contract()
       || !check_scalar_contract()
       || !check_reference_contract()
+      || !check_null_reference_contract()
       || !check_failure_contract()) {
     return 1;
   }
