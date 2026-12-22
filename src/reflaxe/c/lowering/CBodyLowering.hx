@@ -9074,6 +9074,35 @@ private class FunctionBuilder {
 		};
 	}
 
+	/**
+		Return one reference-counted runtime object and give the caller its reference.
+
+		Every call hands its caller one reference to release. A fresh value already
+		has one. A returned local gives up its own: its cleanup is skipped on this
+		path. Any other value still belongs to someone else, so it is retained first.
+		Without this step the cleanup would release the object before the caller
+		sees it.
+	**/
+	function returnSharedReference(expression:TypedExpr, lowered:LoweredValue, feature:String, description:String, freshValueIds:Map<String, Bool>,
+			localCleanupIds:Map<Int, String>):Void {
+		final source = sourceSpan(expression.pos);
+		var transferredCleanupId:Null<String> = null;
+		var returnedValueId = lowered.id;
+		if (!freshValueIds.remove(lowered.id)) {
+			final returnedLocal = directLocalCompilerId(expression);
+			if (returnedLocal != null)
+				transferredCleanupId = localCleanupIds.get(returnedLocal);
+			if (transferredCleanupId == null) {
+				final ownerLocalId = createFlowLocal(prepared.returnMapping, lowered.id, source, 'returned-$feature-owner');
+				appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), IRIRuntime(feature)), source, 'retain-$feature-return');
+				runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", '$description borrowed return', source, expression.pos));
+				returnedValueId = loadPlace({place: IRPLocal(ownerLocalId), mapping: prepared.returnMapping, mutable: false}, expression.pos,
+					'returned-$feature-owned-load').id;
+			}
+		}
+		terminateReturn(returnedValueId, source, transferredCleanupId);
+	}
+
 	function lowerReturn(value:Null<TypedExpr>, position:Position):Void {
 		final source = sourceSpan(position);
 		if (value == null) {
@@ -9160,39 +9189,16 @@ private class FunctionBuilder {
 			return;
 		}
 		if (prepared.returnMapping.stringMapValue() != null) {
-			var transferredCleanupId:Null<String> = null;
-			var returnedValueId = lowered.id;
-			if (!freshManagedStringMapValueIds.remove(lowered.id)) {
-				final returnedLocal = directLocalCompilerId(value);
-				if (returnedLocal != null)
-					transferredCleanupId = stringMapCleanupActionIdsByCompilerId.get(returnedLocal);
-				if (transferredCleanupId == null) {
-					final ownerLocalId = createFlowLocal(prepared.returnMapping, lowered.id, source, "returned-string-map-owner");
-					appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), IRIRuntime("string-map")), source, "retain-string-map-return");
-					runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "retain", "ordinary Haxe StringMap borrowed return", source, value.pos));
-					returnedValueId = loadPlace({place: IRPLocal(ownerLocalId), mapping: prepared.returnMapping, mutable: false}, value.pos,
-						"returned-string-map-owned-load").id;
-				}
-			}
-			terminateReturn(returnedValueId, source, transferredCleanupId);
+			returnSharedReference(value, lowered, "string-map", "ordinary Haxe StringMap", freshManagedStringMapValueIds,
+				stringMapCleanupActionIdsByCompilerId);
+			return;
+		}
+		if (prepared.returnMapping.intMapValue() != null) {
+			returnSharedReference(value, lowered, "int-map", "ordinary Haxe IntMap", freshManagedIntMapValueIds, intMapCleanupActionIdsByCompilerId);
 			return;
 		}
 		if (prepared.returnMapping.iteratorValue() != null) {
-			var transferredCleanupId:Null<String> = null;
-			var returnedValueId = lowered.id;
-			if (!freshManagedIteratorValueIds.remove(lowered.id)) {
-				final returnedLocal = directLocalCompilerId(value);
-				if (returnedLocal != null)
-					transferredCleanupId = iteratorCleanupActionIdsByCompilerId.get(returnedLocal);
-				if (transferredCleanupId == null) {
-					final ownerLocalId = createFlowLocal(prepared.returnMapping, lowered.id, source, "returned-iterator-owner");
-					appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), IRIRuntime("iterator")), source, "retain-iterator-return");
-					runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "retain", "standard Haxe Iterator borrowed return", source, value.pos));
-					returnedValueId = loadPlace({place: IRPLocal(ownerLocalId), mapping: prepared.returnMapping, mutable: false}, value.pos,
-						"returned-iterator-owned-load").id;
-				}
-			}
-			terminateReturn(returnedValueId, source, transferredCleanupId);
+			returnSharedReference(value, lowered, "iterator", "standard Haxe Iterator", freshManagedIteratorValueIds, iteratorCleanupActionIdsByCompilerId);
 			return;
 		}
 		if (prepared.returnMapping.bytesValue() != null) {
@@ -11739,6 +11745,10 @@ private class FunctionBuilder {
 			unsupported(expression, "TBinop(OpAssign:nested-Array-replacement-not-admitted)");
 		if (target.mapping.stringMapValue() != null)
 			unsupported(expression, "TBinop(OpAssign:managed-StringMap-reassignment-not-admitted)");
+		if (target.mapping.intMapValue() != null)
+			unsupported(expression, "TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)");
+		if (target.mapping.iteratorValue() != null)
+			unsupported(expression, "TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)");
 		if (target.mapping.bytesValue() != null)
 			unsupported(expression, "TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)");
 		final stagedTarget = stageFlowPlace(target, left.pos, expressionCreatesFlow(right), "assignment-target");
@@ -13786,6 +13796,7 @@ private class FunctionBuilder {
 			converted = stabilizeFreshManagedOptional(converted, argumentExpression.pos, 'static-call-argument-$index');
 			converted = stabilizeFreshManagedArray(converted, argumentExpression.pos, 'static-call-argument-$index');
 			converted = stabilizeFreshManagedStringMap(converted, argumentExpression.pos, 'static-call-argument-$index');
+			converted = stabilizeFreshManagedIntMap(converted, argumentExpression.pos, 'static-call-argument-$index');
 			converted = stabilizeFreshManagedIterator(converted, argumentExpression.pos, 'static-call-argument-$index');
 			if (freshManagedArrayValueIds.exists(converted.id))
 				return unsupported(argumentExpression, 'TCall(fresh-managed-Array-argument-needs-owner:$index,target=$targetId)');
@@ -13853,6 +13864,8 @@ private class FunctionBuilder {
 			freshManagedArrayValueIds.set(resultId, true);
 		if (mapping.stringMapValue() != null)
 			freshManagedStringMapValueIds.set(resultId, true);
+		if (mapping.intMapValue() != null)
+			freshManagedIntMapValueIds.set(resultId, true);
 		if (mapping.iteratorValue() != null)
 			freshManagedIteratorValueIds.set(resultId, true);
 		final returnedEnum = mapping.enumValue();
@@ -14078,8 +14091,13 @@ private class FunctionBuilder {
 			argument = stabilizeFreshManagedEnum(argument, argumentExpression.pos, 'indirect-call-argument-$index');
 			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'indirect-call-argument-$index');
 			argument = stabilizeFreshManagedOptional(argument, argumentExpression.pos, 'indirect-call-argument-$index');
+			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'indirect-call-argument-$index');
+			argument = stabilizeFreshManagedStringMap(argument, argumentExpression.pos, 'indirect-call-argument-$index');
+			argument = stabilizeFreshManagedIntMap(argument, argumentExpression.pos, 'indirect-call-argument-$index');
+			argument = stabilizeFreshManagedIterator(argument, argumentExpression.pos, 'indirect-call-argument-$index');
 			if (freshManagedArrayValueIds.exists(argument.id)
 				|| freshManagedStringMapValueIds.exists(argument.id)
+				|| freshManagedIntMapValueIds.exists(argument.id)
 				|| freshManagedIteratorValueIds.exists(argument.id))
 				return unsupported(argumentExpression, 'TCall(indirect-managed-argument-needs-explicit-ownership:$index)');
 			rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TCall(indirect-owned-class-borrow-escape:$index)');
@@ -14107,23 +14125,7 @@ private class FunctionBuilder {
 		}), source, "indirect-call");
 		if (materializeResult)
 			registerValueTemporary(result.id, "indirect-call-result");
-		if (signature.result.bytesValue() != null)
-			freshManagedBytesValueIds.set(result.id, true);
-		if (signature.result.irType == IRTManagedString)
-			freshManagedStringValueIds.set(result.id, true);
-		if (signature.result.irType == IRTManagedString)
-			freshManagedStringValueRoles.set(result.id, "indirect-call-result");
-		if (signature.result.stringMapValue() != null)
-			freshManagedStringMapValueIds.set(result.id, true);
-		final returnedEnum = signature.result.enumValue();
-		if (returnedEnum != null && returnedEnum.managedLifetime)
-			freshManagedEnumValueIds.set(result.id, true);
-		final returnedAggregate = signature.result.aggregateValue();
-		if (returnedAggregate != null && returnedAggregate.managedLifetime)
-			freshManagedAggregateValueIds.set(result.id, true);
-		final returnedOptional = signature.result.optionalValue();
-		if (returnedOptional != null && returnedOptional.managedLifetime)
-			freshManagedOptionalValueIds.set(result.id, true);
+		markFreshCallResult(result.id, signature.result, "indirect-call-result");
 		final returned:LoweredValue = {id: result.id, type: result.type, mapping: signature.result};
 		return returned;
 	}
@@ -15305,7 +15307,7 @@ private class FunctionBuilder {
 	**/
 	function lowerIntMapCall(expression:TypedExpr, access:reflaxe.c.lowering.CBodyDispatch.CBodyInstanceCallAccess, arguments:Array<TypedExpr>,
 			materializeResult:Bool):Null<LoweredValue> {
-		final receiver = lowerValue(access.receiver);
+		final receiver = stabilizeFreshManagedIntMap(lowerValue(access.receiver), access.receiver.pos, "int-map-call-receiver");
 		final map = receiver.mapping.intMapValue();
 		if (map == null)
 			return unsupported(access.receiver, "TCall(IntMap:receiver-identity-lost)");
@@ -15440,7 +15442,7 @@ private class FunctionBuilder {
 	**/
 	function lowerStringMapCall(expression:TypedExpr, access:reflaxe.c.lowering.CBodyDispatch.CBodyInstanceCallAccess, arguments:Array<TypedExpr>,
 			materializeResult:Bool):Null<LoweredValue> {
-		final receiver = lowerValue(access.receiver);
+		final receiver = stabilizeFreshManagedStringMap(lowerValue(access.receiver), access.receiver.pos, "string-map-call-receiver");
 		final map = receiver.mapping.stringMapValue();
 		if (receiver.mapping.typedMapValue() != null)
 			return lowerTypedMapOperation(expression, access.receiver, access.field.get().name, arguments, materializeResult, receiver);
@@ -16576,6 +16578,7 @@ private class FunctionBuilder {
 			value = stabilizeFreshManagedOptional(value, argument.pos, 'instance-call-argument-$index');
 			value = stabilizeFreshManagedArray(value, argument.pos, 'instance-call-argument-$index');
 			value = stabilizeFreshManagedStringMap(value, argument.pos, 'instance-call-argument-$index');
+			value = stabilizeFreshManagedIntMap(value, argument.pos, 'instance-call-argument-$index');
 			if (freshManagedArrayValueIds.exists(value.id))
 				return unsupported(argument, 'TCall(fresh-managed-Array-argument-needs-owner:$index,target=$targetId)');
 			if (freshManagedStringMapValueIds.exists(value.id))
@@ -16658,28 +16661,7 @@ private class FunctionBuilder {
 		if (borrowedReferenceValueIds.exists(receiver.id)
 			&& ((returnedClass != null && !returnedClass.managedByCollector) || returnMapping.interfaceValue() != null))
 			borrowedReferenceValueIds.set(result.id, true);
-		if (returnMapping.bytesValue() != null)
-			freshManagedBytesValueIds.set(result.id, true);
-		if (returnMapping.irType == IRTManagedString)
-			freshManagedStringValueIds.set(result.id, true);
-		if (returnMapping.irType == IRTManagedString)
-			freshManagedStringValueRoles.set(result.id, "instance-call-result");
-		final returnedArray = returnMapping.arrayValue();
-		if (returnedArray != null && !returnedArray.managedByCollector)
-			freshManagedArrayValueIds.set(result.id, true);
-		if (returnMapping.stringMapValue() != null)
-			freshManagedStringMapValueIds.set(result.id, true);
-		if (returnMapping.iteratorValue() != null)
-			freshManagedIteratorValueIds.set(result.id, true);
-		final returnedEnum = returnMapping.enumValue();
-		if (returnedEnum != null && returnedEnum.managedLifetime)
-			freshManagedEnumValueIds.set(result.id, true);
-		final returnedAggregate = returnMapping.aggregateValue();
-		if (returnedAggregate != null && returnedAggregate.managedLifetime)
-			freshManagedAggregateValueIds.set(result.id, true);
-		final returnedOptional = returnMapping.optionalValue();
-		if (returnedOptional != null && returnedOptional.managedLifetime)
-			freshManagedOptionalValueIds.set(result.id, true);
+		markFreshCallResult(result.id, returnMapping, "instance-call-result");
 		return {id: result.id, type: result.type, mapping: returnMapping};
 	}
 
@@ -17346,20 +17328,28 @@ private class FunctionBuilder {
 	}
 
 	/** Keep a fresh StringMap owned by the caller while one call borrows it. */
-	function stabilizeFreshManagedStringMap(value:LoweredValue, position:Position, role:String):LoweredValue {
-		if (value.mapping.stringMapValue() == null || !freshManagedStringMapValueIds.remove(value.id))
-			return value;
+	function stabilizeFreshManagedStringMap(value:LoweredValue, position:Position, role:String):LoweredValue
+		return value.mapping.stringMapValue() == null
+			|| !freshManagedStringMapValueIds.remove(value.id) ? value : ownFreshMap(value, position, role, "string-map", "StringMap");
+
+	/** Keep a fresh `Map<Int, Bool>` owned by the caller while one call borrows it. */
+	function stabilizeFreshManagedIntMap(value:LoweredValue, position:Position, role:String):LoweredValue
+		return value.mapping.intMapValue() == null
+			|| !freshManagedIntMapValueIds.remove(value.id) ? value : ownFreshMap(value, position, role, "int-map", "IntMap");
+
+	/** Store a fresh map in a hidden local that releases it, and lend it out. */
+	function ownFreshMap(value:LoweredValue, position:Position, role:String, feature:String, typeName:String):LoweredValue {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
-		final cleanupId = 'string-map-temporary.$ownerLocalId.release';
+		final cleanupId = '$feature-temporary.$ownerLocalId.release';
 		constructionCleanupActions.push({
 			id: cleanupId,
 			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("string-map")),
+			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime(feature)),
 			source: source
 		});
 		normalCleanupActionIds.push(cleanupId);
-		runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "cleanup-release", "fresh ordinary Haxe StringMap call argument lifetime", source,
+		runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", 'fresh ordinary Haxe $typeName call argument lifetime', source,
 			position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
