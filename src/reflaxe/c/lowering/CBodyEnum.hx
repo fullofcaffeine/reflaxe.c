@@ -736,7 +736,9 @@ class CBodyEnumRegistry {
 	}
 
 	function valueTypeContainsCollectorReference(type:CBodyValueType, visited:Map<String, Bool>):Bool {
-		if (type.classValue() != null)
+		// The object behind an interface value is as much a graph edge as a class
+		// reference: a heap owner of this enum must trace it.
+		if (type.classValue() != null || type.interfaceValue() != null)
 			return true;
 		final array = type.arrayValue();
 		if (array != null && array.managedByCollector)

@@ -318,7 +318,7 @@ function walkManagedRoot(root:HxcIRManagedRoot, site:HxcIRTraversalSite, visitor
 	for (projection in root.projections) {
 		visitor.onManagedRootProjection(projection, site);
 		switch projection {
-			case IRMRPAggregateField(_, _) | IRMRPTagPayload(_, _, _) | IRMRPNullablePayload | IRMRPDynamicPayload:
+			case IRMRPAggregateField(_, _) | IRMRPTagPayload(_, _, _) | IRMRPNullablePayload | IRMRPDynamicPayload | IRMRPInterfaceObject(_, _):
 		}
 	}
 }

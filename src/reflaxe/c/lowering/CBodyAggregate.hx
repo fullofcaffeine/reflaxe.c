@@ -564,10 +564,11 @@ class CBodyValueType {
 			case CBVKEnum(value): value.collectorPayload;
 			case CBVKOptional(value): value.payload.containsCollectorManagedReference();
 			case CBVKArray(value): value.managedByCollector;
-			case CBVKTypedMap(_): true;
+			// An interface value holds an object pointer beside its method table.
+			case CBVKTypedMap(_) | CBVKInterface(_): true;
 			case CBVKPrimitive(_) | CBVKStaticString(_) | CBVKManagedString(_) | CBVKFixedArray(_, _, _) | CBVKSpan(_, _) | CBVKCString | CBVKImport(_) |
-				CBVKInterface(_) | CBVKIterator(_) | CBVKIntMap(_) | CBVKStringMap(_) | CBVKBytes(_) | CBVKFunction(_, _) | CBVKClosureCapturePointer(_) |
-				CBVKNativeRef(_) | CBVKCStringRef | CBVKCStringBufferRef | CBVKClosureContext | CBVKStackClosure(_, _, _) | CBVKOwnedClass(_):
+				CBVKIterator(_) | CBVKIntMap(_) | CBVKStringMap(_) | CBVKBytes(_) | CBVKFunction(_, _) | CBVKClosureCapturePointer(_) | CBVKNativeRef(_) |
+				CBVKCStringRef | CBVKCStringBufferRef | CBVKClosureContext | CBVKStackClosure(_, _, _) | CBVKOwnedClass(_):
 				false;
 		};
 	}

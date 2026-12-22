@@ -70,6 +70,15 @@ collection fail closed with `HXC_STATUS_INVALID_ARGUMENT`. If a generated trace
 callback reports such an address, that is a compiler/runtime-plan defect and
 collection reports `HXC_STATUS_INTERNAL_ERROR` without sweeping.
 
+A value of a Haxe interface type also keeps its object alive, whether it is a
+local, a parameter, a record field, or an element of a fixed array. Class
+fields, Arrays, and recursive enums that store it, directly or inside an enum
+payload, trace it when that container is supported at all. If some
+classes behind the interface are stored on the C stack, generated C registers
+the object only when the value carries a managed class. The check
+`python3 test/runtime/gc/run.py --interface-roots-only` runs such a program
+under collection pressure and sanitizers.
+
 A function needs a root frame only if a collection can happen while it runs.
 Generated C can start a collection in one way: by allocating a managed class,
 Array, typed map, `Dynamic` wrapper, or a node of a recursive enum that holds

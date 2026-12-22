@@ -7,7 +7,8 @@ import reflaxe.c.ir.HxcIR;
 
 	A direct managed class or Array contributes one empty path. Direct records,
 	tagged enums, and tagged optionals contribute one path per embedded managed
-	reference. The result is finite because ordinary by-value layouts must already
+	reference. An interface value contributes the object it points to, when at
+	least one class behind that interface is collector-managed. The result is finite because ordinary by-value layouts must already
 	be finite. A collector-owned recursive enum node contributes its exact base
 	pointer; its descriptor traces further children at collection time. Ordinary
 	uniquely owned recursive nodes contain no collector references and are not
@@ -21,6 +22,9 @@ class HxcIRManagedRootPaths {
 	final instances:Map<String, HxcIRTypeInstance> = [];
 	final dynamicHasManagedPayload:Bool;
 
+	/** For each interface instance, the method tables whose class is collector-managed. */
+	final managedTablesByInterface:Map<String, Array<String>> = [];
+
 	public function new(program:HxcIRProgram) {
 		this.dynamicHasManagedPayload = Lambda.exists(program.dynamicPlan.types, type -> switch type.storage {
 			case IRDSManagedReference | IRDSManagedWrapper: true;
@@ -31,6 +35,18 @@ class HxcIRManagedRootPaths {
 				declarations.set(declaration.id, declaration);
 			for (instance in module.typeInstances)
 				instances.set(instance.id, instance);
+		}
+		final layoutRoots = [for (layout in program.dispatch.layouts) layout.id => layout.rootInstanceId];
+		for (table in program.dispatch.tables) {
+			final rootInstanceId = layoutRoots.get(table.layoutId);
+			if (rootInstanceId == null || !isExactManagedPointer(IRTInstance(table.classInstanceId)))
+				continue;
+			var known = managedTablesByInterface.get(rootInstanceId);
+			if (known == null) {
+				known = [];
+				managedTablesByInterface.set(rootInstanceId, known);
+			}
+			known.push(table.id);
 		}
 	}
 
@@ -127,7 +143,16 @@ class HxcIRManagedRootPaths {
 								nested.push(IRMRPTagPayload(instanceId, tagCase.name, index));
 								append(payload.type, nested, nestedActive, result);
 							}
-					case IRTKPrimitive | IRTKTaggedUnion(_) | IRTKClass(_) | IRTKReference | IRTKFunction | IRTKExtern:
+					case IRTKReference:
+						// Only an interface has method tables here; other reference
+						// shapes, such as Array, are handled as managed pointers above.
+						final tables = managedTablesByInterface.get(instanceId);
+						if (tables != null) {
+							final nested = path.copy();
+							nested.push(IRMRPInterfaceObject(instanceId, tables));
+							result.push(nested);
+						}
+					case IRTKPrimitive | IRTKTaggedUnion(_) | IRTKClass(_) | IRTKFunction | IRTKExtern:
 				}
 			case _:
 		}
@@ -163,5 +188,6 @@ class HxcIRManagedRootPaths {
 			case IRMRPTagPayload(instanceId, tagName, payloadIndex): 'tag($instanceId,$tagName,$payloadIndex)';
 			case IRMRPNullablePayload: "nullable-payload";
 			case IRMRPDynamicPayload: "dynamic-payload";
+			case IRMRPInterfaceObject(instanceId, tableIds): 'interface-object($instanceId,[${tableIds.join(",")}])';
 		};
 }

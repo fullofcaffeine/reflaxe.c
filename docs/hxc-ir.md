@@ -938,6 +938,13 @@ keeps those slots live until the function exits. Shortening a slot's lifetime
 later is an optimization; it must not change which objects remain reachable at
 a collector safepoint.
 
+An interface value is an object pointer plus a method table, so it has a root
+path too: `interface-object(interface,[tables])`. The path names the method
+tables whose class is collector-managed. When another class behind the same
+interface can live on the C stack, generated C compares the table first and
+writes `NULL` for that class, because the collector rejects a stack address.
+When every class is managed, no comparison is needed.
+
 The planner also records on each function whether it is *collection-free*:
 no collection can happen while it runs. A function is collection-free when each
 of its operations is on the closed safe list in `HxcIRCollectionEffects` and
