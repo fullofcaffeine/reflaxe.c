@@ -1,3 +1,4 @@
+import LivenessContract.verifyLiveness;
 import ManagedRootFrameContract.verifyManagedRootFrames;
 import haxe.Json;
 import reflaxe.c.ir.HxcIR;
@@ -314,6 +315,7 @@ class HxcIRGolden {
 		verifyDominatorUnionDuplicateBlock();
 		verifySharedExposure();
 		verifyUseDef();
+		verifyLiveness();
 		verifyOwnedChildCleanupFlow(validator);
 		final coverageDump = coverageBeforeTraversal;
 

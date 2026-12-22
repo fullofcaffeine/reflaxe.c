@@ -131,28 +131,32 @@ class HxcIRControlFlowAnalysis {
 				}
 		}
 		if (block.terminator != null)
-			switch block.terminator.kind {
-				case IRTJump(edge):
-					add(edge.targetBlockId);
-				case IRTBranch(_, whenTrue, whenFalse):
-					add(whenTrue.targetBlockId);
-					add(whenFalse.targetBlockId);
-				case IRTSwitch(_, cases, defaultEdge):
-					for (item in cases)
-						add(item.edge.targetBlockId);
-					add(defaultEdge.targetBlockId);
-				case IRTTagSwitch(_, cases, defaultEdge):
-					for (item in cases)
-						add(item.edge.targetBlockId);
-					if (defaultEdge != null)
-						add(defaultEdge.targetBlockId);
-				case IRTThrow(_, failure):
-					switch failure.target {
-						case IRFTBlock(target): add(target);
-						case IRFTPropagate | IRFTUnwind | IRFTAbort:
-					}
-				case IRTReturn(_, _) | IRTUnreachable:
-			}
+			for (target in terminatorTargets(block.terminator.kind))
+				add(target);
 		return result;
 	}
+
+	/**
+		The block IDs one terminator can jump to, in written order, including a
+		`throw` to a block. A target named by two edges is listed twice.
+		`blockTargets` adds the failure jumps of the instructions before it;
+		liveness needs the two apart, because they leave the block at different
+		points.
+	**/
+	public static function terminatorTargets(kind:HxcIRTerminatorKind):Array<String>
+		return switch kind {
+			case IRTJump(edge): [edge.targetBlockId];
+			case IRTBranch(_, whenTrue, whenFalse): [whenTrue.targetBlockId, whenFalse.targetBlockId];
+			case IRTSwitch(_, cases, defaultEdge): [for (item in cases) item.edge.targetBlockId].concat([defaultEdge.targetBlockId]);
+			case IRTTagSwitch(_, cases, defaultEdge):
+				final targets = [for (item in cases) item.edge.targetBlockId];
+				if (defaultEdge != null)
+					targets.push(defaultEdge.targetBlockId);
+				targets;
+			case IRTThrow(_, failure): switch failure.target {
+					case IRFTBlock(target): [target];
+					case IRFTPropagate | IRFTUnwind | IRFTAbort: [];
+				};
+			case IRTReturn(_, _) | IRTUnreachable: [];
+		};
 }

@@ -938,6 +938,21 @@ keeps those slots live until the function exits. Shortening a slot's lifetime
 later is an optimization; it must not change which objects remain reachable at
 a collector safepoint.
 
+`HxcIRLiveness` is the analysis meant for that later step (`haxe_c-oogu.3`); the
+planner does not use it yet. It reports which values and which locals are read
+again after each instruction, on the normal route or on a failure jump. Both
+kinds matter: except for function parameters, a value is available only in its
+own block, so an object that crosses blocks is held by a local after the value
+that created it is dead. Locals that are exposed, not automatic, or named by a
+cleanup count as live everywhere. So does every fact in a function with a
+`setjmp` frame, a `finally` action, a repeated ID, a missing terminator, or a
+missing jump target.
+Liveness alone does not make it safe to end a root, because a field address, a
+span, a local copy, or a String loaded from a field without a retain can still
+depend on an object whose own value is dead.
+`test/hxc_ir/LivenessContract.hx` compares the answers with a step-by-step path
+search over generated functions.
+
 The C emitter turns the plan into one stack array of `const void *` values and
 one `hxc_gc_root_frame`. Parameter slots start with the incoming pointer or the
 guarded pointer selected by their path; result slots start null and are assigned
