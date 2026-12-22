@@ -42,6 +42,7 @@ MODULE_FIELDS_UNSUPPORTED = FIXTURES / "module_fields_unsupported"
 DEFAULT_ARGUMENT = FIXTURES / "default"
 OPTIONAL_ARGUMENT = FIXTURES / "optional"
 CALL_RESULTS = FIXTURES / "call_results"
+LOOP_JUMPS = FIXTURES / "loop_jumps"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1577,28 +1578,28 @@ def check_direct_argument_defaults(selected: str | None) -> None:
                 )
 
 
-def check_call_result_ownership(selected: str | None) -> None:
-    """Require one release for every reference that a call returns."""
+def check_balanced_program(selected: str | None, name: str, fixture: Path, first_label: str) -> None:
+    """Match Eval at O0, O2 and with sanitizers, and release every allocation."""
     toolchain = available_compilers(selected)[0]
-    with tempfile.TemporaryDirectory(prefix="hxc-call-results-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"hxc-{name}-") as temporary:
         root = Path(temporary)
         oracle = run_bounded_process(
-            [development_tool("haxe"), "-cp", str(CALL_RESULTS), "-main", "Main", "--interp"],
+            [development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"],
             cwd=ROOT, env={**os.environ, "HAXE_NO_SERVER": "1"},
             check=False, capture_output=True, text=True, timeout=10,
         )
-        if oracle.returncode != 0 or not oracle.stdout.startswith("maps:") or oracle.stderr:
-            raise FunctionLoweringFailure(f"call-result Eval oracle drifted: {oracle!r}")
+        if oracle.returncode != 0 or not oracle.stdout.startswith(first_label) or oracle.stderr:
+            raise FunctionLoweringFailure(f"{name} Eval oracle drifted: {oracle!r}")
         output = root / "c"
-        compiled = custom_target(CALL_RESULTS, output, runtime="auto")
+        compiled = custom_target(fixture, output, runtime="auto")
         if compiled.returncode != 0:
-            raise FunctionLoweringFailure(f"call results failed to compile\n{compiled.stdout}{compiled.stderr}")
-        for name, flags in (
+            raise FunctionLoweringFailure(f"{name} failed to compile\n{compiled.stdout}{compiled.stderr}")
+        for build, flags in (
             ("O0", ("-O0",)),
             ("O2", ("-O2",)),
             ("sanitized", ("-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined")),
         ):
-            executable = root / name
+            executable = root / build
             native = run_bounded_process(
                 [
                     toolchain.compiler, *STRICT_FLAGS, *flags,
@@ -1611,7 +1612,7 @@ def check_call_result_ownership(selected: str | None) -> None:
                 cwd=ROOT, check=False, capture_output=True, text=True, timeout=60,
             )
             if native.returncode != 0 or native.stdout or native.stderr:
-                raise FunctionLoweringFailure(f"call results {name} failed strict compilation\n{native.stdout}{native.stderr}")
+                raise FunctionLoweringFailure(f"{name} {build} failed strict compilation\n{native.stdout}{native.stderr}")
             ran = run_bounded_process(
                 [str(executable)], cwd=ROOT,
                 env=sanitizer_execution_environment(toolchain.compiler, toolchain.family, flags),
@@ -1620,7 +1621,7 @@ def check_call_result_ownership(selected: str | None) -> None:
             balanced = re.fullmatch(r"allocations: [1-9][0-9]*, live at exit: 0\n", ran.stderr)
             if ran.returncode != 0 or ran.stdout != oracle.stdout or balanced is None:
                 raise FunctionLoweringFailure(
-                    f"call results {name}: exit={ran.returncode} stdout={ran.stdout!r} stderr={ran.stderr[:2000]!r}"
+                    f"{name} {build}: exit={ran.returncode} stdout={ran.stdout!r} stderr={ran.stderr[:2000]!r}"
                 )
 
 
@@ -1786,7 +1787,8 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_module_fields()
         check_nonreturn_partitions(args.toolchain)
         check_direct_argument_defaults(args.toolchain)
-        check_call_result_ownership(args.toolchain)
+        check_balanced_program(args.toolchain, "call-results", CALL_RESULTS, "maps:")
+        check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

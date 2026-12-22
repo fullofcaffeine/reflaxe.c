@@ -1097,10 +1097,11 @@ class EvaluationOrderProbe {
 	/**
 		Require each allowed region to compute its abrupt-completion set once.
 
-		Inside a loop, a candidate that leads straight to the next iteration
-		needs the set of blocks whose every path returns. Each early exit of this
-		ladder jumps to one shared return, so the loop's search tries several
-		such candidates. The set depends only on the region, and the
+		Inside a loop, a candidate that leads straight to the next iteration can
+		need the set of blocks whose every path returns. The search asks for it when
+		another arm is a guard such as `if (done) break;`. In this ladder, every
+		second early exit breaks the loop and the others share one return, so the
+		search asks several times. The set depends only on the region, and the
 		function has two regions (the whole function and the loop), so it may
 		be computed at most twice; later proofs must reuse it.
 	**/
@@ -1114,7 +1115,7 @@ class EvaluationOrderProbe {
 			blocks.push(syntheticBlock('check-$index', IRTBranch("condition", plainEdge('early-exit-$index'), plainEdge(next)), source));
 		}
 		for (index in 0...steps)
-			blocks.push(syntheticBlock('early-exit-$index', IRTJump(plainEdge("shared-return")), source));
+			blocks.push(syntheticBlock('early-exit-$index', IRTJump(plainEdge(index % 2 == 0 ? "loop-exit" : "shared-return")), source));
 		blocks.push(syntheticBlock("shared-return", IRTReturn(null, []), source));
 		blocks.push(syntheticBlock("loop-latch", IRTJump(plainEdge("loop-header")), source));
 		blocks.push(syntheticBlock("loop-exit", IRTReturn(null, []), source));

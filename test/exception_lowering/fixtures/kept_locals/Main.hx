@@ -163,6 +163,43 @@ class Main {
 		return step(fail, k) + turns;
 	}
 
+	/** Leave one or two active frames with `break`, then throw to the caller. */
+	static function stop(k:Int, fail:Bool):Int {
+		var turns = 0;
+		var sum = 0;
+		while (turns < 5) {
+			turns++;
+			try {
+				final label = text(turns);
+				if (turns == 3)
+					break;
+				sum += step(false, k) + label.length;
+			} catch (error:ExceptionPayload) {
+				sum += 100;
+			}
+		}
+		while (true) {
+			turns++;
+			try {
+				final outer = text(turns);
+				if (turns > 6)
+					break;
+				try {
+					final inner = numbers(turns);
+					if (inner[0] + k > 7)
+						break;
+					step(false, k);
+				} catch (error:ExceptionPayload) {
+					return -1;
+				}
+				step(false, outer.length);
+			} catch (error:ExceptionPayload) {
+				return -2;
+			}
+		}
+		return step(fail, k) + turns + sum;
+	}
+
 	static function main():Void {
 		var total = 0;
 		var caught = 0;
@@ -176,6 +213,11 @@ class Main {
 			total = (total * 3) % 100003 + borrowed(k, fail);
 			try {
 				total += skip(k, fail);
+			} catch (error:ExceptionPayload) {
+				caught++;
+			}
+			try {
+				total += stop(k, fail);
 			} catch (error:ExceptionPayload) {
 				caught++;
 			}
