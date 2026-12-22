@@ -363,19 +363,37 @@ different types are equal when both are null. The case
 `test/differential/dynamic-runtime/nulls` compares these answers with Eval.
 
 A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
-The compiler collects every type that is assigned to the local anywhere in the
-function. A comparison then tests each pair of types that can be equal. When one
-of the assigned types is not known, the compiler rejects the comparison with
-`HXC1001`. The case `test/differential/dynamic-runtime/flows` compares these
-answers with Eval. A `catch` variable that is assigned again has an unknown
-first type, so its comparison is rejected too. A local that holds a record on
-one path and an object on another is also rejected, because a record has no
-identity in the carrier.
+For each read, the compiler finds every assignment that can supply the value. A
+comparison then tests each pair of types that can be equal. When the type of one
+assignment is not known, for example the first value of a parameter, the
+compiler rejects the comparison with `HXC1001`. The case
+`test/differential/dynamic-runtime/flows` compares these answers with Eval. A
+local that holds a record on one path and an object on another is also rejected,
+because a record has no identity in the carrier.
+
+A field access, method call, or function call needs one exact type. The compiler
+uses the only possible type that has the member. When two possible types have
+it, the compiler rejects the program with `HXC1001`, because generated C cannot
+choose between them yet. It also rejects a member that generated C cannot use
+yet, such as `length`, when one of several possible types is a String or an
+Array. To use such a value, read it into a typed local in each
+branch. The case `test/differential/dynamic-runtime/reads` compares the accepted
+programs with Eval, and `negative/ambiguous-member` and
+`negative/unsupported-member` check the rejections.
+
+A typed read checks the value itself. An Int becomes a Float when the target is
+`Float`, and an object is accepted when it was stored as a subclass of the
+target. Any other type that does not match stops the program. The carrier keeps
+the declared type of the stored expression. A subclass object that is stored
+through a variable of the base class therefore cannot be read back as the
+subclass yet, and that read stops the program. Eval accepts it.
 
 Reading a member of a null object stops the program before any memory is read.
 This is a deliberate difference: Eval returns null for a field read through a
 null `Dynamic` value, but generated C has no exact typed value to return. The
-case `test/differential/dynamic-runtime/null-member` checks the stop.
+case `test/differential/dynamic-runtime/null-member` checks the stop. The same
+is true when a branch leaves an object whose class does not declare the member:
+Eval returns null for the field, and generated C stops the program.
 
 The null literal has a type of its own in the carrier. A typed read of it gives
 null when the target is a String, Array, or object. A target without a null

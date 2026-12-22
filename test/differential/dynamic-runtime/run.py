@@ -31,6 +31,7 @@ DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
 FLOWS = CASE / "flows"
+READS = CASE / "reads"
 NULL_MEMBER = CASE / "null-member"
 NULL_SCALAR = CASE / "null-scalar"
 NULL_FUNCTION = CASE / "null-function"
@@ -609,6 +610,16 @@ def run_negative_cases(root: Path, endpoint: str) -> None:
             "Dynamic(equality:record-identity-not-preserved)",
         ),
         (
+            "ambiguous-member",
+            NEGATIVE / "ambiguous-member",
+            "Dynamic(field `value` receiver can-hold-several-types-with-this-member)",
+        ),
+        (
+            "unsupported-member",
+            NEGATIVE / "unsupported-member",
+            "Dynamic(field `length` receiver can-hold-a-type-with-an-unsupported-member)",
+        ),
+        (
             "arithmetic",
             NEGATIVE / "arithmetic",
             "TBinop(OpDiv:left-type):closed-record-not-admitted-in-primitive-operation",
@@ -1030,6 +1041,7 @@ def main() -> None:
         run_result_case(root, toolchains)
         run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
         run_eval_comparison(root, toolchains, "flows", FLOWS, "branch:true:false:false:false")
+        run_eval_comparison(root, toolchains, "reads", READS, "branch-base:1\nbranch-other:2\n")
         run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
         run_null_stop_case(root, toolchains, "null-member", NULL_MEMBER)
         run_null_stop_case(root, toolchains, "null-scalar", NULL_SCALAR)

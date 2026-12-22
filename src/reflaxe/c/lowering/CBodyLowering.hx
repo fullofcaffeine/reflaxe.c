@@ -2102,25 +2102,6 @@ private typedef LoopControlTargets = {
 	var usedContinue:Bool;
 }
 
-/**
-	All values that one Dynamic local can hold, whatever path the program takes.
-
-	After a branch or loop, the last assignment in source order says nothing about
-	the value at run time. A comparison therefore uses this whole set.
-**/
-private typedef DynamicLocalFlow = {
-	final types:Array<CPreparedBodyDynamicType>;
-
-	/** Other Dynamic locals that are copied into this one. */
-	final copiedFrom:Array<Int>;
-
-	/** Number of values that can reach this local, with a parameter's own value. */
-	var definitions:Int;
-
-	/** True when at least one of these values has no exact type here. */
-	var hasUnknownType:Bool;
-}
-
 /** One Dynamic comparison that discovery registers after all flows are known. */
 private typedef DynamicComparison = {
 	final left:TypedExpr;
@@ -2143,6 +2124,31 @@ private typedef BodyExceptionHandler = {
 private typedef BodyExceptionRegion = {
 	final handlers:Array<BodyExceptionHandler>;
 	final cleanupDepth:Int;
+}
+
+/** The kind of use that a Dynamic receiver must support. */
+private enum DynamicMember {
+	DMField(name:String);
+	DMMethod(name:String);
+	DMCall;
+}
+
+/** What the compiler knows about one member of one exact Dynamic type. */
+private enum DynamicMemberSupport {
+	/** The type has the member, and generated C can use it. */
+	DMSReady;
+
+	/** The type does not have the member, so using it is an error in the program. */
+	DMSMissing;
+
+	/** The type can have the member, but the compiler cannot use it yet. */
+	DMSUnsupported;
+}
+
+/** The types found so far for one assignment to a Dynamic local. */
+private typedef DynamicDefinitionTypes = {
+	final types:Array<CPreparedBodyDynamicType>;
+	var unknown:Bool;
 }
 
 private typedef TypedSwitchArm = {
@@ -4501,10 +4507,21 @@ private class FunctionBuilder {
 	final capturedPlacesByCompilerId:Map<Int, CapturedPlaceBinding> = [];
 	final mutableAggregateIdentityIds:Map<Int, Bool> = [];
 	final mutableAggregateIdentitiesByCompilerId:Map<Int, MutableAggregateIdentityBinding> = [];
-	final dynamicTypesByCompilerId:Map<Int, CPreparedBodyDynamicType> = [];
 
-	/** Every exact type that can reach each Dynamic local, from discovery. */
-	final dynamicFlowsByCompilerId:Map<Int, DynamicLocalFlow> = [];
+	/** The assignments that can reach each Dynamic local read. Built on first use. */
+	var dynamicFlow:Null<CBodyDynamicFlow> = null;
+
+	/** The types of each assignment to a Dynamic local, by definition ID. */
+	final dynamicDefinitionTypes:Map<Int, DynamicDefinitionTypes> = [];
+
+	/** Assignments that the current search has visited, or `null` between searches. */
+	var dynamicTypeRound:Null<Map<Int, Bool>> = null;
+
+	/** Assignments whose types are final. */
+	final settledDynamicDefinitions:Map<Int, Bool> = [];
+
+	/** True when the current round of the search found something new. */
+	var dynamicTypeRoundChanged:Bool = false;
 
 	/**
 		Addressable storage for a parameter whose Haxe value may change.
@@ -4595,7 +4612,6 @@ private class FunctionBuilder {
 	final initializedUnmanagedEnumFields:Map<String, Bool> = [];
 	final initializedManagedArrayFields:Map<String, Bool> = [];
 	final initializedManagedStringMapFields:Map<String, Bool> = [];
-
 	var selfValue:Null<LoweredValue> = null;
 	var localOrdinal = 0;
 	var temporaryOrdinal = 0;
@@ -4925,7 +4941,6 @@ private class FunctionBuilder {
 		request and is not retained across later additions to the function map.
 	**/
 	public function discoverDynamicSemantics(specializationBases:Map<String, Bool>):Void {
-		final localTypes:Map<Int, CPreparedBodyDynamicType> = [];
 		final comparisons:Array<DynamicComparison> = [];
 		function hasReachableStaticTarget(callee:TypedExpr):Bool {
 			final baseId = switch unwrapExpression(callee).expr {
@@ -4945,44 +4960,37 @@ private class FunctionBuilder {
 			switch expression.expr {
 				case TVar(variable, initializer):
 					if (initializer != null) {
-						final adapter = discoverDynamicBoundary(initializer, variable.t, localTypes, ("TVar(" + variable.name + ")"));
-						if (isDynamicSourceType(variable.t)) {
-							recordDynamicDefinition(variable.id, initializer, adapter, true);
-							if (adapter != null)
-								localTypes.set(variable.id, adapter);
-						}
+						discoverDynamicBoundary(initializer, variable.t, ("TVar(" + variable.name + ")"));
 						visit(initializer);
 					}
 				case TBinop(OpAssign, left, right):
 					switch unwrapExpression(left).expr {
 						case TField(receiver, FDynamic(name)):
-							discoverDynamicField(receiver, name, right, true, localTypes, expression.pos);
+							discoverDynamicField(receiver, name, right, true, expression.pos);
 							visit(receiver);
 							visit(right);
 						case TLocal(variable) if (isDynamicSourceType(left.t)):
-							final adapter = discoverDynamicBoundary(right, left.t, localTypes, "TBinop(OpAssign)");
-							recordDynamicDefinition(variable.id, right, adapter, false);
+							discoverDynamicBoundary(right, left.t, "TBinop(OpAssign)");
 							visit(left);
 							// The right side still reads the value from before the assignment.
 							visit(right);
-							if (adapter != null) localTypes.set(variable.id, adapter);
 						case _:
-							discoverDynamicBoundary(right, left.t, localTypes, "TBinop(OpAssign)");
+							discoverDynamicBoundary(right, left.t, "TBinop(OpAssign)");
 							visit(left);
 							visit(right);
 					}
 				case TField(receiver, FDynamic(name)):
-					discoverDynamicField(receiver, name, null, false, localTypes, expression.pos);
+					discoverDynamicField(receiver, name, null, false, expression.pos);
 					visit(receiver);
 				case TCall(callee, arguments):
 					switch unwrapExpression(callee).expr {
 						case TField(receiver, FDynamic(name)):
-							discoverDynamicInvoke(receiver, name, arguments, localTypes, expression.pos);
+							discoverDynamicInvoke(receiver, name, arguments, expression.pos);
 							visit(receiver);
 							for (argument in arguments)
 								visit(argument);
 						case _ if (isDynamicSourceType(callee.t)):
-							discoverDynamicCall(callee, arguments, localTypes, expression.pos);
+							discoverDynamicCall(callee, arguments, expression.pos);
 							visit(callee);
 							for (argument in arguments)
 								visit(argument);
@@ -4996,7 +5004,7 @@ private class FunctionBuilder {
 											final argument = arguments[index];
 											final parameter = target.parameters[index];
 											if (parameter.mapping.kind == CBVKDynamic) {
-												final adapter = dynamicAdapterForBoxSource(argument, localTypes, 'TCall(argument:$index,target=$targetId)');
+												final adapter = dynamicAdapterForBoxSource(argument, 'TCall(argument:$index,target=$targetId)');
 												if (adapter != null)
 													dynamicRegistry.requireBox(adapter, sourceSpan(argument.pos));
 											} else if (isDynamicSourceType(argument.t)) {
@@ -5009,8 +5017,8 @@ private class FunctionBuilder {
 							TypedExprTools.iter(expression, visit);
 					}
 				case TBinop(OpEq | OpNotEq, left, right) if (isDynamicSourceType(left.t) || isDynamicSourceType(right.t)):
-					final leftAdapter = discoverDynamicOperand(left, localTypes, "Dynamic equality left");
-					final rightAdapter = discoverDynamicOperand(right, localTypes, "Dynamic equality right");
+					final leftAdapter = discoverDynamicOperand(left, "Dynamic equality left");
+					final rightAdapter = discoverDynamicOperand(right, "Dynamic equality right");
 					if (leftAdapter != null && rightAdapter != null)
 						comparisons.push({
 							left: left,
@@ -5027,11 +5035,11 @@ private class FunctionBuilder {
 					final source = sourceSpan(expression.pos);
 					dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
 				case TCast(inner, _):
-					discoverDynamicBoundary(inner, expression.t, localTypes, "TCast");
+					discoverDynamicBoundary(inner, expression.t, "TCast");
 					visit(inner);
 				case TReturn(value) if (value != null):
 					if (prepared.returnMapping.kind == CBVKDynamic) {
-						final adapter = dynamicAdapterForBoxSource(value, localTypes, "TReturn");
+						final adapter = dynamicAdapterForBoxSource(value, "TReturn");
 						if (adapter != null)
 							dynamicRegistry.requireBox(adapter, sourceSpan(value.pos));
 					} else if (isDynamicSourceType(value.t)) {
@@ -5046,9 +5054,6 @@ private class FunctionBuilder {
 		}
 
 		visit(prepared.bodyExpression);
-		completeDynamicFlows();
-		// A loop can assign a type after the comparison in source order, so the
-		// pairs are known only now.
 		for (comparison in comparisons) {
 			final leftTypes = possibleDynamicTypes(comparison.left, comparison.leftAdapter);
 			final rightTypes = possibleDynamicTypes(comparison.right, comparison.rightAdapter);
@@ -5058,67 +5063,14 @@ private class FunctionBuilder {
 		}
 	}
 
-	/** Add one value that can reach a Dynamic local. */
-	function recordDynamicDefinition(variableId:Int, value:TypedExpr, adapter:Null<CPreparedBodyDynamicType>, declares:Bool):Void {
-		final existing = dynamicFlowsByCompilerId.get(variableId);
-		// An assignment without an earlier declaration writes to a parameter or a
-		// catch variable. Its first value comes from outside this function.
-		final flow:DynamicLocalFlow = existing != null ? existing : {
-			types: [],
-			copiedFrom: [],
-			definitions: declares ? 0 : 1,
-			hasUnknownType: !declares
-		};
-		dynamicFlowsByCompilerId.set(variableId, flow);
-		flow.definitions++;
-		final copied = dynamicLocalId(value);
-		if (copied != null)
-			flow.copiedFrom.push(copied);
-		else if (adapter == null)
-			flow.hasUnknownType = true;
-		if (adapter != null && !flow.types.contains(adapter))
-			flow.types.push(adapter);
-	}
-
-	/** Copy the types of each source local into its copies until nothing changes. */
-	function completeDynamicFlows():Void {
-		var changed = true;
-		while (changed) {
-			changed = false;
-			for (flow in dynamicFlowsByCompilerId)
-				for (sourceId in flow.copiedFrom) {
-					final origin = dynamicFlowsByCompilerId.get(sourceId);
-					if (origin == null) {
-						// The copy of an unassigned parameter: its type is not known here.
-						if (!flow.hasUnknownType) {
-							flow.hasUnknownType = true;
-							changed = true;
-						}
-						continue;
-					}
-					for (type in origin.types)
-						if (!flow.types.contains(type)) {
-							flow.types.push(type);
-							changed = true;
-						}
-					if (origin.hasUnknownType && !flow.hasUnknownType) {
-						flow.hasUnknownType = true;
-						changed = true;
-					}
-					if (origin.definitions > 1 && flow.definitions < 2) {
-						flow.definitions = 2;
-						changed = true;
-					}
-				}
-		}
-	}
-
 	/** The Dynamic local that this expression reads directly, or `null`. */
-	function dynamicLocalId(expression:TypedExpr):Null<Int>
-		return switch dynamicSource(expression).expr {
-			case TLocal(variable) if (isDynamicSourceType(variable.t)): variable.id;
+	function dynamicLocal(expression:TypedExpr):Null<{read:TypedExpr, variable:TVar}> {
+		final read = dynamicSource(expression);
+		return switch read.expr {
+			case TLocal(variable) if (isDynamicSourceType(variable.t)): {read: read, variable: variable};
 			case _: null;
 		};
+	}
 
 	/**
 		Remove casts that only turn a value into Dynamic, with parentheses and metadata.
@@ -5135,20 +5087,198 @@ private class FunctionBuilder {
 		};
 
 	/**
-		List every exact type that a Dynamic operand can have.
+		List every exact type that a Dynamic operand can have here.
 
-		The result is `null` when several values can reach a local and the type of
-		one of them is not known. `known` is the type that the compiler found for
-		the operand itself; it is always part of the list.
+		The result is `null` when one of the values that can reach a local has no
+		known type. `known` is the type that the compiler found for the operand
+		itself. It answers for an operand that is not a local.
 	**/
 	function possibleDynamicTypes(expression:TypedExpr, known:CPreparedBodyDynamicType):Null<Array<CPreparedBodyDynamicType>> {
-		final localId = dynamicLocalId(expression);
-		final flow = localId == null ? null : dynamicFlowsByCompilerId.get(localId);
-		if (flow == null || flow.definitions < 2)
+		final local = dynamicLocal(expression);
+		if (local == null)
 			return [known];
-		if (flow.hasUnknownType)
+		final types = reachingDynamicTypes(local.read, local.variable);
+		return types != null && types.length == 0 ? [known] : types;
+	}
+
+	/**
+		List the type of each value that can reach a read, or `null` when one is unknown.
+
+		The list is empty when no assignment has a type yet. After a search that
+		means that every one of them stops the program before it stores a value.
+	**/
+	function reachingDynamicTypes(read:TypedExpr, variable:TVar):Null<Array<CPreparedBodyDynamicType>> {
+		final flow = dynamicFlow ?? new CBodyDynamicFlow(prepared.bodyExpression, type -> isDynamicSourceType(type),
+			(subject, cases) -> isExhaustiveEnumAbstractSwitch(subject, cases) || isExhaustiveEnumValueSwitch(subject, cases));
+		dynamicFlow = flow;
+		final types:Array<CPreparedBodyDynamicType> = [];
+		for (definition in flow.reaching(read, variable)) {
+			final value = definition.value;
+			final found = value == null ? null : dynamicTypesOfDefinition(definition.id, value);
+			if (found == null)
+				return null;
+			for (type in found)
+				if (!types.contains(type))
+					types.push(type);
+		}
+		return types;
+	}
+
+	/**
+		Find the types of one assignment, or `null` when they are unknown.
+
+		An assignment can depend on itself through a loop, as in `d = d.next`. The
+		search therefore repeats in rounds. A round visits each assignment once and
+		uses the types that are known so far. A round that finds nothing new ends the
+		search, and its answers are kept. Types are only added, so the search ends.
+	**/
+	function dynamicTypesOfDefinition(id:Int, value:TypedExpr):Null<Array<CPreparedBodyDynamicType>> {
+		final round = dynamicTypeRound;
+		final known = dynamicDefinitionTypes.get(id);
+		if (known != null && (round == null || round.exists(id)))
+			return known.unknown ? null : known.types;
+		if (round != null)
+			return updateDynamicDefinition(id, value, round);
+
+		var visited:Map<Int, Bool>;
+		var result:Null<Array<CPreparedBodyDynamicType>>;
+		do {
+			visited = [for (settled in settledDynamicDefinitions.keys()) settled => true];
+			dynamicTypeRound = visited;
+			dynamicTypeRoundChanged = false;
+			result = updateDynamicDefinition(id, value, visited);
+		} while (dynamicTypeRoundChanged);
+		dynamicTypeRound = null;
+		// An earlier round can visit an assignment that the last one did not need.
+		for (candidate in [for (candidate in dynamicDefinitionTypes.keys()) candidate])
+			if (visited.exists(candidate))
+				settledDynamicDefinitions.set(candidate, true);
+			else
+				dynamicDefinitionTypes.remove(candidate);
+		return result;
+	}
+
+	/** Visit one assignment in the current round and add the types that it has now. */
+	function updateDynamicDefinition(id:Int, value:TypedExpr, round:Map<Int, Bool>):Null<Array<CPreparedBodyDynamicType>> {
+		round.set(id, true);
+		final entry:DynamicDefinitionTypes = dynamicDefinitionTypes.get(id) ?? {types: [], unknown: false};
+		dynamicDefinitionTypes.set(id, entry);
+		final found = dynamicTypesForExpression(value, "Dynamic assignment");
+		if (found == null) {
+			dynamicTypeRoundChanged = dynamicTypeRoundChanged || !entry.unknown;
+			entry.unknown = true;
+		} else
+			for (type in found)
+				if (!entry.types.contains(type)) {
+					entry.types.push(type);
+					dynamicTypeRoundChanged = true;
+				}
+		return entry.unknown ? null : entry.types;
+	}
+
+	/** Ask Haxe itself whether String or Array declares a member. */
+	static function coreTypeHasMember(typeName:String, member:String):Bool
+		return switch Context.getType(typeName) {
+			case TInst(reference, _): reference.get().fields.get().filter(field -> field.name == member).length > 0;
+			case _: false;
+		};
+
+	/** Look up one member of one exact type. */
+	function dynamicMemberSupport(type:CPreparedBodyDynamicType, member:DynamicMember):DynamicMemberSupport {
+		final mapping = type.mapping;
+		final ready = mapping != null && switch member {
+			case DMField(name): dynamicField(mapping, name) != null;
+			case DMMethod(name): dynamicMethod(mapping, name) != null;
+			case DMCall: mapping.functionValue() != null;
+		};
+		if (ready)
+			return DMSReady;
+		return switch member {
+			case DMCall: DMSMissing;
+			case DMField(name) | DMMethod(name):
+				switch type.category {
+					case IRDCNull | IRDCBool | IRDCInt | IRDCFloat | IRDCEnum: DMSMissing;
+					case IRDCString: coreTypeHasMember("String", name) ? DMSUnsupported : DMSMissing;
+					case IRDCArray: coreTypeHasMember("Array", name) ? DMSUnsupported : DMSMissing;
+					case IRDCObject:
+						final classValue = mapping == null ? null : mapping.classValue();
+						final declared = classValue != null ? classValue.hasMember(name) : mapping != null && dynamicField(mapping, name) != null;
+						declared ? DMSUnsupported : DMSMissing;
+					case IRDCFunction | IRDCTypeValue: DMSUnsupported;
+				}
+		};
+	}
+
+	/**
+		Select the possible receiver types that have the requested member.
+
+		One entry is an exact answer. A type without the member, such as null, is
+		left out: the generated type check stops the program before it reads one.
+		The result is `null` when a type can have the member but generated C cannot
+		use it, such as `length` of a String. Leaving that type out would stop a
+		valid program.
+	**/
+	function dynamicMemberOwners(types:Array<CPreparedBodyDynamicType>, member:DynamicMember):Null<Array<CPreparedBodyDynamicType>> {
+		final owners:Array<CPreparedBodyDynamicType> = [];
+		for (type in types)
+			switch dynamicMemberSupport(type, member) {
+				case DMSReady:
+					owners.push(type);
+				case DMSMissing:
+				case DMSUnsupported:
+					return null;
+			}
+		return owners;
+	}
+
+	/** The only type that has the member, or `null` when there is none or a choice. */
+	function onlyDynamicMemberOwner(receiver:TypedExpr, member:DynamicMember):Null<CPreparedBodyDynamicType> {
+		final types = dynamicTypesForExpression(receiver, "Dynamic member receiver");
+		final owners = types == null ? null : dynamicMemberOwners(types, member);
+		return owners != null && owners.length == 1 ? owners[0] : null;
+	}
+
+	/**
+		List the types that a member of a Dynamic receiver can give.
+
+		`typeOf` reads the declared type from the only owner. The list is empty when
+		no owner is known yet, and `null` when the owner is not exact.
+	**/
+	function dynamicMemberTypes(receiver:TypedExpr, member:DynamicMember, position:Position,
+			typeOf:CBodyValueType->Null<CBodyValueType>):Null<Array<CPreparedBodyDynamicType>> {
+		final types = dynamicTypesForExpression(receiver, "Dynamic member receiver");
+		final owners = types == null ? null : dynamicMemberOwners(types, member);
+		if (owners == null || owners.length > 1)
 			return null;
-		return flow.types.contains(known) ? flow.types : flow.types.concat([known]);
+		if (owners.length == 0)
+			return [];
+		final owner = owners[0].mapping;
+		final result = owner == null ? null : typeOf(owner);
+		final adapter = result == null ? null : dynamicRegistry.requireType(result, sourceSpan(position));
+		return adapter == null ? null : [adapter];
+	}
+
+	/**
+		Return the exact receiver type for lowering, or reject the use.
+
+		Two possible types with the same member need a run-time choice that generated
+		C does not have yet. Using one of them would stop a valid program.
+	**/
+	function requireDynamicMemberOwner(value:LoweredValue, receiver:TypedExpr, role:String, member:DynamicMember):CPreparedBodyDynamicType {
+		final known = requireDynamicAdapter(value, receiver.pos, role);
+		final types = possibleDynamicTypes(receiver, known) ?? [known];
+		final owners = dynamicMemberOwners(types, member);
+		if (owners == null && types.length > 1)
+			return unsupported(receiver, 'Dynamic($role can-hold-a-type-with-an-unsupported-member)');
+		if (owners != null && owners.length > 1)
+			return unsupported(receiver, 'Dynamic($role can-hold-several-types-with-this-member)');
+		return owners != null && owners.length == 1 ? owners[0] : known;
+	}
+
+	/** Tell whether an operand always has the exact type that a typed slot needs. */
+	function hasOnlyDynamicType(operand:TypedExpr, actual:CPreparedBodyDynamicType, expected:CPreparedBodyDynamicType):Bool {
+		final types = possibleDynamicTypes(operand, actual);
+		return types != null && types.length == 1 && types[0].id == expected.id;
 	}
 
 	/**
@@ -5170,15 +5300,14 @@ private class FunctionBuilder {
 	}
 
 	/** Register one typed-to-Dynamic box or Dynamic-to-typed checked cast. */
-	function discoverDynamicBoundary(sourceExpression:TypedExpr, targetType:Type, locals:Map<Int, CPreparedBodyDynamicType>,
-			role:String):Null<CPreparedBodyDynamicType> {
+	function discoverDynamicBoundary(sourceExpression:TypedExpr, targetType:Type, role:String):Null<CPreparedBodyDynamicType> {
 		final sourceDynamic = isDynamicSourceType(sourceExpression.t);
 		final targetDynamic = isDynamicSourceType(targetType);
 		if (sourceDynamic == targetDynamic)
-			return sourceDynamic ? dynamicAdapterForExpression(sourceExpression, locals, role) : null;
+			return sourceDynamic ? dynamicAdapterForExpression(sourceExpression, role) : null;
 		final source = sourceSpan(sourceExpression.pos);
 		if (targetDynamic) {
-			final adapter = dynamicAdapterForBoxSource(sourceExpression, locals, role);
+			final adapter = dynamicAdapterForBoxSource(sourceExpression, role);
 			if (adapter != null)
 				dynamicRegistry.requireBox(adapter, source);
 			return adapter;
@@ -5191,13 +5320,12 @@ private class FunctionBuilder {
 	}
 
 	/** Return the exact adapter that a source expression contributes to Dynamic. */
-	function dynamicAdapterForBoxSource(boxed:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+	function dynamicAdapterForBoxSource(boxed:TypedExpr, role:String):Null<CPreparedBodyDynamicType> {
 		final expression = dynamicSource(boxed);
 		return switch unwrapExpression(expression).expr {
 			case TConst(TNull): dynamicRegistry.requireNull(sourceSpan(expression.pos));
 			case TTypeExpr(moduleType): dynamicRegistry.requireTypeValue(dynamicTypeValueKey(moduleType), sourceSpan(expression.pos));
-			case TLocal(variable) if (isDynamicSourceType(expression.t)):
-				locals.get(variable.id);
+			case TLocal(variable) if (isDynamicSourceType(expression.t)): dynamicAdapterForExpression(expression, role);
 			case _:
 				final mapping = bodyValueType(expression.t, expression.pos, '$role:Dynamic-box-source');
 				final adapter = dynamicRegistry.requireType(mapping, sourceSpan(expression.pos));
@@ -5208,53 +5336,51 @@ private class FunctionBuilder {
 	}
 
 	/** Resolve one Dynamic operand without widening its known source family. */
-	function dynamicAdapterForExpression(operand:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+	function dynamicAdapterForExpression(operand:TypedExpr, role:String):Null<CPreparedBodyDynamicType> {
+		final types = dynamicTypesForExpression(operand, role);
+		return types != null && types.length > 0 ? types[0] : null;
+	}
+
+	/**
+		List the exact types that one operand can have, or `null` when one is unknown.
+
+		A cast to a concrete type decides the type of its value, also when the cast
+		contains a Dynamic value. For example, an Int that becomes a Float is stored
+		as a Float. Only an operand that is still Dynamic needs a search.
+	**/
+	function dynamicTypesForExpression(operand:TypedExpr, role:String):Null<Array<CPreparedBodyDynamicType>> {
 		final expression = dynamicSource(operand);
-		return switch unwrapExpression(expression).expr {
-			case TLocal(variable) if (isDynamicSourceType(variable.t)): locals.get(variable.id);
-			case TConst(TNull): dynamicRegistry.requireNull(sourceSpan(expression.pos));
-			case TTypeExpr(moduleType): dynamicRegistry.requireTypeValue(dynamicTypeValueKey(moduleType), sourceSpan(expression.pos));
-			case TField(receiver, FDynamic(name)): dynamicFieldAdapter(receiver, name, locals, expression.pos);
-			case TCall(callee, _): dynamicCallResultAdapter(callee, locals, expression.pos);
-			case _: isDynamicSourceType(expression.t) ? null : dynamicAdapterForBoxSource(expression, locals, role);
+		if (!isDynamicSourceType(expression.t))
+			return onlyDynamicType(dynamicAdapterForBoxSource(expression, role));
+		return switch expression.expr {
+			case TLocal(variable) if (isDynamicSourceType(variable.t)): reachingDynamicTypes(expression, variable);
+			case TField(receiver, FDynamic(name)): dynamicMemberTypes(receiver, DMField(name), expression.pos, owner -> {
+					final field = dynamicField(owner, name);
+					field == null ? null : field.mapping;
+				});
+			case TCall(callee, _):
+				switch unwrapExpression(callee).expr {
+					case TField(receiver, FDynamic(name)): dynamicMemberTypes(receiver, DMMethod(name), expression.pos, owner -> {
+							final method = dynamicMethod(owner, name);
+							method == null ? null : method.result;
+						});
+					case _: dynamicMemberTypes(callee, DMCall, expression.pos, owner -> {
+							final signature = owner.functionValue();
+							signature == null ? null : signature.result;
+						});
+				}
+			case TConst(TNull) | TTypeExpr(_): onlyDynamicType(dynamicAdapterForBoxSource(expression, role));
+			case _: null;
 		};
 	}
 
-	/** Recover the exact declared type of one field that is read through Dynamic. */
-	function dynamicFieldAdapter(receiver:TypedExpr, name:String, locals:Map<Int, CPreparedBodyDynamicType>, position:Position):Null<CPreparedBodyDynamicType> {
-		final owner = dynamicAdapterForExpression(receiver, locals, 'Dynamic field `$name` receiver');
-		if (owner == null || owner.mapping == null)
-			return null;
-		final field = dynamicField(owner.mapping, name);
-		return field == null ? null : dynamicRegistry.requireType(field.mapping, sourceSpan(position));
-	}
-
-	/** Recover the exact declared result of a direct Dynamic call expression. */
-	function dynamicCallResultAdapter(callee:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, position:Position):Null<CPreparedBodyDynamicType> {
-		return switch unwrapExpression(callee).expr {
-			case TField(receiver, FDynamic(name)):
-				final owner = dynamicAdapterForExpression(receiver, locals, 'Dynamic method `$name` receiver');
-				if (owner == null || owner.mapping == null) {
-					null;
-				} else {
-					final method = dynamicMethod(owner.mapping, name);
-					method == null ? null : dynamicRegistry.requireType(method.result, sourceSpan(position));
-				}
-			case _:
-				final callable = dynamicAdapterForExpression(callee, locals, "Dynamic function receiver");
-				if (callable == null || callable.mapping == null) {
-					null;
-				} else {
-					final signature = callable.mapping.functionValue();
-					signature == null ? null : dynamicRegistry.requireType(signature.result, sourceSpan(position));
-				}
-		};
-	}
+	/** Put one known type in a list; an unknown type stays unknown. */
+	static function onlyDynamicType(type:Null<CPreparedBodyDynamicType>):Null<Array<CPreparedBodyDynamicType>>
+		return type == null ? null : [type];
 
 	/** Ensure a typed equality operand is boxed before exact Dynamic comparison. */
-	function discoverDynamicOperand(expression:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
-		final adapter = isDynamicSourceType(expression.t) ? dynamicAdapterForExpression(expression, locals,
-			role) : dynamicAdapterForBoxSource(expression, locals, role);
+	function discoverDynamicOperand(expression:TypedExpr, role:String):Null<CPreparedBodyDynamicType> {
+		final adapter = isDynamicSourceType(expression.t) ? dynamicAdapterForExpression(expression, role) : dynamicAdapterForBoxSource(expression, role);
 		final operandFreeBox = switch unwrapExpression(expression).expr {
 			case TConst(TNull) | TTypeExpr(_): true;
 			case _: false;
@@ -5265,9 +5391,8 @@ private class FunctionBuilder {
 	}
 
 	/** Register one exact field get or set with a numeric member token. */
-	function discoverDynamicField(receiver:TypedExpr, name:String, assigned:Null<TypedExpr>, write:Bool, locals:Map<Int, CPreparedBodyDynamicType>,
-			position:Position):Void {
-		final owner = dynamicAdapterForExpression(receiver, locals, 'Dynamic field `$name` receiver');
+	function discoverDynamicField(receiver:TypedExpr, name:String, assigned:Null<TypedExpr>, write:Bool, position:Position):Void {
+		final owner = onlyDynamicMemberOwner(receiver, DMField(name));
 		if (owner == null || owner.mapping == null)
 			return;
 		final field = dynamicField(owner.mapping, name);
@@ -5279,7 +5404,7 @@ private class FunctionBuilder {
 		final member = dynamicRegistry.requireField(owner, name, valueAdapter, field.mutable, sourceSpan(position));
 		if (write) {
 			if (assigned != null) {
-				final assignedAdapter = discoverDynamicOperand(assigned, locals, 'Dynamic field `$name` assignment');
+				final assignedAdapter = discoverDynamicOperand(assigned, 'Dynamic field `$name` assignment');
 				if (assignedAdapter == null)
 					return;
 			}
@@ -5290,9 +5415,8 @@ private class FunctionBuilder {
 	}
 
 	/** Register a direct Dynamic member call without creating a bound method. */
-	function discoverDynamicInvoke(receiver:TypedExpr, name:String, arguments:Array<TypedExpr>, locals:Map<Int, CPreparedBodyDynamicType>,
-			position:Position):Void {
-		final owner = dynamicAdapterForExpression(receiver, locals, 'Dynamic method `$name` receiver');
+	function discoverDynamicInvoke(receiver:TypedExpr, name:String, arguments:Array<TypedExpr>, position:Position):Void {
+		final owner = onlyDynamicMemberOwner(receiver, DMMethod(name));
 		if (owner == null || owner.mapping == null)
 			return;
 		final method = dynamicMethod(owner.mapping, name);
@@ -5302,14 +5426,14 @@ private class FunctionBuilder {
 		if (shape == null || arguments.length != method.parameters.length)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], locals, 'Dynamic method `$name` argument $index');
+			discoverDynamicOperand(arguments[index], 'Dynamic method `$name` argument $index');
 		final member = dynamicRegistry.requireMethod(owner, name, shape, method.targetId, sourceSpan(position));
 		dynamicRegistry.requireInvoke(member, shape, sourceSpan(position));
 	}
 
 	/** Register a checked call through one exact non-capturing function adapter. */
-	function discoverDynamicCall(callee:TypedExpr, arguments:Array<TypedExpr>, locals:Map<Int, CPreparedBodyDynamicType>, position:Position):Void {
-		final callable = dynamicAdapterForExpression(callee, locals, "Dynamic function receiver");
+	function discoverDynamicCall(callee:TypedExpr, arguments:Array<TypedExpr>, position:Position):Void {
+		final callable = onlyDynamicMemberOwner(callee, DMCall);
 		if (callable == null || callable.mapping == null)
 			return;
 		final signature = callable.mapping.functionValue();
@@ -5319,7 +5443,7 @@ private class FunctionBuilder {
 		if (shape == null)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], locals, 'Dynamic function argument $index');
+			discoverDynamicOperand(arguments[index], 'Dynamic function argument $index');
 		dynamicRegistry.requireCall(callable, shape, sourceSpan(position));
 	}
 
@@ -7608,7 +7732,7 @@ private class FunctionBuilder {
 		if (localMapping.kind == CBVKDynamic) {
 			if (value == null)
 				return unsupportedAt(position, ("TVar(" + variable.name + ":Dynamic-requires-exact-initializer)"));
-			dynamicTypesByCompilerId.set(variable.id, requireDynamicAdapter(value, position, ("local `" + variable.name + "` initializer")));
+			requireDynamicAdapter(value, position, ("local `" + variable.name + "` initializer"));
 		}
 		locals.push({
 			id: localId,
@@ -9721,7 +9845,7 @@ private class FunctionBuilder {
 	/** Read one statically named field through the receiver's exact adapter. */
 	function lowerDynamicFieldGet(expression:TypedExpr, receiver:TypedExpr, name:String):LoweredValue {
 		final receiverValue = requireExactDynamicValue(receiver, 'field `$name` receiver');
-		final owner = requireDynamicAdapter(receiverValue, receiver.pos, 'field `$name` receiver');
+		final owner = requireDynamicMemberOwner(receiverValue, receiver, 'field `$name` receiver', DMField(name));
 		if (owner.mapping == null)
 			return unsupported(receiver, 'Dynamic(field `$name` owner-has-no-object-layout)');
 		final field = dynamicField(owner.mapping, name);
@@ -9747,7 +9871,7 @@ private class FunctionBuilder {
 	/** Write one statically named mutable field and return the assigned Dynamic value. */
 	function lowerDynamicFieldSet(expression:TypedExpr, receiver:TypedExpr, name:String, assigned:TypedExpr):LoweredValue {
 		final receiverValue = requireExactDynamicValue(receiver, 'field `$name` receiver');
-		final owner = requireDynamicAdapter(receiverValue, receiver.pos, 'field `$name` receiver');
+		final owner = requireDynamicMemberOwner(receiverValue, receiver, 'field `$name` receiver', DMField(name));
 		if (owner.mapping == null)
 			return unsupported(receiver, 'Dynamic(field `$name` owner-has-no-object-layout)');
 		final field = dynamicField(owner.mapping, name);
@@ -9758,7 +9882,7 @@ private class FunctionBuilder {
 			return unsupported(expression, ("Dynamic(field `" + name + "` has-unsupported-type:" + field.mapping.cSpelling + ")"));
 		final value = lowerDynamicOperand(assigned, 'field `$name` assignment');
 		final actual = requireDynamicAdapter(value, assigned.pos, 'field `$name` assignment');
-		if (actual.id != fieldAdapter.id)
+		if (!hasOnlyDynamicType(assigned, actual, fieldAdapter))
 			return unsupported(assigned, ("Dynamic(field `" + name + "` assignment-type-mismatch:" + actual.id + "->" + fieldAdapter.id + ")"));
 		final member = dynamicRegistry.requireField(owner, name, fieldAdapter, true, sourceSpan(expression.pos));
 		final operation = dynamicRegistry.requireSet(member, sourceSpan(expression.pos));
@@ -11590,7 +11714,7 @@ private class FunctionBuilder {
 		registerValueTemporary(result.id, "load-result");
 		if (isBorrowedReferenceLocal(localId))
 			borrowedReferenceValueIds.set(result.id, true);
-		final dynamicType = mapping.kind == CBVKDynamic ? dynamicTypesByCompilerId.get(variable.id) : null;
+		final dynamicType = mapping.kind == CBVKDynamic ? dynamicAdapterForExpression(expression, "Dynamic local read") : null;
 		return dynamicType == null ? {id: result.id, type: result.type, mapping: mapping} : {
 			id: result.id,
 			type: result.type,
@@ -12017,8 +12141,7 @@ private class FunctionBuilder {
 		appendInstruction(null, IRIOStore(stableTarget.place, value.id), sourceSpan(expression.pos), "store");
 		switch unwrapExpression(left).expr {
 			case TLocal(variable) if (target.mapping.kind == CBVKDynamic):
-				final adapter = requireDynamicAdapter(value, right.pos, "local assignment");
-				dynamicTypesByCompilerId.set(variable.id, adapter);
+				requireDynamicAdapter(value, right.pos, "local assignment");
 			case _:
 		}
 		return value;
@@ -14180,7 +14303,7 @@ private class FunctionBuilder {
 	/** Call one exact non-capturing function stored in Dynamic. */
 	function lowerDynamicCall(expression:TypedExpr, callee:TypedExpr, arguments:Array<TypedExpr>):LoweredValue {
 		final callableValue = requireExactDynamicValue(callee, "function-call receiver");
-		final callable = requireDynamicAdapter(callableValue, callee.pos, "function-call receiver");
+		final callable = requireDynamicMemberOwner(callableValue, callee, "function-call receiver", DMCall);
 		if (callable.mapping == null)
 			return unsupported(callee, "Dynamic(function-call receiver-has-no-callable-layout)");
 		final signature = callable.mapping.functionValue();
@@ -14194,7 +14317,7 @@ private class FunctionBuilder {
 		for (index in 0...arguments.length) {
 			final argument = lowerDynamicOperand(arguments[index], 'function argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'function argument $index');
-			if (actual.id != shape.parameterTypes[index].id)
+			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(function argument " + index + " type-mismatch:" + actual.id + "->" + (shape.parameterTypes[index].id) + ")"));
 			stagedArguments.push(stageFlowValue(argument, arguments[index], laterExpressionCreatesFlow(arguments, index), 'dynamic-call-argument-$index'));
@@ -14211,7 +14334,7 @@ private class FunctionBuilder {
 	/** Invoke one exact class member without creating a bound method value. */
 	function lowerDynamicInvoke(expression:TypedExpr, receiver:TypedExpr, name:String, arguments:Array<TypedExpr>):LoweredValue {
 		final receiverValue = requireExactDynamicValue(receiver, 'method `$name` receiver');
-		final owner = requireDynamicAdapter(receiverValue, receiver.pos, 'method `$name` receiver');
+		final owner = requireDynamicMemberOwner(receiverValue, receiver, 'method `$name` receiver', DMMethod(name));
 		if (owner.mapping == null)
 			return unsupported(receiver, 'Dynamic(method `$name` receiver-has-no-class-layout)');
 		final method = dynamicMethod(owner.mapping, name);
@@ -14225,7 +14348,7 @@ private class FunctionBuilder {
 		for (index in 0...arguments.length) {
 			final argument = lowerDynamicOperand(arguments[index], 'method `$name` argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'method `$name` argument $index');
-			if (actual.id != shape.parameterTypes[index].id)
+			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(method `"
 						+ name
