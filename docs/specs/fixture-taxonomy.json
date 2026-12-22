@@ -687,6 +687,7 @@
       "assertions": [
         "typed primitive parameters, left-to-right direct-call arguments, and implicit conversions are explicit in validated HxcIR; directly reassigned Bool, Int, and Float parameters use distinct initialized automatic locals while read-only neighbors remain direct incoming values",
         "all reachable static functions receive deterministic prototypes before definitions; direct self-tail recursion uses typed temporaries and a loop while mutual cycles compile from deterministic private translation units with -Winfinite-recursion active",
+        "Arrays, String-keyed maps, and Map<Int, Bool> values returned by static, method, interface, and function-value calls are released exactly once when stored, ignored, forwarded, or used as a receiver, checked by an allocation count and sanitizers",
         "Haxe module-level constants and public/private/inline functions retain their hidden semantic identity while split generated C, startup functions, and the project name use readable source-module names under Eval and strict native parity",
         "direct optional/default calls are completed from typed declaration values before HxcIR across unity, split, and package output; rest parameters retain exact source-positioned HXC1001 and non-hosted executable entry remains scoped HXC1000",
         "portable, metal, and explicit runtime-none production builds emit int main(void), analyzed empty runtime/ABI/stdlib plans, and no hxrt artifact or symbol"
