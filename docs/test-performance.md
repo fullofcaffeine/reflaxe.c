@@ -353,7 +353,7 @@ GitHub Actions partitions that same sequence into four isolated shards:
 | --- | --- | --- |
 | `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, runtime contracts, hello, HxcIR, primitive and stdlib contracts | separate hosted runner, checkout, process tree, and temporary roots |
 | `lowering-objects` | bodies, atomics, exceptions, functions, aggregates, classes, and constructors | no filesystem or process state is shared with another shard |
-| `lowering-semantics` | dispatch, enums, and generics; then evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
+| `lowering-semantics` | dispatch, enums, and generics; then evaluation order, initialization, arithmetic, differential corpus, typed object and enum maps, `Vector` and `List`, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
 | `caxecraft` | the target-neutral CAXEMAP model, fixed-tick CaxeFlow, and bounded editor command/history/test-play contracts; separate locale/cold/warm-server codec determinism; complete split/package/unity, oracle, native, optimized, and sanitizer showcase lane; then the snapshot ownership catalog | its long end-to-end proof receives its own resource budget; the fast model/rule/editor checks, repeated codec, and catalog checks stay separately visible |
 
 ### Where each Caxecraft test script runs
