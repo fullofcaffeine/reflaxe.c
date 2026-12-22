@@ -82,7 +82,7 @@ import reflaxe.c.ir.HxcIR;
 	  during that build.
 	- Plain `Int` arrays rather than per-value `Array<Int>` lists: two
 	  allocations per direction regardless of function size, and the layout
-	  that a later liveness pass (`haxe_c-oogu.2`) can iterate directly.
+	  that `HxcIRLiveness` iterates directly.
 	- A concrete class with no type parameters, so the all-sources gate, which
 	  also lowers this module through haxe.c, keeps its pinned boundary.
 **/
@@ -98,15 +98,14 @@ class HxcIRUseDef {
 
 	/**
 		Definitions to uses: the uses of slot `v` are `useInstr[useStart[v]]`
-		up to `useInstr[useStart[v + 1]]`. Planned consumer: liveness
-		(`haxe_c-oogu.2`, step 7); today only the golden test reads it.
+		up to `useInstr[useStart[v + 1]]`. `HxcIRLiveness` reads it to find
+		terminator uses.
 	**/
 	public final useStart:ReadOnlyArray<Int>;
 
 	/**
 		An instruction position (`>= 0`) or a terminator, `-(blockPosition + 1)`;
-		see "Layout". Planned consumer: liveness (`haxe_c-oogu.2`, step 7); today
-		only the golden test reads it.
+		see "Layout".
 	**/
 	public final useInstr:ReadOnlyArray<Int>;
 
