@@ -2564,11 +2564,26 @@ class CBodyEmitter {
 	static function castVoidPointer(value:CExpr):CExpr
 		return ECast(new CType(TVoid), DPointer(DName(null), []), value);
 
-	/** Compare exact carriers without any cross-family numeric coercion. */
+	/**
+		Compare two Dynamic values whose exact types are known.
+
+		Haxe compares an Int with a Float by value. Every 32-bit Int fits a C
+		`double` exactly, so the conversion cannot change the answer. Two nulls are
+		equal whatever their types are; all other pairs of different types are not.
+	**/
 	function dynamicEqualityExpression(left:CExpr, right:CExpr, leftAdapter:CLoweredBodyDynamicType, rightAdapter:CLoweredBodyDynamicType,
 			instructionId:String, functionId:String):CExpr {
-		// Two nulls are equal whatever their types are. Haxe also compares an Int
-		// with a Float by value, which is missing here (haxe_c-oogu.20).
+		final numericEqual = switch [leftAdapter.prepared.storage, rightAdapter.prepared.storage] {
+			case [IRDSInlineInt32, IRDSInlineFloat64]:
+				EBinary(Equal, ECast(new CType(TDouble), DName(null), dynamicPayload(left, CBRNDynamicPayloadInt32Field)),
+					dynamicPayload(right, CBRNDynamicPayloadFloat64Field));
+			case [IRDSInlineFloat64, IRDSInlineInt32]:
+				EBinary(Equal, dynamicPayload(left, CBRNDynamicPayloadFloat64Field),
+					ECast(new CType(TDouble), DName(null), dynamicPayload(right, CBRNDynamicPayloadInt32Field)));
+			case _: null;
+		};
+		if (numericEqual != null)
+			return EBinary(LogicalAnd, EBinary(LogicalAnd, dynamicHasType(left, leftAdapter), dynamicHasType(right, rightAdapter)), numericEqual);
 		if (leftAdapter.prepared.id != rightAdapter.prepared.id) {
 			final leftIsNull = dynamicNullExpression(left, leftAdapter, instructionId, functionId);
 			final rightIsNull = dynamicNullExpression(right, rightAdapter, instructionId, functionId);

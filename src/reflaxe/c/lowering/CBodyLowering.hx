@@ -12357,7 +12357,14 @@ private class FunctionBuilder {
 		return lowerBinaryValues(expression, operation, stableLeftValue, rightValue, "binary");
 	}
 
-	/** Compare exact Dynamic values without reflection or cross-family coercion. */
+	/**
+		Compare two Dynamic values whose exact types are known at compile time.
+
+		A record is a C value, so each conversion to Dynamic copies it into a new
+		wrapper and its Haxe identity is lost. The same object can also reach
+		Dynamic through two different record types. A comparison could then answer
+		false for one object, so the compiler rejects it.
+	**/
 	function lowerDynamicEquality(expression:TypedExpr, operation:Binop, left:TypedExpr, right:TypedExpr):LoweredValue {
 		final leftValue = lowerDynamicOperand(left, "equality left");
 		final stagedLeft = stageFlowValue(leftValue, left, expressionCreatesFlow(right), "dynamic-equality-left");
@@ -12365,6 +12372,10 @@ private class FunctionBuilder {
 		final stableLeft = restoreStagedLoweredValue(stagedLeft, "dynamic-equality-left-load");
 		final leftAdapter = requireDynamicAdapter(stableLeft, left.pos, "equality left");
 		final rightAdapter = requireDynamicAdapter(rightValue, right.pos, "equality right");
+		if (leftAdapter.category == IRDCObject
+			&& rightAdapter.category == IRDCObject
+			&& (leftAdapter.storage == IRDSManagedWrapper || rightAdapter.storage == IRDSManagedWrapper))
+			return unsupported(expression, "Dynamic(equality:record-identity-not-preserved)");
 		final operationPlan = dynamicRegistry.requireEqual(leftAdapter, rightAdapter, sourceSpan(expression.pos));
 		final boolMapping = bodyValueType(expression.t, expression.pos, "Dynamic(equality-result)");
 		if (boolMapping.irType != IRTBool)

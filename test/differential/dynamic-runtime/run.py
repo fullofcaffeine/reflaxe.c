@@ -31,6 +31,7 @@ DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
 NULL_MEMBER = CASE / "null-member"
+NUMBERS = CASE / "numbers"
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
 TYPED = CASE / "typed"
@@ -600,6 +601,11 @@ def run_negative_cases(root: Path, endpoint: str) -> None:
             "Dynamic(box-unsupported-exact-type:haxe-enum:",
         ),
         (
+            "record-equality",
+            NEGATIVE / "record-equality",
+            "Dynamic(equality:record-identity-not-preserved)",
+        ),
+        (
             "arithmetic",
             NEGATIVE / "arithmetic",
             "TBinop(OpDiv:left-type):closed-record-not-admitted-in-primitive-operation",
@@ -971,20 +977,24 @@ def run_result_case(root: Path, toolchains: list[Toolchain]) -> None:
     run_native(toolchains, project, build, expected="wrong results: 0\n")
 
 
-def run_null_cases(root: Path, toolchains: list[Toolchain]) -> None:
-    """Compare typed nulls like Eval, and stop cleanly at a null member access."""
+def run_eval_comparison(root: Path, toolchains: list[Toolchain], name: str, fixture: Path, first_line: str) -> None:
+    """Require generated C to print the same comparison answers as Eval."""
 
     evaluated = run_bounded_process(
-        [development_tool("haxe"), "-cp", str(NULLS), "-main", "Main", "--interp"],
+        [development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"],
         cwd=ROOT, env=haxe_environment(), capture_output=True, text=True, timeout=45,
     )
-    if evaluated.returncode or not evaluated.stdout.startswith("text:true:true:false:") or evaluated.stderr:
-        raise DynamicLoweringFailure(f"null Eval oracle drifted: {evaluated!r}")
-    project = root / "nulls"
-    require_compile(compile_haxe(NULLS, project), "Dynamic null values")
-    build = root / "nulls-native"
+    if evaluated.returncode or not evaluated.stdout.startswith(first_line) or evaluated.stderr:
+        raise DynamicLoweringFailure(f"{name} Eval oracle drifted: {evaluated!r}")
+    project = root / name
+    require_compile(compile_haxe(fixture, project), f"Dynamic {name}")
+    build = root / f"{name}-native"
     build.mkdir()
     run_native(toolchains, project, build, expected=evaluated.stdout)
+
+
+def run_null_member_case(root: Path, toolchains: list[Toolchain]) -> None:
+    """Stop cleanly at a member access on a null object."""
 
     member = root / "null-member"
     require_compile(compile_haxe(NULL_MEMBER, member), "Dynamic null member")
@@ -1015,7 +1025,9 @@ def main() -> None:
         root = Path(temporary)
         run_discovery_cases(root, toolchains)
         run_result_case(root, toolchains)
-        run_null_cases(root, toolchains)
+        run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
+        run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
+        run_null_member_case(root, toolchains)
         project = render_projects(root)
         build = root / "native"
         build.mkdir()
