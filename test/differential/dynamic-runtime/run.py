@@ -31,6 +31,8 @@ DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
 NULL_MEMBER = CASE / "null-member"
+NULL_SCALAR = CASE / "null-scalar"
+NULL_FUNCTION = CASE / "null-function"
 NUMBERS = CASE / "numbers"
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
@@ -993,17 +995,17 @@ def run_eval_comparison(root: Path, toolchains: list[Toolchain], name: str, fixt
     run_native(toolchains, project, build, expected=evaluated.stdout)
 
 
-def run_null_member_case(root: Path, toolchains: list[Toolchain]) -> None:
-    """Stop cleanly at a member access on a null object."""
+def run_null_stop_case(root: Path, toolchains: list[Toolchain], name: str, fixture: Path) -> None:
+    """Stop cleanly where null has no typed answer."""
 
-    member = root / "null-member"
-    require_compile(compile_haxe(NULL_MEMBER, member), "Dynamic null member")
-    member_build = root / "null-member-native"
-    member_build.mkdir()
+    project = root / name
+    require_compile(compile_haxe(fixture, project), f"Dynamic {name}")
+    build = root / f"{name}-native"
+    build.mkdir()
     for toolchain in toolchains:
-        compile_and_run(toolchain, member, member_build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
+        compile_and_run(toolchain, project, build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
         if toolchain.family == "clang":
-            compile_and_run(toolchain, member, member_build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
+            compile_and_run(toolchain, project, build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
 
 
 def main() -> None:
@@ -1027,7 +1029,9 @@ def main() -> None:
         run_result_case(root, toolchains)
         run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
         run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
-        run_null_member_case(root, toolchains)
+        run_null_stop_case(root, toolchains, "null-member", NULL_MEMBER)
+        run_null_stop_case(root, toolchains, "null-scalar", NULL_SCALAR)
+        run_null_stop_case(root, toolchains, "null-function", NULL_FUNCTION)
         project = render_projects(root)
         build = root / "native"
         build.mkdir()

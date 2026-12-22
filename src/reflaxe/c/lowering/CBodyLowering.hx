@@ -4976,6 +4976,11 @@ private class FunctionBuilder {
 						dynamicRegistry.requireEqual(leftAdapter, rightAdapter, sourceSpan(expression.pos));
 					visit(left);
 					visit(right);
+				case TConst(TNull) if (isDynamicSourceType(expression.t)):
+					// Haxe already gives this null the type Dynamic, so no type
+					// boundary shows that it still needs a box.
+					final source = sourceSpan(expression.pos);
+					dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
 				case TCast(inner, _):
 					discoverDynamicBoundary(inner, expression.t, localTypes, "TCast");
 					visit(inner);
@@ -5043,10 +5048,20 @@ private class FunctionBuilder {
 			case TLocal(variable): locals.get(variable.id);
 			case TConst(TNull): dynamicRegistry.requireNull(sourceSpan(expression.pos));
 			case TTypeExpr(moduleType): dynamicRegistry.requireTypeValue(dynamicTypeValueKey(moduleType), sourceSpan(expression.pos));
+			case TField(receiver, FDynamic(name)): dynamicFieldAdapter(receiver, name, locals, expression.pos);
 			case TCall(callee, _): dynamicCallResultAdapter(callee, locals, expression.pos);
 			case TCast(inner, _) if (isDynamicSourceType(expression.t)): dynamicAdapterForBoxSource(inner, locals, role);
 			case _: isDynamicSourceType(expression.t) ? null : dynamicAdapterForBoxSource(expression, locals, role);
 		};
+	}
+
+	/** Recover the exact declared type of one field that is read through Dynamic. */
+	function dynamicFieldAdapter(receiver:TypedExpr, name:String, locals:Map<Int, CPreparedBodyDynamicType>, position:Position):Null<CPreparedBodyDynamicType> {
+		final owner = dynamicAdapterForExpression(receiver, locals, 'Dynamic field `$name` receiver');
+		if (owner == null || owner.mapping == null)
+			return null;
+		final field = dynamicField(owner.mapping, name);
+		return field == null ? null : dynamicRegistry.requireType(field.mapping, sourceSpan(position));
 	}
 
 	/** Recover the exact declared result of a direct Dynamic call expression. */

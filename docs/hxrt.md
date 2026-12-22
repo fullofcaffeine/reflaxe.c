@@ -367,6 +367,12 @@ This is a deliberate difference: Eval returns null for a field read through a
 null `Dynamic` value, but generated C has no exact typed value to return. The
 case `test/differential/dynamic-runtime/null-member` checks the stop.
 
+The null literal has a type of its own in the carrier. A typed read of it gives
+null when the target is a String, Array, or object. A target without a null
+value, such as `Bool` or a function, stops the program instead. The cases
+`test/differential/dynamic-runtime/null-scalar` and `null-function` in the same
+folder check that stop.
+
 An Int and a Float in `Dynamic` compare by value, as in Haxe. The case
 `test/differential/dynamic-runtime/numbers` compares these answers with Eval.
 

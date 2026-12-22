@@ -326,6 +326,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/null-function/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan exact function read",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read null through the real Dynamic type as a function to prove that the program stops before it can call address zero.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/null-member/Main.hx",
       "line": 2,
       "column": 36,
@@ -335,6 +350,21 @@
       "typedModel": "HxcIRDynamicPlan field member of one exact class",
       "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
       "justification": "The fixture must read a field through the real Dynamic type to prove that a null object stops the program instead of reading address zero.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/null-scalar/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan exact Bool read",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read the null literal through the real Dynamic type to prove that a target without a null value stops the program.",
       "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
       "testEvidence": [
         "test/differential/dynamic-runtime/run.py"
