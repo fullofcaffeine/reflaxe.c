@@ -2102,6 +2102,34 @@ private typedef LoopControlTargets = {
 	var usedContinue:Bool;
 }
 
+/**
+	All values that one Dynamic local can hold, whatever path the program takes.
+
+	After a branch or loop, the last assignment in source order says nothing about
+	the value at run time. A comparison therefore uses this whole set.
+**/
+private typedef DynamicLocalFlow = {
+	final types:Array<CPreparedBodyDynamicType>;
+
+	/** Other Dynamic locals that are copied into this one. */
+	final copiedFrom:Array<Int>;
+
+	/** Number of values that can reach this local, with a parameter's own value. */
+	var definitions:Int;
+
+	/** True when at least one of these values has no exact type here. */
+	var hasUnknownType:Bool;
+}
+
+/** One Dynamic comparison that discovery registers after all flows are known. */
+private typedef DynamicComparison = {
+	final left:TypedExpr;
+	final right:TypedExpr;
+	final leftAdapter:CPreparedBodyDynamicType;
+	final rightAdapter:CPreparedBodyDynamicType;
+	final source:HxcSourceSpan;
+}
+
 /** One source catch that a statically typed throw may enter directly. */
 private typedef BodyExceptionHandler = {
 	final variable:TVar;
@@ -4475,6 +4503,9 @@ private class FunctionBuilder {
 	final mutableAggregateIdentitiesByCompilerId:Map<Int, MutableAggregateIdentityBinding> = [];
 	final dynamicTypesByCompilerId:Map<Int, CPreparedBodyDynamicType> = [];
 
+	/** Every exact type that can reach each Dynamic local, from discovery. */
+	final dynamicFlowsByCompilerId:Map<Int, DynamicLocalFlow> = [];
+
 	/**
 		Addressable storage for a parameter whose Haxe value may change.
 
@@ -4895,6 +4926,7 @@ private class FunctionBuilder {
 	**/
 	public function discoverDynamicSemantics(specializationBases:Map<String, Bool>):Void {
 		final localTypes:Map<Int, CPreparedBodyDynamicType> = [];
+		final comparisons:Array<DynamicComparison> = [];
 		function hasReachableStaticTarget(callee:TypedExpr):Bool {
 			final baseId = switch unwrapExpression(callee).expr {
 				case TField(_, FStatic(classReference, fieldReference)):
@@ -4914,8 +4946,11 @@ private class FunctionBuilder {
 				case TVar(variable, initializer):
 					if (initializer != null) {
 						final adapter = discoverDynamicBoundary(initializer, variable.t, localTypes, ("TVar(" + variable.name + ")"));
-						if (adapter != null && isDynamicSourceType(variable.t))
-							localTypes.set(variable.id, adapter);
+						if (isDynamicSourceType(variable.t)) {
+							recordDynamicDefinition(variable.id, initializer, adapter, true);
+							if (adapter != null)
+								localTypes.set(variable.id, adapter);
+						}
 						visit(initializer);
 					}
 				case TBinop(OpAssign, left, right):
@@ -4926,10 +4961,11 @@ private class FunctionBuilder {
 							visit(right);
 						case TLocal(variable) if (isDynamicSourceType(left.t)):
 							final adapter = discoverDynamicBoundary(right, left.t, localTypes, "TBinop(OpAssign)");
-							if (adapter != null)
-								localTypes.set(variable.id, adapter);
+							recordDynamicDefinition(variable.id, right, adapter, false);
 							visit(left);
+							// The right side still reads the value from before the assignment.
 							visit(right);
+							if (adapter != null) localTypes.set(variable.id, adapter);
 						case _:
 							discoverDynamicBoundary(right, left.t, localTypes, "TBinop(OpAssign)");
 							visit(left);
@@ -4976,7 +5012,13 @@ private class FunctionBuilder {
 					final leftAdapter = discoverDynamicOperand(left, localTypes, "Dynamic equality left");
 					final rightAdapter = discoverDynamicOperand(right, localTypes, "Dynamic equality right");
 					if (leftAdapter != null && rightAdapter != null)
-						dynamicRegistry.requireEqual(leftAdapter, rightAdapter, sourceSpan(expression.pos));
+						comparisons.push({
+							left: left,
+							right: right,
+							leftAdapter: leftAdapter,
+							rightAdapter: rightAdapter,
+							source: sourceSpan(expression.pos)
+						});
 					visit(left);
 					visit(right);
 				case TConst(TNull) if (isDynamicSourceType(expression.t)):
@@ -5004,6 +5046,127 @@ private class FunctionBuilder {
 		}
 
 		visit(prepared.bodyExpression);
+		completeDynamicFlows();
+		// A loop can assign a type after the comparison in source order, so the
+		// pairs are known only now.
+		for (comparison in comparisons) {
+			final leftTypes = possibleDynamicTypes(comparison.left, comparison.leftAdapter);
+			final rightTypes = possibleDynamicTypes(comparison.right, comparison.rightAdapter);
+			if (leftTypes != null && rightTypes != null)
+				for (pair in comparableDynamicPairs(leftTypes, rightTypes))
+					dynamicRegistry.requireEqual(pair.left, pair.right, comparison.source);
+		}
+	}
+
+	/** Add one value that can reach a Dynamic local. */
+	function recordDynamicDefinition(variableId:Int, value:TypedExpr, adapter:Null<CPreparedBodyDynamicType>, declares:Bool):Void {
+		final existing = dynamicFlowsByCompilerId.get(variableId);
+		// An assignment without an earlier declaration writes to a parameter or a
+		// catch variable. Its first value comes from outside this function.
+		final flow:DynamicLocalFlow = existing != null ? existing : {
+			types: [],
+			copiedFrom: [],
+			definitions: declares ? 0 : 1,
+			hasUnknownType: !declares
+		};
+		dynamicFlowsByCompilerId.set(variableId, flow);
+		flow.definitions++;
+		final copied = dynamicLocalId(value);
+		if (copied != null)
+			flow.copiedFrom.push(copied);
+		else if (adapter == null)
+			flow.hasUnknownType = true;
+		if (adapter != null && !flow.types.contains(adapter))
+			flow.types.push(adapter);
+	}
+
+	/** Copy the types of each source local into its copies until nothing changes. */
+	function completeDynamicFlows():Void {
+		var changed = true;
+		while (changed) {
+			changed = false;
+			for (flow in dynamicFlowsByCompilerId)
+				for (sourceId in flow.copiedFrom) {
+					final origin = dynamicFlowsByCompilerId.get(sourceId);
+					if (origin == null) {
+						// The copy of an unassigned parameter: its type is not known here.
+						if (!flow.hasUnknownType) {
+							flow.hasUnknownType = true;
+							changed = true;
+						}
+						continue;
+					}
+					for (type in origin.types)
+						if (!flow.types.contains(type)) {
+							flow.types.push(type);
+							changed = true;
+						}
+					if (origin.hasUnknownType && !flow.hasUnknownType) {
+						flow.hasUnknownType = true;
+						changed = true;
+					}
+					if (origin.definitions > 1 && flow.definitions < 2) {
+						flow.definitions = 2;
+						changed = true;
+					}
+				}
+		}
+	}
+
+	/** The Dynamic local that this expression reads directly, or `null`. */
+	function dynamicLocalId(expression:TypedExpr):Null<Int>
+		return switch dynamicSource(expression).expr {
+			case TLocal(variable) if (isDynamicSourceType(variable.t)): variable.id;
+			case _: null;
+		};
+
+	/**
+		Remove casts that only turn a value into Dynamic, with parentheses and metadata.
+
+		Haxe also adds such a cast when it inlines a function with a Dynamic
+		parameter. The value behind it still has its exact type. A cast to any other
+		type stays, because it checks the value and gives it a new static type.
+	**/
+	function dynamicSource(expression:TypedExpr):TypedExpr
+		return switch expression.expr {
+			case TParenthesis(inner) | TMeta(_, inner): dynamicSource(inner);
+			case TCast(inner, _) if (isDynamicSourceType(expression.t)): dynamicSource(inner);
+			case _: expression;
+		};
+
+	/**
+		List every exact type that a Dynamic operand can have.
+
+		The result is `null` when several values can reach a local and the type of
+		one of them is not known. `known` is the type that the compiler found for
+		the operand itself; it is always part of the list.
+	**/
+	function possibleDynamicTypes(expression:TypedExpr, known:CPreparedBodyDynamicType):Null<Array<CPreparedBodyDynamicType>> {
+		final localId = dynamicLocalId(expression);
+		final flow = localId == null ? null : dynamicFlowsByCompilerId.get(localId);
+		if (flow == null || flow.definitions < 2)
+			return [known];
+		if (flow.hasUnknownType)
+			return null;
+		return flow.types.contains(known) ? flow.types : flow.types.concat([known]);
+	}
+
+	/**
+		Select the type pairs that a comparison must test.
+
+		Pairs that can never be equal, such as a String with an Int, add nothing.
+		One pair always remains, so that a comparison with a constant answer is
+		still an ordinary operation.
+	**/
+	static function comparableDynamicPairs(left:Array<CPreparedBodyDynamicType>,
+			right:Array<CPreparedBodyDynamicType>):Array<{left:CPreparedBodyDynamicType, right:CPreparedBodyDynamicType}> {
+		final pairs = [
+			for (leftType in left)
+				for (rightType in right)
+					if (leftType.canEqual(rightType))
+						{left: leftType, right: rightType}
+		];
+		return pairs.length > 0 ? pairs : [{left: left[0], right: right[0]}];
 	}
 
 	/** Register one typed-to-Dynamic box or Dynamic-to-typed checked cast. */
@@ -5028,12 +5191,11 @@ private class FunctionBuilder {
 	}
 
 	/** Return the exact adapter that a source expression contributes to Dynamic. */
-	function dynamicAdapterForBoxSource(expression:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+	function dynamicAdapterForBoxSource(boxed:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+		final expression = dynamicSource(boxed);
 		return switch unwrapExpression(expression).expr {
 			case TConst(TNull): dynamicRegistry.requireNull(sourceSpan(expression.pos));
 			case TTypeExpr(moduleType): dynamicRegistry.requireTypeValue(dynamicTypeValueKey(moduleType), sourceSpan(expression.pos));
-			case TCast(inner, _) if (isDynamicSourceType(expression.t)):
-				dynamicAdapterForBoxSource(inner, locals, role);
 			case TLocal(variable) if (isDynamicSourceType(expression.t)):
 				locals.get(variable.id);
 			case _:
@@ -5046,14 +5208,14 @@ private class FunctionBuilder {
 	}
 
 	/** Resolve one Dynamic operand without widening its known source family. */
-	function dynamicAdapterForExpression(expression:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+	function dynamicAdapterForExpression(operand:TypedExpr, locals:Map<Int, CPreparedBodyDynamicType>, role:String):Null<CPreparedBodyDynamicType> {
+		final expression = dynamicSource(operand);
 		return switch unwrapExpression(expression).expr {
-			case TLocal(variable): locals.get(variable.id);
+			case TLocal(variable) if (isDynamicSourceType(variable.t)): locals.get(variable.id);
 			case TConst(TNull): dynamicRegistry.requireNull(sourceSpan(expression.pos));
 			case TTypeExpr(moduleType): dynamicRegistry.requireTypeValue(dynamicTypeValueKey(moduleType), sourceSpan(expression.pos));
 			case TField(receiver, FDynamic(name)): dynamicFieldAdapter(receiver, name, locals, expression.pos);
 			case TCall(callee, _): dynamicCallResultAdapter(callee, locals, expression.pos);
-			case TCast(inner, _) if (isDynamicSourceType(expression.t)): dynamicAdapterForBoxSource(inner, locals, role);
 			case _: isDynamicSourceType(expression.t) ? null : dynamicAdapterForBoxSource(expression, locals, role);
 		};
 	}
@@ -12381,7 +12543,12 @@ private class FunctionBuilder {
 	}
 
 	/**
-		Compare two Dynamic values whose exact types are known at compile time.
+		Compare two Dynamic values whose possible exact types are known.
+
+		A local can hold one of several types after a branch or loop. The generated
+		code then tests each pair of types that can be equal. Each test checks both
+		exact types first, so at most one of them is true, and "not equal" on the
+		partial answers joins them without a branch.
 
 		A record is a C value, so each conversion to Dynamic copies it into a new
 		wrapper and its Haxe identity is lost. The same object can also reach
@@ -12395,21 +12562,43 @@ private class FunctionBuilder {
 		final stableLeft = restoreStagedLoweredValue(stagedLeft, "dynamic-equality-left-load");
 		final leftAdapter = requireDynamicAdapter(stableLeft, left.pos, "equality left");
 		final rightAdapter = requireDynamicAdapter(rightValue, right.pos, "equality right");
-		if (leftAdapter.category == IRDCObject
-			&& rightAdapter.category == IRDCObject
-			&& (leftAdapter.storage == IRDSManagedWrapper || rightAdapter.storage == IRDSManagedWrapper))
-			return unsupported(expression, "Dynamic(equality:record-identity-not-preserved)");
-		final operationPlan = dynamicRegistry.requireEqual(leftAdapter, rightAdapter, sourceSpan(expression.pos));
+		final leftTypes = possibleDynamicTypes(left, leftAdapter);
+		if (leftTypes == null)
+			return unsupported(left, "Dynamic(equality:local-can-hold-an-unknown-type)");
+		final rightTypes = possibleDynamicTypes(right, rightAdapter);
+		if (rightTypes == null)
+			return unsupported(right, "Dynamic(equality:local-can-hold-an-unknown-type)");
+		final pairs = comparableDynamicPairs(leftTypes, rightTypes);
+		for (pair in pairs)
+			if (pair.left.category == IRDCObject
+				&& pair.right.category == IRDCObject
+				&& (pair.left.storage == IRDSManagedWrapper || pair.right.storage == IRDSManagedWrapper))
+				return unsupported(expression, "Dynamic(equality:record-identity-not-preserved)");
 		final boolMapping = bodyValueType(expression.t, expression.pos, "Dynamic(equality-result)");
 		if (boolMapping.irType != IRTBool)
 			return unsupported(expression, "Dynamic(equality-result-is-not-Bool)");
-		final equal:HxcIRResult = {id: nextValueId(), type: IRTBool};
-		appendInstruction(equal, IRIODynamic(IRDEqual(stableLeft.id, rightValue.id, operationPlan.id)), sourceSpan(expression.pos), "dynamic-equality");
+		var equalId:Null<String> = null;
+		for (pair in pairs) {
+			final operationPlan = dynamicRegistry.requireEqual(pair.left, pair.right, sourceSpan(expression.pos));
+			final equal:HxcIRResult = {id: nextValueId(), type: IRTBool};
+			appendInstruction(equal, IRIODynamic(IRDEqual(stableLeft.id, rightValue.id, operationPlan.id)), sourceSpan(expression.pos), "dynamic-equality");
+			final previousId = equalId;
+			if (previousId == null) {
+				equalId = equal.id;
+			} else {
+				final joined:HxcIRResult = {id: nextValueId(), type: IRTBool};
+				appendInstruction(joined, IRIOBinary("haxe.bool.not-equal", previousId, equal.id, IRIStatic), sourceSpan(expression.pos),
+					"dynamic-equality-join");
+				equalId = joined.id;
+			}
+		}
+		if (equalId == null)
+			return unsupported(expression, "Dynamic(equality:no-type-pair)");
 		registerDynamicRequirement("equal", expression);
 		if (operation == OpEq)
-			return {id: equal.id, type: equal.type, mapping: boolMapping};
+			return {id: equalId, type: IRTBool, mapping: boolMapping};
 		final result:HxcIRResult = {id: nextValueId(), type: IRTBool};
-		appendInstruction(result, IRIOUnary("haxe.bool.not", equal.id, IRIStatic), sourceSpan(expression.pos), "dynamic-not-equal");
+		appendInstruction(result, IRIOUnary("haxe.bool.not", equalId, IRIStatic), sourceSpan(expression.pos), "dynamic-not-equal");
 		return {id: result.id, type: result.type, mapping: boolMapping};
 	}
 

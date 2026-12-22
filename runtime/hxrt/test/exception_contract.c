@@ -30,8 +30,9 @@ static hxc_status hxc_exception_test_record(void *context) {
   return HXC_STATUS_OK;
 }
 
-static hxc_status hxc_exception_test_root(void *context, const void *payload) {
-  hxc_exception_test_root_slot *slot = (hxc_exception_test_root_slot *)context;
+static hxc_status hxc_exception_test_root(volatile void *context, const void *payload) {
+  volatile hxc_exception_test_root_slot *slot =
+    (volatile hxc_exception_test_root_slot *)context;
   if (slot == NULL) {
     return HXC_STATUS_INVALID_ARGUMENT;
   }

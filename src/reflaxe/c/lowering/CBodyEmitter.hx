@@ -2175,8 +2175,7 @@ class CBodyEmitter {
 					final rootArray = state.managedRootArray;
 					if (rootArray == null)
 						return fail(("exception region `" + regionId + "` in `" + fn.id + "` lost its managed root array"));
-					ECast(new CType(TVoid), DPointer(DName(null), []),
-						EUnary(AddressOf, EIndex(EIdentifier(rootArray), EInt(CIntegerLiteral.decimal(Std.string(payloadRoots[0].index))))));
+					EUnary(AddressOf, EIndex(EIdentifier(rootArray), EInt(CIntegerLiteral.decimal(Std.string(payloadRoots[0].index)))));
 				};
 				statements.push(SDecl({
 					storage: [],
@@ -2706,8 +2705,10 @@ class CBodyEmitter {
 		Compare two Dynamic values whose exact types are known.
 
 		Haxe compares an Int with a Float by value. Every 32-bit Int fits a C
-		`double` exactly, so the conversion cannot change the answer. Two nulls are
-		equal whatever their types are; all other pairs of different types are not.
+		`double` exactly, so the conversion cannot change the answer. Two class
+		objects are equal when they are the same object, even when one of them was
+		stored as a base class. Two nulls are equal whatever their types are; all
+		other pairs of different types are not.
 	**/
 	function dynamicEqualityExpression(left:CExpr, right:CExpr, leftAdapter:CLoweredBodyDynamicType, rightAdapter:CLoweredBodyDynamicType,
 			instructionId:String, functionId:String):CExpr {
@@ -2722,6 +2723,15 @@ class CBodyEmitter {
 		};
 		if (numericEqual != null)
 			return EBinary(LogicalAnd, EBinary(LogicalAnd, dynamicHasType(left, leftAdapter), dynamicHasType(right, rightAdapter)), numericEqual);
+		if (leftAdapter.prepared.category == IRDCObject
+			&& rightAdapter.prepared.category == IRDCObject
+			&& leftAdapter.prepared.storage == IRDSManagedReference
+			&& rightAdapter.prepared.storage == IRDSManagedReference) {
+			// One object can enter Dynamic as its own class and as a base class. Both
+			// carriers then hold the same address, because a base is the first member.
+			return EBinary(LogicalAnd, EBinary(LogicalAnd, dynamicHasType(left, leftAdapter), dynamicHasType(right, rightAdapter)),
+				EBinary(Equal, dynamicPayload(left, CBRNDynamicPayloadObjectField), dynamicPayload(right, CBRNDynamicPayloadObjectField)));
+		}
 		if (leftAdapter.prepared.id != rightAdapter.prepared.id) {
 			final leftIsNull = dynamicNullExpression(left, leftAdapter, instructionId, functionId);
 			final rightIsNull = dynamicNullExpression(right, rightAdapter, instructionId, functionId);

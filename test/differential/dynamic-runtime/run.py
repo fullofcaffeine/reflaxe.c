@@ -30,6 +30,7 @@ FIXTURE = CASE / "fixtures"
 DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
+FLOWS = CASE / "flows"
 NULL_MEMBER = CASE / "null-member"
 NULL_SCALAR = CASE / "null-scalar"
 NULL_FUNCTION = CASE / "null-function"
@@ -1028,6 +1029,7 @@ def main() -> None:
         run_discovery_cases(root, toolchains)
         run_result_case(root, toolchains)
         run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
+        run_eval_comparison(root, toolchains, "flows", FLOWS, "branch:true:false:false:false")
         run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
         run_null_stop_case(root, toolchains, "null-member", NULL_MEMBER)
         run_null_stop_case(root, toolchains, "null-scalar", NULL_SCALAR)
