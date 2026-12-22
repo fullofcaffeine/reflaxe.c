@@ -129,9 +129,101 @@ class Main {
 		return sum;
 	}
 
+	/** The condition of `do ... while` comes last, so a guard must stay in front of it. */
+	static function trailingCondition(k:Int, flag:Bool):Int {
+		var sum = k;
+		var turn = 0;
+		do {
+			turn++;
+			if (turn > k)
+				break;
+			sum += turn;
+		} while (turn < 5);
+		do {
+			turn++;
+			if (sum % 7 == 3)
+				break;
+			sum += turn;
+		} while ((flag || turn < 6) && turn < 9);
+		return sum;
+	}
+
+	/** Both arms can leave the loop, and both can also reach the condition. */
+	static function twoExits(k:Int, flag:Bool):Int {
+		var sum = k;
+		var turn = 0;
+		do {
+			turn++;
+			if (flag) {
+				if (sum % 4 == 1) {
+					sum += 40;
+					break;
+				}
+				sum += 3;
+			} else {
+				if (sum % 5 == 2) {
+					sum += 50;
+					break;
+				}
+				sum += 2;
+			}
+		} while (turn < 5);
+		return sum;
+	}
+
+	/** A complete inner loop runs before the outer loop ends. */
+	static function innerLoopBeforeBreak(k:Int, flag:Bool):Int {
+		var sum = k;
+		var turn = 0;
+		while (turn < 6) {
+			turn++;
+			if (flag) {
+				if (sum % 3 == 0) {
+					var step = 0;
+					while (step < 4) {
+						step++;
+						if (step == k)
+							break;
+						sum += step;
+					}
+					sum++;
+					break;
+				}
+				sum += 2;
+			} else if (sum % 2 == 0) {
+				sum += 5;
+				continue;
+			} else {
+				var step = 0;
+				do {
+					step++;
+					sum += step;
+				} while (step < 3);
+				break;
+			}
+		}
+		return sum;
+	}
+
+	/** The body always ends with `break`, so the loop runs once. */
+	static function runsOnce(k:Int):Int {
+		var sum = k;
+		while (true) {
+			sum++;
+			if (sum > 4)
+				break;
+			sum += 10;
+			break;
+		}
+		return sum;
+	}
+
 	static function main():Void {
 		for (k in 0...6)
 			for (flag in [false, true])
 				Sys.println('jumps:${guard(k, flag)}:${guardWithTail(k, flag)}:${alwaysLeaves(k, flag)}:${switchBreaks(k, flag)}:${nestedSwitch(k, flag)}');
+		for (k in 0...6)
+			for (flag in [false, true])
+				Sys.println('ends:${trailingCondition(k, flag)}:${twoExits(k, flag)}:${innerLoopBeforeBreak(k, flag)}:${runsOnce(k)}');
 	}
 }
