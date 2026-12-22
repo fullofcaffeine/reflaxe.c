@@ -230,14 +230,19 @@ def prove_cleanup_before_catch(output: Path, connect: str) -> None:
 	require_success(run([str(executable)], cwd=ROOT, timeout=10), "managed cleanup native execution")
 
 
-def prove_owned_values_released(output: Path) -> None:
-	"""Require one release for every owned value, with and without a throw."""
-	fixture = HERE / "fixtures" / "owners"
+def prove_balanced_execution(output: Path, name: str, first_label: str, expected: str | None = None) -> None:
+	"""Match Eval and free every allocation, with and without a throw.
+
+	A fixture that uses C-only types cannot run on Eval; it passes `expected`.
+	"""
+	fixture = HERE / "fixtures" / name
 	counter = ROOT / "test/function_lowering/native/count_allocations.c"
-	oracle = run([development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"], cwd=ROOT)
-	require_success(oracle, "owned values Eval oracle")
-	if not oracle.stdout.startswith("temporaries:"):
-		raise ExceptionLoweringFailure(f"owned values Eval oracle drifted: {oracle.stdout!r}")
+	if expected is None:
+		oracle = run([development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"], cwd=ROOT)
+		require_success(oracle, f"{name} Eval oracle")
+		expected = oracle.stdout
+	if not expected.startswith(first_label):
+		raise ExceptionLoweringFailure(f"{name} expected output drifted: {expected!r}")
 	require_success(
 		run(
 			[
@@ -246,14 +251,14 @@ def prove_owned_values_released(output: Path) -> None:
 			],
 			cwd=ROOT,
 		),
-		"owned values generation",
+		f"{name} generation",
 	)
 	compiler = shutil.which("clang") or shutil.which("gcc")
 	if compiler is None:
-		raise ExceptionLoweringFailure("owned values proof requires Clang or GCC")
+		raise ExceptionLoweringFailure(f"{name} proof requires Clang or GCC")
 	sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
-	for name, flags in (("o2", ["-O2"]), ("sanitized", ["-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined"])):
-		executable = output / f"owned-values-{name}"
+	for build, flags in (("o2", ["-O2"]), ("sanitized", ["-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined"])):
+		executable = output / f"{name}-{build}"
 		require_success(
 			run(
 				[
@@ -265,13 +270,13 @@ def prove_owned_values_released(output: Path) -> None:
 				cwd=ROOT,
 				timeout=60,
 			),
-			f"owned values {name} native compile",
+			f"{name} {build} native compile",
 		)
 		result = run([str(executable)], cwd=ROOT, timeout=10)
-		balanced = re.fullmatch(r"allocations: [1-9][0-9]*, live at exit: 0\n", result.stderr)
-		if result.returncode != 0 or result.stdout != oracle.stdout or balanced is None:
+		balanced = re.fullmatch(r"allocations: [0-9]+, live at exit: 0\n", result.stderr)
+		if result.returncode != 0 or result.stdout != expected or balanced is None:
 			raise ExceptionLoweringFailure(
-				f"owned values {name}: exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr[:2000]!r}"
+				f"{name} {build}: exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr[:2000]!r}"
 			)
 
 
@@ -544,7 +549,9 @@ def main() -> int:
 			prove_generated_c(root / "generated", endpoint)
 			prove_cleanup_before_catch(root / "cleanup", endpoint)
 			prove_runtime_cross_call(root / "runtime", endpoint)
-			prove_owned_values_released(root / "owners")
+			prove_balanced_execution(root / "owners", "owners", "temporaries:")
+			prove_balanced_execution(root / "kept-locals", "kept_locals", "total:")
+			prove_balanced_execution(root / "kept-arrays", "kept_arrays", "arrays:", "arrays:22:100:40:1\n")
 			prove_runtime_policy_rejection(root / "runtime-none", endpoint)
 			prove_constructor_diagnostic(root / "constructor", endpoint)
 			prove_cross_function_rejections(root / "cross-function", endpoint)

@@ -662,6 +662,7 @@
         "the separately selectable strict-C11 exception runtime preserves nested same-thread frames, scalar and managed Dynamic payloads, reverse cleanup, partial initialization, recursive-raise rejection, and volatile live-across-setjmp state",
         "generated cross-call unwinding removes skipped collector root frames, transfers the caught payload into an exact generated root slot, and tears down frames on normal return without releasing transferred owners",
         "strings, Arrays, both map kinds, Bytes, iterators, records, enums and optionals are released exactly once when a called function throws or returns, both as named locals and as hidden temporary owners, and also when a return, loop, nested try or switch arm leaves the region, checked by an allocation count and sanitizers",
+        "a local that changes inside a runtime try keeps its last value in the handler and after it, and continue ends every frame that it leaves, for scalars, Strings, Arrays, records, class objects on the stack and fixed arrays",
         "hxc_runtime=none rejects the contained strategy with its exception selection reason while closed exact-type regions remain runtime-free",
         "runtime-free generated C and packaged runtime consumers compile and execute under available strict Clang and GCC identities at O0 and O2, while frame types remain forbidden from public application ABI"
       ]

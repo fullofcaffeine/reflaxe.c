@@ -167,6 +167,7 @@ private typedef CBodyEmissionState = {
 	final referencedLocals:Map<String, Bool>;
 	final referencedSpanLengths:Map<String, Bool>;
 	final hoistedLocals:Map<String, Bool>;
+	final throwState:CBodyThrowStatePlan;
 	final parameterNames:Map<String, CIdentifier>;
 	final localNames:Map<String, CIdentifier>;
 	final temporaryNames:Map<String, CIdentifier>;
@@ -626,6 +627,7 @@ class CBodyEmitter {
 			referencedLocals: referencedLocalIds(fn),
 			referencedSpanLengths: referencedSpanLengthIds(fn),
 			hoistedLocals: [],
+			throwState: new CBodyThrowStatePlan(fn),
 			parameterNames: parameterNames,
 			localNames: localNames,
 			temporaryNames: temporaryNames,
@@ -648,6 +650,7 @@ class CBodyEmitter {
 		};
 		prepareManagedRootFrame(statements, state, fn);
 		prepareHoistedCleanupLocals(statements, state, fn, plan);
+		declareKeptCopies(statements, state, fn);
 		for (parameter in fn.parameters) {
 			final name = requireParameterName(parameterNames, parameter.id, fn.id);
 			state.values.set(parameter.id, EIdentifier(name));
@@ -746,6 +749,74 @@ class CBodyEmitter {
 			state.hoistedLocals.set(localId, true);
 		}
 	}
+
+	/**
+		Declare the `volatile` storage that keeps locals correct after a throw.
+
+		`CBodyThrowStatePlan` explains which locals need one. The copies start as
+		zero, so C never reads one without a value, and they belong to the whole
+		function because the handler can be in another C block than the write.
+	**/
+	function declareKeptCopies(statements:Array<CStmt>, state:CBodyEmissionState, fn:HxcIRFunction):Void {
+		if (state.throwState.pinsAddresses) {
+			final pin = requireLocalName(state.localNames, CBodyThrowStatePlan.PIN_NAME_KEY, fn.id);
+			addLineDirective(statements, fn.source, state.lineDirectives);
+			statements.push(SDecl({
+				storage: [],
+				alignments: [],
+				type: new CType(TVoid, [QConst]),
+				declarator: DPointer(DName(pin), [QVolatile]),
+				initializer: IExpr(ENull),
+				attributes: []
+			}));
+			// Some C compilers warn about a variable that is only written.
+			statements.push(ignoreExpression(EIdentifier(pin)));
+		}
+		for (localId in state.throwState.keptLocalIds) {
+			final local = requireLocal(fn, localId);
+			final name = keptCopyName(state, localId, fn);
+			final declaration = typedDeclarator(local.type, DName(name));
+			final isPointer = pointsFromName(declaration.declarator);
+			addLineDirective(statements, local.source, state.lineDirectives);
+			statements.push(SDecl({
+				storage: [],
+				alignments: [],
+				type: isPointer ? declaration.type : new CType(declaration.type.spec, declaration.type.qualifiers.concat([QVolatile])),
+				declarator: isPointer ? volatilePointer(declaration.declarator) : declaration.declarator,
+				initializer: IList([
+					{
+						designators: [],
+						value: IExpr(EInt(CIntegerLiteral.decimal("0")))
+					}
+				]),
+				attributes: []
+			}));
+		}
+	}
+
+	/** The registered C name for the kept copy of one local. */
+	static function keptCopyName(state:CBodyEmissionState, localId:String, fn:HxcIRFunction):CIdentifier
+		return requireLocalName(state.localNames, CBodyThrowStatePlan.keptNameKey(localId), fn.id);
+
+	/** Tell whether the declared name itself is a pointer. */
+	static function pointsFromName(declarator:CDeclarator):Bool
+		return switch declarator {
+			case DName(_): false;
+			case DPointer(DName(_), _): true;
+			case DPointer(inner, _) | DArray(inner, _, _) | DFunction(inner, _) | DGroup(inner) | DAttributed(inner, _): pointsFromName(inner);
+		};
+
+	/** Make the declared pointer itself volatile, and not the value it points to. */
+	static function volatilePointer(declarator:CDeclarator):CDeclarator
+		return switch declarator {
+			case DName(_): declarator;
+			case DPointer(inner = DName(_), qualifiers): DPointer(inner, qualifiers.concat([QVolatile]));
+			case DPointer(inner, qualifiers): DPointer(volatilePointer(inner), qualifiers);
+			case DArray(inner, bound, qualifiers): DArray(volatilePointer(inner), bound, qualifiers);
+			case DFunction(inner, parameters): DFunction(volatilePointer(inner), parameters);
+			case DGroup(inner): DGroup(volatilePointer(inner));
+			case DAttributed(inner, attributes): DAttributed(volatilePointer(inner), attributes);
+		};
 
 	/**
 		Find locals initialized by a return/throw/unreachable block with several predecessors.
@@ -1630,6 +1701,17 @@ class CBodyEmitter {
 			}
 			if (instruction.result != null)
 				emitManagedRootUpdate(statements, state, instruction.result.id, fn);
+			final writtenLocalId = state.throwState.localWrittenBy(instruction.id);
+			if (writtenLocalId != null) {
+				final name = requireLocalName(state.localNames, writtenLocalId, fn.id);
+				statements.push(SExpr(EBinary(Assign, EIdentifier(keptCopyName(state, writtenLocalId, fn)), EIdentifier(name))));
+			}
+			final pinnedLocalId = state.throwState.localPinnedBy(instruction.id);
+			if (pinnedLocalId != null) {
+				final pin = requireLocalName(state.localNames, CBodyThrowStatePlan.PIN_NAME_KEY, fn.id);
+				statements.push(SExpr(EBinary(Assign, EIdentifier(pin),
+					EUnary(AddressOf, EIdentifier(requireLocalName(state.localNames, pinnedLocalId, fn.id))))));
+			}
 			if (terminatedByNonReturningCall)
 				break;
 		}
@@ -2110,6 +2192,10 @@ class CBodyEmitter {
 					EUnary(AddressOf, EIdentifier(frameName(regionId))),
 					EUnary(AddressOf, EIdentifier(name))
 				]), state.boundsAbortName, instruction.id, fn.id);
+				for (localId in state.throwState.restoredBy(regionId)) {
+					final local = requireLocalName(state.localNames, localId, fn.id);
+					statements.push(SExpr(EBinary(Assign, EIdentifier(local), EIdentifier(keptCopyName(state, localId, fn)))));
+				}
 			case IREFramePop(regionId):
 				emitStatusAbort(statements,
 					ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNExceptionFramePop)), [EUnary(AddressOf, EIdentifier(frameName(regionId)))]),
