@@ -396,6 +396,18 @@ generated function owns each `setjmp` call. The runtime owns the active frame
 chain, a non-owning `hxc_value` payload, reverse cleanup callbacks, and the
 final `longjmp` to an active frame on the same thread.
 
+C may forget a change to an ordinary local when `longjmp` returns to the
+function. For each local that is declared before such a `try` and written inside
+it, generated C therefore writes a second, `volatile` copy, with `kept` in its
+name. The handler reads that copy back first. Other locals have no copy.
+
+A copy cannot follow a change that goes through an address, as with a class
+object on the stack, a borrowed record, or a fixed array. Generated C pins such a
+local: it writes the address to a `volatile` pointer, so the C compiler keeps the
+last value in memory before each call. This is the behavior of real compilers,
+not a promise of the C standard. The fixtures `kept_locals` and `kept_arrays` in
+`test/exception_lowering/fixtures` check both methods with optimization.
+
 The frame's payload carrier and presence flag are volatile because the runtime
 changes them after `setjmp` and the generated handler reads them after
 `longjmp`. Generated root and state slots follow the same rule; ordinary

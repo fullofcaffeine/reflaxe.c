@@ -2095,6 +2095,9 @@ private typedef LoopControlTargets = {
 	/** Cleanup stack depth owned by the scope outside this loop. */
 	final cleanupDepth:Int;
 
+	/** Number of runtime exception frames that were active outside this loop. */
+	final exceptionDepth:Int;
+
 	var usedBreak:Bool;
 	var usedContinue:Bool;
 }
@@ -5962,6 +5965,7 @@ private class FunctionBuilder {
 		for (valueId in inlinedValueIds)
 			temporaryRequests.remove(valueId);
 		CPhaseTiming.stopDetail(valuePlanApplicationTimer);
+		registerThrowStateNames(ir);
 		return {
 			prepared: prepared,
 			ir: ir,
@@ -8349,6 +8353,18 @@ private class FunctionBuilder {
 		currentBlock = join;
 	}
 
+	/** Reserve the names of the extra storage that `CBodyThrowStatePlan` asks for. */
+	function registerThrowStateNames(ir:HxcIRFunction):Void {
+		final plan = new CBodyThrowStatePlan(ir);
+		for (index => localId in plan.keptLocalIds) {
+			final local = localRequests.get(localId);
+			final sourceName = local == null ? null : local.qualifiedName[local.qualifiedName.length - 1];
+			registerExceptionStorage(CBodyThrowStatePlan.keptNameKey(localId), sourceName == null ? "kept" : "kept-" + sourceName, index);
+		}
+		if (plan.pinsAddresses)
+			registerExceptionStorage(CBodyThrowStatePlan.PIN_NAME_KEY, "kept-address", 0);
+	}
+
 	/** Reserve one deterministic C name for compiler-owned exception storage. */
 	function registerExceptionStorage(storageId:String, role:String, ordinal:Int):Void {
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
@@ -8510,18 +8526,33 @@ private class FunctionBuilder {
 	**/
 	function terminateReturn(valueId:Null<String>, source:HxcSourceSpan, ?transferredActionId:String):Void {
 		final siblingCleanupActionIds = normalCleanupActionIds.copy();
+		leaveExceptionRegions(0, source, "exception-frame-pop-return", transferredActionId);
+		currentBlock.terminator = {kind: IRTReturn(valueId, normalCleanupSteps(transferredActionId)), source: source};
+		resumeSiblingCleanups(siblingCleanupActionIds);
+	}
+
+	/**
+		End the innermost runtime frames until only `remaining` frames are active.
+
+		Each frame ends after the values that its `try` owns are released, because
+		the runtime accepts only that order. The list of active cleanups shrinks on
+		the way; the caller puts it back for sibling paths.
+	**/
+	function leaveExceptionRegions(remaining:Int, source:HxcSourceSpan, role:String, ?transferredActionId:String):Void {
 		var index = runtimeExceptionRegionIds.length;
-		while (index > 0) {
+		while (index > remaining) {
 			index--;
 			final depth = runtimeExceptionCleanupDepths[index];
 			appendScopedCleanupInstructions(depth, transferredActionId);
 			restoreCleanupDepth(depth);
-			appendInstruction(null, IRIOException(IREFramePop(runtimeExceptionRegionIds[index])), source, "exception-frame-pop-return");
+			appendInstruction(null, IRIOException(IREFramePop(runtimeExceptionRegionIds[index])), source, role);
 		}
-		currentBlock.terminator = {kind: IRTReturn(valueId, normalCleanupSteps(transferredActionId)), source: source};
+	}
+
+	/** Put back the cleanups that a path removed when it left for good. */
+	function resumeSiblingCleanups(siblingCleanupActionIds:Array<String>):Void
 		for (index in normalCleanupActionIds.length...siblingCleanupActionIds.length)
 			normalCleanupActionIds.push(siblingCleanupActionIds[index]);
-	}
 
 	/** End temporary argument owners after their synchronous call has returned. */
 	function finishCallBoundedOwners(depth:Int):Void {
@@ -10219,11 +10250,14 @@ private class FunctionBuilder {
 		}
 		final target = isBreak ? control.breakTargetBlockId : control.continueTargetBlockId;
 		final source = sourceSpan(expression.pos);
+		final siblingCleanupActionIds = normalCleanupActionIds.copy();
+		leaveExceptionRegions(control.exceptionDepth, source, "exception-frame-pop-loop-jump");
 		appendScopedCleanupInstructions(control.cleanupDepth);
 		currentBlock.terminator = {
 			kind: IRTJump(edge(target)),
 			source: source
 		};
+		resumeSiblingCleanups(siblingCleanupActionIds);
 	}
 
 	function lowerStatementSwitch(expression:TypedExpr, subject:TypedExpr, cases:Array<TypedSwitchArm>, defaultExpression:Null<TypedExpr>):Void {
@@ -11122,11 +11156,12 @@ private class FunctionBuilder {
 		return coerce(lowerValue(expression, sourceMapping), boolType, expression.pos, '$owner(condition)');
 	}
 
-	static function loopControl(breakTargetBlockId:String, continueTargetBlockId:String, cleanupDepth:Int):LoopControlTargets
+	function loopControl(breakTargetBlockId:String, continueTargetBlockId:String, cleanupDepth:Int):LoopControlTargets
 		return {
 			breakTargetBlockId: breakTargetBlockId,
 			continueTargetBlockId: continueTargetBlockId,
 			cleanupDepth: cleanupDepth,
+			exceptionDepth: runtimeExceptionRegionIds.length,
 			usedBreak: false,
 			usedContinue: false
 		};

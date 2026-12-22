@@ -352,8 +352,8 @@ GitHub Actions partitions that same sequence into four isolated shards:
 | Shard | Responsibility | Why it may run concurrently |
 | --- | --- | --- |
 | `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, runtime contracts, hello, HxcIR, primitive and stdlib contracts | separate hosted runner, checkout, process tree, and temporary roots |
-| `lowering-objects` | bodies, functions, aggregates, classes, constructors, dispatch, enums, and generics | no filesystem or process state is shared with another shard |
-| `lowering-semantics` | evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
+| `lowering-objects` | bodies, atomics, exceptions, functions, aggregates, classes, and constructors | no filesystem or process state is shared with another shard |
+| `lowering-semantics` | dispatch, enums, and generics; then evaluation order, initialization, arithmetic, differential corpus, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
 | `caxecraft` | the target-neutral CAXEMAP model, fixed-tick CaxeFlow, and bounded editor command/history/test-play contracts; separate locale/cold/warm-server codec determinism; complete split/package/unity, oracle, native, optimized, and sanitizer showcase lane; then the snapshot ownership catalog | its long end-to-end proof receives its own resource budget; the fast model/rule/editor checks, repeated codec, and catalog checks stay separately visible |
 
 ### Where each Caxecraft test script runs
@@ -377,6 +377,31 @@ Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/action
 about 5m45s, setup included, while the `caxecraft` job took about 25m of its
 30. The next hosted run must confirm that both shards stay inside their
 budgets.
+
+### Balance between the two lowering shards
+
+A shard that reaches the 30-minute job limit is cancelled, so its result is
+lost even when no test failed. That happened to `lowering-objects` in Governance
+run [51107315234](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/51107315234)
+on 2026-12-22 (`haxe_c-33dw`). In the same run, `lowering-semantics` took under
+7 minutes. The time per suite changes with the speed of the hosted runner:
+
+| Suite | Run [51055188582](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/51055188582) | Run 51107315234, slow runner |
+| --- | ---: | ---: |
+| `constructor-lowering` | 12m17s | 13m58s |
+| `enum-lowering` | 3m21s | 3m51s |
+| `aggregate-lowering` | 2m17s | 2m36s |
+| `generic-specialization` | 2m22s | cancelled |
+| `virtual-dispatch` | 0m51s | 0m58s |
+
+The dispatch, enum, and generic suites now run at the start of
+`lowering-semantics`. The order of the complete sequence is the same, and no
+suite was removed. From the slow run, the expected job times are about 23
+minutes for `lowering-objects` and about 15 minutes for `lowering-semantics`.
+These are estimates until a hosted run with the new split confirms them.
+
+`constructor-lowering` is still more than half of its shard. `haxe_c-hqti` owns
+the work to make that suite faster.
 
 Project-emission semantics and native build consumption have different
 authorities. `test:project-emitter` proves deterministic artifacts, ownership,
