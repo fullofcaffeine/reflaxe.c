@@ -31,6 +31,9 @@ DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
 NULL_MEMBER = CASE / "null-member"
+NULL_SCALAR = CASE / "null-scalar"
+NULL_FUNCTION = CASE / "null-function"
+NUMBERS = CASE / "numbers"
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
 TYPED = CASE / "typed"
@@ -600,6 +603,11 @@ def run_negative_cases(root: Path, endpoint: str) -> None:
             "Dynamic(box-unsupported-exact-type:haxe-enum:",
         ),
         (
+            "record-equality",
+            NEGATIVE / "record-equality",
+            "Dynamic(equality:record-identity-not-preserved)",
+        ),
+        (
             "arithmetic",
             NEGATIVE / "arithmetic",
             "TBinop(OpDiv:left-type):closed-record-not-admitted-in-primitive-operation",
@@ -971,29 +979,33 @@ def run_result_case(root: Path, toolchains: list[Toolchain]) -> None:
     run_native(toolchains, project, build, expected="wrong results: 0\n")
 
 
-def run_null_cases(root: Path, toolchains: list[Toolchain]) -> None:
-    """Compare typed nulls like Eval, and stop cleanly at a null member access."""
+def run_eval_comparison(root: Path, toolchains: list[Toolchain], name: str, fixture: Path, first_line: str) -> None:
+    """Require generated C to print the same comparison answers as Eval."""
 
     evaluated = run_bounded_process(
-        [development_tool("haxe"), "-cp", str(NULLS), "-main", "Main", "--interp"],
+        [development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"],
         cwd=ROOT, env=haxe_environment(), capture_output=True, text=True, timeout=45,
     )
-    if evaluated.returncode or not evaluated.stdout.startswith("text:true:true:false:") or evaluated.stderr:
-        raise DynamicLoweringFailure(f"null Eval oracle drifted: {evaluated!r}")
-    project = root / "nulls"
-    require_compile(compile_haxe(NULLS, project), "Dynamic null values")
-    build = root / "nulls-native"
+    if evaluated.returncode or not evaluated.stdout.startswith(first_line) or evaluated.stderr:
+        raise DynamicLoweringFailure(f"{name} Eval oracle drifted: {evaluated!r}")
+    project = root / name
+    require_compile(compile_haxe(fixture, project), f"Dynamic {name}")
+    build = root / f"{name}-native"
     build.mkdir()
     run_native(toolchains, project, build, expected=evaluated.stdout)
 
-    member = root / "null-member"
-    require_compile(compile_haxe(NULL_MEMBER, member), "Dynamic null member")
-    member_build = root / "null-member-native"
-    member_build.mkdir()
+
+def run_null_stop_case(root: Path, toolchains: list[Toolchain], name: str, fixture: Path) -> None:
+    """Stop cleanly where null has no typed answer."""
+
+    project = root / name
+    require_compile(compile_haxe(fixture, project), f"Dynamic {name}")
+    build = root / f"{name}-native"
+    build.mkdir()
     for toolchain in toolchains:
-        compile_and_run(toolchain, member, member_build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
+        compile_and_run(toolchain, project, build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
         if toolchain.family == "clang":
-            compile_and_run(toolchain, member, member_build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
+            compile_and_run(toolchain, project, build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
 
 
 def main() -> None:
@@ -1015,7 +1027,11 @@ def main() -> None:
         root = Path(temporary)
         run_discovery_cases(root, toolchains)
         run_result_case(root, toolchains)
-        run_null_cases(root, toolchains)
+        run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
+        run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
+        run_null_stop_case(root, toolchains, "null-member", NULL_MEMBER)
+        run_null_stop_case(root, toolchains, "null-scalar", NULL_SCALAR)
+        run_null_stop_case(root, toolchains, "null-function", NULL_FUNCTION)
         project = render_projects(root)
         build = root / "native"
         build.mkdir()

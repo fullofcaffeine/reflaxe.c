@@ -117,7 +117,8 @@ fi
 # set instead of silently selecting no evidence. Pull requests, nightly runs,
 # releases, and the explicit toolchain command own the cold exhaustive proof;
 # a local commit must not launch the complete repository matrix automatically.
-PRE_COMMIT_ROUTE="$(printf '%s\n' "$STAGED_FILES" | python3 "$ROOT_DIR/scripts/ci/select_pre_commit_route.py")"
+# The here-string avoids a broken pipe when the reader exits early.
+PRE_COMMIT_ROUTE="$(python3 "$ROOT_DIR/scripts/ci/select_pre_commit_route.py" <<<"$STAGED_FILES")"
 if [ "$PRE_COMMIT_ROUTE" = "affected" ]; then
   echo "[pre-commit] Running conservative local smoke; focused owners remain task evidence and complete cold coverage remains required in CI..."
   npm run test:governance
