@@ -2165,14 +2165,19 @@ scanning the settled post-dominator sets again. This repeated source-graph work
 did not make validation more independent; validation was still checking a plan
 against the same HxcIR function.
 
-Each `CBodyControlFlowAnalysis` now remembers the answer by source block,
+This section records an earlier step. Since `haxe_c-oogu.2` step 8 the answers
+are one integer table that the shared block graph fills once per function, so
+the cache and its hit counters described here are gone; see "Shared dominator
+trees" below.
+
+Each `CBodyControlFlowAnalysis` then remembered the answer by source block,
 including the valid answer “there is no such block.” The cache is deliberately
 limited to one function in one compile. The validator still interprets and
 checks every plan node itself; it reuses only an immutable graph fact, never the
-builder's decision that a plan is valid. A reducible-diamond fixture proves one
-computation plus a later cache hit and accounts for every query with
-machine-independent work counters. Since `haxe_c-wlap.6` the first
-computation is itself a single index lookup; see "Near-linear structured
+builder's decision that a plan is valid. A reducible-diamond fixture proved one
+computation plus a later cache hit and accounted for every query with
+machine-independent work counters. After `haxe_c-wlap.6` the first
+computation was itself a single index lookup; see "Near-linear structured
 control flow" below.
 
 One-sample full-playable profiles were both **contended diagnostics**, with
@@ -2210,7 +2215,8 @@ cross-check live before it was removed.
   next block that every path from it must reach) was found by testing every
   block against every candidate. For a block that can reach the exit, it is
   now the one block whose own post-dominator set equals this block's set
-  without this block, which one index lookup finds.
+  without this block, which one index lookup finds. (The shared tree below
+  has since replaced those sets and the index.)
 - **Lazy normal-join ranking.** The *normal join* is the block where a
   branch's ordinary paths meet again. The search ran a full walk from every
   arm, scored every block, and sorted them. It now walks from all arms level
@@ -2263,6 +2269,28 @@ validator, loop-boundary, and preferred-candidate paths still walk from every
 arm, which is most of the 49,020 visits left in the 714-block function.
 `haxe_c-wlap.47` owns them. Deep `else if` chains can still exhaust the
 interpreter stack in other recursive walks (`haxe_c-wlap.43`).
+
+### Shared dominator trees (2026-12-22)
+
+Control-flow planning used to compute its own dominator and post-dominator
+sets: one bit per pair of blocks, refined until nothing changed. It now reads
+the immediate-dominator tree that `HxcIRBlockGraph` already builds for null
+checks and validation, and the same algorithm on reversed edges gives the
+post-dominators (`haxe_c-oogu.2`, step 8). The answers did not change: old and
+new planners gave the same serialized plan, or the same error text, for 6,000
+generated graphs.
+
+Eval CPU for one control-flow analysis of 2,001 blocks, best of three. The
+host was busy, so read these as directions, not as a benchmark:
+
+| Shape | Before | After |
+| --- | ---: | ---: |
+| Early-return ladder | 114 ms | 47 ms |
+| Chain of if/else diamonds | 122 ms | 55 ms |
+| Every branch shares one false target | 225 ms | 237 ms |
+
+The last shape did not improve. Its shared target has about 2,000 incoming
+edges from one chain, and the tree algorithm climbs that chain from each edge.
 
 ### Function-attributed typed-body work
 

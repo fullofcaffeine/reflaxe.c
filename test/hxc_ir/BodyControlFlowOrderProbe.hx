@@ -16,8 +16,56 @@ class BodyControlFlowOrderProbe {
 		Sys.println("BODY_CONTROL_FLOW_ORDER_OK");
 	}
 
-	/** Require exact block coverage, order, and return completion in both layouts. */
+	/** Run the layout check and the failure-jump admission check. */
 	public static function run():Void {
+		requireOrder();
+		requireFailureJumpRejected();
+	}
+
+	/**
+		The planner's own edges leave out jumps taken when an instruction fails,
+		so a function with one must be rejected instead of planned without it.
+		A Dynamic operation is the case an earlier, incomplete check let through.
+	**/
+	static function requireFailureJumpRejected():Void {
+		final source = new HxcSourceSpan("synthetic-failure.hx", 1, 1, 1, 2);
+		function block(id:String, instructions:Array<HxcIRInstruction>, kind:HxcIRTerminatorKind):HxcIRBlock
+			return {
+				id: id,
+				parameters: [],
+				instructions: instructions,
+				terminator: {kind: kind, source: source},
+				source: source
+			};
+		final unbox:HxcIRInstruction = {
+			id: "unbox",
+			result: {id: "number", type: IRTInt(32, true)},
+			kind: IRIODynamic(IRDUnbox("value", "operation", {
+				kind: IRFResultError,
+				target: IRFTBlock("handler"),
+				arguments: [],
+				cleanup: []
+			})),
+			source: source
+		};
+		final fn = functionOf([
+			block("entry", [unbox],
+				IRTBranch("condition", {targetBlockId: "handler", arguments: [], cleanup: []}, {targetBlockId: "done", arguments: [], cleanup: []})),
+			block("handler", [], IRTReturn(null, [])),
+			block("done", [], IRTReturn(null, []))
+		], "entry", source);
+		var message = "";
+		try {
+			new CBodyControlFlowPlanner().plan(fn);
+		} catch (failure:haxe.Exception) {
+			message = failure.message;
+		}
+		if (message.indexOf("does not yet admit instruction failure edge `entry`/`unbox` -> `handler`") < 0)
+			throw 'a Dynamic failure jump must be rejected by control-flow planning, got: $message';
+	}
+
+	/** Require exact block coverage, order, and return completion in both layouts. */
+	static function requireOrder():Void {
 		final source = new HxcSourceSpan("synthetic-chain.hx", 1, 1, 1, 2);
 		final size = 128;
 		final blocks:Array<HxcIRBlock> = [
@@ -41,24 +89,7 @@ class BodyControlFlowOrderProbe {
 			final tail = blocks.slice(1);
 			if (reverse)
 				tail.reverse();
-			final fn:HxcIRFunction = {
-				id: "chain",
-				displayName: "chain",
-				parameters: [],
-				borrowedClassParameterIds: [],
-				borrowedInterfaceParameterIds: [],
-				borrowedClassLocalIds: [],
-				borrowedInterfaceLocalIds: [],
-				managedRoots: [],
-				locals: [],
-				returnType: IRTVoid,
-				borrowedSpanReturn: null,
-				failureConvention: IRFCInfallible,
-				entryBlockId: "block-0",
-				blocks: [blocks[0]].concat(tail),
-				cleanupRegions: [],
-				source: source
-			};
+			final fn = functionOf([blocks[0]].concat(tail), "block-0", source);
 			final plan = new CBodyControlFlowPlanner().plan(fn);
 			new CBodyControlFlowPlanVerifier().requireValid(fn, plan);
 			switch plan {
@@ -79,4 +110,24 @@ class BodyControlFlowOrderProbe {
 			}
 		}
 	}
+
+	static function functionOf(blocks:Array<HxcIRBlock>, entry:String, source:HxcSourceSpan):HxcIRFunction
+		return {
+			id: "chain",
+			displayName: "chain",
+			parameters: [],
+			borrowedClassParameterIds: [],
+			borrowedInterfaceParameterIds: [],
+			borrowedClassLocalIds: [],
+			borrowedInterfaceLocalIds: [],
+			managedRoots: [],
+			locals: [],
+			returnType: IRTVoid,
+			borrowedSpanReturn: null,
+			failureConvention: IRFCInfallible,
+			entryBlockId: entry,
+			blocks: blocks,
+			cleanupRegions: [],
+			source: source
+		};
 }
