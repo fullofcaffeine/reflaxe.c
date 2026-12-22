@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -227,6 +228,51 @@ def prove_cleanup_before_catch(output: Path, connect: str) -> None:
 	)
 	require_success(result, "managed cleanup strict native compile")
 	require_success(run([str(executable)], cwd=ROOT, timeout=10), "managed cleanup native execution")
+
+
+def prove_owned_values_released(output: Path) -> None:
+	"""Require one release for every owned value, with and without a throw."""
+	fixture = HERE / "fixtures" / "owners"
+	counter = ROOT / "test/function_lowering/native/count_allocations.c"
+	oracle = run([development_tool("haxe"), "-cp", str(fixture), "-main", "Main", "--interp"], cwd=ROOT)
+	require_success(oracle, "owned values Eval oracle")
+	if not oracle.stdout.startswith("temporaries:"):
+		raise ExceptionLoweringFailure(f"owned values Eval oracle drifted: {oracle.stdout!r}")
+	require_success(
+		run(
+			[
+				development_tool("haxe"), "-cp", str(fixture), "-lib", "reflaxe.c", "-main", "Main",
+				"-D", "hxc_runtime=auto", "-D", "hxc_runtime_diagnostics=off", "--custom-target", f"c={output}",
+			],
+			cwd=ROOT,
+		),
+		"owned values generation",
+	)
+	compiler = shutil.which("clang") or shutil.which("gcc")
+	if compiler is None:
+		raise ExceptionLoweringFailure("owned values proof requires Clang or GCC")
+	sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
+	for name, flags in (("o2", ["-O2"]), ("sanitized", ["-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined"])):
+		executable = output / f"owned-values-{name}"
+		require_success(
+			run(
+				[
+					compiler, "-std=c11", *flags, "-Wall", "-Wextra", "-Werror", "-pedantic",
+					"-Dmalloc=hxc_counted_malloc", "-Dfree=hxc_counted_free",
+					"-I", str(output / "include"), "-I", str(output / "runtime" / "include"),
+					*(str(source) for source in sources), str(counter), "-o", str(executable),
+				],
+				cwd=ROOT,
+				timeout=60,
+			),
+			f"owned values {name} native compile",
+		)
+		result = run([str(executable)], cwd=ROOT, timeout=10)
+		balanced = re.fullmatch(r"allocations: [1-9][0-9]*, live at exit: 0\n", result.stderr)
+		if result.returncode != 0 or result.stdout != oracle.stdout or balanced is None:
+			raise ExceptionLoweringFailure(
+				f"owned values {name}: exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr[:2000]!r}"
+			)
 
 
 def prove_runtime_cross_call(output: Path, connect: str) -> None:
@@ -498,6 +544,7 @@ def main() -> int:
 			prove_generated_c(root / "generated", endpoint)
 			prove_cleanup_before_catch(root / "cleanup", endpoint)
 			prove_runtime_cross_call(root / "runtime", endpoint)
+			prove_owned_values_released(root / "owners")
 			prove_runtime_policy_rejection(root / "runtime-none", endpoint)
 			prove_constructor_diagnostic(root / "constructor", endpoint)
 			prove_cross_function_rejections(root / "cross-function", endpoint)

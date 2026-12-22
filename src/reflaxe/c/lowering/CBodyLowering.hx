@@ -7472,14 +7472,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("array", "retain", "ordinary Haxe Array local alias", source, position));
 			}
 			final cleanupId = 'array-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("array")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("array"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("array"), source, position);
 			arrayCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("array", "cleanup-release", "ordinary Haxe Array local lifetime", source, position));
 		}
@@ -7490,14 +7483,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "retain", "ordinary Haxe StringMap local alias", source, position));
 			}
 			final cleanupId = 'string-map-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("string-map")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("string-map"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("string-map"), source, position);
 			stringMapCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "cleanup-release", "ordinary Haxe StringMap local lifetime", source, position));
 		}
@@ -7508,14 +7494,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "retain", "standard Haxe Iterator local alias", source, position));
 			}
 			final cleanupId = 'iterator-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("iterator")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("iterator"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("iterator"), source, position);
 			iteratorCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "cleanup-release", "standard Haxe Iterator local lifetime", source, position));
 		}
@@ -7526,14 +7505,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("int-map", "retain", "ordinary Haxe IntMap local alias", source, position));
 			}
 			final cleanupId = 'int-map-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("int-map")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("int-map"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("int-map"), source, position);
 			intMapCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("int-map", "cleanup-release", "ordinary Haxe IntMap local lifetime", source, position));
 		}
@@ -7544,14 +7516,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "retain", "ordinary haxe.io.Bytes local alias", source, position));
 			}
 			final cleanupId = 'bytes-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("bytes")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("bytes"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("bytes"), source, position);
 			bytesCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "cleanup-release", "ordinary haxe.io.Bytes local lifetime", source, position));
 		}
@@ -7562,14 +7527,7 @@ private class FunctionBuilder {
 				runtimeRequirements.push(new CBodyRuntimeRequirement("string", "retain", "ordinary Haxe String local alias", source, position));
 			}
 			final cleanupId = 'string-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIRuntime("string")),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIRuntime("string"), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIRuntime("string"), source, position);
 			stringCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("string", "cleanup-release", "ordinary Haxe managed String cleanup", source, position));
 		}
@@ -7583,14 +7541,7 @@ private class FunctionBuilder {
 			if (!transferredFreshOwner)
 				appendInstruction(null, IRIORetain(IRPLocal(localId), IRIProgramLocal(retainId)), source, "retain-enum-alias");
 			final cleanupId = 'enum-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIProgramLocal(destroyId)),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIProgramLocal(destroyId), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIProgramLocal(destroyId), source, position);
 			enumCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 		}
 		final managedAggregate = localMapping.aggregateValue();
@@ -7603,14 +7554,7 @@ private class FunctionBuilder {
 			if (!transferredFreshOwner)
 				appendInstruction(null, IRIORetain(IRPLocal(localId), IRIProgramLocal(retainId)), source, "retain-record-alias");
 			final cleanupId = 'record-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIProgramLocal(destroyId)),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIProgramLocal(destroyId), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIProgramLocal(destroyId), source, position);
 			aggregateCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 		}
 		final managedOptional = localMapping.optionalValue();
@@ -7623,14 +7567,7 @@ private class FunctionBuilder {
 			if (!transferredFreshOwner)
 				appendInstruction(null, IRIORetain(IRPLocal(localId), IRIProgramLocal(retainId)), source, "retain-optional-alias");
 			final cleanupId = 'optional-local.$ordinal.release';
-			constructionCleanupActions.push({
-				id: cleanupId,
-				idempotence: IRCExactlyOnce,
-				kind: IRCARelease(IRPLocal(localId), IRIProgramLocal(destroyId)),
-				source: source
-			});
-			normalCleanupActionIds.push(cleanupId);
-			registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), IRIProgramLocal(destroyId), source, position);
+			ownLocalUntilCleanup(cleanupId, localId, IRIProgramLocal(destroyId), source, position);
 			optionalCleanupActionIdsByCompilerId.set(variable.id, cleanupId);
 		}
 		localIdsByCompilerId.set(variable.id, localId);
@@ -8420,17 +8357,34 @@ private class FunctionBuilder {
 		localRequests.set(storageId, request);
 	}
 
+	/**
+		Release the value of one initialized local exactly once.
+
+		The normal release runs when the scope ends. Inside a `try` with a runtime
+		handler the same release is also registered with the exception runtime, so
+		a throw in a called function cannot leak the value. This applies to named
+		locals and to hidden locals that keep a temporary result alive.
+	**/
+	function ownLocalUntilCleanup(cleanupId:String, localId:String, implementation:HxcIRImplementation, source:HxcSourceSpan, position:Position):Void {
+		constructionCleanupActions.push({
+			id: cleanupId,
+			idempotence: IRCExactlyOnce,
+			kind: IRCARelease(IRPLocal(localId), implementation),
+			source: source
+		});
+		normalCleanupActionIds.push(cleanupId);
+		registerRuntimeExceptionCleanup(cleanupId, IRPLocal(localId), implementation, source, position);
+	}
+
 	/** Register one existing semantic release action for non-local unwinding. */
 	function registerRuntimeExceptionCleanup(actionId:String, place:HxcIRPlace, implementation:HxcIRImplementation, source:HxcSourceSpan,
 			position:Position):Void {
 		if (runtimeExceptionCleanupDepths.length == 0)
 			return;
 		switch implementation {
-			case IRIRuntime("array" | "string-map" | "iterator" | "int-map" | "bytes" | "string"):
+			case IRIRuntime("array" | "string-map" | "iterator" | "int-map" | "bytes" | "string") | IRIProgramLocal(_):
 			case IRIRuntime(featureId):
 				unsupportedAt(position, 'TTry(runtime-cleanup-callback-not-admitted:$featureId)');
-			case IRIProgramLocal(_):
-				unsupportedAt(position, "TTry(program-local-runtime-cleanup-callback-not-admitted)");
 			case IRIStatic:
 				unsupportedAt(position, "TTry(static-runtime-cleanup-callback-not-admitted)");
 		}
@@ -8547,8 +8501,15 @@ private class FunctionBuilder {
 		}
 	}
 
-	/** End every active runtime frame before one source return leaves its try. */
+	/**
+		End every active runtime frame before one source return leaves its try.
+
+		Only this path leaves the `try`. A sibling path, such as the code after a
+		conditional return, still owns the same values, so the list of active
+		cleanups is put back once the return is complete.
+	**/
 	function terminateReturn(valueId:Null<String>, source:HxcSourceSpan, ?transferredActionId:String):Void {
+		final siblingCleanupActionIds = normalCleanupActionIds.copy();
 		var index = runtimeExceptionRegionIds.length;
 		while (index > 0) {
 			index--;
@@ -8558,6 +8519,8 @@ private class FunctionBuilder {
 			appendInstruction(null, IRIOException(IREFramePop(runtimeExceptionRegionIds[index])), source, "exception-frame-pop-return");
 		}
 		currentBlock.terminator = {kind: IRTReturn(valueId, normalCleanupSteps(transferredActionId)), source: source};
+		for (index in normalCleanupActionIds.length...siblingCleanupActionIds.length)
+			normalCleanupActionIds.push(siblingCleanupActionIds[index]);
 	}
 
 	/** End temporary argument owners after their synchronous call has returned. */
@@ -10292,17 +10255,23 @@ private class FunctionBuilder {
 
 		for (index in 0...cases.length) {
 			currentBlock = caseBlocks[index];
+			final cleanupDepth = normalCleanupActionIds.length;
 			lowerNestedControlStatement(cases[index].expr);
 			if (currentBlock.terminator == null) {
+				appendScopedCleanupInstructions(cleanupDepth);
 				openEnds.push(currentBlock);
 			}
+			restoreCleanupDepth(cleanupDepth);
 		}
 		if (defaultExpression != null && defaultBlock != null) {
 			currentBlock = defaultBlock;
+			final cleanupDepth = normalCleanupActionIds.length;
 			lowerNestedControlStatement(defaultExpression);
 			if (currentBlock.terminator == null) {
+				appendScopedCleanupInstructions(cleanupDepth);
 				openEnds.push(currentBlock);
 			}
+			restoreCleanupDepth(cleanupDepth);
 		} else if (exhaustiveEnumAbstract && defaultBlock != null) {
 			// The type checker proved every declared abstract value covered. Keep an
 			// explicit fail-stop edge for a forged underlying value instead of
@@ -11464,13 +11433,7 @@ private class FunctionBuilder {
 		final localId = createFlowLocal(binding.mapping, moved.id, source, "managed-flow-owner");
 		final cleanupId = 'managed-flow-owner.$localId.release';
 		final implementation = managedCarrierImplementation(binding.mapping, binding.managedEnum, false);
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(localId), implementation),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, localId, implementation, source, position);
 		if (binding.mapping.irType == IRTManagedString) {
 			freshManagedStringValueIds.remove(moved.id);
 			freshManagedStringValueRoles.remove(moved.id);
@@ -14931,13 +14894,7 @@ private class FunctionBuilder {
 		// boundaries still need their own explicit transfer or copy contract.
 		final ownerLocalId = createFlowLocal(array.element, result.id, source, "array-element-owner");
 		final cleanupId = 'array-element.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), cleanupImplementation),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, cleanupImplementation, source, expression.pos);
 		switch cleanupImplementation {
 			case IRIRuntime("string"):
 				runtimeRequirements.push(new CBodyRuntimeRequirement("string", "cleanup-release",
@@ -17342,13 +17299,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'array-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("array")),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime("array"), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement("array", "cleanup-release", "fresh ordinary Haxe Array call argument lifetime", source, position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
@@ -17368,13 +17319,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = '$feature-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime(feature)),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime(feature), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", 'fresh ordinary Haxe $typeName call argument lifetime', source,
 			position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
@@ -17387,13 +17332,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'iterator-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("iterator")),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime("iterator"), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "cleanup-release", "fresh standard Haxe Iterator call lifetime", source, position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
@@ -17415,13 +17354,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'string-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("string")),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime("string"), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement("string", "cleanup-release", "ordinary Haxe managed String cleanup", source, position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
@@ -17472,13 +17405,7 @@ private class FunctionBuilder {
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), IRIRuntime("string")), source, role + "-retain");
 		final cleanupId = 'string-retained-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("string")),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime("string"), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement("string", "retain", "borrowed ordinary Haxe String preserved across evaluation", source,
 			position));
 		runtimeRequirements.push(new CBodyRuntimeRequirement("string", "cleanup-release", "ordinary Haxe managed String cleanup", source, position));
@@ -17501,13 +17428,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'bytes-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIRuntime("bytes")),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIRuntime("bytes"), source, position);
 		runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "cleanup-release", "fresh haxe.io.Bytes call argument lifetime", source, position));
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
@@ -17530,13 +17451,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'enum-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIProgramLocal(destroyId)),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIProgramLocal(destroyId), source, position);
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
 
@@ -17557,13 +17472,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'record-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIProgramLocal(destroyId)),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIProgramLocal(destroyId), source, position);
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
 
@@ -17578,13 +17487,7 @@ private class FunctionBuilder {
 		final source = sourceSpan(position);
 		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
 		final cleanupId = 'optional-temporary.$ownerLocalId.release';
-		constructionCleanupActions.push({
-			id: cleanupId,
-			idempotence: IRCExactlyOnce,
-			kind: IRCARelease(IRPLocal(ownerLocalId), IRIProgramLocal(destroyId)),
-			source: source
-		});
-		normalCleanupActionIds.push(cleanupId);
+		ownLocalUntilCleanup(cleanupId, ownerLocalId, IRIProgramLocal(destroyId), source, position);
 		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
 	}
 

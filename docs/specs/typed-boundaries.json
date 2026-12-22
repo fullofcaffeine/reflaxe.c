@@ -551,6 +551,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/owners/Main.hx",
+      "line": 4,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must use the real Haxe exception payload type so throw and catch exercise source-language Dynamic transport instead of a compiler-owned substitute.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compares the output with Eval, counts every allocation and free, and runs with sanitizers.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/runtime/Main.hx",
       "line": 2,
       "column": 36,

@@ -125,6 +125,13 @@ private typedef CBodyEmitterOptionalLifecycle = {
 	final destroyName:CIdentifier;
 }
 
+/** One generated destroy function and the exception callback that calls it. */
+private typedef CBodyEmitterExceptionRelease = {
+	final implementationId:String;
+	final name:CIdentifier;
+	final destroyName:CIdentifier;
+}
+
 /** Shared callable shape for record and enum retain/destroy helpers. */
 private typedef CBodyEmitterProgramLocalLifecycle = {
 	final instanceId:String;
@@ -2126,6 +2133,7 @@ class CBodyEmitter {
 					case IRIRuntime("int-map"): CBodyRuntimeNames.identifier(CBRNIntMapReleaseSlot);
 					case IRIRuntime("bytes"): CBodyRuntimeNames.identifier(CBRNBytesReleaseSlot);
 					case IRIRuntime("string"): CBodyRuntimeNames.identifier(CBRNStringReleaseSlot);
+					case IRIProgramLocal(implementationId): exceptionReleaseName(implementationId, cleanupId, fn.id);
 					case _: return fail(("exception cleanup `" + cleanupId + "` in `" + fn.id + "` has no standardized runtime callback"));
 				};
 				statements.push(SDecl({
@@ -3109,6 +3117,8 @@ class CBodyEmitter {
 				fail(("local `" + localId + "` in `" + fn.id + "` is initialized more than once"));
 			addLineDirective(statements, instruction.source, lineDirectives);
 			statements.push(SExpr(EBinary(Assign, EIdentifier(requireLocalName(localNames, localId, fn.id)), requireValue(values, valueId, fn.id))));
+			if (!referencedLocals.exists(localId))
+				statements.push(ignoreExpression(EIdentifier(requireLocalName(localNames, localId, fn.id))));
 			return;
 		}
 		final local = requireLocal(fn, localId);
@@ -4518,6 +4528,78 @@ class CBodyEmitter {
 				result.push(typedMapTracePrototype(map.valueTraceName));
 		}
 		return result;
+	}
+
+	/**
+		Declare the exception callbacks that release generated value types.
+
+		Generated destroy functions return nothing, but the exception runtime calls
+		a function that returns a status. C does not allow a call through the wrong
+		function type, so each destroy function that a cleanup in `functions` uses
+		gets one small callback with the right type. A program without such a
+		cleanup gets none.
+	**/
+	public function exceptionReleasePrototypes(functions:Array<HxcIRFunction>):Array<CDecl> {
+		return [
+			for (release in exceptionReleases(functions))
+				enumLifecyclePrototype(release.name, derivedLifecycleName(release.name, "context"), false)
+		];
+	}
+
+	/** Define the callbacks that `exceptionReleasePrototypes` declares. */
+	public function exceptionReleaseDefinitions(functions:Array<HxcIRFunction>):Array<CDecl> {
+		return [
+			for (release in exceptionReleases(functions)) {
+				final context = derivedLifecycleName(release.name, "context");
+				final destroy = arrayElementCleanups.exists(release.implementationId) ? [ENull, EIdentifier(context)] : [EIdentifier(context)];
+				DFunction({
+					storage: [],
+					functionSpecifiers: [],
+					returnType: new CType(TNamed(CBodyRuntimeNames.identifier(CBRNStatusType))),
+					declarator: DFunction(DName(release.name), FPPrototype([
+						{
+							type: new CType(TVoid),
+							declarator: DPointer(DName(context), []),
+							attributes: []
+						}
+					], false)),
+					body: SBlock([
+						SExpr(ECall(EIdentifier(release.destroyName), destroy)),
+						SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk)))
+					]),
+					attributes: []
+				});
+			}
+		];
+	}
+
+	/** Collect each generated destroy function that an exception cleanup uses, sorted by its callback name. */
+	function exceptionReleases(functions:Array<HxcIRFunction>):Array<CBodyEmitterExceptionRelease> {
+		final result:Array<CBodyEmitterExceptionRelease> = [];
+		final seen:Map<String, Bool> = [];
+		for (fn in functions)
+			if (fn.exceptionCleanups != null)
+				for (cleanup in fn.exceptionCleanups)
+					switch cleanup.implementation {
+						case IRIProgramLocal(id) if (!seen.exists(id)):
+							seen.set(id, true);
+							result.push({
+								implementationId: id,
+								name: exceptionReleaseName(id, cleanup.id, fn.id),
+								destroyName: programLocalDestroyName(id, cleanup.id, fn.id)
+							});
+						case _:
+					}
+		result.sort((left, right) -> left.name.value < right.name.value ? -1 : left.name.value > right.name.value ? 1 : 0);
+		return result;
+	}
+
+	function exceptionReleaseName(implementationId:String, actionId:String, functionId:String):CIdentifier
+		return derivedLifecycleName(programLocalDestroyName(implementationId, actionId, functionId), "exception_release");
+
+	function programLocalDestroyName(implementationId:String, actionId:String, functionId:String):CIdentifier {
+		final element = arrayElementCleanups.get(implementationId);
+		return element != null ? element.destroyName : programLocalLifecycle(implementationId, actionId, functionId).destroyName;
 	}
 
 	/** Emit the typed retain/release policy for every managed Array element. */
