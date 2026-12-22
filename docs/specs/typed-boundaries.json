@@ -191,6 +191,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/negative/ambiguous-member/Main.hx",
+      "line": 23,
+      "column": 12,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.read.item",
+      "typedModel": "HxcIRDynamicPlan adapters for First and Second",
+      "sourceLine": "var item:Dynamic = one;",
+      "justification": "The fixture must assign two classes to one real Dynamic local to prove that an ambiguous field read is rejected.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/negative/arithmetic/Main.hx",
       "line": 11,
       "column": 19,
@@ -341,6 +356,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/negative/unsupported-member/Main.hx",
+      "line": 17,
+      "column": 12,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.read.item",
+      "typedModel": "HxcIRDynamicPlan adapters for Rope and String",
+      "sourceLine": "var item:Dynamic = rope;",
+      "justification": "The fixture must assign a class and a String to one real Dynamic local to prove that a member that generated C cannot use is rejected.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/null-function/Main.hx",
       "line": 2,
       "column": 36,
@@ -410,6 +440,21 @@
       "typedModel": "HxcIRDynamicPlan adapters for Int, Float, Bool and String",
       "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
       "justification": "The fixture must store numbers in the real Dynamic type to prove that an Int and a Float compare by value.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/reads/Main.hx",
+      "line": 2,
+      "column": 31,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReadDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for null, Int, Float and four classes",
+      "sourceLine": "private typedef ReadDynamic = Dynamic;",
+      "justification": "The fixture must assign several exact types to one real Dynamic local to prove that each read uses the type on its own path.",
       "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
       "testEvidence": [
         "test/differential/dynamic-runtime/run.py"

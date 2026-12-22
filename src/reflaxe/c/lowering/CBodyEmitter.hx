@@ -2264,12 +2264,14 @@ class CBodyEmitter {
 	}
 
 	/**
-		Read one exact typed value from a Dynamic value with its HxcIR failure edge.
+		Read one typed value from a Dynamic value with its HxcIR failure edge.
 
-		The result starts as zero, which is null for a String, Array, or object. The null literal has its own type in the carrier, so for these
-		targets the read is skipped and the result stays null. Any other type that
-		does not match, and null for a target without a null value, takes the
-		failure edge.
+		The result starts as zero, which is null for a String, Array, or object. The
+		null literal has its own type in the carrier, so for these targets the read is
+		skipped and the result stays null. An Int becomes a Float when the target is
+		Float, as in Haxe. An object is also accepted when it was stored as a subclass
+		of the target. Any other type that does not match, and null for a target
+		without a null value, takes the failure edge.
 	**/
 	function emitDynamicUnbox(outer:Array<CStmt>, state:CBodyEmissionState, instruction:HxcIRInstruction, carrier:CExpr, adapter:CLoweredBodyDynamicType,
 			failure:HxcIRFailureEdge, fn:HxcIRFunction):Void {
@@ -2278,8 +2280,9 @@ class CBodyEmitter {
 		if (name == null)
 			return fail(("Dynamic unbox result `" + result.id + "` in `" + fn.id + "` has no finalized temporary"));
 		final declaration = typedDeclarator(result.type, DName(name));
-		final nullType = acceptsDynamicNull(adapter) ? dynamicNullType() : null;
-		final statements = nullType == null ? outer : [];
+		final nullType = acceptsDynamicNull(adapter) ? dynamicTypeOfCategory(IRDCNull) : null;
+		final intType = adapter.prepared.storage == IRDSInlineFloat64 ? dynamicTypeOfCategory(IRDCInt) : null;
+		final statements = nullType == null && intType == null ? outer : [];
 		outer.push(SDecl({
 			storage: [],
 			alignments: [],
@@ -2288,7 +2291,7 @@ class CBodyEmitter {
 			initializer: IList([{designators: [], value: IExpr(EInt(CIntegerLiteral.decimal("0")))}]),
 			attributes: []
 		}));
-		emitDynamicExactTypeCheck(statements, carrier, adapter, failure, state, instruction.id, fn);
+		emitDynamicTypeCheck(statements, carrier, [adapter].concat(dynamicSubclassTypes(adapter)), failure, state, instruction.id, fn);
 		final call:CExpr = switch adapter.prepared.storage {
 			case IRDSInlineBool: dynamicReadCall(CBRNDynamicReadBool, carrier, EUnary(AddressOf, EIdentifier(name)));
 			case IRDSInlineInt32: dynamicReadCall(CBRNDynamicReadInt32, carrier, EUnary(AddressOf, EIdentifier(name)));
@@ -2328,6 +2331,11 @@ class CBodyEmitter {
 			emitDynamicFailureCheck(statements, call, failure, state, instruction.id, fn);
 		if (nullType != null)
 			outer.push(SIf(EUnary(LogicalNot, dynamicHasType(carrier, nullType)), SBlock(statements), null));
+		if (intType != null)
+			// Every 32-bit Int fits a C `double` exactly.
+			outer.push(SIf(dynamicHasType(carrier, intType), SBlock([
+				SExpr(EBinary(Assign, EIdentifier(name), ECast(new CType(TDouble), DName(null), dynamicPayload(carrier, CBRNDynamicPayloadInt32Field))))
+			]), SBlock(statements)));
 		state.values.set(result.id, EIdentifier(name));
 		if (!state.referencedValues.exists(result.id))
 			outer.push(ignoreExpression(EIdentifier(name)));
@@ -2347,14 +2355,40 @@ class CBodyEmitter {
 			case IRDCNull | IRDCBool | IRDCInt | IRDCFloat | IRDCEnum | IRDCFunction | IRDCTypeValue: false;
 		};
 
-	/** Return the type of the null literal, or `null` when the program never boxes one. */
-	function dynamicNullType():Null<CLoweredBodyDynamicType> {
+	/**
+		Return the one exact type of a category, or `null` when the program never
+		boxes it. Ask only for a category that has a single type, such as null or Int.
+	**/
+	function dynamicTypeOfCategory(category:HxcIRDynamicCategory):Null<CLoweredBodyDynamicType> {
 		final plan = dynamicPlan;
 		if (plan != null)
 			for (type in plan.types)
-				if (type.prepared.category == IRDCNull)
+				if (type.prepared.category == category)
 					return type;
 		return null;
+	}
+
+	/**
+		List the boxed classes that inherit from this class.
+
+		A base object is the first member of its subclass in generated C, so the
+		stored address is also a valid address of the base.
+	**/
+	function dynamicSubclassTypes(target:CLoweredBodyDynamicType):Array<CLoweredBodyDynamicType> {
+		final plan = dynamicPlan;
+		final mapping = target.prepared.mapping;
+		final targetClass = mapping == null ? null : mapping.classValue();
+		if (plan == null || targetClass == null || target.prepared.storage != IRDSManagedReference)
+			return [];
+		return plan.types.filter(candidate -> {
+			final candidateMapping = candidate.prepared.mapping;
+			final candidateClass = candidateMapping == null ? null : candidateMapping.classValue();
+			var base = candidateClass == null ? null : candidateClass.base;
+			while (base != null && base.instanceId != targetClass.instanceId)
+				base = base.base;
+			base != null
+			&& candidate.prepared.storage == IRDSManagedReference;
+		});
 	}
 
 	/** Allocate and initialize one exact typed wrapper before publishing its carrier. */
@@ -2654,14 +2688,22 @@ class CBodyEmitter {
 		statements.push(SIf(EBinary(NotEqual, call, EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))), SBlock(failed), null));
 	}
 
-	/** Reject a valid carrier whose exact program-local descriptor does not match. */
+	/** Reject a carrier whose exact program-local descriptor does not match. */
 	function emitDynamicExactTypeCheck(statements:Array<CStmt>, carrier:CExpr, adapter:CLoweredBodyDynamicType, failure:HxcIRFailureEdge,
+			state:CBodyEmissionState, instructionId:String, fn:HxcIRFunction):Void
+		emitDynamicTypeCheck(statements, carrier, [adapter], failure, state, instructionId, fn);
+
+	/** Reject a carrier that has none of the accepted exact types. */
+	function emitDynamicTypeCheck(statements:Array<CStmt>, carrier:CExpr, accepted:Array<CLoweredBodyDynamicType>, failure:HxcIRFailureEdge,
 			state:CBodyEmissionState, instructionId:String, fn:HxcIRFunction):Void {
 		final failed:Array<CStmt> = [];
 		emitCleanupSteps(failed, failure.cleanup, fn, state.values, state.localNames, state.globalNames, state.spanLengthNames, state.boundsAbortName);
 		emitManagedRootFramePop(failed, fn, state.boundsAbortName);
 		emitFailureTarget(failed, failure, fn, state.boundsAbortName, 'Dynamic instruction `$instructionId` exact type check');
-		statements.push(SIf(EUnary(LogicalNot, dynamicHasType(carrier, adapter)), SBlock(failed), null));
+		var matches = dynamicHasType(carrier, accepted[0]);
+		for (index in 1...accepted.length)
+			matches = EBinary(LogicalOr, matches, dynamicHasType(carrier, accepted[index]));
+		statements.push(SIf(EUnary(LogicalNot, matches), SBlock(failed), null));
 	}
 
 	/** Route one checked Dynamic status through semantic cleanup and failure policy. */
