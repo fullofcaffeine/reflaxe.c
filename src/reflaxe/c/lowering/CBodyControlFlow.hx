@@ -33,6 +33,31 @@ enum CBodySwitchProof {
 	CSPClosed;
 }
 
+/**
+	How a join proof treats a tail that only leads to a loop jump.
+
+	Such a tail can stand inside its own arm or once after the whole branch. Both
+	are correct C. The builder uses these cases to select the shape that reads best.
+**/
+private enum CBodyJoinPreference {
+	/**
+		An `if` keeps the tail in its arm, so that `if (done) break;` stays a guard.
+		When the other arm needs its own branches to leave the loop, there is no
+		guard form, and the tail can join at the enclosing stop.
+	**/
+	CJPBranch;
+
+	/**
+		A switch does the same, except when the tail reaches the enclosing stop.
+		Then the arms join at that stop. This is a choice of shape, not a rule of
+		correctness: it can move later work into `default:` (haxe_c-oogu.36).
+	**/
+	CJPSwitch;
+
+	/** The validator checks only that the finished shape is correct. */
+	CJPProofOnly;
+}
+
 /** Why a nested switch must hand a break to its enclosing loop. */
 enum CBodyDeferredBreakReason {
 	CDBRLoopBreakThroughSwitch;
@@ -594,7 +619,7 @@ private class CBodyControlFlowBuilder {
 				continuationBlockId: provenJoin
 			};
 		}
-		final normalJoin = findNormalJoin([trueTarget, falseTarget], allowed, loop, stopBlockId);
+		final normalJoin = findNormalJoin([trueTarget, falseTarget], allowed, loop, stopBlockId, CJPBranch);
 		if (normalJoin != null) {
 			final trueRegion = buildNormalJoinArm(block.id, trueTarget, normalJoin, loop, breakIsDirect, allowed, suppressedLoopHeader);
 			final falseRegion = buildNormalJoinArm(block.id, falseTarget, normalJoin, loop, breakIsDirect, allowed, suppressedLoopHeader);
@@ -672,7 +697,7 @@ private class CBodyControlFlowBuilder {
 		if (join != null && (!allowed.exists(join) || join == loopBreakTarget(loop)))
 			join = null;
 		if (join == null) {
-			join = findNormalJoin(builders.map(builder -> builder.targetBlockId), allowed, loop, stopBlockId);
+			join = findNormalJoin(builders.map(builder -> builder.targetBlockId), allowed, loop, stopBlockId, CJPSwitch);
 			proof = join == null ? CSPClosed : CSPNormalJoin(join);
 		}
 		final arms:Array<CBodyControlFlowSwitchArm> = [];
@@ -697,7 +722,8 @@ private class CBodyControlFlowBuilder {
 		};
 	}
 
-	function findNormalJoin(starts:Array<String>, allowed:Map<String, Bool>, loop:Null<CBodyLoopContext>, preferredCandidate:Null<String>):Null<String> {
+	function findNormalJoin(starts:Array<String>, allowed:Map<String, Bool>, loop:Null<CBodyLoopContext>, preferredCandidate:Null<String>,
+			preference:CBodyJoinPreference):Null<String> {
 		final escapeTargets:Map<String, Bool> = [];
 		final iterationBypassTargets:Map<String, Bool> = [];
 		if (loop != null) {
@@ -709,7 +735,7 @@ private class CBodyControlFlowBuilder {
 				escapeTargets.set(loop.headerBlockId, true);
 			iterationBypassTargets.set(loop.iterationBoundaryBlockId, true);
 		}
-		return analysis.normalJoin(starts, allowed, escapeTargets, iterationBypassTargets, planned, preferredCandidate);
+		return analysis.normalJoin(starts, allowed, escapeTargets, iterationBypassTargets, planned, preferredCandidate, preference);
 	}
 
 	function buildLoop(loop:CBodyNaturalLoop, outerAllowed:Map<String, Bool>):{final node:CBodyControlFlowNode; final exitBlockId:String;} {
@@ -1869,7 +1895,7 @@ private class CBodyControlFlowAnalysis {
 		cost grew with the square of the function's length (haxe_c-wlap.6).
 	**/
 	public function normalJoin(starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>, iterationBypassTargets:Map<String, Bool>,
-			unavailable:Map<String, Bool>, preferredCandidate:Null<String>):Null<String> {
+			unavailable:Map<String, Bool>, preferredCandidate:Null<String>, preference:CBodyJoinPreference):Null<String> {
 		normalJoinSearches++;
 		if (preferredCandidate != null
 			&& escapeTargets.exists(preferredCandidate)
@@ -1887,13 +1913,13 @@ private class CBodyControlFlowAnalysis {
 			&& !escapeTargets.exists(preferredCandidate)
 			&& !unavailable.exists(preferredCandidate)
 			&& isNormalJoinWithAvailability(preferredCandidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-				ranking.settledReachFacts(preferredCandidate))) {
+				ranking.settledReachFacts(preferredCandidate), preference, preferredCandidate)) {
 			result = preferredCandidate;
 		} else {
 			var candidate = ranking.next();
 			while (candidate != null) {
 				if (isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-					ranking.settledReachFacts(candidate))) {
+					ranking.settledReachFacts(candidate), preference, preferredCandidate)) {
 					result = candidate;
 					break;
 				}
@@ -1910,7 +1936,7 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
-			eagerReachFacts(candidate, starts, allowed, escapeTargets));
+			eagerReachFacts(candidate, starts, allowed, escapeTargets), CJPProofOnly);
 	}
 
 	/**
@@ -1939,7 +1965,7 @@ private class CBodyControlFlowAnalysis {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable))
 			return true;
 		return isNormalJoinWithAvailability(candidate, starts, allowed, remainingEscapes, noIterationBypasses, unavailable,
-			eagerReachFacts(candidate, starts, allowed, remainingEscapes));
+			eagerReachFacts(candidate, starts, allowed, remainingEscapes), CJPProofOnly);
 	}
 
 	/**
@@ -1957,7 +1983,8 @@ private class CBodyControlFlowAnalysis {
 		early-return ladder's proofs cost about N²/4 block visits in all.
 	**/
 	function isNormalJoinWithAvailability(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, reachesCandidate:Array<Bool>):Bool {
+			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, reachesCandidate:Array<Bool>, preference:CBodyJoinPreference,
+			?enclosingStop:String):Bool {
 		if (hasNormalJoinCertificate(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable))
 			return true;
 		normalJoinCandidateProofs++;
@@ -1972,23 +1999,27 @@ private class CBodyControlFlowAnalysis {
 		if (candidateReachCount == 0)
 			return false;
 		final facts = regionFacts(allowed);
-		if (isLinearEscapePrefix(candidate, allowed, escapeTargets)) {
+		// A tail that several arms share must come once, after the branch. Only a
+		// tail with one owner can stay inside that arm.
+		final keepsTailInArm = candidateReachCount == 1 && switch preference {
+			case CJPBranch:
+				final hasGuardArm = Lambda.exists(starts, start -> isLinearEscapePrefix(start, allowed, escapeTargets, enclosingStop));
+				isLinearEscapePrefix(candidate, allowed, escapeTargets, hasGuardArm ? null : enclosingStop);
+			case CJPSwitch: isLinearEscapePrefix(candidate, allowed, escapeTargets, enclosingStop);
+			case CJPProofOnly: false;
+		};
+		if (keepsTailInArm) {
 			final abrupt = abruptCompletionFor(facts);
 			for (index => reaches in reachesCandidate)
-				// Several normal switch arms may share work before the next iteration
-				// while another arm breaks the loop. Keep the break inside that arm and
-				// emit the genuinely shared tail once. Requiring two reaching arms avoids
-				// moving a one-arm continue prefix after the switch merely because a
-				// sibling breaks. Return-only arms use the independent abrupt proof.
-				if (!reaches
-					&& !abrupt.exists(starts[index])
-					&& !isLinearEscapePrefix(starts[index], allowed, iterationBypassTargets)
-					&& !(candidateReachCount > 1 && isLinearEscapePrefix(starts[index], allowed, escapeTargets)))
+				// A return-only arm, or one that only starts the next iteration, does not
+				// need the tail, so the branch can still end in one shared tail.
+				if (!reaches && !abrupt.exists(starts[index]) && !isLinearEscapePrefix(starts[index], allowed, iterationBypassTargets))
 					return false;
 		}
 		final continuation = new CBodyContinuation(this, continuationIndex(facts, escapeTargets), candidate);
 		final complete = completionIncludesStarts(candidate, starts, facts, escapeTargets, continuation);
-		final disjoint = complete && prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation);
+		final disjoint = complete
+			&& prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation, enclosingStop);
 		continuationQueries += continuation.queries;
 		continuationSearchBlockVisits += continuation.searchVisits;
 		forwardReachabilityBlockVisits += continuation.searchVisits;
@@ -2022,6 +2053,11 @@ private class CBodyControlFlowAnalysis {
 		The validator normally passes the same `allowed` map that the builder
 		used, so a reference test settles that comparison at once; another map
 		with the same blocks still matches through the full set comparison.
+
+		A certificate does not record the enclosing stop or the shape preference.
+		Only the validator reuses proofs, because the builder has always claimed the
+		branch block before it searches. The validator uses neither value, and both
+		can only make the builder's proof stricter.
 	**/
 	function hasNormalJoinCertificate(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
 			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>):Bool {
@@ -2446,9 +2482,16 @@ private class CBodyControlFlowAnalysis {
 		emitted twice: once inside the arm and once after the structured branch.
 		The walk asks `continuation` about each block it owns, so it never
 		builds the candidate's whole continuation.
+
+		An arm that reaches `enclosingStop` before the candidate also fails the
+		check. The enclosing branch emits that block after this one, so the arm
+		continues normally there. Without this rule, `if (stop) break; work();` as
+		the last work of an outer `if` took the `break` as the place where both
+		arms meet (haxe_c-oogu.28). The rule does not apply to a stop that returns
+		or throws, or that is an escape target, such as the end of a loop body.
 	**/
 	function prefixesAreDisjoint(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			unavailable:Map<String, Bool>, continuation:CBodyContinuation):Bool {
+			unavailable:Map<String, Bool>, continuation:CBodyContinuation, enclosingStop:Null<String>):Bool {
 		prefixDisjointSearches++;
 		final ownerByBlock:Map<String, Int> = [];
 		// A block reached after the candidate belongs to the shared continuation.
@@ -2474,7 +2517,7 @@ private class CBodyControlFlowAnalysis {
 				 */
 				if (isAbruptTerminal(requireBlock(current)))
 					continue;
-				if (!allowed.exists(current) || unavailable.exists(current))
+				if (current == enclosingStop || !allowed.exists(current) || unavailable.exists(current))
 					return false;
 				if (continuation.contains(current))
 					return false;
@@ -2499,13 +2542,14 @@ private class CBodyControlFlowAnalysis {
 		would move the escape after its sibling and can make planning walk into a
 		later iteration.
 	**/
-	function isLinearEscapePrefix(start:String, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Bool {
+	function isLinearEscapePrefix(start:String, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>, ?enclosingStop:String):Bool {
 		var current = start;
 		final seen:Map<String, Bool> = [];
 		while (true) {
 			if (escapeTargets.exists(current))
 				return true;
-			if (!allowed.exists(current) || seen.exists(current))
+			// The enclosing sequence emits its stop, so this arm falls through there.
+			if (current == enclosingStop || !allowed.exists(current) || seen.exists(current))
 				return false;
 			seen.set(current, true);
 			final outgoing = successors(current);
