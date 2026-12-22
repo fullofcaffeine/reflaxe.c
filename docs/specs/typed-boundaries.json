@@ -311,6 +311,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/results/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan call shapes with an exact Array<Item> result",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must call a method and a function through the real Dynamic type to prove that their managed results stay alive while boxing them allocates.",
+      "validation": "The Dynamic differential makes 120,000 such calls under collection pressure, reads every result back through its exact type, and runs the strict native build at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/scalar/Main.hx",
       "line": 11,
       "column": 17,

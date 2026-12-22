@@ -27,6 +27,7 @@ from scripts.test.compiler_discovery import sanitizer_execution_environment  # n
 CASE = Path(__file__).resolve().parent
 FIXTURE = CASE / "fixtures"
 DISCOVERY = CASE / "discovery"
+RESULTS = CASE / "results"
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
 TYPED = CASE / "typed"
@@ -951,6 +952,16 @@ def run_discovery_cases(root: Path, toolchains: list[Toolchain]) -> None:
     require_no_output(output, "discovery unavailable target")
 
 
+def run_result_case(root: Path, toolchains: list[Toolchain]) -> None:
+    """Keep the result of a Dynamic call alive while boxing it allocates."""
+
+    project = root / "results"
+    require_compile(compile_haxe(RESULTS, project), "Dynamic call results")
+    build = root / "results-native"
+    build.mkdir()
+    run_native(toolchains, project, build, expected="wrong results: 0\n")
+
+
 def main() -> None:
     """Run the focused exact Dynamic acceptance lanes."""
 
@@ -969,6 +980,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="haxe-c-dynamic-lowering-") as temporary:
         root = Path(temporary)
         run_discovery_cases(root, toolchains)
+        run_result_case(root, toolchains)
         project = render_projects(root)
         build = root / "native"
         build.mkdir()

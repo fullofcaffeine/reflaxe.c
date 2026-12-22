@@ -205,6 +205,9 @@ class HxcIRGolden {
 			throw "HxcIR traversal mutated its validated read-only input";
 		requireInvalidMarker(dynamicContractWrongOperationProgram(), "requires a box operation", "mismatched Dynamic operation");
 		requireInvalidMarker(dynamicContractMissingRootProgram(), "missing exact root path `dynamic-payload`", "unrooted Dynamic payload");
+		for (index in [4, 5])
+			requireInvalidMarker(dynamicContractBoxedCallResultProgram(index), "does not match the exact result type of its call shape",
+				"Dynamic call that boxes its own result");
 		requireInvalidMarker(dynamicContractWrongFailureProgram(), "requires a result-error edge", "Dynamic failure kind");
 		requireInvalidMarker(dynamicContractManagedGlobalProgram(), "require a general global-root plan", "managed Dynamic global");
 		requireInvalidMarker(genericDynamicConversionProgram(), "require dedicated plan-owned instructions", "generic Dynamic conversion");
@@ -1061,9 +1064,9 @@ class HxcIRGolden {
 				COVERAGE_SOURCE, 76),
 			instruction("dynamic.04.set", result("value.set", IRTDynamic),
 				IRIODynamic(IRDSet("value.receiver", "value.member", "dynamic.operation.set-field", failure)), COVERAGE_SOURCE, 76),
-			instruction("dynamic.05.call", result("value.called", IRTDynamic),
+			instruction("dynamic.05.call", result("value.called", IRTInt(32, true)),
 				IRIODynamic(IRDCall("value.callable", ["value.argument"], "dynamic.operation.call-function", failure)), COVERAGE_SOURCE, 76),
-			instruction("dynamic.06.invoke", result("value.invoked", IRTDynamic),
+			instruction("dynamic.06.invoke", result("value.invoked", IRTInt(32, true)),
 				IRIODynamic(IRDInvoke("value.receiver", ["value.argument"], "dynamic.operation.invoke-method", failure)), COVERAGE_SOURCE, 76),
 			instruction("dynamic.07.equal", result("value.equal", IRTBool),
 				IRIODynamic(IRDEqual("value.boxed", "value.argument", "dynamic.operation.equal-int")), COVERAGE_SOURCE, 76)
@@ -1075,9 +1078,7 @@ class HxcIRGolden {
 			"value.argument",
 			"value.boxed",
 			"value.got",
-			"value.set",
-			"value.called",
-			"value.invoked"
+			"value.set"
 		];
 		final roots:Array<HxcIRManagedRoot> = [];
 		for (valueId in rootedValues)
@@ -1267,6 +1268,25 @@ class HxcIRGolden {
 			initialization: IRGIUninitialized,
 			source: span(COVERAGE_SOURCE, 76)
 		});
+		return program;
+	}
+
+	/**
+		Give the call (4) or method call (5) of the contract a Dynamic result.
+
+		A call that boxed its own result would allocate while that result has no
+		root, so the validator requires the exact typed result instead.
+	**/
+	static function dynamicContractBoxedCallResultProgram(index:Int):HxcIRProgram {
+		final program = dynamicContractProgram();
+		final instructions = program.modules[0].functions[0].blocks[0].instructions;
+		final original = instructions[index];
+		instructions[index] = {
+			id: original.id,
+			kind: original.kind,
+			result: {id: "value.boxed-by-call", type: IRTDynamic},
+			source: original.source
+		};
 		return program;
 	}
 

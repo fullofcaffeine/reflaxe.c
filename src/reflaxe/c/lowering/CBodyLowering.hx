@@ -9472,10 +9472,23 @@ private class FunctionBuilder {
 		};
 		if (special != null)
 			return special;
-		var value = lowerValue(expression);
+		final value = lowerValue(expression);
 		final adapter = dynamicRegistry.requireType(value.mapping, source);
 		if (adapter == null)
 			return unsupported(expression, ("Dynamic(box-unsupported-exact-type:" + value.mapping.cSpelling + ")"));
+		return boxExactValue(expression, value, adapter);
+	}
+
+	/**
+		Box one already evaluated value through its exact adapter.
+
+		Boxing can allocate a wrapper, and that can start a collection. The typed
+		value is an HxcIR value of its own, so it is registered with the collector,
+		or has an owner that releases it, before the wrapper exists.
+	**/
+	function boxExactValue(expression:TypedExpr, unboxed:LoweredValue, adapter:CPreparedBodyDynamicType):LoweredValue {
+		final source = sourceSpan(expression.pos);
+		var value = unboxed;
 		if (adapter.storage == IRDSManagedReference)
 			rejectOwnedClassBorrow(value, expression.pos, "Dynamic(box-stack-class-reference)");
 		value = stabilizeFreshManagedString(value, expression.pos, "dynamic-box-source");
@@ -9489,7 +9502,7 @@ private class FunctionBuilder {
 		return {
 			id: result.id,
 			type: result.type,
-			mapping: dynamicMapping,
+			mapping: CBodyValueType.dynamicValue(),
 			dynamicTypeId: adapter.id
 		};
 	}
@@ -13801,29 +13814,41 @@ private class FunctionBuilder {
 				CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 			temporaryRequests.set(result.id, request);
 		}
-		if (target.returnMapping.bytesValue() != null)
-			freshManagedBytesValueIds.set(result.id, true);
-		if (target.returnMapping.irType == IRTManagedString)
-			freshManagedStringValueIds.set(result.id, true);
-		if (target.returnMapping.irType == IRTManagedString)
-			freshManagedStringValueRoles.set(result.id, "direct-call-result");
-		final returnedArray = target.returnMapping.arrayValue();
-		if (returnedArray != null && !returnedArray.managedByCollector)
-			freshManagedArrayValueIds.set(result.id, true);
-		if (target.returnMapping.stringMapValue() != null)
-			freshManagedStringMapValueIds.set(result.id, true);
-		if (target.returnMapping.iteratorValue() != null)
-			freshManagedIteratorValueIds.set(result.id, true);
-		final returnedEnum = target.returnMapping.enumValue();
-		if (returnedEnum != null && returnedEnum.managedLifetime)
-			freshManagedEnumValueIds.set(result.id, true);
-		final returnedAggregate = target.returnMapping.aggregateValue();
-		if (returnedAggregate != null && returnedAggregate.managedLifetime)
-			freshManagedAggregateValueIds.set(result.id, true);
-		final returnedOptional = target.returnMapping.optionalValue();
-		if (returnedOptional != null && returnedOptional.managedLifetime)
-			freshManagedOptionalValueIds.set(result.id, true);
+		markFreshCallResult(result.id, target.returnMapping, "direct-call-result");
 		return {id: result.id, type: result.type, mapping: target.returnMapping};
+	}
+
+	/**
+		Record that a call handed its caller a new reference that must be released.
+
+		A returned String, Bytes, or other reference-counted value belongs to the
+		caller. Marking it lets the code that stores, passes, or boxes the value
+		give it an owner. Collector-managed values need no mark, because the root
+		planner protects them.
+	**/
+	function markFreshCallResult(resultId:String, mapping:CBodyValueType, role:String):Void {
+		if (mapping.bytesValue() != null)
+			freshManagedBytesValueIds.set(resultId, true);
+		if (mapping.irType == IRTManagedString)
+			freshManagedStringValueIds.set(resultId, true);
+		if (mapping.irType == IRTManagedString)
+			freshManagedStringValueRoles.set(resultId, role);
+		final returnedArray = mapping.arrayValue();
+		if (returnedArray != null && !returnedArray.managedByCollector)
+			freshManagedArrayValueIds.set(resultId, true);
+		if (mapping.stringMapValue() != null)
+			freshManagedStringMapValueIds.set(resultId, true);
+		if (mapping.iteratorValue() != null)
+			freshManagedIteratorValueIds.set(resultId, true);
+		final returnedEnum = mapping.enumValue();
+		if (returnedEnum != null && returnedEnum.managedLifetime)
+			freshManagedEnumValueIds.set(resultId, true);
+		final returnedAggregate = mapping.aggregateValue();
+		if (returnedAggregate != null && returnedAggregate.managedLifetime)
+			freshManagedAggregateValueIds.set(resultId, true);
+		final returnedOptional = mapping.optionalValue();
+		if (returnedOptional != null && returnedOptional.managedLifetime)
+			freshManagedOptionalValueIds.set(resultId, true);
 	}
 
 	/**
@@ -13979,13 +14004,28 @@ private class FunctionBuilder {
 			"dynamic-invoke");
 	}
 
-	/** Emit one uniform Dynamic result and retain its exact result-family metadata. */
+	/**
+		Call through Dynamic, then box the result as a separate step.
+
+		The call instruction returns the callee's exact type. Keeping it apart from
+		the box matters for memory safety: the box may allocate, and a collection
+		at that point must already know the result. A Void call has no result, so
+		it yields the canonical Dynamic null, which allocates nothing.
+	**/
 	function lowerDynamicCallResult(expression:TypedExpr, instructionKind:HxcIRInstructionKind, shape:CPreparedBodyDynamicCallShape, role:String):LoweredValue {
-		final adapter = shape.resultType == null ? dynamicRegistry.requireNull(sourceSpan(expression.pos)) : shape.resultType;
-		final result:HxcIRResult = {id: nextValueId(), type: IRTDynamic};
+		final resultAdapter = shape.resultType;
+		final resultMapping = resultAdapter == null ? null : resultAdapter.mapping;
+		if (resultAdapter != null && resultMapping == null)
+			return unsupported(expression, "Dynamic(call-result-has-no-exact-type)");
+		final result:HxcIRResult = {id: nextValueId(), type: resultMapping == null ? IRTDynamic : resultMapping.irType};
 		appendInstruction(result, instructionKind, sourceSpan(expression.pos), role);
 		registerValueTemporary(result.id, role + "-result");
-		registerDynamicRequirement(role == "dynamic-call" ? "call" : "invoke", expression, adapter.storage == IRDSManagedWrapper);
+		registerDynamicRequirement(role == "dynamic-call" ? "call" : "invoke", expression);
+		if (resultAdapter != null && resultMapping != null) {
+			markFreshCallResult(result.id, resultMapping, role + "-result");
+			return boxExactValue(expression, {id: result.id, type: result.type, mapping: resultMapping}, resultAdapter);
+		}
+		final adapter = dynamicRegistry.requireNull(sourceSpan(expression.pos));
 		return {
 			id: result.id,
 			type: result.type,

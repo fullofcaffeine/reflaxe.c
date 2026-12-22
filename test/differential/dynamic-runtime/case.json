@@ -23,6 +23,7 @@
     "test/differential/dynamic-runtime/negative/global/Main.hx",
     "test/differential/dynamic-runtime/negative/payload-enum-equality/Main.hx",
     "test/differential/dynamic-runtime/negative/polymorphic/Main.hx",
+    "test/differential/dynamic-runtime/results/Main.hx",
     "test/differential/dynamic-runtime/scalar/Main.hx",
     "test/differential/dynamic-runtime/typed/Main.hx",
     "test/differential/dynamic-runtime/run.py",

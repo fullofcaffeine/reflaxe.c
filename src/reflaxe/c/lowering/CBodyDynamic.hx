@@ -301,6 +301,10 @@ class CBodyDynamicRegistry {
 		final resultAdapter = result == null || result.irType == IRTVoid ? null : requireType(result, source);
 		if (result != null && result.irType != IRTVoid && resultAdapter == null)
 			return null;
+		// The box after the call uses this operation. Planning it here keeps the
+		// program's operation list complete before function bodies are built.
+		if (resultAdapter != null)
+			requireBox(resultAdapter, source);
 		final key = '(${parameterAdapters.map(value -> value.id).join(",")})->${resultAdapter == null ? "void" : resultAdapter.id}';
 		final existing = shapesByKey.get(key);
 		if (existing != null)
