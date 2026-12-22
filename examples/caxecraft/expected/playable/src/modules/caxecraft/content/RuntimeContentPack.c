@@ -9547,7 +9547,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
       {
         abort();
       }
-      (void)hxc_l_tmp_array_create_result_n84;
       hxc_l_tmp_conditional_managed_result_n40 = hxc_l_tmp_array_create_result_n84;
     }
     else
@@ -9565,7 +9564,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
       {
         abort();
       }
-      (void)hxc_l_tmp_array_create_result_n85;
       hxc_l_tmp_conditional_managed_result_n40 = hxc_l_tmp_array_create_result_n85;
     }
     struct hxc_array_ref *hxc_l_tmp_conditional_managed_move_result_n86 = hxc_l_tmp_conditional_managed_result_n40;
@@ -14455,7 +14453,6 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         {
           abort();
         }
-        (void)(struct hxc_caxecraft_content_EditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_EditorObjectRecipeKind_EditorStatefulObject, .hxc_payload.hxc_EditorStatefulObject.hxc_objectType = hxc_l_tmp_enum_payload_0_owned_load_result_n14, .hxc_payload.hxc_EditorStatefulObject.hxc_initialState = hxc_l_tmp_enum_payload_1_owner_n9 };
         hxc_l_kind = (struct hxc_caxecraft_content_EditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_EditorObjectRecipeKind_EditorStatefulObject, .hxc_payload.hxc_EditorStatefulObject.hxc_objectType = hxc_l_tmp_enum_payload_0_owned_load_result_n14, .hxc_payload.hxc_EditorStatefulObject.hxc_initialState = hxc_l_tmp_enum_payload_1_owner_n9 };
         break;
       }
@@ -14572,7 +14569,6 @@ struct hxc_caxecraft_content_EditorObjectRecipe *hxc_caxecraft_content_RuntimeCo
         {
           abort();
         }
-        (void)(struct hxc_caxecraft_content_EditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_EditorObjectRecipeKind_EditorLinkedStatefulPair, .hxc_payload.hxc_EditorLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_EditorStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_record_field_activeState_owned_load_result_n31, .hxc_initialState = hxc_l_tmp_record_field_initialState_owned_load_result_n28, .hxc_objectType = hxc_l_tmp_record_field_objectType_owned_load_result_n25 }, .hxc_payload.hxc_EditorLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_EditorStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_record_field_activeState_owner_n17, .hxc_initialState = hxc_l_tmp_record_field_initialState_owned_load_result_n38, .hxc_objectType = hxc_l_tmp_record_field_objectType_owned_load_result_n35 } };
         hxc_l_kind = (struct hxc_caxecraft_content_EditorObjectRecipeKind){ .hxc_tag = hxc_caxecraft_content_EditorObjectRecipeKind_EditorLinkedStatefulPair, .hxc_payload.hxc_EditorLinkedStatefulPair.hxc_source = (struct hxc_caxecraft_content_EditorStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_record_field_activeState_owned_load_result_n31, .hxc_initialState = hxc_l_tmp_record_field_initialState_owned_load_result_n28, .hxc_objectType = hxc_l_tmp_record_field_objectType_owned_load_result_n25 }, .hxc_payload.hxc_EditorLinkedStatefulPair.hxc_target = (struct hxc_caxecraft_content_EditorStatefulTransitionRecipe){ .hxc_activeState = hxc_l_tmp_record_field_activeState_owner_n17, .hxc_initialState = hxc_l_tmp_record_field_initialState_owned_load_result_n38, .hxc_objectType = hxc_l_tmp_record_field_objectType_owned_load_result_n35 } };
         break;
       }
@@ -15801,7 +15797,6 @@ struct hxc_caxecraft_content_ActorContentResolution hxc_caxecraft_content_Runtim
     {
       abort();
     }
-    (void)(struct hxc_caxecraft_domain_ActorControllerProfile){ .hxc_tag = hxc_caxecraft_domain_ActorControllerProfile_TelegraphedCharge, .hxc_payload.hxc_TelegraphedCharge.hxc_profile = hxc_l_tmp_enum_payload_0_owner_n9 };
     hxc_l_tmp_conditional_managed_result_n8 = (struct hxc_caxecraft_domain_ActorControllerProfile){ .hxc_tag = hxc_caxecraft_domain_ActorControllerProfile_TelegraphedCharge, .hxc_payload.hxc_TelegraphedCharge.hxc_profile = hxc_l_tmp_enum_payload_0_owner_n9 };
   }
   else
@@ -15811,7 +15806,6 @@ struct hxc_caxecraft_content_ActorContentResolution hxc_caxecraft_content_Runtim
     {
       abort();
     }
-    (void)(struct hxc_caxecraft_domain_ActorControllerProfile){ .hxc_tag = hxc_caxecraft_domain_ActorControllerProfile_WanderChaseMelee, .hxc_payload.hxc_WanderChaseMelee.hxc_profile = hxc_l_tmp_enum_payload_0_owner_n10 };
     hxc_l_tmp_conditional_managed_result_n8 = (struct hxc_caxecraft_domain_ActorControllerProfile){ .hxc_tag = hxc_caxecraft_domain_ActorControllerProfile_WanderChaseMelee, .hxc_payload.hxc_WanderChaseMelee.hxc_profile = hxc_l_tmp_enum_payload_0_owner_n10 };
   }
   struct hxc_caxecraft_domain_ActorControllerProfile hxc_l_tmp_conditional_managed_move_result_n32 = hxc_l_tmp_conditional_managed_result_n8;

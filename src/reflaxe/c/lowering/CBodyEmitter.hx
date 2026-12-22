@@ -6,6 +6,7 @@ import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
 import reflaxe.c.ast.CAST;
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRUseDef;
 import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
@@ -1737,90 +1738,14 @@ class CBodyEmitter {
 		for (root in publishedManagedRoots(fn))
 			referenced.set(root.valueId, true);
 		for (block in fn.blocks) {
-			for (instruction in block.instructions) {
-				switch instruction.kind {
-					case IRIOStore(place, valueId) | IRIOInitialize(place, valueId, _, _):
-						referenced.set(valueId, true);
-						markPlaceValues(place, referenced);
-					case IRIOConvert(valueId, _, _, _, _) | IRIODynamic(IRDBox(valueId, _)):
-						referenced.set(valueId, true);
-					case IRIOLoad(place) | IRIOAddress(place) | IRIOBorrowClassField(place):
-						markPlaceValues(place, referenced);
-					case IRIOConstructAggregate(_, fields):
-						for (field in fields) {
-							referenced.set(field.valueId, true);
-						}
-					case IRIOZeroAggregate(_):
-					case IRIOConstructInterface(_, objectValueId, _):
-						referenced.set(objectValueId, true);
-					case IRIOUpcastInterface(valueId, _, _, _):
-						referenced.set(valueId, true);
-					case IRIOProject(valueId, _):
-						referenced.set(valueId, true);
-					case IRIOConstructTag(_, _, payload):
-						for (valueId in payload)
-							referenced.set(valueId, true);
-					case IRIOMatchTag(valueId, _) | IRIOProjectTag(valueId, _, _, _):
-						referenced.set(valueId, true);
-					case IRIOInitializeFixedArray(_, valueIds, _, _):
-						for (valueId in valueIds) {
-							referenced.set(valueId, true);
-						}
-					case IRIOInitializeSpan(place, sourceArray, _, _):
-						markPlaceValues(place, referenced);
-						markPlaceValues(sourceArray, referenced);
-					case IRIOBoundsCheck(collection, indexValueId, _):
-						referenced.set(indexValueId, true);
-						markPlaceValues(collection, referenced);
-					case IRIONullCheck(valueId, _):
-						referenced.set(valueId, true);
-					case IRIOUnary(_, valueId, _):
-						referenced.set(valueId, true);
-					case IRIOBinary(_, leftValueId, rightValueId, _):
-						referenced.set(leftValueId, true);
-						referenced.set(rightValueId, true);
-					case IRIOCall(call):
-						for (argument in call.arguments) {
-							referenced.set(argument, true);
-						}
-						switch call.dispatch {
-							case IRCDVirtual(_, receiverValueId) | IRCDInterface(_, _, receiverValueId): referenced.set(receiverValueId, true);
-							case IRCDClosure(callableValueId): referenced.set(callableValueId, true);
-							case _:
-						}
-					case _:
-				}
-			}
-			if (block.terminator != null) {
-				switch block.terminator.kind {
-					case IRTReturn(valueId, _) if (valueId != null):
-						referenced.set(valueId, true);
-					case IRTBranch(conditionValueId, _, _):
-						referenced.set(conditionValueId, true);
-					case IRTSwitch(valueId, _, _):
-						referenced.set(valueId, true);
-					case IRTTagSwitch(valueId, _, _):
-						referenced.set(valueId, true);
-					case IRTThrow(valueId, _):
-						referenced.set(valueId, true);
-					case _:
-				}
-			}
+			for (instruction in block.instructions)
+				for (valueId in HxcIRUseDef.instructionValueUses(instruction.kind))
+					referenced.set(valueId, true);
+			if (block.terminator != null)
+				for (valueId in HxcIRUseDef.terminatorValueUses(block.terminator.kind))
+					referenced.set(valueId, true);
 		}
 		return referenced;
-	}
-
-	static function markPlaceValues(place:HxcIRPlace, referenced:Map<String, Bool>):Void {
-		switch place {
-			case IRPDereference(pointerValueId):
-				referenced.set(pointerValueId, true);
-			case IRPField(base, _):
-				markPlaceValues(base, referenced);
-			case IRPIndex(base, indexValueId):
-				markPlaceValues(base, referenced);
-				referenced.set(indexValueId, true);
-			case IRPLocal(_) | IRPGlobal(_):
-		}
 	}
 
 	static function referencedLocalIds(fn:HxcIRFunction):Map<String, Bool> {
@@ -7194,8 +7119,11 @@ class CBodyEmitter {
 		}
 
 		final result = requireResult(instruction, functionId);
+		// A named result can still have no reader: the name is reserved before the
+		// root plan decides whether an ignored managed result needs a slot. Then the
+		// call is a plain statement, because an unused C variable is a warning.
 		final temporaryName = temporaryNames.get(result.id);
-		if (temporaryName == null) {
+		if (temporaryName == null || !referencedValues.exists(result.id)) {
 			if (referencedValues.exists(result.id)) {
 				fail(("referenced call result `" + result.id + "` in `" + functionId + "` has no finalized C temporary"));
 			}

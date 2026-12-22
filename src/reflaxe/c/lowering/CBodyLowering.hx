@@ -6091,9 +6091,7 @@ private class FunctionBuilder {
 			case TCall(callee, arguments) if (isSuperCall(callee)):
 				lowerSuperCall(expression, arguments);
 			case TCall(_, _):
-				final result = lowerCall(expression, false);
-				if (result != null)
-					destroyDiscardedFreshManagedCallResult(result, expression.pos);
+				lowerIgnoredCall(expression);
 			case TThrow(value):
 				lowerThrow(expression, value);
 			case TTry(body, catches):
@@ -6113,6 +6111,23 @@ private class FunctionBuilder {
 			case _:
 				unsupported(expression, nodeName(expression));
 		}
+	}
+
+	/**
+		Lower a call whose result the program does not use.
+
+		The result still matters for memory. A reference that belongs to the caller
+		is released here. An object that the collector manages needs a C name,
+		because the root plan registers every managed result unless no collection
+		can follow it. The emitter drops the name when nothing reads it.
+	**/
+	function lowerIgnoredCall(expression:TypedExpr):Void {
+		final result = lowerCall(expression, false);
+		if (result == null)
+			return;
+		if (result.mapping.containsCollectorManagedReference())
+			registerValueTemporary(result.id, "ignored-call-result");
+		destroyDiscardedFreshManagedCallResult(result, expression.pos);
 	}
 
 	/**
@@ -9094,7 +9109,7 @@ private class FunctionBuilder {
 		if (prepared.returnMapping.irType == IRTVoid) {
 			switch value.expr {
 				case TCall(_, _):
-					lowerCall(value, false);
+					lowerIgnoredCall(value);
 				case _:
 					unsupported(value, "TReturn(value-for-Void)");
 			}
@@ -16615,7 +16630,7 @@ private class FunctionBuilder {
 			registerTailArguments(targetId, callInstruction.id, callArguments.length);
 		if (constructedObjects.length > callConstructionCount)
 			finishCallBoundedOwners(callCleanupDepth);
-		if (materializeResult || collectorManagedClassResult(returnMapping)) {
+		if (materializeResult) {
 			final ordinal = temporaryOrdinal++;
 			final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, "instance-call-result"]),
 				CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
@@ -17282,18 +17297,6 @@ private class FunctionBuilder {
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
 			CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 		temporaryRequests.set(valueId, request);
-	}
-
-	/**
-		Report whether an ignored instance-call result needs addressable C storage.
-
-		The exact-root planner publishes every collector-managed class result after
-		its defining call. Reserving the temporary during lowering gives that later
-		root update a stable address without changing non-managed call results.
-	**/
-	static function collectorManagedClassResult(mapping:CBodyValueType):Bool {
-		final classValue = mapping.classValue();
-		return classValue != null && classValue.managedByCollector;
 	}
 
 	/** Stable pseudo-value key used for the hidden returned-span length parameter. */

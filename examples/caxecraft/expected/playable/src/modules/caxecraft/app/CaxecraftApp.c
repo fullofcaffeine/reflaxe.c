@@ -275,7 +275,6 @@ hxc_string hxc_caxecraft_app_CaxecraftApp_conversationSpeakerLabel(hxc_string hx
     {
       abort();
     }
-    (void)hxc_l_tmp_string_substring_result_n9;
     hxc_string hxc_l_tmp_string_substring_owner_n6 = { 0 };
     hxc_l_tmp_string_substring_owner_n6 = hxc_l_tmp_string_substring_result_n9;
     if (hxc_string_retain(hxc_l_tmp_string_substring_owner_n6) != HXC_STATUS_OK)
@@ -283,12 +282,10 @@ hxc_string hxc_caxecraft_app_CaxecraftApp_conversationSpeakerLabel(hxc_string hx
       abort();
     }
     hxc_string hxc_l_tmp_string_substring_owned_result_n10 = hxc_l_tmp_string_substring_owner_n6;
-    (void)hxc_l_tmp_string_substring_owned_result_n10;
     hxc_l_tmp_conditional_managed_result_n5 = hxc_l_tmp_string_substring_owned_result_n10;
   }
   else
   {
-    (void)hxc_l_source;
     hxc_l_tmp_conditional_managed_result_n5 = hxc_l_source;
     if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n5) != HXC_STATUS_OK)
     {
@@ -1864,7 +1861,6 @@ void hxc_caxecraft_app_CaxecraftApp_drawConversation(struct hxc_caxecraft_app_Hu
     }
     else
     {
-      (void)hxc_l_view.hxc_conversationSpeakerName;
       hxc_l_tmp_conditional_managed_result_n46 = hxc_l_view.hxc_conversationSpeakerName;
       if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n46) != HXC_STATUS_OK)
       {
@@ -1995,7 +1991,6 @@ void hxc_caxecraft_app_CaxecraftApp_drawConversation(struct hxc_caxecraft_app_Hu
   {
     abort();
   }
-  (void)hxc_l_tmp_string_substring_result_n119;
   hxc_string hxc_l_tmp_string_substring_owner_n58 = { 0 };
   hxc_l_tmp_string_substring_owner_n58 = hxc_l_tmp_string_substring_result_n119;
   if (hxc_string_retain(hxc_l_tmp_string_substring_owner_n58) != HXC_STATUS_OK)
@@ -3510,7 +3505,6 @@ void hxc_caxecraft_app_CaxecraftApp_drawWrappedText(hxc_string hxc_l_value, int3
     hxc_string hxc_l_tmp_conditional_managed_result_n15 = { 0 };
     if (hxc_l_tmp_string_length_result_n10 == 0)
     {
-      (void)hxc_l_word;
       hxc_l_tmp_conditional_managed_result_n15 = hxc_l_word;
       if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n15) != HXC_STATUS_OK)
       {
@@ -3531,7 +3525,6 @@ void hxc_caxecraft_app_CaxecraftApp_drawWrappedText(hxc_string hxc_l_value, int3
       {
         abort();
       }
-      (void)hxc_l_tmp_string_concat_result_n16;
       hxc_l_tmp_conditional_managed_result_n15 = hxc_l_tmp_string_concat_result_n16;
       if (hxc_string_release(&hxc_l_tmp_string_concat_left_owner_n16) != HXC_STATUS_OK)
       {
@@ -4669,7 +4662,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
     }
     struct hxc_caxecraft_content_RuntimeLevelReceipt hxc_l_tmp_instance_call_result_n96 = hxc_caxecraft_content_RuntimeLevelCandidate_receipt(hxc_l_tmp_load_result_n95);
     hxc_l_tmp_record_field_logicalPath_receiver_owner_n47 = hxc_l_tmp_instance_call_result_n96;
-    (void)hxc_l_tmp_record_field_logicalPath_receiver_owner_n47.hxc_logicalPath;
     hxc_l_tmp_conditional_managed_result_n46 = hxc_l_tmp_record_field_logicalPath_receiver_owner_n47.hxc_logicalPath;
     if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n46) != HXC_STATUS_OK)
     {
@@ -4686,7 +4678,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
       abort();
     }
     hxc_string hxc_l_tmp_class_field_load_result_n100 = (*hxc_l_tmp_load_result_n99).hxc_id;
-    (void)hxc_l_tmp_class_field_load_result_n100;
     hxc_l_tmp_conditional_managed_result_n46 = hxc_l_tmp_class_field_load_result_n100;
     if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n46) != HXC_STATUS_OK)
     {
@@ -6752,12 +6743,10 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                       {
                         abort();
                       }
-                      (void)hxc_l_tmp_array_create_result_n674;
                       hxc_l_tmp_conditional_managed_result_n258 = hxc_l_tmp_array_create_result_n674;
                     }
                     else
                     {
-                      (void)hxc_l_publishedEnemies;
                       hxc_l_tmp_conditional_managed_result_n258 = hxc_l_publishedEnemies;
                       if (hxc_array_ref_retain(hxc_l_tmp_conditional_managed_result_n258) != HXC_STATUS_OK)
                       {
@@ -8828,12 +8817,10 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
               {
                 abort();
               }
-              (void)hxc_l_tmp_array_create_result_n1166;
               hxc_l_tmp_conditional_managed_result_n378 = hxc_l_tmp_array_create_result_n1166;
             }
             else
             {
-              (void)hxc_l_tickEnemies;
               hxc_l_tmp_conditional_managed_result_n378 = hxc_l_tickEnemies;
               if (hxc_array_ref_retain(hxc_l_tmp_conditional_managed_result_n378) != HXC_STATUS_OK)
               {
@@ -9198,7 +9185,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                   hxc_string hxc_l_tmp_conditional_managed_result_n414 = { 0 };
                   if (hxc_l_tmp_load_result_n1322 == 1)
                   {
-                    (void)hxc_l_selectedItemType;
                     hxc_l_tmp_conditional_managed_result_n414 = hxc_l_selectedItemType;
                     if (hxc_string_retain(hxc_l_tmp_conditional_managed_result_n414) != HXC_STATUS_OK)
                     {
@@ -9483,12 +9469,10 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
           {
             abort();
           }
-          (void)hxc_l_tmp_array_create_result_n1431;
           hxc_l_tmp_conditional_managed_result_n434 = hxc_l_tmp_array_create_result_n1431;
         }
         else
         {
-          (void)hxc_l_presentationEnemies;
           hxc_l_tmp_conditional_managed_result_n434 = hxc_l_presentationEnemies;
           if (hxc_array_ref_retain(hxc_l_tmp_conditional_managed_result_n434) != HXC_STATUS_OK)
           {
