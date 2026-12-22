@@ -235,7 +235,7 @@ private class CBodyNaturalLoop {
 	/**
 		True once `buildLoop` has absorbed this loop's escape regions. After that,
 		normal-join certificates keep `nodes` by reference, so the set must not
-		change again; `absorbAcyclicEscapeRegions` fails if it is asked to.
+		change again; `absorbEscapeRegions` fails if it is asked to.
 	**/
 	public var nodesFrozen:Bool = false;
 
@@ -729,13 +729,16 @@ private class CBodyControlFlowBuilder {
 		if (loop != null) {
 			escapeTargets.set(loop.breakTargetBlockId, true);
 			escapeTargets.set(loop.iterationBoundaryBlockId, true);
-			// A direct arm can already be at the trailing condition. Its back edge
-			// leads into the next iteration, outside the other arm’s prefix.
-			if (starts.contains(loop.iterationBoundaryBlockId))
-				escapeTargets.set(loop.headerBlockId, true);
+			// In a post-test loop, the trailing condition jumps back to the header.
+			// A walk past the header would see this iteration's arms again as later
+			// blocks and reject the trailing condition as their join.
+			escapeTargets.set(loop.headerBlockId, true);
 			iterationBypassTargets.set(loop.iterationBoundaryBlockId, true);
 		}
-		return analysis.normalJoin(starts, allowed, escapeTargets, iterationBypassTargets, planned, preferredCandidate, preference);
+		final endsPostTestBody = loop != null
+			&& loop.iterationBoundaryBlockId != loop.headerBlockId
+			&& preferredCandidate == loop.iterationBoundaryBlockId;
+		return analysis.normalJoin(starts, allowed, escapeTargets, iterationBypassTargets, planned, preferredCandidate, preference, endsPostTestBody);
 	}
 
 	function buildLoop(loop:CBodyNaturalLoop, outerAllowed:Map<String, Bool>):{final node:CBodyControlFlowNode; final exitBlockId:String;} {
@@ -834,7 +837,7 @@ private class CBodyControlFlowBuilder {
 		if (candidates.length != 1)
 			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` has ${candidates.length} structural decisions; expected one');
 		final result = candidates[0];
-		absorbAcyclicEscapeRegions(loop, result.exitBlockId);
+		absorbEscapeRegions(loop, result.exitBlockId);
 		final exits:Map<String, Bool> = [];
 		for (blockId in loop.nodes.keys())
 			for (target in analysis.successors(blockId))
@@ -888,17 +891,18 @@ private class CBodyControlFlowBuilder {
 	}
 
 	/**
-		Natural-loop sets omit acyclic break and abrupt-return regions.
+		Natural-loop sets omit the blocks that lead only to a break or a return.
 
 		Haxe may compute an early return value with branches before reaching its
 		`return`, so requiring a straight-line chain rejects ordinary source code.
-		Absorb a region only when the loop header dominates it, it has no cycle,
-		and every path reaches the one proven loop exit or an explicit
-		return/throw/unreachable terminator. The structural builder can then own
-		the complete `if`/switch-shaped escape without treating an arbitrary second
-		loop exit as legal.
+		Absorb a region only when the loop header dominates it and every path
+		reaches the one proven loop exit or an explicit return/throw/unreachable
+		terminator. The region can contain a complete inner loop, as in
+		`if (found) { while (more()) step(); break; }`; any other cycle is
+		rejected. The structural builder can then own the complete escape without
+		treating an arbitrary second loop exit as legal.
 	**/
-	function absorbAcyclicEscapeRegions(loop:CBodyNaturalLoop, exitBlockId:String):Void {
+	function absorbEscapeRegions(loop:CBodyNaturalLoop, exitBlockId:String):Void {
 		if (loop.nodesFrozen)
 			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` was asked to absorb escape regions after its node set was frozen');
 		final absorbed:Map<String, Bool> = [];
@@ -913,7 +917,7 @@ private class CBodyControlFlowBuilder {
 				for (target in targets) {
 					if (target == exitBlockId || loop.nodes.exists(target))
 						continue;
-					final region = acyclicEscapeRegion(target, exitBlockId, loop, absorbed);
+					final region = boundedEscapeRegion(target, exitBlockId, loop, absorbed);
 					if (region == null)
 						continue;
 					for (blockId in region) {
@@ -931,20 +935,25 @@ private class CBodyControlFlowBuilder {
 	/**
 		Return the complete bounded escape region rooted at `startBlockId`.
 
-		`null` means at least one path cycles, re-enters the natural loop, escapes
-		to another destination, or is not owned by this loop header. Already
+		`null` means at least one path re-enters the natural loop, escapes to
+		another destination, is not owned by this loop header, or forms a cycle that
+		is not a natural loop. A back edge to a natural-loop header that the walk is
+		still visiting adds no new path: the result also requires that every other
+		way out of that header is bounded. Already
 		absorbed nodes are valid shared tails; they were proven by the same rule in
 		an earlier deterministic iteration.
 	**/
-	function acyclicEscapeRegion(startBlockId:String, exitBlockId:String, loop:CBodyNaturalLoop, absorbed:Map<String, Bool>):Null<Array<String>> {
+	function boundedEscapeRegion(startBlockId:String, exitBlockId:String, loop:CBodyNaturalLoop, absorbed:Map<String, Bool>):Null<Array<String>> {
 		final result:Array<String> = [];
 		final visiting:Map<String, Bool> = [];
 		final complete:Map<String, Bool> = [];
 
-		function visit(blockId:String):Bool {
+		function visit(blockId:String, sourceBlockId:Null<String>):Bool {
 			if (blockId == exitBlockId || absorbed.exists(blockId))
 				return true;
-			if (loop.nodes.exists(blockId) || visiting.exists(blockId) || !analysis.dominates(loop.headerBlockId, blockId))
+			if (visiting.exists(blockId))
+				return closesNaturalLoop(sourceBlockId, blockId);
+			if (loop.nodes.exists(blockId) || !analysis.dominates(loop.headerBlockId, blockId))
 				return false;
 			if (complete.exists(blockId))
 				return true;
@@ -962,7 +971,7 @@ private class CBodyControlFlowBuilder {
 					} else {
 						var allBounded = true;
 						for (target in targets)
-							if (!visit(target)) {
+							if (!visit(target, blockId)) {
 								allBounded = false;
 								break;
 							}
@@ -977,7 +986,13 @@ private class CBodyControlFlowBuilder {
 			return true;
 		}
 
-		return visit(startBlockId) ? result : null;
+		return visit(startBlockId, null) ? result : null;
+	}
+
+	/** Whether this edge is the back edge of a natural loop, not an irreducible cycle. */
+	function closesNaturalLoop(sourceBlockId:Null<String>, headerBlockId:String):Bool {
+		final inner = analysis.loopsByHeader.get(headerBlockId);
+		return sourceBlockId != null && inner != null && inner.backedgeSources.exists(sourceBlockId);
 	}
 
 	function dominatesBackedges(blockId:String, loop:CBodyNaturalLoop):Bool {
@@ -1402,9 +1417,9 @@ private class CBodyControlFlowPlanValidator {
 	/** Recheck the exact ordinary-join or enclosing-iteration-boundary proof. */
 	function isNormalOrBoundaryJoin(candidate:String, starts:Array<String>, loop:Null<CBodyLoopContext>):Bool {
 		final escapes = escapeTargets(loop);
-		if (loop != null && starts.contains(loop.iterationBoundaryBlockId))
+		if (loop != null)
 			escapes.set(loop.headerBlockId, true);
-		// The planner's analysis has already absorbed each proven acyclic loop
+		// The planner's analysis has already absorbed each proven loop
 		// escape into this exact loop set. Reusing that set lets its validator find
 		// the construction certificate. A public verifier starts from an external
 		// plan and a fresh analysis, so it deliberately retains the broader proof.
@@ -1882,7 +1897,8 @@ private class CBodyControlFlowAnalysis {
 		cannot justify bypassing the candidate. Distinct arm occurrences must
 		also own disjoint pre-candidate block sets; otherwise building a tree
 		would duplicate the shared block. Prefer a valid enclosing stop so a
-		nested plan cannot consume its parent's continuation.
+		nested plan cannot consume its parent's continuation. `postTestBodyJoin`
+		has a different order for the end of a `do ... while` body.
 
 		Candidates are proven best first. A candidate ranks higher when more
 		starts reach it, then when its farthest start is nearer, then when the
@@ -1895,8 +1911,10 @@ private class CBodyControlFlowAnalysis {
 		cost grew with the square of the function's length (haxe_c-wlap.6).
 	**/
 	public function normalJoin(starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>, iterationBypassTargets:Map<String, Bool>,
-			unavailable:Map<String, Bool>, preferredCandidate:Null<String>, preference:CBodyJoinPreference):Null<String> {
+			unavailable:Map<String, Bool>, preferredCandidate:Null<String>, preference:CBodyJoinPreference, endsPostTestBody:Bool):Null<String> {
 		normalJoinSearches++;
+		if (preferredCandidate != null && endsPostTestBody)
+			return postTestBodyJoin(preferredCandidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable, preference);
 		if (preferredCandidate != null
 			&& escapeTargets.exists(preferredCandidate)
 			&& !unavailable.exists(preferredCandidate)
@@ -1928,6 +1946,54 @@ private class CBodyControlFlowAnalysis {
 		}
 		normalJoinDistanceBlockVisits += ranking.blockVisits;
 		return result;
+	}
+
+	/**
+		Choose the join of a branch that ends the body of a `do ... while` loop.
+
+		The last block of the trailing condition is the stop. When several arms reach
+		it directly, it is their join. If they share an earlier block of the
+		condition, that block is the join. When only one arm reaches the stop, a nearer join or a guard such as
+		`if (done) break;` is better, because the first part of a condition like
+		`a && b` must stay at the level of the loop body: the end of the condition
+		reads its result. The trailing condition is then the last choice.
+	**/
+	function postTestBodyJoin(stop:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
+			iterationBypassTargets:Map<String, Bool>, unavailable:Map<String, Bool>, preference:CBodyJoinPreference):Null<String> {
+		final remainingEscapes = [for (target in escapeTargets.keys()) if (target != stop) target => true];
+		var stopReachCount = 0;
+		for (reaches in eagerReachFacts(stop, starts, allowed, remainingEscapes))
+			if (reaches)
+				stopReachCount++;
+		final stopIsJoin = isBoundaryJoinWithAvailability(stop, starts, allowed, escapeTargets, unavailable);
+		if (stopIsJoin && stopReachCount > 1)
+			return stop;
+		normalJoinDistanceSearches += starts.length;
+		final ranking = new CBodyNormalJoinRanking(this, starts, allowed, escapeTargets, unavailable);
+		var candidate = ranking.next();
+		while (candidate != null
+			&& (reachesBefore(stop, candidate, starts, allowed, escapeTargets)
+				|| !isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
+					ranking.settledReachFacts(candidate), preference, stop)))
+			candidate = ranking.next();
+		normalJoinDistanceBlockVisits += ranking.blockVisits;
+		if (candidate != null || !stopIsJoin)
+			return candidate;
+		final hasGuardArm = preference == CJPBranch
+			&& Lambda.exists(starts, start -> isLinearEscapePrefix(start, allowed, remainingEscapes));
+		return hasGuardArm ? null : stop;
+	}
+
+	/**
+		Whether an arm can run on to the trailing condition without the candidate.
+
+		That arm falls through to the condition. It is not a `continue`, so work
+		placed after the branch at the candidate would run for it by mistake.
+	**/
+	function reachesBefore(stop:String, candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Bool {
+		final barriers = [for (target in escapeTargets.keys()) if (target != stop) target => true];
+		barriers.set(candidate, true);
+		return eagerReachFacts(stop, starts.filter(start -> start != candidate), allowed, barriers).contains(true);
 	}
 
 	public function isNormalJoin(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
