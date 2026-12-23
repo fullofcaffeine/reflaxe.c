@@ -6317,6 +6317,8 @@ class CBodyEmitter {
 					}
 				];
 			case IRTInstance(instanceId) if (interfaceLayoutsByInstance.exists(instanceId)): [];
+			// The collector owns what a Dynamic value refers to, so a copy needs no work.
+			case IRTDynamic: [];
 			case IRTBool | IRTInt(_, _) | IRTAbiInteger(_) | IRTFloat(_) | IRTString | IRTCString | IRTPointer(_, _) | IRTFunction(_, _) |
 				IRTFixedArray(_, _, _) | IRTSpan(_, _): [];
 			case _:

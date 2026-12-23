@@ -852,7 +852,7 @@
     },
     {
       "path": "test/function_lowering/fixtures/dynamic_enum_payload/Main.hx",
-      "line": 8,
+      "line": 10,
       "column": 24,
       "construct": "dynamic-type",
       "boundaryKind": "language-semantics-fixture",
