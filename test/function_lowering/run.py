@@ -70,6 +70,7 @@ OPTIONAL_FINAL_FIELDS = FIXTURES / "optional_final_fields"
 STORED_BYTES = FIXTURES / "stored_bytes"
 STRING_CHOICE_AS_DYNAMIC = FIXTURES / "string_choice_as_dynamic"
 STRING_CHOICE_BESIDE_DYNAMIC_NULL = FIXTURES / "string_choice_beside_dynamic_null"
+OPTIONAL_ENUM_ELEMENTS = FIXTURES / "optional_enum_elements"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1830,6 +1831,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "stored-bytes", STORED_BYTES, "bytes:")
         check_balanced_program(args.toolchain, "string-choice-as-dynamic", STRING_CHOICE_AS_DYNAMIC, "none\n")
         check_balanced_program(args.toolchain, "string-choice-beside-dynamic-null", STRING_CHOICE_BESIDE_DYNAMIC_NULL, "early\n")
+        check_balanced_program(args.toolchain, "optional-enum-elements", OPTIONAL_ENUM_ELEMENTS, "read:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

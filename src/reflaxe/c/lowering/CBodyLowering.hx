@@ -16319,6 +16319,7 @@ private class FunctionBuilder {
 			loweredElement = stabilizeFreshManagedBytes(loweredElement, element.pos, 'array-literal-element-$index');
 			loweredElement = stabilizeFreshManagedEnum(loweredElement, element.pos, 'array-literal-element-$index');
 			loweredElement = stabilizeFreshManagedAggregate(loweredElement, element.pos, 'array-literal-element-$index');
+			loweredElement = stabilizeFreshManagedOptional(loweredElement, element.pos, 'array-literal-element-$index');
 			stagedArguments.push(stageFlowValue(loweredElement, element, laterExpressionCreatesFlow(elements, index), 'array-literal-element-$index'));
 		}
 		final arguments = restoreCallArguments(stagedArguments, "array-literal-element");

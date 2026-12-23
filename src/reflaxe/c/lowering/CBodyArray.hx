@@ -160,7 +160,9 @@ class CPreparedBodyArray {
 				final optional = element.optionalValue();
 				if (optional == null || !optional.managedLifetime)
 					throw new CBodyEmissionError('managed Array `${semanticKey}` lost its optional element plan');
-				'array-element-lifecycle:${optional.planId}:destroy';
+				// An optional value has no instance. Its own destroy plan names the
+				// optional type, which the validator compares with the cleanup place.
+				optional.destroyImplementationId();
 			case _:
 				throw new CBodyEmissionError('managed Array `${semanticKey}` has a non-instance element type');
 		};
