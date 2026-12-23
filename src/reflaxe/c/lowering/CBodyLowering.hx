@@ -8401,11 +8401,9 @@ private class FunctionBuilder {
 		if (value != null && !stackReferenceAlias && !borrowedClassAlias && !borrowedInterfaceRecordAlias)
 			rejectOwnedClassBorrow(value, position, ("TVar(" + variable.name + ":owned-class-borrow-escape)"));
 		final borrowedStackAlias = value != null && stackReferenceAlias && borrowedReferenceValueIds.exists(value.id);
-		if (localMapping.kind == CBVKDynamic) {
-			if (value == null)
-				return unsupportedAt(position, ("TVar(" + variable.name + ":Dynamic-requires-exact-initializer)"));
-			requireDynamicAdapter(value, position, ("local `" + variable.name + "` initializer"));
-		}
+		// The value can have an unknown exact type. A use that needs the type checks it.
+		if (localMapping.kind == CBVKDynamic && value == null)
+			return unsupportedAt(position, ("TVar(" + variable.name + ":Dynamic-requires-exact-initializer)"));
 		locals.push({
 			id: localId,
 			type: localMapping.irType,
@@ -13092,11 +13090,6 @@ private class FunctionBuilder {
 			return replacement;
 		}
 		appendInstruction(null, IRIOStore(stableTarget.place, value.id), sourceSpan(expression.pos), "store");
-		switch unwrapExpression(left).expr {
-			case TLocal(variable) if (target.mapping.kind == CBVKDynamic):
-				requireDynamicAdapter(value, right.pos, "local assignment");
-			case _:
-		}
 		return value;
 	}
 

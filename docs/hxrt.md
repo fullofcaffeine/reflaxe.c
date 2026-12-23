@@ -367,6 +367,10 @@ other field or parameter stops with `HXC1001`. The case
 A method call through `Dynamic` finds only instance methods that the class
 declares itself. A call of an inherited method stops with `HXC1001`.
 
+A `Dynamic` value read from an enum payload has no known exact type. The program
+can store it, pass it on, or read it into a typed local, which checks the value.
+A field access, call, or comparison on it is rejected with `HXC1001`.
+
 A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
 For each read, the compiler finds every assignment that can supply the value. A
 comparison then tests each pair of types that can be equal. When the type of one

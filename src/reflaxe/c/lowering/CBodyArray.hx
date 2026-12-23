@@ -202,7 +202,7 @@ class CPreparedBodyArray {
 		Arrays or Bytes that still need copy/destroy callbacks.
 	**/
 	static function containsCollectorReference(type:CBodyValueType, visitedEnums:Map<String, Bool>):Bool {
-		if (type.classValue() != null || type.interfaceValue() != null)
+		if (type.classValue() != null || type.interfaceValue() != null || type.kind == CBVKDynamic)
 			return true;
 		final array = type.arrayValue();
 		if (array != null)
