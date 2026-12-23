@@ -5275,6 +5275,34 @@ private class FunctionBuilder {
 		return owners != null && owners.length == 1 ? owners[0] : known;
 	}
 
+	/** Recognize the `null` literal for a slot whose type has a null value. */
+	static function isNullForDynamicSlot(operand:TypedExpr, slot:CPreparedBodyDynamicType):Bool
+		return switch unwrapExpression(operand).expr {
+			case TConst(TNull): switch slot.category {
+					case IRDCString | IRDCArray: true;
+					case IRDCObject: slot.storage == IRDSManagedReference;
+					case _: false;
+				}
+			case _: false;
+		};
+
+	/** Accept a value of the slot's exact type, or `null` when the slot can hold it. */
+	function fitsDynamicSlot(operand:TypedExpr, actual:CPreparedBodyDynamicType, slot:CPreparedBodyDynamicType):Bool
+		return isNullForDynamicSlot(operand, slot) || hasOnlyDynamicType(operand, actual, slot);
+
+	/** Register the box that a typed slot needs for one operand. */
+	function discoverDynamicSlotOperand(operand:TypedExpr, slot:CPreparedBodyDynamicType, role:String):Null<CPreparedBodyDynamicType> {
+		if (!isNullForDynamicSlot(operand, slot))
+			return discoverDynamicOperand(operand, role);
+		// Dynamic can hold an object only when the collector owns its class. This
+		// null can be the only Dynamic value of the class, so ask for that here.
+		final mapping = slot.mapping;
+		if (mapping != null && slot.storage == IRDSManagedReference)
+			aggregateRegistry.requireEscapingReturnClasses(mapping);
+		dynamicRegistry.requireBox(slot, sourceSpan(operand.pos));
+		return slot;
+	}
+
 	/** Tell whether an operand always has the exact type that a typed slot needs. */
 	function hasOnlyDynamicType(operand:TypedExpr, actual:CPreparedBodyDynamicType, expected:CPreparedBodyDynamicType):Bool {
 		final types = possibleDynamicTypes(operand, actual);
@@ -5404,7 +5432,7 @@ private class FunctionBuilder {
 		final member = dynamicRegistry.requireField(owner, name, valueAdapter, field.mutable, sourceSpan(position));
 		if (write) {
 			if (assigned != null) {
-				final assignedAdapter = discoverDynamicOperand(assigned, 'Dynamic field `$name` assignment');
+				final assignedAdapter = discoverDynamicSlotOperand(assigned, valueAdapter, 'Dynamic field `$name` assignment');
 				if (assignedAdapter == null)
 					return;
 			}
@@ -5426,7 +5454,7 @@ private class FunctionBuilder {
 		if (shape == null || arguments.length != method.parameters.length)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], 'Dynamic method `$name` argument $index');
+			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic method `$name` argument $index');
 		final member = dynamicRegistry.requireMethod(owner, name, shape, method.targetId, sourceSpan(position));
 		dynamicRegistry.requireInvoke(member, shape, sourceSpan(position));
 	}
@@ -5443,7 +5471,7 @@ private class FunctionBuilder {
 		if (shape == null)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], 'Dynamic function argument $index');
+			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic function argument $index');
 		dynamicRegistry.requireCall(callable, shape, sourceSpan(position));
 	}
 
@@ -5481,13 +5509,19 @@ private class FunctionBuilder {
 		return null;
 	}
 
-	/** Resolve one exact concrete-class method from the prepared callable index. */
+	/**
+		Resolve one exact concrete-class method from the prepared callable index.
+
+		Only an instance method has the `parameter.self` receiver. A static function
+		can have the same name and take the same class first, but Haxe never calls
+		it through an object.
+	**/
 	function dynamicMethod(owner:CBodyValueType, name:String):Null<{targetId:String, parameters:Array<CBodyValueType>, result:CBodyValueType}> {
 		final ownerClass = owner.classValue();
 		if (ownerClass == null)
 			return null;
 		for (candidate in functionsById) {
-			if (candidate.fieldName != name || candidate.parameters.length == 0)
+			if (candidate.fieldName != name || candidate.parameters.length == 0 || candidate.parameters[0].ir.id != "parameter.self")
 				continue;
 			final receiver = candidate.parameters[0].mapping.classValue();
 			if (receiver == null || receiver.instanceId != ownerClass.instanceId)
@@ -9880,9 +9914,9 @@ private class FunctionBuilder {
 		final fieldAdapter = dynamicRegistry.requireType(field.mapping, sourceSpan(expression.pos));
 		if (fieldAdapter == null)
 			return unsupported(expression, ("Dynamic(field `" + name + "` has-unsupported-type:" + field.mapping.cSpelling + ")"));
-		final value = lowerDynamicOperand(assigned, 'field `$name` assignment');
+		final value = lowerDynamicSlotOperand(assigned, fieldAdapter, 'field `$name` assignment');
 		final actual = requireDynamicAdapter(value, assigned.pos, 'field `$name` assignment');
-		if (!hasOnlyDynamicType(assigned, actual, fieldAdapter))
+		if (!fitsDynamicSlot(assigned, actual, fieldAdapter))
 			return unsupported(assigned, ("Dynamic(field `" + name + "` assignment-type-mismatch:" + actual.id + "->" + fieldAdapter.id + ")"));
 		final member = dynamicRegistry.requireField(owner, name, fieldAdapter, true, sourceSpan(expression.pos));
 		final operation = dynamicRegistry.requireSet(member, sourceSpan(expression.pos));
@@ -9897,6 +9931,22 @@ private class FunctionBuilder {
 			mapping: CBodyValueType.dynamicValue(),
 			dynamicTypeId: fieldAdapter.id
 		};
+	}
+
+	/**
+		Lower an operand for a slot whose type is known, such as a field.
+
+		The `null` literal has no type of its own. Stored as plain Dynamic null, it
+		would not match a String, Array or object slot. It therefore becomes a null
+		of the slot's type, like the result of a function that returns `Null<T>`.
+	**/
+	function lowerDynamicSlotOperand(expression:TypedExpr, slot:CPreparedBodyDynamicType, role:String):LoweredValue {
+		final mapping = slot.mapping;
+		if (mapping == null || !isNullForDynamicSlot(expression, slot))
+			return lowerDynamicOperand(expression, role);
+		// Haxe types this literal as Dynamic, so build the typed null directly.
+		final typed = lowerConstant(expression, TNull, mapping);
+		return boxExactValue(expression, typed, slot);
 	}
 
 	/** Convert one typed or already-Dynamic operand to an exact Dynamic value. */
@@ -14315,9 +14365,9 @@ private class FunctionBuilder {
 		final stagedCallable = stageFlowValue(callableValue, callee, laterExpressionCreatesFlow(arguments, -1), "dynamic-callable");
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
-			final argument = lowerDynamicOperand(arguments[index], 'function argument $index');
+			final argument = lowerDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'function argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'function argument $index');
-			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
+			if (!fitsDynamicSlot(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(function argument " + index + " type-mismatch:" + actual.id + "->" + (shape.parameterTypes[index].id) + ")"));
 			stagedArguments.push(stageFlowValue(argument, arguments[index], laterExpressionCreatesFlow(arguments, index), 'dynamic-call-argument-$index'));
@@ -14346,9 +14396,9 @@ private class FunctionBuilder {
 		final stagedReceiver = stageFlowValue(receiverValue, receiver, laterExpressionCreatesFlow(arguments, -1), 'dynamic-method-$name-receiver');
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
-			final argument = lowerDynamicOperand(arguments[index], 'method `$name` argument $index');
+			final argument = lowerDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'method `$name` argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'method `$name` argument $index');
-			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
+			if (!fitsDynamicSlot(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(method `"
 						+ name

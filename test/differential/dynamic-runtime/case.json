@@ -23,6 +23,7 @@
     "test/differential/dynamic-runtime/negative/bound-method/Main.hx",
     "test/differential/dynamic-runtime/negative/computed-name/Main.hx",
     "test/differential/dynamic-runtime/negative/global/Main.hx",
+    "test/differential/dynamic-runtime/negative/inherited-method/Main.hx",
     "test/differential/dynamic-runtime/negative/payload-enum-equality/Main.hx",
     "test/differential/dynamic-runtime/negative/polymorphic/Main.hx",
     "test/differential/dynamic-runtime/negative/record-equality/Main.hx",

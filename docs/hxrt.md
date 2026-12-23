@@ -359,8 +359,13 @@ result must already be registered with the collector at that point. The case
 
 A null String, Array, or object keeps its own type inside the carrier. A
 comparison with null therefore looks at the stored value. Two values of
-different types are equal when both are null. The case
+different types are equal when both are null. The `null` literal gets the type
+of the String, Array, or class-object field or parameter that receives it. Any
+other field or parameter stops with `HXC1001`. The case
 `test/differential/dynamic-runtime/nulls` compares these answers with Eval.
+
+A method call through `Dynamic` finds only instance methods that the class
+declares itself. A call of an inherited method stops with `HXC1001`.
 
 A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
 For each read, the compiler finds every assignment that can supply the value. A

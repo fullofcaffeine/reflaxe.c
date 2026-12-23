@@ -5,10 +5,26 @@ private typedef ReferenceDynamic = Dynamic;
 private final class Item {
 	public var value:Int;
 	public var next:Null<Item> = null;
+	public var name:Null<String> = "name";
+	public var list:Null<Array<Int>> = [1];
+
+	public function new(value:Int)
+		this.value = value;
+
+	public function count(name:Null<String>, next:Null<Item>):Int
+		return (name == null ? 1 : 0) + (next == null ? 10 : 0);
+}
+
+/** An object that no Dynamic value ever holds. Only a null of this type does. */
+private final class Leaf {
+	public final value:Int;
 
 	public function new(value:Int)
 		this.value = value;
 }
+
+/** A record with a field that has a null value. */
+private typedef Label = {var text:Null<String>;}
 
 /**
 	Keep null meaning null after a typed value is stored in `Dynamic`.
@@ -26,6 +42,40 @@ class Main {
 
 	static function item(found:Bool):Null<Item>
 		return found ? new Item(4) : null;
+
+	static function missing(name:Null<String>, list:Null<Array<Int>>):Int
+		return (name == null ? 1 : 0) + (list == null ? 10 : 0);
+
+	static function leafValue(leaf:Null<Leaf>):Int
+		return leaf == null ? 7 : leaf.value;
+
+	/** Write the `null` literal to fields and pass it to calls. */
+	static function literals():Void {
+		final owner = new Item(1);
+		final fields:ReferenceDynamic = owner;
+		for (index in 0...2) {
+			owner.next = new Item(index);
+			owner.name = 'name$index';
+			owner.list = [index];
+			fields.next = null;
+			fields.name = null;
+			fields.list = null;
+			Sys.println('write:${owner.next == null}:${owner.name == null}:${owner.list == null}');
+		}
+		final label:Label = {text: "text"};
+		final record:ReferenceDynamic = label;
+		record.text = null;
+		final text:Null<String> = record.text;
+		final typed = owner.count(null, owner);
+		final method:Int = fields.count(null, null);
+		final lookup:ReferenceDynamic = missing;
+		final call:Int = lookup(null, null);
+		final leaf = new Leaf(3);
+		final direct = leafValue(leaf);
+		final read:ReferenceDynamic = leafValue;
+		final noLeaf:Int = read(null);
+		Sys.println('argument:${text == null}:$typed:$method:$call:$direct:$noLeaf');
+	}
 
 	static function main():Void {
 		final noText:ReferenceDynamic = text(false);
@@ -80,5 +130,7 @@ class Main {
 		final third:ReferenceDynamic = second.next;
 		final secondValue:Int = chain.next.value;
 		Sys.println('read:${second != null}:${third == null}:$secondValue');
+
+		literals();
 	}
 }
