@@ -66,6 +66,7 @@ TRACED_DYNAMIC_VALUES = FIXTURES / "traced_dynamic_values"
 REPLACED_COLLECTED_OBJECTS = FIXTURES / "replaced_collected_objects"
 SELECTED_COLLECTED_OBJECTS = FIXTURES / "selected_collected_objects"
 CONSTRUCTOR_ARGUMENT_FLOW = FIXTURES / "constructor_argument_flow"
+OPTIONAL_FINAL_FIELDS = FIXTURES / "optional_final_fields"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1818,6 +1819,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "replaced-collected-objects", REPLACED_COLLECTED_OBJECTS, "replaced 2:2:4 ")
         check_balanced_program(args.toolchain, "selected-collected-objects", SELECTED_COLLECTED_OBJECTS, "chosen:")
         check_balanced_program(args.toolchain, "constructor-argument-flow", CONSTRUCTOR_ARGUMENT_FLOW, "pair0:0:5:-1")
+        check_balanced_program(args.toolchain, "optional-final-fields", OPTIONAL_FINAL_FIELDS, "range:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

@@ -7583,6 +7583,18 @@ private class FunctionBuilder {
 	}
 
 	/**
+		Tell whether a field is a number, a Bool, or an optional value that owns nothing.
+
+		An optional value cannot hold an interface, or a record with an object, today.
+		If that changes, the store must also reject a stack object that the field
+		would keep too long, as `rejectOwnedClassBorrow` does for arguments.
+	**/
+	static function needsOneFieldStore(type:CBodyValueType):Bool {
+		final optional = type.optionalValue();
+		return optional != null ? !optional.managedLifetime : type.primitiveMapping() != null && type.irType != IRTVoid;
+	}
+
+	/**
 		Initialize one final primitive field in its declaring constructor.
 
 		Haxe represents the legal constructor-only write as the same typed `=`
@@ -7591,6 +7603,9 @@ private class FunctionBuilder {
 		already zero-initialized object. This recognizer accepts the first direct
 		`this.field = value` for a prepared final primitive field; subsequent writes
 		fall through to the ordinary immutable-place diagnostic.
+
+		An optional value such as `Null<Int>` is a flag beside its payload. When the
+		payload owns nothing, the same single store is enough.
 	**/
 	function lowerFinalPrimitiveFieldInitializer(left:TypedExpr, right:TypedExpr):Bool {
 		switch prepared.role {
@@ -7618,7 +7633,7 @@ private class FunctionBuilder {
 				+ "`"));
 		final owner = self.mapping.classValue();
 		final field = owner == null ? null : owner.field(fieldName);
-		if (field == null || field.mutable || field.type.primitiveMapping() == null || field.type.irType == IRTVoid)
+		if (field == null || field.mutable || !needsOneFieldStore(field.type))
 			return false;
 		final value = coerce(lowerValue(right, field.type), field.type, right.pos, 'TField($fieldName:final-primitive-initializer)');
 		appendInstruction(null, IRIOStore(IRPField(IRPDereference(self.id), fieldName), value.id), sourceSpan(left.pos), "initialize-final-primitive-field");
@@ -9080,6 +9095,7 @@ private class FunctionBuilder {
 			value = stabilizeFreshManagedBytes(value, argument.pos, role);
 			value = stabilizeFreshManagedEnum(value, argument.pos, role);
 			value = stabilizeFreshManagedAggregate(value, argument.pos, role);
+			value = stabilizeFreshManagedOptional(value, argument.pos, role);
 			if (!plan.mayBorrow || !parameter.borrowedReference)
 				rejectOwnedClassBorrow(value, argument.pos, plan.borrowNode(index));
 			staged.push(stageFlowValue(value, argument, laterExpressionCreatesFlow(expressions, index), role));
