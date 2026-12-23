@@ -2902,7 +2902,10 @@ private class FunctionLiteralRegistry {
 		if (captures.length > 0 && expectedClosure == null)
 			return reject(owner, expression.pos, ("TFunction(capturing-closure:outer-local:" + (captures[0].sourceName) + ")"));
 		final declared = switch TypeTools.follow(expression.t) {
-			case TFun(arguments, result): {arguments: arguments, result: result};
+			case TFun(arguments, result): {
+					arguments: arguments.map(argument -> {name: argument.name, opt: argument.opt, t: closedType(argument.t, owner)}),
+					result: closedType(result, owner)
+				};
 			case _: return reject(owner, expression.pos, "TFunction(literal-type-not-function)");
 		};
 		if (declared.arguments.length != value.args.length)
@@ -2918,13 +2921,18 @@ private class FunctionLiteralRegistry {
 		final source = HaxeSourceSpan.fromPosition(expression.pos, owner.sourcePath);
 		final info = Context.getPosInfos(expression.pos);
 		final mode = expectedClosure == null ? "direct" : "stack";
+		// Each concrete type of a generic function has its own callback, because the
+		// callback body can use the type parameter.
+		final specialization = owner.specialization;
+		final ownerArguments = specialization == null ? [] : specialization.arguments.map(argument -> argument.key);
 		// Only a later copy at the same position needs a longer name.
 		final copy = copyIndex(expression, owner);
 		final copyParts = copy == 0 ? [] : ["copy", Std.string(copy)];
 		final copySuffix = copy == 0 ? "" : '.copy.$copy';
 		final request = new CSymbolRequest(CSKClosure,
 			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]).concat(copyParts),
-			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
+			CNSOrdinary("translation-unit"), CSVInternal, null, [], ownerArguments, info.min,
+			[owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
 		context.symbols.register(request);
 		final parameters:Array<PreparedParameter> = [];
 		final parameterRequests:Map<String, CSymbolRequest> = [];
@@ -3002,7 +3010,7 @@ private class FunctionLiteralRegistry {
 			sourcePath: owner.sourcePath,
 			displayName: ("" + owner.displayName + " lambda at " + source.startLine + ":" + source.startColumn),
 			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min + copySuffix),
-			specialization: null,
+			specialization: owner.specialization,
 			sourceExpression: expression,
 			sourcePosition: expression.pos,
 			sourcePositionOverrides: [],
@@ -3321,7 +3329,7 @@ private class FunctionLiteralRegistry {
 			if (variablePosition == null)
 				reject(owner, expression.pos, ("TFunction(capture:" + variable.name + ":missing-source-position)"));
 			final position = Context.getPosInfos(variablePosition);
-			final mapping = aggregateRegistry.valueType(variable.t, variablePosition, owner.modulePath, owner.sourcePath,
+			final mapping = aggregateRegistry.valueType(closedType(variable.t, owner), variablePosition, owner.modulePath, owner.sourcePath,
 				(pos, node) -> reject(owner, pos, node), ("TFunction(capture:" + variable.name + ")"));
 			if (mapping.irType == IRTVoid || mapping.spanElement() != null || mapping.functionValue() != null)
 				reject(owner, variablePosition, ("TFunction(capture:" + variable.name + ":not-addressable-direct-value:" + mapping.cSpelling + ")"));
@@ -3387,6 +3395,10 @@ private class FunctionLiteralRegistry {
 		final copy = copyIndex(expression, owner);
 		return copy == 0 ? position : position + "\x00copy\x00" + copy;
 	}
+
+	/** Replace the type parameters of the generic function that contains the callback. */
+	static function closedType(type:Type, owner:PreparedBodyFunction):Type
+		return owner.specialization == null ? type : owner.specialization.apply(type);
 
 	static function positionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
 		final info = Context.getPosInfos(expression.pos);

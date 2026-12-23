@@ -78,9 +78,18 @@ class Main {
 		return total + add(3) * 10000 + add(70);
 	}
 
+	/** Each concrete type needs its own callback, because `last` can have another type. */
+	static function latest<T>(first:T, second:T):T {
+		var last = first;
+		run(() -> last = second);
+		return last;
+	}
+
 	static function main():Void {
 		Sys.println('callback: ${none()}');
 		Sys.println(copies());
+		Sys.println(latest(1, 2));
+		Sys.println(latest("one", "two"));
 		Sys.println(some());
 		Sys.println(text(4));
 	}
