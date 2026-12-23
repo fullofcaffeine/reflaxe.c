@@ -49,6 +49,7 @@ owns the dialogue, controls, rewards, and exit rules.
 
 The [pilot guide](caxecraft-game-pilot.md) describes the tested route from
 the overlook to the lantern and the two exits.
+The [Act 1 brief and fun rubric](caxecraft-act1.md) plans and measures the first three places.
 
 Evergrove itself is now a compact authored village rather than the former flat
 meadow: the runtime-loaded CAXEMAP includes the arrival road and gate, a house,
