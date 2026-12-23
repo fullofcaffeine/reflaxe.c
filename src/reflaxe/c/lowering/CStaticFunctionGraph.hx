@@ -62,6 +62,10 @@ class CStaticFunctionGraphCollector {
 	final context:CompilationContext;
 	final specializationsByKey:Map<String, CGenericFunctionSpecialization> = [];
 	final specializationKeysByDigest:Map<String, String> = [];
+
+	/** The concrete constructor that each constructor reaches through `super(...)`. */
+	final selectedBaseConstructors:Map<String, String> = [];
+
 	var dispatchCatalog:Null<CBodyDispatchCatalog> = null;
 
 	public function new(context:CompilationContext) {
@@ -128,9 +132,14 @@ class CStaticFunctionGraphCollector {
 		CPhaseTiming.startProgressDetail("reachable graph finalization");
 		final functions = [for (fn in byId) fn];
 		functions.sort(compareInputs);
-		final specializations = [for (specialization in specializationsByKey) specialization];
-		specializations.sort((left, right) -> CGenericTypeCanonicalizer.compareUtf8(left.key, right.key));
 		final constructors = finalizeConstructors(constructorsById, constructorDependencies);
+		// An empty constructor gets no C function, so its copies are not generated code.
+		final elided = [for (constructor in constructors) if (constructor.elided) constructor.id => true];
+		final specializations = [
+			for (specialization in specializationsByKey)
+				if (!elided.exists(specialization.instanceId)) specialization
+		];
+		specializations.sort((left, right) -> CGenericTypeCanonicalizer.compareUtf8(left.key, right.key));
 		final result = new CStaticFunctionGraph(CBodyLowering.functionInputId(entry), functions, staticGlobalInputs(program), constructors, specializations,
 			requireDispatchCatalog().finish());
 		CPhaseTiming.stopProgressDetail("reachable graph finalization");
@@ -191,8 +200,10 @@ class CStaticFunctionGraphCollector {
 				if (baseId == null) {
 					unsupportedAt(expression.pos, caller.sourcePath, 'TCall(super:constructor-without-base:${currentConstructor.declarationPath})');
 				}
-				final target = availableConstructors.get(baseId);
+				final superClass = currentConstructor.classReference.get().superClass;
+				final target = superClass == null ? null : constructorForGraph(superClass.t, superClass.params, caller, expression.pos, availableConstructors);
 				if (target != null) {
+					selectedBaseConstructors.set(currentConstructor.id, target.id);
 					addConstructor(target, constructorsById, pendingConstructors);
 					addConstructorDependency(currentConstructor.id, target.id, expression.pos, constructorDependencies);
 				}
@@ -723,7 +734,7 @@ class CStaticFunctionGraphCollector {
 				classReference: input.classReference,
 				classParameters: input.classParameters,
 				specialization: input.specialization,
-				baseConstructorId: input.baseConstructorId,
+				baseConstructorId: baseConstructorOf(input),
 				elided: constructorIsTrivial(id, selected, trivial),
 				canFail: constructorCanFail(id, selected, dependencies, failing)
 			});
@@ -757,6 +768,17 @@ class CStaticFunctionGraphCollector {
 		state.set(id, 2);
 	}
 
+	/**
+		Name the constructor that `super(...)` runs in this constructor.
+
+		For `class B extends G<Int>` this is the copy of the `G` constructor for
+		`Int`. The declaration alone names only the generic `G`.
+	**/
+	function baseConstructorOf(input:CBodyConstructorInput):Null<String> {
+		final selected = selectedBaseConstructors.get(input.id);
+		return selected == null ? input.baseConstructorId : selected;
+	}
+
 	function constructorIsTrivial(id:String, selected:Map<String, CBodyConstructorInput>, memo:Map<String, Bool>):Bool {
 		if (memo.exists(id))
 			return memo.get(id) == true;
@@ -775,7 +797,7 @@ class CStaticFunctionGraphCollector {
 		return switch expression.expr {
 			case TFunction(value): trivialConstructorExpression(value.expr, owner, selected, memo);
 			case TBlock(expressions): expressions.length == 0 || expressions.length == 1 && trivialConstructorExpression(expressions[0], owner, selected, memo);
-			case TCall(callee, arguments) if (isSuperCall(callee) && arguments.length == 0): owner.baseConstructorId != null && constructorIsTrivial(owner.baseConstructorId,
+			case TCall(callee, arguments) if (isSuperCall(callee) && arguments.length == 0): final baseId = baseConstructorOf(owner); baseId != null && constructorIsTrivial(baseId,
 					selected, memo);
 			case TReturn(null): true;
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): trivialConstructorExpression(inner, owner, selected, memo);

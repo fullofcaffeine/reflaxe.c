@@ -61,12 +61,21 @@ representation step required by C.
 An instance method is specialized only when dispatch is statically direct: the
 compiler must know that the call cannot select an override at runtime. A
 `final` or private method already supplies that proof. A closed generic owner
-can also supply it when the reachable graph contains that exact construction
-and no distinct reachable descendant can implement the method. Discovery
+can also supply it when the reachable graph constructs an object of that exact
+type, or of a class that extends it, and none of these objects overrides the
+method. An object with other type arguments cannot be the receiver, so
+`class B extends Box<Int>` does not affect a call on `Box<String>`. Discovery
 settles this decision only after the reachable work queue reaches a fixed
 point, so seeing a call before its constructor does not change the result. If a
 base and child provide two effective targets, compilation fails at the call
 instead of choosing whichever body was visited first.
+
+A class can extend a generic class, as in `class B extends Box<Int>`. Its
+`super(...)` call then runs the `Box` constructor for `Int`, and inherited
+methods use their `Int` bodies. A method table cannot belong to a generic class
+yet. A call below a generic topmost class therefore needs the same proof, also
+when the called class itself is not generic. A call through `Box<Int>` that could
+run an override in `B` stops with `HXC1001`; haxe_c-oogu.61 owns that case.
 
 Each specialization keeps the receiver parameter and records owner type
 arguments before method type arguments. Constructors use the same full key,

@@ -86,6 +86,11 @@ private typedef CBodyClosedGenericCallAdmission = {
 	final methodId:String;
 	final receiverKey:String;
 	final declaration:Ref<ClassType>;
+
+	/** Class that the call names; objects of unrelated classes cannot be its receiver. */
+	final receiver:Ref<ClassType>;
+
+	final fieldName:String;
 	final position:Position;
 	final sourcePath:String;
 }
@@ -284,7 +289,7 @@ class CBodyDispatchCatalog {
 		final receiverPath = staticReceiver == null ? classPath(declaration.get()) : classPath(staticReceiver.get());
 		final source = HaxeSourceSpan.fromPosition(expression.pos, callerSourcePath);
 		var directReason = directReason(access.receiver, declaration, field);
-		if (directReason == null && declaration.get().params.length != 0) {
+		if (directReason == null && needsExactTarget(declaration, access.field)) {
 			if (declaration.get().isInterface)
 				unsupportedAt(expression.pos, callerSourcePath, 'TCall(generic-interface-dispatch-not-admitted:$methodId)');
 			if (declaration.get().params.length != access.ownerArguments.length)
@@ -299,6 +304,8 @@ class CBodyDispatchCatalog {
 				methodId: methodId,
 				receiverKey: receiverKey,
 				declaration: declaration,
+				receiver: staticReceiver == null ? declaration : staticReceiver,
+				fieldName: field.name,
 				position: expression.pos,
 				sourcePath: callerSourcePath
 			});
@@ -350,6 +357,20 @@ class CBodyDispatchCatalog {
 		slotsByMethodId.set(methodId, slot);
 		calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDVirtual(slot.id, "ordinary-overridable-instance-method"), source));
 		return selectedImplementations();
+	}
+
+	/**
+		Tell whether a call cannot use a shared method table because of a generic class.
+
+		A table belongs to the topmost class of a hierarchy, and a slot to the class
+		that declares the method first. Neither can be generic yet. Such a call needs
+		the proof that `validateClosedGenericCalls` gives: only one body can run.
+	**/
+	function needsExactTarget(declaration:Ref<ClassType>, field:Ref<ClassField>):Bool {
+		if (declaration.get().params.length != 0)
+			return true;
+		return !declaration.get().isInterface
+			&& (hierarchyRoot(declaration).get().params.length != 0 || slotRoot(declaration, field).owner.get().params.length != 0);
 	}
 
 	/**
@@ -452,19 +473,60 @@ class CBodyDispatchCatalog {
 		reaches a fixpoint. This keeps source traversal order from deciding whether a
 		call compiles while still rejecting every hierarchy with another possible
 		target before C is emitted.
+
+		A created object counts only when it can be the receiver: its class is, or
+		extends, the class that the call names, and its generic superclass has the
+		same type arguments. `class B extends G<Int>` therefore does not affect a
+		call on `G<String>`. Such an object is another target only when its class
+		overrides the method.
 	**/
 	function validateClosedGenericCalls():Void {
 		for (admission in closedGenericCallAdmissions) {
-			if (!constructedClasses.exists(admission.receiverKey))
-				unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-no-reachable-construction:${admission.methodId})');
-			for (candidate in constructedClasses)
-				if (isDistinctDescendant(candidate.reference, admission.declaration))
+			var found = false;
+			for (candidate in constructedClasses) {
+				if (!isDescendant(candidate.reference, admission.receiver))
+					continue;
+				final inherited = inheritedInstance(candidate, admission);
+				if (inherited == null || inherited.key != admission.receiverKey)
+					continue;
+				found = true;
+				if (inherited.overridden)
 					unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-multiple-effective-targets:${admission.methodId})');
+			}
+			if (!found)
+				unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-no-reachable-construction:${admission.methodId})');
 		}
 	}
 
-	static function isDistinctDescendant(candidate:Ref<ClassType>, ancestor:Ref<ClassType>):Bool
-		return classPath(candidate.get()) != classPath(ancestor.get()) && isDescendant(candidate, ancestor);
+	/** Find the exact generic superclass of one created object, and whether a class below it replaces the method. */
+	function inheritedInstance(candidate:CBodyConstructedClassInput, admission:CBodyClosedGenericCallAdmission):Null<{key:String, overridden:Bool}> {
+		var current:Null<Ref<ClassType>> = candidate.reference;
+		var parameters = candidate.arguments.map(argument -> argument.type);
+		var overridden = false;
+		while (current != null) {
+			final definition = current.get();
+			if (sameClass(current, admission.declaration)) {
+				final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
+				final arguments = parameters.map(parameter -> canonicalizer.normalize(parameter, admission.position,
+					(position, node) -> unsupportedAt(position, admission.sourcePath, node), 'TCall(inherited-owner-specialization:${admission.methodId})'));
+				return {
+					key: CGenericSpecializationContract.classInstanceKey(classPath(definition), arguments.map(argument -> argument.key)),
+					overridden: overridden
+				};
+			}
+			if (Lambda.exists(definition.fields.get(), field -> field.name == admission.fieldName))
+				overridden = true;
+			final parent = definition.superClass;
+			current = parent == null ? null : parent.t;
+			if (parent != null)
+				parameters = superclassArguments(definition, parent.params, parameters);
+		}
+		return null;
+	}
+
+	/** Apply the exact arguments of a class to the arguments that it gives its superclass. */
+	static function superclassArguments(definition:ClassType, parentParameters:Array<Type>, parameters:Array<Type>):Array<Type>
+		return parentParameters.map(parameter -> TypeTools.applyTypeParameters(parameter, definition.params, parameters));
 
 	function indexProgram(program:TypedProgramInput):Void {
 		for (declaration in program.declarations) {
@@ -679,7 +741,7 @@ class CBodyDispatchCatalog {
 			final parent = definition.superClass;
 			current = parent == null ? null : parent.t;
 			if (parent != null)
-				parameters = parent.params.map(parameter -> TypeTools.applyTypeParameters(parameter, definition.params, parameters));
+				parameters = superclassArguments(definition, parent.params, parameters);
 		}
 		return null;
 	}
