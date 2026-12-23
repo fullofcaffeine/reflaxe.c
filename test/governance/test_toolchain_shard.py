@@ -1308,7 +1308,7 @@ class ToolchainShardTests(unittest.TestCase):
 
         self.assertEqual(
             tuple(reused),
-            ("contracts", "lowering-objects", "caxecraft"),
+            ("contracts", "runtime", "lowering-objects", "caxecraft"),
         )
         self.assertEqual(tuple(rejected), (failed_shard,))
         self.assertEqual(self.runner.pending_shards(reused), (failed_shard,))
@@ -1334,7 +1334,7 @@ class ToolchainShardTests(unittest.TestCase):
 
         self.assertEqual(
             tuple(reused),
-            ("contracts", "lowering-semantics", "caxecraft"),
+            ("contracts", "runtime", "lowering-semantics", "caxecraft"),
         )
         self.assertEqual(tuple(rejected), ("lowering-objects",))
 
@@ -1543,7 +1543,7 @@ class ToolchainShardTests(unittest.TestCase):
     def test_pending_shards_remain_in_canonical_order(self) -> None:
         self.assertEqual(
             self.runner.pending_shards(("caxecraft", "contracts")),
-            ("lowering-objects", "lowering-semantics"),
+            ("runtime", "lowering-objects", "lowering-semantics"),
         )
 
     def test_success_report_must_cover_every_command_exactly(self) -> None:
@@ -1863,7 +1863,7 @@ class ToolchainShardTests(unittest.TestCase):
         )
         self.assertEqual(
             [record["shard"] for record in summary["reusedShards"]],
-            ["contracts", "lowering-objects", "caxecraft"],
+            ["contracts", "runtime", "lowering-objects", "caxecraft"],
         )
 
     def test_hook_keeps_local_smoke_and_hosted_exhaustive_routes_separate(

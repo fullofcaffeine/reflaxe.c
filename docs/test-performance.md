@@ -30,7 +30,7 @@ the product surfaces it may advance, and reports six rings:
 | --- | --- | --- |
 | R0 — focused owner | Repeatedly while changing one behavior | The owning issue's smallest package script, plus a regression that fails for the observed defect. When the planner cannot infer an owner, the agent must choose the nearest existing package script; an empty mapping is not permission to skip tests. |
 | R1 — local commit smoke | Once after the focused owner passes and before committing or handing off a central change | Governance plus `test:all-sources`, `test:hxc-ir`, `test:hello`, and `snapshots:catalog`. The installed pre-commit hook runs this bounded set for the affected route. |
-| R2 — hosted pull-request gate | After the commit is ready for independent verification | The required `Governance` workflow: all four complete toolchain shards plus independent native, build-adapter, platform, provenance, and security jobs. |
+| R2 — hosted pull-request gate | After the commit is ready for independent verification | The required `Governance` workflow: all five complete toolchain shards plus independent native, build-adapter, platform, provenance, and security jobs. |
 | R3 — affected extended | For a high-risk or product-surface change after its primary owner passes | Secondary compilers, sanitizers, platform profiles, and downstream owners from the affected scorecards. Selection is explanatory today; no evidence has been removed from R2 while selector recall is established. |
 | R4 — full/main/nightly backstop | On main/nightly, explicit investigation, or any unknown/ambiguous semantic owner | The complete active toolchain partition plus native smoke through `npm run test:toolchain:parallel -- --with-native`, hosted `Governance`, selector-miss review, and independent cold `snapshots:check` on its path/schedule. |
 | R5 — release qualification | For a release candidate after support and release owners land | Clean package/install, every claimed ADR 0007 tuple, security, reproducibility, compatibility, and archived provenance. This command is intentionally marked unimplemented; E10.T07, E10.T08, E10.T11, and E10.T12 prevent a false release pass. |
@@ -186,7 +186,7 @@ local edit merely to replay the same full matrix on the developer machine.
 
 The complete local commands remain available for diagnosis:
 `npm run test:toolchain:shard -- <name>` runs one hosted-equivalent shard,
-`npm run test:toolchain:parallel` runs all four with bounded workers, and
+`npm run test:toolchain:parallel` runs all five with bounded workers, and
 `npm run test:toolchain` is the canonical serial reference. These are explicit
 tools, not automatic per-commit work.
 
@@ -347,11 +347,12 @@ span-runner bottleneck.
 Its exact sequence is still guarded because it is useful for release-style
 local reproduction and for detecting order/state leakage.
 
-GitHub Actions partitions that same sequence into four isolated shards:
+GitHub Actions partitions that same sequence into five isolated shards:
 
 | Shard | Responsibility | Why it may run concurrently |
 | --- | --- | --- |
-| `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, runtime contracts, hello, HxcIR, primitive and stdlib contracts | separate hosted runner, checkout, process tree, and temporary roots |
+| `contracts` | pins, Beads plan, diagnostics, activation, typed boundaries, C import, AST/plans, project emission, runtime feature planning, threads, and `Dynamic` | separate hosted runner, checkout, process tree, and temporary roots |
+| `runtime` | Arrays, maps, Strings, Bytes, the collector, runtime stress, dates, output, hello, HxcIR, primitive and stdlib contracts | the same isolation as `contracts`; each suite owns its temporary roots and server ports |
 | `lowering-objects` | bodies, atomics, exceptions, functions, aggregates, classes, and constructors | no filesystem or process state is shared with another shard |
 | `lowering-semantics` | dispatch, enums, and generics; then evaluation order, initialization, arithmetic, differential corpus, typed object and enum maps, `Vector` and `List`, spans, and project layouts; then the Caxecraft asset manifest and SHA-256 content-digest checks | native/compiler-server work remains serial inside this shard but isolated from the others |
 | `caxecraft` | the target-neutral CAXEMAP model, fixed-tick CaxeFlow, and bounded editor command/history/test-play contracts; separate locale/cold/warm-server codec determinism; complete split/package/unity, oracle, native, optimized, and sanitizer showcase lane; then the snapshot ownership catalog | its long end-to-end proof receives its own resource budget; the fast model/rule/editor checks, repeated codec, and catalog checks stay separately visible |
@@ -377,6 +378,21 @@ Governance runs [48422304790](https://github.com/fullofcaffeine/reflaxe.c/action
 about 5m45s, setup included, while the `caxecraft` job took about 25m of its
 30. The next hosted run must confirm that both shards stay inside their
 budgets.
+
+### Balance between `contracts` and `runtime`
+
+Until 2026-12-23, one `contracts` shard ran both rows. In Governance run
+[51430930539](https://github.com/fullofcaffeine/reflaxe.c/actions/runs/51430930539),
+GitHub cancelled it at the 30-minute limit after 38 of its 42 suites had passed.
+No test had failed. The six slowest suites were `array-runtime` (4m33s),
+`dynamic-lowering` (2m52s), `project-emitter` (2m47s), `incremental-backend`
+(2m11s), `string-runtime` (2m02s), and `string-map` (1m52s).
+
+The shard is now split after `dynamic-lowering` (`haxe_c-5sd.12`). The order of
+the complete sequence is the same, and no suite was removed. From that run, the
+expected job times are about 15 minutes for `contracts` and about 17 minutes for
+`runtime`. These are estimates until a hosted run with the new split confirms
+them. `haxe_c-5sd.4` owns the work to make the Array suite itself faster.
 
 ### Balance between the two lowering shards
 
@@ -487,7 +503,7 @@ across lanes with that in mind.
 
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
-four shard lists exactly reproduces the canonical `test:toolchain` sequence,
+five shard lists exactly reproduces the canonical `test:toolchain` sequence,
 with no missing, duplicated, unknown, or reordered command. Adding a canonical
 gate therefore fails CI until it is assigned exactly once.
 
@@ -578,7 +594,7 @@ Serial until explicitly redesigned:
 - measurements intended to observe contention or sequential state;
 - snapshot updates, which are an intentional reviewed write transaction.
 
-The four current shards now have an executable local isolation declaration.
+The five current shards now have an executable local isolation declaration.
 Their mutable outputs use suite-owned temporary roots, compiler servers bind
 ephemeral loopback ports, and repository inputs are read-only. Warm-server,
 stale-output, and mode-switch sequences remain serial inside their shard.
@@ -660,7 +676,7 @@ commands inside one shard concurrently. Without an override, it compares the
 one-minute system load with the logical CPU count:
 
 - an idle host with at least eight logical CPUs, load at or below 0.50 per CPU,
-  and four CPUs of measured headroom runs all four isolated shards;
+  and four CPUs of measured headroom runs four isolated shards at once;
 - a moderately occupied host with at least four logical CPUs, load at or below
   0.85 per CPU, and two CPUs of headroom runs two; and
 - a saturated host runs one.
@@ -677,8 +693,8 @@ interleaving cannot hide the first useful failure. All scheduled shards finish
 to retain independent evidence even when one fails.
 
 The explicit exhaustive local command can also queue native smoke in this same
-worker pool. It does not start an unbounded fifth worker: four toolchain shards
-plus native smoke are five pieces of work sharing the selected one, two, or
+worker pool. It does not start an unbounded fifth worker: five toolchain shards
+plus native smoke are six pieces of work sharing the selected one, two, or
 four workers. Native smoke starts as soon as a worker becomes free. This mode
 is useful when reproducing hosted CI, but the commit hook never starts it
 automatically.
@@ -768,7 +784,7 @@ The receipt key includes:
   so adding, deleting, renaming, or replacing an output with a symlink
   invalidates the shared state, while a reviewed content-only snapshot
   correction does not discard unrelated Caxecraft or compiler-shard evidence;
-- the complete canonical command sequence, four-shard registry, command bodies,
+- the complete canonical command sequence, five-shard registry, command bodies,
   and isolation declarations;
 - the reviewed Haxe/Reflaxe, npm, and Raylib lock files;
 - the shard runner and pre-commit-hook bytes;
@@ -3442,7 +3458,7 @@ observe boundaries that Eval cannot.
 
 ## Optimization sequence
 
-1. **Partition without weakening.** Keep the serial reference lane, run four
+1. **Partition without weakening.** Keep the serial reference lane, run five
    isolated CI shards, and verify exact partition coverage. This is implemented.
 2. **Measure each suite.** Stable per-command/shard timing reports are
    implemented. Collect at least three cold hosted samples before setting
@@ -3450,7 +3466,7 @@ observe boundaries that Eval cannot.
 3. **Remove duplicate snapshot computation.** Beads issue `haxe_c-xge.25` owns
    the implemented focused-owner/catalog split and independent scheduled cold
    audit described above. Parallel execution alone did not count as this step.
-4. **Admit local concurrency by declared isolation class.** Four shard-level
+4. **Admit local concurrency by declared isolation class.** Five shard-level
    declarations and conservative bounded local execution are implemented;
    individual suite commands remain serial within each shard.
 5. **Optimize setup and caches.** Cache only content-addressed artifacts keyed

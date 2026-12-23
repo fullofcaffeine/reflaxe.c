@@ -31,6 +31,7 @@ SNAPSHOT_CATALOG = ROOT / "docs/specs/fixture-taxonomy.json"
 # reordered entries before any suite executes.
 SHARD_ORDER = (
     "contracts",
+    "runtime",
     "lowering-objects",
     "lowering-semantics",
     "caxecraft",
@@ -64,6 +65,11 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:thread-runtime",
         "test:dynamic-runtime",
         "test:dynamic-lowering",
+    ),
+    "runtime": (
+        # These suites were the second half of contracts. Together the two
+        # halves passed the 30-minute job limit on a hosted runner
+        # (haxe_c-5sd.12).
         "test:array-runtime",
         "test:int-map",
         "test:string-map",
@@ -156,12 +162,15 @@ SHARDS: dict[str, tuple[str, ...]] = {
 # warm server reuse or stale-output transitions remain serial inside a shard.
 LOCAL_PARALLEL_ISOLATION: dict[str, str] = {
     "contracts": "temporary-roots+ephemeral-ports",
+    "runtime": "temporary-roots+ephemeral-ports",
     "lowering-objects": "temporary-roots+ephemeral-ports",
     "lowering-semantics": "temporary-roots+ephemeral-ports",
     "caxecraft": "temporary-roots+ephemeral-ports",
 }
 
-MAX_LOCAL_JOBS = len(SHARD_ORDER)
+# This limit protects a developer's computer. It does not grow with the number
+# of shards: a shard without a free worker waits for one.
+MAX_LOCAL_JOBS = 4
 EVIDENCE_SCHEMA_VERSION = 2
 EVIDENCE_MARKER_SCHEMA_VERSION = 1
 PARALLEL_REPORT_SCHEMA_VERSION = 3
@@ -1758,7 +1767,7 @@ def resolve_job_selection(
     free_capacity = cpu_count - one_minute_load
     if cpu_count >= 8 and load_per_cpu <= 0.5 and free_capacity >= 4:
         jobs = 4
-        reason = "idle multicore host has capacity for all four isolated shards"
+        reason = "idle multicore host has capacity for four isolated shards at once"
     elif cpu_count >= 4 and load_per_cpu <= 0.85 and free_capacity >= 2:
         jobs = 2
         reason = "moderate host capacity supports two isolated shards"
