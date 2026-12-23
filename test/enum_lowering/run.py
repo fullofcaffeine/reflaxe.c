@@ -10,11 +10,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -114,6 +112,7 @@ from scripts.test.c_fixture_harness import (  # noqa: E402
     validate_report,
 )
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 CXX_STRICT_FLAGS = (
@@ -164,30 +163,6 @@ def haxe_environment(*, server: bool = False) -> dict[str, str]:
     else:
         environment["HAXE_NO_SERVER"] = "1"
     return environment
-
-
-def available_port() -> int:
-    """Reserve an unused loopback port for this test's isolated Haxe server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    """Wait for the isolated server instead of racing the first compile request."""
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise EnumLoweringFailure(
-                f"Haxe server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise EnumLoweringFailure("Haxe server did not accept connections")
 
 
 def render(
@@ -1123,7 +1098,7 @@ def check_production_server_determinism(root: Path) -> None:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), EnumLoweringFailure)
         for name in ("server-first", "server-warm"):
             output = root / name
             result = custom_target(
@@ -1993,7 +1968,7 @@ def check_managed_class_payload(*, requested_toolchain: str) -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), EnumLoweringFailure)
             for name in ("server-first", "server-warm"):
                 output = root / name
                 result = custom_target(
@@ -2245,7 +2220,7 @@ def check_bytes_payload(*, requested_toolchain: str) -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), EnumLoweringFailure)
             for name in ("server-first", "server-warm"):
                 output = root / name
                 result = custom_target(

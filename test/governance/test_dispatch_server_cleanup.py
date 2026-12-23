@@ -32,8 +32,8 @@ class DispatchServerCleanupTest(unittest.TestCase):
             endpoints = []
             original_ready = dispatch.wait_for_server
 
-            def observe_start(server, port):
-                original_ready(server, port)
+            def observe_start(server, port, haxe, failure):
+                original_ready(server, port, haxe, failure)
                 endpoints.append(port)
                 identities.extend(int((root / name).read_text()) for name in ("wrapper", "child", "grandchild"))
                 self.assertEqual(len(set(identities)), 3)
@@ -42,7 +42,7 @@ class DispatchServerCleanupTest(unittest.TestCase):
                     # The two descendants retain the launcher's standard streams.
                     (root / "exit-wrapper").touch()
                     server.wait(timeout=3)
-                    original_ready(server, port)
+                    original_ready(server, port, haxe, failure)
                     self.fail("early launcher exit did not fail readiness")
 
             control = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(45)"])

@@ -7,6 +7,11 @@ import sys
 import time
 
 root = Path(os.environ["HXC_DISPATCH_TREE"])
+if sys.argv[1] == "--connect":
+    # The runner asks its server to identify itself. This stand-in has no macro
+    # interpreter, so the client answers with the token that both inherit.
+    print("hxc-server:" + os.environ["HXC_TEST_SERVER_TOKEN"])
+    sys.exit(0)
 role, port = sys.argv[1:]
 role = "wrapper" if role == "--wait" else role
 (root / role).write_text(str(os.getpid()), encoding="ascii")

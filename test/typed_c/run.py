@@ -6,10 +6,8 @@ from __future__ import annotations
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 
@@ -18,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 EXPECTED = Path(__file__).resolve().parent / "expected/typed-c-contract.json"
@@ -171,28 +170,6 @@ def check_negative_fixtures() -> None:
         raise TypedCProbeFailure("metal packed-struct fixture lost its metal profile or remediation field")
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise TypedCProbeFailure(
-                f"Haxe compiler server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise TypedCProbeFailure("Haxe compiler server did not accept connections within 10 seconds")
-
-
 def check_compiler_server_isolation() -> None:
     port = available_port()
     endpoint = str(port)
@@ -207,7 +184,7 @@ def check_compiler_server_isolation() -> None:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), TypedCProbeFailure)
         first = compile_fixture("positive", "Main", report=True, connect=endpoint)
         invalid = compile_fixture("duplicate_symbol", connect=endpoint)
         repeated = compile_fixture("positive", "MainReverse", report=True, connect=endpoint)

@@ -9,11 +9,9 @@ import os
 import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 FIXTURE = CASE / "fixtures"
@@ -181,33 +180,6 @@ def run_eval() -> None:
             "Dynamic Eval oracle drifted\n"
             f"exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr!r}"
         )
-
-
-def available_port() -> int:
-    """Reserve one loopback port number for the immediately started server."""
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        return int(reservation.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    """Wait only for the exact compiler process started by this runner."""
-
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise DynamicLoweringFailure(
-                "Haxe server exited before accepting requests\n"
-                f"stdout={stdout!r} stderr={stderr!r}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise DynamicLoweringFailure("Haxe server did not accept requests within 10 seconds")
 
 
 def generated_tree(output: Path) -> dict[str, bytes]:
@@ -681,7 +653,7 @@ def render_projects(root: Path) -> Path:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), DynamicLoweringFailure)
         for label in ("first", "second"):
             output = root / f"dynamic-split-warm-{label}"
             result = compile_haxe(FIXTURE, output, connect=endpoint)

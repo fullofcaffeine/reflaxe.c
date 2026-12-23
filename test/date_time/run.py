@@ -7,11 +7,9 @@ import json
 import os
 import platform
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -23,6 +21,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 CASE = Path(__file__).resolve().parent
@@ -89,30 +88,6 @@ def haxe_environment(*, server: bool) -> dict[str, str]:
     return environment
 
 
-def available_port() -> int:
-    """Reserve an ephemeral loopback port for the task-owned Haxe server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    """Wait until the owned server accepts requests or fails visibly."""
-    deadline = time.monotonic() + 20.0
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise DateTimeFailure(
-                f"Haxe server stopped during startup: {stdout!r} {stderr!r}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise DateTimeFailure("Haxe server did not accept date-time fixture requests")
-
-
 @contextmanager
 def haxe_server() -> Iterator[str]:
     """Own one warm compiler server and stop its complete root at runner exit."""
@@ -127,7 +102,7 @@ def haxe_server() -> Iterator[str]:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), DateTimeFailure)
         yield endpoint
     finally:
         server.terminate()

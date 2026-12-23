@@ -6,11 +6,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 from typing import Mapping
 
@@ -20,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 SUITE = Path(__file__).resolve().parent
 VALID = SUITE / "fixtures/valid/hxc.json"
@@ -468,30 +467,8 @@ def check_invalid_inputs() -> None:
             raise HxcConfigFailure(f"{mode} did not fail closed and redacted:\n{combined}")
 
 
-def free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
-
-
-def wait_for_server(port: int, process: subprocess.Popen[str]) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            stdout, stderr = process.communicate()
-            raise HxcConfigFailure(
-                f"Haxe server exited early with {process.returncode}\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise HxcConfigFailure("timed out waiting for the Haxe compiler server")
-
-
 def check_compiler_server(report: dict[str, object], payload: str) -> None:
-    port = free_port()
+    port = available_port()
     environment = os.environ.copy()
     environment.pop("HAXE_NO_SERVER", None)
     server = subprocess.Popen(
@@ -503,7 +480,7 @@ def check_compiler_server(report: dict[str, object], payload: str) -> None:
         text=True,
     )
     try:
-        wait_for_server(port, server)
+        wait_for_server(server, port, development_tool("haxe"), HxcConfigFailure)
         endpoint = str(port)
         first, first_payload = render_snapshot_with_payload(connect=endpoint)
         check_defaults_result = run_probe(

@@ -7,11 +7,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,6 +20,7 @@ if str(ROOT) not in sys.path:
 	sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 class ExceptionLoweringFailure(RuntimeError):
@@ -450,28 +449,6 @@ def prove_cross_function_accepted(root: Path, connect: str) -> None:
 				raise ExceptionLoweringFailure(f"{name} printed {result.stdout!r}; expected {expected!r}")
 
 
-def available_port() -> int:
-	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-		candidate.bind(("127.0.0.1", 0))
-		return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-	deadline = time.monotonic() + 10
-	while time.monotonic() < deadline:
-		if server.poll() is not None:
-			stdout, stderr = server.communicate()
-			raise ExceptionLoweringFailure(
-				f"Haxe server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-			)
-		try:
-			with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-				return
-		except OSError:
-			time.sleep(0.05)
-	raise ExceptionLoweringFailure("Haxe server did not accept connections")
-
-
 def main() -> int:
 	server: subprocess.Popen[str] | None = None
 	try:
@@ -492,7 +469,7 @@ def main() -> int:
 				stderr=subprocess.PIPE,
 				text=True,
 			)
-			wait_for_server(server, port)
+			wait_for_server(server, port, development_tool("haxe"), ExceptionLoweringFailure)
 		with tempfile.TemporaryDirectory(prefix="hxc-exception-lowering-") as temporary:
 			root = Path(temporary)
 			prove_generated_c(root / "generated", endpoint)

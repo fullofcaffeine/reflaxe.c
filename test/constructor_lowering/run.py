@@ -11,11 +11,9 @@ import os
 import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
@@ -379,6 +377,7 @@ DEFAULT_REFERENCE_RUNTIME_SOURCES = (
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 from scripts.test.c_fixture_harness import (  # noqa: E402
@@ -500,12 +499,6 @@ def generated_tree(root: Path) -> dict[str, bytes]:
         for path in sorted(root.rglob("*"))
         if path.is_file() and path.name != "_GeneratedFiles.json"
     }
-
-
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
 
 
 def validate_record_parameter_project(output: Path) -> None:
@@ -1729,23 +1722,7 @@ def render_parameter_server_pair(
         text=True,
     )
     try:
-        deadline = time.monotonic() + 10.0
-        while time.monotonic() < deadline:
-            if server.poll() is not None:
-                stdout, stderr = server.communicate()
-                raise ConstructorLoweringFailure(
-                    "Haxe server exited before constructor determinism requests: "
-                    f"{stdout!r} {stderr!r}"
-                )
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                    break
-            except OSError:
-                time.sleep(0.05)
-        else:
-            raise ConstructorLoweringFailure(
-                "Haxe server did not accept constructor determinism requests"
-            )
+        wait_for_server(server, port, development_tool("haxe"), ConstructorLoweringFailure)
 
         outputs = (root / f"{slug}-server-first", root / f"{slug}-server-second")
         for label, output in zip(("first", "second"), outputs):

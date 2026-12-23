@@ -8,11 +8,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 
@@ -21,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent
 EXPECTED_TARGET_CONTRACT = FIXTURE / "expected/target-contract.json"
@@ -501,29 +500,6 @@ def check_production_carrier_fails_closed() -> None:
             raise ProbeFailure("HXC1001 production probe left a plausible generated artifact")
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], address: tuple[str, int]) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise ProbeFailure(
-                "Haxe compiler server exited before accepting connections\n"
-                f"stdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(address, timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise ProbeFailure("Haxe compiler server did not accept connections within 10 seconds")
-
-
 def check_compiler_server_isolation() -> None:
     port = available_port()
     endpoint = str(port)
@@ -538,7 +514,7 @@ def check_compiler_server_isolation() -> None:
         text=True,
     )
     try:
-        wait_for_server(server, ("127.0.0.1", port))
+        wait_for_server(server, port, development_tool("haxe"), ProbeFailure)
         expected_contract = json.loads(
             EXPECTED_TARGET_CONTRACT.read_text(encoding="utf-8")
         )
