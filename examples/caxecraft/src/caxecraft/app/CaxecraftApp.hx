@@ -127,12 +127,11 @@ import caxecraft.gameplay.InventoryFullReason;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.app.CaxecraftAtlas.HotbarFrame;
 import caxecraft.app.CaxecraftAtlas.HudGlyph;
-import caxecraft.gameplay.BerryDrop.collectAmount as collectBerryDropAmount;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.isInRange as berryDropIsInRange;
-import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
-import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
-import caxecraft.gameplay.BerryDropState;
+import caxecraft.gameplay.ItemDrop.collectInRange as collectItemDropsInRange;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.anyInRange as anyItemDropInRange;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.ItemUse;
 import caxecraft.gameplay.StarterKit.starterInventory;
 import caxecraft.gameplay.MiningOutcome;
@@ -218,7 +217,7 @@ private typedef EditorTestPlayShellSnapshot = {
 	final availableInteractionPrompt:InteractionPrompt;
 	final enemies:Array<EnemyObservation>;
 	final swordCombat:SwordCombatState;
-	final berryDrops:Array<BerryDropState>;
+	final itemDrops:Array<ItemDropState>;
 	final cameraWaterBlend:Float;
 	final cameraMode:PlayerCameraMode;
 	final lookX:Float;
@@ -716,8 +715,6 @@ final class CaxecraftApp {
 		var cameraMode = PlayerCameraMode.FirstPerson;
 		var debugHudVisible = false;
 		var inventory:InventoryState = starterInventory(contentRegistry);
-		// Enemy drops still yield only the healing item, as their messages say.
-		final dropItem = contentRegistry.firstItemWithUse(ItemUse.ConsumeOneHeart);
 		#if caxecraft_pilot
 		// Only the deterministic provider may replace the ordinary starter kit.
 		// This keeps test setup out of release gameplay and lets native pilots
@@ -738,7 +735,7 @@ final class CaxecraftApp {
 		var enemies:Array<EnemyObservation> = initialEnemies;
 		var swordCombat:SwordCombatState = startSwordCombat();
 		// Visible drops from defeated enemies; replaced, never changed in place.
-		var berryDrops:Array<BerryDropState> = [];
+		var itemDrops:Array<ItemDropState> = [];
 		final initialHeading = headingForSpawn(initialLevel.spawnTransform());
 		var lookX = initialHeading.x;
 		var lookY = initialHeading.y;
@@ -1041,7 +1038,7 @@ final class CaxecraftApp {
 					availableInteractionPrompt = saved.availableInteractionPrompt;
 					enemies = saved.enemies;
 					swordCombat = saved.swordCombat;
-					berryDrops = saved.berryDrops;
+					itemDrops = saved.itemDrops;
 					cameraWaterBlend = saved.cameraWaterBlend;
 					cameraMode = saved.cameraMode;
 					lookX = saved.lookX;
@@ -1236,7 +1233,7 @@ final class CaxecraftApp {
 									quit = true;
 								enemies = publishedEnemies == null ? [] : publishedEnemies;
 								swordCombat = startSwordCombat();
-								berryDrops = [];
+								itemDrops = [];
 								cameraWaterBlend = 0.0;
 								final publishedHeading = headingForSpawn(levelView.spawnTransform());
 								lookX = publishedHeading.x;
@@ -1529,6 +1526,8 @@ final class CaxecraftApp {
 				});
 				character = gameTick.character;
 				inventory = gameTick.inventory;
+				for (drop in gameTick.itemDrops)
+					itemDrops = withItemDrop(itemDrops, drop);
 				final flow = gameTick.flow;
 				if (flow != null) {
 					if (screen == AppScreen.EditorTestPlay)
@@ -1651,10 +1650,11 @@ final class CaxecraftApp {
 										case LocalPlayerAttack(source):
 											if (levelView.hasEnemyActor(source)) enemyAttackFrames = 120;
 										case DropRequested(source, drop):
+											final dropItem = contentRegistry.dropItemById(drop);
 											final quantity = contentRegistry.dropQuantityById(drop);
 											final defeatedActor = session.readCharacter(source);
-											if (quantity <= 0 || !defeatedActor.id.isValid()) quit = true; else {
-												berryDrops = withBerryDrop(berryDrops, berryDropFromDefeatedCharacter(defeatedActor, quantity));
+											if (dropItem == null || quantity <= 0 || !defeatedActor.id.isValid()) quit = true; else {
+												itemDrops = withItemDrop(itemDrops, itemDropFromDefeatedCharacter(defeatedActor, dropItem, quantity));
 												enemyDefeatedFrames = 120;
 											}
 									}
@@ -1802,26 +1802,18 @@ final class CaxecraftApp {
 				placementBlockedFrames--;
 			if (!screenPausesSimulation(screen)) {
 				// Build a new list only on a frame where a drop is in reach.
-				if (dropItem != null && anyBerryDropInRange(berryDrops, character.body.x, character.body.y, character.body.z)) {
-					final remainingDrops:Array<BerryDropState> = [];
-					for (drop in berryDrops) {
-						var kept = drop;
-						if (berryDropIsInRange(drop, character.body.x, character.body.y, character.body.z)) {
-							final acceptedDrop = Inventory.acceptedAmount(inventory, dropItem, drop.amount);
-							if (acceptedDrop > 0) {
-								inventory = Inventory.collectItem(inventory, dropItem, acceptedDrop);
-								kept = collectBerryDropAmount(drop, acceptedDrop);
-								pickupAmount = acceptedDrop;
-								pickupFrames = 90;
-							} else {
-								inventoryFullReason = InventoryFullReason.BerryStack;
-								inventoryFullFrames = 90;
-							}
-						}
-						if (kept.active)
-							remainingDrops.push(kept);
+				if (anyItemDropInRange(itemDrops, character.body.x, character.body.y, character.body.z)) {
+					final collection = collectItemDropsInRange(itemDrops, inventory, character.body.x, character.body.y, character.body.z);
+					inventory = collection.inventory;
+					itemDrops = collection.remaining;
+					if (collection.healingCollected > 0) {
+						pickupAmount = collection.healingCollected;
+						pickupFrames = 90;
 					}
-					berryDrops = remainingDrops;
+					if (collection.refused != InventoryFullReason.None) {
+						inventoryFullReason = collection.refused;
+						inventoryFullFrames = 90;
+					}
 				}
 			}
 			if (strikeHitFrames > 0)
@@ -1997,9 +1989,11 @@ final class CaxecraftApp {
 					frameLevelOwner.generationId().value(), completedTicks);
 				if (cameraView.avatarVisible)
 					drawPlayerAvatar(camera, runtimeTextures, renderPosition.x, renderPosition.y, renderPosition.z);
-				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemies, berryDrops);
+				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemies, itemDrops);
 				AuthoredItemRenderer.drawWorldItems(contentRegistry, camera, session.authoredItemsView(), levelView, itemTexture, itemTextureReady,
 					adventureItemTexture, adventureItemTextureReady, runtimeTextures);
+				AuthoredItemRenderer.drawItemDrops(contentRegistry, camera, itemDrops, itemTexture, itemTextureReady, adventureItemTexture,
+					adventureItemTextureReady, runtimeTextures);
 				if (hit.hit)
 					Raylib.DrawCubeWires(Vector3.fromFloat(hit.cellX + 0.5, hit.cellY + 0.5, hit.cellZ + 0.5), c.Float32.fromFloat(1.04),
 						c.Float32.fromFloat(1.04), c.Float32.fromFloat(1.04), CaxecraftPalette.selection());
@@ -2239,7 +2233,7 @@ final class CaxecraftApp {
 										availableInteractionPrompt: availableInteractionPrompt,
 										enemies: enemies,
 										swordCombat: swordCombat,
-										berryDrops: berryDrops,
+										itemDrops: itemDrops,
 										cameraWaterBlend: cameraWaterBlend,
 										cameraMode: cameraMode,
 										lookX: lookX,
@@ -2289,7 +2283,7 @@ final class CaxecraftApp {
 									availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(testSession, testLevel));
 									enemies = testEnemies;
 									swordCombat = startSwordCombat();
-									berryDrops = [];
+									itemDrops = [];
 									cameraWaterBlend = 0.0;
 									cameraMode = PlayerCameraMode.FirstPerson;
 									final testHeading = headingForSpawn(testLevel.spawnTransform());
@@ -2644,7 +2638,7 @@ final class CaxecraftApp {
 		movement, health, or controller timing.
 	**/
 	static function drawActors(camera:Camera3D, entityTexture:Texture2D, entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog,
-			dialogueActors:Array<Character>, level:PlayableLevelView, enemies:Array<EnemyObservation>, berryDrops:Array<BerryDropState>):Void {
+			dialogueActors:Array<Character>, level:PlayableLevelView, enemies:Array<EnemyObservation>, itemDrops:Array<ItemDropState>):Void {
 		for (index in 0...level.dialogueActorCount()) {
 			final actor = dialogueActors[index];
 			final position = Vector3.fromFloat(actor.body.x, actor.body.y + 0.76, actor.body.z);
@@ -2660,8 +2654,9 @@ final class CaxecraftApp {
 		}
 		for (observed in enemies)
 			drawEnemy(camera, entityTexture, entityTextureReady, runtimeTextures, observed);
-		for (berryDrop in berryDrops)
-			if (berryDrop.active) {
+		// Healing drops keep their two red cubes; other items use their pack icon.
+		for (berryDrop in itemDrops)
+			if (berryDrop.active && berryDrop.item.use == ItemUse.ConsumeOneHeart) {
 				Raylib.DrawCube(Vector3.fromFloat(berryDrop.x - 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
 					c.Float32.fromFloat(0.18), CaxecraftPalette.berry());
 				Raylib.DrawCube(Vector3.fromFloat(berryDrop.x + 0.12, berryDrop.y, berryDrop.z), c.Float32.fromFloat(0.18), c.Float32.fromFloat(0.18),
@@ -2864,6 +2859,9 @@ final class CaxecraftApp {
 			noticeColor = CaxecraftPalette.inventoryFull();
 		} else if (feedback.inventoryFullReason == InventoryFullReason.BlockStack) {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.BlockStackFull), scenarioLocale(locale));
+			noticeColor = CaxecraftPalette.inventoryFull();
+		} else if (feedback.inventoryFullReason == InventoryFullReason.GroundItem) {
+			value = view.presentation.message(gameplayMessageId(GameplayMessage.ItemOnGround), scenarioLocale(locale));
 			noticeColor = CaxecraftPalette.inventoryFull();
 		} else if (feedback.placementBlocked)
 			value = uiCatalog.text(locale, UiMessage.PlaceBlocked);

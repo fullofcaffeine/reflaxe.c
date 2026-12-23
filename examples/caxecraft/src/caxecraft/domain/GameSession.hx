@@ -25,6 +25,8 @@ import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemDrop.atFeet as itemDropAtFeet;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.gameplay.MiningResult;
@@ -98,6 +100,14 @@ typedef GameTickResult = {
 		caller must keep this value, because it holds the only copy of a gift.
 	**/
 	final inventory:InventoryState;
+
+	/**
+		Gifts that did not fit in the hotbar, on the ground at the player's feet.
+
+		The list is new for each tick and usually empty. The caller adds it to the
+		drops it already keeps; ignoring it would lose part of a gift.
+	**/
+	final itemDrops:Array<ItemDropState>;
 
 	final committed:Bool;
 }
@@ -1407,6 +1417,7 @@ final class GameSession extends SessionStorageBase {
 				water: {processed: 0, changed: 0, remaining: water.pending()},
 				flow: null,
 				inventory: input.inventory,
+				itemDrops: [],
 				committed: false
 			};
 		}
@@ -1419,6 +1430,7 @@ final class GameSession extends SessionStorageBase {
 			completedTicks++;
 		var flowResult:Null<FlowTickResult> = null;
 		var inventory = input.inventory;
+		final itemDrops:Array<ItemDropState> = [];
 		if (committed) {
 			final executor = flowExecutor;
 			if (executor != null) {
@@ -1426,6 +1438,8 @@ final class GameSession extends SessionStorageBase {
 				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
 				inventory = executor.currentHotbar();
+				for (rest in executor.currentHotbarOverflow())
+					itemDrops.push(itemDropAtFeet(characterResult.character.body, rest.item, rest.quantity));
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
 			}
@@ -1438,6 +1452,7 @@ final class GameSession extends SessionStorageBase {
 			water: waterResult,
 			flow: flowResult,
 			inventory: inventory,
+			itemDrops: itemDrops,
 			committed: committed
 		};
 	}

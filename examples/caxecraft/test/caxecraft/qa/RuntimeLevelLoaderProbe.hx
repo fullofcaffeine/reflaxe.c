@@ -42,10 +42,10 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.Vitals.applyDamage;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
-import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
-import caxecraft.gameplay.BerryDropState;
+import caxecraft.gameplay.ItemDrop.anyInRange as anyItemDropInRange;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.ItemDefinition;
 import caxecraft.gameplay.ItemUse;
@@ -56,6 +56,7 @@ import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
 import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.testItem;
 import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
@@ -760,11 +761,12 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 
 	// Each defeated enemy adds its own drop, a standing one adds none, and a
 	// drop in reach is found even when it is not the first one listed.
-	final alphaDrop = berryDropFromDefeatedCharacter(defeatedObservation(alpha).character, 2);
-	final betaDrop = berryDropFromDefeatedCharacter(defeatedObservation(beta).character, 3);
-	final standingDrop = berryDropFromDefeatedCharacter(alpha.character, 2);
-	final noDrops:Array<BerryDropState> = [];
-	final drops = withBerryDrop(withBerryDrop(noDrops, alphaDrop), betaDrop);
+	final berries = testItem("berries", ConsumeOneHeart, Air);
+	final alphaDrop = itemDropFromDefeatedCharacter(defeatedObservation(alpha).character, berries, 2);
+	final betaDrop = itemDropFromDefeatedCharacter(defeatedObservation(beta).character, berries, 3);
+	final standingDrop = itemDropFromDefeatedCharacter(alpha.character, berries, 2);
+	final noDrops:Array<ItemDropState> = [];
+	final drops = withItemDrop(withItemDrop(noDrops, alphaDrop), betaDrop);
 	// One block east and half a block north of enemy.beta reaches its drop
 	// but not enemy.alpha's.
 	final nearBetaX = beta.character.body.x + 1.0;
@@ -774,11 +776,11 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		|| drops.length != 2
 		|| drops[0].amount != 2
 		|| drops[1].amount != 3
-		|| withBerryDrop(drops, standingDrop).length != 2
+		|| withItemDrop(drops, standingDrop).length != 2
 		|| noDrops.length != 0
-		|| anyBerryDropInRange(drops, px, twoPlayer.body.y, pz)
-		|| anyBerryDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
-		|| !anyBerryDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
+		|| anyItemDropInRange(drops, px, twoPlayer.body.y, pz)
+		|| anyItemDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
+		|| !anyItemDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
 		return 158;
 	return 0;
 }

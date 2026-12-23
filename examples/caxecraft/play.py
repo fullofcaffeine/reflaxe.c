@@ -3147,17 +3147,17 @@ def validate_generated_playable(
     if app.rfind("UnloadTexture(") > app.rfind("CloseWindow("):
         raise PlayFailure("generated Caxecraft app unloads a legacy texture after CloseWindow")
     draw_texture_count = combined.count("DrawTexturePro(")
-    # Title, wordmark, hotbar frame, item, and health-glyph helpers own the
-    # original five sites. The equipped-item badge adds one reviewed branch for
-    # each admitted item atlas. Campaign selection deliberately redraws the
-    # staged panorama and wordmark through the same two typed helpers. The
-    # conversation panel adds one checked legacy-entity portrait path and one
-    # manifest-owned runtime-atlas portrait path. Runtime loops still reuse
-    # those fixed sites; campaign rows and dialogue lines add no texture owner.
-    # The editor's atlas preview adds one shared site for its object icons.
-    if draw_texture_count != 12:
+    # The typed draw helpers are inline, so each caller of a helper is one site:
+    # - title screen and campaign menu: panorama and wordmark, two each (4);
+    # - CaxecraftAtlas: entity portrait, HUD glyph, and hotbar frame (3);
+    # - AuthoredItemRenderer: one branch for each built-in item atlas (2), shared
+    #   by the hotbar and the equipped-item badge;
+    # - RuntimeTextureAtlasCatalog: every pack-declared atlas (1);
+    # - the editor's object icons (1).
+    # Hotbar slots, campaign rows, and dialogue lines reuse these fixed sites.
+    if draw_texture_count != 11:
         raise PlayFailure(
-            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 12"
+            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 11"
         )
     billboard_count = combined.count("DrawBillboardRec(")
     # Actors and entity-backed stateful objects share one explicit 4x5 entity

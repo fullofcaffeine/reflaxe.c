@@ -2,6 +2,8 @@ package caxecraft.app;
 
 #if c
 import c.ConstSpan;
+import caxecraft.gameplay.ItemDropState;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
 import raylib.Camera3D;
@@ -32,6 +34,22 @@ function drawWorldItems(registry:RuntimeContentRegistry, camera:Camera3D, active
 			}
 		}
 		index++;
+	}
+}
+
+/**
+	Draw items on the ground that no map author placed there.
+
+	Healing items are left to `CaxecraftApp.drawActors`, which draws them as red
+	cubes. Every other drop shows its pack icon, like an authored item.
+**/
+function drawItemDrops(registry:RuntimeContentRegistry, camera:Camera3D, drops:Array<ItemDropState>, itemTexture:Texture2D, itemTextureReady:Bool,
+		adventureTexture:Texture2D, adventureTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog):Void {
+	for (drop in drops) {
+		final presentation = registry.itemPresentation(registry.itemStorageCode(drop.item.id));
+		if (drop.active && drop.item.use != ConsumeOneHeart && presentation != null)
+			drawPresentation(camera, presentation.asset, presentation.cellIndex, Vector3.fromFloat(drop.x, drop.y + 0.18, drop.z), itemTexture,
+				itemTextureReady, adventureTexture, adventureTextureReady, runtimeTextures, 0.72, 0.72);
 	}
 }
 

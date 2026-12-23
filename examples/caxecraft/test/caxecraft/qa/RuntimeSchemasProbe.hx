@@ -231,6 +231,8 @@ function selfCheck():Int {
 	final sandBlockCode = registry.itemStorageCode(sandBlock);
 	final breadCode = registry.itemStorageCode(new ContentId("caxecraft:bread"));
 	final breadItem = registry.itemDefinitionAt(breadCode);
+	final wispDrop = registry.dropItemById(new ContentId("caxecraft:ember-wisp-lantern"));
+	final mosslingDrop = registry.dropItemById(new ContentId("caxecraft:mossling-berries"));
 	final minedSand = registry.itemDroppedByBlock(BlockKind.Sand);
 	final sandPresentation = registry.itemPresentation(sandBlockCode);
 	if (tracePack != 132089
@@ -258,6 +260,11 @@ function selfCheck():Int {
 		|| minedSand.id.text() != "caxecraft:sand-block"
 		|| minedSand.placedBlock != BlockKind.Sand
 		|| registry.itemDroppedByBlock(BlockKind.Bedrock) != null
+		|| wispDrop == null
+		|| wispDrop.id.text() != "caxecraft:lantern"
+		|| mosslingDrop == null
+		|| mosslingDrop.id.text() != "caxecraft:berries"
+		|| registry.dropItemById(new ContentId("caxecraft:missing")) != null
 		|| sandPresentation == null
 		|| sandPresentation.asset != "items"
 		|| sandPresentation.cell != "sand-block"

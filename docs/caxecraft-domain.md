@@ -646,7 +646,7 @@ functions by default. A caller imports the operation directly, usually with a
 domain-specific alias such as `attemptMining`, instead of creating an empty
 `class Mining` wrapper only to write `Mining.attempt(...)`. This is an important
 Haxe distinction: a packed module organizes source declarations, but is not a
-runtime namespace object. `Recovery`, `Mining`, and `BerryDrop` are the first
+runtime namespace object. `Recovery`, `Mining`, and `ItemDrop` are the first
 representative migration.
 The focused compiler fixture in [function lowering](function-lowering.md)
 proves that this ordinary Haxe form keeps source-shaped split files and emits
@@ -659,7 +659,7 @@ does not authorize a mechanical repository-wide rewrite.
 
 | Classification | Current types | Reason |
 | --- | --- | --- |
-| Migrated | `Recovery`, `Mining`, `BerryDrop`, `SwordCombat`, `CharacterPhysics`, `Aquatics`, `Character`, `Vitals`, `EditorCommandReducer`, `EditorPolicy`, `EditorScenarioFactory`, `EditorScenarioSnapshot`, and `EditorWorldGrid` | Stateless gameplay, domain, and editor operations with stable module-shaped call sites; the character and sword slices also have real non-player consumers. The editor modules keep their result types beside the functions while `EditorSession` remains the supported stateful boundary. |
+| Migrated | `Recovery`, `Mining`, `ItemDrop`, `SwordCombat`, `CharacterPhysics`, `Aquatics`, `Character`, `Vitals`, `EditorCommandReducer`, `EditorPolicy`, `EditorScenarioFactory`, `EditorScenarioSnapshot`, and `EditorWorldGrid` | Stateless gameplay, domain, and editor operations with stable module-shaped call sites; the character and sword slices also have real non-player consumers. The editor modules keep their result types beside the functions while `EditorSession` remains the supported stateful boundary. |
 | Migrate by ownership slice | `CaxecraftAtlas`, `CaxecraftPalette`, `CaxecraftTextures`, `HudDigits`, `RaylibGameInput`, `TerrainAtlas`, `TitleMenu`, `CaxecraftTrace`, `VoxelRaycast`, `World`, `WorldStorage`, `Inventory`, `Mossling`, `PilotScript`, `CaxeFlowClock`, `CaxeFlowValueReader`, `ScenarioLexer`, `ScenarioLimits`, `ScenarioTokenGrammar`, and `ScenarioWriter` | They currently expose only stateless functions/constants over explicit state. Migrate when that subsystem is next changed, after checking target-boundary and generated-C evidence. |
 | Retain as stateful owners | `TerrainChunkCache`, `TerrainRenderer` | Their mutable derived face data has a real lifetime across frames. Classes make that ownership explicit without moving world authority out of `GameSession`. |
 | Retain as a named boundary | `Main`, `GameInputFrames`, `ScenarioMessages`/`ScenarioMessageLookup`, `ScenarioParser`, and `ScenarioValidator` | The current name is an intentional application, factory, lookup, or public parsing/validation boundary. Revisit only with an API-focused reason, not to remove a class count. |

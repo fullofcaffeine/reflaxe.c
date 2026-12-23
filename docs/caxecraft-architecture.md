@@ -251,6 +251,8 @@ read the bound character -> run the shared mechanic -> commit by stable ID
 The hotbar crosses `tick` in the same way. `GameTickInput` lends the current
 `InventoryState` to CaxeFlow, and `GameTickResult` returns it after give and
 take actions. The rules keep no second copy of the player's items.
+`GameTickResult.itemDrops` carries the part of a gift that did not fit, and the
+application adds it to the drops that defeated enemies leave.
 
 Recovery still accepts and returns the current immutable `InventoryState`
 because inventory has not yet moved into runtime actor composition. It commits

@@ -1,6 +1,7 @@
 package caxecraft.scenario;
 
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.scenario.CaxeFlow.FlowAction;
 import caxecraft.scenario.CaxeFlow.FlowArgument;
 import caxecraft.scenario.CaxeFlow.FlowEvent;
@@ -221,6 +222,10 @@ final class CaxeFlowExecutor {
 	public inline function currentHotbar():InventoryState
 		return state.currentHotbar();
 
+	/** Return the gifts of the latest tick that the hotbar could not hold. */
+	public inline function currentHotbarOverflow():Array<InventoryStack>
+		return state.currentHotbarOverflow();
+
 	public inline function objectActive(id:ScenarioId):Bool
 		return state.objectActive(id);
 
@@ -348,18 +353,11 @@ final class CaxeFlowExecutor {
 			case SetState(variable, value):
 				setTypedVariable(variable, State(value), frame, owner);
 			case GiveItem(inventoryOwner, itemType, quantity):
-				final current = state.inventoryQuantity(inventoryOwner, itemType);
-				final maximum = registry.maximumItemQuantity(itemType);
-				if (quantity <= 0 || maximum <= 0 || current > maximum - quantity) {
+				if (!state.giveItem(inventoryOwner, itemType, quantity)) {
 					fail(InvalidRuntimeAction(owner));
 					return;
 				}
-				final next = current + quantity;
-				if (!state.setInventory(inventoryOwner, itemType, next)) {
-					fail(InvalidRuntimeAction(owner));
-					return;
-				}
-				presentation.push(InventoryChanged(inventoryOwner, itemType, next));
+				presentation.push(InventoryChanged(inventoryOwner, itemType, state.inventoryQuantity(inventoryOwner, itemType)));
 			case TakeItem(inventoryOwner, itemType, quantity):
 				final maximum = registry.maximumItemQuantity(itemType);
 				if (quantity <= 0 || maximum <= 0 || quantity > maximum) {

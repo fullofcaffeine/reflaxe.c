@@ -1994,7 +1994,7 @@ final class EditorProbe {
 	}
 
 	/**
-		Play the content-defined key and door through real Test Play.
+		Play the content-defined key, the door, and full-hotbar gifts through real Test Play.
 
 		This lane runs under Eval only. haxe.c does not yet compile a function that
 		returns `Null<Bytes>`, which `KeyDoorProbe` uses while it extends the pack.
@@ -2007,6 +2007,7 @@ final class EditorProbe {
 		final failure = checkKeyDoor(store);
 		if (failure != 0)
 			throw "content-defined key and door failed at step " + failure;
+		new GiftOverflowProbe(store).run();
 	}
 
 	static function checkActionPalette():Void {

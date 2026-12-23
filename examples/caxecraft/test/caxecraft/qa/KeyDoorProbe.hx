@@ -157,7 +157,7 @@ private function stateOf(session:GameSession, id:ScenarioId):String {
 	The test edits the shipped bytes instead of keeping a second pack, so the two
 	cannot drift apart. Null means that the expected first item was not found.
 **/
-private function withAmberKey(pack:Bytes):Null<Bytes> {
+function withAmberKey(pack:Bytes):Null<Bytes> {
 	final text = pack.getString(0, pack.length);
 	final marker = '    {\n      "id": "caxecraft:berries",';
 	final at = text.indexOf(marker);

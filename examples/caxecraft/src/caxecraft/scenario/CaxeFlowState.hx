@@ -2,6 +2,7 @@ package caxecraft.scenario;
 
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPosition;
@@ -84,6 +85,9 @@ final class CaxeFlowState {
 	/** Hotbar lent for one tick; the game session owns it between ticks. */
 	var hotbar:InventoryState = Inventory.empty();
 
+	/** Gifts of this tick that did not fit; the session puts them on the ground. */
+	var hotbarOverflow:Array<InventoryStack> = [];
+
 	final objectives:Array<RuntimeObjective> = [];
 	final journal:Array<ScenarioId> = [];
 	var checkpoint:Null<ScenarioId>;
@@ -165,8 +169,14 @@ final class CaxeFlowState {
 	}
 
 	/** Replace the lent hotbar before rules observe the next tick. */
-	public inline function adoptHotbar(value:InventoryState):Void
+	public function adoptHotbar(value:InventoryState):Void {
 		hotbar = value;
+		hotbarOverflow = [];
+	}
+
+	/** Return what this tick gave but the hotbar could not hold, in give order. */
+	public inline function currentHotbarOverflow():Array<InventoryStack>
+		return hotbarOverflow;
 
 	/** Return the hotbar with every give and take of this tick applied. */
 	public inline function currentHotbar():InventoryState
@@ -183,6 +193,33 @@ final class CaxeFlowState {
 			return Inventory.countItem(hotbar, itemType);
 		final entry = findInventory(owner, itemType);
 		return entry == null ? 0 : entry.quantity;
+	}
+
+	/**
+		Deliver one gift, or return false without changing anything.
+
+		A gift is valid when the item and the owner exist and the quantity is from
+		one to the item's stack limit. A valid gift always succeeds. The hotbar takes
+		the part that fits, and the rest becomes `currentHotbarOverflow`. Every other
+		owner, such as a chest, is filled to the stack limit, and the rest is not
+		created.
+	**/
+	public function giveItem(owner:ScenarioId, itemType:ContentId, quantity:Int):Bool {
+		final maximum = registry.maximumItemQuantity(itemType);
+		if (quantity <= 0 || quantity > maximum)
+			return false;
+		if (ownsHotbar(owner)) {
+			final item = registry.itemDefinition(itemType);
+			if (item == null)
+				return false;
+			final accepted = Inventory.acceptedAmount(hotbar, item, quantity);
+			hotbar = Inventory.collectItem(hotbar, item, accepted);
+			if (accepted < quantity)
+				hotbarOverflow.push({item: item, quantity: quantity - accepted});
+			return true;
+		}
+		final current = inventoryQuantity(owner, itemType);
+		return setInventory(owner, itemType, quantity > maximum - current ? maximum : current + quantity);
 	}
 
 	/**

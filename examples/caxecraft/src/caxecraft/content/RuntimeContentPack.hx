@@ -424,14 +424,6 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	public function itemDefinition(id:ContentId):Null<ItemDefinition>
 		return itemDefinitionAt(itemStorageCode(id));
 
-	/** Return the first item in pack order that selects one engine mechanic. */
-	public function firstItemWithUse(use:ItemUse):Null<ItemDefinition> {
-		for (code in 0...items.length)
-			if (items[code].useProfile == use)
-				return itemDefinitionAt(code);
-		return null;
-	}
-
 	/** Return the item that mining one terrain material yields, or null. */
 	public function itemDroppedByBlock(kind:BlockKind):Null<ItemDefinition> {
 		final block = blockContentIdForStorageCode(World.kindCode(kind));
@@ -605,6 +597,14 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 			if (drop.id == id.text())
 				return drop.quantity;
 		return 0;
+	}
+
+	/** Return the item that one pack drop entry names, or null for an unknown drop. */
+	public function dropItemById(id:ContentId):Null<ItemDefinition> {
+		for (drop in drops)
+			if (drop.id == id.text())
+				return itemDefinition(new ContentId(drop.item.id));
+		return null;
 	}
 
 	/**

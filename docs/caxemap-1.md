@@ -412,7 +412,9 @@ grammar and nesting is limited to 16:
 
 `inventory-has` counts one item held by `<owner-id>`. For the player spawn, the
 count comes from the visible hotbar, so it includes starting items, mined
-blocks, and collected pickups. For any other object, such as a chest, it comes
+blocks, and collected pickups. A swimming suit is different: the player wears it
+at once and it never enters the hotbar, so `inventory-has` stays false for a
+collected suit. Items on the ground do not count. For any other object, such as a chest, it comes
 from stacks that only `give-item` and `take-item` change.
 
 Comparisons are `equal`, `not-equal`, `less`, `less-or-equal`, `greater`, and
@@ -445,10 +447,19 @@ choose <seed-variable-id> <choice-count>
 For the player spawn, `give-item` and `take-item` change the visible hotbar in
 the same tick. The hotbar has nine slots. A new item uses a free slot, or the
 slot of an item whose count is zero. `take-item` removes at most what the owner
-holds. A `give-item` that does not fit the item's stack limit or the nine slots
-stops the level's rules with a runtime fault; no part of the gift is lost
-silently. Guard such a rule with `inventory-has` when the player can already
-hold the item.
+holds.
+
+A gift always arrives. The hotbar takes the part that fits, and the rest drops
+at the player's feet as a pickup. The player can collect it after a slot or
+stack has room. The later actions of the rule still run. A drop belongs to the
+running level: it is gone when the player leaves the level, like an enemy drop.
+
+Any other owner, such as a chest, holds at most one full stack of each item. A
+gift above that limit fills the stack, and the extra items are not created.
+
+One `give-item` can give at most one full stack, which is the item's `maxStack`
+in the content pack. A larger quantity, a quantity below one, or an unknown item
+is invalid content. The validator rejects it before the level starts.
 
 The action vocabulary has one typed catalog in
 [`CaxeFlowActionRegistry.hx`](../examples/caxecraft/src/caxecraft/scenario/CaxeFlowActionRegistry.hx).

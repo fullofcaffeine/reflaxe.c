@@ -20,9 +20,10 @@ import caxecraft.domain.Vitals.revive as reviveVitals;
 import caxecraft.domain.Vitals.start as startVitals;
 import caxecraft.domain.Vitals.startAt as startVitalsAt;
 import caxecraft.domain.Vitals.step as stepVitals;
-import caxecraft.gameplay.BerryDrop.collectAmount as collectBerryDropAmount;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.isInRange as berryDropIsInRange;
+import caxecraft.gameplay.ItemDrop.collectAmount as collectItemDropAmount;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.isInRange as itemDropIsInRange;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.ItemUse;
 import caxecraft.gameplay.StarterKit.starterInventory;
@@ -169,20 +170,20 @@ final class GameplayProbe {
 
 		combatTarget = startCharacter(EntityId.fromValidatedStorageCode(2), createCharacterBody(target.x, target.y, target.z), standardAquaticProfile(),
 			target.health);
-		var drop = berryDropFromDefeatedCharacter(combatTarget, 2);
+		var drop = itemDropFromDefeatedCharacter(combatTarget, berries, 2);
 		require(drop.active && drop.amount == 2, "defeat creates one visible berry drop");
-		require(berryDropIsInRange(drop, drop.x, drop.y, drop.z), "near player can collect drop");
+		require(itemDropIsInRange(drop, drop.x, drop.y, drop.z), "near player can collect drop");
 		final berriesBeforeDrop = Inventory.countItem(inventory, berries.id);
 		inventory = Inventory.collectItem(inventory, berries, drop.amount);
-		drop = collectBerryDropAmount(drop, drop.amount);
+		drop = collectItemDropAmount(drop, drop.amount);
 		require(!drop.active
 			&& Inventory.countItem(inventory, berries.id) == berriesBeforeDrop + 2, "drop collection is one-time and explicit");
 
-		var partialDrop = berryDropFromDefeatedCharacter(combatTarget, 2);
+		var partialDrop = itemDropFromDefeatedCharacter(combatTarget, berries, 2);
 		var nearlyFull = holding(berries, berries.maximumStack - 1);
 		final acceptedDrop = Inventory.acceptedAmount(nearlyFull, berries, partialDrop.amount);
 		nearlyFull = Inventory.collectItem(nearlyFull, berries, acceptedDrop);
-		partialDrop = collectBerryDropAmount(partialDrop, acceptedDrop);
+		partialDrop = collectItemDropAmount(partialDrop, acceptedDrop);
 		require(acceptedDrop == 1
 			&& Inventory.countItem(nearlyFull, berries.id) == berries.maximumStack
 			&& partialDrop.active
@@ -190,7 +191,10 @@ final class GameplayProbe {
 			"partial pickup leaves the uncollected berry visible");
 		final fullAcceptedDrop = Inventory.acceptedAmount(nearlyFull, berries, partialDrop.amount);
 		require(fullAcceptedDrop == 0
-			&& collectBerryDropAmount(partialDrop, fullAcceptedDrop) == partialDrop, "full stack cannot destroy the remaining drop");
+			&& collectItemDropAmount(partialDrop, fullAcceptedDrop) == partialDrop, "full stack cannot destroy the remaining drop");
+
+		final pile = withItemDrop(withItemDrop([], partialDrop), partialDrop);
+		require(pile.length == 1 && pile[0].amount == 2, "equal items at one place form one pile without losing any");
 
 		var vitals = startVitals();
 		vitals = applyVitalsAttack(vitals, true);
