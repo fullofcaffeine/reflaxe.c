@@ -393,6 +393,70 @@ class CBodyDynamicRegistry {
 		};
 	}
 
+	/**
+		Keep only the plan entries that the finished functions need.
+
+		Discovery runs before the functions are built and looks at Haxe types only.
+		Haxe can give `ready ? name : "none"` the type Dynamic where the lowering then
+		selects a String. An unused type would still get a descriptor in the C code,
+		but not the runtime header that this descriptor needs.
+
+		An operation keeps the types, the member, and the call shape that it names. A
+		type that no operation names never enters Dynamic, so a null test or a base
+		class check does not need it. Call this after every function is built and
+		before the final program plan is read.
+	**/
+	public function retainUsed(usedOperations:Map<String, Bool>):Void {
+		final types:Map<String, Bool> = [];
+		final members:Map<String, Bool> = [];
+		final shapes:Map<String, Bool> = [];
+		for (operation in operationsByKey)
+			if (usedOperations.exists(operation.id))
+				switch operation.kind {
+					case IRDOKBox(typeId) | IRDOKUnbox(typeId):
+						types.set(typeId, true);
+					case IRDOKGet(memberId) | IRDOKSet(memberId):
+						members.set(memberId, true);
+					case IRDOKCall(typeId, shapeId):
+						types.set(typeId, true);
+						shapes.set(shapeId, true);
+					case IRDOKInvoke(memberId, shapeId):
+						members.set(memberId, true);
+						shapes.set(shapeId, true);
+					case IRDOKEqual(leftTypeId, rightTypeId):
+						types.set(leftTypeId, true);
+						types.set(rightTypeId, true);
+				}
+		for (member in membersByKey)
+			if (members.exists(member.id)) {
+				types.set(member.owner.id, true);
+				switch member.kind {
+					case IRDMField(typeId, _):
+						types.set(typeId, true);
+					case IRDMMethod(shapeIds):
+						for (shapeId in shapeIds)
+							shapes.set(shapeId, true);
+				}
+			}
+		for (shape in shapesByKey)
+			if (shapes.exists(shape.id)) {
+				for (parameter in shape.parameterTypes)
+					types.set(parameter.id, true);
+				// A call without a result publishes the canonical Dynamic null.
+				types.set(shape.resultType == null ? "dynamic.type.null" : shape.resultType.id, true);
+			}
+		retain(operationsByKey, value -> usedOperations.exists(value.id));
+		retain(membersByKey, value -> members.exists(value.id));
+		retain(shapesByKey, value -> shapes.exists(value.id));
+		retain(typesByKey, value -> types.exists(value.id));
+		retain(typesById, value -> types.exists(value.id));
+	}
+
+	static function retain<T>(values:Map<String, T>, keep:T->Bool):Void {
+		for (key in [for (key => value in values) if (!keep(value)) key])
+			values.remove(key);
+	}
+
 	/** Snapshot only counts; any late semantic addition invalidates replay. */
 	public function contributionInventory():CBodyDynamicContributionInventory
 		return {

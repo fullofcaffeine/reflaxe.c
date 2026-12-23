@@ -68,6 +68,8 @@ SELECTED_COLLECTED_OBJECTS = FIXTURES / "selected_collected_objects"
 CONSTRUCTOR_ARGUMENT_FLOW = FIXTURES / "constructor_argument_flow"
 OPTIONAL_FINAL_FIELDS = FIXTURES / "optional_final_fields"
 STORED_BYTES = FIXTURES / "stored_bytes"
+STRING_CHOICE_AS_DYNAMIC = FIXTURES / "string_choice_as_dynamic"
+STRING_CHOICE_BESIDE_DYNAMIC_NULL = FIXTURES / "string_choice_beside_dynamic_null"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1604,7 +1606,11 @@ def check_direct_argument_defaults(selected: str | None) -> None:
 
 
 def check_balanced_program(selected: str | None, name: str, fixture: Path, first_label: str) -> None:
-    """Match Eval at O0, O2 and with sanitizers, and release every allocation."""
+    """Match Eval at O0, O2 and with sanitizers, and release every allocation.
+
+    Use the runtime headers of the generated project, not those of the repository.
+    The project packages only the features it needs, so a missing one must fail here.
+    """
     toolchain = available_compilers(selected)[0]
     with tempfile.TemporaryDirectory(prefix=f"hxc-{name}-") as temporary:
         root = Path(temporary)
@@ -1629,7 +1635,7 @@ def check_balanced_program(selected: str | None, name: str, fixture: Path, first
                 [
                     toolchain.compiler, *STRICT_FLAGS, *flags,
                     "-Dmalloc=hxc_counted_malloc", "-Dfree=hxc_counted_free",
-                    "-I", str(output / "include"), "-I", str(ROOT / "runtime/hxrt/include"),
+                    "-I", str(output / "include"), "-I", str(output / "runtime/include"),
                     *(str(path) for path in sorted((output / "src").rglob("*.c"))),
                     *(str(path) for path in planned_runtime_sources(output)),
                     str(NATIVE / "count_allocations.c"), "-o", str(executable),
@@ -1822,6 +1828,8 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "constructor-argument-flow", CONSTRUCTOR_ARGUMENT_FLOW, "pair0:0:5:-1")
         check_balanced_program(args.toolchain, "optional-final-fields", OPTIONAL_FINAL_FIELDS, "range:")
         check_balanced_program(args.toolchain, "stored-bytes", STORED_BYTES, "bytes:")
+        check_balanced_program(args.toolchain, "string-choice-as-dynamic", STRING_CHOICE_AS_DYNAMIC, "none\n")
+        check_balanced_program(args.toolchain, "string-choice-beside-dynamic-null", STRING_CHOICE_BESIDE_DYNAMIC_NULL, "early\n")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

@@ -941,6 +941,36 @@
       ]
     },
     {
+      "path": "test/function_lowering/fixtures/string_choice_as_dynamic/Main.hx",
+      "line": 2,
+      "column": 33,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ChoiceDynamic",
+      "typedModel": "CBodyDynamicRegistry plan that keeps only the types that finished functions use",
+      "sourceLine": "private typedef ChoiceDynamic = Dynamic;",
+      "justification": "Haxe must give the String choice the type Dynamic to reproduce the unused type descriptors.",
+      "validation": "The program is compared with Eval at O0, O2 and with sanitizers, and its C fails to compile when an unused descriptor remains.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/string_choice_beside_dynamic_null/Main.hx",
+      "line": 2,
+      "column": 35,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.NullableDynamic",
+      "typedModel": "CBodyDynamicRegistry plan that keeps only the types that finished functions use",
+      "sourceLine": "private typedef NullableDynamic = Dynamic;",
+      "justification": "One real Dynamic null must stay while the unused String type is dropped.",
+      "validation": "The program is compared with Eval at O0, O2 and with sanitizers, and its C fails to compile when an unused descriptor remains.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/function_lowering/fixtures/traced_dynamic_values/Main.hx",
       "line": 10,
       "column": 24,
