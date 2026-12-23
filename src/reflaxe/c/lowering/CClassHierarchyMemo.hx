@@ -7,6 +7,10 @@ import haxe.macro.Type.Ref;
 /**
 	Request-local answers to class-hierarchy questions asked during lowering.
 
+	The module also holds one fact that is not a cache: the methods that a
+	class with created objects overrides. `CBodyDispatchCatalog` records them before the first call
+	is planned, and the answer does not depend on `DISABLE_DEFINE`.
+
 	Dispatch planning repeatedly asks two questions about Haxe's typed classes:
 	which class or interface declares a field, and whether a class implements an
 	interface. Answering walks the class graph through macro `Ref.get()` calls,
@@ -38,6 +42,7 @@ class CClassHierarchyMemo {
 
 	static var declaringClasses:Null<Map<String, Ref<ClassType>>> = null;
 	static var interfaceImplementations:Null<Map<String, Bool>> = null;
+	static var overriddenMethods:Map<String, Bool> = [];
 
 	/**
 		Start one compilation: an empty memo when `enabled`, otherwise none.
@@ -48,13 +53,23 @@ class CClassHierarchyMemo {
 	public static function beginRequest(enabled:Bool):Void {
 		declaringClasses = enabled ? [] : null;
 		interfaceImplementations = enabled ? [] : null;
+		overriddenMethods = [];
 	}
 
 	/** Drop the current request's answers. Later queries compute uncached. */
 	public static function endRequest():Void {
 		declaringClasses = null;
 		interfaceImplementations = null;
+		overriddenMethods = [];
 	}
+
+	/** Record that a created object can override the method that this class declares. */
+	public static function recordOverride(classPath:String, methodName:String):Void
+		overriddenMethods.set(classPath + "\x00" + methodName, true);
+
+	/** Tell whether a created object can override the declared method. */
+	public static function isOverridden(classPath:String, methodName:String):Bool
+		return overriddenMethods.exists(classPath + "\x00" + methodName);
 
 	/**
 		Return the remembered declaring class for `key`, computing it once.

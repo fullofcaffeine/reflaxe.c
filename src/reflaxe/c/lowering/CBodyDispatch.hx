@@ -5,6 +5,7 @@ import haxe.io.Bytes;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
+import haxe.macro.TypedExprTools;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ast.CAST.CIdentifier;
 import reflaxe.c.frontend.TypedProgramInput;
@@ -222,6 +223,7 @@ class CBodyDispatchCatalog {
 	public function new(context:CompilationContext, program:TypedProgramInput) {
 		this.context = context;
 		indexProgram(program);
+		recordPrivateOverrides(program);
 	}
 
 	public function markConstructed(reference:Ref<ClassType>, parameters:Array<Type>, callerSpecialization:Null<CGenericFunctionSpecialization>,
@@ -484,6 +486,75 @@ class CBodyDispatchCatalog {
 		}
 	}
 
+	/**
+		Record the private methods that a created object really overrides.
+
+		A class that no code creates cannot supply an object, so its overrides do
+		not count; without this limit, an unused subclass would turn direct calls
+		into table calls. The search for `new` reads each typed body of the program
+		once, reachable or not. It runs only when a private override exists at all.
+	**/
+	static function recordPrivateOverrides(program:TypedProgramInput):Void {
+		var found = false;
+		for (declaration in program.declarations)
+			switch declaration.raw {
+				case TClassDecl(reference):
+					if (Lambda.exists(reference.get().overrides, field -> replacesPrivateMethod(reference, field.get().name))) {
+						found = true;
+						break;
+					}
+				case _:
+			}
+		if (!found)
+			return;
+		final visited:Map<String, Bool> = [];
+		function visit(expression:TypedExpr):Void {
+			switch expression.expr {
+				case TNew(reference, _, _):
+					final path = classPath(reference.get());
+					if (!visited.exists(path)) {
+						visited.set(path, true);
+						recordOverridesOf(reference);
+					}
+				case _:
+			}
+			TypedExprTools.iter(expression, visit);
+		}
+		for (declaration in program.declarations)
+			for (field in declaration.fields)
+				if (field.expression != null)
+					visit(field.expression);
+	}
+
+	static function replacesPrivateMethod(classReference:Ref<ClassType>, name:String):Bool {
+		var current = classReference.get().superClass;
+		while (current != null) {
+			final ancestor = current.t.get();
+			if (Lambda.exists(ancestor.fields.get(), field -> field.name == name && !field.isPublic))
+				return true;
+			current = ancestor.superClass;
+		}
+		return false;
+	}
+
+	/** Mark what this class and each class above it replace, at every higher level. */
+	static function recordOverridesOf(classReference:Ref<ClassType>):Void {
+		var owner:Null<Ref<ClassType>> = classReference;
+		while (owner != null) {
+			final definition = owner.get();
+			for (field in definition.overrides) {
+				final name = field.get().name;
+				var current = definition.superClass;
+				while (current != null) {
+					final ancestor = current.t.get();
+					CClassHierarchyMemo.recordOverride(classPath(ancestor), name);
+					current = ancestor.superClass;
+				}
+			}
+			owner = definition.superClass == null ? null : definition.superClass.t;
+		}
+	}
+
 	function requireSlot(declaration:Ref<ClassType>, fieldReference:Ref<ClassField>):CBodyVirtualSlotInput {
 		final rootMethod = slotRoot(declaration, fieldReference);
 		final ownerPath = classPath(rootMethod.owner.get());
@@ -684,10 +755,18 @@ class CBodyDispatchCatalog {
 		};
 	}
 
+	/**
+		Name the reason why a call can go straight to one function, or return `null`.
+
+		A private Haxe method is visible to subclasses, and they can override it. A
+		private method is therefore a direct target only when no class that the
+		program creates overrides it. A base class method that calls such a method on
+		`this` must otherwise ask the object, as for a public method.
+	**/
 	public static function directReason(receiver:TypedExpr, owner:Ref<ClassType>, field:ClassField):Null<String> {
 		if (isSuperReceiver(receiver))
 			return "super-call";
-		if (!field.isPublic)
+		if (!field.isPublic && !CClassHierarchyMemo.isOverridden(classPath(owner.get()), field.name))
 			return "private-method";
 		if (field.isFinal)
 			return "final-method";
