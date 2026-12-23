@@ -13,6 +13,12 @@ private final class Item {
 
 	public function count(name:Null<String>, next:Null<Item>):Int
 		return (name == null ? 1 : 0) + (next == null ? 10 : 0);
+
+	/** Only method calls use this Dynamic parameter. */
+	public function size(?data:ReferenceDynamic):Int {
+		final text:Null<String> = data;
+		return text == null ? -1 : text.length;
+	}
 }
 
 /** An object that no Dynamic value ever holds. Only a null of this type does. */
@@ -48,6 +54,30 @@ class Main {
 
 	static function leafValue(leaf:Null<Leaf>):Int
 		return leaf == null ? 7 : leaf.value;
+
+	/** Only a stored function uses this parameter. */
+	static function total(data:ReferenceDynamic):Int {
+		final list:Null<Array<Int>> = data;
+		return list == null ? -1 : list.length;
+	}
+
+	/** The one call leaves the argument out. */
+	static function omitted(?data:ReferenceDynamic):Bool {
+		final item:Null<Item> = data;
+		return item == null;
+	}
+
+	/** Pass a value to a Dynamic parameter in each way that Haxe allows. */
+	static function parameters():Void {
+		final item = new Item(1);
+		final stored = total;
+		final pair = [1, 2];
+		Sys.println('parameter:${item.size()}:${item.size(null)}:${item.size("four")}:${stored(null)}:${stored(pair)}:${omitted()}');
+		final wrapped:Null<ReferenceDynamic> = null;
+		final text:Null<String> = wrapped;
+		final converted:Null<String> = cast(null : ReferenceDynamic);
+		Sys.println('nullable:${text == null}:${wrapped == null}:${converted == null}');
+	}
 
 	/** Write the `null` literal to fields and pass it to calls. */
 	static function literals():Void {
@@ -132,5 +162,6 @@ class Main {
 		Sys.println('read:${second != null}:${third == null}:$secondValue');
 
 		literals();
+		parameters();
 	}
 }

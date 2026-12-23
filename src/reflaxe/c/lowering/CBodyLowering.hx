@@ -4998,7 +4998,10 @@ private class FunctionBuilder {
 							if (isDirectStaticFunctionExpression(callee) && hasReachableStaticTarget(callee)) {
 								final targetId = directStaticFunctionId(callee, arguments);
 								final target = functionsById.get(targetId);
-								if (target != null)
+								if (target != null) {
+									for (index in arguments.length...target.parameters.length)
+										if (target.parameters[index].mapping.kind == CBVKDynamic)
+											discoverDynamicNull(expression.pos);
 									for (index in 0...arguments.length)
 										if (index < target.parameters.length) {
 											final argument = arguments[index];
@@ -5013,7 +5016,9 @@ private class FunctionBuilder {
 													dynamicRegistry.requireUnbox(adapter, sourceSpan(argument.pos));
 											}
 										}
-							}
+								}
+							} else
+								discoverDynamicArguments(callee, arguments);
 							TypedExprTools.iter(expression, visit);
 					}
 				case TBinop(OpEq | OpNotEq, left, right) if (isDynamicSourceType(left.t) || isDynamicSourceType(right.t)):
@@ -5032,8 +5037,7 @@ private class FunctionBuilder {
 				case TConst(TNull) if (isDynamicSourceType(expression.t)):
 					// Haxe already gives this null the type Dynamic, so no type
 					// boundary shows that it still needs a box.
-					final source = sourceSpan(expression.pos);
-					dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
+					discoverDynamicNull(expression.pos);
 				case TCast(inner, _):
 					discoverDynamicBoundary(inner, expression.t, "TCast");
 					visit(inner);
@@ -5061,6 +5065,37 @@ private class FunctionBuilder {
 				for (pair in comparableDynamicPairs(leftTypes, rightTypes))
 					dynamicRegistry.requireEqual(pair.left, pair.right, comparison.source);
 		}
+	}
+
+	/**
+		Register the boxes for arguments of a method or a stored function.
+
+		The callee's own type tells which parameters are Dynamic. Static calls that
+		are not direct Haxe calls stay out: the compiler gives some of them, such as
+		`Sys.println`, special code that boxes nothing.
+	**/
+	function discoverDynamicArguments(callee:TypedExpr, arguments:Array<TypedExpr>):Void {
+		switch unwrapExpression(callee).expr {
+			case TField(_, FStatic(_, _) | FEnum(_, _)) | TConst(TSuper):
+				return;
+			case _:
+		}
+		switch TypeTools.follow(callee.t) {
+			case TFun(parameters, _):
+				for (index in 0...arguments.length)
+					if (index < parameters.length)
+						discoverDynamicBoundary(arguments[index], parameters[index].t, 'TCall(argument:$index)');
+				for (index in arguments.length...parameters.length)
+					if (isDynamicSourceType(parameters[index].t))
+						discoverDynamicNull(callee.pos);
+			case _:
+		}
+	}
+
+	/** Register the box for a null, also for an argument that the caller leaves out. */
+	function discoverDynamicNull(position:Position):Void {
+		final source = sourceSpan(position);
+		dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
 	}
 
 	/** The Dynamic local that this expression reads directly, or `null`. */
@@ -5538,12 +5573,19 @@ private class FunctionBuilder {
 		return null;
 	}
 
-	/** Recognize Dynamic through typedef aliases without classifying it as data. */
+	/**
+		Recognize Dynamic through typedef aliases without classifying it as data.
+
+		`Null<Dynamic>` is Dynamic too, because Dynamic already has a null value.
+		Haxe writes this type itself for an optional parameter such as `?d:Dynamic`.
+	**/
 	function isDynamicSourceType(type:Type, depth:Int = 0):Bool {
 		if (depth > 32)
 			return false;
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
+			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
+				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);
 			case TLazy(resolve): isDynamicSourceType(resolve(), depth + 1);
 			case TType(reference, parameters):
@@ -11570,6 +11612,9 @@ private class FunctionBuilder {
 		}
 		if (constant == TNull) {
 			final mapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TConst(TNull:type)") : expectedMapping;
+			// A Dynamic null is a boxed value, not a plain C null.
+			if (mapping.kind == CBVKDynamic)
+				return lowerDynamicBox(expression);
 			if (!mapping.hasExactNullCarrier() && mapping.optionalValue() == null)
 				return unsupported(expression, "TConst(TNull:requires-nullable-reference-or-direct-optional-context)");
 			final result:HxcIRResult = {id: nextValueId(), type: mapping.irType};

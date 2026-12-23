@@ -446,6 +446,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/nulls/Main.hx",
+      "line": 78,
+      "column": 34,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.parameters.converted",
+      "typedModel": "Null<String>",
+      "sourceLine": "final converted:Null<String> = cast(null : ReferenceDynamic);",
+      "justification": "The fixture must use the cast form of a Dynamic null, because this syntax once stopped the compiler.",
+      "validation": "The Dynamic differential compares the result with Eval in strict and sanitized native builds.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/numbers/Main.hx",
       "line": 2,
       "column": 36,
