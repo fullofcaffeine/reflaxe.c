@@ -7,6 +7,7 @@ import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CProfile;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ast.CAST.CIdentifier;
 import reflaxe.c.frontend.TypedProgramInput;
@@ -58,12 +59,17 @@ class CBodyDispatchCallInput {
 	public final kind:CBodyDispatchCallKind;
 	public final source:HxcSourceSpan;
 
-	public function new(callerFunctionId:String, methodFunctionId:String, receiverStaticClass:String, kind:CBodyDispatchCallKind, source:HxcSourceSpan) {
+	/** Exact method, receiver class and type arguments; see `CBodyDispatchCatalog.callIdentity`. */
+	public final identity:String;
+
+	public function new(callerFunctionId:String, methodFunctionId:String, receiverStaticClass:String, kind:CBodyDispatchCallKind, source:HxcSourceSpan,
+			identity:String) {
 		this.callerFunctionId = callerFunctionId;
 		this.methodFunctionId = methodFunctionId;
 		this.receiverStaticClass = receiverStaticClass;
 		this.kind = kind;
 		this.source = source;
+		this.identity = identity;
 	}
 }
 
@@ -160,9 +166,12 @@ class CBodyDispatchGraph {
 		Lowering asks for one call site's plan about 2,800 times in a cold
 		Caxecraft build. Scanning every planned call for each question cost
 		about 1.4 s of Eval time (haxe_c-wlap.4), so the graph indexes the
-		calls once here. When two planned calls share a site, the first one in
-		`calls` order wins, as the earlier scan did. `calls` is never changed
-		after construction, so the index cannot go stale.
+		calls once here. `calls` is never changed after construction, so the
+		index cannot go stale.
+
+		A position alone does not name one call: Haxe gives every call of an inlined
+		body the position of the outer call. The key therefore also holds the exact
+		callee. Two calls with the same key must have the same plan.
 	**/
 	final callsBySite:Map<String, CBodyDispatchCallInput> = [];
 
@@ -173,9 +182,12 @@ class CBodyDispatchGraph {
 		this.calls = calls.copy();
 		this.slotsByMethodId = slotsByMethodId;
 		for (call in this.calls) {
-			final key = callSiteKey(call.callerFunctionId, call.source);
-			if (!callsBySite.exists(key))
+			final key = callSiteKey(call.callerFunctionId, call.source, call.identity);
+			final first = callsBySite.get(key);
+			if (first == null)
 				callsBySite.set(key, call);
+			else if (!std.Type.enumEq(first.kind, call.kind))
+				throw new CBodyEmissionError('calls of `${call.methodFunctionId}` at one position have different plans');
 		}
 	}
 
@@ -183,17 +195,17 @@ class CBodyDispatchGraph {
 		return slotsByMethodId.get(methodId);
 
 	/** Recover the authoritative call decision for one exact typed call site. */
-	public function callFor(callerFunctionId:String, source:HxcSourceSpan):Null<CBodyDispatchCallInput>
-		return callsBySite.get(callSiteKey(callerFunctionId, source));
+	public function callFor(callerFunctionId:String, source:HxcSourceSpan, identity:String):Null<CBodyDispatchCallInput>
+		return callsBySite.get(callSiteKey(callerFunctionId, source, identity));
 
 	/**
-		An exact text key for one caller and source span. Each string part is
-		prefixed with its length, so no two different (caller, file, position)
+		An exact text key for one caller, source span and callee. Each string part is
+		prefixed with its length, so no two different (caller, file, position, callee)
 		combinations can produce the same key, whatever characters they hold.
 	**/
-	static function callSiteKey(callerFunctionId:String, source:HxcSourceSpan):String
+	static function callSiteKey(callerFunctionId:String, source:HxcSourceSpan, identity:String):String
 		return callerFunctionId.length + ":" + callerFunctionId + source.file.length + ":" + source.file + source.startLine + ":" + source.startColumn + ":"
-			+ source.endLine + ":" + source.endColumn;
+			+ source.endLine + ":" + source.endColumn + ":" + identity;
 
 	public static function empty():CBodyDispatchGraph
 		return new CBodyDispatchGraph([], [], [], []);
@@ -288,6 +300,8 @@ class CBodyDispatchCatalog {
 		final staticReceiver = receiverClass(access.receiver);
 		final receiverPath = staticReceiver == null ? classPath(declaration.get()) : classPath(staticReceiver.get());
 		final source = HaxeSourceSpan.fromPosition(expression.pos, callerSourcePath);
+		final identity = callIdentity(access, call.arguments, callerSpecialization, context.profile, expression.pos,
+			(position, node) -> unsupportedAt(position, callerSourcePath, node));
 		var directReason = directReason(access.receiver, declaration, field);
 		if (directReason == null && needsExactTarget(declaration, access.field)) {
 			if (declaration.get().isInterface)
@@ -332,7 +346,7 @@ class CBodyDispatchCatalog {
 				target = specialize(target, ownerArguments.concat(methodArguments), new CGenericSpecializationReason(callerFunctionId, source, expression.pos));
 			}
 			final targetId = target == null ? methodId : CBodyLowering.functionInputId(target);
-			calls.push(new CBodyDispatchCallInput(callerFunctionId, targetId, receiverPath, CBDDirect(targetId, directReason), source));
+			calls.push(new CBodyDispatchCallInput(callerFunctionId, targetId, receiverPath, CBDDirect(targetId, directReason), source, identity));
 			return target == null ? [] : [target];
 		}
 		if (declaration.get().params.length != 0 || field.params.length != 0)
@@ -350,12 +364,14 @@ class CBodyDispatchCatalog {
 			final receiverInterface = staticReceiver != null && staticReceiver.get().isInterface ? staticReceiver : declaration;
 			final slot = requireInterfaceSlot(receiverInterface, field);
 			slotsByMethodId.set(methodId, slot);
-			calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDInterface(slot.id, "ordinary-interface-method"), source));
+			calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDInterface(slot.id, "ordinary-interface-method"), source,
+				identity));
 			return selectedImplementations();
 		}
 		final slot = requireSlot(declaration, access.field);
 		slotsByMethodId.set(methodId, slot);
-		calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDVirtual(slot.id, "ordinary-overridable-instance-method"), source));
+		calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDVirtual(slot.id, "ordinary-overridable-instance-method"), source,
+			identity));
 		return selectedImplementations();
 	}
 
@@ -852,6 +868,43 @@ class CBodyDispatchCatalog {
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): instanceAccess(inner);
 			case _: null;
 		};
+	}
+
+	/**
+		Name the exact callee of one instance call: method, receiver class and type arguments.
+
+		Discovery stores this name with each planned call, and lowering asks for the
+		plan with the same name. An inlined body such as `width() * 10 + height()`
+		puts both calls at one position, so the position cannot tell them apart. The
+		receiver class matters too, because a final class can make a call direct.
+	**/
+	public static function callIdentity(access:CBodyInstanceCallAccess, arguments:Array<TypedExpr>, callerSpecialization:Null<CGenericFunctionSpecialization>,
+			profile:CProfile, position:Position, fail:(Position, String) -> Void):String {
+		final declaration = declaringClass(access.owner, access.field);
+		final definition = declaration.get();
+		final field = access.field.get();
+		final methodId = CBodyLowering.methodId(classPath(definition), field.name);
+		final receiver = receiverClass(access.receiver);
+		final parts = [
+			methodId,
+			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : classPath(receiver.get())
+		];
+		var fieldType = field.type;
+		if (definition.params.length != 0 && definition.params.length == access.ownerArguments.length) {
+			final canonicalizer = new CGenericTypeCanonicalizer(profile);
+			final closed = access.ownerArguments.map(argument ->
+				canonicalizer.normalize(callerSpecialization == null ? argument : callerSpecialization.apply(argument), position, fail,
+				'TCall(instance-owner-specialization:$methodId)'));
+			for (argument in closed)
+				parts.push(argument.key);
+			fieldType = TypeTools.applyTypeParameters(fieldType, definition.params, closed.map(argument -> argument.type));
+		}
+		if (field.params.length != 0)
+			for (argument in CGenericCallResolver.resolve(methodId, fieldType, field.params, access.calleeType, arguments.map(argument -> argument.t),
+				callerSpecialization, profile, position, fail)
+				.arguments)
+				parts.push(argument.key);
+		return CGenericSpecializationContract.canonicalArray(parts);
 	}
 
 	public static function isSuperReceiver(receiver:TypedExpr):Bool {

@@ -76,6 +76,7 @@ import reflaxe.c.lowering.CBodyClass.CPreparedBodyClass;
 import reflaxe.c.lowering.CBodyClass.CPreparedBodyClassField;
 import reflaxe.c.lowering.CBodyConstructor.CBodyConstructorInput;
 import reflaxe.c.lowering.CBodyConstructor.CLoweredBodyConstructor;
+import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchCallInput;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchGraph;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchCatalog;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchPreparer;
@@ -3945,7 +3946,7 @@ private class MutableAggregateBorrowPlanner {
 					source.localIds.push(info.aliases.get(variable.id));
 				case TCall(callee, arguments):
 					final target = directTarget(context, info, value.pos, callee, arguments, byId, dispatch);
-					final targets = target == null ? tableTargets(info, value.pos, dispatch) : [target.id];
+					final targets = target == null ? tableTargets(context, info, value.pos, callee, arguments, dispatch) : [target.id];
 					if (targets.length == 0 || Lambda.exists(targets, id -> !byId.exists(id)))
 						source.shared = true;
 					for (id in targets)
@@ -3961,9 +3962,21 @@ private class MutableAggregateBorrowPlanner {
 		return source;
 	}
 
+	/** Find the dispatch decision for one instance call, or `null` when the graph has none. */
+	static function plannedCall(context:CompilationContext, caller:MutableAggregateBorrowFunctionInfo, position:Position, callee:TypedExpr,
+			arguments:Array<TypedExpr>, dispatch:CBodyDispatchGraph):Null<CBodyDispatchCallInput> {
+		final access = CBodyDispatchCatalog.instanceAccess(callee);
+		if (access == null)
+			return null;
+		return dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath),
+			CBodyDispatchCatalog.callIdentity(access, arguments, caller.input.specialization, context.profile, position,
+				(failurePosition, node) -> rejectAt(context, caller, failurePosition, node)));
+	}
+
 	/** List every method that a planned virtual or interface call can run; empty for other calls. */
-	static function tableTargets(caller:MutableAggregateBorrowFunctionInfo, position:Position, dispatch:CBodyDispatchGraph):Array<String> {
-		final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath));
+	static function tableTargets(context:CompilationContext, caller:MutableAggregateBorrowFunctionInfo, position:Position, callee:TypedExpr,
+			arguments:Array<TypedExpr>, dispatch:CBodyDispatchGraph):Array<String> {
+		final planned = plannedCall(context, caller, position, callee, arguments, dispatch);
 		if (planned == null)
 			return [];
 		return switch planned.kind {
@@ -4038,7 +4051,7 @@ private class MutableAggregateBorrowPlanner {
 			case TField(receiver, FInstance(owner, _, fieldReference)):
 				final field = fieldReference.get();
 				final declaration = CBodyDispatchCatalog.declaringClass(owner, fieldReference);
-				final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(callPosition, caller.input.sourcePath));
+				final planned = plannedCall(context, caller, callPosition, callee, arguments, dispatch);
 				if (planned != null) {
 					switch planned.kind {
 						case CBDDirect(targetFunctionId, _): byId.get(targetFunctionId);
@@ -17644,7 +17657,8 @@ private class FunctionBuilder {
 		};
 		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
-		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos));
+		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos),
+			CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
 		final plannedDirect = callPlan == null ? null : switch callPlan.kind {
 			case CBDDirect(targetFunctionId, reason): {targetFunctionId: targetFunctionId, reason: reason};
 			case CBDVirtual(_, _) | CBDInterface(_, _): null;

@@ -1861,6 +1861,7 @@ def check_mutable_record_negative_cases(*, connect: str | None = None) -> None:
             "mutation_temporary": "mutable-record-borrow-requires-stable-local-or-incoming-borrow",
             "mutation_escape": "mutable-record-identity-escapes-direct-call",
             "mutation_constructor_escape": "mutable-record-identity-escapes-direct-call",
+            "mutation_inlined_origin": "mutable-record-write-would-change-only-a-copy",
             "mutation_interface_origin": "mutable-record-write-would-change-only-a-copy",
             "mutation_kept_by_abstract": "mutable-record-identity-escapes-direct-call",
             "mutation_kept_by_call": "mutable-record-identity-escapes-direct-call",
