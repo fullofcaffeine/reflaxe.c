@@ -83,7 +83,12 @@ typedef struct hxc_value {
   } payload;
 } hxc_value;
 
-/** Invalid zero state suitable only as an output sentinel before construction. */
+/**
+ * The zero state, which a caller can use before a constructor sets the value.
+ *
+ * New object storage is zero, so this is also a Dynamic field that no code has
+ * assigned. It has no type descriptor, but it is a valid null.
+ */
 #define HXC_VALUE_INVALID_INITIALIZER \
   { NULL, HXC_DYNAMIC_STORAGE_INLINE_NULL, { false } }
 
@@ -92,7 +97,8 @@ HXC_API bool hxc_dynamic_type_is_valid(const hxc_dynamic_type *type);
 
 /**
  * Check the descriptor and active tag. A wrapper or static token also needs a
- * non-null payload; a managed reference can be null.
+ * non-null payload; a managed reference can be null. The zero state has no
+ * descriptor and is valid.
  */
 HXC_API bool hxc_value_is_valid(const hxc_value *value);
 
@@ -156,8 +162,8 @@ HXC_API hxc_status hxc_value_init_static_token(
 );
 
 /**
- * Report whether one valid carrier is the canonical Dynamic null or a null
- * managed reference.
+ * Report whether one valid carrier is the canonical Dynamic null, the zero
+ * state, or a null managed reference.
  *
  * A null String, Array or function lies inside a wrapper that this function
  * cannot read, so it reports false for them. Generated code tests those itself.

@@ -2103,6 +2103,10 @@ class CBodyEmitter {
 			case IRDUnbox(valueId, operationId, failure):
 				final adapter = dynamicOperationType(operationId, "unbox", fn.id);
 				emitDynamicUnbox(statements, state, instruction, requireValue(state.values, valueId, fn.id), adapter, failure, fn);
+			case IRDIsNull(valueId):
+				final value = requireValue(state.values, valueId, fn.id);
+				recordPureResult(statements, state.values, state.referencedValues, instruction, requireResult(instruction, fn.id),
+					dynamicIsNullExpression(value, instruction.id, fn.id), state.lineDirectives, fn.id);
 			case IRDEqual(leftValueId, rightValueId, operationId):
 				final operationPlan = requireDynamicOperation(operationId, fn.id);
 				final adapters = switch operationPlan.kind {
@@ -2307,9 +2311,9 @@ class CBodyEmitter {
 		if (name == null)
 			return fail(("Dynamic unbox result `" + result.id + "` in `" + fn.id + "` has no finalized temporary"));
 		final declaration = typedDeclarator(result.type, DName(name));
-		final nullType = acceptsDynamicNull(adapter) ? dynamicTypeOfCategory(IRDCNull) : null;
+		final acceptsNull = acceptsDynamicNull(adapter);
 		final intType = adapter.prepared.storage == IRDSInlineFloat64 ? dynamicTypeOfCategory(IRDCInt) : null;
-		final statements = nullType == null && intType == null ? outer : [];
+		final statements = !acceptsNull && intType == null ? outer : [];
 		outer.push(SDecl({
 			storage: [],
 			alignments: [],
@@ -2356,8 +2360,8 @@ class CBodyEmitter {
 		};
 		if (call != null)
 			emitDynamicFailureCheck(statements, call, failure, state, instruction.id, fn);
-		if (nullType != null)
-			outer.push(SIf(EUnary(LogicalNot, dynamicHasType(carrier, nullType)), SBlock(statements), null));
+		if (acceptsNull)
+			outer.push(SIf(EUnary(LogicalNot, dynamicIsPlainNull(carrier)), SBlock(statements), null));
 		if (intType != null)
 			// Every 32-bit Int fits a C `double` exactly.
 			outer.push(SIf(dynamicHasType(carrier, intType), SBlock([
@@ -2849,17 +2853,53 @@ class CBodyEmitter {
 		decides which payload member C may read.
 	**/
 	function dynamicNullExpression(value:CExpr, adapter:CLoweredBodyDynamicType, instructionId:String, functionId:String):Null<CExpr> {
-		final payloadIsNull = switch adapter.prepared.category {
-			case IRDCNull: return dynamicHasType(value, adapter);
+		final payloadIsNull = dynamicNullPayload(value, adapter, instructionId, functionId);
+		return switch payloadIsNull {
+			case null: null;
+			case EBool(true): dynamicHasType(value, adapter);
+			case _: EBinary(LogicalAnd, dynamicHasType(value, adapter), payloadIsNull);
+		};
+	}
+
+	/**
+		Test the payload of a value that is known to have this exact type.
+
+		The result is `true` for the null type itself and `null` for a type without
+		a null value.
+	**/
+	function dynamicNullPayload(value:CExpr, adapter:CLoweredBodyDynamicType, instructionId:String, functionId:String):Null<CExpr>
+		return switch adapter.prepared.category {
+			case IRDCNull: EBool(true);
 			case IRDCObject if (adapter.prepared.storage == IRDSManagedReference):
 				EBinary(Equal, dynamicPayload(value, CBRNDynamicPayloadObjectField), ENull);
 			case IRDCString:
 				EBinary(Equal, EMember(dynamicWrapperValue(value, adapter, instructionId, functionId), new CIdentifier("data"), false), ENull);
 			case IRDCArray | IRDCFunction:
 				EBinary(Equal, dynamicWrapperValue(value, adapter, instructionId, functionId), ENull);
-			case IRDCBool | IRDCInt | IRDCFloat | IRDCObject | IRDCEnum | IRDCTypeValue: return null;
+			case IRDCBool | IRDCInt | IRDCFloat | IRDCObject | IRDCEnum | IRDCTypeValue: null;
 		};
-		return EBinary(LogicalAnd, dynamicHasType(value, adapter), payloadIsNull);
+
+	/**
+		Test a Dynamic value of unknown exact type for null.
+
+		All object references share one payload member, so one test covers every
+		class. A null String, Array, or function lies inside the wrapper of its own
+		type, so each such type of the program needs its own test.
+	**/
+	function dynamicIsNullExpression(value:CExpr, instructionId:String, functionId:String):CExpr {
+		var result = dynamicIsPlainNull(value);
+		final plan = dynamicPlan;
+		if (plan == null)
+			return fail('Dynamic null test `$instructionId` in `$functionId` lost the Dynamic plan');
+		for (adapter in plan.types) {
+			if (adapter.prepared.storage == IRDSManagedReference || adapter.prepared.storage == IRDSInlineNull)
+				continue;
+			final payloadIsNull = dynamicNullPayload(value, adapter, instructionId, functionId);
+			if (payloadIsNull != null)
+				result = EConditional(dynamicHasType(value, adapter), payloadIsNull, result);
+		}
+		return EConditional(dynamicHasStorage(value, CBRNDynamicStorageManagedReference),
+			EBinary(Equal, dynamicPayload(value, CBRNDynamicPayloadObjectField), ENull), result);
 	}
 
 	/** Read one exact typed value from a descriptor-guarded wrapper payload. */
@@ -2873,8 +2913,22 @@ class CBodyEmitter {
 	}
 
 	static function dynamicHasType(value:CExpr, adapter:CLoweredBodyDynamicType):CExpr
-		return EBinary(Equal, EMember(value, CBodyRuntimeNames.identifier(CBRNDynamicTypeField), false),
-			EUnary(AddressOf, EIdentifier(adapter.descriptorName)));
+		return adapter.prepared.storage == IRDSInlineNull ? dynamicIsPlainNull(value) : EBinary(Equal,
+			EMember(value, CBodyRuntimeNames.identifier(CBRNDynamicTypeField), false), EUnary(AddressOf, EIdentifier(adapter.descriptorName)));
+
+	/**
+		Test for a null that has no exact type of its own.
+
+		The test looks at the storage and not at the type. A field that was never
+		assigned consists of zero bytes: it has no type yet, but zero is the storage
+		of null, and Haxe also reads such a field as null.
+	**/
+	static function dynamicIsPlainNull(value:CExpr):CExpr
+		return dynamicHasStorage(value, CBRNDynamicStorageInlineNull);
+
+	static function dynamicHasStorage(value:CExpr, storage:CBodyRuntimeName):CExpr
+		return EBinary(Equal, EMember(value, CBodyRuntimeNames.identifier(CBRNDynamicActiveStorageField), false),
+			EIdentifier(CBodyRuntimeNames.identifier(storage)));
 
 	static function dynamicPayload(value:CExpr, field:CBodyRuntimeName):CExpr
 		return EMember(EMember(value, CBodyRuntimeNames.identifier(CBRNDynamicPayloadField), false), CBodyRuntimeNames.identifier(field), false);

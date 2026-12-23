@@ -493,6 +493,8 @@ class CBodyValueCoalescingPlanner {
 				addUse(callableValueId, site);
 				addValues(arguments);
 				collectFailureUses(failure, site);
+			case IRDIsNull(valueId):
+				addUse(valueId, site);
 			case IRDEqual(leftValueId, rightValueId, _):
 				addUse(leftValueId, site);
 				addUse(rightValueId, site);

@@ -2914,7 +2914,7 @@ private class HxcIRValidationState {
 					case IRDUnbox(_, _, failure) | IRDGet(_, _, failure) | IRDSet(_, _, _, failure) | IRDCall(_, _, _, failure) | IRDInvoke(_, _, _, failure):
 						for (valueId in failure.arguments)
 							reject(valueId, "a Dynamic failure edge");
-					case IRDEqual(_, _, _):
+					case IRDEqual(_, _, _) | IRDIsNull(_):
 				}
 			case IRIOAtomic(operation):
 				for (valueId in atomicInstructionOperandValueUses(operation))
@@ -3038,7 +3038,7 @@ private class HxcIRValidationState {
 					case IRDBoxNull(_) | IRDBoxTypeToken(_):
 					case IRDUnbox(_, _, failure) | IRDGet(_, _, failure) | IRDSet(_, _, _, failure) | IRDCall(_, _, _, failure) | IRDInvoke(_, _, _, failure):
 						rejectValues(failure.arguments, "a Dynamic failure-edge argument");
-					case IRDEqual(_, _, _):
+					case IRDEqual(_, _, _) | IRDIsNull(_):
 				}
 			case IRIOAtomic(operation):
 				for (valueId in atomicInstructionOperandValueUses(operation))
@@ -4285,6 +4285,10 @@ private class HxcIRValidationState {
 				requireDynamicOperationKind(operationId, "equal", path, instruction.source);
 				if (instruction.result != null && instruction.result.type != IRTBool)
 					add(path, "Dynamic equality result must have Bool type", instruction.source);
+			case IRDIsNull(valueId):
+				requireDynamicValue(valueId, "null test");
+				if (instruction.result != null && instruction.result.type != IRTBool)
+					add(path, "Dynamic null test result must have Bool type", instruction.source);
 		}
 	}
 

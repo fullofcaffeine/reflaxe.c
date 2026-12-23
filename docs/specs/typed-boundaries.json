@@ -626,6 +626,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/unknown-null/Main.hx",
+      "line": 2,
+      "column": 34,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.UnknownDynamic",
+      "typedModel": "HxcIRType.IRTDynamic value tested by IRDIsNull without an exact type",
+      "sourceLine": "private typedef UnknownDynamic = Dynamic;",
+      "justification": "The fixture must pass real Dynamic values through parameters, payloads and fields to hide their exact type from the compiler.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/object-enum-map/negative/dynamic_key/Main.hx",
       "line": 6,
       "column": 29,

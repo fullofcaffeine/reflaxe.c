@@ -416,7 +416,7 @@ function instructionFailureEdge(kind:HxcIRInstructionKind):Null<HxcIRFailureEdge
 		case IRIODynamic(operation): switch operation {
 				case IRDUnbox(_, _,
 					failure) | IRDGet(_, _, failure) | IRDSet(_, _, _, failure) | IRDCall(_, _, _, failure) | IRDInvoke(_, _, _, failure): failure;
-				case IRDBox(_, _) | IRDBoxNull(_) | IRDBoxTypeToken(_) | IRDEqual(_, _, _): null;
+				case IRDBox(_, _) | IRDBoxNull(_) | IRDBoxTypeToken(_) | IRDEqual(_, _, _) | IRDIsNull(_): null;
 			};
 		case IRIOSequence(_) | IRIOConstant(_) | IRIOFunctionReference(_) | IRIOLoad(_) | IRIOStore(_, _) | IRIOAddress(_) | IRIOBorrowClassField(_) |
 			IRIOAtomic(_) | IRIOUnary(_, _, _) | IRIOBinary(_, _, _, _) | IRIOException(_) | IRIOConstructAggregate(_, _) | IRIOZeroAggregate(_) |
@@ -460,7 +460,7 @@ function walkCall(call:HxcIRCall, site:HxcIRTraversalSite, visitor:HxcIRTraversa
 
 function walkDynamicInstruction(operation:HxcIRDynamicInstruction):Void {
 	switch operation {
-		case IRDBox(_, _) | IRDBoxNull(_) | IRDBoxTypeToken(_) | IRDEqual(_, _, _):
+		case IRDBox(_, _) | IRDBoxNull(_) | IRDBoxTypeToken(_) | IRDEqual(_, _, _) | IRDIsNull(_):
 		case IRDUnbox(_, _, _) | IRDGet(_, _, _) | IRDSet(_, _, _, _) | IRDCall(_, _, _, _) | IRDInvoke(_, _, _, _):
 	}
 }

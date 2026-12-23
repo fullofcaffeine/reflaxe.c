@@ -362,6 +362,7 @@ class HxcIRUseDef {
 			case IRDCall(callableValueId, arguments, _, failure) | IRDInvoke(callableValueId, arguments, _, failure):
 				[callableValueId].concat(arguments).concat(failure.arguments);
 			case IRDEqual(leftValueId, rightValueId, _): [leftValueId, rightValueId];
+			case IRDIsNull(valueId): [valueId];
 		};
 
 	static function placeValueUses(place:HxcIRPlace):Array<String> {

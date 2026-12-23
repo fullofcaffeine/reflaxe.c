@@ -335,7 +335,9 @@ stays in a typed wrapper field; it never passes through `void *` or an integer.
 Constructors and readers validate both the immutable type descriptor and the
 active payload tag before inspecting a union member. Invalid tags, mismatched
 descriptor categories, null wrappers, and wrong readers return
-`HXC_STATUS_INVALID_ARGUMENT` without changing the caller's output. The scalar
+`HXC_STATUS_INVALID_ARGUMENT` without changing the caller's output. A value of
+zero bytes has no descriptor but is a valid null, because new object storage is
+zero: a `Dynamic` field reads as null until the program assigns it. The scalar
 carrier closure is exactly `runtime-base + status + dynamic`; it allocates
 nothing and does not select object descriptors or collection.
 
@@ -369,7 +371,11 @@ declares itself. A call of an inherited method stops with `HXC1001`.
 
 A `Dynamic` value read from an enum payload has no known exact type. The program
 can store it, pass it on, or read it into a typed local, which checks the value.
-A field access, call, or comparison on it is rejected with `HXC1001`.
+A field access, a call, or a comparison with another value is rejected with
+`HXC1001`. A comparison with the literal `null` always works, because it needs no
+exact type: generated C checks for a null object and for a null String, Array, or
+function of each type that the program stores. The case
+`test/differential/dynamic-runtime/unknown-null` compares the answers with Eval.
 
 A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
 For each read, the compiler finds every assignment that can supply the value. A

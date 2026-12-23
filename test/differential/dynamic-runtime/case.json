@@ -35,6 +35,7 @@
     "test/differential/dynamic-runtime/null-method/Main.hx",
     "test/differential/dynamic-runtime/null-scalar/Main.hx",
     "test/differential/dynamic-runtime/nulls/Main.hx",
+    "test/differential/dynamic-runtime/unknown-null/Main.hx",
     "test/differential/dynamic-runtime/numbers/Main.hx",
     "test/differential/dynamic-runtime/reads/Main.hx",
     "test/differential/dynamic-runtime/results/Main.hx",

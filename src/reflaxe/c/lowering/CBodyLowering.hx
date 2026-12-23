@@ -5581,6 +5581,10 @@ private class FunctionBuilder {
 								discoverDynamicArguments(callee, arguments);
 							TypedExprTools.iter(expression, visit);
 					}
+				case TBinop(OpEq | OpNotEq, left, right) if (dynamicNullTestOperand(left, right) != null):
+					// A null test names no exact type, so only its operand needs a plan.
+					visit(left);
+					visit(right);
 				case TBinop(OpEq | OpNotEq, left, right) if (isDynamicSourceType(left.t) || isDynamicSourceType(right.t)):
 					final leftAdapter = discoverDynamicOperand(left, "Dynamic equality left");
 					final rightAdapter = discoverDynamicOperand(right, "Dynamic equality right");
@@ -13695,6 +13699,38 @@ private class FunctionBuilder {
 		return lowerBinaryValues(expression, operation, stableLeftValue, rightValue, "binary");
 	}
 
+	/** The Dynamic operand of `value == null` or `null == value`, or `null` for another comparison. */
+	function dynamicNullTestOperand(left:TypedExpr, right:TypedExpr):Null<TypedExpr> {
+		final leftIsNull = isNullConstantExpression(left);
+		if (leftIsNull == isNullConstantExpression(right))
+			return null;
+		final operand = leftIsNull ? right : left;
+		return isDynamicSourceType(operand.t) ? operand : null;
+	}
+
+	/**
+		Compare one Dynamic value with the literal null.
+
+		The value records at run time whether it is null, so its exact type can be
+		unknown, as for an enum payload or a parameter.
+	**/
+	function lowerDynamicNullTest(expression:TypedExpr, operation:Binop, tested:TypedExpr):LoweredValue {
+		final boolMapping = bodyValueType(expression.t, expression.pos, "Dynamic(null-test-result)");
+		if (boolMapping.irType != IRTBool)
+			return unsupported(expression, "Dynamic(null-test-result-is-not-Bool)");
+		final value = lowerValue(tested);
+		if (value.mapping.kind != CBVKDynamic)
+			return unsupported(tested, "Dynamic(null-test-operand-is-not-Dynamic)");
+		final isNull:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(isNull, IRIODynamic(IRDIsNull(value.id)), sourceSpan(expression.pos), "dynamic-is-null");
+		registerDynamicRequirement("equal", expression);
+		if (operation == OpEq)
+			return {id: isNull.id, type: IRTBool, mapping: boolMapping};
+		final result:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(result, IRIOUnary("haxe.bool.not", isNull.id, IRIStatic), sourceSpan(expression.pos), "dynamic-is-not-null");
+		return {id: result.id, type: result.type, mapping: boolMapping};
+	}
+
 	/**
 		Compare two Dynamic values whose possible exact types are known.
 
@@ -13709,6 +13745,9 @@ private class FunctionBuilder {
 		false for one object, so the compiler rejects it.
 	**/
 	function lowerDynamicEquality(expression:TypedExpr, operation:Binop, left:TypedExpr, right:TypedExpr):LoweredValue {
+		final tested = dynamicNullTestOperand(left, right);
+		if (tested != null)
+			return lowerDynamicNullTest(expression, operation, tested);
 		final leftValue = lowerDynamicOperand(left, "equality left");
 		final stagedLeft = stageFlowValue(leftValue, left, expressionCreatesFlow(right), "dynamic-equality-left");
 		final rightValue = lowerDynamicOperand(right, "equality right");
