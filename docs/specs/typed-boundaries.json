@@ -191,6 +191,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/member-names/Main.hx",
+      "line": 2,
+      "column": 33,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.MemberDynamic",
+      "typedModel": "HxcIRType.IRTDynamic value held by a member with the name of its runtime type",
+      "sourceLine": "private typedef MemberDynamic = Dynamic;",
+      "justification": "The fixture needs real Dynamic members to check that C++ accepts their generated names.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers, and compiles the headers as C++17.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/negative/ambiguous-member/Main.hx",
       "line": 23,
       "column": 12,
@@ -906,6 +921,21 @@
       "sourceLine": "typedef DynamicValue = Dynamic;",
       "justification": "The fixture assigns new objects directly to a real Dynamic field and local, so it needs the untyped carrier.",
       "validation": "One alias contains the untyped spelling. Every read goes into a typed local, where generated C checks the exact type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/selected_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value selected by a conditional or switch and compared with null",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture selects a real Dynamic value with a conditional and a switch, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. The value is only compared with null and never read as another type.",
       "testEvidence": [
         "test/function_lowering/run.py"
       ]

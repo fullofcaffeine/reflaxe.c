@@ -2049,6 +2049,24 @@ private typedef StagedFlowValue = {
 	final position:Position;
 }
 
+/** What differs between the constructor calls that share `lowerConstructorArguments`. */
+private typedef ConstructorArgumentPlan = {
+	/** Names the compiler temporaries of these arguments in generated C. */
+	final role:String;
+
+	/** Names the unsupported node when an argument has the wrong type. */
+	final valueNode:(index:Int) -> String;
+
+	/** Names the unsupported node when an argument would let a borrowed object escape. */
+	final borrowNode:(index:Int) -> String;
+
+	/** Whether a parameter that only borrows its object accepts a borrowed one. */
+	final mayBorrow:Bool;
+
+	/** Return the unsupported node of an argument that must not be evaluated at all. */
+	final refusal:(argument:TypedExpr, index:Int) -> Null<String>;
+}
+
 /** One source record identity backed by owned storage or an incoming pointer. */
 private enum MutableAggregateIdentityBinding {
 	MAIBOwned(place:HxcIRPlace, mapping:CBodyValueType);
@@ -5539,6 +5557,17 @@ private class FunctionBuilder {
 							visit(left);
 							visit(right);
 					}
+				// Each arm of a Dynamic choice is boxed on its own, so each needs its own type.
+				case TIf(_, whenTrue, whenFalse) if (whenFalse != null && isDynamicSourceType(expression.t)):
+					discoverDynamicOperand(whenTrue, "TIf(true-value)");
+					discoverDynamicOperand(whenFalse, "TIf(false-value)");
+					TypedExprTools.iter(expression, visit);
+				case TSwitch(_, cases, defaultExpression) if (isDynamicSourceType(expression.t)):
+					for (item in cases)
+						discoverDynamicOperand(item.expr, "TSwitch(case-value)");
+					if (defaultExpression != null)
+						discoverDynamicOperand(defaultExpression, "TSwitch(default-value)");
+					TypedExprTools.iter(expression, visit);
 				case TField(receiver, FDynamic(name)):
 					discoverDynamicField(receiver, name, null, false, expression.pos);
 					visit(receiver);
@@ -7554,6 +7583,18 @@ private class FunctionBuilder {
 	}
 
 	/**
+		Tell whether a field is a number, a Bool, or an optional value that owns nothing.
+
+		An optional value cannot hold an interface, or a record with an object, today.
+		If that changes, the store must also reject a stack object that the field
+		would keep too long, as `rejectOwnedClassBorrow` does for arguments.
+	**/
+	static function needsOneFieldStore(type:CBodyValueType):Bool {
+		final optional = type.optionalValue();
+		return optional != null ? !optional.managedLifetime : type.primitiveMapping() != null && type.irType != IRTVoid;
+	}
+
+	/**
 		Initialize one final primitive field in its declaring constructor.
 
 		Haxe represents the legal constructor-only write as the same typed `=`
@@ -7562,6 +7603,9 @@ private class FunctionBuilder {
 		already zero-initialized object. This recognizer accepts the first direct
 		`this.field = value` for a prepared final primitive field; subsequent writes
 		fall through to the ordinary immutable-place diagnostic.
+
+		An optional value such as `Null<Int>` is a flag beside its payload. When the
+		payload owns nothing, the same single store is enough.
 	**/
 	function lowerFinalPrimitiveFieldInitializer(left:TypedExpr, right:TypedExpr):Bool {
 		switch prepared.role {
@@ -7589,7 +7633,7 @@ private class FunctionBuilder {
 				+ "`"));
 		final owner = self.mapping.classValue();
 		final field = owner == null ? null : owner.field(fieldName);
-		if (field == null || field.mutable || field.type.primitiveMapping() == null || field.type.irType == IRTVoid)
+		if (field == null || field.mutable || !needsOneFieldStore(field.type))
 			return false;
 		final value = coerce(lowerValue(right, field.type), field.type, right.pos, 'TField($fieldName:final-primitive-initializer)');
 		appendInstruction(null, IRIOStore(IRPField(IRPDereference(self.id), fieldName), value.id), sourceSpan(left.pos), "initialize-final-primitive-field");
@@ -7850,20 +7894,15 @@ private class FunctionBuilder {
 			return unsupported(right, 'TNew(owned-field-constructor-unavailable:$constructorId)');
 		final argumentExpressions = completeDirectCallArguments(right, construction.arguments, signature.arguments, 0, constructorId,
 			"owned-field-constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			final expected = signature.arguments[index].mapping;
-			if (expected.classValue() != null || referencesStackConstructedValue(argumentExpression))
-				return unsupported(argumentExpression, 'TNew(owned-field-argument:$index:class-alias-not-admitted)');
-			var argument = coerce(lowerValue(argumentExpression, expected), expected, argumentExpression.pos,
-				'TNew(owned-field-argument:$index,target=$constructorId)');
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "owned-field-constructor-argument",
+			valueNode: index -> 'TNew(owned-field-argument:$index,target=$constructorId)',
+			borrowNode: index -> 'TNew(owned-field-argument:$index:class-alias-not-admitted)',
+			mayBorrow: false,
+			refusal: (argument,
+				index) -> signature.arguments[index].mapping.classValue() != null
+					|| referencesStackConstructedValue(argument) ? 'TNew(owned-field-argument:$index:class-alias-not-admitted)' : null});
+
 		final virtualTable = dispatch.tableForInstance(child.instanceId);
 		if (virtualTable != null) {
 			appendInstruction(null, IRIOBindVirtualTable(target.place, virtualTable.input.id), sourceSpan(right.pos), "owned-class-field-bind-virtual-table");
@@ -8348,9 +8387,12 @@ private class FunctionBuilder {
 		final managedAggregateFlowCarrier = managedFlowCarrierAggregate != null && managedFlowCarrierAggregate.managedLifetime;
 		// Both records and tagged enums can own traced edges without ref-counted
 		// fields. Give their carrier a safe value before any branch can allocate.
+		// An interface or Dynamic reference has no null constant, so it uses the
+		// same zero start.
 		final tracedDirectFlowCarrier = compilerFlowCarrier
-			&& conditionalDirectValue(localMapping)
-			&& localMapping.containsCollectorManagedReference();
+			&& (conditionalDirectValue(localMapping)
+				&& localMapping.containsCollectorManagedReference()
+				|| startsAsZeroReference(localMapping));
 		final managedFlowCarrier = compilerFlowCarrier
 			&& (localMapping.irType == IRTManagedString
 				|| managedArrayFlowCarrier
@@ -8388,7 +8430,9 @@ private class FunctionBuilder {
 				// below proves every arm assigns; this defensive value prevents C
 				// uninitialized storage without becoming observable on an admitted path.
 				final result:HxcIRResult = {id: nextValueId(), type: localMapping.irType};
-				appendInstruction(result, IRIOConstant(defaultConstantAt(localMapping.irType, position, ("TVar(" + variable.name + ":flow-carrier)"))),
+				appendInstruction(result,
+					IRIOConstant(joinsCollectorReference(localMapping) ? IRCNull : defaultConstantAt(localMapping.irType, position,
+						("TVar(" + variable.name + ":flow-carrier)"))),
 					source, "flow-carrier-default");
 				registerDefaultStringRequirement(localMapping, source, position);
 				{id: result.id, type: result.type, mapping: localMapping};
@@ -8406,7 +8450,7 @@ private class FunctionBuilder {
 			rejectOwnedClassBorrow(value, position, ("TVar(" + variable.name + ":owned-class-borrow-escape)"));
 		final borrowedStackAlias = value != null && stackReferenceAlias && borrowedReferenceValueIds.exists(value.id);
 		// The value can have an unknown exact type. A use that needs the type checks it.
-		if (localMapping.kind == CBVKDynamic && value == null)
+		if (localMapping.kind == CBVKDynamic && value == null && !tracedDirectFlowCarrier)
 			return unsupportedAt(position, ("TVar(" + variable.name + ":Dynamic-requires-exact-initializer)"));
 		locals.push({
 			id: localId,
@@ -8632,26 +8676,14 @@ private class FunctionBuilder {
 			unsupportedAt(position, ("TNew(non-class-local:" + variable.name + ")"));
 
 		// Haxe evaluates constructor arguments before entering the constructor body.
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference) {
-				unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
-			}
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'constructor-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(owned-class-borrow-escape:constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "constructor-argument",
+			valueNode: index -> 'TNew(argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument,
+				index) -> referencesStackConstructedValue(argument)
+					&& !signature.arguments[index].borrowedReference ? 'TNew(stack-reference-escape:constructor-argument:$index)' : null});
 
 		final source = sourceSpan(position);
 		final self = lowerStackConstructedObject(expression, signature, targetId, arguments, source, variable.name, constructedClass);
@@ -8792,6 +8824,9 @@ private class FunctionBuilder {
 				source: source
 			});
 			fieldCleanupActionIds.push(cleanupId);
+			if (entry.field.type.bytesValue() != null)
+				runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "cleanup-release",
+					"haxe.io.Bytes field `" + constructedClass.haxePath + "." + fieldPath + "` lifetime", source, expression.pos));
 		}
 
 		// The runtime can release a field that is still empty, so registering before
@@ -8879,26 +8914,14 @@ private class FunctionBuilder {
 		if (signature == null)
 			return unsupported(expression, 'TNew(unavailable-constructor:$targetId)');
 		final argumentExpressions = completeDirectCallArguments(expression, construction.arguments, signature.arguments, 0, targetId, "constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference)
-				return unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedEnum(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(owned-class-borrow-escape:constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "constructed-receiver-argument",
+			valueNode: index -> 'TNew(argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument,
+				index) -> referencesStackConstructedValue(argument)
+					&& !signature.arguments[index].borrowedReference ? 'TNew(stack-reference-escape:constructor-argument:$index)' : null});
 
 		final source = sourceSpan(expression.pos);
 		final self = lowerStackConstructedObject(expression, signature, targetId, arguments, source, "constructed-receiver", classValue);
@@ -8993,24 +9016,13 @@ private class FunctionBuilder {
 		final argumentExpressions = completeDirectCallArguments(expression, construction.arguments, signature.arguments, 0, targetId,
 			"managed-constructor-argument");
 
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final sourceArgument = argumentExpressions[index];
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(sourceArgument, signature.arguments[index].mapping), signature.arguments[index].mapping, sourceArgument.pos,
-				'TNew(managed-argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedEnum(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, sourceArgument.pos, 'TNew(owned-class-borrow-escape:managed-constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "managed-constructor-argument",
+			valueNode: index -> 'TNew(managed-argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:managed-constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (_, _) -> null
+		});
 
 		final source = sourceSpan(expression.pos);
 		final allocated:HxcIRResult = {id: nextValueId(), type: signature.selfMapping.irType};
@@ -9058,6 +9070,45 @@ private class FunctionBuilder {
 		return coerce(self, target, expression.pos, 'TNew(managed-result:$targetId)');
 	}
 
+	/**
+		Evaluate the arguments of one constructor call from left to right.
+
+		All forms of construction share this step: a collected object, a stack
+		object, an owned child field, and a call to the base constructor. An
+		argument can be a conditional, which ends the current HxcIR block. Every
+		value computed before it is therefore saved in a local, and all of them are
+		loaded again when the last argument is complete.
+	**/
+	function lowerConstructorArguments(expressions:Array<TypedExpr>, parameters:Array<PreparedParameter>, plan:ConstructorArgumentPlan):Array<String> {
+		final staged:Array<StagedFlowValue> = [];
+		for (index in 0...expressions.length) {
+			final argument = expressions[index];
+			final parameter = parameters[index];
+			final refusal = plan.refusal(argument, index);
+			if (refusal != null)
+				return unsupported(argument, refusal);
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
+			var value = coerce(lowerValue(argument, parameter.mapping), parameter.mapping, argument.pos, plan.valueNode(index));
+			openOperandDepth--;
+			final role = '${plan.role}-$index';
+			value = stabilizeFreshManagedString(value, argument.pos, role);
+			value = stabilizeFreshManagedArray(value, argument.pos, role);
+			value = stabilizeFreshManagedBytes(value, argument.pos, role);
+			value = stabilizeFreshManagedEnum(value, argument.pos, role);
+			value = stabilizeFreshManagedAggregate(value, argument.pos, role);
+			value = stabilizeFreshManagedOptional(value, argument.pos, role);
+			if (!plan.mayBorrow || !parameter.borrowedReference)
+				rejectOwnedClassBorrow(value, argument.pos, plan.borrowNode(index));
+			staged.push(stageFlowValue(value, argument, laterExpressionCreatesFlow(expressions, index), role));
+		}
+		return [
+			for (index => value in staged)
+				restoreStagedLoweredValue(value, '${plan.role}-$index-load').id
+		];
+	}
+
 	function lowerSuperCall(expression:TypedExpr, callArguments:Array<TypedExpr>):Void {
 		final signature = switch prepared.role {
 			case PBRConstructor(value): value;
@@ -9073,26 +9124,17 @@ private class FunctionBuilder {
 		final self = selfValue;
 		if (self == null)
 			throw new CBodyEmissionError(("constructor `" + prepared.irId + "` lost its self parameter"));
+		final baseArguments = lowerConstructorArguments(argumentExpressions, target.arguments, {
+			role: "super-constructor-argument",
+			valueNode: index -> 'TCall(super:argument:$index,target=$baseId)',
+			borrowNode: index -> 'TCall(owned-class-borrow-escape:super-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument, index) -> referencesStackConstructedValue(argument) ? 'TNew(stack-reference-escape:super-argument:$index)' : null
+		});
+		// An argument can end the current block, so the self pointer is converted after it.
 		final baseSelf = coerce(self, target.selfMapping, expression.pos, 'TCall(super:self,target=$baseId)');
-		final arguments:Array<String> = [baseSelf.id];
-		for (index in 0...argumentExpressions.length) {
-			final argument = argumentExpressions[index];
-			if (referencesStackConstructedValue(argument))
-				unsupported(argument, 'TNew(stack-reference-escape:super-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var converted = coerce(lowerValue(argument, target.arguments[index].mapping), target.arguments[index].mapping, argument.pos,
-				'TCall(super:argument:$index,target=$baseId)');
-			openOperandDepth--;
-			converted = stabilizeFreshManagedString(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedArray(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedBytes(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedAggregate(converted, argument.pos, 'super-constructor-argument-$index');
-			if (!target.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(converted, argument.pos, 'TCall(owned-class-borrow-escape:super-argument:$index)');
-			arguments.push(converted.id);
-		}
+		final arguments = [baseSelf.id].concat(baseArguments);
+
 		if (target.input.elided)
 			return;
 		if (!functionsById.exists(baseId))
@@ -11830,6 +11872,7 @@ private class FunctionBuilder {
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(result-type)") : expectedMapping;
 		switch resultMapping.kind {
 			case CBVKPrimitive(_) | CBVKStaticString(_) | CBVKManagedString(_) | CBVKCString | CBVKAggregate(_) | CBVKFunction(_, _):
+			case _ if (joinsCollectorReference(resultMapping)):
 			case _:
 				return unsupported(expression, ("TSwitch(result-type:" + resultMapping.cSpelling + ")"));
 		}
@@ -11839,7 +11882,8 @@ private class FunctionBuilder {
 		final source = sourceSpan(expression.pos);
 		final managedStringResult = resultMapping.irType == IRTManagedString;
 		final functionResult = resultMapping.kind.match(CBVKFunction(_, _));
-		final initialResultId:Null<String> = if (managedStringResult) {
+		final referenceResult = joinsCollectorReference(resultMapping);
+		final initialResultId:Null<String> = if (managedStringResult || referenceResult) {
 			null;
 		} else switch resultMapping.kind {
 			case CBVKAggregate(_) | CBVKFunction(_, _): null;
@@ -11857,6 +11901,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "switch-function-result");
 			appendInstruction(null, IRIODeclareUninitialized(IRPLocal(localId)), source, "switch-function-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "switch-reference-result");
 		} else {
 			createFlowLocal(resultMapping, initialResultId, source, "switch-result");
 		}
@@ -11877,6 +11923,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(case-value)", "switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11896,6 +11944,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(default-value)", "switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11935,6 +11985,7 @@ private class FunctionBuilder {
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(string-result-type)") : expectedMapping;
 		switch resultMapping.kind {
 			case CBVKPrimitive(_) | CBVKStaticString(_) | CBVKManagedString(_) | CBVKCString | CBVKAggregate(_):
+			case _ if (joinsCollectorReference(resultMapping)):
 			case _:
 				return unsupported(expression, ("TSwitch(string-result-type:" + resultMapping.cSpelling + ")"));
 		}
@@ -11942,7 +11993,8 @@ private class FunctionBuilder {
 			return unsupported(expression, "TSwitch(string-Void-as-value)");
 		final source = sourceSpan(expression.pos);
 		final managedStringResult = resultMapping.irType == IRTManagedString;
-		final initialResultId:Null<String> = if (managedStringResult) {
+		final referenceResult = joinsCollectorReference(resultMapping);
+		final initialResultId:Null<String> = if (managedStringResult || referenceResult) {
 			null;
 		} else switch resultMapping.kind {
 			case CBVKAggregate(_): null;
@@ -11957,6 +12009,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "string-switch-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), IRIRuntime("string")), source, "string-switch-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "string-switch-reference-result");
 		} else {
 			createFlowLocal(resultMapping, initialResultId, source, "string-switch-result");
 		}
@@ -11976,6 +12030,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(string-case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "string-switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(string-case-value)", "string-switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "string-switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11995,6 +12051,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(string-default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "string-switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(string-default-value)", "string-switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "string-switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12027,7 +12085,8 @@ private class FunctionBuilder {
 		final exhaustive = enumSwitchCoveredCaseCount(cases, enumValue) == enumValue.cases.length;
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(enum-result-type)") : expectedMapping;
 		final managedStringResult = resultMapping.irType == IRTManagedString;
-		if (!managedStringResult)
+		final referenceResult = joinsCollectorReference(resultMapping);
+		if (!managedStringResult && !referenceResult)
 			requirePrimitive(resultMapping, expression.pos, "TSwitch(enum-result-type)");
 		if (resultMapping.irType == IRTVoid)
 			return unsupported(expression, "TSwitch(enum-Void-as-value)");
@@ -12036,6 +12095,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "enum-switch-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), IRIRuntime("string")), source, "enum-switch-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "enum-switch-reference-result");
 		} else {
 			final initialResult:HxcIRResult = {id: nextValueId(), type: resultMapping.irType};
 			appendInstruction(initialResult, IRIOConstant(defaultConstant(resultMapping.irType, expression, "TSwitch(enum)")), source,
@@ -12061,6 +12122,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(enum-case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "enum-switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(enum-case-value)", "enum-switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "enum-switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12077,6 +12140,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(enum-default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "enum-switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(enum-default-value)", "enum-switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "enum-switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12930,7 +12995,9 @@ private class FunctionBuilder {
 		final construction = newExpression(right);
 		if (construction == null)
 			return false;
-		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-constructed-type)").classValue();
+		// `(new K() : Dynamic)` has the type of the annotation, so ask the `new` itself.
+		final created = unwrapExpression(right);
+		final constructed = bodyValueType(created.t, created.pos, "TNew(retained-constructed-type)").classValue();
 		if (constructed == null || !constructed.managedByCollector)
 			return false;
 		final ownerIsRetained = switch unwrapExpression(left).expr {
@@ -13139,24 +13206,13 @@ private class FunctionBuilder {
 			return unsupported(right, ("TNew(unavailable-constructor:" + (CBodyConstructor.id(constructedClass.haxePath)) + ")"));
 		final targetId = signature.input.id;
 		final argumentExpressions = completeDirectCallArguments(right, construction.arguments, signature.arguments, 0, targetId, "constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression))
-				return unsupported(argumentExpression, 'TNew(stack-local-replacement-borrowed-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(reconstructed-argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(reconstructed-owned-class-borrow-escape:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "reconstructed-constructor-argument",
+			valueNode: index -> 'TNew(reconstructed-argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(reconstructed-owned-class-borrow-escape:$index)',
+			mayBorrow: false,
+			refusal: (argument, index) -> referencesStackConstructedValue(argument) ? 'TNew(stack-local-replacement-borrowed-argument:$index)' : null
+		});
 
 		final source = sourceSpan(expression.pos);
 		var cleanupIndex = object.fieldCleanupActionIds.length;
@@ -14655,6 +14711,7 @@ private class FunctionBuilder {
 		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedEnumResult != null;
 		final branchInitializesResult = conditionalDirectValue(resultMapping);
 		final tracedDirectResult = branchInitializesResult && resultMapping.containsCollectorManagedReference();
+		final referenceResult = joinsCollectorReference(resultMapping);
 		if (resultMapping.primitiveMapping() == null
 			&& !resultMapping.isCString()
 			&& resultMapping.irType != IRTManagedString
@@ -14662,7 +14719,8 @@ private class FunctionBuilder {
 			&& !managedBytesResult
 			&& optionalResult == null
 			&& managedEnumResult == null
-			&& !branchInitializesResult)
+			&& !branchInitializesResult
+			&& !referenceResult)
 			return unsupported(expression, ("TIf(result-type:" + resultMapping.cSpelling + ")"));
 		if (resultMapping.irType == IRTVoid) {
 			return unsupported(expression,
@@ -14678,6 +14736,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "conditional-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), destroyImplementation), source, "conditional-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "conditional-reference-result");
 		} else if (branchInitializesResult && !tracedDirectResult) {
 			final localId = declareFlowLocal(resultMapping, source, "conditional-result");
 			appendInstruction(null, IRIODeclareUninitialized(IRPLocal(localId)), source, "conditional-result-declare");
@@ -14700,6 +14760,8 @@ private class FunctionBuilder {
 		var trueValue = coerce(lowerValue(whenTrue, resultMapping), resultMapping, whenTrue.pos, "TIf(true-value)");
 		if (managedCarrierResult) {
 			appendManagedCarrierAcquire(resultLocalId, trueValue, resultMapping, managedEnumResult, source, whenTrue.pos, "conditional-true-acquire");
+		} else if (referenceResult) {
+			storeJoinedReference(resultLocalId, trueValue, source, whenTrue.pos, "TIf(true-value)", "conditional-true-store");
 		} else {
 			if (optionalResult != null && optionalResult.managedLifetime)
 				trueValue = captureManagedValue(trueValue, resultMapping, whenTrue.pos, "conditional-true");
@@ -14714,6 +14776,8 @@ private class FunctionBuilder {
 		var falseValue = coerce(lowerValue(falseExpression, resultMapping), resultMapping, falseExpression.pos, "TIf(false-value)");
 		if (managedCarrierResult) {
 			appendManagedCarrierAcquire(resultLocalId, falseValue, resultMapping, managedEnumResult, source, falseExpression.pos, "conditional-false-acquire");
+		} else if (referenceResult) {
+			storeJoinedReference(resultLocalId, falseValue, source, falseExpression.pos, "TIf(false-value)", "conditional-false-store");
 		} else {
 			if (optionalResult != null && optionalResult.managedLifetime)
 				falseValue = captureManagedValue(falseValue, resultMapping, falseExpression.pos, "conditional-false");
@@ -14866,6 +14930,53 @@ private class FunctionBuilder {
 			case CBVKImport(value): value.kind == CITEnum || value.directStructTarget() != null;
 			case _: false;
 		};
+	}
+
+	/**
+		Tell whether a value is one reference that the collector traces.
+
+		Selecting such a value needs no ownership work: the join copies the
+		reference, and an exact root keeps the object alive. A class that lives on
+		the stack is excluded, because the result could outlive that storage.
+	**/
+	static function joinsCollectorReference(mapping:CBodyValueType):Bool
+		return switch mapping.kind {
+			case CBVKClass(value, true): value.managedByCollector;
+			case CBVKArray(value): value.managedByCollector;
+			case CBVKInterface(_) | CBVKDynamic: true;
+			case _: false;
+		};
+
+	/**
+		Tell whether an empty reference of this type is zero bytes and not a pointer.
+
+		An interface is a pair of pointers and a Dynamic value is a tagged record.
+		For both, zero is null, and the collector finds no object in it.
+	**/
+	static function startsAsZeroReference(mapping:CBodyValueType):Bool
+		return switch mapping.kind {
+			case CBVKInterface(_) | CBVKDynamic: true;
+			case _: false;
+		};
+
+	/**
+		Declare the local that receives a traced reference from one of several arms.
+
+		An arm can allocate, and a collection then looks at this local. It therefore
+		starts as null and never holds an undefined pointer.
+	**/
+	function createReferenceJoinLocal(mapping:CBodyValueType, source:HxcSourceSpan, role:String):String {
+		if (startsAsZeroReference(mapping))
+			return createFlowLocal(mapping, null, source, role);
+		final empty:HxcIRResult = {id: nextValueId(), type: mapping.irType};
+		appendInstruction(empty, IRIOConstant(IRCNull), source, role + "-null");
+		return createFlowLocal(mapping, empty.id, source, role);
+	}
+
+	/** Store the reference of one arm; a borrowed object must not leave its arm. */
+	function storeJoinedReference(localId:String, value:LoweredValue, source:HxcSourceSpan, position:Position, node:String, role:String):Void {
+		rejectOwnedClassBorrow(value, position, node + ":borrowed-object-as-result");
+		appendInstruction(null, IRIOStore(IRPLocal(localId), value.id), source, role);
 	}
 
 	function lowerPlace(expression:TypedExpr):LoweredPlace {
@@ -18989,7 +19100,7 @@ private class FunctionBuilder {
 		final localId = declareFlowLocal(mapping, source, role);
 		if (initialValueId == null) {
 			switch mapping.kind {
-				case CBVKAggregate(_):
+				case CBVKAggregate(_) | CBVKInterface(_) | CBVKDynamic:
 					appendInstruction(null, IRIODefaultInitialize(IRPLocal(localId), IRISUninitialized, IRISInitialized), source, role
 						+ "-default-initialize");
 				case CBVKEnum(value) if (value.collectorPayload && !value.managedLifetime):

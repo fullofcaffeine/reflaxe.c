@@ -3925,11 +3925,15 @@ private class HxcIRValidationState {
 				validatePlace(place, '$path.place', instruction.source, available, locals, nullProofs);
 				final initializedType = knownPlaceType(place, available, locals);
 				switch initializedType {
-					case IRTInstance(instanceId) if (isClassInstance(instanceId)
-						|| isDirectAggregateInstance(instanceId)
-						|| isTaggedEnumInstance(instanceId)):
+					case IRTInstance(instanceId)
+						if (isClassInstance(instanceId)
+							|| isDirectAggregateInstance(instanceId)
+							|| isTaggedEnumInstance(instanceId)
+							|| isDirectInterfaceReference(instanceId)):
+					case IRTDynamic:
 					case _:
-						add(path, "default initialization requires a direct record, tagged enum, or concrete-class place", instruction.source);
+						add(path, "default initialization requires a direct record, tagged enum, interface reference, Dynamic, or concrete-class place",
+							instruction.source);
 				}
 				if (from == IRISDestroyed)
 					switch initializedType {

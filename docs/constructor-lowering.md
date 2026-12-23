@@ -765,9 +765,10 @@ Its failure neighbor proves the partial object and caller temporary release
 their independent record owners before the uncaught abort. `interface_parameter` proves the
 same output and native matrix for a by-value interface pair whose constructor
 performs real interface dispatch; `interface_parameter_escape` proves that the
-pair cannot be retained after the call. `instance_parameter` proves that a
-fresh payload enum with an owned Array cannot silently cross a constructor call
-before caller-side transfer or cleanup is planned.
+pair cannot be retained after the call. In the function-lowering corpus,
+`constructor_argument_flow` proves that a fresh payload enum with an owned Array
+or String, or with a recursive payload, can be an argument: the caller owns the
+value and releases it after the call.
 `default_arguments` proves omitted and supplied defaults, explicit `null`, a
 present optional record, exactly-once supplied-argument evaluation, and
 `super()` completion across split/package/unity, reversed discovery, warm
@@ -808,14 +809,10 @@ It then runs strict Clang C11 at `-O0` and `-O2`, plus sanitizers.
 pass-through, and a child returned from a temporary parent across Eval,
 split/package/unity output, reversed discovery, warm compiler-server reuse,
 strict C11, C++17 header consumption, O0/O2, allocation pressure, and
-sanitizers. The revised
-`instance_parameter` negative reaches the more precise
-`function-exit:unowned-fresh-managed-enum-value` boundary: the constructor can
-read its admitted payload enum, but the caller cannot yet transfer or release
-the fresh Array owner stored inside it. `recursive_enum_parameter` reaches the
-same caller-cleanup boundary with an indirect recursive payload. Together they
-prove that understanding a managed tagged union's representation does not
-silently authorize an incomplete ownership lifecycle.
+sanitizers. `constructor_argument_flow`, in the function-lowering corpus, uses a
+conditional as a later argument of named, replaced, owned-child, collected, and
+`super` construction. Earlier arguments are saved until the call, and the
+fixture compares Eval, forced collection, and the allocation balance.
 The positive
 semantic corpus adds inheritance, default fields,
 side-effecting arguments and initializers, a throwing base constructor, an
