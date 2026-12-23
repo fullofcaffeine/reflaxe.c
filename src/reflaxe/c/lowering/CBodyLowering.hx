@@ -6115,6 +6115,8 @@ private class FunctionBuilder {
 			return false;
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
+			// `Any` is `Dynamic` without field access, and C stores both the same way.
+			case TAbstract(reference, []) if (reference.get().name == "Any" && reference.get().pack.length == 0): true;
 			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
 				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);

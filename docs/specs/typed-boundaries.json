@@ -806,6 +806,36 @@
       ]
     },
     {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 9,
+      "column": 20,
+      "construct": "any-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "AnyValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef AnyValue = Any;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/generic_specialization/fixtures/dynamic/Main.hx",
       "line": 7,
       "column": 22,

@@ -31,11 +31,11 @@ The admitted categories are intentionally narrow:
 
 - `ReflaxeOutputWriter` contains the only production occurrence. It validates
   external ownership JSON immediately and returns a closed typed record.
-- Test fixtures use real `Dynamic` values or unchecked casts only to prove an
-  exact language-semantic or negative boundary. Each fixture has source-exact
-  diagnostic evidence and cannot pass an untyped carrier into compiler state.
+- Test fixtures use real `Dynamic` or `Any` values, or unchecked casts, only to
+  prove an exact language-semantic or negative boundary. Each fixture has
+  source-exact diagnostic evidence and cannot pass an untyped carrier into compiler state.
 
-There are no approved repository-owned uses of `Any`, `Reflect`, `untyped`,
+There are no approved repository-owned uses of `Reflect`, `untyped`,
 `DynamicAccess`, private-access metadata, or raw `__c__` calls. The preview
 Haxe `PlatformConfig` and Reflaxe callback carrier are typed directly; their
 external origin is not a reason to erase their known contracts.
