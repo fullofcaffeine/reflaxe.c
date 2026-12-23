@@ -478,6 +478,7 @@ def main() -> int:
 			prove_balanced_execution(root / "owners", "owners", "temporaries:")
 			prove_balanced_execution(root / "kept-locals", "kept_locals", "total:")
 			prove_balanced_execution(root / "kept-arrays", "kept_arrays", "arrays:", "arrays:22:100:40:1\n")
+			prove_balanced_execution(root / "passed-through", "passed_through", "direct0")
 			prove_runtime_policy_rejection(root / "runtime-none", endpoint)
 			prove_constructor_diagnostic(root / "constructor", endpoint)
 			prove_cross_function_rejections(root / "cross-function", endpoint)

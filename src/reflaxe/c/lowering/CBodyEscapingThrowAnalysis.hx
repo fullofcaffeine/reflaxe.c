@@ -100,6 +100,24 @@ typedef CBodyUnsupportedCrossFunctionCatch = {
 	final position:Position;
 }
 
+/**
+	What the lowering must know about throws that leave a body.
+
+	A runtime throw jumps straight to the handler, so C code after a call in a
+	skipped function never runs. Such a function must register the values and the
+	collector roots that it owns, and the runtime releases them on the way.
+**/
+typedef CBodyEscapingThrows = {
+	/** The first call that the lowering must reject, or `null`. */
+	final unsupported:Null<CBodyUnsupportedCrossFunctionCatch>;
+
+	/** The functions, constructors and initializers that a runtime throw can leave. */
+	final unwound:Map<String, Bool>;
+
+	/** Whether a runtime throw can leave any function literal. */
+	final literalUnwound:Bool;
+}
+
 /** The innermost `try` around a call, as the lowering will treat it. */
 private enum EscapingThrowTry {
 	/** No `try` encloses the call in its body. */
@@ -202,13 +220,16 @@ private typedef EscapingThrowProgram = {
 }
 
 /**
-	Return the first call that would need cross-function exception propagation.
+	Find the throws that leave a body, and the first one that cannot be supported.
+
+	A body that only passes a throw on is reported only when some runtime handler
+	can receive it. Without a handler the program stops, and nothing is released.
 
 	The three lists must be the complete lowered input, each in the order the
 	caller wants violations reported.
 **/
-function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, constructors:Array<CBodyConstructorInput>,
-		initializers:Array<CBodyInitializerInput>):Null<CBodyUnsupportedCrossFunctionCatch> {
+function analyzeEscapingThrows(functions:Array<CBodyFunctionInput>, constructors:Array<CBodyConstructorInput>,
+		initializers:Array<CBodyInitializerInput>):CBodyEscapingThrows {
 	final walker = new EscapingThrowWalker(functions, constructors);
 	final labels:Map<String, String> = [];
 	for (input in functions) {
@@ -229,7 +250,7 @@ function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, 
 	for (input in initializers) {
 		// An initializer value may itself be a function literal; walking the
 		// expression as written makes that literal its own callable body.
-		walker.walkBody("initializer." + input.id, "function " + input.declarationPath + "." + input.displayName + " body", input.sourcePath, false,
+		walker.walkBody(initializerIdentity(input.id), "function " + input.declarationPath + "." + input.displayName + " body", input.sourcePath, false,
 			input.expression);
 	}
 
@@ -237,21 +258,33 @@ function findUnsupportedCrossFunctionCatch(functions:Array<CBodyFunctionInput>, 
 	final facts = program.facts;
 	final typedEscapes = escapingSet(program, fact -> fact.typedThrow);
 	final dynamicEscapes = escapingSet(program, fact -> fact.dynamicThrow);
+	var handled = false;
+	function rejected(unsupported:CBodyUnsupportedCrossFunctionCatch):CBodyEscapingThrows
+		return {unsupported: unsupported, unwound: [], literalUnwound: false};
 	for (fact in facts) {
 		for (call in fact.calls) {
 			if (call.innermostTry == ETNone)
 				continue;
 			final typedCallee = reachedCallee(call, typedEscapes, labels);
 			if (typedCallee != null)
-				return report(fact, call, "cross-function-exception-propagation", typedCallee);
-			if (call.innermostTry == ETTyped) {
-				final dynamicCallee = reachedCallee(call, dynamicEscapes, labels);
-				if (dynamicCallee != null)
-					return report(fact, call, "cross-function-Dynamic-exception-to-typed-catch", dynamicCallee);
-			}
+				return rejected(report(fact, call, "cross-function-exception-propagation", typedCallee));
+			final dynamicCallee = reachedCallee(call, dynamicEscapes, labels);
+			if (dynamicCallee == null)
+				continue;
+			if (call.innermostTry == ETTyped)
+				return rejected(report(fact, call, "cross-function-Dynamic-exception-to-typed-catch", dynamicCallee));
+			handled = true;
 		}
 	}
-	return null;
+
+	final unwound:Map<String, Bool> = [];
+	var literalUnwound = false;
+	for (fact in facts)
+		if (handled ? dynamicEscapes.identities.exists(fact.identity) : fact.dynamicThrow) {
+			unwound.set(fact.identity, true);
+			literalUnwound = literalUnwound || fact.literal;
+		}
+	return {unsupported: null, unwound: unwound, literalUnwound: literalUnwound};
 }
 
 /**
@@ -664,9 +697,13 @@ private function report(fact:EscapingThrowFact, call:EscapingThrowCallSite, reas
 }
 
 /** Stable identity shared by every specialization of one source function. */
-private function functionIdentity(input:CBodyFunctionInput):String {
+function functionIdentity(input:{final declarationPath:String; final fieldName:String;}):String {
 	return input.declarationPath + "." + input.fieldName;
 }
+
+/** Name the body of one static field value or class initializer. */
+function initializerIdentity(id:String):String
+	return "initializer." + id;
 
 /** A method or constructor input's body, without its outer function literal. */
 private function unwrapFunction(expression:TypedExpr):TypedExpr {

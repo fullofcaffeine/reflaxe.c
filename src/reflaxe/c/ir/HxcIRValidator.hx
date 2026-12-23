@@ -154,6 +154,15 @@ class ValidatedHxcIRProgram {
 
 /** Validates the semantic invariants required before any HxcIR reaches C AST lowering. */
 class HxcIRValidator {
+	/**
+		Tell whether a throw in a called function can pass through these instructions.
+
+		Lowering uses the same rule, so it asks for the runtime strategy exactly when
+		this validator accepts it.
+	**/
+	public static function canPassThrow(instructions:Array<HxcIRInstruction>):Bool
+		return Lambda.exists(instructions, instruction -> instruction.kind.match(IRIOCall(_) | IRIODynamic(_)));
+
 	public static inline final SCHEMA_VERSION = 28;
 
 	/**
@@ -1814,8 +1823,11 @@ private class HxcIRValidationState {
 				if (regions.length > 0 || cleanups.length > 0)
 					add('$path.exceptionStrategy', "closed result lowering cannot carry contained-runtime frame or cleanup metadata", fn.source);
 			case IRESContainedRuntime:
-				if (regions.length == 0 && !functionHasRuntimeUnwind(fn))
-					add('$path.exceptionStrategy', "contained runtime lowering requires an explicit region or unwind terminator", fn.source);
+				if (regions.length == 0
+					&& cleanups.length == 0
+					&& !functionHasRuntimeUnwind(fn)
+					&& !Lambda.exists(fn.blocks, block -> HxcIRValidator.canPassThrow(block.instructions)))
+					add('$path.exceptionStrategy', "contained runtime lowering requires an explicit region or unwind terminator, or a call", fn.source);
 		}
 		for (index => region in regions) {
 			final regionPath = ("" + path + ".exceptionRegion:" + index + ":" + region.id);
@@ -1898,7 +1910,7 @@ private class HxcIRValidationState {
 		final framePops:Map<String, Int> = [];
 		final cleanupPushes:Map<String, Int> = [];
 		final cleanupCompletions:Map<String, Int> = [];
-		final unwindActions:Map<String, Bool> = [];
+		final thrownActions:Map<String, Bool> = [];
 		var operationCount = 0;
 		function increment(counts:Map<String, Int>, id:String):Void {
 			final count = counts.get(id);
@@ -1922,9 +1934,9 @@ private class HxcIRValidationState {
 		for (block in fn.blocks)
 			if (block.terminator != null)
 				switch block.terminator.kind {
-					case IRTThrow(_, {target: IRFTUnwind, cleanup: steps}):
+					case IRTThrow(_, {cleanup: steps}):
 						for (step in steps)
-							unwindActions.set(step.actionId, true);
+							thrownActions.set(step.actionId, true);
 					case _:
 				}
 		if (operationCount > 0 && fn.exceptionStrategy != IRESContainedRuntime)
@@ -1944,7 +1956,7 @@ private class HxcIRValidationState {
 			if (cleanupPushes.get(id) != 1)
 				add('$path.exceptionCleanup:$id', 'exception cleanup `$id` requires exactly one push', cleanup.source);
 			final completionCount = cleanupCompletions.get(id);
-			if ((completionCount == null || completionCount == 0) && !unwindActions.exists(cleanup.actionId))
+			if ((completionCount == null || completionCount == 0) && !thrownActions.exists(cleanup.actionId))
 				add('$path.exceptionCleanup:$id', 'exception cleanup `$id` requires a normal run or ownership-transfer discard', cleanup.source);
 		}
 	}
@@ -2321,6 +2333,17 @@ private class HxcIRValidationState {
 		};
 
 	/**
+		Tell whether a conversion only makes a known object reference nullable.
+
+		A constructor receives a non-null `self`, but a method call wants the nullable
+		reference type. The result still names the object. A check after it would
+		compare the address of an embedded base object with `NULL`, which C compilers
+		report.
+	**/
+	static function keepsKnownObject(kind:HxcIRConversionKind, targetType:HxcIRTypeRef):Bool
+		return kind == IRCNullableInject && targetType.match(IRTPointer(IRTInstance(_), true));
+
+	/**
 		Find bounds and null checks that dominate later control-flow blocks.
 
 		A check in a predecessor remains valid because HxcIR values are immutable;
@@ -2344,6 +2367,9 @@ private class HxcIRValidationState {
 								proofs.set(key, true);
 						case IRIONullCheck(valueId, _):
 							nullProofs.set(valueId, true);
+						case IRIOConvert(_, kind, targetType, _, _):
+							if (instruction.result != null && keepsKnownObject(kind, targetType))
+								nullProofs.set(knownObjectProofKey(instruction.result.id), true);
 						case IRIOInitialize(IRPLocal(localId), valueId, _, _) | IRIOStore(IRPLocal(localId), valueId):
 							final key = nonNullLocalProofKey(localId);
 							if (nullProofs.exists(valueId))
@@ -2795,6 +2821,9 @@ private class HxcIRValidationState {
 				if (instructionResultBorrowsReference(instruction, borrowedReferenceValues, borrowedReferenceLocals, mutableAggregateBorrowValueUses))
 					borrowedReferenceValues.set(instruction.result.id, true);
 				switch instruction.kind {
+					case IRIOConvert(_, kind, targetType, _, _) if (keepsKnownObject(kind, targetType)):
+						// Set here, because one instruction can see a temporary copy of the proofs.
+						nullProofs.set(knownObjectProofKey(instruction.result.id), true);
 					case IRIOBorrowSpan(_):
 						returnedSpanValues.set(instruction.result.id, true);
 					case IRIOCall(call) if (call.borrowedSpanReturn != null):
@@ -4505,7 +4534,7 @@ private class HxcIRValidationState {
 					}
 					if (StringTools.startsWith(functionId, "method.")
 						&& call.arguments.length > 0
-						&& !nullProofs.exists(call.arguments[0])) {
+						&& !provesObject(nullProofs, call.arguments[0])) {
 						add(path, 'direct instance call `$functionId` requires a preceding dominating receiver null check', source);
 					}
 				}
@@ -4525,7 +4554,7 @@ private class HxcIRValidationState {
 						parameters.push({id: 'virtual.argument.$index', type: parameterType, source: slot.source});
 					validateKnownCallSignature(call, argumentTypes, parameters, slot.returnType, path, source);
 				}
-				if (!nullProofs.exists(receiverValueId))
+				if (!provesObject(nullProofs, receiverValueId))
 					add(path, 'virtual call receiver `$receiverValueId` requires a preceding dominating null check', source);
 				if (call.failure != null)
 					add(path, "virtual calls are infallible in the admitted dispatch slice", source);
@@ -5753,8 +5782,8 @@ private class HxcIRValidationState {
 				final pointerType = requireValue(pointerValueId, '$path.pointer', source, available);
 				switch pointerType {
 					case IRTPointer(_, true):
-						if (!nullProofs.exists(pointerValueId)) add(path, 'nullable pointer `$pointerValueId` requires a preceding dominating null check',
-							source);
+						if (!provesObject(nullProofs,
+							pointerValueId)) add(path, 'nullable pointer `$pointerValueId` requires a preceding dominating null check', source);
 					case IRTPointer(_, false):
 					case null:
 					case _:
@@ -6910,6 +6939,20 @@ private class HxcIRValidationState {
 	 */
 	static inline function nonNullLocalProofKey(localId:String):String
 		return 'checked-local\x00$localId';
+
+	/**
+		Name the proof that a conversion only made a known object nullable.
+
+		The proof belongs to this one value. It has its own key, so storing the value
+		does not make the local non-null: a later write, also through an alias, can
+		put null there.
+	**/
+	static inline function knownObjectProofKey(valueId:String):String
+		return 'known-object\x00$valueId';
+
+	/** Tell whether a value was checked, or comes from an object that always exists. */
+	static function provesObject(nullProofs:Map<String, Bool>, valueId:String):Bool
+		return nullProofs.exists(valueId) || nullProofs.exists(knownObjectProofKey(valueId));
 
 	/**
 		Give one stable in-block collection place an exact proof identity.

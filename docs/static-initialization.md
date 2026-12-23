@@ -26,6 +26,12 @@ initializers become private zero-argument HxcIR functions with one
 `initialize-global` instruction, and each global records
 `deferred(<initializer-function-id>)`.
 
+The Haxe interpreter (`--interp`, also called Eval) uses the other order: it
+assigns the fields first and then runs `__init__`. With `static var n = 1` and
+an `__init__` that stores 5 in `n`, the interpreter prints 5, and generated C
+and JavaScript print 1. Do not use the interpreter as the reference for a
+program that depends on this order.
+
 The current strategy is eager and executable-scoped. Lazy first-use guards,
 library init/shutdown entry points, registration phases, thread-safe concurrent
 initialization, source-uninitialized fields, and non-primitive static

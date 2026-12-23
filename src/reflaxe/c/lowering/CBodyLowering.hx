@@ -9,7 +9,10 @@ import haxe.macro.Expr.Unop;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
-import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.findUnsupportedCrossFunctionCatch;
+import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.CBodyEscapingThrows;
+import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.analyzeEscapingThrows;
+import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.functionIdentity;
+import reflaxe.c.lowering.CBodyEscapingThrowAnalysis.initializerIdentity;
 import reflaxe.c.lowering.CBodyBorrowRefinement.CBodyBorrowFunction;
 import reflaxe.c.lowering.CBodyParameterBorrowSummary.CBodyBorrowSummaryMode;
 import reflaxe.c.lowering.CBodyBorrowRefinement.refineBorrowing;
@@ -502,7 +505,8 @@ class CBodyLowering {
 		// Fail closed before lowering: a throw cannot yet travel from a called
 		// body to a caller's catch in every case Haxe allows, so such a call
 		// would compile to C that aborts where Haxe catches (haxe_c-53k.10).
-		final crossFunctionCatch = findUnsupportedCrossFunctionCatch(inputs, constructorInputs, initializers);
+		final escapingThrows = analyzeEscapingThrows(inputs, constructorInputs, initializers);
+		final crossFunctionCatch = escapingThrows.unsupported;
 		if (crossFunctionCatch != null) {
 			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile), crossFunctionCatch.node,
 				crossFunctionCatch.ownerContext, HaxeSourceSpan.fromPosition(crossFunctionCatch.position, crossFunctionCatch.sourcePath)),
@@ -595,7 +599,7 @@ class CBodyLowering {
 		final builders:Array<FunctionBuilder> = [];
 		for (fn in prepared)
 			builders.push(new FunctionBuilder(context, fn, preparedById, constructorSignaturesById, globalRegistry, aggregateRegistry, dynamicRegistry,
-				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement));
+				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement, throwCanLeave(fn, escapingThrows)));
 		CPhaseTiming.stopDetail(functionPreparationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionPreparation));
 		// Representation is a whole-program decision. Discover local typed containers
@@ -672,7 +676,8 @@ class CBodyLowering {
 			dynamicRegistry.plan());
 		CPhaseTiming.stopDetail(representationCanonicalExportTimer);
 		final representationReplayRevisionTimer = CPhaseTiming.startDetail(CDTHxcIRRepresentationReplayRevision);
-		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById, fieldReplacement));
+		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById, fieldReplacement,
+			escapingThrows));
 		CPhaseTiming.stopDetail(representationReplayRevisionTimer);
 		CPhaseTiming.stopDetail(representationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRRepresentationPlanning));
@@ -995,7 +1000,8 @@ class CBodyLowering {
 		does not trust a shortened digest as semantic evidence.
 	**/
 	function functionReplayProgramRevision(sharedProgram:HxcIRProgram, functionsById:Map<String, PreparedBodyFunction>,
-			constructorSignaturesById:Map<String, PreparedConstructorSignature>, fieldReplacement:CBodyFieldReplacement):String {
+			constructorSignaturesById:Map<String, PreparedConstructorSignature>, fieldReplacement:CBodyFieldReplacement,
+			escapingThrows:CBodyEscapingThrows):String {
 		final haxeVersion = Context.definedValue("haxe");
 		final lines = [
 			("body-function-replay schema=" + CBodyFunctionReplayCache.SCHEMA_VERSION),
@@ -1005,6 +1011,10 @@ class CBodyLowering {
 			"shared-program",
 			new HxcIRDumper().dumpBuilderProgram(sharedProgram),
 			"replaced-fields=" + replayPart(fieldReplacement.revision()),
+			"left-by-throws=" + replayPart([
+				for (id => fn in functionsById)
+					if (throwCanLeave(fn, escapingThrows)) id
+			].join(",")),
 			"callables"
 		];
 		final functionIds = [for (id in functionsById.keys()) id];
@@ -1655,6 +1665,21 @@ class CBodyLowering {
 
 	public static function methodId(declarationPath:String, fieldName:String):String
 		return 'method.$declarationPath.$fieldName';
+
+	/**
+		Tell whether a runtime throw can leave this body, here or in a function it calls.
+
+		The analysis names literals by their order in the source body, which is not
+		known here. All of them therefore share one answer.
+	**/
+	static function throwCanLeave(fn:PreparedBodyFunction, throws:CBodyEscapingThrows):Bool
+		return switch fn.role {
+			case PBRFunction if (fn.dispatchOwnerId != null): throws.literalUnwound;
+			case PBRFunction: throws.unwound.exists(functionIdentity(fn));
+			case PBRConstructor(signature):
+				throws.unwound.exists(CBodyConstructor.id(CBodyConstructor.classPath(signature.input.classReference)));
+			case PBRClassInitializer | PBRStaticFieldInitializer(_): throws.unwound.exists(initializerIdentity(fn.irId));
+		};
 
 	public static function functionInputId(input:CBodyFunctionInput):String
 		return input.specialization != null ? input.specialization.instanceId : input.instanceOwner != null ? methodId(input.declarationPath,
@@ -4907,7 +4932,9 @@ private class InitializerPreparer {
 			functionRequest: functionRequest,
 			parameterRequests: [],
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			// The call graph planned the calls of this body under a function name.
+			dispatchOwnerId: CBodyLowering.functionId(input.declarationPath, input.displayName)
 		};
 	}
 }
@@ -4925,6 +4952,15 @@ private class FunctionBuilder {
 	final functionLiterals:FunctionLiteralRegistry;
 	final dispatch:CPreparedBodyDispatch;
 	final fieldReplacement:CBodyFieldReplacement;
+
+	/**
+		Whether a runtime throw can leave this body without running the code after it.
+
+		The body then registers everything it owns with the exception runtime, also
+		outside a `try`.
+	**/
+	final throwCanLeave:Bool;
+
 	final functionContext:String;
 	final parameterValuesByCompilerId:Map<Int, LoweredValue> = [];
 	final capturedPlacesByCompilerId:Map<Int, CapturedPlaceBinding> = [];
@@ -5149,8 +5185,9 @@ private class FunctionBuilder {
 	public function new(context:CompilationContext, prepared:PreparedBodyFunction, functionsById:Map<String, PreparedBodyFunction>,
 			constructorSignaturesById:Map<String, PreparedConstructorSignature>, globalRegistry:BodyGlobalRegistry, aggregateRegistry:CBodyAggregateRegistry,
 			dynamicRegistry:CBodyDynamicRegistry, enumConstructorAdapters:EnumConstructorAdapterRegistry, functionLiterals:FunctionLiteralRegistry,
-			dispatch:CPreparedBodyDispatch, fieldReplacement:CBodyFieldReplacement) {
+			dispatch:CPreparedBodyDispatch, fieldReplacement:CBodyFieldReplacement, throwCanLeave:Bool) {
 		this.context = context;
+		this.throwCanLeave = throwCanLeave;
 		this.prepared = prepared;
 		this.fieldReplacement = fieldReplacement;
 		this.input = prepared;
@@ -5599,7 +5636,7 @@ private class FunctionBuilder {
 	**/
 	function discoverDynamicArguments(callee:TypedExpr, arguments:Array<TypedExpr>):Void {
 		switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(_, _) | FEnum(_, _)) | TConst(TSuper):
+			case TField(_, FStatic(_, _)) | TConst(TSuper):
 				return;
 			case _:
 		}
@@ -6113,6 +6150,8 @@ private class FunctionBuilder {
 			return false;
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
+			// `Any` is `Dynamic` without field access, and C stores both the same way.
+			case TAbstract(reference, []) if (reference.get().name == "Any" && reference.get().pack.length == 0): true;
 			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
 				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);
@@ -6769,11 +6808,13 @@ private class FunctionBuilder {
 		if (freshManagedOptionalValueIds.keys().hasNext())
 			unsupportedAt(bodyExpression.pos, "function-exit:unowned-fresh-managed-optional-value");
 		if (currentBlock.terminator == null) {
-			currentBlock.terminator = {
-				kind: prepared.returnMapping.irType != IRTVoid
-				&& !canReachBlock(currentBlock.id) ? IRTUnreachable : IRTReturn(null, normalCleanupSteps()),
-				source: sourceSpan(bodyExpression.pos)
-			};
+			final source = sourceSpan(bodyExpression.pos);
+			if (prepared.returnMapping.irType != IRTVoid && !canReachBlock(currentBlock.id)) {
+				currentBlock.terminator = {kind: IRTUnreachable, source: source};
+			} else {
+				endRegisteredOwners();
+				currentBlock.terminator = {kind: IRTReturn(null, normalCleanupSteps()), source: source};
+			}
 		}
 		final functionSpan = sourceSpan(input.sourcePosition);
 		final borrowedClassLocals = [for (localId in borrowedClassLocalIds.keys()) localId];
@@ -6887,17 +6928,21 @@ private class FunctionBuilder {
 		return false;
 	}
 
-	/** Report whether this function owns a frame or raises through an outer one. */
+	/** Report whether this function owns a frame, raises through an outer one, or lets a throw pass. */
 	function hasRuntimeExceptionControlFlow():Bool {
-		if (runtimeExceptionRegions.length > 0)
+		if (runtimeExceptionRegions.length > 0 || runtimeExceptionCleanups.length > 0)
 			return true;
-		for (block in blocks)
+		for (block in blocks) {
+			// The collector roots of this body must leave with a throw that passes it.
+			if (throwCanLeave && HxcIRValidator.canPassThrow(block.instructions))
+				return true;
 			if (block.terminator != null)
 				switch block.terminator.kind {
 					case IRTThrow(_, {target: IRFTUnwind}):
 						return true;
 					case _:
 				}
+		}
 		return false;
 	}
 
@@ -8747,6 +8792,16 @@ private class FunctionBuilder {
 			fieldCleanupActionIds.push(cleanupId);
 		}
 
+		// The runtime can release a field that is still empty, so registering before
+		// the call also covers a throw inside the constructor.
+		for (action in constructionCleanupActions)
+			if (fieldCleanupActionIds.contains(action.id))
+				switch action.kind {
+					case IRCARelease(place, implementation):
+						registerRuntimeExceptionCleanup(action.id, place, implementation, source, expression.pos);
+					case _:
+				}
+
 		if (!signature.input.elided) {
 			final target = functionsById.get(targetId);
 			if (target == null)
@@ -9092,8 +9147,7 @@ private class FunctionBuilder {
 					kind: IRFException,
 					target: IRFTUnwind,
 					arguments: [],
-					cleanup: runtimeExceptionCleanupDepths.length == 0 ? normalCleanupSteps() : cleanupStepsAfterDepth(runtimeExceptionCleanupDepths[runtimeExceptionCleanupDepths.length
-						- 1])
+					cleanup: unwindCleanupSteps()
 				}),
 				source: sourceSpan(expression.pos)
 			};
@@ -9321,9 +9375,10 @@ private class FunctionBuilder {
 		Release the value of one initialized local exactly once.
 
 		The normal release runs when the scope ends. Inside a `try` with a runtime
-		handler the same release is also registered with the exception runtime, so
-		a throw in a called function cannot leak the value. This applies to named
-		locals and to hidden locals that keep a temporary result alive.
+		handler, and in a body that a throw can leave, the same release is also
+		registered with the exception runtime, so a throw in a called function cannot
+		leak the value. This applies to named locals and to hidden locals that keep a
+		temporary result alive.
 	**/
 	function ownLocalUntilCleanup(cleanupId:String, localId:String, implementation:HxcIRImplementation, source:HxcSourceSpan, position:Position):Void {
 		constructionCleanupActions.push({
@@ -9339,7 +9394,7 @@ private class FunctionBuilder {
 	/** Register one existing semantic release action for non-local unwinding. */
 	function registerRuntimeExceptionCleanup(actionId:String, place:HxcIRPlace, implementation:HxcIRImplementation, source:HxcSourceSpan,
 			position:Position):Void {
-		if (runtimeExceptionCleanupDepths.length == 0)
+		if (runtimeExceptionCleanupDepths.length == 0 && !throwCanLeave)
 			return;
 		switch implementation {
 			case IRIRuntime("array" | "string-map" | "iterator" | "int-map" | "bytes" | "string") | IRIProgramLocal(_):
@@ -9403,6 +9458,19 @@ private class FunctionBuilder {
 				result.push({regionId: "cleanup.construction", actionId: actionId});
 		}
 		return result;
+	}
+
+	/**
+		List the releases that the exception runtime runs for a throw in this body.
+
+		The end of a stack object's lifetime is left out: its fields have their own
+		releases, and the C storage itself needs no work.
+	**/
+	function unwindCleanupSteps():Array<HxcIRCleanupStep> {
+		final frames = runtimeExceptionCleanupDepths.length;
+		final steps = cleanupStepsAfterDepth(frames == 0 ? 0 : runtimeExceptionCleanupDepths[frames - 1]);
+		return steps.filter(step -> !Lambda.exists(constructionCleanupActions,
+			action -> action.id == step.actionId && action.kind.match(IRCADestroy(_, _, _))));
 	}
 
 	/** Build reverse cleanup for owners created inside one lexical boundary. */
@@ -9471,6 +9539,7 @@ private class FunctionBuilder {
 	function terminateReturn(valueId:Null<String>, source:HxcSourceSpan, ?transferredActionId:String):Void {
 		final siblingCleanupActionIds = normalCleanupActionIds.copy();
 		leaveExceptionRegions(0, source, "exception-frame-pop-return", transferredActionId);
+		endRegisteredOwners(transferredActionId);
 		currentBlock.terminator = {kind: IRTReturn(valueId, normalCleanupSteps(transferredActionId)), source: source};
 		resumeSiblingCleanups(siblingCleanupActionIds);
 	}
@@ -9491,6 +9560,20 @@ private class FunctionBuilder {
 			restoreCleanupDepth(depth);
 			appendInstruction(null, IRIOException(IREFramePop(runtimeExceptionRegionIds[index])), source, role);
 		}
+	}
+
+	/**
+		Release the owners of a body that a throw can leave, before it returns.
+
+		The runtime still knows these owners, so each release must also remove its
+		registration. A plain release in the return would leave a pointer to the C
+		stack of a finished function. Other bodies keep their releases in the return.
+	**/
+	function endRegisteredOwners(?transferredActionId:String):Void {
+		if (!throwCanLeave)
+			return;
+		appendScopedCleanupInstructions(0, transferredActionId);
+		restoreCleanupDepth(0);
 	}
 
 	/** Put back the cleanups that a path removed when it left for good. */
@@ -10268,6 +10351,20 @@ private class FunctionBuilder {
 			case _: false;
 		};
 
+	/**
+		Find the type of the value that an expression gives.
+
+		Haxe wraps the block of a static initializer again after typing, and labels
+		the new block `Dynamic`. Only its last expression keeps the real type.
+		`Dynamic` static fields are not supported yet. The code that boxes a value
+		will need this type too when they are.
+	**/
+	static function resultType(expression:TypedExpr):Type
+		return switch expression.expr {
+			case TBlock(expressions) if (expressions.length > 0): resultType(expressions[expressions.length - 1]);
+			case _: expression.t;
+		};
+
 	function lowerValue(expression:TypedExpr, ?expectedMapping:CBodyValueType):LoweredValue {
 		if (collectProfileWork)
 			profileValueLoweringCalls++;
@@ -10280,7 +10377,10 @@ private class FunctionBuilder {
 			};
 			if (targetDynamic && (!sourceDynamic || operandFreeDynamicBox))
 				return lowerDynamicBox(expression);
-			if (!targetDynamic && sourceDynamic && !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
+			if (!targetDynamic
+				&& sourceDynamic
+				&& isDynamicSourceType(resultType(expression))
+				&& !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
 				return lowerDynamicUnbox(expression, expectedMapping);
 		}
 		// A call or an operator keeps earlier operands while it lowers later ones. A
@@ -17771,7 +17871,11 @@ private class FunctionBuilder {
 			final construction = newExpression(access.receiver);
 			construction == null ? lowerValue(access.receiver) : lowerConstructedReceiver(access.receiver, construction);
 		};
-		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
+		// `this` and `super` in a constructor surely name an object. Convert such a
+		// receiver once, below, so that generated C does not test it for `NULL`.
+		final receiverIsObject = receiver.mapping.classNullable() == false;
+		if (!receiverIsObject)
+			receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
 		final callPlan = dispatch.graph.callFor(FunctionLiteralRegistry.dispatchOwnerId(input), sourceSpan(expression.pos), access,
 			() -> CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
@@ -17824,6 +17928,8 @@ private class FunctionBuilder {
 			}
 			returnMapping = directTarget.returnMapping;
 			dispatchKind = IRCDDirect(targetId);
+			if (receiverIsObject)
+				receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 		} else {
 			// A generic class has one slot for each set of type arguments; only the plan knows which one.
 			final slot = callPlan == null ? dispatch.slotForMethodId(targetId) : switch callPlan.kind {
@@ -17845,7 +17951,7 @@ private class FunctionBuilder {
 			dispatchKind = IRCDVirtual(slot.input.id, receiver.id);
 		}
 		final checkedReceiverId = receiver.id;
-		if (isNullableClassReference(receiver.type)) {
+		if (!receiverIsObject && isNullableClassReference(receiver.type)) {
 			appendInstruction(null, IRIONullCheck(receiver.id, IRNCPCheckedAbort(Std.string(context.profile), Std.string(context.buildMode))),
 				sourceSpan(access.receiver.pos), "instance-call-null-check");
 		}

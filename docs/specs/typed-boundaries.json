@@ -746,6 +746,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/passed_through/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture throws a real Dynamic value through functions without a try, because only a runtime throw skips their remaining code.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the same output as Eval and frees every allocation.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/runtime/Main.hx",
       "line": 2,
       "column": 36,
@@ -803,6 +818,51 @@
       "validation": "The typed Int input is thrown directly, and strict native execution plus sanitizers require the same value after String cleanup without leaks or stale roots.",
       "testEvidence": [
         "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 9,
+      "column": 20,
+      "construct": "any-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "AnyValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef AnyValue = Any;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/dynamic_enum_payload/Main.hx",
+      "line": 8,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic payload with one exact box operation for each construction",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that an enum value can hold a payload whose declared source type is Dynamic.",
+      "validation": "One alias contains the untyped spelling. The compiler boxes each payload with its exact type identity, and the program never reads it back.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
       ]
     },
     {
