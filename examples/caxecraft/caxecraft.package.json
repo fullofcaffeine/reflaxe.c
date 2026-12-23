@@ -230,7 +230,7 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "abcff62acceecae01008ff5cc084afe5110c0064fdbd4d3a9f54e9d233a80854"
+      "sha256": "bb64fe9de5448dbc9f9cfdff813358a67d6ee35b3abb9b1ccbd904c838b3bdb2"
     },
     {
       "kind": "localization",
@@ -248,7 +248,7 @@
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "c1b960a448e17a350b22e9b9f54ba618af93ce790ea617acc7234e8c90926a21"
+      "sha256": "e8c84a5fe528949701adbd9bab98e400b7adf35373bf55a0826da2b07f65f974"
     },
     {
       "kind": "level",
@@ -277,8 +277,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 26767,
-      "sha256": "01ed5e349759c4fe683adc9cd67a6e85976f47200352dfddaccf0a736aa6933e"
+      "byteLength": 28570,
+      "sha256": "ad6696abaf3215598147a8795ddd9e384ca1471a4474a6c0b6e30617cff27d17"
     },
     {
       "kind": "level",
@@ -295,14 +295,14 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 40741,
-      "sha256": "900bd13c7a90a70c4f3dc2624904440184013a8dba88577e8ff28393dd114e6c"
+      "byteLength": 44628,
+      "sha256": "874a536d6b067a2dbe7f6313d824d9bbc004d941e7866d417c6aa3d3b7c89596"
     },
     {
       "kind": "level",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 15610,
-      "sha256": "465aa55527f99d2e421c186d40084687e3e851121aaf7a96296a070041e2f4ef"
+      "byteLength": 16127,
+      "sha256": "aad57bc89abe7b7c6bbfc6888e76f67ba7599e4df1f15417c25e2d68c42764c8"
     }
   ],
   "dependencies": []

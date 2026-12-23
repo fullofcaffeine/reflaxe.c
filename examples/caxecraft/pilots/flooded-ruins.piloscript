@@ -20,7 +20,6 @@ expect 65 equipment caxecraft:tideweave-suit
 # Close the station guidance, continue into the nave, then close its arrival
 # guidance so the final frame returns control to the player.
 action 66 interact
-action 71 interact
 hold 73 88 forward
 action 90 interact
 action 95 interact

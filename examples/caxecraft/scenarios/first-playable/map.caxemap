@@ -13,6 +13,7 @@ locale en
   message enemy_dropped_items "MOSSLING DROPPED BERRIES"
   message enemy_hit_warning "ATTACK COMING: DODGE"
   message enemy_windup "MOSSLING GETS READY: DODGE"
+  message guide_again "TAKE THE SAND ROAD WEST AND CROSS THE WOODEN BRIDGE. IF THE MOSSLING GETS READY, STEP BACK. THEN STRIKE."
   message guide_talk "E  TALK TO NIA"
   message guide_welcome "BROWSER TOOK CEESH TO THE FORGE ARCHIVE. FOLLOW THE RIVER WEST. I LEFT BERRIES FOR YOU."
   message object_use "E  USE"
@@ -37,6 +38,7 @@ locale es-mx
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
+  message guide_again "SIGUE EL CAMINO DE ARENA AL OESTE Y CRUZA EL PUENTE DE MADERA. SI EL MUSGUITO SE PREPARA, RETROCEDE. LUEGO ATACA."
   message guide_talk "E  HABLAR CON NIA"
   message guide_welcome "BROWSER SE LLEVÓ A CEESH AL ARCHIVO DE LA FORJA. SIGUE EL RÍO AL OESTE. DEJÉ BAYAS PARA TI."
   message object_use "E  USAR"
@@ -1111,7 +1113,7 @@ fluid water.evergrove-stream-under-bridge caxecraft:water volume 4 3 21 3 1 2
 fluid water.village-well caxecraft:water volume 12 5 22 1 1 1
 object enemy.mossling
   tag enemy
-  placement entity caxecraft:mossling 15500 5000 13800 0
+  placement entity caxecraft:mossling 9500 5000 24500 0
 end object
 object guide.nia
   tag friend
@@ -1136,6 +1138,9 @@ object zone.evergrove-west-road
   placement trigger-zone 3 0 16 3 16 8
 end object
 speaker guide.nia name message speaker_nia_name
+dialogue dialogue.nia.again
+  line speaker guide.nia message guide_again
+end dialogue
 dialogue dialogue.nia.welcome
   line speaker guide.nia message guide_welcome
 end dialogue
@@ -1145,6 +1150,11 @@ end objective
 objective objective.prologue active title message adventure_progress
   body message adventure_tagline
 end objective
+rule rule.nia-repeats-the-way-west priority 110 repeat
+  when interact guide.nia
+  if (objective objective.explore active)
+  do dialogue dialogue.nia.again
+end rule
 rule rule.nia-starts-exploration priority 100 once
   when interact guide.nia
   if (always)

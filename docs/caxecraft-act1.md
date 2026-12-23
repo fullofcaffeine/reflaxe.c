@@ -35,12 +35,12 @@ All times are targets to test. They add up to about 22 minutes.
 
 **Evergrove: a home worth leaving**
 
-1. *Look around (1 min).* Today: a house, garden, well, bridge and stream.
-   Proposal: nothing attacks until the player has talked to Nia.
+1. *Look around (1 min).* Today: a house, garden, well, bridge and stream. No
+   enemy can notice the player at the start or beside Nia.
 2. *Meet Nia (1 min).* Today: Nia says that Browser took Ceesh to the Forge
    Archive, points west, and has left berries beside her.
-3. *First small fight (2 min).* Today: one Mossling warns before it hits.
-   Proposal: it stands near the west road, so the player meets it by choice.
+3. *First small fight (2 min).* Today: one Mossling stands beside the west road
+   and warns before it hits.
 4. *Go west (1 min).* Today: the gate shows the next level through a doorway.
 
 **Western Falls: a clue, a lock and a reward**
@@ -67,8 +67,8 @@ All times are targets to test. They add up to about 22 minutes.
 
 | Problem | Help today | Proposal |
 | --- | --- | --- |
-| Forgot the goal | short goal title on screen | characters repeat their advice whenever asked |
-| Forgot the marks | the newest journal entry shows on the pause screen | the Fallskeeper also repeats the order |
+| Forgot the goal | short goal title on screen; characters repeat advice for the current goal | none needed |
+| Forgot the marks | the newest journal entry shows on the pause screen; the Fallskeeper repeats the order | none needed |
 | Set a wrong mark | all marks reset; try again | none needed |
 | Fell in a fight | full health, but back at the level start | return to a nearby checkpoint |
 | Ran out of air | surface, or use the north cave | a checkpoint before the long dive |
@@ -105,7 +105,8 @@ game still runs but the player can no longer finish.
 ## 3. What the levels contain today
 
 These numbers come from the authored files at commit `e3622b43`. They count what
-is placed. They do not say whether it is fun.
+is placed. They do not say whether it is fun. Task `haxe_c-xge.20.13` later
+changed texts, rules and the place of the Evergrove Mossling, but no count here.
 
 | | [Evergrove][eg] | [Western Falls][wf] | [Flooded Ruins][fr] |
 | --- | --- | --- | --- |
@@ -136,19 +137,20 @@ This is a reading of the data and code, not a score.
 
 - **Next goal: at risk.** The screen shows only an objective's title. No code
   draws its longer body, such as the Flooded Ruins hint about the two paths
-  ([`CaxecraftApp.hx`][app]). Nia, Moss and the Western Falls Fallskeeper answer
-  only once. The Flooded Ruins Fallskeeper never answers: his line exists, but no
-  rule plays it. Ceesh's note there also has no rule for the use key.
+  ([`CaxecraftApp.hx`][app]). Characters now help: Nia, Moss and the Fallskeeper
+  repeat advice for the current objective, and Ceesh's note in Flooded Ruins can
+  be read again.
 - **Encounter density: low.** Each place has one enemy. Western Falls has the
   only puzzle with more than one step.
 - **Feedback: uneven.** Fights have text notices. Items placed in a level give
-  no pickup notice, except the suit. Flooded Ruins lacks seven notice texts,
-  including the one for a sword hit, so those notices stay blank. The Ember
+  no pickup notice, except the suit. Flooded Ruins now has every notice text that
+  the game can show there. The Ember
   Wisp's text promises a lantern, but the pickup code always adds berries. The
   game has no sound.
-- **Pacing: the first minute is too busy.** The Evergrove Mossling is placed
-  about 3 blocks from the player's start and 2 blocks from Nia. It notices
-  players within 6 blocks ([`content.json`][pack]), so it can chase at once.
+- **Pacing: the first minute is calm.** The Evergrove Mossling is placed about
+  10 blocks from the player's start and 13 blocks from Nia, beside the west road.
+  It wanders at most 1 block along each axis and notices players within 6 blocks
+  ([`content.json`][pack]), so the player must walk toward it first.
 - **Recovery: weak.** A fallen player returns to the level start with full
   health. Rules, items and opened doors stay as they were. From the Western Falls
   vault, the start is about 58 blocks away in a straight line.
@@ -195,16 +197,15 @@ campaign or text data is enough today. **Engine** means that Haxe code must
 change first. "No task found" means that a Beads search found no owner; this page
 does not create one.
 
-1. **Let characters repeat their advice.** Content. Add a repeating rule for
-   Nia, Moss and both Fallskeeper scenes, and one for Ceesh's note in the ruins.
-2. **Give the player a calm start.** Content, plus a check of the compiled combat
-   pilot, which fights this Mossling. Move it toward the west road, more than 6
-   blocks from the start and from Nia.
+1. **Let characters repeat their advice.** Done in the level files by
+   `haxe_c-xge.20.13`.
+2. **Give the player a calm start.** Done in the level file by
+   `haxe_c-xge.20.13`. The compiled combat pilot must also walk to the fight.
 3. **Keep Flooded Ruins in the act.** Content, after the owner decides whether it
    is required. Move the Frostmere exit away from the vault, and make the choice
    of road clear and deliberate.
-4. **Add the seven missing texts in Flooded Ruins,** in English and Mexican
-   Spanish. Content.
+4. **Add the missing notice texts in Flooded Ruins,** in English and Mexican
+   Spanish. Done by `haxe_c-xge.20.13`. Later levels still lack some of them.
 5. **Return to a nearby checkpoint.** Engine: `haxe_c-4my.1`. Level files can
    already name a checkpoint, but the game ignores it when the player falls.
    Then place one before the vault and one before the long dive.

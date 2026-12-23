@@ -31,14 +31,14 @@
     {
       "id": "evergrove",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 15610,
-      "sha256": "465aa55527f99d2e421c186d40084687e3e851121aaf7a96296a070041e2f4ef"
+      "byteLength": 16127,
+      "sha256": "aad57bc89abe7b7c6bbfc6888e76f67ba7599e4df1f15417c25e2d68c42764c8"
     },
     {
       "id": "flooded-ruins",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 26767,
-      "sha256": "01ed5e349759c4fe683adc9cd67a6e85976f47200352dfddaccf0a736aa6933e"
+      "byteLength": 28570,
+      "sha256": "ad6696abaf3215598147a8795ddd9e384ca1471a4474a6c0b6e30617cff27d17"
     },
     {
       "id": "forge-archive",
@@ -55,8 +55,8 @@
     {
       "id": "western-falls",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 40741,
-      "sha256": "900bd13c7a90a70c4f3dc2624904440184013a8dba88577e8ff28393dd114e6c"
+      "byteLength": 44628,
+      "sha256": "874a536d6b067a2dbe7f6313d824d9bbc004d941e7866d417c6aa3d3b7c89596"
     }
   ],
   "transitions": [
