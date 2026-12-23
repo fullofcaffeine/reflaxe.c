@@ -953,7 +953,7 @@ class CProjectEmitter {
 					}):
 				case "io" if (reason.kind == "hosted-output"):
 				case "array" if (reason.kind == "runtime-operation"):
-				case "iterator" if (reason.kind == "runtime-operation"):
+				case "iterator" | "gc-iterator" if (reason.kind == "runtime-operation"):
 				case "int-map" if (reason.kind == "runtime-operation"):
 				case "string-map" if (reason.kind == "runtime-operation"):
 				case "gc-string-map" if (reason.kind == "runtime-operation"):

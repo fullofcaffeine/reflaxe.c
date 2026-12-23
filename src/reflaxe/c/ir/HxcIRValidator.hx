@@ -4609,7 +4609,7 @@ private class HxcIRValidationState {
 					validateManagedArrayCall(call, argumentTypes, path, source, nullProofs);
 				} else if (featureId == "string-map" || featureId == "gc-string-map") {
 					validateStringMapCall(call, argumentTypes, path, source);
-				} else if (featureId == "iterator") {
+				} else if (featureId == "iterator" || featureId == "gc-iterator") {
 					validateIteratorCall(call, argumentTypes, path, source);
 				} else if (featureId == "int-map") {
 					validateIntMapCall(call, argumentTypes, path, source);
@@ -5094,6 +5094,11 @@ private class HxcIRValidationState {
 	function validateIteratorCall(call:HxcIRCall, argumentTypes:Array<Null<HxcIRTypeRef>>, path:String, source:HxcSourceSpan):Void {
 		final operationId = switch call.dispatch {
 			case IRCDRuntime("iterator", value): value;
+			case IRCDRuntime("gc-iterator", value):
+				// Only the creation differs; both cursors share `hasNext` and `next`.
+				if (value != "create-array-values" && value != "create-array-key-values")
+					add(path, 'gc-iterator runtime call names unsupported operation `$value`', source);
+				value;
 			case _: return;
 		};
 		final element = argumentTypes.length == 0 ? null : managedIteratorElement(argumentTypes[0]);

@@ -726,7 +726,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "ad77ef420cd962c155513afcdd31297c635f600d2cd9676b4878ee09e6a19338",
+      "sha256": "8b12ffe4ccac4e07871662d80727980702a9caff698dc1b1ba67e603278d1802",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -742,7 +742,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "b32a5d8c1e1d6433ee2e1ab94804c772c229ea455705d1ad41575b775e7cda44",
+      "sha256": "32305ca126a10e8d6b0a511a0be43ddeb6e01c1dcacb314266ca9df5135f0b10",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -4200,11 +4200,11 @@
         "projectCopyrightClaim": true
       },
       "provenance": {
-        "sourceSha256": "10ec767355e93a45e214b4774435a46496dd2c601f285412bc072af7904a3e51",
+        "sourceSha256": "87e35846e994af7541892da27575105acb9725011f73c2510178c65775c66613",
         "production": "repository-copy",
         "sourcePath": "runtime/hxrt/include/hxrt/iterator.h"
       },
-      "sha256": "10ec767355e93a45e214b4774435a46496dd2c601f285412bc072af7904a3e51",
+      "sha256": "87e35846e994af7541892da27575105acb9725011f73c2510178c65775c66613",
       "path": "runtime/include/hxrt/iterator.h",
       "kind": "runtime-header"
     },
@@ -4578,11 +4578,11 @@
         "projectCopyrightClaim": true
       },
       "provenance": {
-        "sourceSha256": "0e91aebde34dabf9c59138a6b52c79ef21bba996fd732073d30898694f9e18fe",
+        "sourceSha256": "bb55c82387b447cfd52c63d262c1ea5605881ac0a7ec1e99669b830247bccecd",
         "production": "repository-copy",
         "sourcePath": "runtime/hxrt/src/iterator.c"
       },
-      "sha256": "0e91aebde34dabf9c59138a6b52c79ef21bba996fd732073d30898694f9e18fe",
+      "sha256": "bb55c82387b447cfd52c63d262c1ea5605881ac0a7ec1e99669b830247bccecd",
       "path": "runtime/src/iterator.c",
       "kind": "runtime-source"
     },

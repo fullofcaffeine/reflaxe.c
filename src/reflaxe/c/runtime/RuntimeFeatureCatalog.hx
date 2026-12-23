@@ -27,6 +27,7 @@ class RuntimeFeatureCatalog {
 		final alloc = RuntimeFeatureId.parse("alloc");
 		final array = RuntimeFeatureId.parse("array");
 		final iterator = RuntimeFeatureId.parse("iterator");
+		final gcIterator = RuntimeFeatureId.parse("gc-iterator");
 		final intMap = RuntimeFeatureId.parse("int-map");
 		final stringMap = RuntimeFeatureId.parse("string-map");
 		final typedMap = RuntimeFeatureId.parse("typed-map");
@@ -264,6 +265,7 @@ class RuntimeFeatureCatalog {
 					"hxc_iterator_ref_create_traced_snapshot",
 					"hxc_iterator_ref_create_array_values",
 					"hxc_iterator_ref_create_array_pairs",
+					"hxc_iterator_ref_root_array",
 					"hxc_iterator_ref_retain",
 					"hxc_iterator_ref_release",
 					"hxc_iterator_ref_release_slot",
@@ -391,6 +393,22 @@ class RuntimeFeatureCatalog {
 					"docs/hxrt.md",
 					[
 						"test/differential/object-enum-map/run.py",
+						"test/runtime/runtime-feature-graph/run.py"
+					])),
+			new RuntimeFeatureDefinition(gcIterator, "Live cursors that keep a collector-owned Array alive as one exact root.", CompilerSelectable, true,
+				environments, [gc, iterator], [header("gc_iterator.h"), source("gc_iterator.c")],
+				["hxc_gc_iterator_create_array_values", "hxc_gc_iterator_create_array_pairs"], [], [],
+				documentation("Keeps a collector-owned Array and its elements reachable until the last alias of its live cursor is released.", [
+					new RuntimeFeatureSelectionRoot("gc-array-cursor", RuntimeFeatureSelectionRootKind.HxcIrOperation,
+						"A reachable ArrayIterator or ArrayKeyValueIterator over an Array whose elements can refer to collected objects.")
+				],
+					"Compile-time-known iteration can remain direct control flow when no Iterator value or shared cursor is observable.",
+					"A closed loop may use a program-local cursor only when the Array stays rooted in the same function.",
+					"The collector owns no reference counts, so a cursor that crosses calls or returns must register its Array. Arrays without collected elements keep the plain iterator.",
+					"docs/hxrt.md",
+					[
+						"test/differential/array-runtime/run.py",
+						"test/function_lowering/run.py",
 						"test/runtime/runtime-feature-graph/run.py"
 					])),
 			new RuntimeFeatureDefinition(gcStringMap, "String-keyed maps with precisely traced record values.", CompilerSelectable, true, environments,
@@ -867,7 +885,8 @@ class RuntimeFeatureCatalog {
 			case "gc.h": "dfb187c47d51e8d5b8bd9ca873e8eaace54dd9b9446ec91f0c41c24ce99eba2d";
 			case "io.h": "4b92f03451dc4d04ea74c857ca3ce54d52fbe80d31f155b93781ee2fab946589";
 			case "int_map.h": "11213ebbb4fccb5620a4e949ec4a0852a512c7be8d1f5750d987f56aca71cd7f";
-			case "iterator.h": "10ec767355e93a45e214b4774435a46496dd2c601f285412bc072af7904a3e51";
+			case "iterator.h": "87e35846e994af7541892da27575105acb9725011f73c2510178c65775c66613";
+			case "gc_iterator.h": "10b800e780921a359c6c2e11ad58ba72ec80f9ab97b1acee70a9a29e147615be";
 			case "object.h": "779b452097e4c58c7971b90743ace19a2dc6c91e381557abc84fbd5f9b30f1e5";
 			case "status.h": "6bf20f5d82594014ad0f2b79a25cb81417791bd9c07375d2fb89835e415be1c4";
 			case "status_name.h": "64bf3917787ffcf924369c8e1c0a525cf10902d004d5bb4b898f2af46a7456cc";
@@ -901,7 +920,8 @@ class RuntimeFeatureCatalog {
 			case "gc.c": "f361e114a9182416deee356098cd3226a206d0f3de95183528163873e880017f";
 			case "io.c": "898b3f351b60a91f25fd1ffdfe8d832e95a5a6a738ffe226ac33581f1fcb5b0f";
 			case "int_map.c": "22edf1b86f074548ccf5659c6fec23dcf2bee5d66cf6de7cc496d0a0fccbd39c";
-			case "iterator.c": "0e91aebde34dabf9c59138a6b52c79ef21bba996fd732073d30898694f9e18fe";
+			case "iterator.c": "bb55c82387b447cfd52c63d262c1ea5605881ac0a7ec1e99669b830247bccecd";
+			case "gc_iterator.c": "de6bc32350c004f0b256f0c0dfff5ba94acf52594ccc51c54cec2eeaf9b59ee5";
 			case "object.c": "0e7fc6a55b562eaaf03fe63eca743dd73248f0bee1c09e21b79464917e8c89c0";
 			case "status.c": "0695ab2528db6e29d5cf29d905ad736b7c1a3a79333082347ec18faea2d4e6d8";
 			case "string.c": "9b7ceeb92fa7689df6f3fbb414a8429552176683e3f5fb11c36a1494d95372f6";

@@ -17341,8 +17341,6 @@ private class FunctionBuilder {
 		final array = arrayMapping.arrayValue();
 		if (array == null)
 			return unsupported(arguments[0], "TNew(ArrayIterator:argument-not-Array)");
-		if (array.managedByCollector)
-			return unsupported(arguments[0], "TNew(ArrayIterator:collector-managed-Array-anchor-not-yet-admitted)");
 		switch kind {
 			case CBAIValues:
 				if (typeKey(iterator.element.irType) != typeKey(array.element.irType))
@@ -17368,16 +17366,19 @@ private class FunctionBuilder {
 		receiver = stabilizeFreshManagedArray(receiver, arguments[0].pos, "array-iterator-anchor");
 		final result:HxcIRResult = {id: nextValueId(), type: resultMapping.irType};
 		final operation = kind == CBAIValues ? "create-array-values" : "create-array-key-values";
+		// A reference count cannot keep a collected Array alive, so its cursor also
+		// registers the Array as a collector root.
+		final feature = array.managedByCollector ? "gc-iterator" : "iterator";
 		final source = sourceSpan(expression.pos);
 		appendInstruction(result, IRIOCall({
-			dispatch: IRCDRuntime("iterator", operation),
+			dispatch: IRCDRuntime(feature, operation),
 			arguments: [receiver.id],
 			returnType: result.type,
 			failure: managedArrayFailure()
 		}), source, 'iterator-$operation');
 		registerValueTemporary(result.id, 'iterator-$operation-result');
 		freshManagedIteratorValueIds.set(result.id, true);
-		runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", operation, "standard Haxe Array iterator with live shared Array identity", source,
+		runtimeRequirements.push(new CBodyRuntimeRequirement(feature, operation, "standard Haxe Array iterator with live shared Array identity", source,
 			expression.pos));
 		return {id: result.id, type: result.type, mapping: resultMapping};
 	}
