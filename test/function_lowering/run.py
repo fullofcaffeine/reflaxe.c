@@ -64,6 +64,7 @@ ANY_VALUES = FIXTURES / "any_values"
 DYNAMIC_ENUM_PAYLOAD = FIXTURES / "dynamic_enum_payload"
 TRACED_DYNAMIC_VALUES = FIXTURES / "traced_dynamic_values"
 REPLACED_COLLECTED_OBJECTS = FIXTURES / "replaced_collected_objects"
+SELECTED_COLLECTED_OBJECTS = FIXTURES / "selected_collected_objects"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1699,6 +1700,7 @@ def check_argument_diagnostics() -> None:
         ),
         "borrowed_replacement": ("TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)", 19),
         "nested_replacement": ("TBinop(OpAssign:nested-Bytes-replacement-not-admitted)", 15),
+        "borrowed_selection": ("TIf(true-value):borrowed-object-as-result", 38),
         "nested_block_replacement": ("TBinop(OpAssign:nested-Array-replacement-not-admitted)", 17),
     }
     with tempfile.TemporaryDirectory(prefix="hxc-function-negative-") as temporary:
@@ -1813,6 +1815,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "dynamic-enum-payload", DYNAMIC_ENUM_PAYLOAD, "sizes -1 5 3")
         check_balanced_program(args.toolchain, "traced-dynamic-values", TRACED_DYNAMIC_VALUES, "holders 402 ")
         check_balanced_program(args.toolchain, "replaced-collected-objects", REPLACED_COLLECTED_OBJECTS, "replaced 2:2:4 ")
+        check_balanced_program(args.toolchain, "selected-collected-objects", SELECTED_COLLECTED_OBJECTS, "chosen:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

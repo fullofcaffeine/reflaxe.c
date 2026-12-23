@@ -3257,21 +3257,24 @@ class CBodyEmitter {
 			fail(("default initializer `" + instruction.id + "` in `" + fn.id + "` has invalid declaration or lifetime state"));
 		}
 		final local = requireLocal(fn, localId);
-		final instanceId = switch local.type {
+		final isClass = switch local.type {
+			case IRTInstance(instanceId) if (classTags.exists(instanceId)):
+				true;
 			case IRTInstance(instanceId)
-				if (classTags.exists(instanceId)
-					|| aggregateTags.exists(instanceId)
+				if (aggregateTags.exists(instanceId)
+					|| interfaceLayoutsByInstance.exists(instanceId)
 					|| enumsByInstance.exists(instanceId)
 					&& requireEnumRepresentation(instanceId) == CBECTagged):
-				instanceId;
+				false;
+			case IRTDynamic: false;
 			case _:
 				return fail(("default initializer `"
 					+ instruction.id
 					+ "` in `"
 					+ fn.id
-					+ "` does not target direct record, tagged enum, or concrete-class storage"));
+					+ "` does not target direct record, tagged enum, interface, Dynamic, or concrete-class storage"));
 		}
-		if (from == IRISDestroyed && !classTags.exists(instanceId))
+		if (from == IRISDestroyed && !isClass)
 			return fail(("default initializer `" + instruction.id + "` in `" + fn.id + "` can only reset destroyed concrete-class storage"));
 		final localName = requireLocalName(localNames, localId, fn.id);
 		final declaration = typedDeclarator(local.type, DName(localName));

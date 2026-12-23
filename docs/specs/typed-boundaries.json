@@ -911,6 +911,21 @@
       ]
     },
     {
+      "path": "test/function_lowering/fixtures/selected_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value selected by a conditional or switch and compared with null",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture selects a real Dynamic value with a conditional and a switch, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. The value is only compared with null and never read as another type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/function_lowering/fixtures/traced_dynamic_values/Main.hx",
       "line": 10,
       "column": 24,

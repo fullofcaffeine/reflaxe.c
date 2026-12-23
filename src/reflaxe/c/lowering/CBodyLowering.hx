@@ -5539,6 +5539,17 @@ private class FunctionBuilder {
 							visit(left);
 							visit(right);
 					}
+				// Each arm of a Dynamic choice is boxed on its own, so each needs its own type.
+				case TIf(_, whenTrue, whenFalse) if (whenFalse != null && isDynamicSourceType(expression.t)):
+					discoverDynamicOperand(whenTrue, "TIf(true-value)");
+					discoverDynamicOperand(whenFalse, "TIf(false-value)");
+					TypedExprTools.iter(expression, visit);
+				case TSwitch(_, cases, defaultExpression) if (isDynamicSourceType(expression.t)):
+					for (item in cases)
+						discoverDynamicOperand(item.expr, "TSwitch(case-value)");
+					if (defaultExpression != null)
+						discoverDynamicOperand(defaultExpression, "TSwitch(default-value)");
+					TypedExprTools.iter(expression, visit);
 				case TField(receiver, FDynamic(name)):
 					discoverDynamicField(receiver, name, null, false, expression.pos);
 					visit(receiver);
@@ -8348,9 +8359,12 @@ private class FunctionBuilder {
 		final managedAggregateFlowCarrier = managedFlowCarrierAggregate != null && managedFlowCarrierAggregate.managedLifetime;
 		// Both records and tagged enums can own traced edges without ref-counted
 		// fields. Give their carrier a safe value before any branch can allocate.
+		// An interface or Dynamic reference has no null constant, so it uses the
+		// same zero start.
 		final tracedDirectFlowCarrier = compilerFlowCarrier
-			&& conditionalDirectValue(localMapping)
-			&& localMapping.containsCollectorManagedReference();
+			&& (conditionalDirectValue(localMapping)
+				&& localMapping.containsCollectorManagedReference()
+				|| startsAsZeroReference(localMapping));
 		final managedFlowCarrier = compilerFlowCarrier
 			&& (localMapping.irType == IRTManagedString
 				|| managedArrayFlowCarrier
@@ -8388,7 +8402,9 @@ private class FunctionBuilder {
 				// below proves every arm assigns; this defensive value prevents C
 				// uninitialized storage without becoming observable on an admitted path.
 				final result:HxcIRResult = {id: nextValueId(), type: localMapping.irType};
-				appendInstruction(result, IRIOConstant(defaultConstantAt(localMapping.irType, position, ("TVar(" + variable.name + ":flow-carrier)"))),
+				appendInstruction(result,
+					IRIOConstant(joinsCollectorReference(localMapping) ? IRCNull : defaultConstantAt(localMapping.irType, position,
+						("TVar(" + variable.name + ":flow-carrier)"))),
 					source, "flow-carrier-default");
 				registerDefaultStringRequirement(localMapping, source, position);
 				{id: result.id, type: result.type, mapping: localMapping};
@@ -8406,7 +8422,7 @@ private class FunctionBuilder {
 			rejectOwnedClassBorrow(value, position, ("TVar(" + variable.name + ":owned-class-borrow-escape)"));
 		final borrowedStackAlias = value != null && stackReferenceAlias && borrowedReferenceValueIds.exists(value.id);
 		// The value can have an unknown exact type. A use that needs the type checks it.
-		if (localMapping.kind == CBVKDynamic && value == null)
+		if (localMapping.kind == CBVKDynamic && value == null && !tracedDirectFlowCarrier)
 			return unsupportedAt(position, ("TVar(" + variable.name + ":Dynamic-requires-exact-initializer)"));
 		locals.push({
 			id: localId,
@@ -11830,6 +11846,7 @@ private class FunctionBuilder {
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(result-type)") : expectedMapping;
 		switch resultMapping.kind {
 			case CBVKPrimitive(_) | CBVKStaticString(_) | CBVKManagedString(_) | CBVKCString | CBVKAggregate(_) | CBVKFunction(_, _):
+			case _ if (joinsCollectorReference(resultMapping)):
 			case _:
 				return unsupported(expression, ("TSwitch(result-type:" + resultMapping.cSpelling + ")"));
 		}
@@ -11839,7 +11856,8 @@ private class FunctionBuilder {
 		final source = sourceSpan(expression.pos);
 		final managedStringResult = resultMapping.irType == IRTManagedString;
 		final functionResult = resultMapping.kind.match(CBVKFunction(_, _));
-		final initialResultId:Null<String> = if (managedStringResult) {
+		final referenceResult = joinsCollectorReference(resultMapping);
+		final initialResultId:Null<String> = if (managedStringResult || referenceResult) {
 			null;
 		} else switch resultMapping.kind {
 			case CBVKAggregate(_) | CBVKFunction(_, _): null;
@@ -11857,6 +11875,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "switch-function-result");
 			appendInstruction(null, IRIODeclareUninitialized(IRPLocal(localId)), source, "switch-function-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "switch-reference-result");
 		} else {
 			createFlowLocal(resultMapping, initialResultId, source, "switch-result");
 		}
@@ -11877,6 +11897,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(case-value)", "switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11896,6 +11918,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(default-value)", "switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11935,6 +11959,7 @@ private class FunctionBuilder {
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(string-result-type)") : expectedMapping;
 		switch resultMapping.kind {
 			case CBVKPrimitive(_) | CBVKStaticString(_) | CBVKManagedString(_) | CBVKCString | CBVKAggregate(_):
+			case _ if (joinsCollectorReference(resultMapping)):
 			case _:
 				return unsupported(expression, ("TSwitch(string-result-type:" + resultMapping.cSpelling + ")"));
 		}
@@ -11942,7 +11967,8 @@ private class FunctionBuilder {
 			return unsupported(expression, "TSwitch(string-Void-as-value)");
 		final source = sourceSpan(expression.pos);
 		final managedStringResult = resultMapping.irType == IRTManagedString;
-		final initialResultId:Null<String> = if (managedStringResult) {
+		final referenceResult = joinsCollectorReference(resultMapping);
+		final initialResultId:Null<String> = if (managedStringResult || referenceResult) {
 			null;
 		} else switch resultMapping.kind {
 			case CBVKAggregate(_): null;
@@ -11957,6 +11983,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "string-switch-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), IRIRuntime("string")), source, "string-switch-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "string-switch-reference-result");
 		} else {
 			createFlowLocal(resultMapping, initialResultId, source, "string-switch-result");
 		}
@@ -11976,6 +12004,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(string-case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "string-switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(string-case-value)", "string-switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "string-switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -11995,6 +12025,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(string-default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "string-switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(string-default-value)", "string-switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "string-switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12027,7 +12059,8 @@ private class FunctionBuilder {
 		final exhaustive = enumSwitchCoveredCaseCount(cases, enumValue) == enumValue.cases.length;
 		final resultMapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TSwitch(enum-result-type)") : expectedMapping;
 		final managedStringResult = resultMapping.irType == IRTManagedString;
-		if (!managedStringResult)
+		final referenceResult = joinsCollectorReference(resultMapping);
+		if (!managedStringResult && !referenceResult)
 			requirePrimitive(resultMapping, expression.pos, "TSwitch(enum-result-type)");
 		if (resultMapping.irType == IRTVoid)
 			return unsupported(expression, "TSwitch(enum-Void-as-value)");
@@ -12036,6 +12069,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "enum-switch-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), IRIRuntime("string")), source, "enum-switch-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "enum-switch-reference-result");
 		} else {
 			final initialResult:HxcIRResult = {id: nextValueId(), type: resultMapping.irType};
 			appendInstruction(initialResult, IRIOConstant(defaultConstant(resultMapping.irType, expression, "TSwitch(enum)")), source,
@@ -12061,6 +12096,8 @@ private class FunctionBuilder {
 				final coerced = coerce(value, resultMapping, cases[index].expr.pos, "TSwitch(enum-case-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, cases[index].expr.pos, "enum-switch-case-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, cases[index].expr.pos, "TSwitch(enum-case-value)", "enum-switch-case-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "enum-switch-case-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12077,6 +12114,8 @@ private class FunctionBuilder {
 				final coerced = coerce(defaultValue, resultMapping, defaultExpression.pos, "TSwitch(enum-default-value)");
 				if (managedStringResult)
 					appendManagedCarrierAcquire(resultLocalId, coerced, resultMapping, null, source, defaultExpression.pos, "enum-switch-default-acquire");
+				else if (referenceResult)
+					storeJoinedReference(resultLocalId, coerced, source, defaultExpression.pos, "TSwitch(enum-default-value)", "enum-switch-default-store");
 				else
 					appendInstruction(null, IRIOStore(IRPLocal(resultLocalId), coerced.id), source, "enum-switch-default-store");
 				appendScopedCleanupInstructions(cleanupDepth);
@@ -12930,7 +12969,9 @@ private class FunctionBuilder {
 		final construction = newExpression(right);
 		if (construction == null)
 			return false;
-		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-constructed-type)").classValue();
+		// `(new K() : Dynamic)` has the type of the annotation, so ask the `new` itself.
+		final created = unwrapExpression(right);
+		final constructed = bodyValueType(created.t, created.pos, "TNew(retained-constructed-type)").classValue();
 		if (constructed == null || !constructed.managedByCollector)
 			return false;
 		final ownerIsRetained = switch unwrapExpression(left).expr {
@@ -14655,6 +14696,7 @@ private class FunctionBuilder {
 		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedEnumResult != null;
 		final branchInitializesResult = conditionalDirectValue(resultMapping);
 		final tracedDirectResult = branchInitializesResult && resultMapping.containsCollectorManagedReference();
+		final referenceResult = joinsCollectorReference(resultMapping);
 		if (resultMapping.primitiveMapping() == null
 			&& !resultMapping.isCString()
 			&& resultMapping.irType != IRTManagedString
@@ -14662,7 +14704,8 @@ private class FunctionBuilder {
 			&& !managedBytesResult
 			&& optionalResult == null
 			&& managedEnumResult == null
-			&& !branchInitializesResult)
+			&& !branchInitializesResult
+			&& !referenceResult)
 			return unsupported(expression, ("TIf(result-type:" + resultMapping.cSpelling + ")"));
 		if (resultMapping.irType == IRTVoid) {
 			return unsupported(expression,
@@ -14678,6 +14721,8 @@ private class FunctionBuilder {
 			final localId = declareFlowLocal(resultMapping, source, "conditional-managed-result");
 			appendInstruction(null, IRIODeclareManagedCarrier(IRPLocal(localId), destroyImplementation), source, "conditional-managed-result-declare");
 			localId;
+		} else if (referenceResult) {
+			createReferenceJoinLocal(resultMapping, source, "conditional-reference-result");
 		} else if (branchInitializesResult && !tracedDirectResult) {
 			final localId = declareFlowLocal(resultMapping, source, "conditional-result");
 			appendInstruction(null, IRIODeclareUninitialized(IRPLocal(localId)), source, "conditional-result-declare");
@@ -14700,6 +14745,8 @@ private class FunctionBuilder {
 		var trueValue = coerce(lowerValue(whenTrue, resultMapping), resultMapping, whenTrue.pos, "TIf(true-value)");
 		if (managedCarrierResult) {
 			appendManagedCarrierAcquire(resultLocalId, trueValue, resultMapping, managedEnumResult, source, whenTrue.pos, "conditional-true-acquire");
+		} else if (referenceResult) {
+			storeJoinedReference(resultLocalId, trueValue, source, whenTrue.pos, "TIf(true-value)", "conditional-true-store");
 		} else {
 			if (optionalResult != null && optionalResult.managedLifetime)
 				trueValue = captureManagedValue(trueValue, resultMapping, whenTrue.pos, "conditional-true");
@@ -14714,6 +14761,8 @@ private class FunctionBuilder {
 		var falseValue = coerce(lowerValue(falseExpression, resultMapping), resultMapping, falseExpression.pos, "TIf(false-value)");
 		if (managedCarrierResult) {
 			appendManagedCarrierAcquire(resultLocalId, falseValue, resultMapping, managedEnumResult, source, falseExpression.pos, "conditional-false-acquire");
+		} else if (referenceResult) {
+			storeJoinedReference(resultLocalId, falseValue, source, falseExpression.pos, "TIf(false-value)", "conditional-false-store");
 		} else {
 			if (optionalResult != null && optionalResult.managedLifetime)
 				falseValue = captureManagedValue(falseValue, resultMapping, falseExpression.pos, "conditional-false");
@@ -14866,6 +14915,53 @@ private class FunctionBuilder {
 			case CBVKImport(value): value.kind == CITEnum || value.directStructTarget() != null;
 			case _: false;
 		};
+	}
+
+	/**
+		Tell whether a value is one reference that the collector traces.
+
+		Selecting such a value needs no ownership work: the join copies the
+		reference, and an exact root keeps the object alive. A class that lives on
+		the stack is excluded, because the result could outlive that storage.
+	**/
+	static function joinsCollectorReference(mapping:CBodyValueType):Bool
+		return switch mapping.kind {
+			case CBVKClass(value, true): value.managedByCollector;
+			case CBVKArray(value): value.managedByCollector;
+			case CBVKInterface(_) | CBVKDynamic: true;
+			case _: false;
+		};
+
+	/**
+		Tell whether an empty reference of this type is zero bytes and not a pointer.
+
+		An interface is a pair of pointers and a Dynamic value is a tagged record.
+		For both, zero is null, and the collector finds no object in it.
+	**/
+	static function startsAsZeroReference(mapping:CBodyValueType):Bool
+		return switch mapping.kind {
+			case CBVKInterface(_) | CBVKDynamic: true;
+			case _: false;
+		};
+
+	/**
+		Declare the local that receives a traced reference from one of several arms.
+
+		An arm can allocate, and a collection then looks at this local. It therefore
+		starts as null and never holds an undefined pointer.
+	**/
+	function createReferenceJoinLocal(mapping:CBodyValueType, source:HxcSourceSpan, role:String):String {
+		if (startsAsZeroReference(mapping))
+			return createFlowLocal(mapping, null, source, role);
+		final empty:HxcIRResult = {id: nextValueId(), type: mapping.irType};
+		appendInstruction(empty, IRIOConstant(IRCNull), source, role + "-null");
+		return createFlowLocal(mapping, empty.id, source, role);
+	}
+
+	/** Store the reference of one arm; a borrowed object must not leave its arm. */
+	function storeJoinedReference(localId:String, value:LoweredValue, source:HxcSourceSpan, position:Position, node:String, role:String):Void {
+		rejectOwnedClassBorrow(value, position, node + ":borrowed-object-as-result");
+		appendInstruction(null, IRIOStore(IRPLocal(localId), value.id), source, role);
 	}
 
 	function lowerPlace(expression:TypedExpr):LoweredPlace {
@@ -18989,7 +19085,7 @@ private class FunctionBuilder {
 		final localId = declareFlowLocal(mapping, source, role);
 		if (initialValueId == null) {
 			switch mapping.kind {
-				case CBVKAggregate(_):
+				case CBVKAggregate(_) | CBVKInterface(_) | CBVKDynamic:
 					appendInstruction(null, IRIODefaultInitialize(IRPLocal(localId), IRISUninitialized, IRISInitialized), source, role
 						+ "-default-initialize");
 				case CBVKEnum(value) if (value.collectorPayload && !value.managedLifetime):
