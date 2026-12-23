@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "authoritySha256": "2742719324e37dc6c77d280237d77928163c0d28487237368ad2d01b583a1459",
+  "authoritySha256": "a73974916f847efd12ed4543e35c33fc8b6a5aa13a1db4c11eb61c8a14d03e8d",
   "pilots": [
     {
       "id": "launch-smoke",
@@ -37,7 +37,7 @@
     {
       "id": "combat-drop",
       "scriptCode": 3,
-      "frameLimit": 105,
+      "frameLimit": 125,
       "haxeDefine": "caxecraft_pilot_combat_drop",
       "screenshot": "caxecraft-pilot-combat.png",
       "execution": "compiled"

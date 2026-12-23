@@ -242,7 +242,7 @@ final class PilotScript {
 			case PauseRecapture:
 				pauseCheckpoint(frameNumber);
 			case CombatDrop:
-				frameNumber == 103 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
+				frameNumber == 123 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
 			case RecoveryUse:
 				frameNumber == 2 ? new PilotCheckpoint("recovery-use.frame", CaptureScreenshot, PilotScreenshot.Recovery) : null;
 			case FullInventoryMining:
@@ -350,19 +350,32 @@ final class PilotScript {
 	}
 
 	/**
-	 * Walk toward the Mossling beside Evergrove's west road, then fight it.
+	 * Stage one complete fight that a player would recognize.
 	 *
-	 * The player walks backward and left, so the camera still faces north when
-	 * the Mossling arrives. Like a player, the pilot goes to the fight.
+	 * The pilot walks to the road, turns to face the Mossling, and takes one
+	 * bite. It then steps back before it strikes. That distance matters: the
+	 * game collects a drop within 1.5 blocks at once, before it can be drawn,
+	 * and a Mossling must come within 1.4 blocks to bite. After the third
+	 * strike the pilot backs into the open meadow, turns north, and looks up,
+	 * so the captured frame shows the berries on the ground under the sky.
 	 */
 	static function combatAction(frameNumber:Int):PilotAction {
 		if (frameNumber < 50)
 			return Backward;
-		if (frameNumber < 60)
+		if (frameNumber < 64)
 			return Left;
+		if (frameNumber < 75)
+			return TurnLeft;
+		if (frameNumber >= 86 && frameNumber < 92)
+			return Backward;
+		if (frameNumber >= 102 && frameNumber < 114)
+			return Backward;
+		if (frameNumber >= 114 && frameNumber < 122)
+			return TurnRight;
 		return switch frameNumber {
-			case 93: SelectSword;
-			case 94 | 98 | 102: Strike;
+			case 75: SelectSword;
+			case 92 | 96 | 100: Strike;
+			case 122: LookUp;
 			case _: Idle;
 		};
 	}

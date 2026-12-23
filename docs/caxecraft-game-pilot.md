@@ -180,13 +180,20 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 105
-fixed frames walk to the Mossling beside the west road. The Mossling warns and
-lands one bounded attack, while the pilot spaces three
-sword actions across the four-tick cooldown. The captured frame requires the
-exact damage-feedback and berry-drop colors, while the defeated Mossling must
-be absent. This makes the screenshot a small state assertion rather than
-merely another nonblack frame.
+The combat pilot intentionally has a different actor check. Its 125
+fixed frames walk to the Mossling beside the west road and turn to face it. The
+Mossling warns and lands one bounded attack. The pilot then steps back and
+spaces three sword actions across the four-tick cooldown. Finally, it backs
+into the open meadow, turns north, and looks up.
+
+The step back is necessary. The game collects a drop within 1.5 blocks at once,
+before it draws the frame, and a Mossling bites from within 1.4 blocks. If the
+player defeats it at that distance, the berries go directly into the hotbar and
+nobody sees them on the ground.
+
+The picture check requires the exact damage-feedback and berry-drop colors and
+a broad area of open sky with the sun. This makes the screenshot a small state
+assertion rather than merely another nonblack frame.
 
 The recovery pilot begins at two of three hearts through a typed fixture fact,
 selects berries, performs the same secondary action as a real right click, and
