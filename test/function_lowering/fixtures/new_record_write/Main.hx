@@ -8,6 +8,49 @@ private class Holder {
 		this.counter = counter;
 }
 
+/** Reads a record while it is constructed, but does not keep it. */
+private class Summary {
+	public final text:String;
+
+	public function new(counter:Counter)
+		this.text = '${counter.label}=${counter.n}';
+}
+
+/** Passes the record to a base constructor that also only reads it. */
+private class LongSummary extends Summary {
+	public final size:Int;
+
+	public function new(counter:Counter) {
+		super(counter);
+		this.size = counter.label.length;
+	}
+}
+
+/** Every implementation returns a new record. */
+private interface Source {
+	function next():Counter;
+}
+
+private final class Zero implements Source {
+	public function new() {}
+
+	public function next():Counter
+		return {n: 0, label: "zero"};
+}
+
+private final class Made implements Source {
+	final start:Int;
+
+	public function new(start:Int)
+		this.start = start;
+
+	public function next():Counter {
+		final counter:Counter = {n: start, label: "made"};
+		counter.n *= 3;
+		return counter;
+	}
+}
+
 /** Makes records through a method that a subclass overrides. */
 private class Maker {
 	public function new() {}
@@ -81,6 +124,24 @@ class Main {
 		Sys.println('new-record:${all[0].n}${all[0].label}:${all[2].n}${all[2].label}:${holder.counter.n}');
 	}
 
+	/** Reuse one record for several constructors, with a write between them. */
+	static function reuse():Void {
+		final counter = build(4);
+		final first = new Summary(counter);
+		counter.n++;
+		counter.label = "changed";
+		final second = new LongSummary(counter);
+		counter.n = 0;
+		Sys.println('new-record:${first.text}:${second.text}:${second.size}:${counter.n}');
+	}
+
+	/** Write the result of an interface call. */
+	static function interfaceResult(source:Source):Void {
+		final counter = source.next();
+		counter.n += 5;
+		Sys.println('new-record:${counter.n}:${counter.label}');
+	}
+
 	/** Write the result of a call that chooses its method while the program runs. */
 	static function virtualResult(maker:Maker):Void {
 		final counter = maker.make(4);
@@ -106,5 +167,10 @@ class Main {
 		finish();
 		virtualResult(new Maker());
 		virtualResult(new LoudMaker());
+		reuse();
+		final zero = new Zero();
+		interfaceResult(zero);
+		final made = new Made(4);
+		interfaceResult(made);
 	}
 }
