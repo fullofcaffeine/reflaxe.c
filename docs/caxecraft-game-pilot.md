@@ -180,8 +180,9 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 40 fixed
-frames let the Mossling warn and land one bounded attack, then space three
+The combat pilot intentionally has a different actor check. Its 105
+fixed frames walk to the Mossling beside the west road. The Mossling warns and
+lands one bounded attack, while the pilot spaces three
 sword actions across the four-tick cooldown. The captured frame requires the
 exact damage-feedback and berry-drop colors, while the defeated Mossling must
 be absent. This makes the screenshot a small state assertion rather than

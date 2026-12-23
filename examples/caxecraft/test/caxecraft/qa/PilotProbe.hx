@@ -113,13 +113,13 @@ final class PilotProbe {
 
 	static function checkCombat():Int {
 		final name = PilotScriptName.CombatDrop;
-		require(PilotScript.sample(name, 28).hotbarSelection == 4, "combat script lost semantic sword selection");
-		require(PilotScript.sample(name, 29).primaryPressed
-			&& PilotScript.sample(name, 33).primaryPressed
-			&& PilotScript.sample(name, 37).primaryPressed,
+		require(PilotScript.sample(name, 93).hotbarSelection == 4, "combat script lost semantic sword selection");
+		require(PilotScript.sample(name, 94).primaryPressed
+			&& PilotScript.sample(name, 98).primaryPressed
+			&& PilotScript.sample(name, 102).primaryPressed,
 			"combat script lost its three fixed-step strikes");
-		require(!PilotScript.sample(name, 30).primaryPressed, "combat script stopped respecting the sword cooldown");
-		final screenshot = PilotScript.checkpoint(name, 38);
+		require(!PilotScript.sample(name, 95).primaryPressed, "combat script stopped respecting the sword cooldown");
+		final screenshot = PilotScript.checkpoint(name, 103);
 		require(screenshot != null && screenshot.kind == CaptureScreenshot && screenshot.label == "combat-drop.frame",
 			"combat drop screenshot checkpoint changed");
 		return 1;

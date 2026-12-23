@@ -242,7 +242,7 @@ final class PilotScript {
 			case PauseRecapture:
 				pauseCheckpoint(frameNumber);
 			case CombatDrop:
-				frameNumber == 38 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
+				frameNumber == 103 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
 			case RecoveryUse:
 				frameNumber == 2 ? new PilotCheckpoint("recovery-use.frame", CaptureScreenshot, PilotScreenshot.Recovery) : null;
 			case FullInventoryMining:
@@ -349,10 +349,20 @@ final class PilotScript {
 		};
 	}
 
+	/**
+	 * Walk toward the Mossling beside Evergrove's west road, then fight it.
+	 *
+	 * The player walks backward and left, so the camera still faces north when
+	 * the Mossling arrives. Like a player, the pilot goes to the fight.
+	 */
 	static function combatAction(frameNumber:Int):PilotAction {
+		if (frameNumber < 50)
+			return Backward;
+		if (frameNumber < 60)
+			return Left;
 		return switch frameNumber {
-			case 28: SelectSword;
-			case 29 | 33 | 37: Strike;
+			case 93: SelectSword;
+			case 94 | 98 | 102: Strike;
 			case _: Idle;
 		};
 	}
