@@ -99,6 +99,16 @@ class CPreparedBodyClass {
 	public final source:HxcSourceSpan;
 	public final typeRequest:CSymbolRequest;
 	public final fields:Array<CPreparedBodyClassField> = [];
+
+	/**
+		Every instance member that this class declares itself, methods included.
+
+		`fields` lists only stored values, and a method that nothing calls has no
+		prepared function. A Dynamic receiver needs to know that such a member
+		exists, so that the compiler does not treat it as missing.
+	**/
+	public final declaredMembers:Array<String> = [];
+
 	public var base:Null<CPreparedBodyClass> = null;
 	public var baseMemberRequest:Null<CSymbolRequest> = null;
 	public var dispatchLayoutId:Null<String> = null;
@@ -161,6 +171,10 @@ class CPreparedBodyClass {
 		}
 		return base == null ? null : base.field(name);
 	}
+
+	/** Tell whether this class or a base class declares any member with this name. */
+	public function hasMember(name:String):Bool
+		return declaredMembers.contains(name) || base != null && base.hasMember(name);
 
 	public function ownsField(name:String):Bool {
 		for (field in fields) {
@@ -306,6 +320,7 @@ class CBodyClassRegistry {
 
 		var storageOrdinal = prepared.base == null ? 0 : 1;
 		for (field in definition.fields.get()) {
+			prepared.declaredMembers.push(field.name);
 			switch field.kind {
 				case FMethod(MethDynamic):
 					return rejected(fail, field.pos, '$node:dynamic-instance-method-requires-E3.T08:${field.name}');
