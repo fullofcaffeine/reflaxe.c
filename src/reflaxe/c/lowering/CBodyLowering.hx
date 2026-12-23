@@ -31,6 +31,7 @@ import reflaxe.c.ir.HxcIR;
 import reflaxe.c.lowering.CBodyManagedTypeDiscovery.directManagedTypeFacts;
 import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
+import reflaxe.c.ir.HxcIRControlFlowAnalysis;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
 import reflaxe.c.ir.HxcIRDiagnostic;
@@ -40,6 +41,7 @@ import reflaxe.c.ir.HxcIRValidator.ValidatedHxcIRProgram;
 import reflaxe.c.ir.HxcIRManagedRootPlanner;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
+import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 import reflaxe.c.ir.HxcIRTraversal.walkHxcIR;
 import reflaxe.c.ir.HxcUtf8;
 import reflaxe.c.ir.HxcSourceSpan;
@@ -4951,6 +4953,13 @@ private class FunctionBuilder {
 	final labelRequests:Map<String, CSymbolRequest> = [];
 	final locals:Array<HxcIRLocal> = [];
 	final blocks:Array<MutableBodyBlock> = [];
+
+	/**
+		Exit block of each loop with the literal condition `true`, by the ID of the
+		block that tests the condition. Only a `break` can reach such an exit.
+	**/
+	final endlessLoopExits:Map<String, String> = [];
+
 	final loopControlStack:Array<LoopControlTargets> = [];
 	final exceptionRegionStack:Array<BodyExceptionRegion> = [];
 	final runtimeExceptionRegions:Array<HxcIRExceptionRegion> = [];
@@ -6746,7 +6755,8 @@ private class FunctionBuilder {
 			unsupportedAt(bodyExpression.pos, "function-exit:unowned-fresh-managed-optional-value");
 		if (currentBlock.terminator == null) {
 			currentBlock.terminator = {
-				kind: IRTReturn(null, normalCleanupSteps()),
+				kind: prepared.returnMapping.irType != IRTVoid
+				&& !canReachBlock(currentBlock.id) ? IRTUnreachable : IRTReturn(null, normalCleanupSteps()),
 				source: sourceSpan(bodyExpression.pos)
 			};
 		}
@@ -11248,6 +11258,8 @@ private class FunctionBuilder {
 		// function-exit cleanup would name C storage outside its lexical scope.
 		appendScopedCleanupInstructions(conditionCleanupDepth);
 		restoreCleanupDepth(conditionCleanupDepth);
+		if (isLiteralTrue(condition))
+			endlessLoopExits.set(currentBlock.id, exitBlock.id);
 		currentBlock.terminator = {kind: IRTBranch(conditionValue.id, edge(bodyBlock.id), edge(exitBlock.id)), source: source};
 
 		final bodyCleanupDepth = normalCleanupActionIds.length;
@@ -11293,6 +11305,8 @@ private class FunctionBuilder {
 			final conditionValue = lowerBooleanCondition(condition, "TWhile");
 			appendScopedCleanupInstructions(conditionCleanupDepth);
 			restoreCleanupDepth(conditionCleanupDepth);
+			if (isLiteralTrue(condition))
+				endlessLoopExits.set(currentBlock.id, exitBlock.id);
 			currentBlock.terminator = {kind: IRTBranch(conditionValue.id, edge(bodyBlock.id), edge(exitBlock.id)), source: source};
 			currentBlock = exitBlock;
 		} else if (control.usedBreak) {
@@ -11303,6 +11317,55 @@ private class FunctionBuilder {
 			// and loop exit unreachable; do not emit unused C labels for them.
 			currentBlock = bodyEnd;
 		}
+	}
+
+	static function isLiteralTrue(expression:TypedExpr):Bool
+		return switch expression.expr {
+			case TConst(TBool(value)): value;
+			case TParenthesis(inner) | TMeta(_, inner): isLiteralTrue(inner);
+			case _: false;
+		};
+
+	/**
+		Ask whether any run of this function can arrive at one block.
+
+		The graph still draws an exit edge for `while (true)`, because a structured C
+		loop needs one. No run follows that edge, so this walk leaves it out. A
+		function that returns only from such a loop therefore has an end that nothing
+		reaches, and it needs no result there. An end that a run can reach without a
+		result stays a compiler error.
+	**/
+	function canReachBlock(targetBlockId:String):Bool {
+		final byId = [for (block in blocks) block.id => block];
+		final seen:Map<String, Bool> = [];
+		final pending = [blocks[0].id];
+		while (pending.length > 0) {
+			final blockId = pending.pop();
+			if (blockId == null || seen.exists(blockId))
+				continue;
+			if (blockId == targetBlockId)
+				return true;
+			seen.set(blockId, true);
+			final block = byId.get(blockId);
+			if (block == null)
+				continue;
+			final endlessExit = endlessLoopExits.get(blockId);
+			for (instruction in block.instructions) {
+				final failure = instructionFailureEdge(instruction.kind);
+				if (failure != null)
+					switch failure.target {
+						case IRFTBlock(target):
+							pending.push(target);
+						case IRFTPropagate | IRFTUnwind | IRFTAbort:
+					}
+			}
+			final terminator = block.terminator;
+			if (terminator != null)
+				for (target in HxcIRControlFlowAnalysis.terminatorTargets(terminator.kind))
+					if (target != endlessExit)
+						pending.push(target);
+		}
+		return false;
 	}
 
 	function lowerLoopJump(expression:TypedExpr, isBreak:Bool):Void {

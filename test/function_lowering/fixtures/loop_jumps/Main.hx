@@ -218,6 +218,61 @@ class Main {
 		return sum;
 	}
 
+	/** Only `return` leaves this loop, so nothing runs after it. */
+	static function endless(k:Int):Int {
+		while (true) {
+			k++;
+			if (k % 5 == 0)
+				return k;
+		}
+	}
+
+	/** The loop also owns an array, which each `return` must release. */
+	static function endlessOwner(k:Int):String {
+		final items:Array<Int> = [k];
+		while (true) {
+			items.push(items.length);
+			final text = "n" + items.length;
+			if (items.length > 4)
+				return text;
+		}
+	}
+
+	/** The inner loop has a `break`; the outer loops do not. */
+	static function endlessNested(k:Int, flag:Bool):Int {
+		if (flag) {
+			while (true) {
+				k++;
+				while (true) {
+					k += 2;
+					if (k > 9)
+						break;
+					if (k == 6)
+						return -k;
+				}
+				if (k > 20)
+					return k;
+			}
+		} else {
+			do {
+				k++;
+				if (k % 4 == 0)
+					return k;
+			} while (true);
+		}
+	}
+
+	/** Haxe changes a loop body that always returns to `while (true)`. */
+	static function returnsAtOnce(k:Int):Int {
+		var sum = k;
+		do {
+			sum += 2;
+			return sum;
+		} while (sum < 50);
+		sum += 1000;
+		return sum;
+	}
+
 	static function main():Void {
 		for (k in 0...6)
 			for (flag in [false, true])
@@ -225,5 +280,9 @@ class Main {
 		for (k in 0...6)
 			for (flag in [false, true])
 				Sys.println('ends:${trailingCondition(k, flag)}:${twoExits(k, flag)}:${innerLoopBeforeBreak(k, flag)}:${runsOnce(k)}');
+		for (k in 0...4) {
+			Sys.println("endless:" + endless(k) + ":" + endlessOwner(k) + ":" + endlessNested(k,
+				true) + ":" + endlessNested(k, false) + ":" + returnsAtOnce(k));
+		}
 	}
 }
