@@ -46,6 +46,7 @@ SHARED_REPLACEMENT = FIXTURES / "shared_replacement"
 PAYLOAD_REPLACEMENT = FIXTURES / "payload_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 PRIVATE_OVERRIDE = FIXTURES / "private_override"
+CALLBACK_CAPTURE = FIXTURES / "callback_capture"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1796,6 +1797,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "payload-replacement", PAYLOAD_REPLACEMENT, "payload:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
+        check_balanced_program(args.toolchain, "callback-capture", CALLBACK_CAPTURE, "callback:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

@@ -2829,6 +2829,9 @@ private class FunctionLiteralRegistry {
 	final staticAdapterTargetsById:Map<String, PreparedBodyFunction> = [];
 	final staticAdapterTemporaryRequestsById:Map<String, Map<String, CSymbolRequest>> = [];
 
+	/** Printed function values per source position, in discovery order. */
+	final copiesByPosition:Map<String, Array<String>> = [];
+
 	public function new(context:CompilationContext, aggregateRegistry:CBodyAggregateRegistry) {
 		this.context = context;
 		this.aggregateRegistry = aggregateRegistry;
@@ -2911,9 +2914,13 @@ private class FunctionLiteralRegistry {
 		final source = HaxeSourceSpan.fromPosition(expression.pos, owner.sourcePath);
 		final info = Context.getPosInfos(expression.pos);
 		final mode = expectedClosure == null ? "direct" : "stack";
+		// Only a later copy at the same position needs a longer name.
+		final copy = copyIndex(expression, owner);
+		final copyParts = copy == 0 ? [] : ["copy", Std.string(copy)];
+		final copySuffix = copy == 0 ? "" : '.copy.$copy';
 		final request = new CSymbolRequest(CSKClosure,
-			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]),
-			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)]);
+			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]).concat(copyParts),
+			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
 		context.symbols.register(request);
 		final parameters:Array<PreparedParameter> = [];
 		final parameterRequests:Map<String, CSymbolRequest> = [];
@@ -2990,7 +2997,7 @@ private class FunctionLiteralRegistry {
 			declarationPath: owner.declarationPath,
 			sourcePath: owner.sourcePath,
 			displayName: ("" + owner.displayName + " lambda at " + source.startLine + ":" + source.startColumn),
-			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min),
+			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min + copySuffix),
 			specialization: null,
 			sourceExpression: expression,
 			sourcePosition: expression.pos,
@@ -2998,7 +3005,7 @@ private class FunctionLiteralRegistry {
 			functionSourcePlan: null,
 			bodyExpression: value.expr,
 			role: PBRFunction,
-			irId: ("function.lambda." + owner.irId + "." + mode + "." + info.min + "." + info.max),
+			irId: ("function.lambda." + owner.irId + "." + mode + "." + info.min + "." + info.max + copySuffix),
 			parameters: parameters,
 			returnMapping: returnMapping,
 			borrowedSpanReturn: null,
@@ -3370,9 +3377,38 @@ private class FunctionLiteralRegistry {
 		return CBodyLowering.compareUtf8(left.sourceName, right.sourceName);
 	}
 
-	static function expressionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
+	/** Name one function value of this owner. A later copy at the same position gets its own key. */
+	function expressionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
+		final position = positionKey(expression, owner);
+		final copy = copyIndex(expression, owner);
+		return copy == 0 ? position : position + "\x00copy\x00" + copy;
+	}
+
+	static function positionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
 		final info = Context.getPosInfos(expression.pos);
 		return ("" + owner.irId + "\x00" + info.file + "\x00" + info.min + "\x00" + info.max);
+	}
+
+	/**
+		Count the different function values that Haxe placed at one source position.
+
+		Haxe copies a callback when it unrolls a loop or inlines a function. Each
+		copy keeps the position but can hold other constants and variables, so a
+		position alone would run the first copy for all of them. The printed typed
+		expression contains the constants and the variable numbers. Copies with
+		equal text do the same work and share one function. The numbers can change
+		between builds, so only the order of discovery reaches a generated name.
+	**/
+	function copyIndex(expression:TypedExpr, owner:PreparedBodyFunction):Int {
+		final position = positionKey(expression, owner);
+		var copies = copiesByPosition.get(position);
+		if (copies == null) {
+			copies = [];
+			copiesByPosition.set(position, copies);
+		}
+		final text = TypedExprTools.toString(expression);
+		final known = copies.indexOf(text);
+		return known >= 0 ? known : copies.push(text) - 1;
 	}
 
 	static function isRestType(type:Type):Bool
@@ -4648,6 +4684,10 @@ private class FunctionBuilder {
 	var selfValue:Null<LoweredValue> = null;
 	var localOrdinal = 0;
 	var temporaryOrdinal = 0;
+
+	/** Role and number pairs that `claimGeneratedName` gave out. */
+	final claimedGeneratedNames:Map<String, Bool> = [];
+
 	var instructionOrdinal = 0;
 	var valueOrdinal = 0;
 	var blockOrdinal = 0;
@@ -8713,7 +8753,12 @@ private class FunctionBuilder {
 	}
 
 	/** Reserve one deterministic C name for compiler-owned exception storage. */
-	function registerExceptionStorage(storageId:String, role:String, ordinal:Int):Void {
+	function registerExceptionStorage(storageId:String, role:String, firstOrdinal:Int):Void {
+		if (localRequests.exists(storageId))
+			return;
+		var ordinal = firstOrdinal;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal++;
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
 			CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 		context.symbols.register(request);
@@ -17755,10 +17800,28 @@ private class FunctionBuilder {
 		if (temporaryRequests.exists(valueId)) {
 			return;
 		}
-		final ordinal = temporaryOrdinal++;
+		var ordinal = temporaryOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = temporaryOrdinal++;
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
 			CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 		temporaryRequests.set(valueId, request);
+	}
+
+	/**
+		Reserve one role and number for a generated variable of this function.
+
+		Values and flow locals count separately, but the name registry identifies
+		both by role and number. Two variables with the same pair would count as one
+		symbol and get one C name. Returns `false` when the pair is taken, and the
+		caller then tries its next number.
+	**/
+	function claimGeneratedName(role:String, ordinal:Int):Bool {
+		final key = '$ordinal:$role';
+		if (claimedGeneratedNames.exists(key))
+			return false;
+		claimedGeneratedNames.set(key, true);
+		return true;
 	}
 
 	/** Stable pseudo-value key used for the hidden returned-span length parameter. */
@@ -18024,7 +18087,9 @@ private class FunctionBuilder {
 	 * uninitialized-declaration operation, then assigns it in both branches.
 	 */
 	function declareFlowLocal(mapping:CBodyValueType, source:HxcSourceSpan, role:String):String {
-		final ordinal = localOrdinal++;
+		var ordinal = localOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = localOrdinal++;
 		final localId = 'local.$ordinal';
 		locals.push({
 			id: localId,
@@ -18054,7 +18119,9 @@ private class FunctionBuilder {
 
 	/** Save one settled ABI pointer without pretending it is a source record value. */
 	function createMutableAggregateBorrowFlowLocal(type:HxcIRTypeRef, valueId:String, source:HxcSourceSpan, role:String):String {
-		final ordinal = localOrdinal++;
+		var ordinal = localOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = localOrdinal++;
 		final localId = 'local.$ordinal';
 		locallyRequireMutableAggregatePointer(type, role);
 		locals.push({
