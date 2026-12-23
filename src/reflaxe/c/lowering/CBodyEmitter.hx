@@ -80,6 +80,7 @@ private typedef CBodyEmitterVirtualThunk = {
 	final implementationFunctionId:Null<String>;
 	final implementationOwnerInstanceId:String;
 	final objectSlot:Null<CBodyEmitterVirtualSlot>;
+	final returnsSubclass:Bool;
 	final cName:CIdentifier;
 	final receiverName:CIdentifier;
 	final argumentNames:Array<CIdentifier>;
@@ -521,6 +522,7 @@ class CBodyEmitter {
 					slot: requireVirtualSlot(thunk.prepared.slot.input.id),
 					implementationFunctionId: thunk.prepared.implementationFunctionId,
 					implementationOwnerInstanceId: thunk.prepared.implementationOwner.instanceId,
+					returnsSubclass: thunk.prepared.returnsSubclass,
 					objectSlot: thunk.prepared.objectSlot == null ? null : requireVirtualSlot(thunk.prepared.objectSlot.input.id),
 					cName: thunk.cName,
 					receiverName: thunk.receiverName,
@@ -6668,6 +6670,9 @@ class CBodyEmitter {
 			final call = ECall(implementation, arguments);
 			final statements:Array<CStmt> = switch thunk.slot.returnType {
 				case IRTVoid: [SExpr(call), SReturn(null)];
+				case _ if (thunk.returnsSubclass):
+					final result = typedDeclarator(thunk.slot.returnType, DName(null));
+					[SReturn(ECast(result.type, result.declarator, call))];
 				case _: [SReturn(call)];
 			};
 			result.push(DFunction({

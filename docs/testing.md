@@ -528,8 +528,8 @@ layout, table binding, receiver, and call dispatch; the conditional
 Repeated cold builds, reversed typed modules, another locale, portable,
 metal, explicit runtime-none, and a warm compiler server before and after two
 rejected overrides remain deterministic and runtime-free. Exact `HXC1001`
-fixtures prove that covariant-return and contravariant-argument source
-signatures cannot enter incompatible C function-pointer slots. Generated C
+fixtures prove that a covariant child-interface return and a contravariant
+argument cannot enter incompatible C function-pointer slots. Generated C
 runs under identity-verified GCC and Clang at O0/O2, and the private header
 compiles as C++17. See [closed-world virtual dispatch](virtual-dispatch.md).
 

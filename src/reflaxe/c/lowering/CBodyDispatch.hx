@@ -1127,12 +1127,21 @@ class CBodyDispatchCatalog {
 	static function argumentSuffix(key:String, argumentCount:Int):String
 		return argumentCount == 0 ? "" : "." + Sha256.encode(key);
 
+	/**
+		Find the declaration that owns the slot of one method.
+
+		This is normally the topmost declaration. An override can also return a
+		subclass of the inherited result, as `X.make():Sub` does below
+		`R.make():Base`. A call through `X` then expects `Sub`, which the slot of `R`
+		cannot promise. Such an override starts a slot of its own, and its adapter in
+		the slot of `R` returns the same object as a `Base`.
+	**/
 	function slotRoot(owner:Ref<ClassType>, field:ClassField):{owner:Ref<ClassType>, field:ClassField} {
 		var currentOwner = owner;
 		var currentField = field;
 		while (isOverride(currentOwner, currentField.name)) {
 			final inherited = inheritedMethod(currentOwner, currentField.name);
-			if (inherited == null)
+			if (inherited == null || returnsOtherClass(currentField.type, inherited.type))
 				break;
 			currentOwner = inherited.owner;
 			currentField = inherited.field;
@@ -1140,15 +1149,40 @@ class CBodyDispatchCatalog {
 		return {owner: currentOwner, field: currentField};
 	}
 
-	function inheritedMethod(owner:Ref<ClassType>, name:String):Null<{owner:Ref<ClassType>, field:ClassField}> {
-		var current = owner.get().superClass == null ? null : owner.get().superClass.t;
-		while (current != null) {
-			for (field in current.get().fields.get()) {
+	/** Tell whether two forms of one method return references to different classes. */
+	static function returnsOtherClass(left:Type, right:Type):Bool {
+		final leftClass = returnedClass(left);
+		final rightClass = returnedClass(right);
+		return leftClass != null && rightClass != null && leftClass != rightClass;
+	}
+
+	static function returnedClass(method:Type):Null<String> {
+		return switch TypeTools.follow(method) {
+			case TFun(_, result):
+				switch TypeTools.follow(result) {
+					case TInst(reference, _): final definition = reference.get(); final typeParameter = switch definition.kind {
+							case KTypeParameter(_): true;
+							case _: false;
+						}; definition.isInterface || definition.isExtern || typeParameter ? null : classPath(definition);
+					case _: null;
+				}
+			case _: null;
+		}
+	}
+
+	/** Find the next declaration above one class; `type` uses the type parameters of `owner`. */
+	function inheritedMethod(owner:Ref<ClassType>, name:String):Null<{owner:Ref<ClassType>, field:ClassField, type:Type}> {
+		var definition = owner.get();
+		var parameters = definition.params.map(parameter -> parameter.t);
+		while (definition.superClass != null) {
+			final parent = definition.superClass;
+			parameters = superclassArguments(definition, parent.params, parameters);
+			definition = parent.t.get();
+			for (field in definition.fields.get()) {
 				if (field.name == name) {
-					return {owner: current, field: field};
+					return {owner: parent.t, field: field, type: TypeTools.applyTypeParameters(field.type, definition.params, parameters)};
 				}
 			}
-			current = current.get().superClass == null ? null : current.get().superClass.t;
 		}
 		return null;
 	}
@@ -1486,17 +1520,22 @@ class CPreparedVirtualThunk {
 	/** Class slot that this adapter reads from the object; `null` for one fixed body. */
 	public final objectSlot:Null<CPreparedVirtualSlot>;
 
+	/** The selected method returns a subclass of the slot result, so the adapter casts the pointer. */
+	public final returnsSubclass:Bool;
+
 	public final functionRequest:CSymbolRequest;
 	public final receiverRequest:CSymbolRequest;
 	public final argumentRequests:Array<CSymbolRequest>;
 
 	public function new(id:String, slot:CPreparedVirtualSlot, implementationFunctionId:Null<String>, implementationOwner:CPreparedBodyClass,
-			objectSlot:Null<CPreparedVirtualSlot>, functionRequest:CSymbolRequest, receiverRequest:CSymbolRequest, argumentRequests:Array<CSymbolRequest>) {
+			objectSlot:Null<CPreparedVirtualSlot>, returnsSubclass:Bool, functionRequest:CSymbolRequest, receiverRequest:CSymbolRequest,
+			argumentRequests:Array<CSymbolRequest>) {
 		this.id = id;
 		this.slot = slot;
 		this.implementationFunctionId = implementationFunctionId;
 		this.implementationOwner = implementationOwner;
 		this.objectSlot = objectSlot;
+		this.returnsSubclass = returnsSubclass;
 		this.functionRequest = functionRequest;
 		this.receiverRequest = receiverRequest;
 		this.argumentRequests = argumentRequests.copy();
@@ -1916,8 +1955,8 @@ class CBodyDispatchPreparer {
 
 		final thunks:Array<CPreparedVirtualThunk> = [];
 		final thunksById:Map<String, CPreparedVirtualThunk> = [];
-		function requireThunk(slot:CPreparedVirtualSlot, implementationId:Null<String>, owner:CPreparedBodyClass,
-				objectSlot:Null<CPreparedVirtualSlot>):CPreparedVirtualThunk {
+		function requireThunk(slot:CPreparedVirtualSlot, implementationId:Null<String>, owner:CPreparedBodyClass, objectSlot:Null<CPreparedVirtualSlot>,
+				bodyReturnsSubclass:Bool):CPreparedVirtualThunk {
 			final targetName = objectSlot == null ? implementationId : objectSlot.input.id;
 			if (targetName == null)
 				throw new CBodyEmissionError('adapter for `${slot.input.id}` has neither a body nor a class slot');
@@ -1925,7 +1964,8 @@ class CBodyDispatchPreparer {
 			final existing = thunksById.get(id);
 			if (existing != null)
 				return existing;
-			final created = prepareThunk(id, slot, targetName, implementationId, owner, objectSlot);
+			final created = prepareThunk(id, slot, targetName, implementationId, owner, objectSlot,
+				objectSlot == null ? bodyReturnsSubclass : typeKey(objectSlot.returnType.irType) != typeKey(slot.returnType.irType));
 			thunksById.set(id, created);
 			thunks.push(created);
 			return created;
@@ -1958,7 +1998,7 @@ class CBodyDispatchPreparer {
 						final objectOwner = objectSlot.ownerClass;
 						if (objectOwner == null)
 							throw new CBodyEmissionError('dispatch table `${input.id}` reads its object through an interface slot');
-						entries.push(new CPreparedVirtualTableEntry(slot, null, null, requireThunk(slot, null, objectOwner, objectSlot)));
+						entries.push(new CPreparedVirtualTableEntry(slot, null, null, requireThunk(slot, null, objectOwner, objectSlot, false)));
 						continue;
 					}
 					if (entryInput.required)
@@ -1975,11 +2015,11 @@ class CBodyDispatchPreparer {
 				final ownerArguments = specialization == null ? [] : specialization.ownerArguments.map(argument -> argument.type);
 				final implementationOwner = requireClass(implementationOwnerReference, ownerArguments, implementation.expression.pos,
 					implementation.sourcePath, 'virtual-implementation:${CBodyLowering.functionInputId(implementation)}:owner');
-				validateImplementation(slot, implementation, implementationOwnerReference);
+				final bodyReturnsSubclass = validateImplementation(slot, implementation, implementationOwnerReference);
 				final implementationId = CBodyLowering.functionInputId(implementation);
 				var thunk:Null<CPreparedVirtualThunk> = null;
 				if (slot.isInterface() || slot.ownerClass == null || implementationOwner.instanceId != slot.ownerClass.instanceId) {
-					thunk = requireThunk(slot, implementationId, implementationOwner, objectSlot);
+					thunk = requireThunk(slot, implementationId, implementationOwner, objectSlot, bodyReturnsSubclass);
 				}
 				entries.push(new CPreparedVirtualTableEntry(slot, implementationId, implementationOwner, thunk));
 			}
@@ -1993,7 +2033,8 @@ class CBodyDispatchPreparer {
 		return new CPreparedBodyDispatch(graph, layouts, slots, tables, thunks, slotsByMethodId, tablesByInstanceAndLayout);
 	}
 
-	function validateImplementation(slot:CPreparedVirtualSlot, input:CBodyFunctionInput, owner:Ref<ClassType>):Void {
+	/** Compare one method with its slot; tell whether it returns a subclass of the slot result. */
+	function validateImplementation(slot:CPreparedVirtualSlot, input:CBodyFunctionInput, owner:Ref<ClassType>):Bool {
 		final specialization = input.specialization;
 		final methodType = specialization == null ? input.fieldType : specialization.apply(input.fieldType);
 		final signature = functionSignature(methodType, input.expression.pos, input.sourcePath,
@@ -2017,14 +2058,28 @@ class CBodyDispatchPreparer {
 		}
 		final actualReturn = valueType(signature.result, owner, input.expression.pos, input.sourcePath,
 			'virtual-implementation:${CBodyLowering.functionInputId(input)}:return');
-		if (typeKey(actualReturn.irType) != typeKey(slot.returnType.irType)) {
+		if (typeKey(actualReturn.irType) == typeKey(slot.returnType.irType))
+			return false;
+		if (!returnsSubclass(actualReturn.classValue(), slot.returnType.classValue())) {
 			unsupportedAt(input.expression.pos, input.sourcePath,
 				'virtual-override-representation-mismatch:slot=${slot.input.id}:implementation=${CBodyLowering.functionInputId(input)}:return:expected=${typeKey(slot.returnType.irType)}:actual=${typeKey(actualReturn.irType)}');
 		}
+		return true;
+	}
+
+	/** Tell whether an adapter can return this object as the class of the slot. */
+	static function returnsSubclass(actual:Null<CPreparedBodyClass>, expected:Null<CPreparedBodyClass>):Bool {
+		var current = actual;
+		while (current != null && expected != null) {
+			if (current.instanceId == expected.instanceId)
+				return true;
+			current = current.base;
+		}
+		return false;
 	}
 
 	function prepareThunk(id:String, slot:CPreparedVirtualSlot, targetName:String, implementationId:Null<String>, implementationOwner:CPreparedBodyClass,
-			objectSlot:Null<CPreparedVirtualSlot>):CPreparedVirtualThunk {
+			objectSlot:Null<CPreparedVirtualSlot>, returnsSubclass:Bool):CPreparedVirtualThunk {
 		final signature = [
 			slot.isInterface() ? 'interface-object:${slot.ownerInstanceId()}' : typeKey(IRTPointer(IRTInstance(slot.ownerInstanceId()), true))
 		].concat(slot.parameters.map(value -> typeKey(value.irType)));
@@ -2047,7 +2102,8 @@ class CBodyDispatchPreparer {
 			context.symbols.register(request);
 			argumentRequests.push(request);
 		}
-		return new CPreparedVirtualThunk(id, slot, implementationId, implementationOwner, objectSlot, functionRequest, receiverRequest, argumentRequests);
+		return new CPreparedVirtualThunk(id, slot, implementationId, implementationOwner, objectSlot, returnsSubclass, functionRequest, receiverRequest,
+			argumentRequests);
 	}
 
 	function firstRawSlot(layoutId:String):CBodyVirtualSlotInput {

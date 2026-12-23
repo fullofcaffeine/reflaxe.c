@@ -827,7 +827,7 @@ private class HxcIRValidationState {
 			if (!isClassDescendant(table.classInstanceId, objectSlot.ownerInstanceId))
 				add(path, 'class slot `$objectSlotId` does not belong to table class `${table.classInstanceId}`', table.source);
 			if (objectSlot.parameterTypes.map(typeKey).join(",") != slot.parameterTypes.map(typeKey).join(",")
-				|| typeKey(objectSlot.returnType) != typeKey(slot.returnType))
+				|| !canReturnAs(objectSlot.returnType, slot.returnType))
 				add(path, 'class slot `$objectSlotId` does not preserve the representation of interface slot `${slot.id}`', table.source);
 			return;
 		}
@@ -924,6 +924,28 @@ private class HxcIRValidationState {
 		};
 	}
 
+	/**
+		Accept the same result type, or an object of a subclass of the slot result.
+
+		An adapter can return such an object without a conversion at run time, because
+		the base class is the first member of the subclass.
+	**/
+	function canReturnAs(actual:HxcIRTypeRef, expected:HxcIRTypeRef):Bool {
+		if (typeKey(actual) == typeKey(expected))
+			return true;
+		return switch [actual, expected] {
+			case [
+				IRTPointer(IRTInstance(actualClass), actualNullable),
+				IRTPointer(IRTInstance(expectedClass), expectedNullable)
+			]:
+				actualNullable == expectedNullable
+				&& isClassInstance(actualClass)
+				&& isClassInstance(expectedClass)
+				&& isClassDescendant(actualClass, expectedClass);
+			case _: false;
+		};
+	}
+
 	function validateInterfaceImplementation(slot:HxcIRVirtualSlot, table:HxcIRVirtualTable, implementation:HxcIRFunction, path:String):Void {
 		if (implementation.parameters.length != slot.parameterTypes.length + 1) {
 			add(path,
@@ -956,7 +978,7 @@ private class HxcIRValidationState {
 						+ slot.id
 						+ "` representation"),
 					implementation.source);
-		if (typeKey(implementation.returnType) != typeKey(slot.returnType))
+		if (!canReturnAs(implementation.returnType, slot.returnType))
 			add(path, ("interface implementation `"
 				+ implementation.id
 				+ "` return type does not preserve slot `"
@@ -1013,7 +1035,7 @@ private class HxcIRValidationState {
 					implementation.source);
 			}
 		}
-		if (typeKey(implementation.returnType) != typeKey(slot.returnType)) {
+		if (!canReturnAs(implementation.returnType, slot.returnType)) {
 			add(path, ("virtual implementation `" + implementation.id + "` return type does not preserve slot `" + slot.id + "` representation"),
 				implementation.source);
 		}

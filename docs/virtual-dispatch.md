@@ -103,9 +103,9 @@ class. If it creates a subclass, the declared class still gets an interface
 table. No object has exactly that class, so an entry that reads the object has
 no `implementationFunctionId`. The class gets no class table of its own.
 
-The class slot belongs to the topmost class that declares the method. If that
-class returns a different type than the interface, the compiler stops with
-`HXC1001`; `haxe_c-oogu.71` owns this limit.
+The class slot belongs to the topmost class that declares the method with the
+same result class. [Override results](#override-representation-boundary) below
+explain why an override can start a slot of its own.
 
 An ordinary child-interface value can also flow to a declared parent
 interface. For example, a `CounterView` that extends `ReadableView` may be
@@ -167,11 +167,25 @@ changing the interface value or tracing contract.
 
 ## Override representation boundary
 
-The pinned Haxe compiler may admit source-level covariant returns or
-contravariant arguments. Those source relationships do not make incompatible C
-function-pointer types interchangeable. Before C naming or emission, the
-dispatch preparer compares every selected override argument and return using
-the target's full semantic representation key. A mismatch reports
+An override can return a subclass of the inherited result:
+
+```haxe
+class Shop { public function make():Part return new Part(1); }
+class GearShop extends Shop { override public function make():Gear return new Gear(2); }
+```
+
+A call through `GearShop` expects a `Gear`, which the slot of `Shop.make`
+cannot promise. `GearShop.make` therefore starts a second slot. In the slot of
+`Shop.make`, a typed adapter calls the same method and returns the object as a
+`Part`. This needs no conversion at run time, because the base object is the
+first member of the subclass object. The same adapter serves an interface that
+declares only `Part`.
+
+The pinned Haxe compiler also admits other changes of a signature, such as a
+contravariant argument or a child-interface return. Those source relationships
+do not make incompatible C function-pointer types interchangeable. Before C
+naming or emission, the dispatch preparer compares every other override argument and return using the
+target's full semantic representation key. A mismatch reports
 source-positioned `HXC1001` with the slot, implementation, position, expected
 representation, and actual representation, then leaves no output tree.
 

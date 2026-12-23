@@ -70,10 +70,10 @@ NEGATIVE_CASES = {
         "virtual-override-representation-mismatch:slot=slot.ConsumerBase.accept:",
         ":argument=0:expected=pointer:nullable:instance:instance.class.",
     ),
-    "covariant_return": (
-        "Main.hx:14: lines 14-16",
-        "virtual-override-representation-mismatch:slot=slot.ReturnBase.duplicate:",
-        ":return:expected=pointer:nullable:instance:instance.class.",
+    "covariant_interface_return": (
+        "Main.hx:33: characters 3-27",
+        "virtual-override-representation-mismatch:slot=slot.ReturnBase.view:",
+        ":return:expected=instance:instance.interface.",
     ),
     "interface_downcast": (
         "Main.hx:44: characters 29-39",

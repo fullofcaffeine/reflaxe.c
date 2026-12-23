@@ -797,8 +797,8 @@
         "only constructed dynamic classes receive tables, only reachable virtual methods receive slots, the root alone owns the table pointer, and typed self adapters preserve exact implementation receiver types",
         "ordinary interface values lower to compact object-pointer plus table-pointer C structs; inherited methods retain the child interface identity, one concrete class may provide multiple interface tables, and an unused interface emits no table",
         "schema-28 HxcIR retains root header intent, table binding, direct and indirect call choices, exact receiver values, child-interface to parent-interface table mappings, and representation-identical override signatures before structural strict C emission",
-        "covariant return and contravariant argument overrides admitted by pinned Haxe fail closed at their source positions when their C representations differ, with HXC1001 and no generated artifact",
-        "schema-2 hxc.dispatch.json explains every reachable class or interface instance call and is byte-identical across repeated roots, reversed modules, locale changes, portable/metal profiles, and runtime-none policy where configuration fields do not apply",
+        "covariant child-interface returns and contravariant argument overrides admitted by pinned Haxe fail closed at their source positions, because their C representations differ, with HXC1001 and no generated artifact",
+        "schema-3 hxc.dispatch.json explains every reachable class or interface instance call and is byte-identical across repeated roots, reversed modules, locale changes, portable/metal profiles, and runtime-none policy where configuration fields do not apply",
         "the dispatch slice selects no hxrt feature, exports no public ABI, and passes identity-verified GCC and Clang O0/O2 C11 execution plus strict C++17 private-header consumption"
       ]
     },
