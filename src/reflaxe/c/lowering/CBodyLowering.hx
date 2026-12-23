@@ -12916,26 +12916,34 @@ private class FunctionBuilder {
 		is rooted while its constructor runs, and the receiving object's generated
 		trace function follows the stored field afterward.
 
+		A local works the same way: it holds only a pointer, and the root planner
+		keeps the newest object alive. The receiving place can have the type of the
+		class, a base class, an interface, or Dynamic, which boxes the pointer.
+
 		This type-only check emits no instructions. `lowerPlace` still evaluates
 		the receiver before the right side, `coerce` proves the exact assignment
-		conversion, and ordinary mutability checks still apply. Locals, static
-		fields, direct classes, and any unproved target keep the fail-closed stack
-		construction diagnostic.
+		conversion, and ordinary mutability checks still apply. Static fields, direct
+		classes, and any unproved target keep the fail-closed stack construction
+		diagnostic.
 	**/
-	function canRetainFreshManagedClassInField(left:TypedExpr, right:TypedExpr):Bool {
+	function canRetainFreshManagedClass(left:TypedExpr, right:TypedExpr):Bool {
 		final construction = newExpression(right);
 		if (construction == null)
 			return false;
-		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-field-constructed-type)").classValue();
+		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-constructed-type)").classValue();
 		if (constructed == null || !constructed.managedByCollector)
 			return false;
-		return switch unwrapExpression(left).expr {
+		final ownerIsRetained = switch unwrapExpression(left).expr {
+			case TLocal(_): true;
 			case TField(receiver, FInstance(_, _, _)): final owner = bodyValueType(receiver.t, receiver.pos,
-					"TNew(retained-field-owner-type)").classValue(); final target = bodyValueType(left.t, left.pos,
-					"TNew(retained-field-target-type)").classValue(); owner != null && owner.managedByCollector && target != null && target.managedByCollector;
-			case _:
-				false;
+					"TNew(retained-field-owner-type)").classValue(); owner != null && owner.managedByCollector;
+			case _: false;
 		};
+		if (!ownerIsRetained)
+			return false;
+		final target = bodyValueType(left.t, left.pos, "TNew(retained-target-type)");
+		final targetClass = target.classValue();
+		return target.kind == CBVKDynamic || target.interfaceValue() != null || targetClass != null && targetClass.managedByCollector;
 	}
 
 	/**
@@ -12987,7 +12995,7 @@ private class FunctionBuilder {
 		final reconstructed = lowerStackConstructedLocalReplacement(expression, left, right);
 		if (reconstructed != null)
 			return reconstructed;
-		if (newExpression(right) != null && !canRetainFreshManagedClassInField(left, right))
+		if (newExpression(right) != null && !canRetainFreshManagedClass(left, right))
 			unsupported(right, "TNew(stack-construction-requires-direct-local)");
 		if (referencesStackConstructedValue(right))
 			unsupported(right, "TNew(stack-reference-escape:assignment)");

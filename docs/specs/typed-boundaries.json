@@ -896,6 +896,21 @@
       ]
     },
     {
+      "path": "test/function_lowering/fixtures/replaced_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value in an object field or enum payload, unboxed to one exact class",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture assigns new objects directly to a real Dynamic field and local, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. Every read goes into a typed local, where generated C checks the exact type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/function_lowering/fixtures/traced_dynamic_values/Main.hx",
       "line": 10,
       "column": 24,
