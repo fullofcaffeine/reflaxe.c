@@ -1,4 +1,4 @@
-hxcir schema=27
+hxcir schema=28
 dynamic
   type "dynamic.type.int" tag=1 source-type=i32 category=int storage=inline-int32 @"test/hxc_ir/fixtures/IRCoverage.hx":19:1-19:2
   operation "dynamic.operation.box-int" box type="dynamic.type.int" @"test/hxc_ir/fixtures/IRCoverage.hx":19:1-19:2
@@ -10,9 +10,9 @@ dispatch
   slot "slot.measure" owner="instance.interface" parameters=[i32] returns=i32 @"test/hxc_ir/fixtures/IRCoverage.hx":9:1-9:2
   slot "slot.render" owner="instance.object" parameters=[i32] returns=i32 @"test/hxc_ir/fixtures/IRCoverage.hx":8:1-8:2
   table "itable.coverage.Object" layout="itable.layout.coverage.Interface" class="instance.object" @"test/hxc_ir/fixtures/IRCoverage.hx":9:1-9:2
-    entry slot="slot.measure" implementation="fn.coverage.render"
+    entry slot="slot.measure" implementation="fn.coverage.render" object-slot=none
   table "vtable.coverage.Object" layout="vtable.layout.coverage.Object" class="instance.object" @"test/hxc_ir/fixtures/IRCoverage.hx":8:1-8:2
-    entry slot="slot.render" implementation="fn.coverage.render"
+    entry slot="slot.render" implementation="fn.coverage.render" object-slot=none
 end dispatch
 module "coverage.IR" @"test/hxc_ir/fixtures/IRCoverage.hx":1:1-80:2
   type "type.constructed" name="coverage.Constructed" kind=class @"test/hxc_ir/fixtures/IRCoverage.hx":10:1-10:2

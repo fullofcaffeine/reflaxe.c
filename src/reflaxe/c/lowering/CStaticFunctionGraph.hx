@@ -149,8 +149,20 @@ class CStaticFunctionGraphCollector {
 	function collectExpression(expression:TypedExpr, caller:CBodyFunctionInput, currentConstructor:Null<CBodyConstructorInput>,
 			available:Map<String, CBodyFunctionInput>, availableConstructors:Map<String, CBodyConstructorInput>, byId:Map<String, CBodyFunctionInput>,
 			pending:Array<CBodyFunctionInput>, constructorsById:Map<String, CBodyConstructorInput>, pendingConstructors:Array<CBodyConstructorInput>,
-			constructorDependencies:Map<String, Array<CConstructorDependency>>, ?dynamicClasses:Map<Int, Ref<ClassType>>):Void {
+			constructorDependencies:Map<String, Array<CConstructorDependency>>, ?dynamicClasses:Map<Int, Ref<ClassType>>, receiverOnly:Bool = false):Void {
 		final exactDynamicClasses:Map<Int, Ref<ClassType>> = dynamicClasses == null ? [] : dynamicClasses;
+		// `super(...)` has the type of the base class, but it is not a value.
+		final isSuper = switch expression.expr {
+			case TConst(TSuper): true;
+			case _: false;
+		};
+		if (!receiverOnly && !isSuper)
+			switch TypeTools.follow(expression.t) {
+				case TInst(classReference, _) if (!classReference.get().isInterface && !classReference.get().isExtern):
+					for (method in requireDispatchCatalog().markValueClass(classReference))
+						add(method, byId, pending);
+				case _:
+			}
 		switch expression.expr {
 			case TVar(variable, initializer) if (isDynamicType(variable.t)):
 				if (initializer != null)
@@ -272,6 +284,10 @@ class CStaticFunctionGraphCollector {
 				for (argument in arguments)
 					collectExpression(argument, caller, currentConstructor, available, availableConstructors, byId, pending, constructorsById,
 						pendingConstructors, constructorDependencies, exactDynamicClasses);
+			case TField(receiver, _):
+				// Reading a member does not turn the receiver into another type.
+				collectExpression(receiver, caller, currentConstructor, available, availableConstructors, byId, pending, constructorsById,
+					pendingConstructors, constructorDependencies, exactDynamicClasses, true);
 			case _:
 				TypedExprTools.iter(expression,
 					child -> collectExpression(child, caller, currentConstructor, available, availableConstructors, byId, pending, constructorsById,

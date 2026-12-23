@@ -1,4 +1,4 @@
-hxcir schema=27
+hxcir schema=28
 dispatch
   layout "itable.layout.CounterView" root="instance.interface.2930f20fd8651d0973dc4eca05b9816cb3060a9477306e517f4e3bc8f5e36afc" slots=["interface-slot.CounterView.doubled","interface-slot.CounterView.read"] @"CounterView.hx":6:1-8:2
   layout "itable.layout.ReadableView" root="instance.interface.af1267a3848fffdcced950c680bb0feb780a1916fade8461036dc64c3b24443f" slots=["interface-slot.ReadableView.read"] @"ReadableView.hx":2:1-4:2
@@ -8,17 +8,17 @@ dispatch
   slot "interface-slot.ReadableView.read" owner="instance.interface.af1267a3848fffdcced950c680bb0feb780a1916fade8461036dc64c3b24443f" parameters=[i32] returns=i32 @"ReadableView.hx":3:2-3:31
   slot "interface-slot.ResetView.resetValue" owner="instance.interface.b93487e9aaad33ad71972b061c3d8633d3f3e104f738c6da257d9645b887ae34" parameters=[] returns=i32 @"ResetView.hx":3:2-3:28
   table "itable.AlternateCounter.CounterView" layout="itable.layout.CounterView" class="instance.class.f170ae38c39850785f44a8b3f46c577aaf62775f462c81e7ceb746fff748fa70" @"AlternateCounter.hx":9:7-21:2
-    entry slot="interface-slot.CounterView.doubled" implementation="method.AlternateCounter.doubled"
-    entry slot="interface-slot.CounterView.read" implementation="method.AlternateCounter.read"
+    entry slot="interface-slot.CounterView.doubled" implementation="method.AlternateCounter.doubled" object-slot=none
+    entry slot="interface-slot.CounterView.read" implementation="method.AlternateCounter.read" object-slot=none
   table "itable.AlternateCounter.ReadableView" layout="itable.layout.ReadableView" class="instance.class.f170ae38c39850785f44a8b3f46c577aaf62775f462c81e7ceb746fff748fa70" @"AlternateCounter.hx":9:7-21:2
-    entry slot="interface-slot.ReadableView.read" implementation="method.AlternateCounter.read"
+    entry slot="interface-slot.ReadableView.read" implementation="method.AlternateCounter.read" object-slot=none
   table "itable.Counter.CounterView" layout="itable.layout.CounterView" class="instance.class.e888477ae6b335d3e298cdf3d314d6ee439bbf3ad2634e5e6227184490d1f2c8" @"Counter.hx":2:7-17:2
-    entry slot="interface-slot.CounterView.doubled" implementation="method.Counter.doubled"
-    entry slot="interface-slot.CounterView.read" implementation="method.Counter.read"
+    entry slot="interface-slot.CounterView.doubled" implementation="method.Counter.doubled" object-slot=none
+    entry slot="interface-slot.CounterView.read" implementation="method.Counter.read" object-slot=none
   table "itable.Counter.ReadableView" layout="itable.layout.ReadableView" class="instance.class.e888477ae6b335d3e298cdf3d314d6ee439bbf3ad2634e5e6227184490d1f2c8" @"Counter.hx":2:7-17:2
-    entry slot="interface-slot.ReadableView.read" implementation="method.Counter.read"
+    entry slot="interface-slot.ReadableView.read" implementation="method.Counter.read" object-slot=none
   table "itable.Counter.ResetView" layout="itable.layout.ResetView" class="instance.class.e888477ae6b335d3e298cdf3d314d6ee439bbf3ad2634e5e6227184490d1f2c8" @"Counter.hx":2:7-17:2
-    entry slot="interface-slot.ResetView.resetValue" implementation="method.Counter.resetValue"
+    entry slot="interface-slot.ResetView.resetValue" implementation="method.Counter.resetValue" object-slot=none
 end dispatch
 module "AlternateCounter" @"AlternateCounter.hx":9:7-21:2
   type "type.class.f170ae38c39850785f44a8b3f46c577aaf62775f462c81e7ceb746fff748fa70" name="AlternateCounter" kind=class @"AlternateCounter.hx":9:7-21:2

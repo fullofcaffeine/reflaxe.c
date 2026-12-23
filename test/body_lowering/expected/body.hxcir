@@ -1,4 +1,4 @@
-hxcir schema=27
+hxcir schema=28
 module "BodyFixture" @"test/body_lowering/fixtures/positive/BodyFixture.hx":3:50-91:3
   function "function.BodyFixture.booleanValue" name="BodyFixture.booleanValue" returns=bool failure=infallible exception-strategy=none entry="entry" @"test/body_lowering/fixtures/positive/BodyFixture.hx":56:38-59:3
     local "local.0" type=bool ownership=owned-or-value storage=automatic state=uninitialized @"test/body_lowering/fixtures/positive/BodyFixture.hx":57:3-57:25

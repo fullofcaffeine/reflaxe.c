@@ -1,13 +1,13 @@
-hxcir schema=27
+hxcir schema=28
 dispatch
   layout "vtable.layout.CounterOwner" root="instance.class.445e668dc10d9b0786580ae268da848cba775ff445dade8e1aef82c1590e9b20" slots=["slot.CounterOwner.run"] @"Main.hx":83:1-100:2
   layout "vtable.layout.OwnedCounter" root="instance.class.a095ab85ab47f0a42fdf4b4481d77d9c964a28a1c98eea73b260cf0f96a74be7" slots=["slot.OwnedCounter.add"] @"Main.hx":59:1-80:2
   slot "slot.CounterOwner.run" owner="instance.class.445e668dc10d9b0786580ae268da848cba775ff445dade8e1aef82c1590e9b20" parameters=[i32] returns=i32 @"Main.hx":93:2-99:3
   slot "slot.OwnedCounter.add" owner="instance.class.a095ab85ab47f0a42fdf4b4481d77d9c964a28a1c98eea73b260cf0f96a74be7" parameters=[i32] returns=i32 @"Main.hx":66:2-69:3
   table "vtable.CounterOwner" layout="vtable.layout.CounterOwner" class="instance.class.445e668dc10d9b0786580ae268da848cba775ff445dade8e1aef82c1590e9b20" @"Main.hx":83:1-100:2
-    entry slot="slot.CounterOwner.run" implementation="method.CounterOwner.run"
+    entry slot="slot.CounterOwner.run" implementation="method.CounterOwner.run" object-slot=none
   table "vtable.OwnedCounter" layout="vtable.layout.OwnedCounter" class="instance.class.a095ab85ab47f0a42fdf4b4481d77d9c964a28a1c98eea73b260cf0f96a74be7" @"Main.hx":59:1-80:2
-    entry slot="slot.OwnedCounter.add" implementation="method.OwnedCounter.add"
+    entry slot="slot.OwnedCounter.add" implementation="method.OwnedCounter.add" object-slot=none
 end dispatch
 module "Main" @"Main.hx":2:2-128:3
   type "type.class.013f441ddf81490f0bde8c33b019f8a11fcac4294a7978b7bf4cb55f77513fb3" name="BaseRecord" kind=class @"Main.hx":10:1-18:2

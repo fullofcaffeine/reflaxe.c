@@ -3,7 +3,7 @@
 E3.T06 admits ordinary instance methods and reachable class-hierarchy virtual
 calls for the bounded concrete-class program already supported by E3.T04 and
 E3.T05. The compiler discovers calls from pinned-Haxe typed expressions,
-records the choice in schema-27 HxcIR, and emits program-local strict C11. The
+records the choice in schema-28 HxcIR, and emits program-local strict C11. The
 slice works in `portable` and `metal`, selects no `hxrt` feature, and exposes no
 public C ABI.
 
@@ -80,6 +80,33 @@ the exact interface, slot, and receiver used by a call. The validator checks
 that the interface instance, table, slot, object implementation, and function
 signature agree before C syntax is selected.
 
+A variable of class `X` can also hold an object of a subclass `Y`. When that
+value becomes an interface value, the compiler knows only `X`, so the pair gets
+the interface table of `X`. If the program creates a `Y` that overrides a
+method, the entry of that method does not name one body. Its adapter reads the
+body from the class table that the object carries:
+
+```c
+static int32_t thunk_I_n_slot_X_n(void *receiver)
+{
+  return ((struct X *)receiver)->vtable->slot_X_n((struct X *)receiver);
+}
+```
+
+The field `objectSlotId` of the entry names this class slot in HxcIR and in the
+report. Other entries stay fixed. If no created subclass overrides an interface
+method, the objects need no table pointer for it. The validator rejects a fixed
+entry when a subclass has another body.
+
+A program can use values of a class that it never creates, such as an abstract
+class. If it creates a subclass, the declared class still gets an interface
+table. No object has exactly that class, so an entry that reads the object has
+no `implementationFunctionId`. The class gets no class table of its own.
+
+The class slot belongs to the topmost class that declares the method with the
+same result class. [Override results](#override-representation-boundary) below
+explain why an override can start a slot of its own.
+
 An ordinary child-interface value can also flow to a declared parent
 interface. For example, a `CounterView` that extends `ReadableView` may be
 passed to a function expecting `ReadableView`. The object is already correct,
@@ -140,11 +167,25 @@ changing the interface value or tracing contract.
 
 ## Override representation boundary
 
-The pinned Haxe compiler may admit source-level covariant returns or
-contravariant arguments. Those source relationships do not make incompatible C
-function-pointer types interchangeable. Before C naming or emission, the
-dispatch preparer compares every selected override argument and return using
-the target's full semantic representation key. A mismatch reports
+An override can return a subclass of the inherited result:
+
+```haxe
+class Shop { public function make():Part return new Part(1); }
+class GearShop extends Shop { override public function make():Gear return new Gear(2); }
+```
+
+A call through `GearShop` expects a `Gear`, which the slot of `Shop.make`
+cannot promise. `GearShop.make` therefore starts a second slot. In the slot of
+`Shop.make`, a typed adapter calls the same method and returns the object as a
+`Part`. This needs no conversion at run time, because the base object is the
+first member of the subclass object. The same adapter serves an interface that
+declares only `Part`.
+
+The pinned Haxe compiler also admits other changes of a signature, such as a
+contravariant argument or a child-interface return. Those source relationships
+do not make incompatible C function-pointer types interchangeable. Before C
+naming or emission, the dispatch preparer compares every other override argument and return using the
+target's full semantic representation key. A mismatch reports
 source-positioned `HXC1001` with the slot, implementation, position, expected
 representation, and actual representation, then leaves no output tree.
 

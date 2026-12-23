@@ -694,7 +694,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "6c0cd56fe70a31b65a757eaa33ca341d4f5e55bb0dddc1a965790dd5b1e1fb16",
+      "sha256": "e0b7b270d80187a0810d97dcd84f3869691d13fa8d7e83764e4f1be775bed700",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },

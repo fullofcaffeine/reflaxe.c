@@ -98,7 +98,7 @@ class HxcIRDumper {
 		for (table in sorted(plan.tables, item -> item.id)) {
 			line('  table ${quote(table.id)} layout=${quote(table.layoutId)} class=${quote(table.classInstanceId)} ${source(table.source)}');
 			for (entry in table.entries) {
-				line('    entry slot=${quote(entry.slotId)} implementation=${nullableQuote(entry.implementationFunctionId)}');
+				line('    entry slot=${quote(entry.slotId)} implementation=${nullableQuote(entry.implementationFunctionId)} object-slot=${nullableQuote(entry.objectSlotId)}');
 			}
 		}
 		line("end dispatch");

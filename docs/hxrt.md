@@ -340,7 +340,7 @@ carrier closure is exactly `runtime-base + status + dynamic`; it allocates
 nothing and does not select object descriptors or collection.
 
 The bounded E4.T07 source slice lowers exact `Dynamic` operations through
-schema-27 HxcIR and generated per-type adapters. Each surviving box, cast,
+schema-28 HxcIR and generated per-type adapters. Each surviving box, cast,
 field, call, and equality operation adds a source-positioned `dynamic` reason
 to the full `hxc.runtime-plan.json` report. `auto` and `minimal` select the same
 justified package. `none` reports every blocker and leaves no output.

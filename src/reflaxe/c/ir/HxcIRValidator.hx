@@ -154,7 +154,7 @@ class ValidatedHxcIRProgram {
 
 /** Validates the semantic invariants required before any HxcIR reaches C AST lowering. */
 class HxcIRValidator {
-	public static inline final SCHEMA_VERSION = 27;
+	public static inline final SCHEMA_VERSION = 28;
 
 	/**
 		Every SSA value one instruction consumes, including call receivers and
@@ -770,7 +770,10 @@ private class HxcIRValidationState {
 					case null: false;
 				};
 				if (entry.implementationFunctionId == null) {
-					if (applicable)
+					// A class that no code creates has no body of its own for this entry.
+					if (entry.objectSlotId != null)
+						validateObjectSlot(slot, table, entry, layoutKind, layoutsBySlot, layoutKinds, entryPath);
+					else if (applicable)
 						add(entryPath, ("applicable " + family + " slot `" + slot.id + "` has no implementation"), table.source);
 					continue;
 				}
@@ -790,8 +793,53 @@ private class HxcIRValidationState {
 						validateVirtualImplementation(slot, table, implementation, entryPath);
 					case null:
 				}
+				validateObjectSlot(slot, table, entry, layoutKind, layoutsBySlot, layoutKinds, entryPath);
 			}
 		}
+	}
+
+	/**
+		Require an interface table to stay correct for an object of a subclass.
+
+		A class value can become an interface value while the compiler knows only a
+		base class, so the table of `X` can receive an object of its subclass `Y`. When
+		their bodies differ, the entry must read the body from the object through a
+		class slot. A fixed entry would silently run the body of `X`.
+	**/
+	function validateObjectSlot(slot:HxcIRVirtualSlot, table:HxcIRVirtualTable, entry:HxcIRVirtualTableEntry, layoutKind:Null<HxcIRDispatchLayoutKind>,
+			layoutsBySlot:Map<String, String>, layoutKinds:Map<String, HxcIRDispatchLayoutKind>, path:String):Void {
+		final interfaceTable = switch layoutKind {
+			case IRDLInterface(_): true;
+			case _: false;
+		};
+		final objectSlotId = entry.objectSlotId;
+		if (objectSlotId != null) {
+			final objectSlot = virtualSlots.get(objectSlotId);
+			final objectLayoutId = layoutsBySlot.get(objectSlotId);
+			final classSlot = switch objectLayoutId == null ? null : layoutKinds.get(objectLayoutId) {
+				case IRDLVirtual(_): true;
+				case _: false;
+			};
+			if (!interfaceTable || objectSlot == null || !classSlot) {
+				add(path, 'only an interface table entry can read a class slot, but `${entry.slotId}` names `$objectSlotId`', table.source);
+				return;
+			}
+			if (!isClassDescendant(table.classInstanceId, objectSlot.ownerInstanceId))
+				add(path, 'class slot `$objectSlotId` does not belong to table class `${table.classInstanceId}`', table.source);
+			if (objectSlot.parameterTypes.map(typeKey).join(",") != slot.parameterTypes.map(typeKey).join(",")
+				|| !canReturnAs(objectSlot.returnType, slot.returnType))
+				add(path, 'class slot `$objectSlotId` does not preserve the representation of interface slot `${slot.id}`', table.source);
+			return;
+		}
+		if (!interfaceTable)
+			return;
+		for (other in program.dispatch.tables)
+			if (other.layoutId == table.layoutId
+				&& other.id != table.id
+				&& isClassDescendant(other.classInstanceId, table.classInstanceId)
+				&& Lambda.exists(other.entries,
+					candidate -> candidate.slotId == entry.slotId && candidate.implementationFunctionId != entry.implementationFunctionId))
+				add(path, 'interface table entry `${entry.slotId}` runs a fixed body, but subclass `${other.classInstanceId}` overrides it', table.source);
 	}
 
 	/**
@@ -876,6 +924,28 @@ private class HxcIRValidationState {
 		};
 	}
 
+	/**
+		Accept the same result type, or an object of a subclass of the slot result.
+
+		An adapter can return such an object without a conversion at run time, because
+		the base class is the first member of the subclass.
+	**/
+	function canReturnAs(actual:HxcIRTypeRef, expected:HxcIRTypeRef):Bool {
+		if (typeKey(actual) == typeKey(expected))
+			return true;
+		return switch [actual, expected] {
+			case [
+				IRTPointer(IRTInstance(actualClass), actualNullable),
+				IRTPointer(IRTInstance(expectedClass), expectedNullable)
+			]:
+				actualNullable == expectedNullable
+				&& isClassInstance(actualClass)
+				&& isClassInstance(expectedClass)
+				&& isClassDescendant(actualClass, expectedClass);
+			case _: false;
+		};
+	}
+
 	function validateInterfaceImplementation(slot:HxcIRVirtualSlot, table:HxcIRVirtualTable, implementation:HxcIRFunction, path:String):Void {
 		if (implementation.parameters.length != slot.parameterTypes.length + 1) {
 			add(path,
@@ -908,7 +978,7 @@ private class HxcIRValidationState {
 						+ slot.id
 						+ "` representation"),
 					implementation.source);
-		if (typeKey(implementation.returnType) != typeKey(slot.returnType))
+		if (!canReturnAs(implementation.returnType, slot.returnType))
 			add(path, ("interface implementation `"
 				+ implementation.id
 				+ "` return type does not preserve slot `"
@@ -965,7 +1035,7 @@ private class HxcIRValidationState {
 					implementation.source);
 			}
 		}
-		if (typeKey(implementation.returnType) != typeKey(slot.returnType)) {
+		if (!canReturnAs(implementation.returnType, slot.returnType)) {
 			add(path, ("virtual implementation `" + implementation.id + "` return type does not preserve slot `" + slot.id + "` representation"),
 				implementation.source);
 		}
@@ -1987,7 +2057,7 @@ private class HxcIRValidationState {
 	/**
 		Prove that every function root names one exact collector-managed value.
 
-		Block parameters are deliberately rejected in schema 27. Their value changes
+		Block parameters are deliberately rejected in schema 28. Their value changes
 		on incoming edges, so they need an edge-owned root update rather than the
 		simpler "store immediately after definition" rule used for parameters and
 		instruction results.
@@ -1995,7 +2065,7 @@ private class HxcIRValidationState {
 	function validateManagedRoots(fn:HxcIRFunction, path:String, values:Map<String, HxcIRTypeRef>, parameters:Map<String, HxcIRParameter>,
 			valueSites:Map<String, HxcIRInstructionSite>, blockParameterIds:Map<String, Bool>):Void {
 		if (fn.managedRoots == null) {
-			add('$path.managedRoots', "function has no explicit managed-root plan for schema 27", fn.source);
+			add('$path.managedRoots', "function has no explicit managed-root plan for schema 28", fn.source);
 			return;
 		}
 		final rootIds:Map<String, Bool> = [];

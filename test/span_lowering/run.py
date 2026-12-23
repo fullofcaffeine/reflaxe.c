@@ -816,7 +816,7 @@ def validate_project(root: Path, *, profile: str, build: str) -> dict[str, objec
         raise SpanLoweringFailure(f"{profile}/{build} build plan retained an hxrt input")
     calls = dispatch.get("calls")
     if (
-        dispatch.get("schemaVersion") != 2
+        dispatch.get("schemaVersion") != 3
         or dispatch.get("algorithm") != "hxc-closed-world-instance-dispatch-v2"
         or dispatch.get("runtimeFeatures") != []
         or dispatch.get("slots") != []

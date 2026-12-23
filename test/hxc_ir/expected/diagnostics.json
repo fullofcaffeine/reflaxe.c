@@ -53,6 +53,9 @@
   "nullableBytesCleanupLifecycleMismatch": [
     "HXC9000 error [profile=portable] test/negative/NullableBytesCleanupLifecycleMismatch.hx:2:1-2:2 [module:invalid.NullableBytesCleanupLifecycleMismatch.function:fn.invalid.nullable-bytes-cleanup.cleanup:cleanup.optional-bytes.action:0:release-optional-bytes] Invalid HxcIR: managed Bytes optional destroy requires the bytes lifecycle plan Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C."
   ],
+  "interfaceEntryWithForeignSlot": [
+    "HXC9000 error [profile=portable] test/hxc_ir/fixtures/IRCoverage.hx:9:1-9:2 [dispatch.table:itable.coverage.Object.entry:0:slot.measure] Invalid HxcIR: only an interface table entry can read a class slot, but `slot.measure` names `slot.measure` Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C."
+  ],
   "unknownVirtualImplementation": [
     "HXC9000 error [profile=portable] test/hxc_ir/fixtures/IRCoverage.hx:8:1-8:2 [dispatch.table:vtable.coverage.Object.entry:0:slot.render] Invalid HxcIR: virtual table refers to unknown implementation `fn.missing` Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C."
   ],
@@ -200,6 +203,10 @@
   ],
   "nullableUnwrapWithoutFailure": [
     "HXC9000 error [profile=portable] test/negative/NullableUnwrapWithoutFailure.hx:3:1-3:2 [module:invalid.NullableUnwrapWithoutFailure.function:invalid.NullableUnwrapWithoutFailure.main.block:entry.instruction:1:bad.unwrap] Invalid HxcIR: checked or nullable-unwrapping conversion requires an explicit failure edge Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C."
+  ],
+  "interfaceEntryIgnoresOverride": [
+    "HXC9000 error [profile=portable] test/hxc_ir/fixtures/IRCoverage.hx:9:1-9:2 [dispatch.table:itable.coverage.Object.entry:0:slot.measure] Invalid HxcIR: interface table entry `slot.measure` runs a fixed body, but subclass `instance.object` overrides it Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C.",
+    "HXC9000 error [profile=portable] test/negative/InterfaceEntryIgnoresOverride.hx:1:1-1:2 [dispatch.table:itable.coverage.Object.override.entry:0:slot.measure] Invalid HxcIR: interface table refers to unknown implementation `fn.missing-override` Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C."
   ],
   "invalidManagedStringCall": [
     "HXC9000 error [profile=portable] test/negative/InvalidManagedStringCall.hx:3:1-3:2 [module:invalid.InvalidManagedStringCall.function:invalid.InvalidManagedStringCall.main.block:entry.instruction:1:bad.from-scalar] Invalid HxcIR: String.fromCharCode requires one Haxe Int and returns a managed String Remediation: Report a minimized reproducer, compiler/version manifest, and IR dump; do not bypass validation with raw C.",

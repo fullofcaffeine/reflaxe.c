@@ -19,7 +19,7 @@ import reflaxe.c.ir.HxcIRValidator.ValidatedHxcIRProgram;
 	without a traversal sentinel.
 **/
 /** Independent admission sentinel; a schema bump must review traversal policy. */
-final HXC_IR_TRAVERSAL_SCHEMA_VERSION:Int = 27;
+final HXC_IR_TRAVERSAL_SCHEMA_VERSION:Int = 28;
 
 /** The nearest source owner for one visited semantic node. */
 class HxcIRTraversalSite {
