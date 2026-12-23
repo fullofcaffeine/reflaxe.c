@@ -650,7 +650,7 @@ private class HxcIRValidationState {
 		final layoutKinds:Map<String, HxcIRDispatchLayoutKind> = [];
 		for (declaration in typeDeclarations) {
 			switch declaration.kind {
-				case IRTKClass({header: IRCHVirtual(layoutId)}):
+				case IRTKClass({header: IRCHVirtual(layoutId) | IRCHRuntimeVirtual(_, layoutId)}):
 					final instance = instanceForDeclaration(declaration.id);
 					if (instance != null) {
 						if (headersByLayout.exists(layoutId)) {
@@ -715,7 +715,7 @@ private class HxcIRValidationState {
 			final layoutKind = layoutId == null ? null : layoutKinds.get(layoutId);
 			switch layoutKind {
 				case IRDLVirtual(_):
-					requireDirectClassInstance(slot.ownerInstanceId, '$path.ownerInstanceId', slot.source);
+					requireTableClassInstance(slot.ownerInstanceId, '$path.ownerInstanceId', slot.source);
 				case IRDLInterface(_):
 					requireDirectReferenceInstance(slot.ownerInstanceId, '$path.ownerInstanceId', slot.source);
 				case null:
@@ -732,10 +732,7 @@ private class HxcIRValidationState {
 			validateSpan(table.source, '$path.source');
 			final layout = virtualLayouts.get(table.layoutId);
 			final layoutKind = layoutKinds.get(table.layoutId);
-			final tableClass = switch layoutKind {
-				case IRDLInterface(_): requireInterfaceTableClassInstance(table.classInstanceId, '$path.classInstanceId', table.source);
-				case IRDLVirtual(_) | null: requireDirectClassInstance(table.classInstanceId, '$path.classInstanceId', table.source);
-			};
+			final tableClass = requireTableClassInstance(table.classInstanceId, '$path.classInstanceId', table.source);
 			if (layout == null) {
 				add(path, ("dispatch table `" + table.id + "` refers to unknown layout `" + table.layoutId + "`"), table.source);
 				continue;
@@ -979,32 +976,15 @@ private class HxcIRValidationState {
 		}
 	}
 
-	function requireDirectClassInstance(instanceId:String, path:String, source:HxcSourceSpan):Null<HxcIRTypeInstance> {
-		final instance = typeInstances.get(instanceId);
-		final declaration = instance == null ? null : typeDeclarations.get(instance.declarationId);
-		if (instance == null || instance.representation != IRRDirect || declaration == null) {
-			add(path, 'dispatch refers to unknown direct class instance `$instanceId`', source);
-			return null;
-		}
-		switch declaration.kind {
-			case IRTKClass(_):
-				return instance;
-			case _:
-				add(path, 'dispatch instance `$instanceId` is not a class', source);
-				return null;
-		}
-	}
-
 	/**
-		Accept the concrete object behind an interface table.
+		Accept the concrete object behind a class or interface table.
 
-		Call-only interface values may point at a direct stack class. A retained
-		interface instead points at a `managed(gc)` class whose exact descriptor
-		keeps it alive. Both representations use the same interface table and
-		implementation thunks; rejecting the managed form would make the lifetime
-		upgrade invalidate an otherwise identical dispatch proof.
+		An object that lives for one call can be a direct stack class. An object
+		that something keeps is a `managed(gc)` class whose exact descriptor keeps
+		it alive. Both use the same tables and implementation thunks, so the choice
+		of storage does not change the dispatch proof.
 	**/
-	function requireInterfaceTableClassInstance(instanceId:String, path:String, source:HxcSourceSpan):Null<HxcIRTypeInstance> {
+	function requireTableClassInstance(instanceId:String, path:String, source:HxcSourceSpan):Null<HxcIRTypeInstance> {
 		final instance = typeInstances.get(instanceId);
 		final declaration = instance == null ? null : typeDeclarations.get(instance.declarationId);
 		final validRepresentation = instance != null && switch instance.representation {
@@ -1012,13 +992,13 @@ private class HxcIRValidationState {
 			case _: false;
 		};
 		if (!validRepresentation || instance == null || declaration == null) {
-			add(path, 'interface dispatch refers to unknown direct-or-managed class instance `$instanceId`', source);
+			add(path, 'dispatch refers to unknown direct-or-managed class instance `$instanceId`', source);
 			return null;
 		}
 		return switch declaration.kind {
 			case IRTKClass(_): instance;
 			case _:
-				add(path, 'interface dispatch instance `$instanceId` is not a class', source);
+				add(path, 'dispatch instance `$instanceId` is not a class', source);
 				null;
 		};
 	}
@@ -1079,13 +1059,13 @@ private class HxcIRValidationState {
 	function requireDispatchLayoutRoot(instanceId:String, path:String, source:HxcSourceSpan):Null<HxcIRDispatchLayoutKind> {
 		final instance = typeInstances.get(instanceId);
 		final declaration = instance == null ? null : typeDeclarations.get(instance.declarationId);
-		if (instance == null || instance.representation != IRRDirect || declaration == null) {
-			add(path, 'dispatch refers to unknown direct layout root `$instanceId`', source);
+		if (instance == null || declaration == null) {
+			add(path, 'dispatch refers to unknown layout root `$instanceId`', source);
 			return null;
 		}
-		return switch declaration.kind {
-			case IRTKClass(_): IRDLVirtual(instance);
-			case IRTKReference: IRDLInterface(instance);
+		return switch [declaration.kind, instance.representation] {
+			case [IRTKClass(_), IRRDirect | IRRManaged("gc")]: IRDLVirtual(instance);
+			case [IRTKReference, IRRDirect]: IRDLInterface(instance);
 			case _:
 				add(path, 'dispatch layout root `$instanceId` is neither a class nor an interface reference', source);
 				null;
@@ -1208,6 +1188,9 @@ private class HxcIRValidationState {
 					case IRCHNone:
 					case IRCHVirtual(layoutId): validateStableId(layoutId, '$path.header.virtualLayout', declaration.source);
 					case IRCHRuntime(featureId): validateStableId(featureId, '$path.header.runtimeFeature', declaration.source);
+					case IRCHRuntimeVirtual(featureId, layoutId):
+						validateStableId(featureId, '$path.header.runtimeFeature', declaration.source);
+						validateStableId(layoutId, '$path.header.virtualLayout', declaration.source);
 				}
 				final names:Map<String, Bool> = [];
 				for (index => field in layout.fields) {
@@ -1244,7 +1227,7 @@ private class HxcIRValidationState {
 				case IRTKClass(layout):
 					final validRepresentation = switch [instance.representation, layout.header] {
 						case [IRRDirect, IRCHNone | IRCHVirtual(_)]: true;
-						case [IRRManaged("gc"), IRCHRuntime("gc")]: true;
+						case [IRRManaged("gc"), IRCHRuntime("gc") | IRCHRuntimeVirtual("gc", _)]: true;
 						case _: false;
 					};
 					if (!validRepresentation)

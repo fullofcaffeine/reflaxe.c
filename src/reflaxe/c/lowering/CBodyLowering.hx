@@ -2902,7 +2902,10 @@ private class FunctionLiteralRegistry {
 		if (captures.length > 0 && expectedClosure == null)
 			return reject(owner, expression.pos, ("TFunction(capturing-closure:outer-local:" + (captures[0].sourceName) + ")"));
 		final declared = switch TypeTools.follow(expression.t) {
-			case TFun(arguments, result): {arguments: arguments, result: result};
+			case TFun(arguments, result): {
+					arguments: arguments.map(argument -> {name: argument.name, opt: argument.opt, t: closedType(argument.t, owner)}),
+					result: closedType(result, owner)
+				};
 			case _: return reject(owner, expression.pos, "TFunction(literal-type-not-function)");
 		};
 		if (declared.arguments.length != value.args.length)
@@ -2918,13 +2921,18 @@ private class FunctionLiteralRegistry {
 		final source = HaxeSourceSpan.fromPosition(expression.pos, owner.sourcePath);
 		final info = Context.getPosInfos(expression.pos);
 		final mode = expectedClosure == null ? "direct" : "stack";
+		// Each concrete type of a generic function has its own callback, because the
+		// callback body can use the type parameter.
+		final specialization = owner.specialization;
+		final ownerArguments = specialization == null ? [] : specialization.arguments.map(argument -> argument.key);
 		// Only a later copy at the same position needs a longer name.
 		final copy = copyIndex(expression, owner);
 		final copyParts = copy == 0 ? [] : ["copy", Std.string(copy)];
 		final copySuffix = copy == 0 ? "" : '.copy.$copy';
 		final request = new CSymbolRequest(CSKClosure,
 			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]).concat(copyParts),
-			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
+			CNSOrdinary("translation-unit"), CSVInternal, null, [], ownerArguments, info.min,
+			[owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
 		context.symbols.register(request);
 		final parameters:Array<PreparedParameter> = [];
 		final parameterRequests:Map<String, CSymbolRequest> = [];
@@ -3002,7 +3010,7 @@ private class FunctionLiteralRegistry {
 			sourcePath: owner.sourcePath,
 			displayName: ("" + owner.displayName + " lambda at " + source.startLine + ":" + source.startColumn),
 			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min + copySuffix),
-			specialization: null,
+			specialization: owner.specialization,
 			sourceExpression: expression,
 			sourcePosition: expression.pos,
 			sourcePositionOverrides: [],
@@ -3321,7 +3329,7 @@ private class FunctionLiteralRegistry {
 			if (variablePosition == null)
 				reject(owner, expression.pos, ("TFunction(capture:" + variable.name + ":missing-source-position)"));
 			final position = Context.getPosInfos(variablePosition);
-			final mapping = aggregateRegistry.valueType(variable.t, variablePosition, owner.modulePath, owner.sourcePath,
+			final mapping = aggregateRegistry.valueType(closedType(variable.t, owner), variablePosition, owner.modulePath, owner.sourcePath,
 				(pos, node) -> reject(owner, pos, node), ("TFunction(capture:" + variable.name + ")"));
 			if (mapping.irType == IRTVoid || mapping.spanElement() != null || mapping.functionValue() != null)
 				reject(owner, variablePosition, ("TFunction(capture:" + variable.name + ":not-addressable-direct-value:" + mapping.cSpelling + ")"));
@@ -3388,6 +3396,10 @@ private class FunctionLiteralRegistry {
 		return copy == 0 ? position : position + "\x00copy\x00" + copy;
 	}
 
+	/** Replace the type parameters of the generic function that contains the callback. */
+	static function closedType(type:Type, owner:PreparedBodyFunction):Type
+		return owner.specialization == null ? type : owner.specialization.apply(type);
+
 	static function positionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
 		final info = Context.getPosInfos(expression.pos);
 		return ("" + owner.irId + "\x00" + info.file + "\x00" + info.min + "\x00" + info.max);
@@ -3435,11 +3447,47 @@ private class FunctionLiteralRegistry {
 	}
 }
 
-/** One exact direct-call edge that can carry a source record identity. */
+/**
+	One exact direct-call edge that can carry a source record identity.
+
+	`argumentIndex` and `callIndex` are positions in evaluation order: when the
+	argument is read, and when the call runs. `escapeIndex` starts as the call. A
+	loop can move it back, because the next turn runs after this one.
+**/
 private typedef MutableAggregateBorrowForward = {
 	final sourceParameterId:Int;
 	final targetFunctionId:String;
 	final targetParameterId:Int;
+	final argument:TypedExpr;
+	final argumentIndex:Int;
+	final callIndex:Int;
+	var escapeIndex:Int;
+}
+
+/** One use after which another owner can hold the record. */
+private typedef MutableAggregateBorrowEscape = {
+	final rootId:Int;
+	final expression:TypedExpr;
+	var index:Int;
+}
+
+/** One field write, in evaluation order. */
+private typedef MutableAggregateBorrowWrite = {
+	final rootId:Int;
+	final index:Int;
+}
+
+/**
+	Everything that one record value can come from.
+
+	The value is new when `shared` is false, each function returns only new
+	records, and each local holds a new record that no other owner has.
+**/
+private typedef MutableAggregateRecordSource = {
+	final expression:TypedExpr;
+	var shared:Bool;
+	final functionIds:Array<String>;
+	final localIds:Array<Int>;
 }
 
 /** Source facts for one function before any ABI-dependent symbol is requested. */
@@ -3450,8 +3498,20 @@ private typedef MutableAggregateBorrowFunctionInfo = {
 	final parameterIds:Array<Int>;
 	final aliases:Map<Int, Int>;
 	final required:Map<Int, Bool>;
-	final escapes:Map<Int, TypedExpr>;
+	final writes:Array<MutableAggregateBorrowWrite>;
+	final escapes:Array<MutableAggregateBorrowEscape>;
 	final forwards:Array<MutableAggregateBorrowForward>;
+
+	/** Records that another owner can hold after this function used them. */
+	final kept:Map<Int, Bool>;
+
+	/** Evaluation index of each local declaration; parameters are absent. */
+	final declared:Map<Int, Int>;
+
+	/** Every value that a local root was given. */
+	final origins:Map<Int, Array<MutableAggregateRecordSource>>;
+
+	final returns:Array<MutableAggregateRecordSource>;
 }
 
 /**
@@ -3459,8 +3519,21 @@ private typedef MutableAggregateBorrowFunctionInfo = {
 
 	A field write seeds the grow-only analysis. Exact direct calls propagate that
 	requirement back to their callers, including recursive cycles. Transparent
-	local aliases belong to the same source identity. Any use that can outlive an
-	exact synchronous call stops with a source-positioned diagnostic.
+	local aliases belong to the same source identity.
+
+	Haxe has one record object, but generated C copies a record into each new owner.
+	A write is therefore correct only while one owner has the record. The planner
+	checks this for every written record and stops with a source-positioned
+	diagnostic when a write could change only one copy:
+
+	- The record must be new, such as an object literal. A local that starts from
+	  `object.record` has a copy from the beginning.
+	- No write can follow a use that gives the record to another owner, such as a
+	  constructor argument, or a call to a function that keeps it.
+	- One call cannot receive the record both by address and by value.
+
+	Order means evaluation order. Inside a loop, a use counts from the loop start
+	when the record was declared before the loop.
 **/
 private class MutableAggregateBorrowPlanner {
 	public static function plan(context:CompilationContext, inputs:Array<CBodyFunctionInput>, dispatch:CBodyDispatchGraph):Map<String, Map<Int, Bool>> {
@@ -3474,7 +3547,7 @@ private class MutableAggregateBorrowPlanner {
 			final aliases:Map<Int, Int> = [];
 			final parameterIds = functionValue.args.map(argument -> argument.v.id);
 			for (argument in functionValue.args)
-				if (isAnonymousRecordType(argument.v.t))
+				if (isAnonymousRecordType(closedType(input, argument.v.t)))
 					aliases.set(argument.v.id, argument.v.id);
 			final info:MutableAggregateBorrowFunctionInfo = {
 				input: input,
@@ -3483,15 +3556,20 @@ private class MutableAggregateBorrowPlanner {
 				parameterIds: parameterIds,
 				aliases: aliases,
 				required: [],
+				writes: [],
 				escapes: [],
-				forwards: []
+				forwards: [],
+				kept: [],
+				declared: [],
+				origins: [],
+				returns: []
 			};
 			byId.set(info.id, info);
 			ordered.push(info);
 		}
 
 		for (info in ordered)
-			discoverAliases(info.body, info.aliases);
+			discoverAliases(info.input, info.body, info.aliases);
 		for (info in ordered)
 			discoverFacts(context, info, byId, dispatch);
 
@@ -3506,30 +3584,17 @@ private class MutableAggregateBorrowPlanner {
 				}
 				incoming.push({info: info, sourceId: forward.sourceParameterId});
 			}
-		final pending:Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}> = [];
+		propagate(ordered, reverseForwards, info -> info.required);
 		for (info in ordered)
-			for (sourceId in sortedRequiredIds(info))
-				pending.push({info: info, sourceId: sourceId});
-		var pendingIndex = 0;
-		while (pendingIndex < pending.length) {
-			final settled = pending[pendingIndex++];
-			final incoming = reverseForwards.get(borrowKey(settled.info.id, settled.sourceId));
-			if (incoming == null)
-				continue;
-			for (predecessor in incoming)
-				if (!predecessor.info.required.exists(predecessor.sourceId)) {
-					predecessor.info.required.set(predecessor.sourceId, true);
-					pending.push(predecessor);
-				}
-		}
+			for (escape in info.escapes)
+				info.kept.set(escape.rootId, true);
+		propagate(ordered, reverseForwards, info -> info.kept);
+		final sharedResults = functionsWithSharedResults(ordered, byId);
 
 		final result:Map<String, Map<Int, Bool>> = [];
 		for (info in ordered) {
-			for (parameterId in sortedRequiredIds(info)) {
-				final escape = info.escapes.get(parameterId);
-				if (escape != null)
-					reject(context, info.input, escape, 'TLocal(parameter.$parameterId:mutable-record-identity-escapes-direct-call)');
-			}
+			for (rootId in sortedIds(info.required))
+				checkWrittenRecord(context, info, rootId, byId, sharedResults);
 			result.set(info.id, info.required);
 		}
 		return result;
@@ -3540,107 +3605,341 @@ private class MutableAggregateBorrowPlanner {
 		return '$functionId\x00$parameterId';
 
 	/** Keep diagnostics and queue seeds stable across map iteration orders. */
-	static function sortedRequiredIds(info:MutableAggregateBorrowFunctionInfo):Array<Int> {
-		final result = [for (parameterId in info.required.keys()) parameterId];
+	static function sortedIds(facts:Map<Int, Bool>):Array<Int> {
+		final result = [for (id in facts.keys()) id];
 		result.sort((left, right) -> left - right);
 		return result;
 	}
 
+	/** Carry one fact about a parameter back to every record that callers pass to it. */
+	static function propagate(ordered:Array<MutableAggregateBorrowFunctionInfo>,
+			reverseForwards:Map<String, Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}>>,
+			factsOf:MutableAggregateBorrowFunctionInfo->Map<Int, Bool>):Void {
+		final pending:Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}> = [];
+		for (info in ordered)
+			for (sourceId in sortedIds(factsOf(info)))
+				pending.push({info: info, sourceId: sourceId});
+		var pendingIndex = 0;
+		while (pendingIndex < pending.length) {
+			final settled = pending[pendingIndex++];
+			final incoming = reverseForwards.get(borrowKey(settled.info.id, settled.sourceId));
+			if (incoming == null)
+				continue;
+			for (predecessor in incoming) {
+				final facts = factsOf(predecessor.info);
+				if (!facts.exists(predecessor.sourceId)) {
+					facts.set(predecessor.sourceId, true);
+					pending.push(predecessor);
+				}
+			}
+		}
+	}
+
+	/**
+		Find the functions that can return a record which something else holds.
+
+		Every function starts as "only new records". Each round removes functions
+		with a contrary `return`, until nothing changes. Recursive functions need no
+		special case, because each finished call ends at a `return` that was checked.
+	**/
+	static function functionsWithSharedResults(ordered:Array<MutableAggregateBorrowFunctionInfo>,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>):Map<String, Bool> {
+		final sharedResults:Map<String, Bool> = [];
+		var candidates = ordered.filter(info -> info.returns.length != 0);
+		var changed = true;
+		while (changed) {
+			changed = false;
+			final remaining:Array<MutableAggregateBorrowFunctionInfo> = [];
+			for (info in candidates) {
+				if (Lambda.foreach(info.returns, source -> isNewRecord(info, source, sharedResults, []))) {
+					remaining.push(info);
+				} else {
+					sharedResults.set(info.id, true);
+					changed = true;
+				}
+			}
+			candidates = remaining;
+		}
+		return sharedResults;
+	}
+
+	/** Tell whether no other owner can hold the record from this source. */
+	static function isNewRecord(info:MutableAggregateBorrowFunctionInfo, source:MutableAggregateRecordSource, sharedResults:Map<String, Bool>,
+			visited:Map<Int, Bool>):Bool {
+		if (source.shared || Lambda.exists(source.functionIds, id -> sharedResults.exists(id)))
+			return false;
+		for (localId in source.localIds) {
+			if (visited.exists(localId))
+				continue;
+			visited.set(localId, true);
+			final origins = info.origins.get(localId);
+			// A parameter has no origin here: its caller also holds the record.
+			if (origins == null || info.kept.exists(localId))
+				return false;
+			for (origin in origins)
+				if (!isNewRecord(info, origin, sharedResults, visited))
+					return false;
+		}
+		return true;
+	}
+
+	/** Stop when a write to this record could miss a copy that another owner has. */
+	static function checkWrittenRecord(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, rootId:Int,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>, sharedResults:Map<String, Bool>):Void {
+		function targetHas(forward:MutableAggregateBorrowForward, factsOf:MutableAggregateBorrowFunctionInfo->Map<Int, Bool>):Bool {
+			final target = byId.get(forward.targetFunctionId);
+			return target != null && factsOf(target).exists(forward.targetParameterId);
+		}
+		function rejectEscape(expression:TypedExpr):Void
+			reject(context, info.input, expression, 'TLocal(parameter.$rootId:mutable-record-identity-escapes-direct-call)');
+
+		final forwards = info.forwards.filter(forward -> forward.sourceParameterId == rootId);
+		final writes = [for (write in info.writes) if (write.rootId == rootId) write.index];
+		final writingCalls = forwards.filter(forward -> targetHas(forward, target -> target.required));
+		for (forward in writingCalls)
+			writes.push(forward.callIndex);
+		var lastWrite = 0;
+		for (index in writes)
+			if (index > lastWrite)
+				lastWrite = index;
+
+		for (escape in info.escapes)
+			if (escape.rootId == rootId && lastWrite > escape.index)
+				rejectEscape(escape.expression);
+		for (forward in forwards) {
+			if (lastWrite > forward.escapeIndex && targetHas(forward, target -> target.kept))
+				rejectEscape(forward.argument);
+			// A by-value argument is copied before the call. A write between that copy
+			// and the end of the call would not reach it.
+			final copied = !writingCalls.contains(forward);
+			if (copied
+				&& Lambda.exists(writes, index -> index > forward.argumentIndex && index <= forward.callIndex)
+				|| !copied
+				&& Lambda.exists(writingCalls, other -> other != forward && other.callIndex == forward.callIndex))
+				reject(context, info.input, forward.argument, 'TLocal(parameter.$rootId:mutable-record-passed-twice-in-one-call)');
+		}
+		final origins = info.origins.get(rootId);
+		if (origins != null)
+			for (origin in origins)
+				if (!isNewRecord(info, origin, sharedResults, []))
+					reject(context, info.input, origin.expression, "TVar(mutable-record-write-would-change-only-a-copy)");
+	}
+
+	/** Use the concrete type inside one specialization of a generic function. */
+	static function closedType(input:CBodyFunctionInput, type:Type):Type
+		return input.specialization == null ? type : input.specialization.apply(type);
+
 	/** Build exact local-alias components in source order and ignore nested bodies. */
-	static function discoverAliases(expression:TypedExpr, aliases:Map<Int, Int>):Void {
+	static function discoverAliases(input:CBodyFunctionInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
 		switch expression.expr {
 			case TFunction(_):
 			case TVar(variable, initializer):
 				if (initializer != null) {
-					discoverAliases(initializer, aliases);
+					discoverAliases(input, initializer, aliases);
 					final root = directAliasRoot(initializer, aliases);
 					if (root != null) {
 						aliases.set(variable.id, root);
-					} else if (isAnonymousRecordType(variable.t)) {
+					} else if (isAnonymousRecordType(closedType(input, variable.t))) {
 						aliases.set(variable.id, variable.id);
 					}
 				}
 			case _:
-				TypedExprTools.iter(expression, nested -> discoverAliases(nested, aliases));
+				TypedExprTools.iter(expression, nested -> discoverAliases(input, nested, aliases));
 		}
 	}
 
-	/** Find writes, forwarding edges, and uses that can keep one identity. */
+	/**
+		Record writes, forwarding edges, and uses that give a record to another owner.
+
+		The visit follows evaluation order and numbers each event. A field read, a
+		comparison, a local alias, and an exact direct call are the only uses that
+		do not count as an escape by themselves.
+	**/
 	static function discoverFacts(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, byId:Map<String, MutableAggregateBorrowFunctionInfo>,
 			dispatch:CBodyDispatchGraph):Void {
+		var nextIndex = 1;
+		function rootOf(expression:TypedExpr):Null<Int>
+			return directAliasRoot(expression, info.aliases);
 		function markEscape(root:Null<Int>, expression:TypedExpr):Void
-			if (root != null && !info.escapes.exists(root))
-				info.escapes.set(root, expression);
+			if (root != null)
+				info.escapes.push({rootId: root, expression: expression, index: nextIndex++});
+		function markWrite(target:TypedExpr):Void {
+			final root = mutableFieldRoot(target, info.aliases);
+			if (root != null) {
+				info.required.set(root, true);
+				info.writes.push({rootId: root, index: nextIndex++});
+			}
+		}
+		function addOrigin(root:Int, value:TypedExpr):Void {
+			var origins = info.origins.get(root);
+			if (origins == null) {
+				origins = [];
+				info.origins.set(root, origins);
+			}
+			origins.push(recordSource(context, info, value, byId, dispatch));
+		}
 
 		function visit(expression:TypedExpr):Void {
 			switch expression.expr {
 				case TFunction(_):
-					final captured = firstReferencedRoot(expression, info.aliases);
-					markEscape(captured, expression);
+					for (captured in capturedRoots(expression, info.aliases))
+						markEscape(captured, expression);
 				case TBinop(OpAssign, left, right):
-					final fieldRoot = mutableFieldRoot(left, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
-					markEscape(directAliasRoot(left, info.aliases), left);
-					markEscape(directAliasRoot(right, info.aliases), right);
-					visit(left);
+					final assignedRoot = rootOf(left);
+					if (assignedRoot == null)
+						visit(left);
 					visit(right);
+					if (assignedRoot != null && info.declared.exists(assignedRoot))
+						addOrigin(assignedRoot, right);
+					markWrite(left);
 				case TBinop(OpAssignOp(_), left, right):
-					final fieldRoot = mutableFieldRoot(left, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
-					markEscape(directAliasRoot(left, info.aliases), left);
 					visit(left);
 					visit(right);
+					markWrite(left);
 				case TUnop(OpIncrement, _, target) | TUnop(OpDecrement, _, target):
-					final fieldRoot = mutableFieldRoot(target, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
 					visit(target);
+					markWrite(target);
+				case TBinop(OpEq | OpNotEq, left, right):
+					if (rootOf(left) == null)
+						visit(left);
+					if (rootOf(right) == null)
+						visit(right);
+				case TField(receiver, FAnon(_)) if (rootOf(receiver) != null):
 				case TReturn(value) if (value != null):
-					markEscape(directAliasRoot(value, info.aliases), value);
-					visit(value);
-				case TThrow(value):
-					markEscape(directAliasRoot(value, info.aliases), value);
-					visit(value);
+					final root = rootOf(value);
+					// A local ends with the function, so its caller becomes the one owner.
+					if (root == null || !info.declared.exists(root))
+						visit(value);
+					info.returns.push(recordSource(context, info, value, byId, dispatch));
+				case TWhile(_, _, _) | TFor(_, _, _):
+					final loopStart = nextIndex++;
+					final firstEscape = info.escapes.length;
+					final firstForward = info.forwards.length;
+					TypedExprTools.iter(expression, visit);
+					function outsideLoop(root:Int):Bool {
+						final declaration = info.declared.get(root);
+						return declaration == null || declaration < loopStart;
+					}
+					for (position in firstEscape...info.escapes.length)
+						if (outsideLoop(info.escapes[position].rootId))
+							info.escapes[position].index = loopStart;
+					for (position in firstForward...info.forwards.length)
+						if (outsideLoop(info.forwards[position].sourceParameterId))
+							info.forwards[position].escapeIndex = loopStart;
 				case TCall(callee, arguments):
-					final argumentRoots = arguments.map(argument -> directAliasRoot(argument, info.aliases));
+					visit(callee);
+					final argumentRoots = arguments.map(rootOf);
 					final hasTrackedIdentity = Lambda.exists(argumentRoots, root -> root != null);
 					final target = hasTrackedIdentity ? directTarget(context, info, expression.pos, callee, arguments, byId, dispatch) : null;
+					final passed:Array<{
+						root:Int,
+						index:Int,
+						parameterId:Int,
+						argument:TypedExpr
+					}> = [];
 					for (index => argument in arguments) {
 						final root = argumentRoots[index];
-						if (root != null) {
-							if (target == null || index >= target.parameterIds.length) {
-								markEscape(root, argument);
-							} else {
-								info.forwards.push({
-									sourceParameterId: root,
-									targetFunctionId: target.id,
-									targetParameterId: target.parameterIds[index]
-								});
-							}
+						if (root != null && target != null && index < target.parameterIds.length)
+							passed.push({
+								root: root,
+								index: nextIndex++,
+								parameterId: target.parameterIds[index],
+								argument: argument
+							});
+						else
+							visit(argument);
+					}
+					if (target != null) {
+						final callIndex = nextIndex++;
+						for (item in passed)
+							info.forwards.push({
+								sourceParameterId: item.root,
+								targetFunctionId: target.id,
+								targetParameterId: item.parameterId,
+								argument: item.argument,
+								argumentIndex: item.index,
+								callIndex: callIndex,
+								escapeIndex: callIndex
+							});
+					}
+				case TVar(variable, initializer):
+					if (initializer != null) {
+						if (rootOf(initializer) == null)
+							visit(initializer);
+						if (info.aliases.get(variable.id) == variable.id) {
+							info.declared.set(variable.id, nextIndex++);
+							addOrigin(variable.id, initializer);
 						}
-						visit(argument);
 					}
-					visit(callee);
-				case TObjectDecl(fields):
-					for (field in fields) {
-						markEscape(directAliasRoot(field.expr, info.aliases), field.expr);
-						visit(field.expr);
-					}
-				case TArrayDecl(values):
-					for (value in values) {
-						markEscape(directAliasRoot(value, info.aliases), value);
-						visit(value);
-					}
-				case TVar(_, initializer):
-					if (initializer != null)
-						visit(initializer);
+				case TLocal(variable):
+					markEscape(info.aliases.get(variable.id), expression);
 				case _:
 					TypedExprTools.iter(expression, visit);
 			}
 		}
 		visit(info.body);
+	}
+
+	/**
+		Collect what a record expression can come from, without judging it yet.
+
+		Functions are named only by ID, so a function with many callers is still
+		checked once. An expression form that is not listed counts as shared.
+	**/
+	static function recordSource(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, expression:TypedExpr,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>, dispatch:CBodyDispatchGraph):MutableAggregateRecordSource {
+		final source:MutableAggregateRecordSource = {
+			expression: expression,
+			shared: false,
+			functionIds: [],
+			localIds: []
+		};
+		function collect(value:TypedExpr):Void {
+			switch value.expr {
+				case TObjectDecl(_) | TThrow(_) | TReturn(_) | TConst(TNull):
+				case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
+					collect(inner);
+				case TIf(_, whenTrue, whenFalse) if (whenFalse != null):
+					collect(whenTrue);
+					collect(whenFalse);
+				case TLocal(variable) if (info.aliases.exists(variable.id)):
+					source.localIds.push(info.aliases.get(variable.id));
+				case TCall(callee, arguments):
+					final target = directTarget(context, info, value.pos, callee, arguments, byId, dispatch);
+					final targets = target == null ? virtualTargets(info, value.pos, dispatch) : [target.id];
+					if (targets.length == 0 || Lambda.exists(targets, id -> !byId.exists(id)))
+						source.shared = true;
+					for (id in targets)
+						source.functionIds.push(id);
+				case _:
+					source.shared = true;
+			}
+		}
+		if (isAnonymousRecordType(closedType(info.input, expression.t)))
+			collect(expression);
+		else
+			source.shared = true;
+		return source;
+	}
+
+	/** List every method that a planned virtual call can run; empty for other calls. */
+	static function virtualTargets(caller:MutableAggregateBorrowFunctionInfo, position:Position, dispatch:CBodyDispatchGraph):Array<String> {
+		final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath));
+		if (planned == null)
+			return [];
+		return switch planned.kind {
+			case CBDVirtual(slotId, _):
+				final result:Array<String> = [];
+				for (table in dispatch.tables)
+					for (entry in table.entries)
+						if (entry.slotId == slotId && entry.implementation != null) {
+							final id = CBodyLowering.functionInputId(entry.implementation);
+							if (!result.contains(id))
+								result.push(id);
+						}
+				result;
+			case CBDDirect(_, _) | CBDInterface(_, _): [];
+		};
 	}
 
 	/** Resolve a direct local spelling to its root parameter identity. */
@@ -3666,15 +3965,15 @@ private class MutableAggregateBorrowPlanner {
 			case _: null;
 		};
 
-	/** Find one captured alias without treating nested declarations as new owners. */
-	static function firstReferencedRoot(expression:TypedExpr, aliases:Map<Int, Int>):Null<Int> {
-		var found:Null<Int> = null;
+	/** List each record identity that a callback captures, in source order. */
+	static function capturedRoots(expression:TypedExpr, aliases:Map<Int, Int>):Array<Int> {
+		final found:Array<Int> = [];
 		function visit(value:TypedExpr):Void {
-			if (found != null)
-				return;
 			switch value.expr {
 				case TLocal(variable):
-					found = aliases.get(variable.id);
+					final root = aliases.get(variable.id);
+					if (root != null && !found.contains(root))
+						found.push(root);
 				case _:
 					TypedExprTools.iter(value, visit);
 			}
@@ -4649,6 +4948,15 @@ private class FunctionBuilder {
 	**/
 	var openOperandsRunCode:Bool = false;
 
+	/**
+		Answer of `CBodyFieldReplacement.replacedLocals` for this function.
+
+		It is computed before the body is lowered. The first read of a variable can
+		stand deep inside nested calls, and a second recursive walk from there would
+		use up the small stack of Haxe's macro interpreter.
+	**/
+	var replacedLocalIds:Map<Int, Bool> = [];
+
 	/** Answer of `stableLocals`, or `null` before the first question. */
 	var stableLocalIds:Null<Map<Int, Bool>> = null;
 
@@ -4850,6 +5158,8 @@ private class FunctionBuilder {
 			}
 		}
 		prepareMutableParameterPlaces();
+		prepareSharedParameterPlaces();
+		replacedLocalIds = CBodyFieldReplacement.replacedLocals(prepared.bodyExpression);
 		prepareClosureCapturePlaces();
 	}
 
@@ -4858,9 +5168,8 @@ private class FunctionBuilder {
 
 		The discovery walk runs before body lowering because a read may precede the
 		first assignment in source order. Each admitted parameter therefore starts
-		as an initialized local at function entry. Nested function bodies retain
-		the separate capture analysis: their shared outer variables are materialized
-		when the closure takes their address.
+		as an initialized local at function entry. `prepareSharedParameterPlaces`
+		does the same for a parameter that only a nested function changes.
 	**/
 	function prepareMutableParameterPlaces():Void {
 		final parameterIds:Map<Int, Bool> = [];
@@ -4918,6 +5227,56 @@ private class FunctionBuilder {
 				directMutableParameterIds.set(parameter.compilerId, true);
 			}
 		}
+	}
+
+	/**
+		Give each parameter that a callback assigns one variable with its own value.
+
+		In `function g(t:String) { run(() -> t = t + "z"); return t; }` the callback
+		and `g` must see the same `t`. The assignment releases the old text, but the
+		caller still owns the text that it passed. The variable therefore takes its
+		own reference and releases it when the function ends. It is made at function
+		entry, because a callback can stand in an `if` or a loop, and C would not
+		know a variable from that inner block after the block.
+	**/
+	function prepareSharedParameterPlaces():Void {
+		final candidates:Map<Int, Bool> = [];
+		for (parameter in prepared.parameters)
+			if (parameter.compilerId >= 0 && !parameterShadowPlaces.exists(parameter.compilerId))
+				candidates.set(parameter.compilerId, true);
+		final assignments = callbackParameterAssignments(prepared.bodyExpression, candidates);
+		for (parameter in prepared.parameters) {
+			final assignment = assignments.get(parameter.compilerId);
+			final value = parameterValuesByCompilerId.get(parameter.compilerId);
+			if (assignment == null || value == null)
+				continue;
+			final role = "stack-closure-capture:" + assignment.name;
+			final owned = ownValueCopy(value, assignment.position, role, "parameter that a callback assigns");
+			final localId = owned == null ? createFlowLocal(value.mapping, value.id, sourceSpan(assignment.position), role) : owned;
+			parameterShadowPlaces.set(parameter.compilerId, {place: IRPLocal(localId), mapping: value.mapping, mutable: true});
+		}
+	}
+
+	/** Find the first assignment to each parameter inside a nested function. */
+	static function callbackParameterAssignments(body:TypedExpr, parameterIds:Map<Int, Bool>):Map<Int, {name:String, position:Position}> {
+		final found:Map<Int, {name:String, position:Position}> = [];
+		function record(target:TypedExpr, position:Position):Void
+			switch unwrapExpression(target).expr {
+				case TLocal(variable) if (parameterIds.exists(variable.id) && !found.exists(variable.id)):
+					found.set(variable.id, {name: variable.name, position: position});
+				case _:
+			}
+		function visit(expression:TypedExpr, inCallback:Bool):Void {
+			switch expression.expr {
+				case TBinop(OpAssign | OpAssignOp(_), target, _) | TUnop(OpIncrement | OpDecrement, _, target) if (inCallback):
+					record(target, expression.pos);
+				case _:
+			}
+			final nested = inCallback || expression.expr.match(TFunction(_));
+			TypedExprTools.iter(expression, child -> visit(child, nested));
+		}
+		visit(body, false);
+		return found;
 	}
 
 	/**
@@ -8525,6 +8884,11 @@ private class FunctionBuilder {
 		runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "allocation", ("escaping Haxe class `" + classValue.haxePath + "` allocation"), source,
 			expression.pos));
 		registerValueTemporary(allocated.id, "managed-class-result");
+		// The constructor can already call an overridden method, so the object needs
+		// its method table first.
+		final virtualTable = dispatch.tableForInstance(classValue.instanceId);
+		if (virtualTable != null)
+			appendInstruction(null, IRIOBindVirtualTable(IRPDereference(allocated.id), virtualTable.input.id), source, "managed-class-bind-virtual-table");
 		final self:LoweredValue = {id: allocated.id, type: allocated.type, mapping: signature.selfMapping};
 		if (!signature.input.elided) {
 			final target = functionsById.get(targetId);
@@ -9850,7 +10214,7 @@ private class FunctionBuilder {
 		openOperandDepth += keepsOperands;
 		final result = switch expression.expr {
 			case TConst(constant): lowerConstant(expression, constant, expectedMapping);
-			case TLocal(variable): lowerLocal(expression, variable);
+			case TLocal(variable): keepReplaceableLocal(lowerLocal(expression, variable), expression.pos, variable);
 			case TArray(collection, index):
 				if (CBodyArrayRecognition.isCoreArrayType(collection.t)) {
 					final collectionType = bodyValueType(collection.t, collection.pos, "TArray(collection-type)");
@@ -10029,6 +10393,30 @@ private class FunctionBuilder {
 	}
 
 	/**
+		Stop when a copy of a record would hide a later write through Dynamic.
+
+		Haxe gives the program one object. Generated C copies a record each time it
+		moves into or out of `Dynamic`. If the program writes that record type through
+		Dynamic anywhere, only a new object literal can move safely: no other variable
+		can hold it, so its Dynamic wrapper is the one object. Every other move
+		could give a wrong answer without a message.
+	**/
+	function requireUnsharedRecord(expression:TypedExpr, adapter:CPreparedBodyDynamicType, role:String):Void {
+		final fresh = switch unwrapExpression(expression).expr {
+			case TObjectDecl(_): true;
+			case _: false;
+		};
+		if (!fresh)
+			rejectSharedRecordCopy(adapter, expression.pos, role);
+	}
+
+	/** Apply the rule of `requireUnsharedRecord` to a value that is not a new object literal. */
+	function rejectSharedRecordCopy(adapter:CPreparedBodyDynamicType, position:Position, role:String):Void {
+		if (dynamicRegistry.writesRecord(adapter))
+			unsupportedAt(position, 'Dynamic($role copies-a-record-that-is-written-through-Dynamic)');
+	}
+
+	/**
 		Box one already evaluated value through its exact adapter.
 
 		Boxing can allocate a wrapper, and that can start a collection. The typed
@@ -10037,6 +10425,7 @@ private class FunctionBuilder {
 	**/
 	function boxExactValue(expression:TypedExpr, unboxed:LoweredValue, adapter:CPreparedBodyDynamicType):LoweredValue {
 		final source = sourceSpan(expression.pos);
+		requireUnsharedRecord(expression, adapter, "box");
 		var value = unboxed;
 		if (adapter.storage == IRDSManagedReference)
 			rejectOwnedClassBorrow(value, expression.pos, "Dynamic(box-stack-class-reference)");
@@ -10062,6 +10451,7 @@ private class FunctionBuilder {
 		final adapter = dynamicRegistry.requireType(target, sourceSpan(expression.pos));
 		if (adapter == null)
 			return unsupported(expression, ("Dynamic(unbox-unsupported-exact-type:" + target.cSpelling + ")"));
+		requireUnsharedRecord(expression, adapter, "unbox");
 		final operation = dynamicRegistry.requireUnbox(adapter, sourceSpan(expression.pos));
 		final result:HxcIRResult = {id: nextValueId(), type: target.irType};
 		appendInstruction(result, IRIODynamic(IRDUnbox(dynamicValue.id, operation.id, dynamicFailure())), sourceSpan(expression.pos), "dynamic-unbox");
@@ -10082,6 +10472,7 @@ private class FunctionBuilder {
 		final valueAdapter = dynamicRegistry.requireType(field.mapping, sourceSpan(expression.pos));
 		if (valueAdapter == null)
 			return unsupported(expression, ("Dynamic(field `" + name + "` has-unsupported-type:" + field.mapping.cSpelling + ")"));
+		requireUnsharedRecord(expression, valueAdapter, 'field `$name` read');
 		final member = dynamicRegistry.requireField(owner, name, valueAdapter, field.mutable, sourceSpan(expression.pos));
 		final operation = dynamicRegistry.requireGet(member, sourceSpan(expression.pos));
 		final result:HxcIRResult = {id: nextValueId(), type: IRTDynamic};
@@ -10136,6 +10527,7 @@ private class FunctionBuilder {
 	**/
 	function lowerDynamicSlotOperand(expression:TypedExpr, slot:CPreparedBodyDynamicType, role:String):LoweredValue {
 		final mapping = slot.mapping;
+		requireUnsharedRecord(expression, slot, role);
 		if (mapping == null || !isNullForDynamicSlot(expression, slot))
 			return lowerDynamicOperand(expression, role);
 		// Haxe types this literal as Dynamic, so build the typed null directly.
@@ -10535,7 +10927,9 @@ private class FunctionBuilder {
 			// field does not require manufacturing `&record.field` and then loading
 			// through that pointer. Keeping the field place structural also lets the
 			// value-coalescing proof emit `record.field` at one safe use.
-			return loadPlace({place: IRPField(addressableBase, fieldName), mapping: field.type, mutable: false}, expression.pos, "record-field-load");
+			final loaded = loadPlace({place: IRPField(addressableBase, fieldName), mapping: field.type, mutable: false}, expression.pos, "record-field-load");
+			final owner = recordOwnerLocal(receiver);
+			return owner == null ? loaded : keepReplaceableLocal(loaded, expression.pos, owner);
 		}
 		var receiverValue = coerce(lowerValue(receiver, receiverType), receiverType, receiver.pos, 'TField($fieldName:receiver)');
 		// A returned managed record owns its nested values even when this
@@ -10638,7 +11032,29 @@ private class FunctionBuilder {
 	}
 
 	/**
-		Give a value from an object field its own reference until the scope ends.
+		Keep the value of a variable that can change before the expression ends.
+
+		In `t + run(() -> t = "new")` the callback releases the old text while the
+		`+` still needs it. `CBodyFieldReplacement.replacedLocals` finds such
+		variables. All other reads only borrow the value.
+	**/
+	function keepReplaceableLocal(value:LoweredValue, position:Position, variable:TVar):LoweredValue {
+		if (openOperandDepth == 0)
+			return value;
+		final nested = replacedLocalIds.get(variable.id);
+		return nested == null || !nested && !openOperandsRunCode ? value : keepFieldValue(value, position, variable.name);
+	}
+
+	/** Find the variable that holds the record of `r.a.b`. */
+	static function recordOwnerLocal(receiver:TypedExpr):Null<TVar>
+		return switch receiver.expr {
+			case TLocal(variable): variable;
+			case TField(inner, FAnon(_)) | TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): recordOwnerLocal(inner);
+			case _: null;
+		};
+
+	/**
+		Give a value from a field or variable its own reference until the scope ends.
 
 		The field can get a new value while the enclosing expression still uses the
 		old one, as in `use(o.xs, o.reset())`; see `CBodyFieldReplacement`. The
@@ -10646,6 +11062,18 @@ private class FunctionBuilder {
 		values need nothing here. The collector already protects a traced Array.
 	**/
 	function keepFieldValue(value:LoweredValue, position:Position, fieldName:String):LoweredValue {
+		final role = 'field-$fieldName';
+		final ownerLocalId = ownValueCopy(value, position, role + "-owner", "object field value kept across other code");
+		return ownerLocalId == null ? value : loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+	}
+
+	/**
+		Store a value in a new variable that has its own reference.
+
+		The scope end releases the reference. The result is `null`, and nothing is
+		emitted, when the value has no reference count.
+	**/
+	function ownValueCopy(value:LoweredValue, position:Position, role:String, reason:String):Null<String> {
 		final array = value.mapping.arrayValue();
 		final managedEnum = value.mapping.enumValue();
 		final record = value.mapping.aggregateValue();
@@ -10660,17 +11088,16 @@ private class FunctionBuilder {
 			&& record.managedLifetime) programHelper(record.destroyImplementationId()) else if (optional != null && optional.managedLifetime)
 			programHelper(optional.destroyImplementationId()) else null;
 		if (retain == null || release == null)
-			return value;
+			return null;
 		final source = sourceSpan(position);
-		final role = 'field-$fieldName';
-		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
-		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, "retain-replaceable-field-value");
-		ownLocalUntilCleanup('field-value.$ownerLocalId.release', ownerLocalId, release, source, position);
+		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role);
+		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, role + "-retain");
+		ownLocalUntilCleanup('value-copy.$ownerLocalId.release', ownerLocalId, release, source, position);
 		if (feature != null) {
-			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", "object field value kept across other code", source, position));
-			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", "object field value kept across other code", source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", reason, source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", reason, source, position));
 		}
-		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+		return ownerLocalId;
 	}
 
 	static function programHelper(id:Null<String>):HxcIRImplementation {
@@ -12211,9 +12638,10 @@ private class FunctionBuilder {
 			return unsupportedAt(position, ("TFunction(capture:" + capture.sourceName + ":outside-addressable-owner)"));
 		final source = sourceSpan(position);
 		final shadowId = createFlowLocal(capture.mapping, parameter.id, source, ("stack-closure-capture:" + capture.sourceName));
-		final place:LoweredPlace = {place: IRPLocal(shadowId), mapping: capture.mapping, mutable: true};
-		parameterShadowPlaces.set(capture.compilerId, place);
-		return place;
+		// The callback only reads this parameter: `prepareSharedParameterPlaces`
+		// made a place for each parameter that a callback assigns. Other code keeps
+		// the parameter itself, because this copy can belong to an inner C block.
+		return {place: IRPLocal(shadowId), mapping: capture.mapping, mutable: false};
 	}
 
 	/** Point an enum constructor value at its validated generated adapter. */
@@ -18447,6 +18875,7 @@ private class FunctionBuilder {
 			final adapter = dynamicRegistry.requireType(value.mapping, source);
 			if (adapter == null)
 				return unsupportedAt(position, ("" + node + ":Dynamic-box-unsupported-exact-type:" + value.mapping.cSpelling));
+			rejectSharedRecordCopy(adapter, position, '$node box');
 			if (adapter.storage == IRDSManagedReference)
 				rejectOwnedClassBorrow(value, position, '$node:Dynamic-box-stack-class-reference');
 			final operation = dynamicRegistry.requireBox(adapter, source);
@@ -18466,6 +18895,7 @@ private class FunctionBuilder {
 			final adapter = dynamicRegistry.requireType(target, source);
 			if (adapter == null)
 				return unsupportedAt(position, ("" + node + ":Dynamic-unbox-unsupported-exact-type:" + target.cSpelling));
+			rejectSharedRecordCopy(adapter, position, '$node unbox');
 			final operation = dynamicRegistry.requireUnbox(adapter, source);
 			final result:HxcIRResult = {id: nextValueId(), type: target.irType};
 			appendInstruction(result, IRIODynamic(IRDUnbox(value.id, operation.id, dynamicFailure())), source, "dynamic-unbox-coercion");

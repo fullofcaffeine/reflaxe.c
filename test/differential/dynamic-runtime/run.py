@@ -582,6 +582,21 @@ def run_negative_cases(root: Path, endpoint: str) -> None:
             "Dynamic(equality:record-identity-not-preserved)",
         ),
         (
+            "record-write-original",
+            NEGATIVE / "record-write-original",
+            "Dynamic(box copies-a-record-that-is-written-through-Dynamic)",
+        ),
+        (
+            "record-write-typed",
+            NEGATIVE / "record-write-typed",
+            "Dynamic(unbox copies-a-record-that-is-written-through-Dynamic)",
+        ),
+        (
+            "record-write-nested",
+            NEGATIVE / "record-write-nested",
+            "Dynamic(field `inner` read copies-a-record-that-is-written-through-Dynamic)",
+        ),
+        (
             "ambiguous-member",
             NEGATIVE / "ambiguous-member",
             "Dynamic(field `value` receiver can-hold-several-types-with-this-member)",

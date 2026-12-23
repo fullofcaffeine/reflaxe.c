@@ -134,7 +134,7 @@ class RuntimeRequirementAnalyzer {
 								collectDeclarationType(payload.type, payload.source, observations);
 					case IRTKClass(layout):
 						switch layout.header {
-							case IRCHRuntime(featureId):
+							case IRCHRuntime(featureId) | IRCHRuntimeVirtual(featureId, _):
 								observations.push(new RuntimeIntentObservation(featureId, "class-object-header", declaration.source));
 							case _:
 						}

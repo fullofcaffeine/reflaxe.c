@@ -67,19 +67,19 @@ double hxc_FunctionFixture_asFloat(double hxc_l_value)
 
 int32_t hxc_FunctionFixture_captureRoundTrip(int32_t hxc_l_seed)
 {
+  int32_t hxc_l_tmp_stack_closure_capture_seed_n1 = hxc_l_seed;
   int32_t hxc_l_calls = 0;
   int32_t *hxc_l_tmp_stack_closure_capture_calls_n0 = &hxc_l_calls;
-  int32_t hxc_l_tmp_stack_closure_capture_seed_n3 = hxc_l_seed;
-  int32_t *hxc_l_tmp_stack_closure_capture_seed_n1 = &hxc_l_tmp_stack_closure_capture_seed_n3;
-  struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment hxc_l_tmp_stack_closure_environment_n4 = (struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment){ .hxc_calls = hxc_l_tmp_stack_closure_capture_calls_n0, .hxc_seed = hxc_l_tmp_stack_closure_capture_seed_n1 };
-  struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment *hxc_l_tmp_stack_closure_environment_address_n2 = &hxc_l_tmp_stack_closure_environment_n4;
-  int32_t hxc_l_tmp_call_result_n5 = hxc_FunctionFixture_applyTwice(1, (struct hxc_FunctionFixture_StackClosure_h5d2e2fd891a8){ .hxc_invoke = hxc_captureRoundTrip_lambda_stack_2535_n2535, .hxc_context = (void *)hxc_l_tmp_stack_closure_environment_address_n2 });
-  int32_t hxc_l_result = hxc_l_tmp_call_result_n5;
-  int32_t hxc_l_tmp_load_result_n6 = hxc_l_calls;
-  bool hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_load_result_n6 != 2;
-  if (!(hxc_l_tmp_load_result_n6 != 2))
+  int32_t *hxc_l_tmp_stack_closure_capture_seed_n2 = &hxc_l_tmp_stack_closure_capture_seed_n1;
+  struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment hxc_l_tmp_stack_closure_environment_n4 = (struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment){ .hxc_calls = hxc_l_tmp_stack_closure_capture_calls_n0, .hxc_seed = hxc_l_tmp_stack_closure_capture_seed_n2 };
+  struct hxc_FunctionFixture_captureRoundTrip_LambdaEnvironment *hxc_l_tmp_stack_closure_environment_address_n3 = &hxc_l_tmp_stack_closure_environment_n4;
+  int32_t hxc_l_tmp_call_result_n6 = hxc_FunctionFixture_applyTwice(1, (struct hxc_FunctionFixture_StackClosure_h5d2e2fd891a8){ .hxc_invoke = hxc_captureRoundTrip_lambda_stack_2535_n2535, .hxc_context = (void *)hxc_l_tmp_stack_closure_environment_address_n3 });
+  int32_t hxc_l_result = hxc_l_tmp_call_result_n6;
+  int32_t hxc_l_tmp_load_result_n7 = hxc_l_calls;
+  bool hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_load_result_n7 != 2;
+  if (!(hxc_l_tmp_load_result_n7 != 2))
   {
-    hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_stack_closure_capture_seed_n3 != 6;
+    hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_stack_closure_capture_seed_n1 != 6;
   }
   if (!hxc_l_tmp_short_circuit_result_n5)
   {

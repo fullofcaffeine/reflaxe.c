@@ -433,6 +433,10 @@ A private Haxe method is visible to subclasses, and they can override it. A call
 to a private method stays direct only when no class that the program creates
 overrides it.
 
+A generic class that extends an ordinary class gets one method table for each
+set of type arguments that the program constructs. `G<Int>` and `G<String>` have
+separate tables, because their method bodies can need different C code.
+
 ```c
 struct hxc_WaterSimulation {
     int32_t pending_count;

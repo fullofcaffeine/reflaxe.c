@@ -414,6 +414,15 @@ wrapper. Generated C then cannot tell whether two wrappers hold one Haxe object.
 The compiler rejects the comparison of two such values with `HXC1001`, because
 the answer could be false for one object. Compare the fields instead.
 
+A write through `Dynamic` would change only one copy. When a program writes a
+field of a record type through `Dynamic`, the compiler therefore stops with
+`HXC1001` at each place that copies that record type into or out of `Dynamic`.
+A new object literal can still be stored: no other variable holds it, so later
+writes and reads through `Dynamic` use the same record. A record that comes from
+a function call is also rejected, because the function could keep it elsewhere.
+A typed write to a record that was read from `Dynamic` is rejected by the general
+rule for record writes in [aggregate lowering](aggregate-lowering.md).
+
 The admitted slice covers exact primitives, managed String, null, one mutable
 record, one concrete class, one fieldless enum, non-capturing functions, and
 opaque type values. Managed globals, computed names, bound methods, open

@@ -517,14 +517,14 @@
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 5,
+      "sourceOrdinal": 6,
       "readableName": [
         "tmp",
         "call-result"
       ],
       "requestedName": null,
-      "cName": "hxc_l_tmp_call_result_n5",
-      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip11:call-result|0:|0:|1:5",
+      "cName": "hxc_l_tmp_call_result_n6",
+      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip11:call-result|0:|0:|1:6",
       "escapeReasons": [
         "non-c-identifier-byte",
         "separator-normalized"
@@ -536,20 +536,20 @@
       "visibility": "internal",
       "kind": "temporary",
       "specializationArguments": [],
-      "baseName": "hxc_l_tmp_call_result_n5",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.call-result#5"
+      "baseName": "hxc_l_tmp_call_result_n6",
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.call-result#6"
     },
     {
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 1,
+      "sourceOrdinal": 2,
       "readableName": [
         "calls"
       ],
       "requestedName": null,
       "cName": "hxc_l_calls",
-      "semanticKey": "5:local|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip5:calls|0:|0:|1:1",
+      "semanticKey": "5:local|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip5:calls|0:|0:|1:2",
       "escapeReasons": [],
       "namespace": {
         "scope": "6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:",
@@ -559,7 +559,7 @@
       "kind": "local",
       "specializationArguments": [],
       "baseName": "hxc_l_calls",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.calls#1"
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.calls#2"
     },
     {
       "overloadSignature": [],
@@ -1072,14 +1072,14 @@
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 6,
+      "sourceOrdinal": 7,
       "readableName": [
         "tmp",
         "load-result"
       ],
       "requestedName": null,
-      "cName": "hxc_l_tmp_load_result_n6",
-      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip11:load-result|0:|0:|1:6",
+      "cName": "hxc_l_tmp_load_result_n7",
+      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip11:load-result|0:|0:|1:7",
       "escapeReasons": [
         "non-c-identifier-byte",
         "separator-normalized"
@@ -1091,20 +1091,20 @@
       "visibility": "internal",
       "kind": "temporary",
       "specializationArguments": [],
-      "baseName": "hxc_l_tmp_load_result_n6",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.load-result#6"
+      "baseName": "hxc_l_tmp_load_result_n7",
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.load-result#7"
     },
     {
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 2,
+      "sourceOrdinal": 3,
       "readableName": [
         "result"
       ],
       "requestedName": null,
       "cName": "hxc_l_result",
-      "semanticKey": "5:local|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip6:result|0:|0:|1:2",
+      "semanticKey": "5:local|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip6:result|0:|0:|1:3",
       "escapeReasons": [],
       "namespace": {
         "scope": "6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:",
@@ -1114,7 +1114,7 @@
       "kind": "local",
       "specializationArguments": [],
       "baseName": "hxc_l_result",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.result#2"
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.result#3"
     },
     {
       "overloadSignature": [],
@@ -1220,14 +1220,14 @@
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 3,
+      "sourceOrdinal": 2,
       "readableName": [
         "tmp",
         "stack-closure-capture:seed"
       ],
       "requestedName": null,
-      "cName": "hxc_l_tmp_stack_closure_capture_seed_n3",
-      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip26:stack-closure-capture:seed|0:|0:|1:3",
+      "cName": "hxc_l_tmp_stack_closure_capture_seed_n2",
+      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip26:stack-closure-capture:seed|0:|0:|1:2",
       "escapeReasons": [
         "non-c-identifier-byte",
         "separator-normalized"
@@ -1239,21 +1239,21 @@
       "visibility": "internal",
       "kind": "temporary",
       "specializationArguments": [],
-      "baseName": "hxc_l_tmp_stack_closure_capture_seed_n3",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-capture:seed#3"
+      "baseName": "hxc_l_tmp_stack_closure_capture_seed_n2",
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-capture:seed#2"
     },
     {
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 3,
+      "sourceOrdinal": 4,
       "readableName": [
         "tmp",
         "stack-closure-context"
       ],
       "requestedName": null,
-      "cName": "hxc_l_tmp_stack_closure_context_n3",
-      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip21:stack-closure-context|0:|0:|1:3",
+      "cName": "hxc_l_tmp_stack_closure_context_n4",
+      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip21:stack-closure-context|0:|0:|1:4",
       "escapeReasons": [
         "non-c-identifier-byte",
         "separator-normalized"
@@ -1265,8 +1265,8 @@
       "visibility": "internal",
       "kind": "temporary",
       "specializationArguments": [],
-      "baseName": "hxc_l_tmp_stack_closure_context_n3",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-context#3"
+      "baseName": "hxc_l_tmp_stack_closure_context_n4",
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-context#4"
     },
     {
       "overloadSignature": [],
@@ -1298,14 +1298,14 @@
       "overloadSignature": [],
       "collisionResolved": false,
       "naming": "generated",
-      "sourceOrdinal": 2,
+      "sourceOrdinal": 3,
       "readableName": [
         "tmp",
         "stack-closure-environment-address"
       ],
       "requestedName": null,
-      "cName": "hxc_l_tmp_stack_closure_environment_address_n2",
-      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip33:stack-closure-environment-address|0:|0:|1:2",
+      "cName": "hxc_l_tmp_stack_closure_environment_address_n3",
+      "semanticKey": "9:temporary|106:ordinary:94:6:method|28:ordinary:16:translation-unit|2:15:FunctionFixture16:captureRoundTrip|1:3:i32|0:|0:|3:15:FunctionFixture16:captureRoundTrip33:stack-closure-environment-address|0:|0:|1:3",
       "escapeReasons": [
         "non-c-identifier-byte",
         "separator-normalized"
@@ -1317,8 +1317,8 @@
       "visibility": "internal",
       "kind": "temporary",
       "specializationArguments": [],
-      "baseName": "hxc_l_tmp_stack_closure_environment_address_n2",
-      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-environment-address#2"
+      "baseName": "hxc_l_tmp_stack_closure_environment_address_n3",
+      "sourceSymbol": "FunctionFixture.captureRoundTrip.stack-closure-environment-address#3"
     },
     {
       "overloadSignature": [

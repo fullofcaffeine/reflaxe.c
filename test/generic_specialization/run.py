@@ -665,6 +665,10 @@ NEGATIVE_EXPECTATIONS = {
         "Main.hx:35: characters 7-17",
         "TCall(generic-owner-has-multiple-effective-targets:method.Box.get)",
     ),
+    "generic_owner_null_argument": (
+        "Main.hx:33: characters 22-30",
+        "unrelated-class-reference-conversion:OptionalBox->Box",
+    ),
 }
 
 

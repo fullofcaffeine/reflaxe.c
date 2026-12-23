@@ -127,6 +127,12 @@ effective method target. Generic virtual/interface slots and other unproved
 escape shapes need their own representation and lifetime evidence rather than
 inheriting this result by accident.
 
+A collected class can also have overridden methods. Its object then starts with
+the method table pointer, exactly like a class in C storage. The collector keeps
+its own data outside the object, so the two do not share a field. The compiler
+sets the table pointer before it calls the constructor, because a constructor
+can already call an overridden method.
+
 ## Layout and ABI boundary
 
 Every generated class definition is followed in the private C implementation
