@@ -371,6 +371,51 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/negative/record-write-nested/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read an inner record from a real Dynamic value and write to it, to prove that the compiler rejects a write that would reach only a copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-write-original/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must write through a real Dynamic value that shares a typed record, to prove that the compiler rejects a write that would reach only a copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-write-typed/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read a typed record from a real Dynamic value that is written later, to prove that the compiler rejects a read that would keep an old copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/negative/unsupported-member/Main.hx",
       "line": 17,
       "column": 12,

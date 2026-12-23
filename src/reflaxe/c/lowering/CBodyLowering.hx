@@ -10106,6 +10106,30 @@ private class FunctionBuilder {
 	}
 
 	/**
+		Stop when a copy of a record would hide a later write through Dynamic.
+
+		Haxe gives the program one object. Generated C copies a record each time it
+		moves into or out of `Dynamic`. If the program writes that record type through
+		Dynamic anywhere, only a new object literal can move safely: no other variable
+		can hold it, so its Dynamic wrapper is the one object. Every other move
+		could give a wrong answer without a message.
+	**/
+	function requireUnsharedRecord(expression:TypedExpr, adapter:CPreparedBodyDynamicType, role:String):Void {
+		final fresh = switch unwrapExpression(expression).expr {
+			case TObjectDecl(_): true;
+			case _: false;
+		};
+		if (!fresh)
+			rejectSharedRecordCopy(adapter, expression.pos, role);
+	}
+
+	/** Apply the rule of `requireUnsharedRecord` to a value that is not a new object literal. */
+	function rejectSharedRecordCopy(adapter:CPreparedBodyDynamicType, position:Position, role:String):Void {
+		if (dynamicRegistry.writesRecord(adapter))
+			unsupportedAt(position, 'Dynamic($role copies-a-record-that-is-written-through-Dynamic)');
+	}
+
+	/**
 		Box one already evaluated value through its exact adapter.
 
 		Boxing can allocate a wrapper, and that can start a collection. The typed
@@ -10114,6 +10138,7 @@ private class FunctionBuilder {
 	**/
 	function boxExactValue(expression:TypedExpr, unboxed:LoweredValue, adapter:CPreparedBodyDynamicType):LoweredValue {
 		final source = sourceSpan(expression.pos);
+		requireUnsharedRecord(expression, adapter, "box");
 		var value = unboxed;
 		if (adapter.storage == IRDSManagedReference)
 			rejectOwnedClassBorrow(value, expression.pos, "Dynamic(box-stack-class-reference)");
@@ -10139,6 +10164,7 @@ private class FunctionBuilder {
 		final adapter = dynamicRegistry.requireType(target, sourceSpan(expression.pos));
 		if (adapter == null)
 			return unsupported(expression, ("Dynamic(unbox-unsupported-exact-type:" + target.cSpelling + ")"));
+		requireUnsharedRecord(expression, adapter, "unbox");
 		final operation = dynamicRegistry.requireUnbox(adapter, sourceSpan(expression.pos));
 		final result:HxcIRResult = {id: nextValueId(), type: target.irType};
 		appendInstruction(result, IRIODynamic(IRDUnbox(dynamicValue.id, operation.id, dynamicFailure())), sourceSpan(expression.pos), "dynamic-unbox");
@@ -10159,6 +10185,7 @@ private class FunctionBuilder {
 		final valueAdapter = dynamicRegistry.requireType(field.mapping, sourceSpan(expression.pos));
 		if (valueAdapter == null)
 			return unsupported(expression, ("Dynamic(field `" + name + "` has-unsupported-type:" + field.mapping.cSpelling + ")"));
+		requireUnsharedRecord(expression, valueAdapter, 'field `$name` read');
 		final member = dynamicRegistry.requireField(owner, name, valueAdapter, field.mutable, sourceSpan(expression.pos));
 		final operation = dynamicRegistry.requireGet(member, sourceSpan(expression.pos));
 		final result:HxcIRResult = {id: nextValueId(), type: IRTDynamic};
@@ -10213,6 +10240,7 @@ private class FunctionBuilder {
 	**/
 	function lowerDynamicSlotOperand(expression:TypedExpr, slot:CPreparedBodyDynamicType, role:String):LoweredValue {
 		final mapping = slot.mapping;
+		requireUnsharedRecord(expression, slot, role);
 		if (mapping == null || !isNullForDynamicSlot(expression, slot))
 			return lowerDynamicOperand(expression, role);
 		// Haxe types this literal as Dynamic, so build the typed null directly.
@@ -18560,6 +18588,7 @@ private class FunctionBuilder {
 			final adapter = dynamicRegistry.requireType(value.mapping, source);
 			if (adapter == null)
 				return unsupportedAt(position, ("" + node + ":Dynamic-box-unsupported-exact-type:" + value.mapping.cSpelling));
+			rejectSharedRecordCopy(adapter, position, '$node box');
 			if (adapter.storage == IRDSManagedReference)
 				rejectOwnedClassBorrow(value, position, '$node:Dynamic-box-stack-class-reference');
 			final operation = dynamicRegistry.requireBox(adapter, source);
@@ -18579,6 +18608,7 @@ private class FunctionBuilder {
 			final adapter = dynamicRegistry.requireType(target, source);
 			if (adapter == null)
 				return unsupportedAt(position, ("" + node + ":Dynamic-unbox-unsupported-exact-type:" + target.cSpelling));
+			rejectSharedRecordCopy(adapter, position, '$node unbox');
 			final operation = dynamicRegistry.requireUnbox(adapter, source);
 			final result:HxcIRResult = {id: nextValueId(), type: target.irType};
 			appendInstruction(result, IRIODynamic(IRDUnbox(value.id, operation.id, dynamicFailure())), source, "dynamic-unbox-coercion");

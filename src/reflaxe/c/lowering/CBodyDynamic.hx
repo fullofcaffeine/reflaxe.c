@@ -313,6 +313,25 @@ class CBodyDynamicRegistry {
 	public function requireSet(member:CPreparedBodyDynamicMember, source:HxcSourceSpan):CPreparedBodyDynamicOperation
 		return requireOperation('set:${member.id}', IRDOKSet(member.id), source);
 
+	/**
+		Tell whether the program writes a field of this record type through Dynamic.
+
+		A record is a C value, so moving it into or out of `Dynamic` copies it. A copy
+		is harmless while nobody writes through Dynamic. After such a write, the copy
+		and the original would differ, although Haxe has one object. Classes are
+		references and never have this problem.
+
+		The answer is complete only after the discovery pass has found every write.
+	**/
+	public function writesRecord(type:CPreparedBodyDynamicType):Bool {
+		if (type.category != IRDCObject || type.storage != IRDSManagedWrapper)
+			return false;
+		for (member in membersByKey)
+			if (member.owner.id == type.id && operationsByKey.exists('set:${member.id}'))
+				return true;
+		return false;
+	}
+
 	/** Register one exact function-pointer call shape. */
 	public function requireCallShape(parameters:Array<CBodyValueType>, result:Null<CBodyValueType>, source:HxcSourceSpan):Null<CPreparedBodyDynamicCallShape> {
 		final parameterAdapters:Array<CPreparedBodyDynamicType> = [];

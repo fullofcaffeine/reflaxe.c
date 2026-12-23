@@ -92,9 +92,10 @@ class Main {
 			fields.list = null;
 			Sys.println('write:${owner.next == null}:${owner.name == null}:${owner.list == null}');
 		}
-		final label:Label = {text: "text"};
-		final record:ReferenceDynamic = label;
-		record.text = null;
+		// The literal has no other owner, so its Dynamic wrapper is the one record.
+		final record:ReferenceDynamic = ({text: "text"} : Label);
+		final sameRecord:ReferenceDynamic = record;
+		sameRecord.text = null;
 		final text:Null<String> = record.text;
 		final typed = owner.count(null, owner);
 		final method:Int = fields.count(null, null);
