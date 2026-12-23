@@ -620,6 +620,11 @@ def run_negative_cases(root: Path, endpoint: str) -> None:
             "Dynamic(field `length` receiver can-hold-a-type-with-an-unsupported-member)",
         ),
         (
+            "inherited-method",
+            NEGATIVE / "inherited-method",
+            "Dynamic(method `score` is-not-an-exact-reachable-signature)",
+        ),
+        (
             "arithmetic",
             NEGATIVE / "arithmetic",
             "TBinop(OpDiv:left-type):closed-record-not-admitted-in-primitive-operation",

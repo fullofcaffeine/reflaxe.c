@@ -296,6 +296,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/negative/inherited-method/Main.hx",
+      "line": 23,
+      "column": 14,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.item",
+      "typedModel": "HxcIRDynamicPlan adapter for Derived",
+      "sourceLine": "final item:Dynamic = typed;",
+      "justification": "The fixture must call an inherited method through one real Dynamic local to prove that no static function takes its place.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/negative/payload-enum-equality/Main.hx",
       "line": 10,
       "column": 14,
@@ -426,6 +441,21 @@
       "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
       "justification": "The fixture must store typed null values in the real Dynamic type to prove that comparison looks at the value and not only at its type.",
       "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/nulls/Main.hx",
+      "line": 78,
+      "column": 34,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.parameters.converted",
+      "typedModel": "Null<String>",
+      "sourceLine": "final converted:Null<String> = cast(null : ReferenceDynamic);",
+      "justification": "The fixture must use the cast form of a Dynamic null, because this syntax once stopped the compiler.",
+      "validation": "The Dynamic differential compares the result with Eval in strict and sanitized native builds.",
       "testEvidence": [
         "test/differential/dynamic-runtime/run.py"
       ]
