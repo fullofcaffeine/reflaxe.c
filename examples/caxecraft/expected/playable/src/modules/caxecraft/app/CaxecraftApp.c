@@ -6804,10 +6804,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                     }
                     struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n687 = &(*hxc_l_self).hxc_terrainRenderer;
                     struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n688 = &(*hxc_l_tmp_owned_class_field_address_n687).hxc_cache;
-                    if (hxc_l_tmp_owned_class_field_address_n688 == NULL)
-                    {
-                      abort();
-                    }
                     hxc_caxecraft_app_TerrainChunkCache_invalidateAll(hxc_l_tmp_owned_class_field_address_n688);
                     hxc_l_gc_roots[426] = (const void *)NULL;
                     hxc_l_preparedPortal = NULL;
@@ -6817,10 +6813,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                     }
                     struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n689 = &(*hxc_l_self).hxc_portalTerrainRenderer;
                     struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n690 = &(*hxc_l_tmp_owned_class_field_address_n689).hxc_cache;
-                    if (hxc_l_tmp_owned_class_field_address_n690 == NULL)
-                    {
-                      abort();
-                    }
                     hxc_caxecraft_app_TerrainChunkCache_invalidateAll(hxc_l_tmp_owned_class_field_address_n690);
                     hxc_l_gc_roots[427] = (const void *)hxc_l_campaign;
                     struct hxc_caxecraft_content_CampaignManifest *hxc_l_nextCampaign = hxc_l_campaign;
@@ -9069,10 +9061,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                   }
                   struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n1273 = &(*hxc_l_self).hxc_terrainRenderer;
                   struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n1274 = &(*hxc_l_tmp_owned_class_field_address_n1273).hxc_cache;
-                  if (hxc_l_tmp_owned_class_field_address_n1274 == NULL)
-                  {
-                    abort();
-                  }
                   hxc_caxecraft_app_TerrainChunkCache_invalidate(hxc_l_tmp_owned_class_field_address_n1274, hxc_l_minedCoordinate);
                 }
                 if (hxc_l_mining.hxc_outcome == 1)
@@ -9110,10 +9098,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                   }
                   struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n1287 = &(*hxc_l_self).hxc_terrainRenderer;
                   struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n1288 = &(*hxc_l_tmp_owned_class_field_address_n1287).hxc_cache;
-                  if (hxc_l_tmp_owned_class_field_address_n1288 == NULL)
-                  {
-                    abort();
-                  }
                   hxc_caxecraft_app_TerrainChunkCache_invalidate(hxc_l_tmp_owned_class_field_address_n1288, hxc_l_removedCoordinate);
                 }
               }
@@ -9257,10 +9241,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                     }
                     struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n1344 = &(*hxc_l_self).hxc_terrainRenderer;
                     struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n1345 = &(*hxc_l_tmp_owned_class_field_address_n1344).hxc_cache;
-                    if (hxc_l_tmp_owned_class_field_address_n1345 == NULL)
-                    {
-                      abort();
-                    }
                     hxc_caxecraft_app_TerrainChunkCache_invalidate(hxc_l_tmp_owned_class_field_address_n1345, hxc_l_placement);
                     if (hxc_l_selectedMode == 1)
                     {
@@ -11682,10 +11662,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                           }
                           struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n2245 = &(*hxc_l_self).hxc_terrainRenderer;
                           struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n2246 = &(*hxc_l_tmp_owned_class_field_address_n2245).hxc_cache;
-                          if (hxc_l_tmp_owned_class_field_address_n2246 == NULL)
-                          {
-                            abort();
-                          }
                           hxc_caxecraft_app_TerrainChunkCache_invalidateAll(hxc_l_tmp_owned_class_field_address_n2246);
                           if (hxc_l_self == NULL)
                           {
@@ -11973,10 +11949,6 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
         }
         struct hxc_caxecraft_app_TerrainRenderer *hxc_l_tmp_owned_class_field_address_n430 = &(*hxc_l_self).hxc_terrainRenderer;
         struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n431 = &(*hxc_l_tmp_owned_class_field_address_n430).hxc_cache;
-        if (hxc_l_tmp_owned_class_field_address_n431 == NULL)
-        {
-          abort();
-        }
         hxc_caxecraft_app_TerrainChunkCache_invalidateAll(hxc_l_tmp_owned_class_field_address_n431);
         if (hxc_l_self == NULL)
         {

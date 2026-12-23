@@ -746,6 +746,10 @@ slot and receiver separately from the explicit source arguments.
   of the proofs above counts, so an unwrap of a proven checked-local reload must
   not carry a failure edge either (lowering always omits it today). The
   remaining primitive forms reject one;
+- a nullable-inject conversion of a non-null class reference proves its result
+  non-null. Method calls in a constructor use this proof for `self` in place of
+  a null check. The proof does not follow the value into a local, because a later
+  write can put null there;
 - exact, wrapping, checked, saturating, and nullable primitive operations may
   use only direct/static or program-local implementation. A named runtime
   feature is an internal invariant failure, not a fallback;

@@ -168,10 +168,6 @@ void hxc_compiler_constructor_caxecraft_domain_GameSession(struct hxc_caxecraft_
   struct hxc_caxecraft_domain_PlayerAgent hxc_l_tmp_call_result_n28 = hxc_caxecraft_domain_PlayerAgent_bind(0);
   (*hxc_l_self).hxc_localPlayer = hxc_l_tmp_call_result_n28;
   struct hxc_caxecraft_domain_WaterSimulation *hxc_l_tmp_owned_class_field_address_n29 = &(*hxc_l_self).hxc_water;
-  if (hxc_l_tmp_owned_class_field_address_n29 == NULL)
-  {
-    abort();
-  }
   hxc_caxecraft_domain_WaterSimulation_resetPending(hxc_l_tmp_owned_class_field_address_n29);
   return;
 }

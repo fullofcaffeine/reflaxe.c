@@ -2,10 +2,6 @@
 
 void hxc_compiler_constructor_caxecraft_app_TerrainChunkCache(struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_self)
 {
-  if (hxc_l_self == NULL)
-  {
-    abort();
-  }
   hxc_caxecraft_app_TerrainChunkCache_invalidateAll(hxc_l_self);
   return;
 }

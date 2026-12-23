@@ -97,10 +97,6 @@ void hxc_compiler_constructor_CounterOwner(struct hxc_CounterOwner *hxc_l_self)
   struct hxc_OwnedCounter *hxc_l_tmp_owned_class_field_address_n0 = &(*hxc_l_self).hxc_child;
   hxc_compiler_constructor_OwnedCounter(hxc_l_tmp_owned_class_field_address_n0, 11);
   struct hxc_OwnedCounter *hxc_l_tmp_owned_class_field_address_n1 = &(*hxc_l_self).hxc_child;
-  if (hxc_l_tmp_owned_class_field_address_n1 == NULL)
-  {
-    abort();
-  }
   int32_t hxc_l_tmp_instance_call_result_n2 = hxc_l_tmp_owned_class_field_address_n1->hxc_vtable->hxc_slot_OwnedCounter_add(hxc_l_tmp_owned_class_field_address_n1, 4);
   (*hxc_l_self).hxc_observedDuringConstruction = hxc_l_tmp_instance_call_result_n2;
   return;

@@ -17771,7 +17771,11 @@ private class FunctionBuilder {
 			final construction = newExpression(access.receiver);
 			construction == null ? lowerValue(access.receiver) : lowerConstructedReceiver(access.receiver, construction);
 		};
-		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
+		// `this` and `super` in a constructor surely name an object. Convert such a
+		// receiver once, below, so that generated C does not test it for `NULL`.
+		final receiverIsObject = receiver.mapping.classNullable() == false;
+		if (!receiverIsObject)
+			receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
 		final callPlan = dispatch.graph.callFor(FunctionLiteralRegistry.dispatchOwnerId(input), sourceSpan(expression.pos), access,
 			() -> CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
@@ -17824,6 +17828,8 @@ private class FunctionBuilder {
 			}
 			returnMapping = directTarget.returnMapping;
 			dispatchKind = IRCDDirect(targetId);
+			if (receiverIsObject)
+				receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 		} else {
 			// A generic class has one slot for each set of type arguments; only the plan knows which one.
 			final slot = callPlan == null ? dispatch.slotForMethodId(targetId) : switch callPlan.kind {
@@ -17845,7 +17851,7 @@ private class FunctionBuilder {
 			dispatchKind = IRCDVirtual(slot.input.id, receiver.id);
 		}
 		final checkedReceiverId = receiver.id;
-		if (isNullableClassReference(receiver.type)) {
+		if (!receiverIsObject && isNullableClassReference(receiver.type)) {
 			appendInstruction(null, IRIONullCheck(receiver.id, IRNCPCheckedAbort(Std.string(context.profile), Std.string(context.buildMode))),
 				sourceSpan(access.receiver.pos), "instance-call-null-check");
 		}
