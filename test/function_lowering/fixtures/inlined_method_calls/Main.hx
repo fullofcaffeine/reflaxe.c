@@ -57,6 +57,12 @@ class Tag<T> {
 		return value;
 }
 
+/** Array element that only a built-in Array call receives. */
+private typedef StoredEntry = {
+	final after:haxe.io.Bytes;
+	var number:Int;
+}
+
 class Main {
 	static inline function label(number:Tag<Int>, text:Tag<String>):String
 		return text.get() + number.get();
@@ -70,6 +76,18 @@ class Main {
 	static function total(left:Shape, right:Shape):Int
 		return sum(left, right);
 
+	/**
+		Array has no method table, so the compiler must not look for a plan here.
+
+		The element holds `Bytes`, which a class type argument does not admit yet.
+	**/
+	static function stored():Void {
+		final entries:Array<StoredEntry> = [];
+		final entry:StoredEntry = {after: haxe.io.Bytes.alloc(3), number: 1};
+		entries.push(entry);
+		Sys.println("stored " + entries.length + " " + entries[0].after.length);
+	}
+
 	static function main():Void {
 		final plain = area(new Shape(2, 3));
 		final wide = area(new Wide(2, 3));
@@ -80,5 +98,6 @@ class Main {
 		final number = new Tag<Int>(7);
 		final text = new Tag<String>("t");
 		Sys.println(label(number, text));
+		stored();
 	}
 }

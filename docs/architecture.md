@@ -841,8 +841,9 @@ registries retain the full key and reject digest collisions. Registering an
 instance before scanning its body closes recursive generic calls, while hard
 function/type-count and estimated-C-byte budgets stop expanding graphs with
 source-positioned `HXC1001` instead of silently boxing. Closed generic class
-calls are admitted only after the reachable graph proves one effective target;
-generic virtual/interface slots remain fail-closed. The typed
+calls stay direct when the reachable graph proves one effective target, and use
+a table for the exact type arguments otherwise; slots for generic methods and
+generic interfaces remain fail-closed. The typed
 `hxc.specializations.json` sidecar records canonical functions and constructors,
 source-rooted reasons, recursion, and code-size attribution. See
 [deterministic generic specialization](generic-specialization.md).

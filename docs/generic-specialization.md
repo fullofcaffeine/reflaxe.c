@@ -66,16 +66,18 @@ type, or of a class that extends it, and none of these objects overrides the
 method. An object with other type arguments cannot be the receiver, so
 `class B extends Box<Int>` does not affect a call on `Box<String>`. Discovery
 settles this decision only after the reachable work queue reaches a fixed
-point, so seeing a call before its constructor does not change the result. If a
-base and child provide two effective targets, compilation fails at the call
-instead of choosing whichever body was visited first.
+point, so seeing a call before its constructor does not change the result. If
+one possible receiver overrides the method, the call uses a method table.
 
 A class can extend a generic class, as in `class B extends Box<Int>`. Its
 `super(...)` call then runs the `Box` constructor for `Int`, and inherited
-methods use their `Int` bodies. A method table cannot belong to a generic class
-yet. A call below a generic topmost class therefore needs the same proof, also
-when the called class itself is not generic. A call through `Box<Int>` that could
-run an override in `B` stops with `HXC1001`; haxe_c-oogu.61 owns that case.
+methods use their `Int` bodies. A method table belongs to the topmost class of a
+hierarchy. When that class is generic, each set of type arguments has its own
+table layout and slots, because `Box<Int>.get` and `Box<String>.get` return
+different C types. A call through `Box<Int>` therefore runs the override in `B`,
+and calls through `Box<String>` can stay direct. A generic method, such as
+`pick<U>(value:U)`, still has no slot: one slot has one C signature. If an
+object that overrides such a method can be the receiver, the call stops with `HXC1001`.
 
 Each specialization keeps the receiver parameter and records owner type
 arguments before method type arguments. Constructors use the same full key,
@@ -83,9 +85,8 @@ worklist, budgets, and collision checks, but their instance IDs begin with
 `constructor.specialization.` so a report cannot confuse construction with an
 ordinary function. Generic abstract implementation methods follow the same
 owner-first rule and keep their proven carrier, such as `Array<T>` for
-`haxe.ds.Vector<T>`. Generic virtual and interface slots remain fail-closed
-because specializing their dispatch tables needs a separate ABI design; this
-slice does not guess one.
+`haxe.ds.Vector<T>`. Slots for generic methods and generic interfaces remain
+fail-closed, because one slot has one C signature.
 
 ## Semantic identity and sharing
 
@@ -261,7 +262,7 @@ semantics that truly need runtime state.
 
 Specialized names are private implementation details. Exported generic values
 or functions still require E7's explicit layout, ownership, naming, calling-
-convention, and compatibility contract. Generic virtual/interface slots,
+convention, and compatibility contract. Slots for generic methods, generic interfaces,
 unknown descendant sets, general container element shapes, descriptor-driven
 shared bodies, universal boxing, reflection, closures, and cross-program
 specialization stability remain outside this slice.

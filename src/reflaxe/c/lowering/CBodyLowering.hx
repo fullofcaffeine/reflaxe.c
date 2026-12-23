@@ -3968,8 +3968,8 @@ private class MutableAggregateBorrowPlanner {
 		final access = CBodyDispatchCatalog.instanceAccess(callee);
 		if (access == null)
 			return null;
-		return dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath),
-			CBodyDispatchCatalog.callIdentity(access, arguments, caller.input.specialization, context.profile, position,
+		return dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath), access,
+			() -> CBodyDispatchCatalog.callIdentity(access, arguments, caller.input.specialization, context.profile, position,
 				(failurePosition, node) -> rejectAt(context, caller, failurePosition, node)));
 	}
 
@@ -17657,8 +17657,8 @@ private class FunctionBuilder {
 		};
 		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
-		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos),
-			CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
+		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos), access,
+			() -> CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
 		final plannedDirect = callPlan == null ? null : switch callPlan.kind {
 			case CBDDirect(targetFunctionId, reason): {targetFunctionId: targetFunctionId, reason: reason};
 			case CBDVirtual(_, _) | CBDInterface(_, _): null;
@@ -17709,7 +17709,11 @@ private class FunctionBuilder {
 			returnMapping = directTarget.returnMapping;
 			dispatchKind = IRCDDirect(targetId);
 		} else {
-			final slot = dispatch.slotForMethodId(targetId);
+			// A generic class has one slot for each set of type arguments; only the plan knows which one.
+			final slot = callPlan == null ? dispatch.slotForMethodId(targetId) : switch callPlan.kind {
+				case CBDVirtual(slotId, _): dispatch.slotById(slotId);
+				case CBDDirect(_, _) | CBDInterface(_, _): null;
+			};
 			if (slot == null)
 				return unsupported(expression, 'TCall(unavailable-virtual-slot:$targetId)');
 			final slotOwner = slot.ownerClass;
