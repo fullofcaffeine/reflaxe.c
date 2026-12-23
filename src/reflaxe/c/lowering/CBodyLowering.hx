@@ -2281,6 +2281,14 @@ private typedef PreparedBodyFunction = {
 	final mutableAggregateIdentityIds:Array<Int>;
 
 	final closureEnvironment:Null<PreparedStackClosureEnvironment>;
+
+	/**
+		Function that owns the dispatch plans of this body.
+
+		Discovery reads a callback as part of the function that contains it, so the
+		plans of its method calls carry that function's ID. `null` means `irId`.
+	**/
+	final ?dispatchOwnerId:String;
 }
 
 private enum PreparedBodyRole {
@@ -3027,11 +3035,18 @@ private class FunctionLiteralRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: closureEnvironment
+			closureEnvironment: closureEnvironment,
+			dispatchOwnerId: dispatchOwnerId(owner)
 		};
 		byKey.set(key, prepared);
 		expectedByKey.set(baseKey, expected);
 		return prepared;
+	}
+
+	/** Name the function whose dispatch plans cover this body. */
+	public static function dispatchOwnerId(body:PreparedBodyFunction):String {
+		final ownerId = body.dispatchOwnerId;
+		return ownerId == null ? body.irId : ownerId;
 	}
 
 	public function preparedFunctions():Array<PreparedBodyFunction> {
@@ -17758,7 +17773,7 @@ private class FunctionBuilder {
 		};
 		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
-		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos), access,
+		final callPlan = dispatch.graph.callFor(FunctionLiteralRegistry.dispatchOwnerId(input), sourceSpan(expression.pos), access,
 			() -> CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
 		final plannedDirect = callPlan == null ? null : switch callPlan.kind {
 			case CBDDirect(targetFunctionId, reason): {targetFunctionId: targetFunctionId, reason: reason};
