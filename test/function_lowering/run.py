@@ -62,6 +62,7 @@ CONSTRUCTOR_METHOD_CALLS = FIXTURES / "constructor_method_calls"
 STATIC_INITIALIZER_BLOCKS = FIXTURES / "static_initializer_blocks"
 ANY_VALUES = FIXTURES / "any_values"
 DYNAMIC_ENUM_PAYLOAD = FIXTURES / "dynamic_enum_payload"
+TRACED_DYNAMIC_VALUES = FIXTURES / "traced_dynamic_values"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1809,6 +1810,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "static-initializer-blocks", STATIC_INITIALIZER_BLOCKS, "blocks 4 true 6 1.5 2 109")
         check_balanced_program(args.toolchain, "any-values", ANY_VALUES, "values 4 2.5 true ab")
         check_balanced_program(args.toolchain, "dynamic-enum-payload", DYNAMIC_ENUM_PAYLOAD, "sizes -1 5 3")
+        check_balanced_program(args.toolchain, "traced-dynamic-values", TRACED_DYNAMIC_VALUES, "holders 402 ")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

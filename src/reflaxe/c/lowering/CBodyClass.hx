@@ -789,6 +789,9 @@ class CBodyClassRegistry {
 		// The containing class must trace it after constructor-local roots end.
 		if (value.typedMapValue() != null)
 			return true;
+		// A Dynamic value can refer to any collected object.
+		if (value.kind == CBVKDynamic)
+			return true;
 		final atomicElement = value.atomicElement();
 		if (atomicElement != null)
 			return containsManagedReference(atomicElement, visitedEnums);

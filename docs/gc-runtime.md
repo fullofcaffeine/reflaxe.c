@@ -79,6 +79,12 @@ the object only when the value carries a managed class. The check
 `python3 test/runtime/gc/run.py --interface-roots-only` runs such a program
 under collection pressure and sanitizers.
 
+A `Dynamic` value can also refer to a managed object. The generated trace
+functions ask the runtime for that object in each `Dynamic` object field, record
+field, and enum payload. The fixture
+`test/function_lowering/fixtures/traced_dynamic_values` keeps objects alive only
+in this way and runs under collection pressure.
+
 A function needs a root frame only if a collection can happen while it runs.
 Generated C can start a collection in one way: by allocating a managed class,
 Array, typed map, `Dynamic` wrapper, or a node of a recursive enum that holds

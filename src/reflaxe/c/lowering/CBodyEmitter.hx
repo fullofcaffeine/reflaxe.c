@@ -194,6 +194,7 @@ private typedef CBodyEmissionState = {
 /** Lowers the admitted direct-value HxcIR body subset into structural strict C11. */
 class CBodyEmitter {
 	var atomicTraceTemporaryCounter:Int = 0;
+	var dynamicTraceTemporaryCounter:Int = 0;
 	final aggregateTags:Map<String, CIdentifier> = [];
 	final aggregateFieldNames:Map<String, CIdentifier> = [];
 	final aggregateFieldTypes:Map<String, HxcIRTypeRef> = [];
@@ -1841,11 +1842,19 @@ class CBodyEmitter {
 		return referenced;
 	}
 
+	/**
+		Find the locals whose value generated C uses.
+
+		Writing a whole local is not a use. Strict C compilers reject a variable that
+		is only written, such as a catch variable that no handler code reads, so its
+		declaration gets an explicit `(void)` read.
+	**/
 	static function referencedLocalIds(fn:HxcIRFunction):Map<String, Bool> {
 		final referenced:Map<String, Bool> = [];
 		for (block in fn.blocks) {
 			for (instruction in block.instructions) {
 				switch instruction.kind {
+					case IRIOStore(IRPLocal(_), _) | IRIODeclareUninitialized(IRPLocal(_)) | IRIODefaultInitialize(IRPLocal(_), _, _):
 					case IRIOLoad(place) | IRIOStore(place, _) | IRIOAddress(place) | IRIOBorrowClassField(place) | IRIOBoundsCheck(place, _, _) |
 						IRIODeclareUninitialized(place) | IRIODeclareManagedCarrier(place, _) | IRIOAcquireManagedCarrier(place, _, _) |
 						IRIOMoveManagedCarrier(place) | IRIODefaultInitialize(place, _, _) | IRIOBindVirtualTable(place, _) | IRIOLifetime(place, _, _, _):
@@ -3326,6 +3335,8 @@ class CBodyEmitter {
 			statements.push(SExpr(EBinary(Assign, EIdentifier(localName),
 				ECompoundLiteral(abstractDeclaration.type, abstractDeclaration.declarator,
 					IList([{designators: [], value: IExpr(EInt(CIntegerLiteral.decimal("0")))}])))));
+			if (!referencedLocals.exists(localId))
+				statements.push(ignoreExpression(EIdentifier(localName)));
 			return;
 		}
 		statements.push(SDecl({
@@ -5387,6 +5398,26 @@ class CBodyEmitter {
 			return;
 		}
 		switch type {
+			case IRTDynamic:
+				// Only the runtime knows whether this value refers to a collected object.
+				final object = new CIdentifier('${visitName.value}_dynamic_${dynamicTraceTemporaryCounter++}');
+				statements.push(SBlock([
+					SDecl({
+						storage: [],
+						alignments: [],
+						type: new CType(TVoid, [QConst]),
+						declarator: DPointer(DName(object), [QVolatile]),
+						initializer: IExpr(ENull),
+						attributes: []
+					}),
+					SIf(EBinary(LogicalAnd,
+						EBinary(Equal,
+							ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNDynamicManagedPayload)),
+								[EUnary(AddressOf, value), EUnary(AddressOf, EIdentifier(object))]),
+							EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))),
+						EBinary(NotEqual, EIdentifier(object), ENull)),
+						SExpr(ECall(EIdentifier(visitName), [EIdentifier(contextName), EIdentifier(object)])), null)
+				]));
 			case IRTAtomic(element):
 				final temporaryName = new CIdentifier('${visitName.value}_atomic_${atomicTraceTemporaryCounter++}');
 				final nested:Array<CStmt> = [];
@@ -6317,6 +6348,8 @@ class CBodyEmitter {
 					}
 				];
 			case IRTInstance(instanceId) if (interfaceLayoutsByInstance.exists(instanceId)): [];
+			// The collector owns what a Dynamic value refers to, so a copy needs no work.
+			case IRTDynamic: [];
 			case IRTBool | IRTInt(_, _) | IRTAbiInteger(_) | IRTFloat(_) | IRTString | IRTCString | IRTPointer(_, _) | IRTFunction(_, _) |
 				IRTFixedArray(_, _, _) | IRTSpan(_, _): [];
 			case _:
