@@ -7,6 +7,7 @@ import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CProfile;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ast.CAST.CIdentifier;
 import reflaxe.c.frontend.TypedProgramInput;
@@ -58,12 +59,21 @@ class CBodyDispatchCallInput {
 	public final kind:CBodyDispatchCallKind;
 	public final source:HxcSourceSpan;
 
-	public function new(callerFunctionId:String, methodFunctionId:String, receiverStaticClass:String, kind:CBodyDispatchCallKind, source:HxcSourceSpan) {
+	/** Method in the class that declares it. A direct call's target can be an override instead. */
+	public final declaredMethodId:String;
+
+	/** Exact method, receiver class and type arguments; see `CBodyDispatchCatalog.callIdentity`. */
+	public final identity:String;
+
+	public function new(callerFunctionId:String, methodFunctionId:String, receiverStaticClass:String, kind:CBodyDispatchCallKind, source:HxcSourceSpan,
+			declaredMethodId:String, identity:String) {
 		this.callerFunctionId = callerFunctionId;
 		this.methodFunctionId = methodFunctionId;
 		this.receiverStaticClass = receiverStaticClass;
 		this.kind = kind;
 		this.source = source;
+		this.identity = identity;
+		this.declaredMethodId = declaredMethodId;
 	}
 }
 
@@ -81,35 +91,81 @@ private typedef CBodyConstructedClassInput = {
 	final reason:CGenericSpecializationReason;
 }
 
-/** One provisional direct call validated after reachable construction discovery. */
+/**
+	One call through a generic hierarchy, open until its possible bodies are known.
+
+	`nextCandidate` counts the created classes that the catalog already compared
+	with this call, so each pair is compared once. A call starts as direct. It gets
+	a `slot` as soon as one possible receiver overrides the method.
+**/
 private typedef CBodyClosedGenericCallAdmission = {
+	final callerFunctionId:String;
+	final receiverPath:String;
 	final methodId:String;
+
+	/** Name that lowering uses to find the final plan; see `callIdentity`. */
+	final identity:String;
+
+	/** Exact type arguments of the class that declares the method. */
+	final ownerArguments:Array<CGenericTypeArgument>;
+
+	/** Class arguments and then method arguments, for the exact C function. */
+	final targetArguments:Array<CGenericTypeArgument>;
+
+	final reason:CGenericSpecializationReason;
+	final field:Ref<ClassField>;
 	final receiverKey:String;
 	final declaration:Ref<ClassType>;
 
 	/** Class that the call names; objects of unrelated classes cannot be its receiver. */
 	final receiver:Ref<ClassType>;
 
-	final fieldName:String;
 	final position:Position;
 	final sourcePath:String;
+	var nextCandidate:Int;
+	var found:Bool;
+	var target:Null<CBodyFunctionInput>;
+	var slot:Null<CBodyVirtualSlotInput>;
 }
 
-/** One source-level virtual slot before target representation validation. */
+/** One class with exact type arguments; `key` names both. */
+private typedef CBodyClassInstanceInput = {
+	final key:String;
+	final reference:Ref<ClassType>;
+	final arguments:Array<Type>;
+}
+
+/**
+	One source-level virtual slot before target representation validation.
+
+	A generic class has a slot and a layout for each set of type arguments, because
+	`G<Int>` and `G<String>` can need different C signatures. The argument lists are
+	empty for ordinary classes and interfaces.
+**/
 class CBodyVirtualSlotInput {
 	public final id:String;
 	public final layoutId:String;
 	public final rootClass:Ref<ClassType>;
+	public final rootArguments:Array<Type>;
 	public final owner:Ref<ClassType>;
+	public final ownerArguments:Array<Type>;
+
+	/** Path and exact arguments of the owner; a class uses this slot only when it extends that instance. */
+	public final ownerKey:String;
+
 	public final field:ClassField;
 	public final sourcePath:String;
 	public final implementationIds:Map<String, Bool> = [];
 
-	public function new(id:String, layoutId:String, rootClass:Ref<ClassType>, owner:Ref<ClassType>, field:ClassField, sourcePath:String) {
+	public function new(id:String, layoutId:String, rootClass:Ref<ClassType>, rootArguments:Array<Type>, owner:Ref<ClassType>, ownerArguments:Array<Type>,
+			ownerKey:String, field:ClassField, sourcePath:String) {
 		this.id = id;
 		this.layoutId = layoutId;
 		this.rootClass = rootClass;
+		this.rootArguments = rootArguments.copy();
 		this.owner = owner;
+		this.ownerArguments = ownerArguments.copy();
+		this.ownerKey = ownerKey;
 		this.field = field;
 		this.sourcePath = sourcePath;
 	}
@@ -160,11 +216,17 @@ class CBodyDispatchGraph {
 		Lowering asks for one call site's plan about 2,800 times in a cold
 		Caxecraft build. Scanning every planned call for each question cost
 		about 1.4 s of Eval time (haxe_c-wlap.4), so the graph indexes the
-		calls once here. When two planned calls share a site, the first one in
-		`calls` order wins, as the earlier scan did. `calls` is never changed
-		after construction, so the index cannot go stale.
+		calls once here. `calls` is never changed after construction, so the
+		index cannot go stale.
+
+		A position alone does not name one call: Haxe gives every call of an inlined
+		body the position of the outer call. The key therefore also holds the exact
+		callee. Two calls with the same key must have the same plan.
 	**/
 	final callsBySite:Map<String, CBodyDispatchCallInput> = [];
+
+	/** Caller, position and method of every planned call, without type arguments. */
+	final plannedMethodSites:Map<String, Bool> = [];
 
 	public function new(slots:Array<CBodyVirtualSlotInput>, tables:Array<CBodyVirtualTableInput>, calls:Array<CBodyDispatchCallInput>,
 			slotsByMethodId:Map<String, CBodyVirtualSlotInput>) {
@@ -173,27 +235,40 @@ class CBodyDispatchGraph {
 		this.calls = calls.copy();
 		this.slotsByMethodId = slotsByMethodId;
 		for (call in this.calls) {
-			final key = callSiteKey(call.callerFunctionId, call.source);
-			if (!callsBySite.exists(key))
+			plannedMethodSites.set(callSiteKey(call.callerFunctionId, call.source, call.declaredMethodId), true);
+			final key = callSiteKey(call.callerFunctionId, call.source, call.identity);
+			final first = callsBySite.get(key);
+			if (first == null)
 				callsBySite.set(key, call);
+			else if (!std.Type.enumEq(first.kind, call.kind))
+				throw new CBodyEmissionError('calls of `${call.methodFunctionId}` at one position have different plans');
 		}
 	}
 
 	public function slotForMethodId(methodId:String):Null<CBodyVirtualSlotInput>
 		return slotsByMethodId.get(methodId);
 
-	/** Recover the authoritative call decision for one exact typed call site. */
-	public function callFor(callerFunctionId:String, source:HxcSourceSpan):Null<CBodyDispatchCallInput>
-		return callsBySite.get(callSiteKey(callerFunctionId, source));
+	/**
+		Recover the authoritative call decision for one exact typed call site.
+
+		The graph calls `identity` only when it planned a call to this method at this
+		position. Other calls, such as `Array.push`, have no plan, and the exact name
+		of their callee can hold a type that a class type argument does not admit.
+	**/
+	public function callFor(callerFunctionId:String, source:HxcSourceSpan, access:CBodyInstanceCallAccess, identity:() -> String):Null<CBodyDispatchCallInput> {
+		final methodId = CBodyDispatchCatalog.declaredMethodId(access);
+		return plannedMethodSites.exists(callSiteKey(callerFunctionId, source,
+			methodId)) ? callsBySite.get(callSiteKey(callerFunctionId, source, identity())) : null;
+	}
 
 	/**
-		An exact text key for one caller and source span. Each string part is
-		prefixed with its length, so no two different (caller, file, position)
+		An exact text key for one caller, source span and callee. Each string part is
+		prefixed with its length, so no two different (caller, file, position, callee)
 		combinations can produce the same key, whatever characters they hold.
 	**/
-	static function callSiteKey(callerFunctionId:String, source:HxcSourceSpan):String
+	static function callSiteKey(callerFunctionId:String, source:HxcSourceSpan, identity:String):String
 		return callerFunctionId.length + ":" + callerFunctionId + source.file.length + ":" + source.file + source.startLine + ":" + source.startColumn + ":"
-			+ source.endLine + ":" + source.endColumn;
+			+ source.endLine + ":" + source.endColumn + ":" + identity;
 
 	public static function empty():CBodyDispatchGraph
 		return new CBodyDispatchGraph([], [], [], []);
@@ -211,6 +286,9 @@ class CBodyDispatchCatalog {
 
 	/** Every constructed class, keyed by its path and exact type arguments. */
 	final constructedClasses:Map<String, CBodyConstructedClassInput> = [];
+
+	/** The same classes in discovery order, so that a generic call can resume its comparison. */
+	final constructedInOrder:Array<CBodyConstructedClassInput> = [];
 
 	final closedGenericCallAdmissions:Array<CBodyClosedGenericCallAdmission> = [];
 	final slotsById:Map<String, CBodyVirtualSlotInput> = [];
@@ -260,12 +338,14 @@ class CBodyDispatchCatalog {
 			(failurePosition, node) -> unsupportedAt(failurePosition, callerSourcePath, node), 'TNew(constructed-class:$path)'));
 		final key = CGenericSpecializationContract.classInstanceKey(path, arguments.map(argument -> argument.key));
 		if (!constructedClasses.exists(key)) {
-			constructedClasses.set(key, {
+			final instance:CBodyConstructedClassInput = {
 				key: key,
 				reference: reference,
 				arguments: arguments,
 				reason: new CGenericSpecializationReason(callerFunctionId, HaxeSourceSpan.fromPosition(position, callerSourcePath), position)
-			});
+			};
+			constructedClasses.set(key, instance);
+			constructedInOrder.push(instance);
 			dispatchInputVersion++;
 		}
 		return selectedImplementations();
@@ -288,51 +368,43 @@ class CBodyDispatchCatalog {
 		final staticReceiver = receiverClass(access.receiver);
 		final receiverPath = staticReceiver == null ? classPath(declaration.get()) : classPath(staticReceiver.get());
 		final source = HaxeSourceSpan.fromPosition(expression.pos, callerSourcePath);
-		var directReason = directReason(access.receiver, declaration, field);
-		if (directReason == null && needsExactTarget(declaration, access.field)) {
+		final closed = closeCallArguments(access, call.arguments, declaration.get(), methodId, callerSpecialization, context.profile, expression.pos,
+			(position, node) -> unsupportedAt(position, callerSourcePath, node));
+		final identity = identityOf(access, methodId, closed.owner.concat(closed.method));
+		final directReason = directReason(access.receiver, declaration, field);
+		if (directReason == null && belongsToGenericHierarchy(declaration, access.field)) {
 			if (declaration.get().isInterface)
 				unsupportedAt(expression.pos, callerSourcePath, 'TCall(generic-interface-dispatch-not-admitted:$methodId)');
-			if (declaration.get().params.length != access.ownerArguments.length)
-				unsupportedAt(expression.pos, callerSourcePath,
-					'TCall(instance-owner-argument-count:${access.ownerArguments.length}-for-${declaration.get().params.length}:$methodId)');
-			final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
-			final closedArguments = access.ownerArguments.map(argument ->
-				canonicalizer.normalize(callerSpecialization == null ? argument : callerSpecialization.apply(argument), expression.pos,
-				(position, node) -> unsupportedAt(position, callerSourcePath, node), 'TCall(instance-owner-specialization:$methodId)'));
-			final receiverKey = CGenericSpecializationContract.classInstanceKey(classPath(declaration.get()), closedArguments.map(argument -> argument.key));
 			closedGenericCallAdmissions.push({
+				callerFunctionId: callerFunctionId,
+				receiverPath: receiverPath,
 				methodId: methodId,
-				receiverKey: receiverKey,
+				identity: identity,
+				ownerArguments: closed.owner,
+				targetArguments: closed.owner.concat(closed.method),
+				reason: new CGenericSpecializationReason(callerFunctionId, source, expression.pos),
+				field: access.field,
+				receiverKey: CGenericSpecializationContract.classInstanceKey(classPath(declaration.get()), closed.owner.map(argument -> argument.key)),
 				declaration: declaration,
 				receiver: staticReceiver == null ? declaration : staticReceiver,
-				fieldName: field.name,
 				position: expression.pos,
-				sourcePath: callerSourcePath
+				sourcePath: callerSourcePath,
+				nextCandidate: 0,
+				found: false,
+				target: null,
+				slot: null
 			});
-			directReason = "closed-generic-one-effective-target";
+			return selectedImplementations();
 		}
 		if (directReason != null) {
 			var target = methodsById.get(methodId);
 			if (target == null)
 				unsupportedAt(field.pos, sourcePath(declaration), 'TCall(unavailable-instance-target:$methodId)');
 			if (target != null && (declaration.get().params.length != 0 || field.params.length != 0)) {
-				if (declaration.get().params.length != access.ownerArguments.length)
-					unsupportedAt(expression.pos, callerSourcePath,
-						'TCall(instance-owner-argument-count:${access.ownerArguments.length}-for-${declaration.get().params.length}:$methodId)');
-				final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
-				final ownerArguments = access.ownerArguments.map(argument ->
-					canonicalizer.normalize(callerSpecialization == null ? argument : callerSpecialization.apply(argument), expression.pos,
-					(position, node) -> unsupportedAt(position, callerSourcePath, node), 'TCall(instance-owner-specialization:$methodId)'));
-				final ownerClosedFieldType = TypeTools.applyTypeParameters(field.type, declaration.get()
-					.params, ownerArguments.map(argument -> argument.type));
-				final methodArguments = CGenericCallResolver.resolve(methodId, ownerClosedFieldType, field.params, access.calleeType,
-					call.arguments.map(argument -> argument.t), callerSpecialization, context.profile, expression.pos,
-					(position, node) -> unsupportedAt(position, callerSourcePath, node))
-					.arguments;
-				target = specialize(target, ownerArguments.concat(methodArguments), new CGenericSpecializationReason(callerFunctionId, source, expression.pos));
+				target = specialize(target, closed.owner.concat(closed.method), new CGenericSpecializationReason(callerFunctionId, source, expression.pos));
 			}
 			final targetId = target == null ? methodId : CBodyLowering.functionInputId(target);
-			calls.push(new CBodyDispatchCallInput(callerFunctionId, targetId, receiverPath, CBDDirect(targetId, directReason), source));
+			calls.push(new CBodyDispatchCallInput(callerFunctionId, targetId, receiverPath, CBDDirect(targetId, directReason), source, methodId, identity));
 			return target == null ? [] : [target];
 		}
 		if (declaration.get().params.length != 0 || field.params.length != 0)
@@ -350,27 +422,55 @@ class CBodyDispatchCatalog {
 			final receiverInterface = staticReceiver != null && staticReceiver.get().isInterface ? staticReceiver : declaration;
 			final slot = requireInterfaceSlot(receiverInterface, field);
 			slotsByMethodId.set(methodId, slot);
-			calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDInterface(slot.id, "ordinary-interface-method"), source));
+			calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDInterface(slot.id, "ordinary-interface-method"), source,
+				methodId, identity));
 			return selectedImplementations();
 		}
-		final slot = requireSlot(declaration, access.field);
+		final slot = requireSlot(declaration, [], access.field, expression.pos, callerSourcePath);
 		slotsByMethodId.set(methodId, slot);
-		calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDVirtual(slot.id, "ordinary-overridable-instance-method"), source));
+		calls.push(new CBodyDispatchCallInput(callerFunctionId, methodId, receiverPath, CBDVirtual(slot.id, "ordinary-overridable-instance-method"), source,
+			methodId, identity));
 		return selectedImplementations();
 	}
 
 	/**
-		Tell whether a call cannot use a shared method table because of a generic class.
+		Tell whether the method table for this call depends on exact type arguments.
 
 		A table belongs to the topmost class of a hierarchy, and a slot to the class
-		that declares the method first. Neither can be generic yet. Such a call needs
-		the proof that `validateClosedGenericCalls` gives: only one body can run.
+		that declares the method first. When one of them is generic, `G<Int>` and
+		`G<String>` need separate tables. Such a call also waits for all created
+		classes: it stays a direct call when only one body can run.
 	**/
-	function needsExactTarget(declaration:Ref<ClassType>, field:Ref<ClassField>):Bool {
+	function belongsToGenericHierarchy(declaration:Ref<ClassType>, field:Ref<ClassField>):Bool {
 		if (declaration.get().params.length != 0)
 			return true;
 		return !declaration.get().isInterface
 			&& (hierarchyRoot(declaration).get().params.length != 0 || slotRoot(declaration, field).owner.get().params.length != 0);
+	}
+
+	/** Find the exact type arguments that one call gives its class and its method. */
+	static function closeCallArguments(access:CBodyInstanceCallAccess, arguments:Array<TypedExpr>, definition:ClassType, methodId:String,
+			callerSpecialization:Null<CGenericFunctionSpecialization>, profile:CProfile, position:Position, fail:(Position, String) -> Void):{
+		owner:Array<CGenericTypeArgument>,
+		method:Array<CGenericTypeArgument>
+	} {
+		final field = access.field.get();
+		var owner:Array<CGenericTypeArgument> = [];
+		var fieldType = field.type;
+		if (definition.params.length != 0) {
+			if (definition.params.length != access.ownerArguments.length)
+				fail(position, 'TCall(instance-owner-argument-count:${access.ownerArguments.length}-for-${definition.params.length}:$methodId)');
+			final canonicalizer = new CGenericTypeCanonicalizer(profile);
+			owner = access.ownerArguments.map(argument ->
+				canonicalizer.normalize(callerSpecialization == null ? argument : callerSpecialization.apply(argument), position, fail,
+				'TCall(instance-owner-specialization:$methodId)'));
+			fieldType = TypeTools.applyTypeParameters(fieldType, definition.params, owner.map(argument -> argument.type));
+		}
+		return {
+			owner: owner,
+			method: field.params.length == 0 ? [] : CGenericCallResolver.resolve(methodId, fieldType, field.params, access.calleeType,
+				arguments.map(argument -> argument.t), callerSpecialization, profile, position, fail)
+				.arguments};
 	}
 
 	/**
@@ -398,8 +498,8 @@ class CBodyDispatchCatalog {
 	}
 
 	public function finish():CBodyDispatchGraph {
-		validateClosedGenericCalls();
 		selectedImplementations();
+		finishClosedGenericCalls();
 		final slots = [for (slot in slotsById) slot];
 		slots.sort((left, right) -> compareUtf8(left.id, right.id));
 		final tables:Array<CBodyVirtualTableInput> = [];
@@ -413,12 +513,12 @@ class CBodyDispatchCatalog {
 			final classArguments = instance.arguments.map(argument -> argument.type);
 			final suffix = instanceSuffix(instance);
 			final root = hierarchyRoot(classReference);
-			final layoutId = layoutId(root);
+			final layoutId = layoutIdFor(rootInstance(classReference, classArguments, instance.reason.position, instance.reason.source.file));
 			final layoutSlots = slots.filter(slot -> !slot.owner.get().isInterface && slot.layoutId == layoutId);
 			if (layoutSlots.length > 0) {
 				final entries:Array<CBodyVirtualTableEntryInput> = [];
 				for (slot in layoutSlots) {
-					final required = isDescendant(classReference, slot.owner);
+					final required = usesSlot(instance, slot);
 					final implementation = implementationFor(instance, slot);
 					if (implementation != null) {
 						slot.implementationIds.set(CBodyLowering.functionInputId(implementation), true);
@@ -466,35 +566,67 @@ class CBodyDispatchCatalog {
 	}
 
 	/**
-		Validate provisional generic-owner calls against the complete reachable graph.
-
-		A call makes its declared specialization reachable immediately, so method
-		bodies can reveal more constructions. Validation waits until that work queue
-		reaches a fixpoint. This keeps source traversal order from deciding whether a
-		call compiles while still rejecting every hierarchy with another possible
-		target before C is emitted.
+		Compare each generic call with the classes that discovery found since last time.
 
 		A created object counts only when it can be the receiver: its class is, or
 		extends, the class that the call names, and its generic superclass has the
 		same type arguments. `class B extends G<Int>` therefore does not affect a
-		call on `G<String>`. Such an object is another target only when its class
-		overrides the method.
+		call on `G<String>`.
+
+		An object that inherits the method makes the declared body reachable. An
+		object whose class overrides it makes the call use a table. Both facts can
+		only be added, so the order of discovery does not change the final choice.
 	**/
-	function validateClosedGenericCalls():Void {
+	function resolveClosedGenericCalls():Void {
 		for (admission in closedGenericCallAdmissions) {
-			var found = false;
-			for (candidate in constructedClasses) {
+			while (admission.nextCandidate < constructedInOrder.length) {
+				final candidate = constructedInOrder[admission.nextCandidate++];
 				if (!isDescendant(candidate.reference, admission.receiver))
 					continue;
 				final inherited = inheritedInstance(candidate, admission);
 				if (inherited == null || inherited.key != admission.receiverKey)
 					continue;
-				found = true;
-				if (inherited.overridden)
-					unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-multiple-effective-targets:${admission.methodId})');
+				admission.found = true;
+				if (inherited.overridden) {
+					if (admission.slot == null)
+						admission.slot = requireGenericSlot(admission);
+				} else if (admission.target == null) {
+					final declared = methodsById.get(admission.methodId);
+					if (declared == null)
+						unsupportedAt(admission.field.get()
+							.pos, sourcePath(admission.declaration), 'TCall(unavailable-instance-target:${admission.methodId})');
+					admission.target = admission.targetArguments.length == 0 ? declared : specialize(declared, admission.targetArguments, admission.reason);
+					dispatchInputVersion++;
+				}
 			}
-			if (!found)
+		}
+	}
+
+	/** Create the exact slot for a call that can run more than one body. */
+	function requireGenericSlot(admission:CBodyClosedGenericCallAdmission):CBodyVirtualSlotInput {
+		if (admission.field.get().params.length != 0)
+			unsupportedAt(admission.position, admission.sourcePath, 'TCall(overridden-generic-method-has-no-table-slot:${admission.methodId})');
+		return requireSlot(admission.declaration, admission.ownerArguments.map(argument -> argument.type), admission.field, admission.position,
+			admission.sourcePath);
+	}
+
+	/** Record the final direct or table choice for each generic call. */
+	function finishClosedGenericCalls():Void {
+		for (admission in closedGenericCallAdmissions) {
+			if (!admission.found)
 				unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-no-reachable-construction:${admission.methodId})');
+			final slot = admission.slot;
+			final target = admission.target;
+			if (slot != null) {
+				calls.push(new CBodyDispatchCallInput(admission.callerFunctionId, admission.methodId, admission.receiverPath,
+					CBDVirtual(slot.id, "ordinary-overridable-instance-method"), admission.reason.source, admission.methodId, admission.identity));
+			} else if (target != null) {
+				final targetId = CBodyLowering.functionInputId(target);
+				calls.push(new CBodyDispatchCallInput(admission.callerFunctionId, targetId, admission.receiverPath,
+					CBDDirect(targetId, "closed-generic-one-effective-target"), admission.reason.source, admission.methodId, admission.identity));
+			} else {
+				throw new CBodyEmissionError('generic call `${admission.methodId}` has a receiver but no body');
+			}
 		}
 	}
 
@@ -514,7 +646,7 @@ class CBodyDispatchCatalog {
 					overridden: overridden
 				};
 			}
-			if (Lambda.exists(definition.fields.get(), field -> field.name == admission.fieldName))
+			if (Lambda.exists(definition.fields.get(), field -> field.name == admission.field.get().name))
 				overridden = true;
 			final parent = definition.superClass;
 			current = parent == null ? null : parent.t;
@@ -636,19 +768,83 @@ class CBodyDispatchCatalog {
 		}
 	}
 
-	function requireSlot(declaration:Ref<ClassType>, fieldReference:Ref<ClassField>):CBodyVirtualSlotInput {
+	/**
+		Find or create the slot of one method for exact arguments of its class.
+
+		The slot belongs to the class that declares the method first, and its layout
+		to the topmost class. Each gets its own arguments from the `extends` clauses
+		between them, so `class B<T> extends G<Array<T>>` maps `B<Int>` to
+		`G<Array<Int>>`.
+	**/
+	function requireSlot(declaration:Ref<ClassType>, arguments:Array<Type>, fieldReference:Ref<ClassField>, position:Position,
+			callerSourcePath:String):CBodyVirtualSlotInput {
 		final rootMethod = slotRoot(declaration, fieldReference);
-		final ownerPath = classPath(rootMethod.owner.get());
-		final id = slotId(rootMethod.owner, rootMethod.field.name);
+		final owner = ancestorInstance(declaration, arguments, rootMethod.owner, position, callerSourcePath);
+		if (owner == null)
+			throw new CBodyEmissionError('slot owner `${classPath(rootMethod.owner.get())}` is not a superclass of `${classPath(declaration.get())}`');
+		final id = slotId(rootMethod.owner, rootMethod.field.name) + argumentSuffix(owner.key, owner.arguments.length);
 		var slot = slotsById.get(id);
 		if (slot == null) {
-			final hierarchy = hierarchyRoot(rootMethod.owner);
-			slot = new CBodyVirtualSlotInput(id, layoutId(hierarchy), hierarchy, rootMethod.owner, rootMethod.field, sourcePath(rootMethod.owner));
+			final root = rootInstance(owner.reference, owner.arguments, position, callerSourcePath);
+			slot = new CBodyVirtualSlotInput(id, layoutIdFor(root), root.reference, root.arguments, owner.reference, owner.arguments, owner.key,
+				rootMethod.field, sourcePath(rootMethod.owner));
 			slotsById.set(id, slot);
 			dispatchInputVersion++;
 		}
-		slotsByMethodId.set(CBodyLowering.methodId(ownerPath, rootMethod.field.name), slot);
+		// A generic method has a slot for each class instance, so its open ID names none.
+		if (owner.arguments.length == 0)
+			slotsByMethodId.set(CBodyLowering.methodId(classPath(owner.reference.get()), rootMethod.field.name), slot);
 		return slot;
+	}
+
+	/** Walk from one exact class to a superclass, and close that superclass's arguments. */
+	function ancestorInstance(reference:Ref<ClassType>, arguments:Array<Type>, target:Ref<ClassType>, position:Position,
+			callerSourcePath:String):Null<CBodyClassInstanceInput> {
+		var current:Null<Ref<ClassType>> = reference;
+		var parameters = arguments;
+		while (current != null) {
+			final definition = current.get();
+			if (sameClass(current, target)) {
+				final path = classPath(definition);
+				final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
+				final closed = parameters.map(parameter -> canonicalizer.normalize(parameter, position,
+					(failurePosition, node) -> unsupportedAt(failurePosition, callerSourcePath, node), 'superclass-specialization:$path'));
+				return {
+					key: CGenericSpecializationContract.classInstanceKey(path, closed.map(argument -> argument.key)),
+					reference: current,
+					arguments: closed.map(argument -> argument.type)
+				};
+			}
+			final parent = definition.superClass;
+			current = parent == null ? null : parent.t;
+			if (parent != null)
+				parameters = superclassArguments(definition, parent.params, parameters);
+		}
+		return null;
+	}
+
+	/** Find the topmost class, with its exact arguments, that owns the method table layout. */
+	function rootInstance(reference:Ref<ClassType>, arguments:Array<Type>, position:Position, callerSourcePath:String):CBodyClassInstanceInput {
+		final root = ancestorInstance(reference, arguments, hierarchyRoot(reference), position, callerSourcePath);
+		if (root == null)
+			throw new CBodyEmissionError('class `${classPath(reference.get())}` lost its topmost superclass');
+		return root;
+	}
+
+	static function layoutIdFor(root:CBodyClassInstanceInput):String
+		return layoutId(root.reference) + argumentSuffix(root.key, root.arguments.length);
+
+	/** Tell whether objects of this created class can be the receiver of a slot. */
+	function usesSlot(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Bool {
+		if (slot.owner.get().isInterface)
+			return implementsInterface(instance.reference, slot.owner);
+		if (!isDescendant(instance.reference, slot.owner))
+			return false;
+		if (slot.ownerArguments.length == 0)
+			return true;
+		final owner = ancestorInstance(instance.reference, instance.arguments.map(argument -> argument.type), slot.owner, instance.reason.position,
+			instance.reason.source.file);
+		return owner != null && owner.key == slot.ownerKey;
 	}
 
 	/**
@@ -663,8 +859,8 @@ class CBodyDispatchCatalog {
 		final id = interfaceSlotId(interfaceReference, field.name);
 		var slot = slotsById.get(id);
 		if (slot == null) {
-			slot = new CBodyVirtualSlotInput(id, interfaceLayoutId(interfaceReference), interfaceReference, interfaceReference, field,
-				sourcePath(interfaceReference));
+			slot = new CBodyVirtualSlotInput(id, interfaceLayoutId(interfaceReference), interfaceReference, [], interfaceReference, [],
+				CGenericSpecializationContract.classInstanceKey(interfacePath, []), field, sourcePath(interfaceReference));
 			slotsById.set(id, slot);
 			dispatchInputVersion++;
 		}
@@ -673,6 +869,7 @@ class CBodyDispatchCatalog {
 	}
 
 	function selectedImplementations():Array<CBodyFunctionInput> {
+		resolveClosedGenericCalls();
 		// Same inputs give the same selection and the same idempotent slot updates.
 		if (selectedVersion == dispatchInputVersion)
 			return selectedResult.copy();
@@ -687,6 +884,11 @@ class CBodyDispatchCatalog {
 				slotsByMethodId.set(id, slot);
 				result.set(id, implementation);
 			}
+		for (admission in closedGenericCallAdmissions) {
+			final target = admission.target;
+			if (target != null)
+				result.set(CBodyLowering.functionInputId(target), target);
+		}
 		final values = [for (value in result) value];
 		values.sort((left, right) -> compareUtf8(CBodyLowering.functionInputId(left), CBodyLowering.functionInputId(right)));
 		selectedVersion = dispatchInputVersion;
@@ -703,8 +905,7 @@ class CBodyDispatchCatalog {
 		}
 		if (bySlot.exists(slot.id))
 			return bySlot.get(slot.id);
-		final applicable = slot.owner.get().isInterface ? implementsInterface(instance.reference, slot.owner) : isDescendant(instance.reference, slot.owner);
-		final implementation = applicable ? effectiveMethod(instance, slot) : null;
+		final implementation = usesSlot(instance, slot) ? effectiveMethod(instance, slot) : null;
 		bySlot.set(slot.id, implementation);
 		return implementation;
 	}
@@ -758,7 +959,11 @@ class CBodyDispatchCatalog {
 
 	/** Tell tables of `G<Int>` and `G<String>` apart; an ordinary class keeps its short ID. */
 	static function instanceSuffix(instance:CBodyConstructedClassInput):String
-		return instance.arguments.length == 0 ? "" : "." + Sha256.encode(instance.key);
+		return argumentSuffix(instance.key, instance.arguments.length);
+
+	/** Add a digest of the exact class only when it has type arguments. */
+	static function argumentSuffix(key:String, argumentCount:Int):String
+		return argumentCount == 0 ? "" : "." + Sha256.encode(key);
 
 	function slotRoot(owner:Ref<ClassType>, field:Ref<ClassField>):{owner:Ref<ClassType>, field:ClassField} {
 		var currentOwner = owner;
@@ -852,6 +1057,36 @@ class CBodyDispatchCatalog {
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): instanceAccess(inner);
 			case _: null;
 		};
+	}
+
+	/**
+		Name the exact callee of one instance call: method, receiver class and type arguments.
+
+		Discovery stores this name with each planned call, and lowering asks for the
+		plan with the same name. An inlined body such as `width() * 10 + height()`
+		puts both calls at one position, so the position cannot tell them apart. The
+		receiver class matters too, because a final class can make a call direct.
+	**/
+	public static function callIdentity(access:CBodyInstanceCallAccess, arguments:Array<TypedExpr>, callerSpecialization:Null<CGenericFunctionSpecialization>,
+			profile:CProfile, position:Position, fail:(Position, String) -> Void):String {
+		final declaration = declaringClass(access.owner, access.field);
+		final definition = declaration.get();
+		final methodId = declaredMethodId(access);
+		final closed = closeCallArguments(access, arguments, definition, methodId, callerSpecialization, profile, position, fail);
+		return identityOf(access, methodId, closed.owner.concat(closed.method));
+	}
+
+	/** Name the method in the class that declares it, without type arguments. */
+	public static function declaredMethodId(access:CBodyInstanceCallAccess):String
+		return CBodyLowering.methodId(classPath(declaringClass(access.owner, access.field).get()), access.field.get().name);
+
+	static function identityOf(access:CBodyInstanceCallAccess, methodId:String, arguments:Array<CGenericTypeArgument>):String {
+		final receiver = receiverClass(access.receiver);
+		final parts = [
+			methodId,
+			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : classPath(receiver.get())
+		];
+		return CGenericSpecializationContract.canonicalArray(parts.concat(arguments.map(argument -> argument.key)));
 	}
 
 	public static function isSuperReceiver(receiver:TypedExpr):Bool {
@@ -1170,6 +1405,14 @@ class CPreparedBodyDispatch {
 	public function slotForMethodId(methodId:String):Null<CPreparedVirtualSlot>
 		return slotsByMethodId.get(methodId);
 
+	/** Find the slot that the call plan selected for one exact call. */
+	public function slotById(id:String):Null<CPreparedVirtualSlot> {
+		for (slot in slots)
+			if (slot.input.id == id)
+				return slot;
+		return null;
+	}
+
 	public function slotForInterface(interfaceInstanceId:String, fieldName:String):Null<CPreparedVirtualSlot> {
 		for (slot in slots)
 			if (slot.ownerInstanceId() == interfaceInstanceId && slot.input.field.name == fieldName)
@@ -1406,13 +1649,14 @@ class CBodyDispatchPreparer {
 		final slotsByMethodId:Map<String, CPreparedVirtualSlot> = [];
 		final layoutInputs:Map<String, Array<CPreparedVirtualSlot>> = [];
 		for (input in graph.slots) {
-			if (input.owner.get().params.length != 0 || input.field.params.length != 0)
+			if (input.field.params.length != 0)
 				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot-generic-requires-specialization:${input.id}');
 			if (input.field.overloads.get().length != 0)
 				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot-overloads-not-admitted:${input.id}');
-			final signature = functionSignature(input.field.type, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}');
+			final signature = functionSignature(TypeTools.applyTypeParameters(input.field.type, input.owner.get().params, input.ownerArguments),
+				input.field.pos, input.sourcePath, 'virtual-slot:${input.id}');
 			final ownerClass = input.owner.get()
-				.isInterface ? null : requireClass(input.owner, [], input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:owner');
+				.isInterface ? null : requireClass(input.owner, input.ownerArguments, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:owner');
 			final ownerInterface = input.owner.get()
 				.isInterface ? requireInterface(input.owner, input.field.pos, input.sourcePath, 'interface-slot:${input.id}:owner') : null;
 			final parameterTypes:Array<CBodyValueType> = [];
@@ -1442,7 +1686,8 @@ class CBodyDispatchPreparer {
 			slots.push(slot);
 			slotsById.set(input.id, slot);
 			final ownerMethodId = CBodyLowering.methodId(input.owner.get().pack.concat([input.owner.get().name]).join("."), input.field.name);
-			slotsByMethodId.set(ownerMethodId, slot);
+			if (input.ownerArguments.length == 0)
+				slotsByMethodId.set(ownerMethodId, slot);
 			for (implementationId in input.implementationIds.keys())
 				slotsByMethodId.set(implementationId, slot);
 		}
@@ -1453,15 +1698,21 @@ class CBodyDispatchPreparer {
 		for (id in layoutIds) {
 			final rawSlot = firstRawSlot(id);
 			final rootClass = rawSlot.rootClass.get()
-				.isInterface ? null : requireClass(rawSlot.rootClass, [], rawSlot.rootClass.get().pos, rawSlot.sourcePath, 'virtual-layout:$id:root');
+				.isInterface ? null : requireClass(rawSlot.rootClass, rawSlot.rootArguments, rawSlot.rootClass.get().pos, rawSlot.sourcePath,
+					'virtual-layout:$id:root');
 			final rootInterface = rawSlot.rootClass.get()
 				.isInterface ? requireInterface(rawSlot.rootClass, rawSlot.rootClass.get().pos, rawSlot.sourcePath, 'interface-layout:$id:root') : null;
 			final source = HaxeSourceSpan.fromPosition(rawSlot.rootClass.get().pos, rawSlot.sourcePath);
 			final rootPath = rootClass == null ?rootInterface == null ? throw new CBodyEmissionError('dispatch layout `$id` lost its root'):rootInterface.haxePath : rootClass.haxePath;
-			final tagRequest = new CSymbolRequest(CSKType, [
-				"compiler", rawSlot.rootClass.get().isInterface ? "interface-dispatch" : "virtual-dispatch",
-				  rootPath,                                                                  "table-layout"
-			], CNSTag("translation-unit"), CSVInternal);
+			final tagPath = [
+				"compiler",
+				rootInterface == null ? "virtual-dispatch" : "interface-dispatch",
+				rootPath,
+				"table-layout"
+			];
+			if (rootClass != null && rootClass.typeArguments.length != 0)
+				tagPath.push(rootClass.instanceId);
+			final tagRequest = new CSymbolRequest(CSKType, tagPath, CNSTag("translation-unit"), CSVInternal);
 			context.symbols.register(tagRequest);
 			var valueTagRequest:Null<CSymbolRequest> = null;
 			var objectMemberRequest:Null<CSymbolRequest> = null;

@@ -7,6 +7,41 @@
 	(haxe_c-oogu.50). The runner compares the output with Eval, builds with
 	sanitizers, and checks that every allocation is freed.
 **/
+
+/** Has one slot for each exact type argument when a subclass overrides `get`. */
+private class Holder<T> {
+	final value:T;
+
+	public function new(value:T)
+		this.value = value;
+
+	public function get():T
+		return value;
+
+	public function rank():Int
+		return 1;
+
+	public inline function both():Int {
+		final left = rank();
+		final right = other();
+		return left * 10 + right;
+	}
+
+	public function other():Int
+		return 5;
+}
+
+private class Raised extends Holder<Int> {
+	public function new(value:Int)
+		super(value);
+
+	override public function get():Int
+		return value + 100;
+
+	override public function rank():Int
+		return 2;
+}
+
 class Main {
 	static function run(action:Void->Void):Void {
 		action();
@@ -85,6 +120,20 @@ class Main {
 		return last;
 	}
 
+	static function apply(action:Int->Int):Int
+		return action(1);
+
+	/** A callback calls a method of an object with type arguments. */
+	static function methods(numbers:Array<Holder<Int>>, texts:Array<Holder<String>>):Void {
+		for (number in numbers) {
+			final text = texts[0];
+			final sum = apply(step -> number.get() + step);
+			final ranks = apply(step -> number.both() * 100 + text.both() + step);
+			final length = apply(step -> text.get().length + number.rank() + step);
+			Sys.println("method " + sum + " " + ranks + " " + length);
+		}
+	}
+
 	static function main():Void {
 		Sys.println('callback: ${none()}');
 		Sys.println(copies());
@@ -92,5 +141,6 @@ class Main {
 		Sys.println(latest("one", "two"));
 		Sys.println(some());
 		Sys.println(text(4));
+		methods([new Raised(1), new Holder<Int>(2)], [new Holder<String>("abc")]);
 	}
 }

@@ -31,6 +31,7 @@ import reflaxe.c.ir.HxcIR;
 import reflaxe.c.lowering.CBodyManagedTypeDiscovery.directManagedTypeFacts;
 import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
 import reflaxe.c.ir.HxcIRManagedRootFrame.requiresManagedRootFrame;
+import reflaxe.c.ir.HxcIRControlFlowAnalysis;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy;
 import reflaxe.c.ir.HxcIRFixedArrayPolicy.HxcIRFixedArrayStorageDecision;
 import reflaxe.c.ir.HxcIRDiagnostic;
@@ -40,6 +41,7 @@ import reflaxe.c.ir.HxcIRValidator.ValidatedHxcIRProgram;
 import reflaxe.c.ir.HxcIRManagedRootPlanner;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
+import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
 import reflaxe.c.ir.HxcIRTraversal.walkHxcIR;
 import reflaxe.c.ir.HxcUtf8;
 import reflaxe.c.ir.HxcSourceSpan;
@@ -76,6 +78,7 @@ import reflaxe.c.lowering.CBodyClass.CPreparedBodyClass;
 import reflaxe.c.lowering.CBodyClass.CPreparedBodyClassField;
 import reflaxe.c.lowering.CBodyConstructor.CBodyConstructorInput;
 import reflaxe.c.lowering.CBodyConstructor.CLoweredBodyConstructor;
+import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchCallInput;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchGraph;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchCatalog;
 import reflaxe.c.lowering.CBodyDispatch.CBodyDispatchPreparer;
@@ -508,7 +511,7 @@ class CBodyLowering {
 		final dispatchGraph = inputDispatch == null ? CBodyDispatchGraph.empty() : inputDispatch;
 		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract,
 			programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile));
-		final mutableAggregateBorrowPlan = MutableAggregateBorrowPlanner.plan(context, inputs, dispatchGraph);
+		final mutableAggregateBorrowPlan = MutableAggregateBorrowPlanner.plan(context, inputs, constructorInputs, dispatchGraph);
 		final prepared:Array<PreparedBodyFunction> = [];
 		final preparedById:Map<String, PreparedBodyFunction> = [];
 		for (input in inputs) {
@@ -2278,6 +2281,14 @@ private typedef PreparedBodyFunction = {
 	final mutableAggregateIdentityIds:Array<Int>;
 
 	final closureEnvironment:Null<PreparedStackClosureEnvironment>;
+
+	/**
+		Function that owns the dispatch plans of this body.
+
+		Discovery reads a callback as part of the function that contains it, so the
+		plans of its method calls carry that function's ID. `null` means `irId`.
+	**/
+	final ?dispatchOwnerId:String;
 }
 
 private enum PreparedBodyRole {
@@ -3024,11 +3035,18 @@ private class FunctionLiteralRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: closureEnvironment
+			closureEnvironment: closureEnvironment,
+			dispatchOwnerId: dispatchOwnerId(owner)
 		};
 		byKey.set(key, prepared);
 		expectedByKey.set(baseKey, expected);
 		return prepared;
+	}
+
+	/** Name the function whose dispatch plans cover this body. */
+	public static function dispatchOwnerId(body:PreparedBodyFunction):String {
+		final ownerId = body.dispatchOwnerId;
+		return ownerId == null ? body.irId : ownerId;
 	}
 
 	public function preparedFunctions():Array<PreparedBodyFunction> {
@@ -3490,9 +3508,24 @@ private typedef MutableAggregateRecordSource = {
 	final localIds:Array<Int>;
 }
 
-/** Source facts for one function before any ABI-dependent symbol is requested. */
+/** The part of a function input or constructor input that the record check needs. */
+private typedef MutableAggregateBorrowInput = {
+	final declarationPath:String;
+	final sourcePath:String;
+	final expression:TypedExpr;
+	final specialization:Null<CGenericFunctionSpecialization>;
+}
+
+/** Source facts for one function or constructor before any ABI-dependent symbol is requested. */
 private typedef MutableAggregateBorrowFunctionInfo = {
-	final input:CBodyFunctionInput;
+	final input:MutableAggregateBorrowInput;
+
+	/** Name for diagnostics, such as `Main.main`. */
+	final displayPath:String;
+
+	/** Constructor that `super(...)` runs; null in an ordinary function. */
+	final baseConstructorId:Null<String>;
+
 	final id:String;
 	final body:TypedExpr;
 	final parameterIds:Array<Int>;
@@ -3536,37 +3569,20 @@ private typedef MutableAggregateBorrowFunctionInfo = {
 	when the record was declared before the loop.
 **/
 private class MutableAggregateBorrowPlanner {
-	public static function plan(context:CompilationContext, inputs:Array<CBodyFunctionInput>, dispatch:CBodyDispatchGraph):Map<String, Map<Int, Bool>> {
+	public static function plan(context:CompilationContext, inputs:Array<CBodyFunctionInput>, constructors:Array<CBodyConstructorInput>,
+			dispatch:CBodyDispatchGraph):Map<String, Map<Int, Bool>> {
 		final byId:Map<String, MutableAggregateBorrowFunctionInfo> = [];
 		final ordered:Array<MutableAggregateBorrowFunctionInfo> = [];
-		for (input in inputs) {
-			final functionValue = switch input.expression.expr {
-				case TFunction(value): value;
-				case _: continue;
-			};
-			final aliases:Map<Int, Int> = [];
-			final parameterIds = functionValue.args.map(argument -> argument.v.id);
-			for (argument in functionValue.args)
-				if (isAnonymousRecordType(closedType(input, argument.v.t)))
-					aliases.set(argument.v.id, argument.v.id);
-			final info:MutableAggregateBorrowFunctionInfo = {
-				input: input,
-				id: CBodyLowering.functionInputId(input),
-				body: functionValue.expr,
-				parameterIds: parameterIds,
-				aliases: aliases,
-				required: [],
-				writes: [],
-				escapes: [],
-				forwards: [],
-				kept: [],
-				declared: [],
-				origins: [],
-				returns: []
-			};
-			byId.set(info.id, info);
-			ordered.push(info);
-		}
+		function add(info:Null<MutableAggregateBorrowFunctionInfo>):Void
+			if (info != null) {
+				byId.set(info.id, info);
+				ordered.push(info);
+			}
+		for (input in inputs)
+			add(functionInfo(CBodyLowering.functionInputId(input), input, input.declarationPath + "." + input.fieldName, null));
+		// A constructor can keep a record or only read it, like any other function.
+		for (input in constructors)
+			add(functionInfo(input.id, input, input.declarationPath + ".new", input.baseConstructorId));
 
 		for (info in ordered)
 			discoverAliases(info.input, info.body, info.aliases);
@@ -3598,6 +3614,36 @@ private class MutableAggregateBorrowPlanner {
 			result.set(info.id, info.required);
 		}
 		return result;
+	}
+
+	/** Start the facts of one body; null when the input has no function expression. */
+	static function functionInfo(id:String, input:MutableAggregateBorrowInput, displayPath:String,
+			baseConstructorId:Null<String>):Null<MutableAggregateBorrowFunctionInfo> {
+		final functionValue = switch input.expression.expr {
+			case TFunction(value): value;
+			case _: return null;
+		};
+		final aliases:Map<Int, Int> = [];
+		for (argument in functionValue.args)
+			if (isAnonymousRecordType(closedType(input, argument.v.t)))
+				aliases.set(argument.v.id, argument.v.id);
+		return {
+			input: input,
+			displayPath: displayPath,
+			baseConstructorId: baseConstructorId,
+			id: id,
+			body: functionValue.expr,
+			parameterIds: functionValue.args.map(argument -> argument.v.id),
+			aliases: aliases,
+			required: [],
+			writes: [],
+			escapes: [],
+			forwards: [],
+			kept: [],
+			declared: [],
+			origins: [],
+			returns: []
+		};
 	}
 
 	/** Build one collision-free lookup key for a direct parameter identity. */
@@ -3691,7 +3737,7 @@ private class MutableAggregateBorrowPlanner {
 			return target != null && factsOf(target).exists(forward.targetParameterId);
 		}
 		function rejectEscape(expression:TypedExpr):Void
-			reject(context, info.input, expression, 'TLocal(parameter.$rootId:mutable-record-identity-escapes-direct-call)');
+			reject(context, info, expression, 'TLocal(parameter.$rootId:mutable-record-identity-escapes-direct-call)');
 
 		final forwards = info.forwards.filter(forward -> forward.sourceParameterId == rootId);
 		final writes = [for (write in info.writes) if (write.rootId == rootId) write.index];
@@ -3716,21 +3762,21 @@ private class MutableAggregateBorrowPlanner {
 				&& Lambda.exists(writes, index -> index > forward.argumentIndex && index <= forward.callIndex)
 				|| !copied
 				&& Lambda.exists(writingCalls, other -> other != forward && other.callIndex == forward.callIndex))
-				reject(context, info.input, forward.argument, 'TLocal(parameter.$rootId:mutable-record-passed-twice-in-one-call)');
+				reject(context, info, forward.argument, 'TLocal(parameter.$rootId:mutable-record-passed-twice-in-one-call)');
 		}
 		final origins = info.origins.get(rootId);
 		if (origins != null)
 			for (origin in origins)
 				if (!isNewRecord(info, origin, sharedResults, []))
-					reject(context, info.input, origin.expression, "TVar(mutable-record-write-would-change-only-a-copy)");
+					reject(context, info, origin.expression, "TVar(mutable-record-write-would-change-only-a-copy)");
 	}
 
 	/** Use the concrete type inside one specialization of a generic function. */
-	static function closedType(input:CBodyFunctionInput, type:Type):Type
+	static function closedType(input:MutableAggregateBorrowInput, type:Type):Type
 		return input.specialization == null ? type : input.specialization.apply(type);
 
 	/** Build exact local-alias components in source order and ignore nested bodies. */
-	static function discoverAliases(input:CBodyFunctionInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
+	static function discoverAliases(input:MutableAggregateBorrowInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
 		switch expression.expr {
 			case TFunction(_):
 			case TVar(variable, initializer):
@@ -3779,7 +3825,46 @@ private class MutableAggregateBorrowPlanner {
 			origins.push(recordSource(context, info, value, byId, dispatch));
 		}
 
-		function visit(expression:TypedExpr):Void {
+		var visit:TypedExpr->Void = null;
+		/** Forward each known record to its parameter; without a target it escapes. */
+		function visitArguments(arguments:Array<TypedExpr>, target:Null<MutableAggregateBorrowFunctionInfo>):Void {
+			final passed:Array<{
+				root:Int,
+				index:Int,
+				parameterId:Int,
+				argument:TypedExpr
+			}> = [];
+			for (index => argument in arguments) {
+				final root = rootOf(argument);
+				// The target reports a kept record only for a parameter that it tracks.
+				if (root != null
+					&& target != null
+					&& index < target.parameterIds.length
+					&& target.aliases.exists(target.parameterIds[index]))
+					passed.push({
+						root: root,
+						index: nextIndex++,
+						parameterId: target.parameterIds[index],
+						argument: argument
+					});
+				else
+					visit(argument);
+			}
+			if (target == null)
+				return;
+			final callIndex = nextIndex++;
+			for (item in passed)
+				info.forwards.push({
+					sourceParameterId: item.root,
+					targetFunctionId: target.id,
+					targetParameterId: item.parameterId,
+					argument: item.argument,
+					argumentIndex: item.index,
+					callIndex: callIndex,
+					escapeIndex: callIndex
+				});
+		}
+		visit = function(expression:TypedExpr):Void {
 			switch expression.expr {
 				case TFunction(_):
 					for (captured in capturedRoots(expression, info.aliases))
@@ -3828,40 +3913,12 @@ private class MutableAggregateBorrowPlanner {
 							info.forwards[position].escapeIndex = loopStart;
 				case TCall(callee, arguments):
 					visit(callee);
-					final argumentRoots = arguments.map(rootOf);
-					final hasTrackedIdentity = Lambda.exists(argumentRoots, root -> root != null);
-					final target = hasTrackedIdentity ? directTarget(context, info, expression.pos, callee, arguments, byId, dispatch) : null;
-					final passed:Array<{
-						root:Int,
-						index:Int,
-						parameterId:Int,
-						argument:TypedExpr
-					}> = [];
-					for (index => argument in arguments) {
-						final root = argumentRoots[index];
-						if (root != null && target != null && index < target.parameterIds.length)
-							passed.push({
-								root: root,
-								index: nextIndex++,
-								parameterId: target.parameterIds[index],
-								argument: argument
-							});
-						else
-							visit(argument);
-					}
-					if (target != null) {
-						final callIndex = nextIndex++;
-						for (item in passed)
-							info.forwards.push({
-								sourceParameterId: item.root,
-								targetFunctionId: target.id,
-								targetParameterId: item.parameterId,
-								argument: item.argument,
-								argumentIndex: item.index,
-								callIndex: callIndex,
-								escapeIndex: callIndex
-							});
-					}
+					final hasTrackedIdentity = Lambda.exists(arguments, argument -> rootOf(argument) != null);
+					visitArguments(arguments, hasTrackedIdentity ? directTarget(context, info, expression.pos, callee, arguments, byId, dispatch) : null);
+				case TNew(classReference, parameters, arguments):
+					// A generic class has one constructor for each set of types, so its
+					// arguments still count as kept.
+					visitArguments(arguments, parameters.length == 0 ? byId.get(CBodyConstructor.id(CBodyConstructor.classPath(classReference))) : null);
 				case TVar(variable, initializer):
 					if (initializer != null) {
 						if (rootOf(initializer) == null)
@@ -3876,7 +3933,7 @@ private class MutableAggregateBorrowPlanner {
 				case _:
 					TypedExprTools.iter(expression, visit);
 			}
-		}
+		};
 		visit(info.body);
 	}
 
@@ -3906,7 +3963,7 @@ private class MutableAggregateBorrowPlanner {
 					source.localIds.push(info.aliases.get(variable.id));
 				case TCall(callee, arguments):
 					final target = directTarget(context, info, value.pos, callee, arguments, byId, dispatch);
-					final targets = target == null ? virtualTargets(info, value.pos, dispatch) : [target.id];
+					final targets = target == null ? tableTargets(context, info, value.pos, callee, arguments, dispatch) : [target.id];
 					if (targets.length == 0 || Lambda.exists(targets, id -> !byId.exists(id)))
 						source.shared = true;
 					for (id in targets)
@@ -3922,23 +3979,28 @@ private class MutableAggregateBorrowPlanner {
 		return source;
 	}
 
-	/** List every method that a planned virtual call can run; empty for other calls. */
-	static function virtualTargets(caller:MutableAggregateBorrowFunctionInfo, position:Position, dispatch:CBodyDispatchGraph):Array<String> {
-		final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath));
+	/** Find the dispatch decision for one instance call, or `null` when the graph has none. */
+	static function plannedCall(context:CompilationContext, caller:MutableAggregateBorrowFunctionInfo, position:Position, callee:TypedExpr,
+			arguments:Array<TypedExpr>, dispatch:CBodyDispatchGraph):Null<CBodyDispatchCallInput> {
+		final access = CBodyDispatchCatalog.instanceAccess(callee);
+		if (access == null)
+			return null;
+		return dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath), access,
+			() -> CBodyDispatchCatalog.callIdentity(access, arguments, caller.input.specialization, context.profile, position,
+				(failurePosition, node) -> rejectAt(context, caller, failurePosition, node)));
+	}
+
+	/** List every method that a planned virtual or interface call can run; empty for other calls. */
+	static function tableTargets(context:CompilationContext, caller:MutableAggregateBorrowFunctionInfo, position:Position, callee:TypedExpr,
+			arguments:Array<TypedExpr>, dispatch:CBodyDispatchGraph):Array<String> {
+		final planned = plannedCall(context, caller, position, callee, arguments, dispatch);
 		if (planned == null)
 			return [];
 		return switch planned.kind {
-			case CBDVirtual(slotId, _):
-				final result:Array<String> = [];
-				for (table in dispatch.tables)
-					for (entry in table.entries)
-						if (entry.slotId == slotId && entry.implementation != null) {
-							final id = CBodyLowering.functionInputId(entry.implementation);
-							if (!result.contains(id))
-								result.push(id);
-						}
-				result;
-			case CBDDirect(_, _) | CBDInterface(_, _): [];
+			case CBDVirtual(slotId, _) | CBDInterface(slotId, _):
+				final slot = Lambda.find(dispatch.slots, candidate -> candidate.id == slotId);
+				slot == null ? [] : [for (id in slot.implementationIds.keys()) id];
+			case CBDDirect(_, _): [];
 		};
 	}
 
@@ -3950,9 +4012,13 @@ private class MutableAggregateBorrowPlanner {
 			case _: null;
 		};
 
-	/** Recognize the closed anonymous source shape that can own stable storage. */
+	/**
+		Recognize the closed anonymous source shape that can own stable storage.
+
+		An abstract over a record is the same object at run time, so it counts too.
+	**/
 	static function isAnonymousRecordType(type:Type):Bool
-		return switch TypeTools.follow(type) {
+		return switch TypeTools.followWithAbstracts(type) {
 			case TAnonymous(_): true;
 			case _: false;
 		};
@@ -3987,6 +4053,8 @@ private class MutableAggregateBorrowPlanner {
 			arguments:Array<TypedExpr>, byId:Map<String, MutableAggregateBorrowFunctionInfo>,
 			dispatch:CBodyDispatchGraph):Null<MutableAggregateBorrowFunctionInfo> {
 		return switch callee.expr {
+			case TConst(TSuper):
+				caller.baseConstructorId == null ? null : byId.get(caller.baseConstructorId);
 			case TField(_, FStatic(classReference, fieldReference)):
 				final owner = classReference.get();
 				final field = fieldReference.get();
@@ -3994,13 +4062,13 @@ private class MutableAggregateBorrowPlanner {
 				if (!hasReachableFunctionBase(byId, baseId))
 					return null;
 				final targetId = CGenericCallResolver.resolve(baseId, field.type, field.params, callee.t, arguments.map(argument -> argument.t),
-					caller.input.specialization, context.profile, callee.pos, (position, node) -> rejectAt(context, caller.input, position, node))
+					caller.input.specialization, context.profile, callee.pos, (position, node) -> rejectAt(context, caller, position, node))
 					.instanceId();
 				byId.get(targetId);
 			case TField(receiver, FInstance(owner, _, fieldReference)):
 				final field = fieldReference.get();
 				final declaration = CBodyDispatchCatalog.declaringClass(owner, fieldReference);
-				final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(callPosition, caller.input.sourcePath));
+				final planned = plannedCall(context, caller, callPosition, callee, arguments, dispatch);
 				if (planned != null) {
 					switch planned.kind {
 						case CBDDirect(targetFunctionId, _): byId.get(targetFunctionId);
@@ -4012,7 +4080,7 @@ private class MutableAggregateBorrowPlanner {
 				} else {
 					final baseId = CBodyDispatchCatalog.methodIdForAccess(owner, fieldReference);
 					final targetId = CGenericCallResolver.resolve(baseId, field.type, field.params, callee.t, arguments.map(argument -> argument.t),
-						caller.input.specialization, context.profile, callee.pos, (position, node) -> rejectAt(context, caller.input, position, node))
+						caller.input.specialization, context.profile, callee.pos, (position, node) -> rejectAt(context, caller, position, node))
 						.instanceId();
 					byId.get(targetId);
 				}
@@ -4035,15 +4103,15 @@ private class MutableAggregateBorrowPlanner {
 	}
 
 	/** Report one unsupported identity lifetime at its authored source position. */
-	static function reject<T>(context:CompilationContext, input:CBodyFunctionInput, expression:TypedExpr, node:String):T {
-		return rejectAt(context, input, expression.pos, node);
+	static function reject<T>(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, expression:TypedExpr, node:String):T {
+		return rejectAt(context, info, expression.pos, node);
 	}
 
 	/** Report a resolver failure when only the exact compiler position remains. */
-	static function rejectAt<T>(context:CompilationContext, input:CBodyFunctionInput, position:Position, node:String):T {
-		final source = HaxeSourceSpan.fromPosition(position, input.sourcePath);
+	static function rejectAt<T>(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, position:Position, node:String):T {
+		final source = HaxeSourceSpan.fromPosition(position, info.input.sourcePath);
 		throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile), node,
-			("function " + input.declarationPath + "." + input.fieldName + " mutable-record borrow plan"), source),
+			("function " + info.displayPath + " mutable-record borrow plan"), source),
 			position);
 	}
 }
@@ -4900,6 +4968,13 @@ private class FunctionBuilder {
 	final labelRequests:Map<String, CSymbolRequest> = [];
 	final locals:Array<HxcIRLocal> = [];
 	final blocks:Array<MutableBodyBlock> = [];
+
+	/**
+		Exit block of each loop with the literal condition `true`, by the ID of the
+		block that tests the condition. Only a `break` can reach such an exit.
+	**/
+	final endlessLoopExits:Map<String, String> = [];
+
 	final loopControlStack:Array<LoopControlTargets> = [];
 	final exceptionRegionStack:Array<BodyExceptionRegion> = [];
 	final runtimeExceptionRegions:Array<HxcIRExceptionRegion> = [];
@@ -5881,6 +5956,10 @@ private class FunctionBuilder {
 						});
 				}
 			case TConst(TNull) | TTypeExpr(_): onlyDynamicType(dynamicAdapterForBoxSource(expression, role));
+			// An assignment gives the value that it stored, so `d.a = d.b = 5` stores the type of `b` in `a`.
+			case TBinop(OpAssign, left, right):
+				final target = unwrapExpression(left);
+				dynamicTypesForExpression(target.expr.match(TField(_, FDynamic(_))) ? target : right, role);
 			case _: null;
 		};
 	}
@@ -5936,6 +6015,8 @@ private class FunctionBuilder {
 		final shape = dynamicRegistry.requireCallShape(method.parameters, method.result, sourceSpan(position));
 		if (shape == null || arguments.length != method.parameters.length)
 			return;
+		if (checksDynamicOwnerFirst(arguments))
+			dynamicRegistry.requireUnbox(owner, sourceSpan(receiver.pos));
 		for (index in 0...arguments.length)
 			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic method `$name` argument $index');
 		final member = dynamicRegistry.requireMethod(owner, name, shape, method.targetId, sourceSpan(position));
@@ -6689,7 +6770,8 @@ private class FunctionBuilder {
 			unsupportedAt(bodyExpression.pos, "function-exit:unowned-fresh-managed-optional-value");
 		if (currentBlock.terminator == null) {
 			currentBlock.terminator = {
-				kind: IRTReturn(null, normalCleanupSteps()),
+				kind: prepared.returnMapping.irType != IRTVoid
+				&& !canReachBlock(currentBlock.id) ? IRTUnreachable : IRTReturn(null, normalCleanupSteps()),
 				source: sourceSpan(bodyExpression.pos)
 			};
 		}
@@ -11191,6 +11273,8 @@ private class FunctionBuilder {
 		// function-exit cleanup would name C storage outside its lexical scope.
 		appendScopedCleanupInstructions(conditionCleanupDepth);
 		restoreCleanupDepth(conditionCleanupDepth);
+		if (isLiteralTrue(condition))
+			endlessLoopExits.set(currentBlock.id, exitBlock.id);
 		currentBlock.terminator = {kind: IRTBranch(conditionValue.id, edge(bodyBlock.id), edge(exitBlock.id)), source: source};
 
 		final bodyCleanupDepth = normalCleanupActionIds.length;
@@ -11236,6 +11320,8 @@ private class FunctionBuilder {
 			final conditionValue = lowerBooleanCondition(condition, "TWhile");
 			appendScopedCleanupInstructions(conditionCleanupDepth);
 			restoreCleanupDepth(conditionCleanupDepth);
+			if (isLiteralTrue(condition))
+				endlessLoopExits.set(currentBlock.id, exitBlock.id);
 			currentBlock.terminator = {kind: IRTBranch(conditionValue.id, edge(bodyBlock.id), edge(exitBlock.id)), source: source};
 			currentBlock = exitBlock;
 		} else if (control.usedBreak) {
@@ -11246,6 +11332,55 @@ private class FunctionBuilder {
 			// and loop exit unreachable; do not emit unused C labels for them.
 			currentBlock = bodyEnd;
 		}
+	}
+
+	static function isLiteralTrue(expression:TypedExpr):Bool
+		return switch expression.expr {
+			case TConst(TBool(value)): value;
+			case TParenthesis(inner) | TMeta(_, inner): isLiteralTrue(inner);
+			case _: false;
+		};
+
+	/**
+		Ask whether any run of this function can arrive at one block.
+
+		The graph still draws an exit edge for `while (true)`, because a structured C
+		loop needs one. No run follows that edge, so this walk leaves it out. A
+		function that returns only from such a loop therefore has an end that nothing
+		reaches, and it needs no result there. An end that a run can reach without a
+		result stays a compiler error.
+	**/
+	function canReachBlock(targetBlockId:String):Bool {
+		final byId = [for (block in blocks) block.id => block];
+		final seen:Map<String, Bool> = [];
+		final pending = [blocks[0].id];
+		while (pending.length > 0) {
+			final blockId = pending.pop();
+			if (blockId == null || seen.exists(blockId))
+				continue;
+			if (blockId == targetBlockId)
+				return true;
+			seen.set(blockId, true);
+			final block = byId.get(blockId);
+			if (block == null)
+				continue;
+			final endlessExit = endlessLoopExits.get(blockId);
+			for (instruction in block.instructions) {
+				final failure = instructionFailureEdge(instruction.kind);
+				if (failure != null)
+					switch failure.target {
+						case IRFTBlock(target):
+							pending.push(target);
+						case IRFTPropagate | IRFTUnwind | IRFTAbort:
+					}
+			}
+			final terminator = block.terminator;
+			if (terminator != null)
+				for (target in HxcIRControlFlowAnalysis.terminatorTargets(terminator.kind))
+					if (target != endlessExit)
+						pending.push(target);
+		}
+		return false;
 	}
 
 	function lowerLoopJump(expression:TypedExpr, isBreak:Bool):Void {
@@ -15140,6 +15275,8 @@ private class FunctionBuilder {
 		final shape = dynamicRegistry.requireCallShape(method.parameters, method.result, sourceSpan(expression.pos));
 		if (shape == null)
 			return unsupported(expression, 'Dynamic(method `$name` has-unsupported-signature)');
+		if (checksDynamicOwnerFirst(arguments))
+			checkDynamicMethodOwner(receiverValue, owner, owner.mapping, receiver);
 		final stagedReceiver = stageFlowValue(receiverValue, receiver, laterExpressionCreatesFlow(arguments, -1), 'dynamic-method-$name-receiver');
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
@@ -15169,6 +15306,36 @@ private class FunctionBuilder {
 		return lowerDynamicCallResult(expression, IRIODynamic(IRDInvoke(stableReceiver.id, argumentIds, operation.id, dynamicFailure())), shape,
 			"dynamic-invoke");
 	}
+
+	/**
+		Stop on a null receiver before the program evaluates the call's arguments.
+
+		Haxe finds the method first, so `item.add(log(1))` on null must not print.
+		The invoke instruction checks the receiver again when it reads the object.
+		That second read is cheap, and it keeps the instruction safe on its own.
+	**/
+	function checkDynamicMethodOwner(receiver:LoweredValue, owner:CPreparedBodyDynamicType, mapping:CBodyValueType, expression:TypedExpr):Void {
+		final source = sourceSpan(expression.pos);
+		final operation = dynamicRegistry.requireUnbox(owner, source);
+		final result:HxcIRResult = {id: nextValueId(), type: mapping.irType};
+		appendInstruction(result, IRIODynamic(IRDUnbox(receiver.id, operation.id, dynamicFailure())), source, "dynamic-method-owner");
+		registerValueTemporary(result.id, "dynamic-method-owner-result");
+		registerDynamicRequirement("unbox", expression);
+		appendInstruction(null, IRIONullCheck(result.id, IRNCPCheckedAbort(Std.string(context.profile), Std.string(context.buildMode))), source,
+			"dynamic-method-owner-null-check");
+	}
+
+	/** Tell whether an argument can have an effect that a null receiver must prevent. */
+	static function checksDynamicOwnerFirst(arguments:Array<TypedExpr>):Bool
+		return Lambda.exists(arguments, argument -> !isPlainOperand(argument));
+
+	/** Recognize a constant or a local variable; evaluating one has no visible effect. */
+	static function isPlainOperand(expression:TypedExpr):Bool
+		return switch expression.expr {
+			case TConst(_) | TLocal(_): true;
+			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, null): isPlainOperand(inner);
+			case _: false;
+		};
 
 	/**
 		Call through Dynamic, then box the result as a separate step.
@@ -17606,7 +17773,8 @@ private class FunctionBuilder {
 		};
 		receiver = coerce(receiver, ownerMapping, access.receiver.pos, 'TCall(instance:$baseTargetId:receiver)');
 
-		final callPlan = dispatch.graph.callFor(input.irId, sourceSpan(expression.pos));
+		final callPlan = dispatch.graph.callFor(FunctionLiteralRegistry.dispatchOwnerId(input), sourceSpan(expression.pos), access,
+			() -> CBodyDispatchCatalog.callIdentity(access, argumentExpressions, input.specialization, context.profile, expression.pos, unsupportedAt));
 		final plannedDirect = callPlan == null ? null : switch callPlan.kind {
 			case CBDDirect(targetFunctionId, reason): {targetFunctionId: targetFunctionId, reason: reason};
 			case CBDVirtual(_, _) | CBDInterface(_, _): null;
@@ -17657,7 +17825,11 @@ private class FunctionBuilder {
 			returnMapping = directTarget.returnMapping;
 			dispatchKind = IRCDDirect(targetId);
 		} else {
-			final slot = dispatch.slotForMethodId(targetId);
+			// A generic class has one slot for each set of type arguments; only the plan knows which one.
+			final slot = callPlan == null ? dispatch.slotForMethodId(targetId) : switch callPlan.kind {
+				case CBDVirtual(slotId, _): dispatch.slotById(slotId);
+				case CBDDirect(_, _) | CBDInterface(_, _): null;
+			};
 			if (slot == null)
 				return unsupported(expression, 'TCall(unavailable-virtual-slot:$targetId)');
 			final slotOwner = slot.ownerClass;

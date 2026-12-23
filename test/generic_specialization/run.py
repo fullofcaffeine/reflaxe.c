@@ -662,8 +662,8 @@ NEGATIVE_EXPECTATIONS = {
         "virtual-slot-generic-requires-specialization:method.GenericBase.echo",
     ),
     "generic_owner_multiple_targets": (
-        "Main.hx:35: characters 7-17",
-        "TCall(generic-owner-has-multiple-effective-targets:method.Box.get)",
+        "Main.hx:34: characters 10-21",
+        "TCall(overridden-generic-method-has-no-table-slot:method.Box.pick)",
     ),
     "generic_owner_null_argument": (
         "Main.hx:33: characters 22-30",

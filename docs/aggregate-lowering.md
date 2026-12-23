@@ -155,7 +155,8 @@ A local that starts from a record held elsewhere, such as `holder.record`, gets 
 C copy. A write to it would not reach the holder, so the compiler stops with
 `HXC1001`. After the program gives a record to a constructor, a collection, or a
 function that keeps it, a later write stops too. A write before that point is
-fine, because the copy then contains it. Inside a loop, "later" includes the
+fine, because the copy then contains it. A constructor that only reads the record
+does not count, except in a generic class. Inside a loop, "later" includes the
 next turn when the record was declared before the loop. One call also cannot
 receive the same record by address and by value.
 

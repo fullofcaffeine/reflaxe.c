@@ -5986,12 +5986,16 @@ class CBodyEmitter {
 		final statusName = requireArrayStatusName(array.copyStatusName, array, "copy");
 		final source = arrayElementStorageValue(array, EIdentifier(parameters[2]), true);
 		final destination = arrayElementStorageValue(array, EIdentifier(parameters[1]), false);
-		final statements:Array<CStmt> = [ignoreExpression(EIdentifier(parameters[0])), statusDeclaration(statusName)];
+		final retains:Array<CStmt> = [];
+		appendArrayElementRetains(retains, destination, array, statusName);
+		final statements:Array<CStmt> = [ignoreExpression(EIdentifier(parameters[0]))];
+		appendUsedStatusDeclaration(statements, retains, statusName);
 		// Retain the destination copy, not the caller's source. Most managed leaves
 		// merely increment a counter, but recursive enum retain replaces pointer
 		// fields with deep copies. Mutating a const source would steal its owner.
 		statements.push(SExpr(EBinary(Assign, destination, source)));
-		appendArrayElementRetains(statements, destination, array, statusName);
+		for (statement in retains)
+			statements.push(statement);
 		statements.push(SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))));
 		return DFunction({
 			storage: [],
@@ -6011,14 +6015,16 @@ class CBodyEmitter {
 		final destination = arrayElementStorageValue(array, EIdentifier(parameters[1]), false);
 		final statements:Array<CStmt> = [
 			ignoreExpression(EIdentifier(parameters[0])),
-			SIf(EBinary(Equal, EIdentifier(parameters[1]), EIdentifier(parameters[2])), SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))), null),
-			statusDeclaration(statusName)
+			SIf(EBinary(Equal, EIdentifier(parameters[1]), EIdentifier(parameters[2])), SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))), null)
 		];
 		// Build a fully retained replacement before touching the old destination.
 		// This provides strong failure behavior and lets retain deep-copy fields in
 		// place without ever casting away the source callback's const contract.
 		final replacementName = derivedLifecycleName(name, "replacement");
 		final replacement = EIdentifier(replacementName);
+		final retains:Array<CStmt> = [];
+		appendArrayElementRetains(retains, replacement, array, statusName);
+		appendUsedStatusDeclaration(statements, retains, statusName);
 		final replacementType = typedDeclarator(array.prepared.element.irType, DName(replacementName));
 		statements.push(SDecl({
 			storage: [],
@@ -6028,7 +6034,8 @@ class CBodyEmitter {
 			initializer: IExpr(source),
 			attributes: []
 		}));
-		appendArrayElementRetains(statements, replacement, array, statusName);
+		for (statement in retains)
+			statements.push(statement);
 		appendArrayElementReleases(statements, destination, array);
 		statements.push(SExpr(EBinary(Assign, destination, replacement)));
 		statements.push(SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))));
@@ -6047,7 +6054,9 @@ class CBodyEmitter {
 		final parameters = requireArrayCallbackParameters(array.destroyParameterNames, 2, array, "destroy");
 		final element = arrayElementStorageValue(array, EIdentifier(parameters[1]), false);
 		final statements:Array<CStmt> = [ignoreExpression(EIdentifier(parameters[0]))];
-		appendArrayElementReleases(statements, element, array);
+		final releases:Array<CStmt> = [];
+		appendArrayElementReleases(releases, element, array);
+		appendReleasesOrUnusedElement(statements, releases, parameters[1]);
 		return DFunction({
 			storage: [],
 			functionSpecifiers: [],
@@ -6065,12 +6074,13 @@ class CBodyEmitter {
 		final statusName = requireStringMapStatusName(map.copyStatusName, map, "copy");
 		final source = stringMapValueStorage(map, EIdentifier(parameters[2]), true);
 		final destination = stringMapValueStorage(map, EIdentifier(parameters[1]), false);
-		final statements:Array<CStmt> = [
-			ignoreExpression(EIdentifier(parameters[0])),
-			statusDeclaration(statusName),
-			SExpr(EBinary(Assign, destination, source))
-		];
-		appendManagedRetains(statements, managedValueOperations(destination, map.prepared.value.irType), statusName);
+		final retains:Array<CStmt> = [];
+		appendManagedRetains(retains, managedValueOperations(destination, map.prepared.value.irType), statusName);
+		final statements:Array<CStmt> = [ignoreExpression(EIdentifier(parameters[0]))];
+		appendUsedStatusDeclaration(statements, retains, statusName);
+		statements.push(SExpr(EBinary(Assign, destination, source)));
+		for (statement in retains)
+			statements.push(statement);
 		statements.push(SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))));
 		return DFunction({
 			storage: [],
@@ -6101,17 +6111,20 @@ class CBodyEmitter {
 		final statements:Array<CStmt> = [
 			ignoreExpression(EIdentifier(parameters[0])),
 			SIf(EBinary(Equal, EIdentifier(parameters[1]), EIdentifier(parameters[2])), SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))), null),
-			statusDeclaration(statusName),
-			SDecl({
-				storage: [],
-				alignments: [],
-				type: replacementType.type,
-				declarator: replacementType.declarator,
-				initializer: IExpr(source),
-				attributes: []
-			})
 		];
-		appendManagedRetains(statements, managedValueOperations(replacement, map.prepared.value.irType), statusName);
+		final retains:Array<CStmt> = [];
+		appendManagedRetains(retains, managedValueOperations(replacement, map.prepared.value.irType), statusName);
+		appendUsedStatusDeclaration(statements, retains, statusName);
+		statements.push(SDecl({
+			storage: [],
+			alignments: [],
+			type: replacementType.type,
+			declarator: replacementType.declarator,
+			initializer: IExpr(source),
+			attributes: []
+		}));
+		for (statement in retains)
+			statements.push(statement);
 		appendManagedReleases(statements, managedValueOperations(destination, map.prepared.value.irType));
 		statements.push(SExpr(EBinary(Assign, destination, replacement)));
 		statements.push(SReturn(EIdentifier(CBodyRuntimeNames.identifier(CBRNStatusOk))));
@@ -6131,7 +6144,9 @@ class CBodyEmitter {
 		final parameters = requireStringMapCallbackParameters(map.destroyParameterNames, 2, map, "destroy");
 		final value = stringMapValueStorage(map, EIdentifier(parameters[1]), false);
 		final statements:Array<CStmt> = [ignoreExpression(EIdentifier(parameters[0]))];
-		appendManagedReleases(statements, managedValueOperations(value, map.prepared.value.irType));
+		final releases:Array<CStmt> = [];
+		appendManagedReleases(releases, managedValueOperations(value, map.prepared.value.irType));
+		appendReleasesOrUnusedElement(statements, releases, parameters[1]);
 		return DFunction({
 			storage: [],
 			functionSpecifiers: [],
@@ -6140,6 +6155,26 @@ class CBodyEmitter {
 			body: SBlock(statements),
 			attributes: []
 		});
+	}
+
+	/**
+		Declare the status variable of a lifecycle callback only when a retain uses it.
+
+		The collector owns some elements, such as the inner arrays of
+		`Array<Array<Item>>`. Their callbacks copy a pointer and retain nothing, and a
+		strict C compiler rejects a variable without a use.
+	**/
+	static function appendUsedStatusDeclaration(statements:Array<CStmt>, retains:Array<CStmt>, statusName:CIdentifier):Void {
+		if (retains.length != 0)
+			statements.push(statusDeclaration(statusName));
+	}
+
+	/** Release a stored element, or mark the parameter as unused when the collector owns the element. */
+	static function appendReleasesOrUnusedElement(statements:Array<CStmt>, releases:Array<CStmt>, elementName:CIdentifier):Void {
+		if (releases.length == 0)
+			statements.push(ignoreExpression(EIdentifier(elementName)));
+		for (statement in releases)
+			statements.push(statement);
 	}
 
 	function appendManagedRetains(statements:Array<CStmt>, operations:Array<CBodyEmitterManagedOperation>, statusName:CIdentifier):Void {

@@ -122,8 +122,8 @@ shape. A retained interface is admitted only as the first initialization of
 the constructing object's own field. Managed construction, returned class
 references, virtual headers, and inline owned fields each have focused
 evidence. A generic class still fails with a source-positioned diagnostic
-unless closed specialization proves its exact owner arguments and one
-effective method target. Generic virtual/interface slots and other unproved
+unless closed specialization proves its exact owner arguments. Slots for generic
+methods and generic interfaces, and other unproved
 escape shapes need their own representation and lifetime evidence rather than
 inheriting this result by accident.
 

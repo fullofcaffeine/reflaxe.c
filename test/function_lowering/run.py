@@ -49,9 +49,12 @@ NEW_RECORD_WRITE = FIXTURES / "new_record_write"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 PRIVATE_OVERRIDE = FIXTURES / "private_override"
 COLLECTED_OVERRIDE = FIXTURES / "collected_override"
+NESTED_COLLECTED_ARRAY = FIXTURES / "nested_collected_array"
 CALLBACK_CAPTURE = FIXTURES / "callback_capture"
 GENERIC_OVERRIDE = FIXTURES / "generic_override"
 GENERIC_SUPERCLASS = FIXTURES / "generic_superclass"
+INLINED_METHOD_CALLS = FIXTURES / "inlined_method_calls"
+GENERIC_ROOT_OVERRIDE = FIXTURES / "generic_root_override"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1786,9 +1789,12 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
         check_balanced_program(args.toolchain, "collected-override", COLLECTED_OVERRIDE, "collected:")
+        check_balanced_program(args.toolchain, "nested-collected-array", NESTED_COLLECTED_ARRAY, "rows 10 0")
         check_balanced_program(args.toolchain, "callback-capture", CALLBACK_CAPTURE, "callback:")
         check_balanced_program(args.toolchain, "generic-override", GENERIC_OVERRIDE, "generic-override:")
         check_balanced_program(args.toolchain, "generic-superclass", GENERIC_SUPERCLASS, "superclass:")
+        check_balanced_program(args.toolchain, "inlined-method-calls", INLINED_METHOD_CALLS, "area 23 35")
+        check_balanced_program(args.toolchain, "generic-root-override", GENERIC_ROOT_OVERRIDE, "slot 3 1 10")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (
