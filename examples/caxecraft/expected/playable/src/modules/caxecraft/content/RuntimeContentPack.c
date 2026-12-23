@@ -2149,23 +2149,23 @@ enum hxc_caxecraft_content_RuntimeItemUseProfile hxc_caxecraft_content_RuntimeCo
   {
     return hxc_caxecraft_content_RuntimeItemUseProfile_EquipAquatic;
   }
-  bool hxc_l_tmp_string_equality_result_n3 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"haxeforge-tool", 14, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"haxeforge-tool", 14, true, NULL }.data, hxc_l_value.byte_length) == 0));
-  if (hxc_l_tmp_string_equality_result_n3)
+  bool hxc_l_tmp_string_equality_result_n4 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"haxeforge-tool", 14, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"haxeforge-tool", 14, true, NULL }.data, hxc_l_value.byte_length) == 0));
+  if (hxc_l_tmp_string_equality_result_n4)
   {
     return hxc_caxecraft_content_RuntimeItemUseProfile_HaxeforgeTool;
   }
-  bool hxc_l_tmp_string_equality_result_n4 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"light-source", 12, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"light-source", 12, true, NULL }.data, hxc_l_value.byte_length) == 0));
-  if (hxc_l_tmp_string_equality_result_n4)
+  bool hxc_l_tmp_string_equality_result_n5 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"light-source", 12, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"light-source", 12, true, NULL }.data, hxc_l_value.byte_length) == 0));
+  if (hxc_l_tmp_string_equality_result_n5)
   {
     return hxc_caxecraft_content_RuntimeItemUseProfile_LightSource;
   }
-  bool hxc_l_tmp_string_equality_result_n5 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"melee-sword", 11, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"melee-sword", 11, true, NULL }.data, hxc_l_value.byte_length) == 0));
-  if (hxc_l_tmp_string_equality_result_n5)
+  bool hxc_l_tmp_string_equality_result_n7 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"melee-sword", 11, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"melee-sword", 11, true, NULL }.data, hxc_l_value.byte_length) == 0));
+  if (hxc_l_tmp_string_equality_result_n7)
   {
     return hxc_caxecraft_content_RuntimeItemUseProfile_MeleeSword;
   }
-  bool hxc_l_tmp_string_equality_result_n6 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"place-block", 11, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"place-block", 11, true, NULL }.data, hxc_l_value.byte_length) == 0));
-  if (!hxc_l_tmp_string_equality_result_n6)
+  bool hxc_l_tmp_string_equality_result_n8 = hxc_l_value.data != NULL && (hxc_l_value.byte_length == (hxc_string){ (const uint8_t *)"place-block", 11, true, NULL }.byte_length && (hxc_l_value.byte_length == 0 || memcmp(hxc_l_value.data, (hxc_string){ (const uint8_t *)"place-block", 11, true, NULL }.data, hxc_l_value.byte_length) == 0));
+  if (!hxc_l_tmp_string_equality_result_n8)
   {
     return hxc_caxecraft_content_RuntimeItemUseProfile_NoItemUse;
   }
