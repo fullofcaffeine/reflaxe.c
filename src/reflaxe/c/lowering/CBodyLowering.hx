@@ -8537,6 +8537,11 @@ private class FunctionBuilder {
 		runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "allocation", ("escaping Haxe class `" + classValue.haxePath + "` allocation"), source,
 			expression.pos));
 		registerValueTemporary(allocated.id, "managed-class-result");
+		// The constructor can already call an overridden method, so the object needs
+		// its method table first.
+		final virtualTable = dispatch.tableForInstance(classValue.instanceId);
+		if (virtualTable != null)
+			appendInstruction(null, IRIOBindVirtualTable(IRPDereference(allocated.id), virtualTable.input.id), source, "managed-class-bind-virtual-table");
 		final self:LoweredValue = {id: allocated.id, type: allocated.type, mapping: signature.selfMapping};
 		if (!signature.input.elided) {
 			final target = functionsById.get(targetId);

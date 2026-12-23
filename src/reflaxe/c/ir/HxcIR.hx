@@ -278,6 +278,14 @@ enum HxcIRClassHeader {
 	IRCHNone;
 	IRCHVirtual(layoutId:String);
 	IRCHRuntime(featureId:String);
+
+	/**
+		A class that the runtime owns and that also has a method table.
+
+		The object starts with the table pointer, as for `IRCHVirtual`. The
+		collector keeps its own data outside the object.
+	**/
+	IRCHRuntimeVirtual(featureId:String, layoutId:String);
 }
 
 /** A concrete class instance owns one optional base prefix plus source-order fields. */

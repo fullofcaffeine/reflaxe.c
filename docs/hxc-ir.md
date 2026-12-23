@@ -542,7 +542,8 @@ switch fragment. Recursive payload storage is an explicit pointer type, never
 an infinitely recursive by-value instance.
 For Haxe classes, the declaration owns one optional direct base instance,
 source-ordered own storage fields, and explicit absent, named virtual-layout,
-or named-runtime header intent. The concrete class instance describes private
+or named-runtime header intent. A class that the collector
+owns and that has overridden methods names both intents. The concrete class instance describes private
 direct storage, while an ordinary source-level class value is a nullable pointer
 to that instance. A compiler-proven nonescaping `final` child field instead
 retains the direct `IRTInstance`: the parent owns the child's storage and later

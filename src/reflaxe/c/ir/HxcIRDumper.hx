@@ -428,6 +428,7 @@ class HxcIRDumper {
 			case IRCHNone: "none";
 			case IRCHVirtual(layoutId): 'virtual(${quote(layoutId)})';
 			case IRCHRuntime(featureId): 'runtime(${quote(featureId)})';
+			case IRCHRuntimeVirtual(featureId, layoutId): 'runtime(${quote(featureId)})+virtual(${quote(layoutId)})';
 		};
 	}
 

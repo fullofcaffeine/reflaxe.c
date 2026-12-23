@@ -148,7 +148,12 @@ class CPreparedBodyClass {
 					mutable: field.mutable,
 					source: field.source
 				}),
-				header: managedByCollector ? IRCHRuntime("gc") : dispatchLayoutId == null ? IRCHNone : IRCHVirtual(dispatchLayoutId)
+				header: switch [managedByCollector, dispatchLayoutId] {
+					case [true, null]: IRCHRuntime("gc");
+					case [true, layoutId]: IRCHRuntimeVirtual("gc", layoutId);
+					case [false, null]: IRCHNone;
+					case [false, layoutId]: IRCHVirtual(layoutId);
+				}
 			}),
 			source: source
 		};
@@ -583,8 +588,6 @@ class CBodyClassRegistry {
 			for (value in canonicalClasses()) {
 				if (!value.managedByCollector)
 					continue;
-				if (value.dispatchLayoutId != null)
-					throw new CBodyEmissionError('managed class `${value.haxePath}` cannot yet combine collector and virtual headers');
 				if (value.base != null && !value.base.managedByCollector) {
 					value.base.managedByCollector = true;
 					changed = true;

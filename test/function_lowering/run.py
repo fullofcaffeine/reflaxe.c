@@ -46,6 +46,7 @@ PAYLOAD_REPLACEMENT = FIXTURES / "payload_replacement"
 FIELD_REPLACEMENT = FIXTURES / "field_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 PRIVATE_OVERRIDE = FIXTURES / "private_override"
+COLLECTED_OVERRIDE = FIXTURES / "collected_override"
 CALLBACK_CAPTURE = FIXTURES / "callback_capture"
 GENERIC_OVERRIDE = FIXTURES / "generic_override"
 GENERIC_SUPERCLASS = FIXTURES / "generic_superclass"
@@ -1780,6 +1781,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "field-replacement", FIELD_REPLACEMENT, "field:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
+        check_balanced_program(args.toolchain, "collected-override", COLLECTED_OVERRIDE, "collected:")
         check_balanced_program(args.toolchain, "callback-capture", CALLBACK_CAPTURE, "callback:")
         check_balanced_program(args.toolchain, "generic-override", GENERIC_OVERRIDE, "generic-override:")
         check_balanced_program(args.toolchain, "generic-superclass", GENERIC_SUPERCLASS, "superclass:")

@@ -214,7 +214,7 @@ function walkTypeDeclaration(declaration:HxcIRTypeDeclaration, site:HxcIRTravers
 
 function walkClassHeader(header:HxcIRClassHeader):Void {
 	switch header {
-		case IRCHNone | IRCHVirtual(_) | IRCHRuntime(_):
+		case IRCHNone | IRCHVirtual(_) | IRCHRuntime(_) | IRCHRuntimeVirtual(_, _):
 	}
 }
 
