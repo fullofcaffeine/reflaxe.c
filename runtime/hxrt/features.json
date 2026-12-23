@@ -526,13 +526,13 @@
       ],
       "artifacts": [
         {
-          "sourceSha256": "333236ee793c3c1091d50a5fe8e3426cf8a3c3713766133990644bc009e47513",
+          "sourceSha256": "443a7d65a6033fbd2ec378f5ba39f1560713bf14fdff23129fca22957c9fb920",
           "kind": "runtime-header",
           "outputPath": "runtime/include/hxrt/dynamic.h",
           "sourcePath": "runtime/hxrt/include/hxrt/dynamic.h"
         },
         {
-          "sourceSha256": "1cb3cfda2fa5dcf6b64b3c0e6cfb2d0503d232ac5f6d9be6f56840e5581afb5f",
+          "sourceSha256": "73f998fca419e0737a7428d87ce53be98e8c3560a6e6e710c9fb1273e697add1",
           "kind": "runtime-source",
           "outputPath": "runtime/src/dynamic.c",
           "sourcePath": "runtime/hxrt/src/dynamic.c"
@@ -2044,7 +2044,7 @@
     "releaseProvenance": {
       "runtimeCStandard": "c11",
       "sourceHashAlgorithm": "sha256",
-      "sourceSetSha256": "d5318e8acfc5fc632a0b6f748d6f14b00137b94076c56a06b68e1b463c4248e5",
+      "sourceSetSha256": "e20210373631f74fce7612a39a9eaa1f1856df24ee86253cdbb8763e43fa0271",
       "publicHeaderCppStandard": "c++17"
     },
     "generatedCodeCompatibility": "same-major",

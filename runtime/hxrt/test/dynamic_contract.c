@@ -238,6 +238,27 @@ static int check_null_reference_contract(void) {
     && !is_null;
 }
 
+/* A Dynamic field that no code has assigned consists of zero bytes. */
+static int check_zero_state_contract(void) {
+  const hxc_value zero = {0};
+  bool boolean = true;
+  bool is_null = false;
+  int32_t integer = INT32_C(73);
+  void *object = &integer;
+  const void *root = &integer;
+
+  return hxc_value_is_valid(&zero)
+    && hxc_value_is_null(&zero, &is_null) == HXC_STATUS_OK
+    && is_null
+    && hxc_value_managed_payload(&zero, &root) == HXC_STATUS_OK
+    && root == NULL
+    && hxc_value_read_bool(&zero, &boolean) == HXC_STATUS_INVALID_ARGUMENT
+    && hxc_value_read_int32(&zero, &integer) == HXC_STATUS_INVALID_ARGUMENT
+    && integer == INT32_C(73)
+    && hxc_value_read_managed_reference(&zero, &object) == HXC_STATUS_INVALID_ARGUMENT
+    && object == &integer;
+}
+
 static int check_failure_contract(void) {
   hxc_value value = HXC_VALUE_INVALID_INITIALIZER;
   hxc_value malformed = HXC_VALUE_INVALID_INITIALIZER;
@@ -291,6 +312,7 @@ int main(void) {
       || !check_scalar_contract()
       || !check_reference_contract()
       || !check_null_reference_contract()
+      || !check_zero_state_contract()
       || !check_failure_contract()) {
     return 1;
   }

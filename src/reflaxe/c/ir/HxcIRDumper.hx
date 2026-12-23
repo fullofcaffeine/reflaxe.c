@@ -366,6 +366,7 @@ class HxcIRDumper {
 				'dynamic-invoke receiver=${quote(receiverValueId)} arguments=${strings(arguments)} operation=${quote(operationId)} failure=${failureEdge(failure)}';
 			case IRDEqual(leftValueId, rightValueId, operationId):
 				'dynamic-equal left=${quote(leftValueId)} right=${quote(rightValueId)} operation=${quote(operationId)}';
+			case IRDIsNull(valueId): 'dynamic-is-null value=${quote(valueId)}';
 		};
 
 	function dynamicCategory(category:HxcIRDynamicCategory):String

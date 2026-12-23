@@ -307,7 +307,7 @@ class RuntimeRequirementAnalyzer {
 			case IRDSet(_, _, _, _): "set";
 			case IRDCall(_, _, _, _): "call";
 			case IRDInvoke(_, _, _, _): "invoke";
-			case IRDEqual(_, _, _): "equal";
+			case IRDEqual(_, _, _) | IRDIsNull(_): "equal";
 		};
 
 	/** Prove whether C emission must allocate an exact managed wrapper. */
@@ -315,6 +315,7 @@ class RuntimeRequirementAnalyzer {
 		final operationId = switch instruction {
 			case IRDBox(_, id) | IRDBoxNull(id) | IRDBoxTypeToken(id) | IRDUnbox(_, id, _) | IRDGet(_, id, _) | IRDSet(_, _, id, _) | IRDCall(_, _, id, _) |
 				IRDInvoke(_, _, id, _) | IRDEqual(_, _, id): id;
+			case IRDIsNull(_): return false;
 		};
 		final operation = dynamicOperation(plan, operationId);
 		final allocatedTypeId:Null<String> = switch [instruction, operation.kind] {

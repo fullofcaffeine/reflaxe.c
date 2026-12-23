@@ -5581,6 +5581,10 @@ private class FunctionBuilder {
 								discoverDynamicArguments(callee, arguments);
 							TypedExprTools.iter(expression, visit);
 					}
+				case TBinop(OpEq | OpNotEq, left, right) if (dynamicNullTestOperand(left, right) != null):
+					// A null test names no exact type, so only its operand needs a plan.
+					visit(left);
+					visit(right);
 				case TBinop(OpEq | OpNotEq, left, right) if (isDynamicSourceType(left.t) || isDynamicSourceType(right.t)):
 					final leftAdapter = discoverDynamicOperand(left, "Dynamic equality left");
 					final rightAdapter = discoverDynamicOperand(right, "Dynamic equality right");
@@ -12912,26 +12916,34 @@ private class FunctionBuilder {
 		is rooted while its constructor runs, and the receiving object's generated
 		trace function follows the stored field afterward.
 
+		A local works the same way: it holds only a pointer, and the root planner
+		keeps the newest object alive. The receiving place can have the type of the
+		class, a base class, an interface, or Dynamic, which boxes the pointer.
+
 		This type-only check emits no instructions. `lowerPlace` still evaluates
 		the receiver before the right side, `coerce` proves the exact assignment
-		conversion, and ordinary mutability checks still apply. Locals, static
-		fields, direct classes, and any unproved target keep the fail-closed stack
-		construction diagnostic.
+		conversion, and ordinary mutability checks still apply. Static fields, direct
+		classes, and any unproved target keep the fail-closed stack construction
+		diagnostic.
 	**/
-	function canRetainFreshManagedClassInField(left:TypedExpr, right:TypedExpr):Bool {
+	function canRetainFreshManagedClass(left:TypedExpr, right:TypedExpr):Bool {
 		final construction = newExpression(right);
 		if (construction == null)
 			return false;
-		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-field-constructed-type)").classValue();
+		final constructed = bodyValueType(right.t, right.pos, "TNew(retained-constructed-type)").classValue();
 		if (constructed == null || !constructed.managedByCollector)
 			return false;
-		return switch unwrapExpression(left).expr {
+		final ownerIsRetained = switch unwrapExpression(left).expr {
+			case TLocal(_): true;
 			case TField(receiver, FInstance(_, _, _)): final owner = bodyValueType(receiver.t, receiver.pos,
-					"TNew(retained-field-owner-type)").classValue(); final target = bodyValueType(left.t, left.pos,
-					"TNew(retained-field-target-type)").classValue(); owner != null && owner.managedByCollector && target != null && target.managedByCollector;
-			case _:
-				false;
+					"TNew(retained-field-owner-type)").classValue(); owner != null && owner.managedByCollector;
+			case _: false;
 		};
+		if (!ownerIsRetained)
+			return false;
+		final target = bodyValueType(left.t, left.pos, "TNew(retained-target-type)");
+		final targetClass = target.classValue();
+		return target.kind == CBVKDynamic || target.interfaceValue() != null || targetClass != null && targetClass.managedByCollector;
 	}
 
 	/**
@@ -12983,7 +12995,7 @@ private class FunctionBuilder {
 		final reconstructed = lowerStackConstructedLocalReplacement(expression, left, right);
 		if (reconstructed != null)
 			return reconstructed;
-		if (newExpression(right) != null && !canRetainFreshManagedClassInField(left, right))
+		if (newExpression(right) != null && !canRetainFreshManagedClass(left, right))
 			unsupported(right, "TNew(stack-construction-requires-direct-local)");
 		if (referencesStackConstructedValue(right))
 			unsupported(right, "TNew(stack-reference-escape:assignment)");
@@ -13695,6 +13707,38 @@ private class FunctionBuilder {
 		return lowerBinaryValues(expression, operation, stableLeftValue, rightValue, "binary");
 	}
 
+	/** The Dynamic operand of `value == null` or `null == value`, or `null` for another comparison. */
+	function dynamicNullTestOperand(left:TypedExpr, right:TypedExpr):Null<TypedExpr> {
+		final leftIsNull = isNullConstantExpression(left);
+		if (leftIsNull == isNullConstantExpression(right))
+			return null;
+		final operand = leftIsNull ? right : left;
+		return isDynamicSourceType(operand.t) ? operand : null;
+	}
+
+	/**
+		Compare one Dynamic value with the literal null.
+
+		The value records at run time whether it is null, so its exact type can be
+		unknown, as for an enum payload or a parameter.
+	**/
+	function lowerDynamicNullTest(expression:TypedExpr, operation:Binop, tested:TypedExpr):LoweredValue {
+		final boolMapping = bodyValueType(expression.t, expression.pos, "Dynamic(null-test-result)");
+		if (boolMapping.irType != IRTBool)
+			return unsupported(expression, "Dynamic(null-test-result-is-not-Bool)");
+		final value = lowerValue(tested);
+		if (value.mapping.kind != CBVKDynamic)
+			return unsupported(tested, "Dynamic(null-test-operand-is-not-Dynamic)");
+		final isNull:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(isNull, IRIODynamic(IRDIsNull(value.id)), sourceSpan(expression.pos), "dynamic-is-null");
+		registerDynamicRequirement("equal", expression);
+		if (operation == OpEq)
+			return {id: isNull.id, type: IRTBool, mapping: boolMapping};
+		final result:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(result, IRIOUnary("haxe.bool.not", isNull.id, IRIStatic), sourceSpan(expression.pos), "dynamic-is-not-null");
+		return {id: result.id, type: result.type, mapping: boolMapping};
+	}
+
 	/**
 		Compare two Dynamic values whose possible exact types are known.
 
@@ -13709,6 +13753,9 @@ private class FunctionBuilder {
 		false for one object, so the compiler rejects it.
 	**/
 	function lowerDynamicEquality(expression:TypedExpr, operation:Binop, left:TypedExpr, right:TypedExpr):LoweredValue {
+		final tested = dynamicNullTestOperand(left, right);
+		if (tested != null)
+			return lowerDynamicNullTest(expression, operation, tested);
 		final leftValue = lowerDynamicOperand(left, "equality left");
 		final stagedLeft = stageFlowValue(leftValue, left, expressionCreatesFlow(right), "dynamic-equality-left");
 		final rightValue = lowerDynamicOperand(right, "equality right");

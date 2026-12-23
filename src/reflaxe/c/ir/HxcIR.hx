@@ -751,6 +751,15 @@ enum HxcIRDynamicInstruction {
 	IRDCall(callableValueId:String, arguments:Array<String>, operationId:String, failure:HxcIRFailureEdge);
 	IRDInvoke(receiverValueId:String, arguments:Array<String>, operationId:String, failure:HxcIRFailureEdge);
 	IRDEqual(leftValueId:String, rightValueId:String, operationId:String);
+
+	/**
+		Tell whether a value is null when its exact type is not known.
+
+		`IRDEqual` names one exact type for each side. This test needs none: C
+		emission checks every type of the program that can hold null, so there is no
+		planned operation to name.
+	**/
+	IRDIsNull(valueId:String);
 }
 
 typedef HxcIRInstruction = {

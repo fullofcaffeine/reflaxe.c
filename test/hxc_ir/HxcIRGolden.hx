@@ -1075,7 +1075,8 @@ class HxcIRGolden {
 			instruction("dynamic.06.invoke", result("value.invoked", IRTInt(32, true)),
 				IRIODynamic(IRDInvoke("value.receiver", ["value.argument"], "dynamic.operation.invoke-method", failure)), COVERAGE_SOURCE, 76),
 			instruction("dynamic.07.equal", result("value.equal", IRTBool),
-				IRIODynamic(IRDEqual("value.boxed", "value.argument", "dynamic.operation.equal-int")), COVERAGE_SOURCE, 76)
+				IRIODynamic(IRDEqual("value.boxed", "value.argument", "dynamic.operation.equal-int")), COVERAGE_SOURCE, 76),
+			instruction("dynamic.08.is-null", result("value.dynamic-is-null", IRTBool), IRIODynamic(IRDIsNull("value.boxed")), COVERAGE_SOURCE, 76)
 		];
 		final rootedValues = [
 			"value.receiver",

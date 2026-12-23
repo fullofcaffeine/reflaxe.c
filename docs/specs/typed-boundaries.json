@@ -626,6 +626,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/unknown-null/Main.hx",
+      "line": 2,
+      "column": 34,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.UnknownDynamic",
+      "typedModel": "HxcIRType.IRTDynamic value tested by IRDIsNull without an exact type",
+      "sourceLine": "private typedef UnknownDynamic = Dynamic;",
+      "justification": "The fixture must pass real Dynamic values through parameters, payloads and fields to hide their exact type from the compiler.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/object-enum-map/negative/dynamic_key/Main.hx",
       "line": 6,
       "column": 29,
@@ -876,6 +891,21 @@
       "sourceLine": "typedef DynamicValue = Dynamic;",
       "justification": "The fixture proves that an enum value can hold a payload whose declared source type is Dynamic.",
       "validation": "One alias contains the untyped spelling. The compiler boxes each payload with its exact type identity, and the program never reads it back.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/replaced_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value in an object field or enum payload, unboxed to one exact class",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture assigns new objects directly to a real Dynamic field and local, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. Every read goes into a typed local, where generated C checks the exact type.",
       "testEvidence": [
         "test/function_lowering/run.py"
       ]

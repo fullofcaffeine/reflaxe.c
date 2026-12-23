@@ -77,6 +77,10 @@ bool hxc_dynamic_type_is_valid(const hxc_dynamic_type *type) {
 }
 
 bool hxc_value_is_valid(const hxc_value *value) {
+  if (value != NULL && value->type == NULL) {
+    /* Zero bytes are a null that no code has assigned yet. */
+    return value->active_storage == HXC_DYNAMIC_STORAGE_INLINE_NULL;
+  }
   if (value == NULL
       || !hxc_dynamic_type_is_valid(value->type)
       || value->active_storage != value->type->storage) {
@@ -220,7 +224,7 @@ hxc_status hxc_value_is_null(
   if (out_is_null == NULL || !hxc_value_is_valid(value)) {
     return HXC_STATUS_INVALID_ARGUMENT;
   }
-  *out_is_null = value->type->category == HXC_DYNAMIC_CATEGORY_NULL
+  *out_is_null = value->active_storage == HXC_DYNAMIC_STORAGE_INLINE_NULL
     || (value->active_storage == HXC_DYNAMIC_STORAGE_MANAGED_REFERENCE
       && value->payload.object == NULL);
   return HXC_STATUS_OK;
