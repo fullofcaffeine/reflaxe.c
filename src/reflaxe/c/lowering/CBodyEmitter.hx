@@ -2239,16 +2239,30 @@ class CBodyEmitter {
 					EUnary(AddressOf, placeExpression(cleanup.place, fn, state.localNames, state.globalNames, state.spanLengthNames, state.values))
 				]), state.boundsAbortName, instruction.id, fn.id);
 			case IRECleanupRun(cleanupId):
-				final cleanup = requireExceptionCleanup(fn, cleanupId);
-				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNExceptionCleanupRun)), [
-					EUnary(AddressOf, EIdentifier(requireLocalName(state.localNames, cleanup.storageId, fn.id)))
-				]), state.boundsAbortName, instruction.id, fn.id);
+				emitRegisteredCleanupRun(statements, requireExceptionCleanup(fn, cleanupId), fn, state.localNames, state.boundsAbortName, instruction.id);
 			case IRECleanupDiscard(cleanupId):
 				final cleanup = requireExceptionCleanup(fn, cleanupId);
 				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNExceptionCleanupDiscard)), [
 					EUnary(AddressOf, EIdentifier(requireLocalName(state.localNames, cleanup.storageId, fn.id)))
 				]), state.boundsAbortName, instruction.id, fn.id);
 		}
+	}
+
+	/** Let the exception runtime release one registered owner and forget it. */
+	static function emitRegisteredCleanupRun(statements:Array<CStmt>, cleanup:HxcIRExceptionCleanup, fn:HxcIRFunction, localNames:Map<String, CIdentifier>,
+			boundsAbortName:Null<CIdentifier>, owner:String):Void {
+		emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNExceptionCleanupRun)), [
+			EUnary(AddressOf, EIdentifier(requireLocalName(localNames, cleanup.storageId, fn.id)))
+		]), boundsAbortName, owner, fn.id);
+	}
+
+	/** Find the runtime registration of one release action, when it has one. */
+	static function registeredExceptionCleanup(fn:HxcIRFunction, actionId:String):Null<HxcIRExceptionCleanup> {
+		if (fn.exceptionCleanups != null)
+			for (cleanup in fn.exceptionCleanups)
+				if (cleanup.actionId == actionId)
+					return cleanup;
+		return null;
 	}
 
 	static function requireExceptionCleanup(fn:HxcIRFunction, cleanupId:String):HxcIRExceptionCleanup {
@@ -3751,6 +3765,13 @@ class CBodyEmitter {
 			boundsAbortName:Null<CIdentifier>):Void {
 		for (step in steps) {
 			final action = requireCleanupAction(fn, step);
+			// The exception runtime still points at a registered owner, so it must
+			// release the owner itself. A plain release would leave that pointer.
+			final registered = registeredExceptionCleanup(fn, action.id);
+			if (registered != null) {
+				emitRegisteredCleanupRun(statements, registered, fn, localNames, boundsAbortName, action.id);
+				continue;
+			}
 			switch action.kind {
 				case IRCADestroy(IRPLocal(_), IRISInitializing | IRISInitialized, IRISDestroyed):
 					// Direct class storage currently contains only borrowed/direct fields, so

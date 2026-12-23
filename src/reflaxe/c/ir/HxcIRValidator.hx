@@ -154,6 +154,15 @@ class ValidatedHxcIRProgram {
 
 /** Validates the semantic invariants required before any HxcIR reaches C AST lowering. */
 class HxcIRValidator {
+	/**
+		Tell whether a throw in a called function can pass through these instructions.
+
+		Lowering uses the same rule, so it asks for the runtime strategy exactly when
+		this validator accepts it.
+	**/
+	public static function canPassThrow(instructions:Array<HxcIRInstruction>):Bool
+		return Lambda.exists(instructions, instruction -> instruction.kind.match(IRIOCall(_) | IRIODynamic(_)));
+
 	public static inline final SCHEMA_VERSION = 28;
 
 	/**
@@ -1814,8 +1823,11 @@ private class HxcIRValidationState {
 				if (regions.length > 0 || cleanups.length > 0)
 					add('$path.exceptionStrategy', "closed result lowering cannot carry contained-runtime frame or cleanup metadata", fn.source);
 			case IRESContainedRuntime:
-				if (regions.length == 0 && !functionHasRuntimeUnwind(fn))
-					add('$path.exceptionStrategy', "contained runtime lowering requires an explicit region or unwind terminator", fn.source);
+				if (regions.length == 0
+					&& cleanups.length == 0
+					&& !functionHasRuntimeUnwind(fn)
+					&& !Lambda.exists(fn.blocks, block -> HxcIRValidator.canPassThrow(block.instructions)))
+					add('$path.exceptionStrategy', "contained runtime lowering requires an explicit region or unwind terminator, or a call", fn.source);
 		}
 		for (index => region in regions) {
 			final regionPath = ("" + path + ".exceptionRegion:" + index + ":" + region.id);
@@ -1898,7 +1910,7 @@ private class HxcIRValidationState {
 		final framePops:Map<String, Int> = [];
 		final cleanupPushes:Map<String, Int> = [];
 		final cleanupCompletions:Map<String, Int> = [];
-		final unwindActions:Map<String, Bool> = [];
+		final thrownActions:Map<String, Bool> = [];
 		var operationCount = 0;
 		function increment(counts:Map<String, Int>, id:String):Void {
 			final count = counts.get(id);
@@ -1922,9 +1934,9 @@ private class HxcIRValidationState {
 		for (block in fn.blocks)
 			if (block.terminator != null)
 				switch block.terminator.kind {
-					case IRTThrow(_, {target: IRFTUnwind, cleanup: steps}):
+					case IRTThrow(_, {cleanup: steps}):
 						for (step in steps)
-							unwindActions.set(step.actionId, true);
+							thrownActions.set(step.actionId, true);
 					case _:
 				}
 		if (operationCount > 0 && fn.exceptionStrategy != IRESContainedRuntime)
@@ -1944,7 +1956,7 @@ private class HxcIRValidationState {
 			if (cleanupPushes.get(id) != 1)
 				add('$path.exceptionCleanup:$id', 'exception cleanup `$id` requires exactly one push', cleanup.source);
 			final completionCount = cleanupCompletions.get(id);
-			if ((completionCount == null || completionCount == 0) && !unwindActions.exists(cleanup.actionId))
+			if ((completionCount == null || completionCount == 0) && !thrownActions.exists(cleanup.actionId))
 				add('$path.exceptionCleanup:$id', 'exception cleanup `$id` requires a normal run or ownership-transfer discard', cleanup.source);
 		}
 	}

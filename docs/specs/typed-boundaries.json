@@ -746,6 +746,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/passed_through/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture throws a real Dynamic value through functions without a try, because only a runtime throw skips their remaining code.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the same output as Eval and frees every allocation.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/exception_lowering/fixtures/runtime/Main.hx",
       "line": 2,
       "column": 36,

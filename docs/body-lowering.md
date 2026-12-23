@@ -182,6 +182,17 @@ handler in two cases only:
   later `Dynamic` throw can reach the wrong handler; that defect is tracked
   by `haxe_c-53k.16`, and the check below assumes balanced frames.
 
+A `Dynamic` throw can pass through functions that have no `try`. The runtime
+jumps straight to the handler, so their remaining C code does not run. A function
+that such a throw can leave therefore registers each value that it owns, and its
+collector root frame, with the exception runtime (`haxe_c-53k.21`). The throw
+releases them in reverse order, and a normal return releases them and removes
+their registration. Functions that no caught `Dynamic` throw can leave keep plain
+releases. A typed throw that the same function catches, and a constructor that
+reports a failure, release registered owners through the runtime too, so it never
+keeps a pointer to a finished owner. `CBodyEscapingThrowAnalysis` finds these
+functions.
+
 A typed throw does not travel between functions: ordinary calls carry no
 exception failure edge and gain no hidden status return, and a caller in an
 ordinary function turns a failable constructor's failure status into
