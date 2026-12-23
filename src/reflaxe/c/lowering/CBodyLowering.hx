@@ -5932,6 +5932,10 @@ private class FunctionBuilder {
 						});
 				}
 			case TConst(TNull) | TTypeExpr(_): onlyDynamicType(dynamicAdapterForBoxSource(expression, role));
+			// An assignment gives the value that it stored, so `d.a = d.b = 5` stores the type of `b` in `a`.
+			case TBinop(OpAssign, left, right):
+				final target = unwrapExpression(left);
+				dynamicTypesForExpression(target.expr.match(TField(_, FDynamic(_))) ? target : right, role);
 			case _: null;
 		};
 	}
@@ -5987,6 +5991,8 @@ private class FunctionBuilder {
 		final shape = dynamicRegistry.requireCallShape(method.parameters, method.result, sourceSpan(position));
 		if (shape == null || arguments.length != method.parameters.length)
 			return;
+		if (checksDynamicOwnerFirst(arguments))
+			dynamicRegistry.requireUnbox(owner, sourceSpan(receiver.pos));
 		for (index in 0...arguments.length)
 			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic method `$name` argument $index');
 		final member = dynamicRegistry.requireMethod(owner, name, shape, method.targetId, sourceSpan(position));
@@ -15191,6 +15197,8 @@ private class FunctionBuilder {
 		final shape = dynamicRegistry.requireCallShape(method.parameters, method.result, sourceSpan(expression.pos));
 		if (shape == null)
 			return unsupported(expression, 'Dynamic(method `$name` has-unsupported-signature)');
+		if (checksDynamicOwnerFirst(arguments))
+			checkDynamicMethodOwner(receiverValue, owner, owner.mapping, receiver);
 		final stagedReceiver = stageFlowValue(receiverValue, receiver, laterExpressionCreatesFlow(arguments, -1), 'dynamic-method-$name-receiver');
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
@@ -15220,6 +15228,36 @@ private class FunctionBuilder {
 		return lowerDynamicCallResult(expression, IRIODynamic(IRDInvoke(stableReceiver.id, argumentIds, operation.id, dynamicFailure())), shape,
 			"dynamic-invoke");
 	}
+
+	/**
+		Stop on a null receiver before the program evaluates the call's arguments.
+
+		Haxe finds the method first, so `item.add(log(1))` on null must not print.
+		The invoke instruction checks the receiver again when it reads the object.
+		That second read is cheap, and it keeps the instruction safe on its own.
+	**/
+	function checkDynamicMethodOwner(receiver:LoweredValue, owner:CPreparedBodyDynamicType, mapping:CBodyValueType, expression:TypedExpr):Void {
+		final source = sourceSpan(expression.pos);
+		final operation = dynamicRegistry.requireUnbox(owner, source);
+		final result:HxcIRResult = {id: nextValueId(), type: mapping.irType};
+		appendInstruction(result, IRIODynamic(IRDUnbox(receiver.id, operation.id, dynamicFailure())), source, "dynamic-method-owner");
+		registerValueTemporary(result.id, "dynamic-method-owner-result");
+		registerDynamicRequirement("unbox", expression);
+		appendInstruction(null, IRIONullCheck(result.id, IRNCPCheckedAbort(Std.string(context.profile), Std.string(context.buildMode))), source,
+			"dynamic-method-owner-null-check");
+	}
+
+	/** Tell whether an argument can have an effect that a null receiver must prevent. */
+	static function checksDynamicOwnerFirst(arguments:Array<TypedExpr>):Bool
+		return Lambda.exists(arguments, argument -> !isPlainOperand(argument));
+
+	/** Recognize a constant or a local variable; evaluating one has no visible effect. */
+	static function isPlainOperand(expression:TypedExpr):Bool
+		return switch expression.expr {
+			case TConst(_) | TLocal(_): true;
+			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, null): isPlainOperand(inner);
+			case _: false;
+		};
 
 	/**
 		Call through Dynamic, then box the result as a separate step.

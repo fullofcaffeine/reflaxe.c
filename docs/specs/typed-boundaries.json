@@ -461,6 +461,21 @@
       ]
     },
     {
+      "path": "test/differential/dynamic-runtime/null-method/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan method member of one exact class",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must call a method through the real Dynamic type to prove that a null object stops the program before its arguments run.",
+      "validation": "The Dynamic differential requires the output before the call, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
       "path": "test/differential/dynamic-runtime/null-scalar/Main.hx",
       "line": 2,
       "column": 36,

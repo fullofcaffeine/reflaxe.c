@@ -10,6 +10,15 @@ private class Base {
 
 private class Derived extends Base {}
 
+private class Slots {
+	public var left:Int = 0;
+	public var right:Int = 0;
+	public var text:String = "";
+	public var copy:String = "";
+
+	public function new() {}
+}
+
 private class Other {
 	public var value:Int = 1;
 
@@ -124,6 +133,20 @@ class Main {
 		Sys.println('inline:${value == null}:${same(value, "x")}:${same(keep(1), value)}');
 	}
 
+	/** An assignment is also a value, so one line can store it several times. */
+	static function chained():Void {
+		final slots:FlowDynamic = new Slots();
+		final other:FlowDynamic = new Slots();
+		slots.left = slots.right = 5;
+		slots.text = slots.copy = other.text = "t" + Std.string(1);
+		final left:Int = slots.left;
+		final right:Int = slots.right;
+		final text:String = slots.text;
+		final copy:String = slots.copy;
+		final distant:String = other.text;
+		Sys.println("chain:" + left + ":" + right + ":" + text + copy + distant);
+	}
+
 	static function main():Void {
 		for (i in 0...4) {
 			branch(i);
@@ -134,5 +157,6 @@ class Main {
 			inlined(i);
 		}
 		loop();
+		chained();
 	}
 }

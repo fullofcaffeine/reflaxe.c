@@ -400,6 +400,9 @@ case `test/differential/dynamic-runtime/null-member` checks the stop. The same
 is true when a branch leaves an object whose class does not declare the member:
 Eval returns null for the field, and generated C stops the program.
 
+A method call on a null object stops before its arguments run, as in Haxe. The
+case `null-method` in the same folder checks that order.
+
 The null literal has a type of its own in the carrier. A typed read of it gives
 null when the target is a String, Array, or object. A target without a null
 value, such as `Bool` or a function, stops the program instead. The cases

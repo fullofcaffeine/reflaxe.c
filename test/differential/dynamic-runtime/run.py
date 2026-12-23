@@ -32,6 +32,7 @@ NULLS = CASE / "nulls"
 FLOWS = CASE / "flows"
 READS = CASE / "reads"
 NULL_MEMBER = CASE / "null-member"
+NULL_METHOD = CASE / "null-method"
 NULL_SCALAR = CASE / "null-scalar"
 NULL_FUNCTION = CASE / "null-function"
 NUMBERS = CASE / "numbers"
@@ -999,7 +1000,7 @@ def run_eval_comparison(root: Path, toolchains: list[Toolchain], name: str, fixt
     run_native(toolchains, project, build, expected=evaluated.stdout)
 
 
-def run_null_stop_case(root: Path, toolchains: list[Toolchain], name: str, fixture: Path) -> None:
+def run_null_stop_case(root: Path, toolchains: list[Toolchain], name: str, fixture: Path, expected: str = "before\n") -> None:
     """Stop cleanly where null has no typed answer."""
 
     project = root / name
@@ -1007,9 +1008,9 @@ def run_null_stop_case(root: Path, toolchains: list[Toolchain], name: str, fixtu
     build = root / f"{name}-native"
     build.mkdir()
     for toolchain in toolchains:
-        compile_and_run(toolchain, project, build, f"{toolchain.family}-o2", ("-O2",), expected="before\n", aborts=True)
+        compile_and_run(toolchain, project, build, f"{toolchain.family}-o2", ("-O2",), expected=expected, aborts=True)
         if toolchain.family == "clang":
-            compile_and_run(toolchain, project, build, "clang-sanitize", SANITIZER_FLAGS, expected="before\n", aborts=True)
+            compile_and_run(toolchain, project, build, "clang-sanitize", SANITIZER_FLAGS, expected=expected, aborts=True)
 
 
 def main() -> None:
@@ -1036,6 +1037,7 @@ def main() -> None:
         run_eval_comparison(root, toolchains, "reads", READS, "branch-base:1\nbranch-other:2\n")
         run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")
         run_null_stop_case(root, toolchains, "null-member", NULL_MEMBER)
+        run_null_stop_case(root, toolchains, "null-method", NULL_METHOD, "argument\nbefore\n")
         run_null_stop_case(root, toolchains, "null-scalar", NULL_SCALAR)
         run_null_stop_case(root, toolchains, "null-function", NULL_FUNCTION)
         project = render_projects(root)

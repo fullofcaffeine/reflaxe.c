@@ -32,6 +32,7 @@
     "test/differential/dynamic-runtime/negative/record-write-typed/Main.hx",
     "test/differential/dynamic-runtime/null-function/Main.hx",
     "test/differential/dynamic-runtime/null-member/Main.hx",
+    "test/differential/dynamic-runtime/null-method/Main.hx",
     "test/differential/dynamic-runtime/null-scalar/Main.hx",
     "test/differential/dynamic-runtime/nulls/Main.hx",
     "test/differential/dynamic-runtime/numbers/Main.hx",
