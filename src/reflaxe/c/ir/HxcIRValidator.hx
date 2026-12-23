@@ -770,7 +770,10 @@ private class HxcIRValidationState {
 					case null: false;
 				};
 				if (entry.implementationFunctionId == null) {
-					if (applicable)
+					// A class that no code creates has no body of its own for this entry.
+					if (entry.objectSlotId != null)
+						validateObjectSlot(slot, table, entry, layoutKind, layoutsBySlot, layoutKinds, entryPath);
+					else if (applicable)
 						add(entryPath, ("applicable " + family + " slot `" + slot.id + "` has no implementation"), table.source);
 					continue;
 				}

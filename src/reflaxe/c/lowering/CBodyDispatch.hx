@@ -293,6 +293,12 @@ class CBodyDispatchCatalog {
 	/** The same classes in discovery order, so that a generic call can resume its comparison. */
 	final constructedInOrder:Array<CBodyConstructedClassInput> = [];
 
+	/** Paths of the classes that reachable code uses as the type of a value. */
+	final valueClassPaths:Map<String, Bool> = [];
+
+	/** Classes that no `new` creates, but whose values can hold a created subclass object. */
+	final uncreatedClasses:Map<String, CBodyConstructedClassInput> = [];
+
 	/** Class slot for an interface table entry, by class key and then interface slot ID. */
 	final objectSlots:Map<String, Map<String, CBodyVirtualSlotInput>> = [];
 
@@ -354,6 +360,22 @@ class CBodyDispatchCatalog {
 			constructedInOrder.push(instance);
 			dispatchInputVersion++;
 		}
+		return selectedImplementations();
+	}
+
+	/**
+		Remember that reachable code uses a value of this class.
+
+		Such a value can become an interface value. If the program creates only
+		subclasses of the class, the class still needs an interface table. A value
+		that only receives method calls or field reads is not reported here.
+	**/
+	public function markValueClass(reference:Ref<ClassType>):Array<CBodyFunctionInput> {
+		final path = classPath(reference.get());
+		if (valueClassPaths.exists(path))
+			return [];
+		valueClassPaths.set(path, true);
+		dispatchInputVersion++;
 		return selectedImplementations();
 	}
 
@@ -510,6 +532,9 @@ class CBodyDispatchCatalog {
 		slots.sort((left, right) -> compareUtf8(left.id, right.id));
 		final tables:Array<CBodyVirtualTableInput> = [];
 		final constructed = [for (value in constructedClasses) value];
+		for (key => value in uncreatedClasses)
+			if (!constructedClasses.exists(key))
+				constructed.push(value);
 		constructed.sort((left, right) -> {
 			final byPath = compareUtf8(classPath(left.reference.get()), classPath(right.reference.get()));
 			return byPath != 0 ? byPath : compareUtf8(left.key, right.key);
@@ -521,7 +546,8 @@ class CBodyDispatchCatalog {
 			final root = hierarchyRoot(classReference);
 			final layoutId = layoutIdFor(rootInstance(classReference, classArguments, instance.reason.position, instance.reason.source.file));
 			final layoutSlots = slots.filter(slot -> !slot.owner.get().isInterface && slot.layoutId == layoutId);
-			if (layoutSlots.length > 0) {
+			final created = constructedClasses.exists(instance.key);
+			if (created && layoutSlots.length > 0) {
 				final entries:Array<CBodyVirtualTableEntryInput> = [];
 				for (slot in layoutSlots) {
 					final required = usesSlot(instance, slot);
@@ -560,12 +586,13 @@ class CBodyDispatchCatalog {
 				final interfaceReference = interfaceSlots[0].rootClass;
 				final interfaceEntries:Array<CBodyVirtualTableEntryInput> = [];
 				for (slot in interfaceSlots) {
-					final implementation = implementationFor(instance, slot);
+					final objectSlot = objectSlotFor(instance, slot);
+					// No object has this exact class, so its own body is not a target here.
+					final implementation = !created && objectSlot != null ? null : implementationFor(instance, slot);
 					if (implementation != null) {
 						slot.implementationIds.set(CBodyLowering.functionInputId(implementation), true);
 						slotsByMethodId.set(CBodyLowering.functionInputId(implementation), slot);
 					}
-					final objectSlot = objectSlotFor(instance, slot);
 					interfaceEntries.push({
 						slotId: slot.id,
 						implementation: implementation,
@@ -933,11 +960,12 @@ class CBodyDispatchCatalog {
 		if (interfaceSlots.length == 0)
 			return;
 		for (instance in constructedInOrder.copy())
-			for (ancestor in constructedAncestors(instance))
+			for (ancestor in tableAncestors(instance))
 				for (slot in interfaceSlots) {
-					final inherited = implementationFor(ancestor, slot);
-					final own = implementationFor(instance, slot);
-					if (inherited == null || own == null || CBodyLowering.functionInputId(inherited) == CBodyLowering.functionInputId(own))
+					if (!usesSlot(ancestor, slot))
+						continue;
+					final own = bodyOwner(instance, slot);
+					if (own == null || bodyOwner(ancestor, slot) == own)
 						continue;
 					var selected = objectSlots.get(ancestor.key);
 					if (selected == null) {
@@ -949,23 +977,70 @@ class CBodyDispatchCatalog {
 				}
 	}
 
+	/**
+		Name the class whose body one class runs for an interface method.
+
+		Do not ask `implementationFor` here. For a generic class it also requests the
+		body for the exact type arguments, but no object runs the body of a class
+		that is never created. The type arguments of an ancestor always match its
+		subclass, so the same declaring class means the same body.
+	**/
+	function bodyOwner(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Null<String> {
+		var current:Null<Ref<ClassType>> = instance.reference;
+		while (current != null) {
+			final definition = current.get();
+			for (field in definition.fields.get())
+				if (field.name == slot.field.name) {
+					final path = classPath(definition);
+					return methodsById.exists(CBodyLowering.methodId(path, field.name)) ? path : null;
+				}
+			current = definition.superClass == null ? null : definition.superClass.t;
+		}
+		return null;
+	}
+
 	function objectSlotFor(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Null<CBodyVirtualSlotInput> {
 		final selected = objectSlots.get(instance.key);
 		return selected == null ? null : selected.get(slot.id);
 	}
 
-	/** List the created classes above one created class, with matching type arguments. */
-	function constructedAncestors(instance:CBodyConstructedClassInput):Array<CBodyConstructedClassInput> {
+	/**
+		List the classes above one created class whose interface table can receive its objects.
+
+		These are the created classes and the classes that reachable code uses for
+		values, each with the type arguments that belong to this object.
+	**/
+	function tableAncestors(instance:CBodyConstructedClassInput):Array<CBodyConstructedClassInput> {
 		final result:Array<CBodyConstructedClassInput> = [];
 		final arguments = instance.arguments.map(argument -> argument.type);
 		var parent = instance.reference.get().superClass;
 		while (parent != null) {
 			final ancestor = ancestorInstance(instance.reference, arguments, parent.t, instance.reason.position, instance.reason.source.file);
-			final constructed = ancestor == null ? null : constructedClasses.get(ancestor.key);
-			if (constructed != null)
-				result.push(constructed);
+			if (ancestor != null) {
+				final constructed = constructedClasses.get(ancestor.key);
+				if (constructed != null)
+					result.push(constructed);
+				else if (valueClassPaths.exists(classPath(ancestor.reference.get())))
+					result.push(uncreatedClass(ancestor, instance.reason));
+			}
 			parent = parent.t.get().superClass;
 		}
+		return result;
+	}
+
+	function uncreatedClass(ancestor:CBodyClassInstanceInput, reason:CGenericSpecializationReason):CBodyConstructedClassInput {
+		final existing = uncreatedClasses.get(ancestor.key);
+		if (existing != null)
+			return existing;
+		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
+		final result:CBodyConstructedClassInput = {
+			key: ancestor.key,
+			reference: ancestor.reference,
+			arguments: ancestor.arguments.map(argument -> canonicalizer.normalize(argument, reason.position,
+				(position, node) -> unsupportedAt(position, reason.source.file, node), 'uncreated-class:${ancestor.key}')),
+			reason: reason
+		};
+		uncreatedClasses.set(ancestor.key, result);
 		return result;
 	}
 
@@ -1402,7 +1477,10 @@ class CPreparedVirtualLayout {
 class CPreparedVirtualThunk {
 	public final id:String;
 	public final slot:CPreparedVirtualSlot;
-	public final implementationFunctionId:String;
+
+	/** Fixed body, or `null` when only the object can name one. */
+	public final implementationFunctionId:Null<String>;
+
 	public final implementationOwner:CPreparedBodyClass;
 
 	/** Class slot that this adapter reads from the object; `null` for one fixed body. */
@@ -1412,7 +1490,7 @@ class CPreparedVirtualThunk {
 	public final receiverRequest:CSymbolRequest;
 	public final argumentRequests:Array<CSymbolRequest>;
 
-	public function new(id:String, slot:CPreparedVirtualSlot, implementationFunctionId:String, implementationOwner:CPreparedBodyClass,
+	public function new(id:String, slot:CPreparedVirtualSlot, implementationFunctionId:Null<String>, implementationOwner:CPreparedBodyClass,
 			objectSlot:Null<CPreparedVirtualSlot>, functionRequest:CSymbolRequest, receiverRequest:CSymbolRequest, argumentRequests:Array<CSymbolRequest>) {
 		this.id = id;
 		this.slot = slot;
@@ -1838,6 +1916,20 @@ class CBodyDispatchPreparer {
 
 		final thunks:Array<CPreparedVirtualThunk> = [];
 		final thunksById:Map<String, CPreparedVirtualThunk> = [];
+		function requireThunk(slot:CPreparedVirtualSlot, implementationId:Null<String>, owner:CPreparedBodyClass,
+				objectSlot:Null<CPreparedVirtualSlot>):CPreparedVirtualThunk {
+			final targetName = objectSlot == null ? implementationId : objectSlot.input.id;
+			if (targetName == null)
+				throw new CBodyEmissionError('adapter for `${slot.input.id}` has neither a body nor a class slot');
+			final id = 'thunk.${slot.input.id}.$targetName';
+			final existing = thunksById.get(id);
+			if (existing != null)
+				return existing;
+			final created = prepareThunk(id, slot, targetName, implementationId, owner, objectSlot);
+			thunksById.set(id, created);
+			thunks.push(created);
+			return created;
+		}
 		final tables:Array<CPreparedVirtualTable> = [];
 		final tablesByInstanceAndLayout:Map<String, CPreparedVirtualTable> = [];
 		for (input in graph.tables) {
@@ -1857,7 +1949,18 @@ class CBodyDispatchPreparer {
 				final slot = slotsById.get(entryInput.slotId);
 				if (slot == null)
 					throw new CBodyEmissionError('dispatch table `${input.id}` refers to unknown slot `${entryInput.slotId}`');
+				final objectSlotId = entryInput.objectSlotId;
+				final objectSlot = objectSlotId == null ? null : slotsById.get(objectSlotId);
+				if (objectSlotId != null && objectSlot == null)
+					throw new CBodyEmissionError('dispatch table `${input.id}` lost the class slot `$objectSlotId`');
 				if (entryInput.implementation == null) {
+					if (objectSlot != null) {
+						final objectOwner = objectSlot.ownerClass;
+						if (objectOwner == null)
+							throw new CBodyEmissionError('dispatch table `${input.id}` reads its object through an interface slot');
+						entries.push(new CPreparedVirtualTableEntry(slot, null, null, requireThunk(slot, null, objectOwner, objectSlot)));
+						continue;
+					}
 					if (entryInput.required)
 						unsupportedAt(input.classReference.get().pos, input.sourcePath,
 							'virtual-implementation-without-body:slot=${entryInput.slotId}:class=${input.classReference.get().pack.concat([input.classReference.get().name]).join(".")}');
@@ -1876,17 +1979,7 @@ class CBodyDispatchPreparer {
 				final implementationId = CBodyLowering.functionInputId(implementation);
 				var thunk:Null<CPreparedVirtualThunk> = null;
 				if (slot.isInterface() || slot.ownerClass == null || implementationOwner.instanceId != slot.ownerClass.instanceId) {
-					final objectSlotId = entryInput.objectSlotId;
-					final objectSlot = objectSlotId == null ? null : slotsById.get(objectSlotId);
-					if (objectSlotId != null && objectSlot == null)
-						throw new CBodyEmissionError('dispatch table `${input.id}` lost the class slot `$objectSlotId`');
-					final thunkId = 'thunk.${slot.input.id}.${objectSlotId == null ? implementationId : objectSlotId}';
-					thunk = thunksById.get(thunkId);
-					if (thunk == null) {
-						thunk = prepareThunk(thunkId, slot, implementationId, implementationOwner, objectSlot);
-						thunksById.set(thunkId, thunk);
-						thunks.push(thunk);
-					}
+					thunk = requireThunk(slot, implementationId, implementationOwner, objectSlot);
 				}
 				entries.push(new CPreparedVirtualTableEntry(slot, implementationId, implementationOwner, thunk));
 			}
@@ -1930,9 +2023,8 @@ class CBodyDispatchPreparer {
 		}
 	}
 
-	function prepareThunk(id:String, slot:CPreparedVirtualSlot, implementationId:String, implementationOwner:CPreparedBodyClass,
+	function prepareThunk(id:String, slot:CPreparedVirtualSlot, targetName:String, implementationId:Null<String>, implementationOwner:CPreparedBodyClass,
 			objectSlot:Null<CPreparedVirtualSlot>):CPreparedVirtualThunk {
-		final targetName = objectSlot == null ? implementationId : objectSlot.input.id;
 		final signature = [
 			slot.isInterface() ? 'interface-object:${slot.ownerInstanceId()}' : typeKey(IRTPointer(IRTInstance(slot.ownerInstanceId()), true))
 		].concat(slot.parameters.map(value -> typeKey(value.irType)));

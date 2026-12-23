@@ -77,7 +77,7 @@ private typedef CBodyEmitterVirtualLayout = {
 private typedef CBodyEmitterVirtualThunk = {
 	final id:String;
 	final slot:CBodyEmitterVirtualSlot;
-	final implementationFunctionId:String;
+	final implementationFunctionId:Null<String>;
 	final implementationOwnerInstanceId:String;
 	final objectSlot:Null<CBodyEmitterVirtualSlot>;
 	final cName:CIdentifier;
@@ -6622,7 +6622,7 @@ class CBodyEmitter {
 			final table = requireVirtualTable(id);
 			final initializers:Array<CInitializerItem> = [];
 			for (entry in table.entries) {
-				final implementation:CExpr = if (entry.implementationFunctionId == null) {
+				final implementation:CExpr = if (entry.implementationFunctionId == null && entry.thunk == null) {
 					EInt(CIntegerLiteral.decimal("0"));
 				} else if (entry.thunk != null) {
 					EIdentifier(entry.thunk.cName);
@@ -6657,8 +6657,14 @@ class CBodyEmitter {
 			];
 			for (name in thunk.argumentNames)
 				arguments.push(EIdentifier(name));
-			final implementation = objectSlot == null ? EIdentifier(requireFunctionName(functionNames, thunk.implementationFunctionId,
-				thunk.id)) : objectSlotFunction(objectSlot, arguments[0], thunk.id, "interface adapter");
+			final fixedBody = thunk.implementationFunctionId;
+			final implementation = if (objectSlot != null) {
+				objectSlotFunction(objectSlot, arguments[0], thunk.id, "interface adapter");
+			} else if (fixedBody != null) {
+				EIdentifier(requireFunctionName(functionNames, fixedBody, thunk.id));
+			} else {
+				fail('dispatch adapter `${thunk.id}` has neither a body nor a class slot');
+			};
 			final call = ECall(implementation, arguments);
 			final statements:Array<CStmt> = switch thunk.slot.returnType {
 				case IRTVoid: [SExpr(call), SReturn(null)];

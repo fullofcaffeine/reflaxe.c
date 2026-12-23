@@ -98,6 +98,11 @@ report. Other entries stay fixed. If no created subclass overrides an interface
 method, the objects need no table pointer for it. The validator rejects a fixed
 entry when a subclass has another body.
 
+A program can use values of a class that it never creates, such as an abstract
+class. If it creates a subclass, the declared class still gets an interface
+table. No object has exactly that class, so an entry that reads the object has
+no `implementationFunctionId`. The class gets no class table of its own.
+
 The class slot belongs to the topmost class that declares the method. If that
 class returns a different type than the interface, the compiler stops with
 `HXC1001`; `haxe_c-oogu.71` owns this limit.

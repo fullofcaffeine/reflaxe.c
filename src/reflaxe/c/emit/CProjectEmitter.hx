@@ -1219,7 +1219,7 @@ class CProjectEmitter {
 						fail('virtual table `${table.id}` reads a class slot without an adapter');
 				}
 				if (entry.adapterCName != null) {
-					if (entry.implementationFunctionId == null)
+					if (entry.implementationFunctionId == null && entry.objectSlotId == null)
 						fail('virtual table `${table.id}` has an adapter without an implementation');
 					validateCIdentifier(entry.adapterCName, "virtual table adapter C name");
 					adapterNames.set(entry.adapterCName, true);
