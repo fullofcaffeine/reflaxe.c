@@ -13,6 +13,7 @@ import caxecraft.domain.WorldRead.surfaceY as worldSurfaceY;
 import caxecraft.domain.WorldView;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.pilot.AgentWorldObservation.AgentInventorySlot;
 import caxecraft.pilot.AgentWorldObservation.AgentNearbyObservation;
 import caxecraft.pilot.AgentWorldObservation.AgentTargetObservation;
@@ -25,11 +26,11 @@ import caxecraft.pilot.AgentWorldObservation.AgentTerrainColumn;
  * change terrain, or advance content logic. The agent protocol therefore sees
  * the same state as the renderer without receiving mutation authority.
  */
-/** Copy all fixed hotbar slots into stable item IDs and counts. */
+/** Copy all hotbar slots into stable item names and counts. */
 function agentInventory(state:InventoryState):Array<AgentInventorySlot> {
 	final slots:Array<AgentInventorySlot> = [];
 	for (index in 0...Inventory.SLOT_COUNT)
-		slots.push({id: itemName(index), count: Inventory.countAt(state, index), selected: state.selected == index});
+		slots.push({id: itemName(Inventory.itemAt(state, index)), count: Inventory.countAt(state, index), selected: state.selected == index});
 	return slots;
 }
 
@@ -152,19 +153,18 @@ function agentTerrain(world:WorldView, playerCellX:Int, playerCellZ:Int, radius:
 	return terrain;
 }
 
-/** Convert a hotbar index to its stable item ID. */
-private function itemName(index:Int):String
-	return switch index {
-		case 0: "grass-block";
-		case 1: "dirt-block";
-		case 2: "stone-block";
-		case 3: "haxeforge";
-		case 4: "copper-sword";
-		case 5: "berries";
-		case 6: "bread";
-		case 7: "lantern";
-		case _: "sand-block";
-	};
+/**
+ * Name one hotbar item as agents already know it, without the pack prefix.
+ *
+ * Only one pack is active, so `berries` identifies `caxecraft:berries`. A slot
+ * that never held an item reports `empty`.
+ */
+private function itemName(item:Null<ItemDefinition>):String {
+	if (item == null)
+		return "empty";
+	final id = item.id.text();
+	return id.substring(id.indexOf(":") + 1);
+}
 
 /** Convert one closed terrain value to its stable external spelling. */
 private function blockName(kind:BlockKind):String

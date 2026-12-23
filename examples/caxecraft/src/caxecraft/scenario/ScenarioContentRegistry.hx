@@ -1,5 +1,7 @@
 package caxecraft.scenario;
 
+import caxecraft.gameplay.ItemDefinition;
+
 /**
 	Compile-time game-content facts used by scenario validation and level loading.
 
@@ -35,4 +37,12 @@ interface ScenarioContentRegistry {
 	function hasEffect(id:ContentId):Bool;
 	function hasSignal(id:ContentId):Bool;
 	function maximumItemQuantity(id:ContentId):Int;
+
+	/**
+		Return the carrying and use facts of one item, or null when unknown.
+
+		CaxeFlow needs these facts to put an authored gift into the player's hotbar.
+		`maximumStack` must equal `maximumItemQuantity` for the same item.
+	**/
+	function itemDefinition(id:ContentId):Null<ItemDefinition>;
 }

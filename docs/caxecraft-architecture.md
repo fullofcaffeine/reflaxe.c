@@ -211,7 +211,7 @@ final class GameSession {
 	public function tick(input:GameTickInput):GameTickResult;
 	public function view():GameView;
 	public function worldView():WorldView;
-	public function mineTerrain(coord:BlockCoord, inventory:InventoryState):MiningResult;
+	public function mineTerrain(coord:BlockCoord, inventory:InventoryState, drop:Null<ItemDefinition>):MiningResult;
 	public function placeTerrain(coord:BlockCoord, kind:BlockKind):Bool;
 }
 ```
@@ -247,6 +247,10 @@ methods instead perform this sequence inside the session:
 read the bound character -> run the shared mechanic -> commit by stable ID
                          -> return the accepted post-state
 ```
+
+The hotbar crosses `tick` in the same way. `GameTickInput` lends the current
+`InventoryState` to CaxeFlow, and `GameTickResult` returns it after give and
+take actions. The rules keep no second copy of the player's items.
 
 Recovery still accepts and returns the current immutable `InventoryState`
 because inventory has not yet moved into runtime actor composition. It commits

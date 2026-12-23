@@ -1066,9 +1066,9 @@ The bounded inventory has its own sub-second renderer-independent proof:
 npm run test:caxecraft-inventory
 ```
 
-It covers the fixed nine-slot catalog, exact selection/wrap behavior, finite
-stack clamping, collect/consume, empty/full edges, and target-neutral source
-boundary under two locales. The native movement pilot then proves that the
+It covers nine slots filled with items the engine does not know, exact
+selection/wrap behavior, per-item stack limits, collect/consume, slot reuse,
+empty/full edges, and the target-neutral source boundary under two locales. The native movement pilot then proves that the
 same inventory selection reaches the real textured hotbar. The gameplay probe
 also exercises the complete lossless mining transition, and the dedicated
 full-inventory mining pilot proves its visible native-C feedback.

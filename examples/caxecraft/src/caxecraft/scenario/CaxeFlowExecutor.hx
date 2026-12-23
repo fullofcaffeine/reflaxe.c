@@ -1,5 +1,6 @@
 package caxecraft.scenario;
 
+import caxecraft.gameplay.InventoryState;
 import caxecraft.scenario.CaxeFlow.FlowAction;
 import caxecraft.scenario.CaxeFlow.FlowArgument;
 import caxecraft.scenario.CaxeFlow.FlowEvent;
@@ -62,6 +63,7 @@ private final class ReadySequence {
 final class CaxeFlowExecutor {
 	final scenario:Scenario;
 	final registry:ScenarioContentRegistry;
+	final hotbarOwner:Null<ScenarioId>;
 	var state:CaxeFlowState;
 	var rulePlanner:CaxeFlowRulePlanner;
 	var deferred:Array<DeferredFlowWork> = [];
@@ -85,16 +87,22 @@ final class CaxeFlowExecutor {
 	 * Normal play starts at zero. The optional value is the narrow restoration
 	 * seam used by future save-game loading and by boundary tests that cannot
 	 * advance a billion years one tick at a time.
+	 *
+	 * `hotbarOwner` names the authored player whose items are the visible hotbar.
+	 * A game session supplies it and lends the hotbar with `adoptHotbar`. Without
+	 * it, as in the renderer-independent editor simulation, every owner uses
+	 * stacks that belong to this executor.
 	 */
-	public function new(scenario:Scenario, registry:ScenarioContentRegistry, ?restoredTick:FlowTick) {
+	public function new(scenario:Scenario, registry:ScenarioContentRegistry, ?restoredTick:FlowTick, ?hotbarOwner:ScenarioId) {
 		this.scenario = scenario;
 		this.registry = registry;
+		this.hotbarOwner = hotbarOwner;
 		if (restoredTick != null) {
 			if (!CaxeFlowClock.isValid(restoredTick))
 				throw "CaxeFlow restored tick is outside the fixed clock";
 			currentTick = restoredTick;
 		}
-		state = new CaxeFlowState(scenario, registry);
+		state = new CaxeFlowState(scenario, registry, hotbarOwner);
 		rulePlanner = new CaxeFlowRulePlanner(scenario, state);
 	}
 
@@ -199,6 +207,20 @@ final class CaxeFlowExecutor {
 	public inline function inventoryQuantity(owner:ScenarioId, itemType:ContentId):Int
 		return state.inventoryQuantity(owner, itemType);
 
+	/**
+		Lend the player's hotbar to the rules of the next `runTick` call.
+
+		Give, take, and has-item for the hotbar owner act on this value. The caller
+		reads the result with `currentHotbar` and remains its owner between ticks,
+		so mining and item use cannot disagree with a rule about what is held.
+	**/
+	public inline function adoptHotbar(value:InventoryState):Void
+		state.adoptHotbar(value);
+
+	/** Return the lent hotbar after the latest tick changed it. */
+	public inline function currentHotbar():InventoryState
+		return state.currentHotbar();
+
 	public inline function objectActive(id:ScenarioId):Bool
 		return state.objectActive(id);
 
@@ -257,7 +279,8 @@ final class CaxeFlowExecutor {
 			|| !CaxeFlowClock.isValid(snapshot.tick)
 			|| snapshot.deferred.length > ScenarioLimits.MAX_DEFERRED_EVENTS)
 			return false;
-		final restoredState = new CaxeFlowState(scenario, registry);
+		final restoredState = new CaxeFlowState(scenario, registry, hotbarOwner);
+		restoredState.adoptHotbar(state.currentHotbar());
 		if (!restoredState.restore(snapshot.state))
 			return false;
 		final restoredPlanner = new CaxeFlowRulePlanner(scenario, restoredState);

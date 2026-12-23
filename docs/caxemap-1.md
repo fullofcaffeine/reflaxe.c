@@ -410,6 +410,11 @@ grammar and nesting is limited to 16:
 (event-swept <true|false>)
 ```
 
+`inventory-has` counts one item held by `<owner-id>`. For the player spawn, the
+count comes from the visible hotbar, so it includes starting items, mined
+blocks, and collected pickups. For any other object, such as a chest, it comes
+from stacks that only `give-item` and `take-item` change.
+
 Comparisons are `equal`, `not-equal`, `less`, `less-or-equal`, `greater`, and
 `greater-or-equal`.
 
@@ -436,6 +441,14 @@ schedule <timer-id> <positive-ticks> <sequence-id> [<argument> ...]
 call <sequence-id> [<argument> ...]
 choose <seed-variable-id> <choice-count>
 ```
+
+For the player spawn, `give-item` and `take-item` change the visible hotbar in
+the same tick. The hotbar has nine slots. A new item uses a free slot, or the
+slot of an item whose count is zero. `take-item` removes at most what the owner
+holds. A `give-item` that does not fit the item's stack limit or the nine slots
+stops the level's rules with a runtime fault; no part of the gift is lost
+silently. Guard such a rule with `inventory-has` when the player can already
+hold the item.
 
 The action vocabulary has one typed catalog in
 [`CaxeFlowActionRegistry.hx`](../examples/caxecraft/src/caxecraft/scenario/CaxeFlowActionRegistry.hx).

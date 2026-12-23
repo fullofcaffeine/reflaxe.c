@@ -15,14 +15,12 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.RuntimeContentPack;
 import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
-import caxecraft.content.RuntimeContentPack.RuntimeItemUseProfile;
 import caxecraft.content.RuntimeContentPack.RuntimeModelPresentation;
 import caxecraft.content.RuntimeContentPack.RuntimePresentation;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipeKind;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipe;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaDiagnostic;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
-import caxecraft.app.RuntimeInventoryBinding.inventoryKindForRuntimeItem;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as editorObjectVisualFor;
@@ -34,7 +32,8 @@ import caxecraft.editor.EditorAssetBrowser.availableEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.filterEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.moveEditorAssetSelection;
 import caxecraft.editor.EditorFlowProjection.allEditorFlowUiMessages;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
@@ -231,6 +230,8 @@ function selfCheck():Int {
 	final sandBlock = new ContentId("caxecraft:sand-block");
 	final sandBlockCode = registry.itemStorageCode(sandBlock);
 	final breadCode = registry.itemStorageCode(new ContentId("caxecraft:bread"));
+	final breadItem = registry.itemDefinitionAt(breadCode);
+	final minedSand = registry.itemDroppedByBlock(BlockKind.Sand);
 	final sandPresentation = registry.itemPresentation(sandBlockCode);
 	if (tracePack != 132089
 		|| registry.packId() != "caxecraft:base"
@@ -243,11 +244,20 @@ function selfCheck():Int {
 		|| !registry.blockIsCollectable(sand)
 		|| registry.blockDropItemStorageCode(sand) != sandBlockCode
 		|| sandBlockCode != 7
-		|| registry.itemUseProfile(sandBlockCode) != RuntimeItemUseProfile.PlaceBlock
+		|| registry.itemUseProfile(sandBlockCode) != ItemUse.PlaceBlock
 		|| registry.itemPlacementBlockStorageCode(sandBlockCode) != 5
 		|| registry.maximumItemQuantity(sandBlock) != 64
 		|| breadCode < 0
-		|| inventoryKindForRuntimeItem(registry, breadCode) != ItemKind.Bread
+		|| breadItem == null
+		|| breadItem.id.text() != "caxecraft:bread"
+		|| breadItem.use != ItemUse.NoItemUse
+		|| breadItem.maximumStack != 64
+		|| breadItem.placedBlock != BlockKind.Air
+		|| registry.itemDefinition(new ContentId("caxecraft:missing")) != null
+		|| minedSand == null
+		|| minedSand.id.text() != "caxecraft:sand-block"
+		|| minedSand.placedBlock != BlockKind.Sand
+		|| registry.itemDroppedByBlock(BlockKind.Bedrock) != null
 		|| sandPresentation == null
 		|| sandPresentation.asset != "items"
 		|| sandPresentation.cell != "sand-block"

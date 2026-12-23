@@ -3102,14 +3102,17 @@ def validate_generated_playable(
         "unity": "src/program.c",
     }[layout]
     mining_source = generated.joinpath(mining_relative).read_text(encoding="utf-8")
-    # Start at the last spelling of the helper name: the earlier spelling is
-    # the call from `attempt`, while the last is the helper definition. This
-    # keeps the assertion valid in split, package, and unity layouts.
-    mining_start = mining_source.rfind("hxc_caxecraft_gameplay_Mining_collect(")
+    # Start at the definition, whose line begins with the result type. A call or
+    # prototype can precede it in the package and unity layouts.
+    mining_definitions = [
+        match.start()
+        for match in re.finditer(r"hxc_caxecraft_gameplay_Mining_attempt\([^;{]*\)\s*\{", mining_source)
+    ]
+    mining_start = mining_definitions[-1] if mining_definitions else -1
     mining_section = mining_source[mining_start:] if mining_start >= 0 else ""
     capacity_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_acceptedAmount(")
     removal_index = mining_section.find("hxc_caxecraft_domain_World_remove(")
-    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectBlock(")
+    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectItem(")
     if (
         mining_start < 0
         or min(capacity_index, removal_index, collection_index) < 0

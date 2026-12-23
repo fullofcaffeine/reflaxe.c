@@ -16,6 +16,11 @@ import caxecraft.content.LevelContentResolver.StatefulObjectStateMechanics;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioContentRegistry;
 
@@ -34,6 +39,19 @@ function standardAquaticProfile():AquaticProfile
 /** Equipped Tideweave movement and survival facts expected by session tests. */
 function tideweaveAquaticProfile():AquaticProfile
 	return createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true);
+
+/** Build one synthetic item so mechanics tests do not depend on a content pack. */
+function testItem(name:String, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+	return {
+		id: new ContentId("test:" + name),
+		maximumStack: 64,
+		use: use,
+		placedBlock: placedBlock
+	};
+
+/** Build a hotbar with one stack in its selected first slot. */
+function holding(item:ItemDefinition, quantity:Int):InventoryState
+	return Inventory.fromStacks(0, [{item: item, quantity: quantity}]);
 
 /**
  * Resolves only the authored facts needed by focused engine regressions.
@@ -144,6 +162,31 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 			case _: 0;
 		}
 	}
+
+	/** Return the manually authored carrying and use facts, or null if unknown. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition> {
+		return switch id.text() {
+			case "caxecraft:berries": carried(id, ConsumeOneHeart, Air);
+			case "caxecraft:bread": carried(id, NoItemUse, Air);
+			case "caxecraft:copper-sword": carried(id, MeleeSword, Air);
+			case "caxecraft:dirt-block": carried(id, PlaceBlock, Dirt);
+			case "caxecraft:grass-block": carried(id, PlaceBlock, Grass);
+			case "caxecraft:haxeforge": carried(id, HaxeforgeTool, Air);
+			case "caxecraft:lantern": carried(id, LightSource, Air);
+			case "caxecraft:stone-block": carried(id, PlaceBlock, Stone);
+			case "caxecraft:tideweave-suit": carried(id, EquipAquatic, Air);
+			case _: null;
+		}
+	}
+
+	/** Combine one item's mechanic with the stack bound stated above. */
+	function carried(id:ContentId, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+		return {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: use,
+			placedBlock: placedBlock
+		};
 
 	/** Resolve one known terrain ID into its nominal storage value. */
 	public function resolveTerrain(id:ContentId):TerrainContentResolution {

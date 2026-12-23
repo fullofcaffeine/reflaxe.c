@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
@@ -760,4 +761,13 @@ private final class ProbeContentRegistry implements ScenarioContentRegistry {
 
 	public function maximumItemQuantity(id:ContentId):Int
 		return hasItem(id) ? 64 : 0;
+
+	/** Every fixture item is only carried; focused rules read no other use. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return hasItem(id) ? {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: NoItemUse,
+			placedBlock: Air
+		} : null;
 }

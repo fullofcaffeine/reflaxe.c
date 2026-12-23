@@ -13,6 +13,8 @@ import caxecraft.pilot.PilotCheckpoint.PilotScreenshot;
 import caxecraft.pilot.PilotScript;
 import caxecraft.pilot.PilotScript.PilotScriptName;
 import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.StarterKit.starterInventory;
+import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 
 /** Focused acceptance proof for the target-neutral game-pilot contract. */
 final class PilotProbe {
@@ -139,8 +141,11 @@ final class PilotProbe {
 
 	static function checkFullInventoryMining():Int {
 		final name = PilotScriptName.FullInventoryMining;
-		final inventory = PilotScript.initialInventory(name);
-		require(inventory.grass == Inventory.MAX_STACK && inventory.dirt == Inventory.MAX_STACK && inventory.stone == Inventory.MAX_STACK,
+		final inventory = PilotScript.initialInventory(name, starterInventory(new FocusedContentRegistry()));
+		require(Inventory.countAt(inventory, 0) == 64
+			&& Inventory.countAt(inventory, 1) == 64
+			&& Inventory.countAt(inventory, 2) == 64
+			&& Inventory.countAt(inventory, 5) == 6,
 			"full-mining fixture lost its exact block-stack caps");
 		require(PilotScript.sample(name, 0).moveForward == 1.0
 			&& PilotScript.sample(name, 2).jumpPressed

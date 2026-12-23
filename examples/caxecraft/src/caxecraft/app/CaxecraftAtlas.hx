@@ -1,7 +1,6 @@
 package caxecraft.app;
 
 #if c
-import caxecraft.gameplay.ItemKind;
 import caxecraft.app.AtlasLayout.entityAtlasCellIsValid;
 import caxecraft.app.AtlasLayout.entityAtlasColumn;
 import caxecraft.app.AtlasLayout.entityAtlasColumns;
@@ -29,11 +28,10 @@ enum HudGlyph {
 }
 
 /**
- * Typed coordinates for the checked-in 4x4 HUD and item atlases.
+ * Typed coordinates for the checked-in 4x4 HUD atlas and shared atlas drawing.
  *
- * Gameplay names an `ItemKind`; only this presentation table knows where its
- * picture lives. That prevents atlas row/column numbers from leaking into the
- * inventory rules or game loop.
+ * Item pictures are not listed here. The content pack names each item's icon,
+ * and `AuthoredItemRenderer` draws it, so a new item needs no table entry.
  */
 final class CaxecraftAtlas {
 	/** Draw one cell from a checked-in 4x4 item or material atlas. */
@@ -139,36 +137,6 @@ final class CaxecraftAtlas {
 				column = 1;
 		}
 		CaxecraftTextures.drawAtlasCell(texture, column, 2, 4, 4, x, y, size, size, CaxecraftPalette.textureTint());
-	}
-
-	public static function drawItem(texture:Texture2D, item:ItemKind, x:Int, y:Int, size:Int):Void {
-		var column = 0;
-		var row = 0;
-		switch (item) {
-			case GrassBlock:
-			case DirtBlock:
-				column = 1;
-			case StoneBlock:
-				column = 2;
-			case Haxeforge:
-				row = 1;
-			case CopperSword:
-				column = 3;
-				row = 1;
-			case Berries:
-				column = 2;
-				row = 2;
-			case Bread:
-				column = 3;
-				row = 2;
-			case Lantern:
-				column = 1;
-				row = 3;
-			case SandBlock:
-				column = 2;
-				row = 3;
-		}
-		CaxecraftTextures.drawAtlasCell(texture, column, row, 4, 4, x, y, size, size, CaxecraftPalette.textureTint());
 	}
 }
 

@@ -24,9 +24,8 @@ import caxecraft.domain.WaterCellCodec.isSolidCode as isSolidStorageCode;
 import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
-import caxecraft.gameplay.Mining.itemForCollectableBlock;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.gameplay.MiningResult;
 import caxecraft.gameplay.Recovery.applyInventory as applyRecoveryInventory;
@@ -63,6 +62,14 @@ typedef GameTickInput = {
 	final intent:CharacterIntent;
 	final damagePolicy:CharacterDamagePolicy;
 	final waterUpdateBudget:Int;
+
+	/**
+		The player's hotbar before this tick.
+
+		The caller owns the hotbar between ticks. The session lends it to authored
+		rules, so has-item sees what the player really carries.
+	**/
+	final inventory:InventoryState;
 }
 
 /**
@@ -83,6 +90,14 @@ typedef GameTickResult = {
 
 	/** Authored-rule observations committed after mechanics, or null before a flow is installed. */
 	final flow:Null<FlowTickResult>;
+
+	/**
+		The hotbar after authored give and take actions.
+
+		It is the input value when no rule changed it or the tick was rejected. The
+		caller must keep this value, because it holds the only copy of a gift.
+	**/
+	final inventory:InventoryState;
 
 	final committed:Bool;
 }
@@ -422,7 +437,7 @@ final class GameSession extends SessionStorageBase {
 			triggerActorPrevious.push(0);
 			triggerActorPreviousValid.push(0);
 		}
-		flowExecutor = new CaxeFlowExecutor(scenario, registry);
+		flowExecutor = new CaxeFlowExecutor(scenario, registry, null, playerId);
 		pendingFlowEvents.push(flowEventOccurrence(FlowEvent.LevelEntered(scenario.id)));
 		refreshStatefulCollision();
 	}
@@ -1253,15 +1268,15 @@ final class GameSession extends SessionStorageBase {
 		can be preserved. This rule prevents a world reward from disappearing when the
 		inventory has insufficient space or progression cannot be queued.
 	**/
-	public function collectAuthoredInventoryItem(index:Int, inventory:InventoryState, kind:ItemKind, quantity:Int):AuthoredInventoryItemResult {
-		if (index < 0 || index >= AuthoredItemSlots.CAPACITY || quantity <= 0 || quantity > Inventory.MAX_STACK) {
+	public function collectAuthoredInventoryItem(index:Int, inventory:InventoryState, item:ItemDefinition, quantity:Int):AuthoredInventoryItemResult {
+		if (index < 0 || index >= AuthoredItemSlots.CAPACITY || quantity <= 0 || quantity > item.maximumStack) {
 			return {
 				inventory: inventory,
 				collected: 0,
 				resolved: false
 			};
 		}
-		if (!authoredItemIsActive(index) || Inventory.acceptedAmount(inventory, kind, quantity) != quantity) {
+		if (!authoredItemIsActive(index) || Inventory.acceptedAmount(inventory, item, quantity) != quantity) {
 			return {
 				inventory: inventory,
 				collected: 0,
@@ -1275,7 +1290,7 @@ final class GameSession extends SessionStorageBase {
 				resolved: false
 			};
 		}
-		final replacement = Inventory.collectItem(inventory, kind, quantity);
+		final replacement = Inventory.collectItem(inventory, item, quantity);
 		authoredItemStorage[index] = 0;
 		queueAuthoredItemCollected(index);
 		return {
@@ -1307,20 +1322,20 @@ final class GameSession extends SessionStorageBase {
 	/**
 		Attempt one Adventure mining transaction against the owned world.
 
+		`drop` is the item that the content pack declares for this terrain, or null.
 		Inventory capacity is checked before terrain changes by `Mining.attempt`.
 		Only a collected block schedules nearby water, so a rejected or full
 		inventory leaves both world bytes and fluid work unchanged.
 	**/
-	public function mineTerrain(coord:BlockCoord, inventory:InventoryState):MiningResult {
+	public function mineTerrain(coord:BlockCoord, inventory:InventoryState, drop:Null<ItemDefinition>):MiningResult {
 		final cells:WorldCells = worldStorage.span();
-		final item = itemForCollectableBlock(World.query(cells, coord));
-		final stagedEvents:Array<FlowEventOccurrence> = if (item != null && Inventory.acceptedAmount(inventory, item, 1) == 1) {
+		final stagedEvents:Array<FlowEventOccurrence> = if (drop != null && Inventory.acceptedAmount(inventory, drop, 1) == 1) {
 			final candidate = blockChangedOccurrences(coord, BlockKind.Air);
 			if (candidate == null || !flowEventsCanCommit(candidate))
 				return {inventory: inventory, outcome: MiningOutcome.FlowEventUnavailable};
 			candidate;
 		} else [];
-		final result = attemptMining(cells, coord, inventory);
+		final result = attemptMining(cells, coord, inventory, drop);
 		if (result.outcome == MiningOutcome.Collected) {
 			water.terrainChanged(coord);
 			commitFlowEvents(stagedEvents);
@@ -1391,6 +1406,7 @@ final class GameSession extends SessionStorageBase {
 				drowningDamage: 0,
 				water: {processed: 0, changed: 0, remaining: water.pending()},
 				flow: null,
+				inventory: input.inventory,
 				committed: false
 			};
 		}
@@ -1402,11 +1418,14 @@ final class GameSession extends SessionStorageBase {
 		if (committed)
 			completedTicks++;
 		var flowResult:Null<FlowTickResult> = null;
+		var inventory = input.inventory;
 		if (committed) {
 			final executor = flowExecutor;
 			if (executor != null) {
 				queueTriggerZoneTransitions();
+				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
+				inventory = executor.currentHotbar();
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
 			}
@@ -1418,6 +1437,7 @@ final class GameSession extends SessionStorageBase {
 			drowningDamage: characterResult.drowningDamage,
 			water: waterResult,
 			flow: flowResult,
+			inventory: inventory,
 			committed: committed
 		};
 	}
