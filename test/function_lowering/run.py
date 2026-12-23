@@ -42,6 +42,7 @@ MODULE_FIELDS_UNSUPPORTED = FIXTURES / "module_fields_unsupported"
 DEFAULT_ARGUMENT = FIXTURES / "default"
 OPTIONAL_ARGUMENT = FIXTURES / "optional"
 CALL_RESULTS = FIXTURES / "call_results"
+SHARED_REPLACEMENT = FIXTURES / "shared_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
@@ -1696,8 +1697,9 @@ def check_argument_diagnostics() -> None:
             "TFunction(capturing-closure:outer-local:offset)",
             16,
         ),
-        "map_reassignment": ("TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)", 21),
-        "iterator_reassignment": ("TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)", 22),
+        "borrowed_replacement": ("TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)", 19),
+        "nested_replacement": ("TBinop(OpAssign:nested-Bytes-replacement-not-admitted)", 15),
+        "nested_block_replacement": ("TBinop(OpAssign:nested-Array-replacement-not-admitted)", 17),
     }
     with tempfile.TemporaryDirectory(prefix="hxc-function-negative-") as temporary:
         root = Path(temporary)
@@ -1788,6 +1790,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_nonreturn_partitions(args.toolchain)
         check_direct_argument_defaults(args.toolchain)
         check_balanced_program(args.toolchain, "call-results", CALL_RESULTS, "maps:")
+        check_balanced_program(args.toolchain, "shared-replacement", SHARED_REPLACEMENT, "replaced:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()

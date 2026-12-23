@@ -1975,6 +1975,21 @@ private typedef SpanLoopPattern = {
 	final sourceExpression:TypedExpr;
 }
 
+/** What an assignment needs to know about one reference-counted runtime object. */
+private typedef CBodySharedReference = {
+	/** Runtime feature that owns the retain and release functions, such as `int-map`. */
+	final feature:String;
+
+	/** Haxe type name for diagnostics and runtime reasons. */
+	final typeName:String;
+
+	/** Values that already carry a reference, so storing one needs no retain. */
+	final freshValueIds:Map<String, Bool>;
+
+	/** Locals that own a reference, by compiler id, with the cleanup that releases it. */
+	final cleanupIds:Map<Int, String>;
+}
+
 private typedef LoweredValue = {
 	final id:String;
 	final type:HxcIRTypeRef;
@@ -4568,6 +4583,21 @@ private class FunctionBuilder {
 	final freshManagedOptionalValueIds:Map<String, Bool> = [];
 	final borrowedManagedArrayElementOwners:Map<String, CBodyManagedArrayElementOwner> = [];
 	final arrayCleanupActionIdsByCompilerId:Map<Int, String> = [];
+
+	/**
+		How many enclosing expressions can still hold an operand.
+
+		Replacing a reference-counted local releases its old object. An enclosing
+		expression can have read that object without a reference of its own, as in
+		`use(list, { list = [4]; 5; })`. `lowerAssignment` therefore rejects such a
+		replacement while the count is not zero. The count needs no reset after an
+		error, because an unsupported node ends the build of this function.
+
+		Each place counts inline instead of through a helper with a callback. Haxe
+		limits the call depth of macros, and nested source uses a frame per level.
+	**/
+	var openOperandDepth:Int = 0;
+
 	final intMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final iteratorCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final stringMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
@@ -6391,17 +6421,29 @@ private class FunctionBuilder {
 				// The child occupies an inline subobject of the parent. Its own
 				// constructor runs against that stable address exactly once.
 			case TBinop(OpAssign, left, right):
-				// A statement assignment is the whole expression: no enclosing
-				// operand can still hold a value that the replacement releases.
-				lowerAssignment(expression, left, right, true);
+				// A statement can still sit in a block that is part of a larger
+				// expression, so ask whether an enclosing operand is open. An
+				// object or index on the left side is such an operand for the right.
+				final statementPosition = openOperandDepth == 0;
+				if (isLocalPlace(left))
+					lowerAssignment(expression, left, right, statementPosition);
+				else {
+					openOperandDepth++;
+					lowerAssignment(expression, left, right, statementPosition);
+					openOperandDepth--;
+				}
 			case TConst(_) | TLocal(_) | TArray(_, _) | TField(_, _) | TCast(_, _) | TBinop(_, _, _) | TUnop(_, _, _):
 				lowerValue(expression);
 			case TCall(_, _) if (isEnumConstructorExpression(expression)):
 				lowerValue(expression);
 			case TCall(callee, arguments) if (isSuperCall(callee)):
+				openOperandDepth++;
 				lowerSuperCall(expression, arguments);
+				openOperandDepth--;
 			case TCall(_, _):
+				openOperandDepth++;
 				lowerIgnoredCall(expression);
+				openOperandDepth--;
 			case TThrow(value):
 				lowerThrow(expression, value);
 			case TTry(body, catches):
@@ -7964,8 +8006,10 @@ private class FunctionBuilder {
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference) {
 				unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
 			}
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructor-argument-$index');
@@ -8196,8 +8240,10 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference)
 				return unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
@@ -8304,8 +8350,10 @@ private class FunctionBuilder {
 		final arguments:Array<String> = [];
 		for (index in 0...argumentExpressions.length) {
 			final sourceArgument = argumentExpressions[index];
+			openOperandDepth++;
 			var argument = coerce(lowerValue(sourceArgument, signature.arguments[index].mapping), signature.arguments[index].mapping, sourceArgument.pos,
 				'TNew(managed-argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
@@ -8378,8 +8426,10 @@ private class FunctionBuilder {
 			final argument = argumentExpressions[index];
 			if (referencesStackConstructedValue(argument))
 				unsupported(argument, 'TNew(stack-reference-escape:super-argument:$index)');
+			openOperandDepth++;
 			var converted = coerce(lowerValue(argument, target.arguments[index].mapping), target.arguments[index].mapping, argument.pos,
 				'TCall(super:argument:$index,target=$baseId)');
+			openOperandDepth--;
 			converted = stabilizeFreshManagedString(converted, argument.pos, 'super-constructor-argument-$index');
 			converted = stabilizeFreshManagedArray(converted, argument.pos, 'super-constructor-argument-$index');
 			converted = stabilizeFreshManagedBytes(converted, argument.pos, 'super-constructor-argument-$index');
@@ -9608,6 +9658,13 @@ private class FunctionBuilder {
 		};
 	}
 
+	/** Recognize a local on the left side. It has no operand that must be kept. */
+	static function isLocalPlace(expression:TypedExpr):Bool
+		return switch unwrapExpression(expression).expr {
+			case TLocal(_): true;
+			case _: false;
+		};
+
 	function lowerValue(expression:TypedExpr, ?expectedMapping:CBodyValueType):LoweredValue {
 		if (collectProfileWork)
 			profileValueLoweringCalls++;
@@ -9623,7 +9680,15 @@ private class FunctionBuilder {
 			if (!targetDynamic && sourceDynamic && !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
 				return lowerDynamicUnbox(expression, expectedMapping);
 		}
-		return switch expression.expr {
+		// A call or an operator keeps earlier operands while it lowers later ones. A
+		// wrapper, a block, an `if` or a `switch` only passes its result on, so an
+		// assignment inside one is as safe as the place where the wrapper stands.
+		final keepsOperands = switch expression.expr {
+			case TParenthesis(_) | TMeta(_, _) | TCast(_, _) | TBlock(_) | TIf(_, _, _) | TSwitch(_, _, _): 0;
+			case _: 1;
+		};
+		openOperandDepth += keepsOperands;
+		final result = switch expression.expr {
 			case TConst(constant): lowerConstant(expression, constant, expectedMapping);
 			case TLocal(variable): lowerLocal(expression, variable);
 			case TArray(collection, index):
@@ -9756,6 +9821,8 @@ private class FunctionBuilder {
 				lowerManagedConstructedValue(expression, construction, expectedMapping);
 			case _: unsupported(expression, nodeName(expression));
 		};
+		openOperandDepth -= keepsOperands;
+		return result;
 	}
 
 	/** Box one exact typed expression without widening any ordinary typed path. */
@@ -12047,14 +12114,7 @@ private class FunctionBuilder {
 		// replacement can free a container that an enclosing operand still reads.
 		if (managedArray != null && !managedArray.managedByCollector && !statementPosition)
 			unsupported(expression, "TBinop(OpAssign:nested-Array-replacement-not-admitted)");
-		if (target.mapping.stringMapValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-StringMap-reassignment-not-admitted)");
-		if (target.mapping.intMapValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)");
-		if (target.mapping.iteratorValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)");
-		if (target.mapping.bytesValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)");
+		final sharedReference = admittedSharedReferenceReplacement(expression, left, target.mapping, statementPosition);
 		final stagedTarget = stageFlowPlace(target, left.pos, expressionCreatesFlow(right), "assignment-target");
 		final source = lowerValue(right, target.mapping);
 		final value = coerce(source, target.mapping, right.pos, "TBinop(OpAssign:right)");
@@ -12085,6 +12145,8 @@ private class FunctionBuilder {
 				arrayLocalCleanupId == null ? "ordinary Haxe Array field replacement" : "ordinary Haxe Array local replacement", sourceSpan, expression.pos));
 			return replacement;
 		}
+		if (sharedReference != null)
+			return replaceSharedReferenceLocal(sharedReference, stableTarget.place, value, target.mapping, expression.pos, right.pos);
 		final optional = target.mapping.optionalValue();
 		if (optional != null && optional.managedLifetime) {
 			final destroyId = optional.destroyImplementationId();
@@ -12186,8 +12248,10 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression))
 				return unsupported(argumentExpression, 'TNew(stack-local-replacement-borrowed-argument:$index)');
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(reconstructed-argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
@@ -12320,8 +12384,9 @@ private class FunctionBuilder {
 		  holds. (Array parameters that the body assigns are rejected earlier, as
 		  `mutable-parameter-type-not-admitted`.)
 
-		The caller admits the replacement only as a whole statement (see
-		`lowerAssignment`). Nested source such as `list.push((list = next()).length)`
+		The caller admits the replacement only as a whole statement that no larger
+		expression encloses (see `lowerAssignment` and `openOperandDepth`).
+		Nested source such as `list.push((list = next()).length)`
 		still works in ordinary builds, because Haxe's static analyzer moves the
 		assignment into its own statement and copies the earlier read of `list`
 		into a separate local with its own owner. The nested cases in the
@@ -12339,6 +12404,80 @@ private class FunctionBuilder {
 		if (cleanupId == null)
 			return unsupported(expression, "TBinop(OpAssign:unowned-Array-local-reassignment-not-admitted)");
 		return cleanupId;
+	}
+
+	/**
+		Decide whether `left = right` may replace a map, Bytes or iterator local.
+
+		These four runtime objects are reference counted, like an Array. The rules
+		are the ones of `admittedArrayLocalReplacement`: the local must own one
+		reference that its cleanup releases, and the assignment must be a whole
+		statement. A field, or a local that borrows an enum payload in a `switch`
+		arm, has no such reference and is rejected. Returns null when the value is
+		none of these four types.
+	**/
+	function admittedSharedReferenceReplacement(expression:TypedExpr, left:TypedExpr, mapping:CBodyValueType,
+			statementPosition:Bool):Null<CBodySharedReference> {
+		final shared:Null<CBodySharedReference> = if (mapping.stringMapValue() != null) {
+			feature: "string-map",
+			typeName: "StringMap",
+			freshValueIds: freshManagedStringMapValueIds,
+			cleanupIds: stringMapCleanupActionIdsByCompilerId
+		} else if (mapping.intMapValue() != null) {
+			feature: "int-map",
+			typeName: "IntMap",
+			freshValueIds: freshManagedIntMapValueIds,
+			cleanupIds: intMapCleanupActionIdsByCompilerId
+		} else if (mapping.iteratorValue() != null) {
+			feature: "iterator",
+			typeName: "Iterator",
+			freshValueIds: freshManagedIteratorValueIds,
+			cleanupIds: iteratorCleanupActionIdsByCompilerId
+		} else if (mapping.bytesValue() != null) {
+			feature: "bytes",
+			typeName: "Bytes",
+			freshValueIds: freshManagedBytesValueIds,
+			cleanupIds: bytesCleanupActionIdsByCompilerId
+		} else null;
+		if (shared == null)
+			return null;
+		final owned = switch unwrapExpression(left).expr {
+			case TLocal(variable): shared.cleanupIds.exists(variable.id);
+			case _: false;
+		};
+		if (!owned)
+			return unsupported(expression, 'TBinop(OpAssign:managed-${shared.typeName}-reassignment-not-admitted)');
+		// An enclosing expression can still hold a borrowed read of the old object.
+		if (!statementPosition)
+			return unsupported(expression, 'TBinop(OpAssign:nested-${shared.typeName}-replacement-not-admitted)');
+		return shared;
+	}
+
+	/**
+		Give an owned local a new shared object: keep the new one, release the old one.
+
+		The new reference comes first, so `value = value` never frees the object. A
+		fresh result already carries a reference and needs no retain. The cleanup at
+		the end of the scope releases whatever the local holds then.
+	**/
+	function replaceSharedReferenceLocal(shared:CBodySharedReference, place:HxcIRPlace, value:LoweredValue, mapping:CBodyValueType, position:Position,
+			rightPosition:Position):LoweredValue {
+		final source = sourceSpan(position);
+		final implementation = IRIRuntime(shared.feature);
+		final role = shared.feature + "-local-assignment";
+		var replacement = value;
+		if (!shared.freshValueIds.remove(value.id)) {
+			final ownerLocalId = createFlowLocal(mapping, value.id, source, role + "-owner");
+			appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), implementation), source, "retain-" + role + "-replacement");
+			runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "retain", 'ordinary Haxe ${shared.typeName} local replacement', source,
+				position));
+			replacement = loadPlace({place: IRPLocal(ownerLocalId), mapping: mapping, mutable: false}, rightPosition, role + "-owned-load");
+		}
+		appendInstruction(null, IRIORelease(place, implementation), source, "release-" + role + "-target");
+		appendInstruction(null, IRIOStore(place, replacement.id), source, "store-" + role + "-replacement");
+		runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "cleanup-release", 'ordinary Haxe ${shared.typeName} local replacement', source,
+			position));
+		return replacement;
 	}
 
 	/**

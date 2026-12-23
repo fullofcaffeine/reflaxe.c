@@ -631,7 +631,6 @@ def run_negative_cases(root: Path) -> None:
         "class_value": "StringMap-value-not-yet-admitted:haxe-class-reference:",
         "abstract_class_value": "StringMap-value-not-yet-admitted:haxe-class-reference:",
         "payload_enum_value": "StringMap-value-not-yet-admitted:haxe-enum:",
-        "reassignment": "TBinop(OpAssign:managed-StringMap-reassignment-not-admitted)",
     }
     for name, marker in expected.items():
         output = root / f"negative-{name}"

@@ -429,7 +429,9 @@ These shapes keep an exact `HXC1001` rejection:
 
 - a reference-counted field replacement inside a larger expression, and a
   local one that Haxe's analyzer did not move into its own statement
-  (`nested-Array-replacement-not-admitted`), as described above.
+  (`nested-Array-replacement-not-admitted`), as described above. This includes a
+  replacement in a block or an `if` that is an operand, such as
+  `use(list, { list = [4]; 5; })`.
 
 - an `Array<Class>` local (`traced-Array-local-reassignment-not-admitted`). The
   collector traces this Array, and its roots belong to compiler values, not to
