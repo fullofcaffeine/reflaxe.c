@@ -836,6 +836,21 @@
       ]
     },
     {
+      "path": "test/function_lowering/fixtures/dynamic_enum_payload/Main.hx",
+      "line": 8,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic payload with one exact box operation for each construction",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that an enum value can hold a payload whose declared source type is Dynamic.",
+      "validation": "One alias contains the untyped spelling. The compiler boxes each payload with its exact type identity, and the program never reads it back.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/generic_specialization/fixtures/dynamic/Main.hx",
       "line": 7,
       "column": 22,

@@ -5601,7 +5601,7 @@ private class FunctionBuilder {
 	**/
 	function discoverDynamicArguments(callee:TypedExpr, arguments:Array<TypedExpr>):Void {
 		switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(_, _) | FEnum(_, _)) | TConst(TSuper):
+			case TField(_, FStatic(_, _)) | TConst(TSuper):
 				return;
 			case _:
 		}
