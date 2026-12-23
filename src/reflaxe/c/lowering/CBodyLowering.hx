@@ -2049,6 +2049,24 @@ private typedef StagedFlowValue = {
 	final position:Position;
 }
 
+/** What differs between the constructor calls that share `lowerConstructorArguments`. */
+private typedef ConstructorArgumentPlan = {
+	/** Names the compiler temporaries of these arguments in generated C. */
+	final role:String;
+
+	/** Names the unsupported node when an argument has the wrong type. */
+	final valueNode:(index:Int) -> String;
+
+	/** Names the unsupported node when an argument would let a borrowed object escape. */
+	final borrowNode:(index:Int) -> String;
+
+	/** Whether a parameter that only borrows its object accepts a borrowed one. */
+	final mayBorrow:Bool;
+
+	/** Return the unsupported node of an argument that must not be evaluated at all. */
+	final refusal:(argument:TypedExpr, index:Int) -> Null<String>;
+}
+
 /** One source record identity backed by owned storage or an incoming pointer. */
 private enum MutableAggregateIdentityBinding {
 	MAIBOwned(place:HxcIRPlace, mapping:CBodyValueType);
@@ -7861,20 +7879,15 @@ private class FunctionBuilder {
 			return unsupported(right, 'TNew(owned-field-constructor-unavailable:$constructorId)');
 		final argumentExpressions = completeDirectCallArguments(right, construction.arguments, signature.arguments, 0, constructorId,
 			"owned-field-constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			final expected = signature.arguments[index].mapping;
-			if (expected.classValue() != null || referencesStackConstructedValue(argumentExpression))
-				return unsupported(argumentExpression, 'TNew(owned-field-argument:$index:class-alias-not-admitted)');
-			var argument = coerce(lowerValue(argumentExpression, expected), expected, argumentExpression.pos,
-				'TNew(owned-field-argument:$index,target=$constructorId)');
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'owned-field-constructor-argument-$index');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "owned-field-constructor-argument",
+			valueNode: index -> 'TNew(owned-field-argument:$index,target=$constructorId)',
+			borrowNode: index -> 'TNew(owned-field-argument:$index:class-alias-not-admitted)',
+			mayBorrow: false,
+			refusal: (argument,
+				index) -> signature.arguments[index].mapping.classValue() != null
+					|| referencesStackConstructedValue(argument) ? 'TNew(owned-field-argument:$index:class-alias-not-admitted)' : null});
+
 		final virtualTable = dispatch.tableForInstance(child.instanceId);
 		if (virtualTable != null) {
 			appendInstruction(null, IRIOBindVirtualTable(target.place, virtualTable.input.id), sourceSpan(right.pos), "owned-class-field-bind-virtual-table");
@@ -8648,26 +8661,14 @@ private class FunctionBuilder {
 			unsupportedAt(position, ("TNew(non-class-local:" + variable.name + ")"));
 
 		// Haxe evaluates constructor arguments before entering the constructor body.
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference) {
-				unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
-			}
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'constructor-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(owned-class-borrow-escape:constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "constructor-argument",
+			valueNode: index -> 'TNew(argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument,
+				index) -> referencesStackConstructedValue(argument)
+					&& !signature.arguments[index].borrowedReference ? 'TNew(stack-reference-escape:constructor-argument:$index)' : null});
 
 		final source = sourceSpan(position);
 		final self = lowerStackConstructedObject(expression, signature, targetId, arguments, source, variable.name, constructedClass);
@@ -8895,26 +8896,14 @@ private class FunctionBuilder {
 		if (signature == null)
 			return unsupported(expression, 'TNew(unavailable-constructor:$targetId)');
 		final argumentExpressions = completeDirectCallArguments(expression, construction.arguments, signature.arguments, 0, targetId, "constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference)
-				return unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedEnum(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(owned-class-borrow-escape:constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "constructed-receiver-argument",
+			valueNode: index -> 'TNew(argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument,
+				index) -> referencesStackConstructedValue(argument)
+					&& !signature.arguments[index].borrowedReference ? 'TNew(stack-reference-escape:constructor-argument:$index)' : null});
 
 		final source = sourceSpan(expression.pos);
 		final self = lowerStackConstructedObject(expression, signature, targetId, arguments, source, "constructed-receiver", classValue);
@@ -9009,24 +8998,13 @@ private class FunctionBuilder {
 		final argumentExpressions = completeDirectCallArguments(expression, construction.arguments, signature.arguments, 0, targetId,
 			"managed-constructor-argument");
 
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final sourceArgument = argumentExpressions[index];
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(sourceArgument, signature.arguments[index].mapping), signature.arguments[index].mapping, sourceArgument.pos,
-				'TNew(managed-argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedEnum(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
-			if (!signature.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(argument, sourceArgument.pos, 'TNew(owned-class-borrow-escape:managed-constructor-argument:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "managed-constructor-argument",
+			valueNode: index -> 'TNew(managed-argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(owned-class-borrow-escape:managed-constructor-argument:$index)',
+			mayBorrow: true,
+			refusal: (_, _) -> null
+		});
 
 		final source = sourceSpan(expression.pos);
 		final allocated:HxcIRResult = {id: nextValueId(), type: signature.selfMapping.irType};
@@ -9074,6 +9052,44 @@ private class FunctionBuilder {
 		return coerce(self, target, expression.pos, 'TNew(managed-result:$targetId)');
 	}
 
+	/**
+		Evaluate the arguments of one constructor call from left to right.
+
+		All forms of construction share this step: a collected object, a stack
+		object, an owned child field, and a call to the base constructor. An
+		argument can be a conditional, which ends the current HxcIR block. Every
+		value computed before it is therefore saved in a local, and all of them are
+		loaded again when the last argument is complete.
+	**/
+	function lowerConstructorArguments(expressions:Array<TypedExpr>, parameters:Array<PreparedParameter>, plan:ConstructorArgumentPlan):Array<String> {
+		final staged:Array<StagedFlowValue> = [];
+		for (index in 0...expressions.length) {
+			final argument = expressions[index];
+			final parameter = parameters[index];
+			final refusal = plan.refusal(argument, index);
+			if (refusal != null)
+				return unsupported(argument, refusal);
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
+			var value = coerce(lowerValue(argument, parameter.mapping), parameter.mapping, argument.pos, plan.valueNode(index));
+			openOperandDepth--;
+			final role = '${plan.role}-$index';
+			value = stabilizeFreshManagedString(value, argument.pos, role);
+			value = stabilizeFreshManagedArray(value, argument.pos, role);
+			value = stabilizeFreshManagedBytes(value, argument.pos, role);
+			value = stabilizeFreshManagedEnum(value, argument.pos, role);
+			value = stabilizeFreshManagedAggregate(value, argument.pos, role);
+			if (!plan.mayBorrow || !parameter.borrowedReference)
+				rejectOwnedClassBorrow(value, argument.pos, plan.borrowNode(index));
+			staged.push(stageFlowValue(value, argument, laterExpressionCreatesFlow(expressions, index), role));
+		}
+		return [
+			for (index => value in staged)
+				restoreStagedLoweredValue(value, '${plan.role}-$index-load').id
+		];
+	}
+
 	function lowerSuperCall(expression:TypedExpr, callArguments:Array<TypedExpr>):Void {
 		final signature = switch prepared.role {
 			case PBRConstructor(value): value;
@@ -9089,26 +9105,17 @@ private class FunctionBuilder {
 		final self = selfValue;
 		if (self == null)
 			throw new CBodyEmissionError(("constructor `" + prepared.irId + "` lost its self parameter"));
+		final baseArguments = lowerConstructorArguments(argumentExpressions, target.arguments, {
+			role: "super-constructor-argument",
+			valueNode: index -> 'TCall(super:argument:$index,target=$baseId)',
+			borrowNode: index -> 'TCall(owned-class-borrow-escape:super-argument:$index)',
+			mayBorrow: true,
+			refusal: (argument, index) -> referencesStackConstructedValue(argument) ? 'TNew(stack-reference-escape:super-argument:$index)' : null
+		});
+		// An argument can end the current block, so the self pointer is converted after it.
 		final baseSelf = coerce(self, target.selfMapping, expression.pos, 'TCall(super:self,target=$baseId)');
-		final arguments:Array<String> = [baseSelf.id];
-		for (index in 0...argumentExpressions.length) {
-			final argument = argumentExpressions[index];
-			if (referencesStackConstructedValue(argument))
-				unsupported(argument, 'TNew(stack-reference-escape:super-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var converted = coerce(lowerValue(argument, target.arguments[index].mapping), target.arguments[index].mapping, argument.pos,
-				'TCall(super:argument:$index,target=$baseId)');
-			openOperandDepth--;
-			converted = stabilizeFreshManagedString(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedArray(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedBytes(converted, argument.pos, 'super-constructor-argument-$index');
-			converted = stabilizeFreshManagedAggregate(converted, argument.pos, 'super-constructor-argument-$index');
-			if (!target.arguments[index].borrowedReference)
-				rejectOwnedClassBorrow(converted, argument.pos, 'TCall(owned-class-borrow-escape:super-argument:$index)');
-			arguments.push(converted.id);
-		}
+		final arguments = [baseSelf.id].concat(baseArguments);
+
 		if (target.input.elided)
 			return;
 		if (!functionsById.exists(baseId))
@@ -13180,24 +13187,13 @@ private class FunctionBuilder {
 			return unsupported(right, ("TNew(unavailable-constructor:" + (CBodyConstructor.id(constructedClass.haxePath)) + ")"));
 		final targetId = signature.input.id;
 		final argumentExpressions = completeDirectCallArguments(right, construction.arguments, signature.arguments, 0, targetId, "constructor-argument");
-		final arguments:Array<String> = [];
-		for (index in 0...argumentExpressions.length) {
-			final argumentExpression = argumentExpressions[index];
-			if (referencesStackConstructedValue(argumentExpression))
-				return unsupported(argumentExpression, 'TNew(stack-local-replacement-borrowed-argument:$index)');
-			if (openOperandDepth == 0)
-				openOperandsRunCode = true;
-			openOperandDepth++;
-			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
-				argumentExpression.pos, 'TNew(reconstructed-argument:$index,target=$targetId)');
-			openOperandDepth--;
-			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			argument = stabilizeFreshManagedAggregate(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
-			rejectOwnedClassBorrow(argument, argumentExpression.pos, 'TNew(reconstructed-owned-class-borrow-escape:$index)');
-			arguments.push(argument.id);
-		}
+		final arguments = lowerConstructorArguments(argumentExpressions, signature.arguments, {
+			role: "reconstructed-constructor-argument",
+			valueNode: index -> 'TNew(reconstructed-argument:$index,target=$targetId)',
+			borrowNode: index -> 'TNew(reconstructed-owned-class-borrow-escape:$index)',
+			mayBorrow: false,
+			refusal: (argument, index) -> referencesStackConstructedValue(argument) ? 'TNew(stack-local-replacement-borrowed-argument:$index)' : null
+		});
 
 		final source = sourceSpan(expression.pos);
 		var cleanupIndex = object.fieldCleanupActionIds.length;
