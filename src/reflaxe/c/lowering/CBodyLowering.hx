@@ -3447,11 +3447,47 @@ private class FunctionLiteralRegistry {
 	}
 }
 
-/** One exact direct-call edge that can carry a source record identity. */
+/**
+	One exact direct-call edge that can carry a source record identity.
+
+	`argumentIndex` and `callIndex` are positions in evaluation order: when the
+	argument is read, and when the call runs. `escapeIndex` starts as the call. A
+	loop can move it back, because the next turn runs after this one.
+**/
 private typedef MutableAggregateBorrowForward = {
 	final sourceParameterId:Int;
 	final targetFunctionId:String;
 	final targetParameterId:Int;
+	final argument:TypedExpr;
+	final argumentIndex:Int;
+	final callIndex:Int;
+	var escapeIndex:Int;
+}
+
+/** One use after which another owner can hold the record. */
+private typedef MutableAggregateBorrowEscape = {
+	final rootId:Int;
+	final expression:TypedExpr;
+	var index:Int;
+}
+
+/** One field write, in evaluation order. */
+private typedef MutableAggregateBorrowWrite = {
+	final rootId:Int;
+	final index:Int;
+}
+
+/**
+	Everything that one record value can come from.
+
+	The value is new when `shared` is false, each function returns only new
+	records, and each local holds a new record that no other owner has.
+**/
+private typedef MutableAggregateRecordSource = {
+	final expression:TypedExpr;
+	var shared:Bool;
+	final functionIds:Array<String>;
+	final localIds:Array<Int>;
 }
 
 /** Source facts for one function before any ABI-dependent symbol is requested. */
@@ -3462,8 +3498,20 @@ private typedef MutableAggregateBorrowFunctionInfo = {
 	final parameterIds:Array<Int>;
 	final aliases:Map<Int, Int>;
 	final required:Map<Int, Bool>;
-	final escapes:Map<Int, TypedExpr>;
+	final writes:Array<MutableAggregateBorrowWrite>;
+	final escapes:Array<MutableAggregateBorrowEscape>;
 	final forwards:Array<MutableAggregateBorrowForward>;
+
+	/** Records that another owner can hold after this function used them. */
+	final kept:Map<Int, Bool>;
+
+	/** Evaluation index of each local declaration; parameters are absent. */
+	final declared:Map<Int, Int>;
+
+	/** Every value that a local root was given. */
+	final origins:Map<Int, Array<MutableAggregateRecordSource>>;
+
+	final returns:Array<MutableAggregateRecordSource>;
 }
 
 /**
@@ -3471,8 +3519,21 @@ private typedef MutableAggregateBorrowFunctionInfo = {
 
 	A field write seeds the grow-only analysis. Exact direct calls propagate that
 	requirement back to their callers, including recursive cycles. Transparent
-	local aliases belong to the same source identity. Any use that can outlive an
-	exact synchronous call stops with a source-positioned diagnostic.
+	local aliases belong to the same source identity.
+
+	Haxe has one record object, but generated C copies a record into each new owner.
+	A write is therefore correct only while one owner has the record. The planner
+	checks this for every written record and stops with a source-positioned
+	diagnostic when a write could change only one copy:
+
+	- The record must be new, such as an object literal. A local that starts from
+	  `object.record` has a copy from the beginning.
+	- No write can follow a use that gives the record to another owner, such as a
+	  constructor argument, or a call to a function that keeps it.
+	- One call cannot receive the record both by address and by value.
+
+	Order means evaluation order. Inside a loop, a use counts from the loop start
+	when the record was declared before the loop.
 **/
 private class MutableAggregateBorrowPlanner {
 	public static function plan(context:CompilationContext, inputs:Array<CBodyFunctionInput>, dispatch:CBodyDispatchGraph):Map<String, Map<Int, Bool>> {
@@ -3486,7 +3547,7 @@ private class MutableAggregateBorrowPlanner {
 			final aliases:Map<Int, Int> = [];
 			final parameterIds = functionValue.args.map(argument -> argument.v.id);
 			for (argument in functionValue.args)
-				if (isAnonymousRecordType(argument.v.t))
+				if (isAnonymousRecordType(closedType(input, argument.v.t)))
 					aliases.set(argument.v.id, argument.v.id);
 			final info:MutableAggregateBorrowFunctionInfo = {
 				input: input,
@@ -3495,15 +3556,20 @@ private class MutableAggregateBorrowPlanner {
 				parameterIds: parameterIds,
 				aliases: aliases,
 				required: [],
+				writes: [],
 				escapes: [],
-				forwards: []
+				forwards: [],
+				kept: [],
+				declared: [],
+				origins: [],
+				returns: []
 			};
 			byId.set(info.id, info);
 			ordered.push(info);
 		}
 
 		for (info in ordered)
-			discoverAliases(info.body, info.aliases);
+			discoverAliases(info.input, info.body, info.aliases);
 		for (info in ordered)
 			discoverFacts(context, info, byId, dispatch);
 
@@ -3518,30 +3584,17 @@ private class MutableAggregateBorrowPlanner {
 				}
 				incoming.push({info: info, sourceId: forward.sourceParameterId});
 			}
-		final pending:Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}> = [];
+		propagate(ordered, reverseForwards, info -> info.required);
 		for (info in ordered)
-			for (sourceId in sortedRequiredIds(info))
-				pending.push({info: info, sourceId: sourceId});
-		var pendingIndex = 0;
-		while (pendingIndex < pending.length) {
-			final settled = pending[pendingIndex++];
-			final incoming = reverseForwards.get(borrowKey(settled.info.id, settled.sourceId));
-			if (incoming == null)
-				continue;
-			for (predecessor in incoming)
-				if (!predecessor.info.required.exists(predecessor.sourceId)) {
-					predecessor.info.required.set(predecessor.sourceId, true);
-					pending.push(predecessor);
-				}
-		}
+			for (escape in info.escapes)
+				info.kept.set(escape.rootId, true);
+		propagate(ordered, reverseForwards, info -> info.kept);
+		final sharedResults = functionsWithSharedResults(ordered, byId);
 
 		final result:Map<String, Map<Int, Bool>> = [];
 		for (info in ordered) {
-			for (parameterId in sortedRequiredIds(info)) {
-				final escape = info.escapes.get(parameterId);
-				if (escape != null)
-					reject(context, info.input, escape, 'TLocal(parameter.$parameterId:mutable-record-identity-escapes-direct-call)');
-			}
+			for (rootId in sortedIds(info.required))
+				checkWrittenRecord(context, info, rootId, byId, sharedResults);
 			result.set(info.id, info.required);
 		}
 		return result;
@@ -3552,107 +3605,341 @@ private class MutableAggregateBorrowPlanner {
 		return '$functionId\x00$parameterId';
 
 	/** Keep diagnostics and queue seeds stable across map iteration orders. */
-	static function sortedRequiredIds(info:MutableAggregateBorrowFunctionInfo):Array<Int> {
-		final result = [for (parameterId in info.required.keys()) parameterId];
+	static function sortedIds(facts:Map<Int, Bool>):Array<Int> {
+		final result = [for (id in facts.keys()) id];
 		result.sort((left, right) -> left - right);
 		return result;
 	}
 
+	/** Carry one fact about a parameter back to every record that callers pass to it. */
+	static function propagate(ordered:Array<MutableAggregateBorrowFunctionInfo>,
+			reverseForwards:Map<String, Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}>>,
+			factsOf:MutableAggregateBorrowFunctionInfo->Map<Int, Bool>):Void {
+		final pending:Array<{info:MutableAggregateBorrowFunctionInfo, sourceId:Int}> = [];
+		for (info in ordered)
+			for (sourceId in sortedIds(factsOf(info)))
+				pending.push({info: info, sourceId: sourceId});
+		var pendingIndex = 0;
+		while (pendingIndex < pending.length) {
+			final settled = pending[pendingIndex++];
+			final incoming = reverseForwards.get(borrowKey(settled.info.id, settled.sourceId));
+			if (incoming == null)
+				continue;
+			for (predecessor in incoming) {
+				final facts = factsOf(predecessor.info);
+				if (!facts.exists(predecessor.sourceId)) {
+					facts.set(predecessor.sourceId, true);
+					pending.push(predecessor);
+				}
+			}
+		}
+	}
+
+	/**
+		Find the functions that can return a record which something else holds.
+
+		Every function starts as "only new records". Each round removes functions
+		with a contrary `return`, until nothing changes. Recursive functions need no
+		special case, because each finished call ends at a `return` that was checked.
+	**/
+	static function functionsWithSharedResults(ordered:Array<MutableAggregateBorrowFunctionInfo>,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>):Map<String, Bool> {
+		final sharedResults:Map<String, Bool> = [];
+		var candidates = ordered.filter(info -> info.returns.length != 0);
+		var changed = true;
+		while (changed) {
+			changed = false;
+			final remaining:Array<MutableAggregateBorrowFunctionInfo> = [];
+			for (info in candidates) {
+				if (Lambda.foreach(info.returns, source -> isNewRecord(info, source, sharedResults, []))) {
+					remaining.push(info);
+				} else {
+					sharedResults.set(info.id, true);
+					changed = true;
+				}
+			}
+			candidates = remaining;
+		}
+		return sharedResults;
+	}
+
+	/** Tell whether no other owner can hold the record from this source. */
+	static function isNewRecord(info:MutableAggregateBorrowFunctionInfo, source:MutableAggregateRecordSource, sharedResults:Map<String, Bool>,
+			visited:Map<Int, Bool>):Bool {
+		if (source.shared || Lambda.exists(source.functionIds, id -> sharedResults.exists(id)))
+			return false;
+		for (localId in source.localIds) {
+			if (visited.exists(localId))
+				continue;
+			visited.set(localId, true);
+			final origins = info.origins.get(localId);
+			// A parameter has no origin here: its caller also holds the record.
+			if (origins == null || info.kept.exists(localId))
+				return false;
+			for (origin in origins)
+				if (!isNewRecord(info, origin, sharedResults, visited))
+					return false;
+		}
+		return true;
+	}
+
+	/** Stop when a write to this record could miss a copy that another owner has. */
+	static function checkWrittenRecord(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, rootId:Int,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>, sharedResults:Map<String, Bool>):Void {
+		function targetHas(forward:MutableAggregateBorrowForward, factsOf:MutableAggregateBorrowFunctionInfo->Map<Int, Bool>):Bool {
+			final target = byId.get(forward.targetFunctionId);
+			return target != null && factsOf(target).exists(forward.targetParameterId);
+		}
+		function rejectEscape(expression:TypedExpr):Void
+			reject(context, info.input, expression, 'TLocal(parameter.$rootId:mutable-record-identity-escapes-direct-call)');
+
+		final forwards = info.forwards.filter(forward -> forward.sourceParameterId == rootId);
+		final writes = [for (write in info.writes) if (write.rootId == rootId) write.index];
+		final writingCalls = forwards.filter(forward -> targetHas(forward, target -> target.required));
+		for (forward in writingCalls)
+			writes.push(forward.callIndex);
+		var lastWrite = 0;
+		for (index in writes)
+			if (index > lastWrite)
+				lastWrite = index;
+
+		for (escape in info.escapes)
+			if (escape.rootId == rootId && lastWrite > escape.index)
+				rejectEscape(escape.expression);
+		for (forward in forwards) {
+			if (lastWrite > forward.escapeIndex && targetHas(forward, target -> target.kept))
+				rejectEscape(forward.argument);
+			// A by-value argument is copied before the call. A write between that copy
+			// and the end of the call would not reach it.
+			final copied = !writingCalls.contains(forward);
+			if (copied
+				&& Lambda.exists(writes, index -> index > forward.argumentIndex && index <= forward.callIndex)
+				|| !copied
+				&& Lambda.exists(writingCalls, other -> other != forward && other.callIndex == forward.callIndex))
+				reject(context, info.input, forward.argument, 'TLocal(parameter.$rootId:mutable-record-passed-twice-in-one-call)');
+		}
+		final origins = info.origins.get(rootId);
+		if (origins != null)
+			for (origin in origins)
+				if (!isNewRecord(info, origin, sharedResults, []))
+					reject(context, info.input, origin.expression, "TVar(mutable-record-write-would-change-only-a-copy)");
+	}
+
+	/** Use the concrete type inside one specialization of a generic function. */
+	static function closedType(input:CBodyFunctionInput, type:Type):Type
+		return input.specialization == null ? type : input.specialization.apply(type);
+
 	/** Build exact local-alias components in source order and ignore nested bodies. */
-	static function discoverAliases(expression:TypedExpr, aliases:Map<Int, Int>):Void {
+	static function discoverAliases(input:CBodyFunctionInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
 		switch expression.expr {
 			case TFunction(_):
 			case TVar(variable, initializer):
 				if (initializer != null) {
-					discoverAliases(initializer, aliases);
+					discoverAliases(input, initializer, aliases);
 					final root = directAliasRoot(initializer, aliases);
 					if (root != null) {
 						aliases.set(variable.id, root);
-					} else if (isAnonymousRecordType(variable.t)) {
+					} else if (isAnonymousRecordType(closedType(input, variable.t))) {
 						aliases.set(variable.id, variable.id);
 					}
 				}
 			case _:
-				TypedExprTools.iter(expression, nested -> discoverAliases(nested, aliases));
+				TypedExprTools.iter(expression, nested -> discoverAliases(input, nested, aliases));
 		}
 	}
 
-	/** Find writes, forwarding edges, and uses that can keep one identity. */
+	/**
+		Record writes, forwarding edges, and uses that give a record to another owner.
+
+		The visit follows evaluation order and numbers each event. A field read, a
+		comparison, a local alias, and an exact direct call are the only uses that
+		do not count as an escape by themselves.
+	**/
 	static function discoverFacts(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, byId:Map<String, MutableAggregateBorrowFunctionInfo>,
 			dispatch:CBodyDispatchGraph):Void {
+		var nextIndex = 1;
+		function rootOf(expression:TypedExpr):Null<Int>
+			return directAliasRoot(expression, info.aliases);
 		function markEscape(root:Null<Int>, expression:TypedExpr):Void
-			if (root != null && !info.escapes.exists(root))
-				info.escapes.set(root, expression);
+			if (root != null)
+				info.escapes.push({rootId: root, expression: expression, index: nextIndex++});
+		function markWrite(target:TypedExpr):Void {
+			final root = mutableFieldRoot(target, info.aliases);
+			if (root != null) {
+				info.required.set(root, true);
+				info.writes.push({rootId: root, index: nextIndex++});
+			}
+		}
+		function addOrigin(root:Int, value:TypedExpr):Void {
+			var origins = info.origins.get(root);
+			if (origins == null) {
+				origins = [];
+				info.origins.set(root, origins);
+			}
+			origins.push(recordSource(context, info, value, byId, dispatch));
+		}
 
 		function visit(expression:TypedExpr):Void {
 			switch expression.expr {
 				case TFunction(_):
-					final captured = firstReferencedRoot(expression, info.aliases);
-					markEscape(captured, expression);
+					for (captured in capturedRoots(expression, info.aliases))
+						markEscape(captured, expression);
 				case TBinop(OpAssign, left, right):
-					final fieldRoot = mutableFieldRoot(left, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
-					markEscape(directAliasRoot(left, info.aliases), left);
-					markEscape(directAliasRoot(right, info.aliases), right);
-					visit(left);
+					final assignedRoot = rootOf(left);
+					if (assignedRoot == null)
+						visit(left);
 					visit(right);
+					if (assignedRoot != null && info.declared.exists(assignedRoot))
+						addOrigin(assignedRoot, right);
+					markWrite(left);
 				case TBinop(OpAssignOp(_), left, right):
-					final fieldRoot = mutableFieldRoot(left, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
-					markEscape(directAliasRoot(left, info.aliases), left);
 					visit(left);
 					visit(right);
+					markWrite(left);
 				case TUnop(OpIncrement, _, target) | TUnop(OpDecrement, _, target):
-					final fieldRoot = mutableFieldRoot(target, info.aliases);
-					if (fieldRoot != null)
-						info.required.set(fieldRoot, true);
 					visit(target);
+					markWrite(target);
+				case TBinop(OpEq | OpNotEq, left, right):
+					if (rootOf(left) == null)
+						visit(left);
+					if (rootOf(right) == null)
+						visit(right);
+				case TField(receiver, FAnon(_)) if (rootOf(receiver) != null):
 				case TReturn(value) if (value != null):
-					markEscape(directAliasRoot(value, info.aliases), value);
-					visit(value);
-				case TThrow(value):
-					markEscape(directAliasRoot(value, info.aliases), value);
-					visit(value);
+					final root = rootOf(value);
+					// A local ends with the function, so its caller becomes the one owner.
+					if (root == null || !info.declared.exists(root))
+						visit(value);
+					info.returns.push(recordSource(context, info, value, byId, dispatch));
+				case TWhile(_, _, _) | TFor(_, _, _):
+					final loopStart = nextIndex++;
+					final firstEscape = info.escapes.length;
+					final firstForward = info.forwards.length;
+					TypedExprTools.iter(expression, visit);
+					function outsideLoop(root:Int):Bool {
+						final declaration = info.declared.get(root);
+						return declaration == null || declaration < loopStart;
+					}
+					for (position in firstEscape...info.escapes.length)
+						if (outsideLoop(info.escapes[position].rootId))
+							info.escapes[position].index = loopStart;
+					for (position in firstForward...info.forwards.length)
+						if (outsideLoop(info.forwards[position].sourceParameterId))
+							info.forwards[position].escapeIndex = loopStart;
 				case TCall(callee, arguments):
-					final argumentRoots = arguments.map(argument -> directAliasRoot(argument, info.aliases));
+					visit(callee);
+					final argumentRoots = arguments.map(rootOf);
 					final hasTrackedIdentity = Lambda.exists(argumentRoots, root -> root != null);
 					final target = hasTrackedIdentity ? directTarget(context, info, expression.pos, callee, arguments, byId, dispatch) : null;
+					final passed:Array<{
+						root:Int,
+						index:Int,
+						parameterId:Int,
+						argument:TypedExpr
+					}> = [];
 					for (index => argument in arguments) {
 						final root = argumentRoots[index];
-						if (root != null) {
-							if (target == null || index >= target.parameterIds.length) {
-								markEscape(root, argument);
-							} else {
-								info.forwards.push({
-									sourceParameterId: root,
-									targetFunctionId: target.id,
-									targetParameterId: target.parameterIds[index]
-								});
-							}
+						if (root != null && target != null && index < target.parameterIds.length)
+							passed.push({
+								root: root,
+								index: nextIndex++,
+								parameterId: target.parameterIds[index],
+								argument: argument
+							});
+						else
+							visit(argument);
+					}
+					if (target != null) {
+						final callIndex = nextIndex++;
+						for (item in passed)
+							info.forwards.push({
+								sourceParameterId: item.root,
+								targetFunctionId: target.id,
+								targetParameterId: item.parameterId,
+								argument: item.argument,
+								argumentIndex: item.index,
+								callIndex: callIndex,
+								escapeIndex: callIndex
+							});
+					}
+				case TVar(variable, initializer):
+					if (initializer != null) {
+						if (rootOf(initializer) == null)
+							visit(initializer);
+						if (info.aliases.get(variable.id) == variable.id) {
+							info.declared.set(variable.id, nextIndex++);
+							addOrigin(variable.id, initializer);
 						}
-						visit(argument);
 					}
-					visit(callee);
-				case TObjectDecl(fields):
-					for (field in fields) {
-						markEscape(directAliasRoot(field.expr, info.aliases), field.expr);
-						visit(field.expr);
-					}
-				case TArrayDecl(values):
-					for (value in values) {
-						markEscape(directAliasRoot(value, info.aliases), value);
-						visit(value);
-					}
-				case TVar(_, initializer):
-					if (initializer != null)
-						visit(initializer);
+				case TLocal(variable):
+					markEscape(info.aliases.get(variable.id), expression);
 				case _:
 					TypedExprTools.iter(expression, visit);
 			}
 		}
 		visit(info.body);
+	}
+
+	/**
+		Collect what a record expression can come from, without judging it yet.
+
+		Functions are named only by ID, so a function with many callers is still
+		checked once. An expression form that is not listed counts as shared.
+	**/
+	static function recordSource(context:CompilationContext, info:MutableAggregateBorrowFunctionInfo, expression:TypedExpr,
+			byId:Map<String, MutableAggregateBorrowFunctionInfo>, dispatch:CBodyDispatchGraph):MutableAggregateRecordSource {
+		final source:MutableAggregateRecordSource = {
+			expression: expression,
+			shared: false,
+			functionIds: [],
+			localIds: []
+		};
+		function collect(value:TypedExpr):Void {
+			switch value.expr {
+				case TObjectDecl(_) | TThrow(_) | TReturn(_) | TConst(TNull):
+				case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
+					collect(inner);
+				case TIf(_, whenTrue, whenFalse) if (whenFalse != null):
+					collect(whenTrue);
+					collect(whenFalse);
+				case TLocal(variable) if (info.aliases.exists(variable.id)):
+					source.localIds.push(info.aliases.get(variable.id));
+				case TCall(callee, arguments):
+					final target = directTarget(context, info, value.pos, callee, arguments, byId, dispatch);
+					final targets = target == null ? virtualTargets(info, value.pos, dispatch) : [target.id];
+					if (targets.length == 0 || Lambda.exists(targets, id -> !byId.exists(id)))
+						source.shared = true;
+					for (id in targets)
+						source.functionIds.push(id);
+				case _:
+					source.shared = true;
+			}
+		}
+		if (isAnonymousRecordType(closedType(info.input, expression.t)))
+			collect(expression);
+		else
+			source.shared = true;
+		return source;
+	}
+
+	/** List every method that a planned virtual call can run; empty for other calls. */
+	static function virtualTargets(caller:MutableAggregateBorrowFunctionInfo, position:Position, dispatch:CBodyDispatchGraph):Array<String> {
+		final planned = dispatch.callFor(caller.id, HaxeSourceSpan.fromPosition(position, caller.input.sourcePath));
+		if (planned == null)
+			return [];
+		return switch planned.kind {
+			case CBDVirtual(slotId, _):
+				final result:Array<String> = [];
+				for (table in dispatch.tables)
+					for (entry in table.entries)
+						if (entry.slotId == slotId && entry.implementation != null) {
+							final id = CBodyLowering.functionInputId(entry.implementation);
+							if (!result.contains(id))
+								result.push(id);
+						}
+				result;
+			case CBDDirect(_, _) | CBDInterface(_, _): [];
+		};
 	}
 
 	/** Resolve a direct local spelling to its root parameter identity. */
@@ -3678,15 +3965,15 @@ private class MutableAggregateBorrowPlanner {
 			case _: null;
 		};
 
-	/** Find one captured alias without treating nested declarations as new owners. */
-	static function firstReferencedRoot(expression:TypedExpr, aliases:Map<Int, Int>):Null<Int> {
-		var found:Null<Int> = null;
+	/** List each record identity that a callback captures, in source order. */
+	static function capturedRoots(expression:TypedExpr, aliases:Map<Int, Int>):Array<Int> {
+		final found:Array<Int> = [];
 		function visit(value:TypedExpr):Void {
-			if (found != null)
-				return;
 			switch value.expr {
 				case TLocal(variable):
-					found = aliases.get(variable.id);
+					final root = aliases.get(variable.id);
+					if (root != null && !found.contains(root))
+						found.push(root);
 				case _:
 					TypedExprTools.iter(value, visit);
 			}

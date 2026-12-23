@@ -420,8 +420,8 @@ field of a record type through `Dynamic`, the compiler therefore stops with
 A new object literal can still be stored: no other variable holds it, so later
 writes and reads through `Dynamic` use the same record. A record that comes from
 a function call is also rejected, because the function could keep it elsewhere.
-This rule does not cover a typed write to a record that was read from `Dynamic`.
-That write still changes only a copy; `haxe_c-oogu.62` owns the correction.
+A typed write to a record that was read from `Dynamic` is rejected by the general
+rule for record writes in [aggregate lowering](aggregate-lowering.md).
 
 The admitted slice covers exact primitives, managed String, null, one mutable
 record, one concrete class, one fieldless enum, non-capturing functions, and

@@ -1860,6 +1860,10 @@ def check_mutable_record_negative_cases(*, connect: str | None = None) -> None:
         {
             "mutation_temporary": "mutable-record-borrow-requires-stable-local-or-incoming-borrow",
             "mutation_escape": "mutable-record-identity-escapes-direct-call",
+            "mutation_constructor_escape": "mutable-record-identity-escapes-direct-call",
+            "mutation_kept_by_call": "mutable-record-identity-escapes-direct-call",
+            "mutation_passed_twice": "mutable-record-passed-twice-in-one-call",
+            "mutation_shared_origin": "mutable-record-write-would-change-only-a-copy",
             "mutation_managed_field": "TBinop(OpAssign:managed-Array-reassignment-not-admitted)",
         },
         temporary_prefix="hxc-mutable-record-negative-",
