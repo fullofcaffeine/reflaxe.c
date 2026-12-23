@@ -4598,6 +4598,9 @@ private class FunctionBuilder {
 	**/
 	var openOperandDepth:Int = 0;
 
+	/** Answer of `stableLocals`, or `null` before the first question. */
+	var stableLocalIds:Null<Map<Int, Bool>> = null;
+
 	final intMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final iteratorCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final stringMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
@@ -7737,8 +7740,11 @@ private class FunctionBuilder {
 		// borrow that owner instead of retaining and releasing a redundant local
 		// copy. Returning the binding still fails closed because a borrowed local
 		// has no cleanup owner that can be transferred across the function boundary.
+		// The borrow is safe only while nothing can give the enum local a new value,
+		// because that releases the payload. Otherwise the binding keeps its own
+		// reference, as a String or record binding always does.
 		final borrowedEnumManagedPayload = initializer != null
-			&& isEnumPayloadProjection(initializer)
+			&& isPayloadOfStableEnum(initializer)
 			&& (localMapping.arrayValue() != null || localMapping.bytesValue() != null);
 		final value:Null<LoweredValue> = switch initializer {
 			case null if (managedFlowCarrier || uninitializedDirectLocal || tracedDirectFlowCarrier):
@@ -18926,12 +18932,52 @@ private class FunctionBuilder {
 		};
 	}
 
-	/** A switch-pattern binding borrows storage from its still-live enum value. */
-	static function isEnumPayloadProjection(expression:TypedExpr):Bool
+	/**
+		Recognize a payload read from an enum local that keeps its value.
+
+		The local must belong to this function, as a declaration or a parameter, and
+		no assignment may target it, also not in a nested function. The answer does
+		not follow the order of statements: one assignment anywhere is enough to
+		give each payload binding of that local its own reference.
+	**/
+	function isPayloadOfStableEnum(expression:TypedExpr):Bool
 		return switch unwrapExpression(expression).expr {
-			case TEnumParameter(_, _, _): true;
+			case TEnumParameter(owner, _, _):
+				switch unwrapExpression(owner).expr {
+					case TLocal(variable): stableLocals().exists(variable.id);
+					case _: false;
+				}
 			case _: false;
 		};
+
+	/** List the parameters and declared locals that no assignment targets, once per function. */
+	function stableLocals():Map<Int, Bool> {
+		final known = stableLocalIds;
+		if (known != null)
+			return known;
+		final stable:Map<Int, Bool> = [];
+		final assigned:Map<Int, Bool> = [];
+		for (parameter in prepared.parameters)
+			stable.set(parameter.compilerId, true);
+		function visit(expression:TypedExpr):Void {
+			switch expression.expr {
+				case TVar(variable, _):
+					stable.set(variable.id, true);
+				case TBinop(OpAssign | OpAssignOp(_), target, _):
+					switch unwrapExpression(target).expr {
+						case TLocal(variable): assigned.set(variable.id, true);
+						case _:
+					}
+				case _:
+			}
+			TypedExprTools.iter(expression, visit);
+		}
+		visit(prepared.bodyExpression);
+		for (compilerId in assigned.keys())
+			stable.remove(compilerId);
+		stableLocalIds = stable;
+		return stable;
+	}
 
 	static function isAbstractMethod(callee:TypedExpr, ownerPath:String, methodName:String):Bool {
 		return switch unwrapExpression(callee).expr {

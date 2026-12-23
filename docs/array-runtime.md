@@ -515,6 +515,10 @@ An enum-pattern binding such as `case Schedule(arguments)` is different: the
 binding borrows the Array from the still-live enum owner for that switch arm.
 The compiler therefore does not retain it merely because Haxe gives the payload
 a local name. This keeps the generated C cleanup in the correct lexical scope.
+The borrow is allowed only when the owner is a local or parameter that the
+function never assigns. If an assignment to that enum local exists, it could
+release the payload during the arm, so the binding retains its own reference.
+It also does so when the owner is not a local, such as a field or an element.
 An owned managed-element copy created only inside an `if` or switch arm remains
 fail-closed. Those sibling paths do not yet have independent typed cleanup
 scopes, so adding the arm-local owner to the function-wide cleanup list could

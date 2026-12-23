@@ -43,6 +43,7 @@ DEFAULT_ARGUMENT = FIXTURES / "default"
 OPTIONAL_ARGUMENT = FIXTURES / "optional"
 CALL_RESULTS = FIXTURES / "call_results"
 SHARED_REPLACEMENT = FIXTURES / "shared_replacement"
+PAYLOAD_REPLACEMENT = FIXTURES / "payload_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
@@ -1791,6 +1792,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_direct_argument_defaults(args.toolchain)
         check_balanced_program(args.toolchain, "call-results", CALL_RESULTS, "maps:")
         check_balanced_program(args.toolchain, "shared-replacement", SHARED_REPLACEMENT, "replaced:")
+        check_balanced_program(args.toolchain, "payload-replacement", PAYLOAD_REPLACEMENT, "payload:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
