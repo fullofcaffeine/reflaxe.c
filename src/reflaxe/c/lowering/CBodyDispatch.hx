@@ -1,6 +1,7 @@
 package reflaxe.c.lowering;
 
 #if (macro || reflaxe_runtime)
+import haxe.crypto.Sha256;
 import haxe.io.Bytes;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type;
@@ -66,10 +67,18 @@ class CBodyDispatchCallInput {
 	}
 }
 
-/** One exact closed class construction used by monomorphic call admission. */
+/**
+	One class with the exact type arguments that some `new` expression gives it.
+
+	`new G<Int>()` and `new G<String>()` are two entries, because their methods
+	can need different C code. `reason` keeps the first `new` for each entry; a
+	specialized method that only a method table reaches uses it as its origin.
+**/
 private typedef CBodyConstructedClassInput = {
+	final key:String;
 	final reference:Ref<ClassType>;
 	final arguments:Array<CGenericTypeArgument>;
+	final reason:CGenericSpecializationReason;
 }
 
 /** One provisional direct call validated after reachable construction discovery. */
@@ -112,15 +121,20 @@ class CBodyVirtualTableInput {
 	public final id:String;
 	public final layoutId:String;
 	public final classReference:Ref<ClassType>;
+
+	/** Exact type arguments of the constructed class; empty for an ordinary class. */
+	public final classArguments:Array<Type>;
+
 	public final rootClass:Ref<ClassType>;
 	public final sourcePath:String;
 	public final entries:Array<CBodyVirtualTableEntryInput>;
 
-	public function new(id:String, layoutId:String, classReference:Ref<ClassType>, rootClass:Ref<ClassType>, sourcePath:String,
+	public function new(id:String, layoutId:String, classReference:Ref<ClassType>, classArguments:Array<Type>, rootClass:Ref<ClassType>, sourcePath:String,
 			entries:Array<CBodyVirtualTableEntryInput>) {
 		this.id = id;
 		this.layoutId = layoutId;
 		this.classReference = classReference;
+		this.classArguments = classArguments.copy();
 		this.rootClass = rootClass;
 		this.sourcePath = sourcePath;
 		this.entries = entries.copy();
@@ -188,8 +202,11 @@ class CBodyDispatchCatalog {
 	final context:CompilationContext;
 	final methodsById:Map<String, CBodyFunctionInput> = [];
 	final sourcePathsByClass:Map<String, String> = [];
-	final constructedClasses:Map<String, Ref<ClassType>> = [];
-	final constructedClosedClasses:Map<String, CBodyConstructedClassInput> = [];
+	final specialize:CBodyInstanceMethodSpecializer;
+
+	/** Every constructed class, keyed by its path and exact type arguments. */
+	final constructedClasses:Map<String, CBodyConstructedClassInput> = [];
+
 	final closedGenericCallAdmissions:Array<CBodyClosedGenericCallAdmission> = [];
 	final slotsById:Map<String, CBodyVirtualSlotInput> = [];
 	final slotsByMethodId:Map<String, CBodyVirtualSlotInput> = [];
@@ -220,36 +237,37 @@ class CBodyDispatchCatalog {
 	**/
 	final implementationsByClassAndSlot:Map<String, Map<String, Null<CBodyFunctionInput>>> = [];
 
-	public function new(context:CompilationContext, program:TypedProgramInput) {
+	public function new(context:CompilationContext, program:TypedProgramInput, specialize:CBodyInstanceMethodSpecializer) {
 		this.context = context;
+		this.specialize = specialize;
 		indexProgram(program);
 		recordPrivateOverrides(program);
 	}
 
-	public function markConstructed(reference:Ref<ClassType>, parameters:Array<Type>, callerSpecialization:Null<CGenericFunctionSpecialization>,
-			position:Position, callerSourcePath:String):Array<CBodyFunctionInput> {
+	public function markConstructed(reference:Ref<ClassType>, parameters:Array<Type>, callerFunctionId:String,
+			callerSpecialization:Null<CGenericFunctionSpecialization>, position:Position, callerSourcePath:String):Array<CBodyFunctionInput> {
 		final path = classPath(reference.get());
 		if (reference.get().params.length != parameters.length)
 			unsupportedAt(position, callerSourcePath, 'TNew(constructed-class-argument-count:${parameters.length}-for-${reference.get().params.length}:$path)');
-		if (parameters.length != 0) {
-			final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
-			final arguments = parameters.map(parameter ->
-				canonicalizer.normalize(callerSpecialization == null ? parameter : callerSpecialization.apply(parameter), position,
-				(failurePosition, node) -> unsupportedAt(failurePosition, callerSourcePath, node), 'TNew(constructed-class:$path)'));
-			final key = CGenericSpecializationContract.classInstanceKey(path, arguments.map(argument -> argument.key));
-			if (!constructedClosedClasses.exists(key))
-				constructedClosedClasses.set(key, {reference: reference, arguments: arguments});
-			return [];
-		}
-		if (!constructedClasses.exists(path)) {
-			constructedClasses.set(path, reference);
+		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
+		final arguments = parameters.map(parameter -> canonicalizer.normalize(callerSpecialization == null ? parameter : callerSpecialization.apply(parameter),
+			position,
+			(failurePosition, node) -> unsupportedAt(failurePosition, callerSourcePath, node), 'TNew(constructed-class:$path)'));
+		final key = CGenericSpecializationContract.classInstanceKey(path, arguments.map(argument -> argument.key));
+		if (!constructedClasses.exists(key)) {
+			constructedClasses.set(key, {
+				key: key,
+				reference: reference,
+				arguments: arguments,
+				reason: new CGenericSpecializationReason(callerFunctionId, HaxeSourceSpan.fromPosition(position, callerSourcePath), position)
+			});
 			dispatchInputVersion++;
 		}
 		return selectedImplementations();
 	}
 
 	public function collectCall(expression:TypedExpr, callerFunctionId:String, callerSourcePath:String,
-			callerSpecialization:Null<CGenericFunctionSpecialization>, specialize:CBodyInstanceMethodSpecializer):Array<CBodyFunctionInput> {
+			callerSpecialization:Null<CGenericFunctionSpecialization>):Array<CBodyFunctionInput> {
 		final call = switch expression.expr {
 			case TCall(callee, arguments):
 				final access = instanceAccess(callee);
@@ -364,12 +382,15 @@ class CBodyDispatchCatalog {
 		final slots = [for (slot in slotsById) slot];
 		slots.sort((left, right) -> compareUtf8(left.id, right.id));
 		final tables:Array<CBodyVirtualTableInput> = [];
-		final classPaths = [for (path in constructedClasses.keys()) path];
-		classPaths.sort(compareUtf8);
-		for (path in classPaths) {
-			final classReference = constructedClasses.get(path);
-			if (classReference == null)
-				continue;
+		final constructed = [for (value in constructedClasses) value];
+		constructed.sort((left, right) -> {
+			final byPath = compareUtf8(classPath(left.reference.get()), classPath(right.reference.get()));
+			return byPath != 0 ? byPath : compareUtf8(left.key, right.key);
+		});
+		for (instance in constructed) {
+			final classReference = instance.reference;
+			final classArguments = instance.arguments.map(argument -> argument.type);
+			final suffix = instanceSuffix(instance);
 			final root = hierarchyRoot(classReference);
 			final layoutId = layoutId(root);
 			final layoutSlots = slots.filter(slot -> !slot.owner.get().isInterface && slot.layoutId == layoutId);
@@ -377,14 +398,15 @@ class CBodyDispatchCatalog {
 				final entries:Array<CBodyVirtualTableEntryInput> = [];
 				for (slot in layoutSlots) {
 					final required = isDescendant(classReference, slot.owner);
-					final implementation = required ? effectiveMethod(classReference, slot) : null;
+					final implementation = implementationFor(instance, slot);
 					if (implementation != null) {
 						slot.implementationIds.set(CBodyLowering.functionInputId(implementation), true);
 						slotsByMethodId.set(CBodyLowering.functionInputId(implementation), slot);
 					}
 					entries.push({slotId: slot.id, implementation: implementation, required: required});
 				}
-				tables.push(new CBodyVirtualTableInput(tableId(classReference), layoutId, classReference, root, sourcePath(classReference), entries));
+				tables.push(new CBodyVirtualTableInput(tableId(classReference) + suffix, layoutId, classReference, classArguments, root,
+					sourcePath(classReference), entries));
 			}
 			final interfaceLayouts:Map<String, Array<CBodyVirtualSlotInput>> = [];
 			for (slot in slots) {
@@ -406,15 +428,15 @@ class CBodyDispatchCatalog {
 				final interfaceReference = interfaceSlots[0].rootClass;
 				final interfaceEntries:Array<CBodyVirtualTableEntryInput> = [];
 				for (slot in interfaceSlots) {
-					final implementation = effectiveMethod(classReference, slot);
+					final implementation = implementationFor(instance, slot);
 					if (implementation != null) {
 						slot.implementationIds.set(CBodyLowering.functionInputId(implementation), true);
 						slotsByMethodId.set(CBodyLowering.functionInputId(implementation), slot);
 					}
 					interfaceEntries.push({slotId: slot.id, implementation: implementation, required: true});
 				}
-				tables.push(new CBodyVirtualTableInput(interfaceTableId(classReference, interfaceReference), interfaceLayoutId, classReference,
-					interfaceReference, sourcePath(classReference), interfaceEntries));
+				tables.push(new CBodyVirtualTableInput(interfaceTableId(classReference, interfaceReference) + suffix, interfaceLayoutId, classReference,
+					classArguments, interfaceReference, sourcePath(classReference), interfaceEntries));
 			}
 		}
 		tables.sort((left, right) -> compareUtf8(left.id, right.id));
@@ -433,12 +455,9 @@ class CBodyDispatchCatalog {
 	**/
 	function validateClosedGenericCalls():Void {
 		for (admission in closedGenericCallAdmissions) {
-			if (!constructedClosedClasses.exists(admission.receiverKey))
+			if (!constructedClasses.exists(admission.receiverKey))
 				unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-no-reachable-construction:${admission.methodId})');
 			for (candidate in constructedClasses)
-				if (isDistinctDescendant(candidate, admission.declaration))
-					unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-multiple-effective-targets:${admission.methodId})');
-			for (candidate in constructedClosedClasses)
 				if (isDistinctDescendant(candidate.reference, admission.declaration))
 					unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-multiple-effective-targets:${admission.methodId})');
 		}
@@ -596,23 +615,9 @@ class CBodyDispatchCatalog {
 		if (selectedVersion == dispatchInputVersion)
 			return selectedResult.copy();
 		final result:Map<String, CBodyFunctionInput> = [];
-		for (classReference in constructedClasses) {
-			final classKey = classPath(classReference.get());
-			var bySlot = implementationsByClassAndSlot.get(classKey);
-			if (bySlot == null) {
-				bySlot = [];
-				implementationsByClassAndSlot.set(classKey, bySlot);
-			}
+		for (instance in constructedClasses)
 			for (slot in slotsById) {
-				var implementation:Null<CBodyFunctionInput>;
-				if (bySlot.exists(slot.id)) {
-					implementation = bySlot.get(slot.id);
-				} else {
-					final applicable = slot.owner.get()
-						.isInterface ? implementsInterface(classReference, slot.owner) : isDescendant(classReference, slot.owner);
-					implementation = applicable ? effectiveMethod(classReference, slot) : null;
-					bySlot.set(slot.id, implementation);
-				}
+				final implementation = implementationFor(instance, slot);
 				if (implementation == null)
 					continue;
 				final id = CBodyLowering.functionInputId(implementation);
@@ -620,7 +625,6 @@ class CBodyDispatchCatalog {
 				slotsByMethodId.set(id, slot);
 				result.set(id, implementation);
 			}
-		}
 		final values = [for (value in result) value];
 		values.sort((left, right) -> compareUtf8(CBodyLowering.functionInputId(left), CBodyLowering.functionInputId(right)));
 		selectedVersion = dispatchInputVersion;
@@ -628,8 +632,32 @@ class CBodyDispatchCatalog {
 		return values.copy();
 	}
 
-	function effectiveMethod(classReference:Ref<ClassType>, slot:CBodyVirtualSlotInput):Null<CBodyFunctionInput> {
-		var current:Null<Ref<ClassType>> = classReference;
+	/** Find the method body that this constructed class runs for one slot, or null. */
+	function implementationFor(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Null<CBodyFunctionInput> {
+		var bySlot = implementationsByClassAndSlot.get(instance.key);
+		if (bySlot == null) {
+			bySlot = [];
+			implementationsByClassAndSlot.set(instance.key, bySlot);
+		}
+		if (bySlot.exists(slot.id))
+			return bySlot.get(slot.id);
+		final applicable = slot.owner.get().isInterface ? implementsInterface(instance.reference, slot.owner) : isDescendant(instance.reference, slot.owner);
+		final implementation = applicable ? effectiveMethod(instance, slot) : null;
+		bySlot.set(slot.id, implementation);
+		return implementation;
+	}
+
+	/**
+		Walk from the constructed class to its superclasses and take the first body.
+
+		A generic class on the way needs a body for the exact type arguments. Each
+		step applies them to the arguments of the next superclass, so `class
+		B extends G<Int>` gets the `Int` body of `G`. Without this step the table
+		would name the open body of `G`, which has no C function.
+	**/
+	function effectiveMethod(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Null<CBodyFunctionInput> {
+		var current:Null<Ref<ClassType>> = instance.reference;
+		var parameters = instance.arguments.map(argument -> argument.type);
 		while (current != null) {
 			final definition = current.get();
 			for (field in definition.fields.get()) {
@@ -639,7 +667,7 @@ class CBodyDispatchCatalog {
 					case FMethod(MethNormal) | FMethod(MethInline):
 						final id = CBodyLowering.methodId(classPath(definition), field.name);
 						final input = methodsById.get(id);
-						return input;
+						return input == null || definition.params.length == 0 ? input : closedMethod(input, parameters, instance.reason);
 					case FMethod(MethDynamic):
 						unsupportedAt(field.pos, sourcePath(current), 'virtual-implementation-dynamic-requires-E3.T08:${field.name}');
 					case FMethod(MethMacro) | FVar(_, _):
@@ -648,10 +676,27 @@ class CBodyDispatchCatalog {
 			}
 			if (!slot.owner.get().isInterface && sameClass(current, slot.owner))
 				break;
-			current = definition.superClass == null ? null : definition.superClass.t;
+			final parent = definition.superClass;
+			current = parent == null ? null : parent.t;
+			if (parent != null)
+				parameters = parent.params.map(parameter -> TypeTools.applyTypeParameters(parameter, definition.params, parameters));
 		}
 		return null;
 	}
+
+	/** Select the body of a generic class method for its exact class arguments. */
+	function closedMethod(input:CBodyFunctionInput, parameters:Array<Type>, reason:CGenericSpecializationReason):CBodyFunctionInput {
+		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
+		final node = 'virtual-implementation-owner:${CBodyLowering.functionInputId(input)}';
+		return specialize(input,
+			parameters.map(parameter -> canonicalizer.normalize(parameter, reason.position,
+				(position, failure) -> unsupportedAt(position, reason.source.file, failure), node)),
+			reason);
+	}
+
+	/** Tell tables of `G<Int>` and `G<String>` apart; an ordinary class keeps its short ID. */
+	static function instanceSuffix(instance:CBodyConstructedClassInput):String
+		return instance.arguments.length == 0 ? "" : "." + Sha256.encode(instance.key);
 
 	function slotRoot(owner:Ref<ClassType>, field:Ref<ClassField>):{owner:Ref<ClassType>, field:ClassField} {
 		var currentOwner = owner;
@@ -1305,7 +1350,7 @@ class CBodyDispatchPreparer {
 				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot-overloads-not-admitted:${input.id}');
 			final signature = functionSignature(input.field.type, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}');
 			final ownerClass = input.owner.get()
-				.isInterface ? null : requireClass(input.owner, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:owner');
+				.isInterface ? null : requireClass(input.owner, [], input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:owner');
 			final ownerInterface = input.owner.get()
 				.isInterface ? requireInterface(input.owner, input.field.pos, input.sourcePath, 'interface-slot:${input.id}:owner') : null;
 			final parameterTypes:Array<CBodyValueType> = [];
@@ -1346,7 +1391,7 @@ class CBodyDispatchPreparer {
 		for (id in layoutIds) {
 			final rawSlot = firstRawSlot(id);
 			final rootClass = rawSlot.rootClass.get()
-				.isInterface ? null : requireClass(rawSlot.rootClass, rawSlot.rootClass.get().pos, rawSlot.sourcePath, 'virtual-layout:$id:root');
+				.isInterface ? null : requireClass(rawSlot.rootClass, [], rawSlot.rootClass.get().pos, rawSlot.sourcePath, 'virtual-layout:$id:root');
 			final rootInterface = rawSlot.rootClass.get()
 				.isInterface ? requireInterface(rawSlot.rootClass, rawSlot.rootClass.get().pos, rawSlot.sourcePath, 'interface-layout:$id:root') : null;
 			final source = HaxeSourceSpan.fromPosition(rawSlot.rootClass.get().pos, rawSlot.sourcePath);
@@ -1388,8 +1433,11 @@ class CBodyDispatchPreparer {
 			final layout = layoutsById.get(input.layoutId);
 			if (layout == null)
 				throw new CBodyEmissionError('dispatch table `${input.id}` refers to unknown layout `${input.layoutId}`');
-			final classValue = requireClass(input.classReference, input.classReference.get().pos, input.sourcePath, 'virtual-table:${input.id}:class');
+			final classValue = requireClass(input.classReference, input.classArguments, input.classReference.get().pos, input.sourcePath,
+				'virtual-table:${input.id}:class');
 			final tablePath = layout.isInterface() ? ["compiler", "interface-dispatch", classValue.haxePath, layout.id] : ["compiler", "virtual-dispatch", classValue.haxePath];
+			if (input.classArguments.length != 0)
+				tablePath.push(classValue.instanceId);
 			final tableRequest = new CSymbolRequest(layout.isInterface() ? CSKInterfaceTable : CSKVTable, tablePath, CNSOrdinary("translation-unit"),
 				CSVInternal);
 			context.symbols.register(tableRequest);
@@ -1409,8 +1457,10 @@ class CBodyDispatchPreparer {
 				final implementationOwnerReference = implementation.instanceOwner;
 				if (implementationOwnerReference == null)
 					throw new CBodyEmissionError('virtual implementation `${CBodyLowering.functionInputId(implementation)}` lost its instance owner');
-				final implementationOwner = requireClass(implementationOwnerReference, implementation.expression.pos, implementation.sourcePath,
-					'virtual-implementation:${CBodyLowering.functionInputId(implementation)}:owner');
+				final specialization = implementation.specialization;
+				final ownerArguments = specialization == null ? [] : specialization.ownerArguments.map(argument -> argument.type);
+				final implementationOwner = requireClass(implementationOwnerReference, ownerArguments, implementation.expression.pos,
+					implementation.sourcePath, 'virtual-implementation:${CBodyLowering.functionInputId(implementation)}:owner');
 				validateImplementation(slot, implementation, implementationOwnerReference);
 				final implementationId = CBodyLowering.functionInputId(implementation);
 				var thunk:Null<CPreparedVirtualThunk> = null;
@@ -1436,7 +1486,9 @@ class CBodyDispatchPreparer {
 	}
 
 	function validateImplementation(slot:CPreparedVirtualSlot, input:CBodyFunctionInput, owner:Ref<ClassType>):Void {
-		final signature = functionSignature(input.fieldType, input.expression.pos, input.sourcePath,
+		final specialization = input.specialization;
+		final methodType = specialization == null ? input.fieldType : specialization.apply(input.fieldType);
+		final signature = functionSignature(methodType, input.expression.pos, input.sourcePath,
 			'virtual-implementation:${CBodyLowering.functionInputId(input)}');
 		if (signature.arguments.length != slot.parameters.length) {
 			unsupportedAt(input.expression.pos, input.sourcePath,
@@ -1503,8 +1555,8 @@ class CBodyDispatchPreparer {
 		throw new CBodyEmissionError('dispatch preparation lost raw layout `$layoutId`');
 	}
 
-	function requireClass(reference:Ref<ClassType>, position:Position, sourcePath:String, node:String):CPreparedBodyClass {
-		final mapping = valueType(TInst(reference, []), reference, position, sourcePath, node);
+	function requireClass(reference:Ref<ClassType>, arguments:Array<Type>, position:Position, sourcePath:String, node:String):CPreparedBodyClass {
+		final mapping = valueType(TInst(reference, arguments), reference, position, sourcePath, node);
 		final value = mapping.classValue();
 		if (value == null)
 			return unsupportedAt(position, sourcePath, '$node:not-concrete-class');

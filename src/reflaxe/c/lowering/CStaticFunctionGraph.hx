@@ -70,7 +70,8 @@ class CStaticFunctionGraphCollector {
 
 	public function collect(entry:CBodyFunctionInput, program:TypedProgramInput, ?initializers:Array<CBodyInitializerInput>):CStaticFunctionGraph {
 		CPhaseTiming.startProgressDetail("dispatch catalog analysis");
-		dispatchCatalog = new CBodyDispatchCatalog(context, program);
+		dispatchCatalog = new CBodyDispatchCatalog(context, program,
+			(base, arguments, reason) -> specializedInput(base, requireSpecialization(base, arguments, reason)));
 		CPhaseTiming.stopProgressDetail("dispatch catalog analysis");
 		CPhaseTiming.startProgressDetail("reachable input indexing");
 		final available = staticFunctionInputs(program);
@@ -181,7 +182,9 @@ class CStaticFunctionGraphCollector {
 				if (currentConstructor != null && target != null) {
 					addConstructorDependency(currentConstructor.id, target.id, expression.pos, constructorDependencies);
 				}
-				for (method in requireDispatchCatalog().markConstructed(classReference, parameters, caller.specialization, expression.pos, caller.sourcePath))
+				final callerId = currentConstructor == null ? CBodyLowering.functionInputId(caller) : currentConstructor.id;
+				for (method in requireDispatchCatalog().markConstructed(classReference, parameters, callerId, caller.specialization, expression.pos,
+					caller.sourcePath))
 					add(method, byId, pending);
 			case TCall(callee, _) if (currentConstructor != null && isSuperCall(callee)):
 				final baseId = currentConstructor.baseConstructorId;
@@ -195,8 +198,7 @@ class CStaticFunctionGraphCollector {
 				}
 			case TCall(callee, _) if (isOrdinaryInstanceCall(callee)):
 				final callerId = currentConstructor == null ? CBodyLowering.functionInputId(caller) : currentConstructor.id;
-				for (method in requireDispatchCatalog().collectCall(expression, callerId, caller.sourcePath, caller.specialization,
-					(base, arguments, reason) -> specializedInput(base, requireSpecialization(base, arguments, reason))))
+				for (method in requireDispatchCatalog().collectCall(expression, callerId, caller.sourcePath, caller.specialization))
 					add(method, byId, pending);
 			case TCall(callee, arguments)
 				if (!isCompilerIntrinsicCall(callee)

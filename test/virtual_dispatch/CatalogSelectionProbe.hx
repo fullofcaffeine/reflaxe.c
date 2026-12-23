@@ -94,7 +94,8 @@ class CatalogSelectionProbe {
 	}
 
 	static function fresh(program:TypedProgramInput):CBodyDispatchCatalog
-		return new CBodyDispatchCatalog(new CompilationContext(reflaxe.c.CProfile.Portable), program);
+		return new CBodyDispatchCatalog(new CompilationContext(reflaxe.c.CProfile.Portable), program,
+			(_, _, _) -> throw new haxe.Exception("non-generic catalog fixture requested specialization"));
 
 	static function reference(name:String):Ref<ClassType>
 		return switch Context.getType("CatalogSubject." + name) {
@@ -104,7 +105,7 @@ class CatalogSelectionProbe {
 
 	static function construct(catalog:CBodyDispatchCatalog, name:String):Array<CBodyFunctionInput> {
 		final type = reference(name);
-		return catalog.markConstructed(type, [], null, type.get().pos, "CatalogSubject.hx");
+		return catalog.markConstructed(type, [], "function.CatalogSubject.probe", null, type.get().pos, "CatalogSubject.hx");
 	}
 
 	/** Use the authored call tree, preserving its field reference and source position. */
@@ -131,8 +132,7 @@ class CatalogSelectionProbe {
 		visit(expression);
 		if (found == null)
 			throw new haxe.Exception('no authored invocation in $name');
-		return catalog.collectCall(found, 'function.CatalogSubject.$name', "CatalogSubject.hx", null,
-			(_, _, _) -> throw new haxe.Exception("non-generic catalog fixture requested specialization"));
+		return catalog.collectCall(found, 'function.CatalogSubject.$name', "CatalogSubject.hx", null);
 	}
 
 	static function expect(actual:Array<CBodyFunctionInput>, expected:Array<String>):Void {
