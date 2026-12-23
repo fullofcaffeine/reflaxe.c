@@ -30,6 +30,7 @@ DISCOVERY = CASE / "discovery"
 RESULTS = CASE / "results"
 NULLS = CASE / "nulls"
 UNKNOWN_NULL = CASE / "unknown-null"
+MEMBER_NAMES = CASE / "member-names"
 FLOWS = CASE / "flows"
 READS = CASE / "reads"
 NULL_MEMBER = CASE / "null-member"
@@ -37,6 +38,8 @@ NULL_METHOD = CASE / "null-method"
 NULL_SCALAR = CASE / "null-scalar"
 NULL_FUNCTION = CASE / "null-function"
 NUMBERS = CASE / "numbers"
+# `hxc_value hxc_value;` or `hxc_value (*hxc_value)(...)` without a tag word before the type.
+HIDDEN_TYPE = re.compile(r"(?<!struct )(?<!enum )\b(hxc_\w+) (?:\(\*)?\1\b")
 DISCOVERY_EXPECTED = "3:4:5:6:7:true:9:11\n"
 SCALAR = CASE / "scalar"
 TYPED = CASE / "typed"
@@ -884,8 +887,19 @@ def compile_and_run(
 
 
 def compile_cpp_header(toolchain: Toolchain, project: Path, build: Path) -> None:
-    """Compile the generated public include graph as strict C++17."""
+    """Compile the generated public include graph as strict C++17.
 
+    A member may not hide the type that it is declared with. Clang rejects such a
+    header only when a later member uses the type too, but g++ always does. The
+    search makes a run with Clang alone fail as well.
+    """
+
+    for header in sorted((project / "include").rglob("*.h")):
+        hidden = HIDDEN_TYPE.search(header.read_text(encoding="utf-8"))
+        if hidden is not None:
+            raise DynamicLoweringFailure(
+                f"{header.relative_to(project).as_posix()}: a member hides its own type in C++: {hidden.group(0)!r}"
+            )
     probe = build / f"header-{toolchain.family}.cpp"
     probe.write_text('#include "hxc/program.h"\nint main() { return 0; }\n', encoding="utf-8")
     command = [
@@ -1035,6 +1049,7 @@ def main() -> None:
         run_result_case(root, toolchains)
         run_eval_comparison(root, toolchains, "nulls", NULLS, "text:true:true:false:")
         run_eval_comparison(root, toolchains, "unknown-null", UNKNOWN_NULL, "plain:null-some+some+")
+        run_eval_comparison(root, toolchains, "member-names", MEMBER_NAMES, "item0:0\n")
         run_eval_comparison(root, toolchains, "flows", FLOWS, "branch:true:false:false:false")
         run_eval_comparison(root, toolchains, "reads", READS, "branch-base:1\nbranch-other:2\n")
         run_eval_comparison(root, toolchains, "numbers", NUMBERS, "equal:true:true:false:false\n")

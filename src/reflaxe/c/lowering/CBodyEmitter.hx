@@ -4431,7 +4431,7 @@ class CBodyEmitter {
 			if (mapping == null || tag == null || fieldName == null)
 				return fail(("managed Dynamic adapter `" + adapter.prepared.id + "` lost its exact wrapper layout"));
 			final field = typedDeclarator(mapping.irType, DName(fieldName));
-			result.push(DStruct(tag, [
+			result.push(structDefinition(tag, [
 				{
 					type: field.type,
 					declarator: field.declarator,
@@ -4439,7 +4439,7 @@ class CBodyEmitter {
 					alignments: [],
 					attributes: []
 				}
-			], []));
+			]));
 		}
 		return result;
 	}
@@ -4553,6 +4553,79 @@ class CBodyEmitter {
 	public function orderedAggregateInstanceIds():Array<String>
 		return aggregateInstanceOrder.copy();
 
+	/**
+		Define one struct that C++ can read too.
+
+		A Haxe field `value` of type Dynamic is the member `hxc_value` of the runtime
+		type `hxc_value`. C keeps the two names apart. In C++ the member hides the
+		type name inside the struct, and g++ rejects `hxc_value hxc_value;`. When a
+		member has the name of a type, this function writes that type as
+		`struct hxc_value`, which both languages accept. Other structs keep the
+		shorter form.
+	**/
+	function structDefinition(tag:CIdentifier, fields:Array<CField>):CDecl {
+		final memberNames:Map<String, Bool> = [];
+		for (field in fields) {
+			final name = declaredName(field.declarator);
+			if (name != null)
+				memberNames.set(name.value, true);
+		}
+		return DStruct(tag, [
+			for (field in fields)
+				{
+					type: withoutHiddenTypeName(field.type, memberNames),
+					declarator: withoutHiddenParameterTypes(field.declarator, memberNames),
+					bitWidth: field.bitWidth,
+					alignments: field.alignments,
+					attributes: field.attributes
+				}
+		], []);
+	}
+
+	/** The name that a declarator declares, or null for a type without a name. */
+	static function declaredName(declarator:CDeclarator):Null<CIdentifier>
+		return switch declarator {
+			case DName(name): name;
+			case DPointer(inner, _) | DArray(inner, _, _) | DFunction(inner, _) | DGroup(inner) | DAttributed(inner, _): declaredName(inner);
+		};
+
+	/**
+		Name a type by its struct tag when a member of the same struct hides it.
+
+		Generated members start with `hxc_`, and so do only the runtime's own types.
+		The ones that a field can hold by name are structs whose tag equals the name.
+	**/
+	static function withoutHiddenTypeName(type:CType, memberNames:Map<String, Bool>):CType
+		return switch type.spec {
+			case TNamed(name) if (memberNames.exists(name.value)): new CType(TStruct(name), type.qualifiers);
+			case TAtomic(element,
+				declarator): new CType(TAtomic(withoutHiddenTypeName(element, memberNames), withoutHiddenParameterTypes(declarator, memberNames)),
+					type.qualifiers);
+			case _: type;
+		};
+
+	/** Apply the same rule to the parameter types of a function pointer member. */
+	static function withoutHiddenParameterTypes(declarator:CDeclarator, memberNames:Map<String, Bool>):CDeclarator
+		return switch declarator {
+			case DName(_): declarator;
+			case DPointer(inner, qualifiers): DPointer(withoutHiddenParameterTypes(inner, memberNames), qualifiers);
+			case DArray(inner, bound, qualifiers): DArray(withoutHiddenParameterTypes(inner, memberNames), bound, qualifiers);
+			case DGroup(inner): DGroup(withoutHiddenParameterTypes(inner, memberNames));
+			case DAttributed(inner, attributes): DAttributed(withoutHiddenParameterTypes(inner, memberNames), attributes);
+			case DFunction(inner, parameters):
+				DFunction(withoutHiddenParameterTypes(inner, memberNames), switch parameters {
+					case FPPrototype(params, variadic): FPPrototype([
+							for (param in params)
+								{
+									type: withoutHiddenTypeName(param.type, memberNames),
+									declarator: withoutHiddenParameterTypes(param.declarator, memberNames),
+									attributes: param.attributes
+								}
+						], variadic);
+					case _: parameters;
+				});
+		};
+
 	/** One complete aggregate definition; ownership remains a project-plan fact. */
 	public function aggregateDefinition(instanceId:String):CDecl {
 		final order = requireAggregateFieldOrder(instanceId);
@@ -4568,7 +4641,7 @@ class CBodyEmitter {
 				attributes: []
 			});
 		}
-		return DStruct(requireAggregateTag(instanceId), fields, []);
+		return structDefinition(requireAggregateTag(instanceId), fields);
 	}
 
 	/** Forward declarations for direct optional values used across module headers. */
@@ -4586,7 +4659,7 @@ class CBodyEmitter {
 	public function optionalDefinition(planId:String):CDecl {
 		final optional = requireOptionalPlan(planId);
 		final payload = typedDeclarator(optional.prepared.payload.irType, DName(optional.payloadName));
-		return DStruct(optional.cTag, [
+		return structDefinition(optional.cTag, [
 			{
 				type: new CType(TBool),
 				declarator: DName(optional.presenceName),
@@ -4601,7 +4674,7 @@ class CBodyEmitter {
 				alignments: [],
 				attributes: []
 			}
-		], []);
+		]);
 	}
 
 	public function optionalPayloadType(planId:String):HxcIRTypeRef
@@ -4656,7 +4729,7 @@ class CBodyEmitter {
 					continue;
 				fail(("virtual layout `" + layout.id + "` has no reachable slots"));
 			}
-			result.push(DStruct(layout.cTag, fields, []));
+			result.push(structDefinition(layout.cTag, fields));
 		}
 		return result;
 	}
@@ -6885,7 +6958,7 @@ class CBodyEmitter {
 		}
 		if (fields.length == 0)
 			fail('class instance `$instanceId` would emit an invalid empty strict-C11 struct');
-		return DStruct(requireClassTag(instanceId), fields, []);
+		return structDefinition(requireClassTag(instanceId), fields);
 	}
 
 	public function enumDefinitions():Array<CDecl> {
@@ -6963,7 +7036,7 @@ class CBodyEmitter {
 							attributes: []
 						});
 					}
-					result.push(DStruct(requireEnumCasePayloadStructTag(instanceId, caseName), fields, []));
+					result.push(structDefinition(requireEnumCasePayloadStructTag(instanceId, caseName), fields));
 				}
 				final unionFields:Array<CField> = [];
 				for (caseName in requireEnumCaseOrder(instanceId)) {
