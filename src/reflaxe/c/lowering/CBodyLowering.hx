@@ -729,6 +729,9 @@ class CBodyLowering {
 			functionContributionSnapshot(aggregateRegistry, dynamicRegistry, enumConstructorAdapters, functionLiterals));
 		CPhaseTiming.stopDetail(functionConstructionTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionConstruction));
+		// Discovery cannot foresee that a String choice typed Dynamic is lowered as a
+		// plain String. Only the finished functions show which plan entries have a reader.
+		dynamicRegistry.retainUsed(usedDynamicOperations(built));
 		final retainedIterators = hasRuntimeFeature(built, "iterator") ? preparedIterators : [];
 		CPhaseTiming.startProgressDetail(Std.string(CDTHxcIRProgramAssembly));
 		final programAssemblyTimer = CPhaseTiming.startDetail(CDTHxcIRProgramAssembly);
@@ -927,6 +930,25 @@ class CBodyLowering {
 			retainedIterators, preparedIntMaps, loweredStringMaps, loweredTypedMaps, preparedBytes, loweredOptionals, loweredDynamicPlan, loweredConstructors,
 			loweredDispatch, loweredImports, helpers, helperSelection.buildFacts().concat(loweredImports.buildFacts), symbolTable, boundsAbortName,
 			runtimeRequirements, managedProgram, completeHxcIRDump);
+	}
+
+	/** Collect the planned Dynamic operations that the finished functions name. */
+	static function usedDynamicOperations(functions:Array<BuiltBodyFunction>):Map<String, Bool> {
+		final result:Map<String, Bool> = [];
+		for (fn in functions)
+			for (block in fn.ir.blocks)
+				for (instruction in block.instructions)
+					switch instruction.kind {
+						case IRIODynamic(operation):
+							switch operation {
+								case IRDBox(_, id) | IRDBoxNull(id) | IRDBoxTypeToken(id) | IRDUnbox(_, id, _) | IRDGet(_, id, _) | IRDSet(_, _, id, _) |
+									IRDCall(_, _, id, _) | IRDInvoke(_, _, id, _) | IRDEqual(_, _, id):
+									result.set(id, true);
+								case IRDIsNull(_):
+							}
+						case _:
+					}
+		return result;
 	}
 
 	/**
@@ -16297,6 +16319,7 @@ private class FunctionBuilder {
 			loweredElement = stabilizeFreshManagedBytes(loweredElement, element.pos, 'array-literal-element-$index');
 			loweredElement = stabilizeFreshManagedEnum(loweredElement, element.pos, 'array-literal-element-$index');
 			loweredElement = stabilizeFreshManagedAggregate(loweredElement, element.pos, 'array-literal-element-$index');
+			loweredElement = stabilizeFreshManagedOptional(loweredElement, element.pos, 'array-literal-element-$index');
 			stagedArguments.push(stageFlowValue(loweredElement, element, laterExpressionCreatesFlow(elements, index), 'array-literal-element-$index'));
 		}
 		final arguments = restoreCallArguments(stagedArguments, "array-literal-element");
