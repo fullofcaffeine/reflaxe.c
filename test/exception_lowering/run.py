@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -58,6 +59,65 @@ def require_success(result: subprocess.CompletedProcess[str], label: str) -> Non
 		raise ExceptionLoweringFailure(
 			f"{label} failed with {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
 		)
+
+
+def native_compilers() -> list[str]:
+	"""Return one Clang and one real GCC when the host has them.
+
+	The two families warn about different things around `setjmp`. On macOS the
+	command `gcc` is Clang, so a versioned GCC is also tried.
+	"""
+	found: dict[str, str] = {}
+	for name in ("clang", "gcc", *(f"gcc-{version}" for version in range(20, 10, -1))):
+		command = shutil.which(name)
+		if command is None:
+			continue
+		identity = run([command, "--version"], cwd=ROOT, timeout=10)
+		family = "clang" if "clang" in identity.stdout.lower() else "gcc"
+		if identity.returncode == 0:
+			found.setdefault(family, command)
+	if not found:
+		raise ExceptionLoweringFailure("strict native exception proof requires Clang or GCC")
+	return [found[family] for family in ("clang", "gcc") if family in found]
+
+
+SANITIZED = ("-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined")
+
+
+def build_and_run(
+	output: Path, label: str, *, builds: tuple[tuple[str, ...], ...] = (("-O2",), ("-O3",)),
+	flags: tuple[str, ...] = (), extra_sources: tuple[Path, ...] = (),
+) -> list[tuple[str, subprocess.CompletedProcess[str]]]:
+	"""Build one generated project without warnings by each compiler, then run it.
+
+	The builds are independent and run three at a time. A sanitized build uses
+	only the first compiler, because its runtime library is often missing for a
+	second one.
+	"""
+	sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
+	includes = [f"-I{path}" for path in (output / "include", output / "runtime" / "include") if path.is_dir()]
+	compilers = native_compilers()
+	jobs = [
+		(compiler, build) for build in builds for compiler in (compilers[:1] if build == SANITIZED else compilers)
+	]
+
+	def one(index: int, compiler: str, build: tuple[str, ...]) -> tuple[str, subprocess.CompletedProcess[str]]:
+		name = f"{label} {Path(compiler).name} {build[0]}"
+		executable = output / f"program-{index}"
+		require_success(
+			run(
+				[
+					compiler, "-std=c11", *build, "-Wall", "-Wextra", "-Werror", "-pedantic", *flags, *includes,
+					*(str(source) for source in (*sources, *extra_sources)), "-o", str(executable), "-lm",
+				],
+				cwd=ROOT, timeout=60,
+			),
+			f"{name} strict native compile",
+		)
+		return name, run([str(executable)], cwd=HERE, timeout=10)
+
+	with ThreadPoolExecutor(max_workers=3) as pool:
+		return list(pool.map(lambda job: one(job[0], *job[1]), enumerate(jobs)))
 
 
 def reported_hxcir(result: subprocess.CompletedProcess[str], label: str) -> str:
@@ -142,33 +202,8 @@ def prove_generated_c(output: Path, connect: str) -> None:
 	if "catch_message" in module or "hxrt" in module.lower():
 		raise ExceptionLoweringFailure("incompatible unused catch introduced payload storage or hxrt")
 
-	sources = [output / "src" / "hxc" / "main.c", output / "src" / "modules" / "Main.c"]
-	compilers = [compiler for compiler in (shutil.which("clang"), shutil.which("gcc")) if compiler]
-	if not compilers:
-		raise ExceptionLoweringFailure("strict native exception proof requires Clang or GCC")
-	for compiler in compilers:
-		for optimization in ("-O0", "-O2"):
-			executable = output / f"exception-{Path(compiler).name}-{optimization[1:]}"
-			result = run(
-				[
-					compiler,
-					"-std=c11",
-					optimization,
-					"-Wall",
-					"-Wextra",
-					"-Werror",
-					"-pedantic",
-					"-I",
-					str(output / "include"),
-					*[str(source) for source in sources],
-					"-o",
-					str(executable),
-				],
-				cwd=ROOT,
-				timeout=30,
-			)
-			require_success(result, f"{Path(compiler).name} {optimization} exception compile")
-			require_success(run([str(executable)], cwd=ROOT, timeout=10), f"{Path(compiler).name} {optimization} exception execution")
+	for name, result in build_and_run(output, "closed exception", builds=(("-O0",), ("-O2",), ("-O3",))):
+		require_success(result, f"{name} execution")
 
 
 def prove_cleanup_before_catch(output: Path, connect: str) -> None:
@@ -201,33 +236,8 @@ def prove_cleanup_before_catch(output: Path, connect: str) -> None:
 	if module.count("hxc_array_ref_release") != 2:
 		raise ExceptionLoweringFailure("normal and exceptional Array cleanup paths drifted")
 
-	compiler = shutil.which("clang") or shutil.which("gcc")
-	if compiler is None:
-		raise ExceptionLoweringFailure("managed cleanup proof requires Clang or GCC")
-	sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
-	executable = output / "exception-cleanup"
-	result = run(
-		[
-			compiler,
-			"-std=c11",
-			"-O2",
-			"-Wall",
-			"-Wextra",
-			"-Werror",
-			"-pedantic",
-			"-I",
-			str(output / "include"),
-			"-I",
-			str(output / "runtime" / "include"),
-			*[str(source) for source in sources],
-			"-o",
-			str(executable),
-		],
-		cwd=ROOT,
-		timeout=30,
-	)
-	require_success(result, "managed cleanup strict native compile")
-	require_success(run([str(executable)], cwd=ROOT, timeout=10), "managed cleanup native execution")
+	for name, result in build_and_run(output, "managed cleanup"):
+		require_success(result, f"{name} execution")
 
 
 def prove_balanced_execution(output: Path, name: str, first_label: str, expected: str | None = None) -> None:
@@ -253,30 +263,14 @@ def prove_balanced_execution(output: Path, name: str, first_label: str, expected
 		),
 		f"{name} generation",
 	)
-	compiler = shutil.which("clang") or shutil.which("gcc")
-	if compiler is None:
-		raise ExceptionLoweringFailure(f"{name} proof requires Clang or GCC")
-	sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
-	for build, flags in (("o2", ["-O2"]), ("sanitized", ["-O1", "-fno-omit-frame-pointer", "-fsanitize=address,undefined"])):
-		executable = output / f"{name}-{build}"
-		require_success(
-			run(
-				[
-					compiler, "-std=c11", *flags, "-Wall", "-Wextra", "-Werror", "-pedantic",
-					"-Dmalloc=hxc_counted_malloc", "-Dfree=hxc_counted_free",
-					"-I", str(output / "include"), "-I", str(output / "runtime" / "include"),
-					*(str(source) for source in sources), str(counter), "-o", str(executable),
-				],
-				cwd=ROOT,
-				timeout=60,
-			),
-			f"{name} {build} native compile",
-		)
-		result = run([str(executable)], cwd=ROOT, timeout=10)
+	for build, result in build_and_run(
+		output, name, builds=(("-O2",), ("-O3",), SANITIZED),
+		flags=("-Dmalloc=hxc_counted_malloc", "-Dfree=hxc_counted_free"), extra_sources=(counter,),
+	):
 		balanced = re.fullmatch(r"allocations: [0-9]+, live at exit: 0\n", result.stderr)
 		if result.returncode != 0 or result.stdout != expected or balanced is None:
 			raise ExceptionLoweringFailure(
-				f"{name} {build}: exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr[:2000]!r}"
+				f"{build}: exit={result.returncode} stdout={result.stdout!r} stderr={result.stderr[:2000]!r}"
 			)
 
 
@@ -326,38 +320,8 @@ def prove_runtime_cross_call(output: Path, connect: str) -> None:
 				f"generated contained exception omitted marker {marker!r}"
 			)
 
-	compiler = shutil.which("clang") or shutil.which("gcc")
-	if compiler is None:
-		raise ExceptionLoweringFailure("contained exception proof requires Clang or GCC")
-	sources = sorted((output / "src").rglob("*.c")) + sorted(
-		(output / "runtime" / "src").glob("*.c")
-	)
-	executable = output / "exception-runtime"
-	result = run(
-		[
-			compiler,
-			"-std=c11",
-			"-O2",
-			"-Wall",
-			"-Wextra",
-			"-Werror",
-			"-pedantic",
-			"-I",
-			str(output / "include"),
-			"-I",
-			str(output / "runtime" / "include"),
-			*[str(source) for source in sources],
-			"-o",
-			str(executable),
-		],
-		cwd=ROOT,
-		timeout=30,
-	)
-	require_success(result, "contained exception strict native compile")
-	require_success(
-		run([str(executable)], cwd=ROOT, timeout=10),
-		"contained exception native execution",
-	)
+	for name, result in build_and_run(output, "contained exception"):
+		require_success(result, f"{name} execution")
 
 
 def prove_runtime_policy_rejection(output: Path, connect: str) -> None:
@@ -477,28 +441,13 @@ def prove_cross_function_accepted(root: Path, connect: str) -> None:
 	Each program must compile, build as strict C11, and print the recorded
 	Eval output, so an accepted program is also a correct one.
 	"""
-	compiler = shutil.which("clang") or shutil.which("gcc")
-	if compiler is None:
-		raise ExceptionLoweringFailure("cross-function acceptance proof requires Clang or GCC")
 	for main, expected in CROSS_FUNCTION_ACCEPTED:
 		output = root / main
 		require_success(compile_cross_function_case(main, output, connect), f"cross-function case {main}")
-		sources = sorted((output / "src").rglob("*.c")) + sorted((output / "runtime" / "src").glob("*.c"))
-		includes = ["-I", str(output / "include")]
-		if (output / "runtime" / "include").is_dir():
-			includes += ["-I", str(output / "runtime" / "include")]
-		executable = output / "program"
-		require_success(
-			run([compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic", *includes,
-				 *[str(source) for source in sources], "-o", str(executable), "-lm"], cwd=ROOT, timeout=60),
-			f"cross-function case {main} strict native compile",
-		)
-		result = run([str(executable)], cwd=HERE, timeout=10)
-		require_success(result, f"cross-function case {main} native execution")
-		if result.stdout != expected:
-			raise ExceptionLoweringFailure(
-				f"cross-function case {main} printed {result.stdout!r}; expected {expected!r}"
-			)
+		for name, result in build_and_run(output, f"cross-function case {main}", builds=(("-O2",),)):
+			require_success(result, f"{name} execution")
+			if result.stdout != expected:
+				raise ExceptionLoweringFailure(f"{name} printed {result.stdout!r}; expected {expected!r}")
 
 
 def available_port() -> int:
@@ -567,7 +516,7 @@ def main() -> int:
 			except subprocess.TimeoutExpired:
 				server.kill()
 				server.wait(timeout=5)
-	print("exception-lowering: OK")
+	print(f"exception-lowering: OK ({', '.join(Path(compiler).name for compiler in native_compilers())})")
 	return 0
 
 

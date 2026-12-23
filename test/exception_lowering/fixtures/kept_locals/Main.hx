@@ -200,6 +200,33 @@ class Main {
 		return step(fail, k) + turns + sum;
 	}
 
+	static inline function clamp(value:Int, high:Int):Int
+		return value > high ? high : value;
+
+	/**
+		Read locals that are set once before the `try`.
+
+		Their values cannot be lost. GCC still warns about such locals when they
+		stay in registers, and the test builds with warnings as errors.
+	**/
+	static function settled(k:Int, fail:Bool):Int {
+		final double = k * 2;
+		final chosen = k > 1 ? double : k + 9;
+		final limited = clamp(chosen * 3, 20);
+		final point:Point = {x: k, y: chosen};
+		final list = k > 1 ? [k, 2] : [4];
+		var steps = 0;
+		while (steps < k)
+			steps++;
+		final reached = steps;
+		try {
+			step(fail, k);
+		} catch (error:ExceptionPayload) {
+			return double + chosen * 10 + limited + point.y + list.length * 100 + list[0] + reached * 7 + steps;
+		}
+		return double + chosen + limited + point.x + list.length + reached;
+	}
+
 	static function main():Void {
 		var total = 0;
 		var caught = 0;
@@ -211,6 +238,7 @@ class Main {
 			total = (total * 3) % 100003 + nested(k, fail);
 			total = (total * 3) % 100003 + object(k, fail);
 			total = (total * 3) % 100003 + borrowed(k, fail);
+			total = (total * 3) % 100003 + settled(k, fail);
 			try {
 				total += skip(k, fail);
 			} catch (error:ExceptionPayload) {

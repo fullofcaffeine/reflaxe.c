@@ -20,7 +20,7 @@ import reflaxe.c.ir.HxcIRBlockGraph;
 	object across the jump.
 
 	A local needs a copy when it is declared before a `try` and written inside
-	it. All other locals stay plain.
+	it.
 
 	A copy cannot work for a local whose address is used, such as a class object
 	on the stack: other code can change it through that address, and an older copy
@@ -30,6 +30,13 @@ import reflaxe.c.ir.HxcIRBlockGraph;
 	read the local, so it keeps the last value in memory before each call and
 	reads it again in the handler. This is how C compilers work and tests check
 	it, but it is not a promise of the C standard, unlike the kept copy.
+
+	Every other local that is declared before a `try` is pinned too, also one with
+	a kept copy. The handler gets the correct value without this pin. But GCC
+	cannot always see that, and it warns with `-Wclobbered` when it keeps such a
+	local in a register across `setjmp`. A pinned local stays in memory, so there
+	is no register to warn about. The cost is that these locals cannot live in
+	registers. Functions without a runtime `try` have no pinned local.
 
 	The alternative is to make the local itself `volatile`. Then each runtime call
 	that takes its address would have to remove that qualifier, and C gives no
@@ -83,7 +90,7 @@ class CBodyThrowStatePlan {
 		final graph = HxcIRBlockGraph.of(fn);
 		for (region in regions) {
 			final written = writtenInsideOnly(graph, region.id);
-			pinEarlierLocals(graph, region.id, addressed);
+			pinEarlierLocals(graph, region.id);
 			final regionLocals:Array<String> = [];
 			for (local in fn.locals)
 				if (written.exists(local.id) && !addressed.exists(local.id)) {
@@ -121,13 +128,13 @@ class CBodyThrowStatePlan {
 	}
 
 	/**
-		Pin each addressed local that is declared before one `try`.
+		Pin each local that is declared before one `try`.
 
 		The walk goes backward from the block with the region's `setjmp`. A local
 		declared later cannot be changed by this `try`, so it stays unpinned and the
 		C compiler can still keep it in registers.
 	**/
-	function pinEarlierLocals(graph:HxcIRBlockGraph, regionId:String, addressed:Map<String, Bool>):Void {
+	function pinEarlierLocals(graph:HxcIRBlockGraph, regionId:String):Void {
 		final index = graph.index;
 		final seen = [for (_ in 0...index.blockCount) false];
 		final pending:Array<Int> = [];
@@ -145,7 +152,7 @@ class CBodyThrowStatePlan {
 				break;
 			for (instruction in index.block(slot).instructions) {
 				final declared = declaredLocal(instruction.kind);
-				if (declared != null && addressed.exists(declared)) {
+				if (declared != null) {
 					pinnedLocalByInstruction.set(instruction.id, declared);
 					pinsAddresses = true;
 				}
