@@ -519,6 +519,14 @@ The borrow is allowed only when the owner is a local or parameter that the
 function never assigns. If an assignment to that enum local exists, it could
 release the payload during the arm, so the binding retains its own reference.
 It also does so when the owner is not a local, such as a field or an element.
+
+A value read from an object field follows a similar rule. In
+`use(box.list, box.reset())` the second argument can replace the field, which
+releases the Array before `use` reads it. The expression keeps its own reference
+when some code in the program replaces that field and the expression can start
+such code. Other field reads only borrow the value. The same rule covers String,
+record, enum, and optional fields. `CBodyFieldReplacement` makes both decisions.
+
 An owned managed-element copy created only inside an `if` or switch arm remains
 fail-closed. Those sibling paths do not yet have independent typed cleanup
 scopes, so adding the arm-local owner to the function-wide cleanup list could

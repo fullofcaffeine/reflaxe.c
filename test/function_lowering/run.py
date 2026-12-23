@@ -44,6 +44,7 @@ OPTIONAL_ARGUMENT = FIXTURES / "optional"
 CALL_RESULTS = FIXTURES / "call_results"
 SHARED_REPLACEMENT = FIXTURES / "shared_replacement"
 PAYLOAD_REPLACEMENT = FIXTURES / "payload_replacement"
+FIELD_REPLACEMENT = FIXTURES / "field_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
 PRIVATE_OVERRIDE = FIXTURES / "private_override"
 CALLBACK_CAPTURE = FIXTURES / "callback_capture"
@@ -1795,6 +1796,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "call-results", CALL_RESULTS, "maps:")
         check_balanced_program(args.toolchain, "shared-replacement", SHARED_REPLACEMENT, "replaced:")
         check_balanced_program(args.toolchain, "payload-replacement", PAYLOAD_REPLACEMENT, "payload:")
+        check_balanced_program(args.toolchain, "field-replacement", FIELD_REPLACEMENT, "field:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
         check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
         check_balanced_program(args.toolchain, "callback-capture", CALLBACK_CAPTURE, "callback:")

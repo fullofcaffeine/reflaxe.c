@@ -586,10 +586,13 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("enum-constructor adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		final fieldReplacement = new CBodyFieldReplacement();
+		for (fn in prepared)
+			fieldReplacement.discover(fn.bodyExpression, fn.role.match(PBRConstructor(_)));
 		final builders:Array<FunctionBuilder> = [];
 		for (fn in prepared)
 			builders.push(new FunctionBuilder(context, fn, preparedById, constructorSignaturesById, globalRegistry, aggregateRegistry, dynamicRegistry,
-				enumConstructorAdapters, functionLiterals, preparedDispatch));
+				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement));
 		CPhaseTiming.stopDetail(functionPreparationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionPreparation));
 		// Representation is a whole-program decision. Discover local typed containers
@@ -666,7 +669,7 @@ class CBodyLowering {
 			dynamicRegistry.plan());
 		CPhaseTiming.stopDetail(representationCanonicalExportTimer);
 		final representationReplayRevisionTimer = CPhaseTiming.startDetail(CDTHxcIRRepresentationReplayRevision);
-		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById));
+		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById, fieldReplacement));
 		CPhaseTiming.stopDetail(representationReplayRevisionTimer);
 		CPhaseTiming.stopDetail(representationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRRepresentationPlanning));
@@ -989,7 +992,7 @@ class CBodyLowering {
 		does not trust a shortened digest as semantic evidence.
 	**/
 	function functionReplayProgramRevision(sharedProgram:HxcIRProgram, functionsById:Map<String, PreparedBodyFunction>,
-			constructorSignaturesById:Map<String, PreparedConstructorSignature>):String {
+			constructorSignaturesById:Map<String, PreparedConstructorSignature>, fieldReplacement:CBodyFieldReplacement):String {
 		final haxeVersion = Context.definedValue("haxe");
 		final lines = [
 			("body-function-replay schema=" + CBodyFunctionReplayCache.SCHEMA_VERSION),
@@ -998,6 +1001,7 @@ class CBodyLowering {
 			("build-mode=" + (replayPart(Std.string(context.buildMode)))),
 			"shared-program",
 			new HxcIRDumper().dumpBuilderProgram(sharedProgram),
+			"replaced-fields=" + replayPart(fieldReplacement.revision()),
 			"callables"
 		];
 		final functionIds = [for (id in functionsById.keys()) id];
@@ -4553,6 +4557,7 @@ private class FunctionBuilder {
 	final enumConstructorAdapters:EnumConstructorAdapterRegistry;
 	final functionLiterals:FunctionLiteralRegistry;
 	final dispatch:CPreparedBodyDispatch;
+	final fieldReplacement:CBodyFieldReplacement;
 	final functionContext:String;
 	final parameterValuesByCompilerId:Map<Int, LoweredValue> = [];
 	final capturedPlacesByCompilerId:Map<Int, CapturedPlaceBinding> = [];
@@ -4633,6 +4638,16 @@ private class FunctionBuilder {
 		limits the call depth of macros, and nested source uses a frame per level.
 	**/
 	var openOperandDepth:Int = 0;
+
+	/**
+		Whether an open expression can run code that replaces a field.
+
+		Set when `openOperandDepth` leaves zero. An inner expression narrows the
+		answer to itself while it is lowered, when its result cannot point into a
+		field value: in `use(o.xs[i], o.reset())` the element is already copied
+		when `reset` runs.
+	**/
+	var openOperandsRunCode:Bool = false;
 
 	/** Answer of `stableLocals`, or `null` before the first question. */
 	var stableLocalIds:Null<Map<Int, Bool>> = null;
@@ -4751,9 +4766,10 @@ private class FunctionBuilder {
 	public function new(context:CompilationContext, prepared:PreparedBodyFunction, functionsById:Map<String, PreparedBodyFunction>,
 			constructorSignaturesById:Map<String, PreparedConstructorSignature>, globalRegistry:BodyGlobalRegistry, aggregateRegistry:CBodyAggregateRegistry,
 			dynamicRegistry:CBodyDynamicRegistry, enumConstructorAdapters:EnumConstructorAdapterRegistry, functionLiterals:FunctionLiteralRegistry,
-			dispatch:CPreparedBodyDispatch) {
+			dispatch:CPreparedBodyDispatch, fieldReplacement:CBodyFieldReplacement) {
 		this.context = context;
 		this.prepared = prepared;
+		this.fieldReplacement = fieldReplacement;
 		this.input = prepared;
 		this.functionsById = functionsById;
 		this.constructorSignaturesById = constructorSignaturesById;
@@ -6471,6 +6487,8 @@ private class FunctionBuilder {
 				if (isLocalPlace(left))
 					lowerAssignment(expression, left, right, statementPosition);
 				else {
+					if (openOperandDepth == 0)
+						openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(right) || CBodyFieldReplacement.runsOtherCode(left);
 					openOperandDepth++;
 					lowerAssignment(expression, left, right, statementPosition);
 					openOperandDepth--;
@@ -6480,10 +6498,14 @@ private class FunctionBuilder {
 			case TCall(_, _) if (isEnumConstructorExpression(expression)):
 				lowerValue(expression);
 			case TCall(callee, arguments) if (isSuperCall(callee)):
+				if (openOperandDepth == 0)
+					openOperandsRunCode = true;
 				openOperandDepth++;
 				lowerSuperCall(expression, arguments);
 				openOperandDepth--;
 			case TCall(_, _):
+				if (openOperandDepth == 0)
+					openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(expression);
 				openOperandDepth++;
 				lowerIgnoredCall(expression);
 				openOperandDepth--;
@@ -8052,6 +8074,8 @@ private class FunctionBuilder {
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference) {
 				unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
 			}
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
 			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
@@ -8286,6 +8310,8 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference)
 				return unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
 			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
@@ -8396,6 +8422,8 @@ private class FunctionBuilder {
 		final arguments:Array<String> = [];
 		for (index in 0...argumentExpressions.length) {
 			final sourceArgument = argumentExpressions[index];
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
 			openOperandDepth++;
 			var argument = coerce(lowerValue(sourceArgument, signature.arguments[index].mapping), signature.arguments[index].mapping, sourceArgument.pos,
 				'TNew(managed-argument:$index,target=$targetId)');
@@ -8472,6 +8500,8 @@ private class FunctionBuilder {
 			final argument = argumentExpressions[index];
 			if (referencesStackConstructedValue(argument))
 				unsupported(argument, 'TNew(stack-reference-escape:super-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
 			openOperandDepth++;
 			var converted = coerce(lowerValue(argument, target.arguments[index].mapping), target.arguments[index].mapping, argument.pos,
 				'TCall(super:argument:$index,target=$baseId)');
@@ -9738,6 +9768,9 @@ private class FunctionBuilder {
 			case TParenthesis(_) | TMeta(_, _) | TCast(_, _) | TBlock(_) | TIf(_, _, _) | TSwitch(_, _, _): 0;
 			case _: 1;
 		};
+		final enclosingRunsCode = openOperandsRunCode;
+		if (keepsOperands == 1 && (openOperandDepth == 0 || enclosingRunsCode && CBodyFieldReplacement.returnsOwnValue(expression)))
+			openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(expression);
 		openOperandDepth += keepsOperands;
 		final result = switch expression.expr {
 			case TConst(constant): lowerConstant(expression, constant, expectedMapping);
@@ -9873,6 +9906,7 @@ private class FunctionBuilder {
 			case _: unsupported(expression, nodeName(expression));
 		};
 		openOperandDepth -= keepsOperands;
+		openOperandsRunCode = enclosingRunsCode;
 		return result;
 	}
 
@@ -10502,7 +10536,55 @@ private class FunctionBuilder {
 			borrowedReferenceValueIds.set(result.id, true);
 			return {id: result.id, type: result.type, mapping: CBodyValueType.classReference(ownedChild, false)};
 		}
-		return loadPlace({place: place, mapping: field.type, mutable: field.mutable}, expression.pos, "class-field-load");
+		final loaded = loadPlace({place: place, mapping: field.type, mutable: field.mutable}, expression.pos, "class-field-load");
+		return switch unwrapExpression(expression).expr {
+			case TField(_, FInstance(_, _, fieldReference))
+				if (openOperandDepth > 0 && openOperandsRunCode && fieldReplacement.canReplace(fieldReference.get())):
+				keepFieldValue(loaded, expression.pos, fieldName);
+			case _: loaded;
+		};
+	}
+
+	/**
+		Give a value from an object field its own reference until the scope ends.
+
+		The field can get a new value while the enclosing expression still uses the
+		old one, as in `use(o.xs, o.reset())`; see `CBodyFieldReplacement`. The
+		compiler rejects a replacement of a Bytes, map or iterator field, so those
+		values need nothing here. The collector already protects a traced Array.
+	**/
+	function keepFieldValue(value:LoweredValue, position:Position, fieldName:String):LoweredValue {
+		final array = value.mapping.arrayValue();
+		final managedEnum = value.mapping.enumValue();
+		final record = value.mapping.aggregateValue();
+		final optional = value.mapping.optionalValue();
+		final feature = value.mapping.irType == IRTManagedString ? "string" : array != null && !array.managedByCollector ? "array" : null;
+		final retain:Null<HxcIRImplementation> = if (feature != null) IRIRuntime(feature) else if (managedEnum != null && managedEnum.managedLifetime)
+			programHelper(managedEnum.retainImplementationId()) else if (record != null
+			&& record.managedLifetime) programHelper(record.retainImplementationId()) else if (optional != null && optional.managedLifetime)
+			programHelper(optional.retainImplementationId()) else null;
+		final release:Null<HxcIRImplementation> = if (feature != null) IRIRuntime(feature) else if (managedEnum != null && managedEnum.managedLifetime)
+			programHelper(managedEnum.destroyImplementationId()) else if (record != null
+			&& record.managedLifetime) programHelper(record.destroyImplementationId()) else if (optional != null && optional.managedLifetime)
+			programHelper(optional.destroyImplementationId()) else null;
+		if (retain == null || release == null)
+			return value;
+		final source = sourceSpan(position);
+		final role = 'field-$fieldName';
+		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
+		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, "retain-replaceable-field-value");
+		ownLocalUntilCleanup('field-value.$ownerLocalId.release', ownerLocalId, release, source, position);
+		if (feature != null) {
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", "object field value kept across other code", source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", "object field value kept across other code", source, position));
+		}
+		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+	}
+
+	static function programHelper(id:Null<String>):HxcIRImplementation {
+		if (id == null)
+			throw new CBodyEmissionError("managed field value lost its ownership plan");
+		return IRIProgramLocal(id);
 	}
 
 	function lowerStatementConditional(expression:TypedExpr, condition:TypedExpr, whenTrue:TypedExpr, whenFalse:Null<TypedExpr>):Void {
@@ -12299,6 +12381,8 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression))
 				return unsupported(argumentExpression, 'TNew(stack-local-replacement-borrowed-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
 			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(reconstructed-argument:$index,target=$targetId)');
