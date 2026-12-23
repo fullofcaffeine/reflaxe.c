@@ -821,6 +821,21 @@
       ]
     },
     {
+      "path": "test/exception_lowering/fixtures/unread_values/Main.hx",
+      "line": 7,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture catches a real Dynamic value without reading it, because the runtime handler writes that variable by itself.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the same output as Eval and frees every allocation.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
       "path": "test/function_lowering/fixtures/any_values/Main.hx",
       "line": 9,
       "column": 20,

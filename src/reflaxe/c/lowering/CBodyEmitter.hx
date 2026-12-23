@@ -1841,11 +1841,19 @@ class CBodyEmitter {
 		return referenced;
 	}
 
+	/**
+		Find the locals whose value generated C uses.
+
+		Writing a whole local is not a use. Strict C compilers reject a variable that
+		is only written, such as a catch variable that no handler code reads, so its
+		declaration gets an explicit `(void)` read.
+	**/
 	static function referencedLocalIds(fn:HxcIRFunction):Map<String, Bool> {
 		final referenced:Map<String, Bool> = [];
 		for (block in fn.blocks) {
 			for (instruction in block.instructions) {
 				switch instruction.kind {
+					case IRIOStore(IRPLocal(_), _) | IRIODeclareUninitialized(IRPLocal(_)) | IRIODefaultInitialize(IRPLocal(_), _, _):
 					case IRIOLoad(place) | IRIOStore(place, _) | IRIOAddress(place) | IRIOBorrowClassField(place) | IRIOBoundsCheck(place, _, _) |
 						IRIODeclareUninitialized(place) | IRIODeclareManagedCarrier(place, _) | IRIOAcquireManagedCarrier(place, _, _) |
 						IRIOMoveManagedCarrier(place) | IRIODefaultInitialize(place, _, _) | IRIOBindVirtualTable(place, _) | IRIOLifetime(place, _, _, _):
@@ -3326,6 +3334,8 @@ class CBodyEmitter {
 			statements.push(SExpr(EBinary(Assign, EIdentifier(localName),
 				ECompoundLiteral(abstractDeclaration.type, abstractDeclaration.declarator,
 					IList([{designators: [], value: IExpr(EInt(CIntegerLiteral.decimal("0")))}])))));
+			if (!referencedLocals.exists(localId))
+				statements.push(ignoreExpression(EIdentifier(localName)));
 			return;
 		}
 		statements.push(SDecl({
