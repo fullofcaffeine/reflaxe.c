@@ -527,6 +527,13 @@ when some code in the program replaces that field and the expression can start
 such code. Other field reads only borrow the value. The same rule covers String,
 record, enum, and optional fields. `CBodyFieldReplacement` makes both decisions.
 
+A String, record, enum, or optional variable follows the same rule when a
+callback, or an assignment inside the expression, can replace it. In
+`text + run(() -> text = "new")` the expression keeps its own reference to the
+old text. A parameter that a callback assigns becomes a variable with its own
+reference at function entry, because the caller still owns the passed value. An
+Array variable that a callback replaces is still rejected with `HXC1001`.
+
 An owned managed-element copy created only inside an `if` or switch arm remains
 fail-closed. Those sibling paths do not yet have independent typed cleanup
 scopes, so adding the arm-local owner to the function-wide cleanup list could

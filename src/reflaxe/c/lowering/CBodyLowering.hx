@@ -4661,6 +4661,15 @@ private class FunctionBuilder {
 	**/
 	var openOperandsRunCode:Bool = false;
 
+	/**
+		Answer of `CBodyFieldReplacement.replacedLocals` for this function.
+
+		It is computed before the body is lowered. The first read of a variable can
+		stand deep inside nested calls, and a second recursive walk from there would
+		use up the small stack of Haxe's macro interpreter.
+	**/
+	var replacedLocalIds:Map<Int, Bool> = [];
+
 	/** Answer of `stableLocals`, or `null` before the first question. */
 	var stableLocalIds:Null<Map<Int, Bool>> = null;
 
@@ -4862,6 +4871,8 @@ private class FunctionBuilder {
 			}
 		}
 		prepareMutableParameterPlaces();
+		prepareSharedParameterPlaces();
+		replacedLocalIds = CBodyFieldReplacement.replacedLocals(prepared.bodyExpression);
 		prepareClosureCapturePlaces();
 	}
 
@@ -4870,9 +4881,8 @@ private class FunctionBuilder {
 
 		The discovery walk runs before body lowering because a read may precede the
 		first assignment in source order. Each admitted parameter therefore starts
-		as an initialized local at function entry. Nested function bodies retain
-		the separate capture analysis: their shared outer variables are materialized
-		when the closure takes their address.
+		as an initialized local at function entry. `prepareSharedParameterPlaces`
+		does the same for a parameter that only a nested function changes.
 	**/
 	function prepareMutableParameterPlaces():Void {
 		final parameterIds:Map<Int, Bool> = [];
@@ -4930,6 +4940,56 @@ private class FunctionBuilder {
 				directMutableParameterIds.set(parameter.compilerId, true);
 			}
 		}
+	}
+
+	/**
+		Give each parameter that a callback assigns one variable with its own value.
+
+		In `function g(t:String) { run(() -> t = t + "z"); return t; }` the callback
+		and `g` must see the same `t`. The assignment releases the old text, but the
+		caller still owns the text that it passed. The variable therefore takes its
+		own reference and releases it when the function ends. It is made at function
+		entry, because a callback can stand in an `if` or a loop, and C would not
+		know a variable from that inner block after the block.
+	**/
+	function prepareSharedParameterPlaces():Void {
+		final candidates:Map<Int, Bool> = [];
+		for (parameter in prepared.parameters)
+			if (parameter.compilerId >= 0 && !parameterShadowPlaces.exists(parameter.compilerId))
+				candidates.set(parameter.compilerId, true);
+		final assignments = callbackParameterAssignments(prepared.bodyExpression, candidates);
+		for (parameter in prepared.parameters) {
+			final assignment = assignments.get(parameter.compilerId);
+			final value = parameterValuesByCompilerId.get(parameter.compilerId);
+			if (assignment == null || value == null)
+				continue;
+			final role = "stack-closure-capture:" + assignment.name;
+			final owned = ownValueCopy(value, assignment.position, role, "parameter that a callback assigns");
+			final localId = owned == null ? createFlowLocal(value.mapping, value.id, sourceSpan(assignment.position), role) : owned;
+			parameterShadowPlaces.set(parameter.compilerId, {place: IRPLocal(localId), mapping: value.mapping, mutable: true});
+		}
+	}
+
+	/** Find the first assignment to each parameter inside a nested function. */
+	static function callbackParameterAssignments(body:TypedExpr, parameterIds:Map<Int, Bool>):Map<Int, {name:String, position:Position}> {
+		final found:Map<Int, {name:String, position:Position}> = [];
+		function record(target:TypedExpr, position:Position):Void
+			switch unwrapExpression(target).expr {
+				case TLocal(variable) if (parameterIds.exists(variable.id) && !found.exists(variable.id)):
+					found.set(variable.id, {name: variable.name, position: position});
+				case _:
+			}
+		function visit(expression:TypedExpr, inCallback:Bool):Void {
+			switch expression.expr {
+				case TBinop(OpAssign | OpAssignOp(_), target, _) | TUnop(OpIncrement | OpDecrement, _, target) if (inCallback):
+					record(target, expression.pos);
+				case _:
+			}
+			final nested = inCallback || expression.expr.match(TFunction(_));
+			TypedExprTools.iter(expression, child -> visit(child, nested));
+		}
+		visit(body, false);
+		return found;
 	}
 
 	/**
@@ -9867,7 +9927,7 @@ private class FunctionBuilder {
 		openOperandDepth += keepsOperands;
 		final result = switch expression.expr {
 			case TConst(constant): lowerConstant(expression, constant, expectedMapping);
-			case TLocal(variable): lowerLocal(expression, variable);
+			case TLocal(variable): keepReplaceableLocal(lowerLocal(expression, variable), expression.pos, variable);
 			case TArray(collection, index):
 				if (CBodyArrayRecognition.isCoreArrayType(collection.t)) {
 					final collectionType = bodyValueType(collection.t, collection.pos, "TArray(collection-type)");
@@ -10552,7 +10612,9 @@ private class FunctionBuilder {
 			// field does not require manufacturing `&record.field` and then loading
 			// through that pointer. Keeping the field place structural also lets the
 			// value-coalescing proof emit `record.field` at one safe use.
-			return loadPlace({place: IRPField(addressableBase, fieldName), mapping: field.type, mutable: false}, expression.pos, "record-field-load");
+			final loaded = loadPlace({place: IRPField(addressableBase, fieldName), mapping: field.type, mutable: false}, expression.pos, "record-field-load");
+			final owner = recordOwnerLocal(receiver);
+			return owner == null ? loaded : keepReplaceableLocal(loaded, expression.pos, owner);
 		}
 		var receiverValue = coerce(lowerValue(receiver, receiverType), receiverType, receiver.pos, 'TField($fieldName:receiver)');
 		// A returned managed record owns its nested values even when this
@@ -10655,7 +10717,29 @@ private class FunctionBuilder {
 	}
 
 	/**
-		Give a value from an object field its own reference until the scope ends.
+		Keep the value of a variable that can change before the expression ends.
+
+		In `t + run(() -> t = "new")` the callback releases the old text while the
+		`+` still needs it. `CBodyFieldReplacement.replacedLocals` finds such
+		variables. All other reads only borrow the value.
+	**/
+	function keepReplaceableLocal(value:LoweredValue, position:Position, variable:TVar):LoweredValue {
+		if (openOperandDepth == 0)
+			return value;
+		final nested = replacedLocalIds.get(variable.id);
+		return nested == null || !nested && !openOperandsRunCode ? value : keepFieldValue(value, position, variable.name);
+	}
+
+	/** Find the variable that holds the record of `r.a.b`. */
+	static function recordOwnerLocal(receiver:TypedExpr):Null<TVar>
+		return switch receiver.expr {
+			case TLocal(variable): variable;
+			case TField(inner, FAnon(_)) | TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): recordOwnerLocal(inner);
+			case _: null;
+		};
+
+	/**
+		Give a value from a field or variable its own reference until the scope ends.
 
 		The field can get a new value while the enclosing expression still uses the
 		old one, as in `use(o.xs, o.reset())`; see `CBodyFieldReplacement`. The
@@ -10663,6 +10747,18 @@ private class FunctionBuilder {
 		values need nothing here. The collector already protects a traced Array.
 	**/
 	function keepFieldValue(value:LoweredValue, position:Position, fieldName:String):LoweredValue {
+		final role = 'field-$fieldName';
+		final ownerLocalId = ownValueCopy(value, position, role + "-owner", "object field value kept across other code");
+		return ownerLocalId == null ? value : loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+	}
+
+	/**
+		Store a value in a new variable that has its own reference.
+
+		The scope end releases the reference. The result is `null`, and nothing is
+		emitted, when the value has no reference count.
+	**/
+	function ownValueCopy(value:LoweredValue, position:Position, role:String, reason:String):Null<String> {
 		final array = value.mapping.arrayValue();
 		final managedEnum = value.mapping.enumValue();
 		final record = value.mapping.aggregateValue();
@@ -10677,17 +10773,16 @@ private class FunctionBuilder {
 			&& record.managedLifetime) programHelper(record.destroyImplementationId()) else if (optional != null && optional.managedLifetime)
 			programHelper(optional.destroyImplementationId()) else null;
 		if (retain == null || release == null)
-			return value;
+			return null;
 		final source = sourceSpan(position);
-		final role = 'field-$fieldName';
-		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
-		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, "retain-replaceable-field-value");
-		ownLocalUntilCleanup('field-value.$ownerLocalId.release', ownerLocalId, release, source, position);
+		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role);
+		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, role + "-retain");
+		ownLocalUntilCleanup('value-copy.$ownerLocalId.release', ownerLocalId, release, source, position);
 		if (feature != null) {
-			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", "object field value kept across other code", source, position));
-			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", "object field value kept across other code", source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", reason, source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", reason, source, position));
 		}
-		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+		return ownerLocalId;
 	}
 
 	static function programHelper(id:Null<String>):HxcIRImplementation {
@@ -12228,9 +12323,10 @@ private class FunctionBuilder {
 			return unsupportedAt(position, ("TFunction(capture:" + capture.sourceName + ":outside-addressable-owner)"));
 		final source = sourceSpan(position);
 		final shadowId = createFlowLocal(capture.mapping, parameter.id, source, ("stack-closure-capture:" + capture.sourceName));
-		final place:LoweredPlace = {place: IRPLocal(shadowId), mapping: capture.mapping, mutable: true};
-		parameterShadowPlaces.set(capture.compilerId, place);
-		return place;
+		// The callback only reads this parameter: `prepareSharedParameterPlaces`
+		// made a place for each parameter that a callback assigns. Other code keeps
+		// the parameter itself, because this copy can belong to an inner C block.
+		return {place: IRPLocal(shadowId), mapping: capture.mapping, mutable: false};
 	}
 
 	/** Point an enum constructor value at its validated generated adapter. */

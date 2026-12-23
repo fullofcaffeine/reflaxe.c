@@ -2936,10 +2936,11 @@ class CBodyEmitter {
 			place:HxcIRPlace, fn:HxcIRFunction, localNames:Map<String, CIdentifier>, globalNames:Map<String, CIdentifier>,
 			spanLengthNames:Map<String, CIdentifier>, temporaryNames:Map<String, CIdentifier>, lineDirectives:Bool, shouldInline:Bool):Void {
 		final result = requireResult(instruction, fn.id);
-		final pointee = switch result.type {
-			case IRTPointer(type, false): type;
-			case _: return fail(("address `" + instruction.id + "` in `" + fn.id + "` lost its validated non-null pointer result"));
-		};
+		switch result.type {
+			case IRTPointer(_, false):
+			case _:
+				fail(("address `" + instruction.id + "` in `" + fn.id + "` lost its validated non-null pointer result"));
+		}
 		final expression = EUnary(AddressOf, placeExpression(place, fn, localNames, globalNames, spanLengthNames, values));
 		if (shouldInline) {
 			values.set(result.id, expression);
@@ -2954,11 +2955,14 @@ class CBodyEmitter {
 			statements.push(SExpr(ECast(new CType(TVoid), DName(null), expression)));
 			return;
 		}
+		// An Array or Map value is itself a C pointer, so its address needs two
+		// levels. `typedDeclarator` builds both; `cType` alone cannot.
+		final declaration = typedDeclarator(result.type, DName(temporaryName));
 		statements.push(SDecl({
 			storage: [],
 			alignments: [],
-			type: cType(pointee),
-			declarator: DPointer(DName(temporaryName), []),
+			type: declaration.type,
+			declarator: declaration.declarator,
 			initializer: IExpr(expression),
 			attributes: []
 		}));

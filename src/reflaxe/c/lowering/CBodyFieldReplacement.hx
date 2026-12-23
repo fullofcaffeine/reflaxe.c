@@ -7,7 +7,7 @@ import haxe.macro.TypedExprTools;
 import reflaxe.c.CUtf8Order;
 
 /**
-	Decide when a value read from an object field needs its own reference.
+	Decide when a value read from a field or a variable needs its own reference.
 
 	What: a read such as `o.xs` gives an expression the object that the field
 	holds, but not a reference of its own. In `use(o.xs, o.reset())` the second
@@ -20,8 +20,9 @@ import reflaxe.c.CUtf8Order;
 
 	How: `discover` looks once at all function bodies and lists the fields that
 	any code replaces after construction. `runsOtherCode` looks at one expression
-	and tells whether it can start code that could make such a replacement. Both
-	answers may be too careful, never too optimistic.
+	and tells whether it can start code that could make such a replacement.
+	`replacedLocals` answers the same question for the variables of one function.
+	The answers may be too careful, never too optimistic.
 **/
 class CBodyFieldReplacement {
 	final fields:Map<String, Bool> = [];
@@ -107,6 +108,48 @@ class CBodyFieldReplacement {
 					case _: false;
 				}
 		};
+
+	/**
+		List the variables that can get a new value inside an expression that uses them.
+
+		There are two forms. In `t + run(() -> t = "new")` a callback makes the
+		change, so the value is `false`: the variable is only at risk while the
+		expression runs other code. In `t + (t = "new")` the expression makes the
+		change itself, and the value is `true`. Haxe usually moves the second form
+		to its own statement, but `@:analyzer(ignore)` keeps it.
+	**/
+	public static function replacedLocals(body:TypedExpr):Map<Int, Bool> {
+		final result:Map<Int, Bool> = [];
+		function record(target:TypedExpr, nested:Bool):Void {
+			switch target.expr {
+				case TLocal(variable):
+					if (nested || !result.exists(variable.id))
+						result.set(variable.id, nested);
+				case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _) | TField(inner, FAnon(_)):
+					record(inner, nested);
+				case _:
+			}
+		}
+		function visit(expression:TypedExpr, open:Bool, inCallback:Bool):Void {
+			switch expression.expr {
+				case TFunction(value):
+					visit(value.expr, false, true);
+				case TBinop(OpAssign | OpAssignOp(_), target, value):
+					if (open || inCallback)
+						record(target, open && !inCallback);
+					final keepsOperand = open || !isLocal(target);
+					visit(target, keepsOperand, inCallback);
+					visit(value, keepsOperand, inCallback);
+				case TParenthesis(_) | TMeta(_, _) | TCast(_, _) | TBlock(_) | TVar(_, _) | TIf(_, _, _) | TSwitch(_, _, _) | TWhile(_, _, _) |
+					TFor(_, _, _) | TTry(_, _) | TReturn(_) | TThrow(_):
+					TypedExprTools.iter(expression, child -> visit(child, open, inCallback));
+				case _:
+					TypedExprTools.iter(expression, child -> visit(child, true, inCallback));
+			}
+		}
+		visit(body, false, false);
+		return result;
+	}
 
 	function recordTarget(target:TypedExpr, inConstructor:Bool):Void {
 		switch target.expr {
