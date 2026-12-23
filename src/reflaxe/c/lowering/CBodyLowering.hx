@@ -4907,7 +4907,9 @@ private class InitializerPreparer {
 			functionRequest: functionRequest,
 			parameterRequests: [],
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			// The call graph planned the calls of this body under a function name.
+			dispatchOwnerId: CBodyLowering.functionId(input.declarationPath, input.displayName)
 		};
 	}
 }
@@ -10268,6 +10270,20 @@ private class FunctionBuilder {
 			case _: false;
 		};
 
+	/**
+		Find the type of the value that an expression gives.
+
+		Haxe wraps the block of a static initializer again after typing, and labels
+		the new block `Dynamic`. Only its last expression keeps the real type.
+		`Dynamic` static fields are not supported yet. The code that boxes a value
+		will need this type too when they are.
+	**/
+	static function resultType(expression:TypedExpr):Type
+		return switch expression.expr {
+			case TBlock(expressions) if (expressions.length > 0): resultType(expressions[expressions.length - 1]);
+			case _: expression.t;
+		};
+
 	function lowerValue(expression:TypedExpr, ?expectedMapping:CBodyValueType):LoweredValue {
 		if (collectProfileWork)
 			profileValueLoweringCalls++;
@@ -10280,7 +10296,10 @@ private class FunctionBuilder {
 			};
 			if (targetDynamic && (!sourceDynamic || operandFreeDynamicBox))
 				return lowerDynamicBox(expression);
-			if (!targetDynamic && sourceDynamic && !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
+			if (!targetDynamic
+				&& sourceDynamic
+				&& isDynamicSourceType(resultType(expression))
+				&& !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
 				return lowerDynamicUnbox(expression, expectedMapping);
 		}
 		// A call or an operator keeps earlier operands while it lowers later ones. A

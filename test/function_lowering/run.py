@@ -59,6 +59,7 @@ INTERFACE_OVERRIDE = FIXTURES / "interface_override"
 INTERFACE_UNCREATED_BASE = FIXTURES / "interface_uncreated_base"
 COVARIANT_RETURN = FIXTURES / "covariant_return"
 CONSTRUCTOR_METHOD_CALLS = FIXTURES / "constructor_method_calls"
+STATIC_INITIALIZER_BLOCKS = FIXTURES / "static_initializer_blocks"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1803,6 +1804,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "interface-uncreated-base", INTERFACE_UNCREATED_BASE, "44shape:40 11line:10")
         check_balanced_program(args.toolchain, "covariant-return", COVARIANT_RETURN, "shop part1:part1part1")
         check_balanced_program(args.toolchain, "constructor-method-calls", CONSTRUCTOR_METHOD_CALLS, "rings 2077 4119")
+        check_balanced_program(args.toolchain, "static-initializer-blocks", STATIC_INITIALIZER_BLOCKS, "blocks 4 true 6 1.5 2 109")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (
