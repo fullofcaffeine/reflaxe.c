@@ -342,6 +342,8 @@ class HxcIRGolden {
 				orphanVirtualSlot: invalidDiagnostics(orphanVirtualSlotProgram()),
 				unknownVirtualImplementation: invalidDiagnostics(unknownVirtualImplementationProgram()),
 				unknownInterfaceImplementation: invalidDiagnostics(unknownInterfaceImplementationProgram()),
+				interfaceEntryWithForeignSlot: invalidDiagnostics(interfaceEntryWithForeignSlotProgram()),
+				interfaceEntryIgnoresOverride: invalidDiagnostics(interfaceEntryIgnoresOverrideProgram()),
 				mismatchedInterfaceTable: invalidDiagnostics(mismatchedInterfaceTableProgram()),
 				mismatchedInterfaceObject: invalidDiagnostics(mismatchedInterfaceObjectProgram()),
 				mismatchedInterfaceReceiver: invalidDiagnostics(mismatchedInterfaceReceiverProgram()),
@@ -979,14 +981,18 @@ class HxcIRGolden {
 						id: "itable.coverage.Object",
 						layoutId: "itable.layout.coverage.Interface",
 						classInstanceId: "instance.object",
-						entries: [{slotId: "slot.measure", implementationFunctionId: "fn.coverage.render"}],
+						entries: [
+							{slotId: "slot.measure", implementationFunctionId: "fn.coverage.render", objectSlotId: null}
+						],
 						source: span(COVERAGE_SOURCE, 9)
 					},
 					{
 						id: "vtable.coverage.Object",
 						layoutId: "vtable.layout.coverage.Object",
 						classInstanceId: "instance.object",
-						entries: [{slotId: "slot.render", implementationFunctionId: "fn.coverage.render"}],
+						entries: [
+							{slotId: "slot.render", implementationFunctionId: "fn.coverage.render", objectSlotId: null}
+						],
 						source: span(COVERAGE_SOURCE, 8)
 					}
 				]
@@ -1020,7 +1026,7 @@ class HxcIRGolden {
 	}
 
 	/**
-		Exercise every schema-27 Dynamic operation without selecting a C carrier.
+		Exercise every schema-28 Dynamic operation without selecting a C carrier.
 
 		The object and function adapters use typed managed wrappers, so every
 		Dynamic value has one explicit `dynamic-payload` root. This proves that the
@@ -1299,7 +1305,7 @@ class HxcIRGolden {
 	}
 
 	/**
-		Exercise the schema-27 exact-root contract without involving C emission.
+		Exercise the schema-28 exact-root contract without involving C emission.
 
 		The negative variant deliberately roots an Int. A collector cannot learn
 		anything from that address-shaped mistake, so validation must reject it
@@ -2258,7 +2264,7 @@ class HxcIRGolden {
 			if (table.id != "vtable.coverage.Object")
 				continue;
 			final entry = table.entries[0];
-			table.entries[0] = {slotId: entry.slotId, implementationFunctionId: "fn.missing"};
+			table.entries[0] = {slotId: entry.slotId, implementationFunctionId: "fn.missing", objectSlotId: null};
 			return program;
 		}
 		throw "coverage virtual table is missing";
@@ -2270,10 +2276,37 @@ class HxcIRGolden {
 			if (table.id != "itable.coverage.Object")
 				continue;
 			final entry = table.entries[0];
-			table.entries[0] = {slotId: entry.slotId, implementationFunctionId: "fn.missing-interface"};
+			table.entries[0] = {slotId: entry.slotId, implementationFunctionId: "fn.missing-interface", objectSlotId: null};
 			return program;
 		}
 		throw "coverage interface table is missing";
+	}
+
+	/** An interface entry can read only a class slot from its object, not another interface slot. */
+	static function interfaceEntryWithForeignSlotProgram():HxcIRProgram {
+		final program = coverageProgram();
+		final entries = program.dispatch.tables[0].entries;
+		entries[0] = {slotId: entries[0].slotId, implementationFunctionId: entries[0].implementationFunctionId, objectSlotId: "slot.measure"};
+		return program;
+	}
+
+	/**
+		A second table with another body stands for a subclass that overrides the method.
+
+		The first entry stays fixed, so a base-typed value would run the wrong body.
+	**/
+	static function interfaceEntryIgnoresOverrideProgram():HxcIRProgram {
+		final program = coverageProgram();
+		program.dispatch.tables.insert(1, {
+			id: "itable.coverage.Object.override",
+			layoutId: "itable.layout.coverage.Interface",
+			classInstanceId: "instance.object",
+			entries: [
+				{slotId: "slot.measure", implementationFunctionId: "fn.missing-override", objectSlotId: null}
+			],
+			source: span("test/negative/InterfaceEntryIgnoresOverride.hx", 1)
+		});
+		return program;
 	}
 
 	static function mismatchedInterfaceTableProgram():HxcIRProgram {
@@ -2359,7 +2392,9 @@ class HxcIRGolden {
 			id: "itable.coverage.Object.parent",
 			layoutId: "itable.layout.coverage.ParentInterface",
 			classInstanceId: "instance.object",
-			entries: [{slotId: "slot.parent-measure", implementationFunctionId: "fn.coverage.render"}],
+			entries: [
+				{slotId: "slot.parent-measure", implementationFunctionId: "fn.coverage.render", objectSlotId: null}
+			],
 			source: span(file, 3)
 		});
 		final tables:Array<HxcIRInterfaceUpcastTable> = replacement == null ? [

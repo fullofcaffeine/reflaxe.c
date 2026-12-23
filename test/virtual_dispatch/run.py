@@ -354,7 +354,7 @@ def validate_schema_document() -> None:
         != "https://reflaxe-c.dev/schemas/dispatch-report.schema.json"
         or schema.get("additionalProperties") is not False
         or require_dict(properties.get("schemaVersion"), "schema version").get("const")
-        != 2
+        != 3
         or require_dict(properties.get("algorithm"), "schema algorithm").get("const")
         != "hxc-closed-world-instance-dispatch-v2"
     ):
@@ -380,7 +380,7 @@ def validate_source(value: object, label: str) -> tuple[str, int, int, int, int]
 
 def validate_dispatch(report: dict[str, object]) -> None:
     if (
-        report.get("schemaVersion") != 2
+        report.get("schemaVersion") != 3
         or report.get("algorithm") != "hxc-closed-world-instance-dispatch-v2"
         or report.get("status") != "analyzed-reachable-instance-dispatch"
         or report.get("tablePolicy")
@@ -491,7 +491,7 @@ def validate_dispatch(report: dict[str, object]) -> None:
 def validate_hxcir(project: RenderedProject) -> None:
     hxcir = project.hxcir
     required = (
-        "hxcir schema=27\n",
+        "hxcir schema=28\n",
         'layout "vtable.layout.BaseWorker"',
         'slot "slot.BaseWorker.value"',
         'table "vtable.LeafWorker"',
@@ -505,7 +505,7 @@ def validate_hxcir(project: RenderedProject) -> None:
         "class-layout base=none header=none",
     )
     if not hxcir.startswith(required[0]) or any(marker not in hxcir for marker in required[1:]):
-        raise VirtualDispatchFailure("schema-27 dispatch HxcIR lost a structural marker")
+        raise VirtualDispatchFailure("schema-28 dispatch HxcIR lost a structural marker")
     if hxcir.count('dispatch=virtual(slot="slot.BaseWorker.value"') != 3:
         raise VirtualDispatchFailure("HxcIR did not retain exactly three indirect calls")
     if str(ROOT) in hxcir or "\\" in hxcir or "hxrt" in hxcir.lower():
@@ -620,7 +620,7 @@ def validate_interface_project(
     """
     report = project.dispatch
     if (
-        report.get("schemaVersion") != 2
+        report.get("schemaVersion") != 3
         or report.get("algorithm") != "hxc-closed-world-instance-dispatch-v2"
         or report.get("status") != "analyzed-reachable-instance-dispatch"
         or report.get("tablePolicy")

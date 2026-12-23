@@ -1,7 +1,7 @@
 # HxcIR semantic contract
 
 `HxcIR` is the target-owned semantic layer between normalized Haxe input and
-the structural C AST. Its schema is internal to the compiler: schema version 27
+the structural C AST. Its schema is internal to the compiler: schema version 28
 is deterministic and validation-backed, but it is not a public file format or
 ABI promise.
 
@@ -213,6 +213,13 @@ initialization and lifetime transitions, call dispatch, conversion and
 primitive-operation strategy, allocation intent, failure successors, and
 cleanup execution before a C expression or statement is selected.
 
+Schema version 28 adds `objectSlotId` to a dispatch table entry. A class value
+can become an interface value while the compiler knows only a base class, so the
+interface table of `X` can receive an object of a subclass that overrides the
+method. The field then names the class slot that supplies the body from the
+object. Validation rejects a fixed entry when a subclass has another body.
+[Virtual dispatch](virtual-dispatch.md) shows the generated C.
+
 HxcIR deliberately keeps control flow as explicit basic blocks and edges even
 when the eventual C should look like handwritten structured code. The CFG is
 the semantic truth used to validate evaluation order, failure, cleanup, and
@@ -345,7 +352,7 @@ The pre-validation control-flow analyzer shares the walker's exhaustive
 instruction-failure projection because null-check coalescing still needs those
 edges before the graph freezes. It does not gain general raw traversal access.
 
-The traversal also owns an independent schema-27 sentinel. A schema change must
+The traversal also owns an independent schema-28 sentinel. A schema change must
 update both validator and traversal constants and exercise each affected child
 family before the focused HxcIR fixture can compile and run.
 

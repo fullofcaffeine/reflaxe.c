@@ -141,6 +141,15 @@ typedef HxcIRVirtualSlot = {
 typedef HxcIRVirtualTableEntry = {
 	final slotId:String;
 	final implementationFunctionId:Null<String>;
+
+	/**
+		Class slot that an interface table entry reads from the object, or null.
+
+		The table of class `X` can also receive an object of a subclass that overrides
+		the method. Then `implementationFunctionId` names the body for an exact `X`,
+		and the call goes through this slot of the object's own class table.
+	**/
+	final objectSlotId:Null<String>;
 }
 
 /** One selected table for one reachable concrete dynamic class. */
@@ -986,7 +995,7 @@ typedef HxcIRFunction = {
 		How this function may lend a read-only span across its return boundary.
 
 		The optional field preserves compatibility with older hand-built HxcIR
-		fixtures. Compiler-produced schema-27 functions always supply either the
+		fixtures. Compiler-produced schema-28 functions always supply either the
 		closed receiver-field contract or `null`.
 	**/
 	final ?borrowedSpanReturn:HxcIRBorrowedSpanReturn;

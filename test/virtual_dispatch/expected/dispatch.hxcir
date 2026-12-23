@@ -1,11 +1,11 @@
-hxcir schema=27
+hxcir schema=28
 dispatch
   layout "vtable.layout.BaseWorker" root="instance.class.e248095207468b3caa5996af129308d8b507c41daf167ed339383ebeac1107e4" slots=["slot.BaseWorker.value"] @"BaseWorker.hx":1:1-24:2
   slot "slot.BaseWorker.value" owner="instance.class.e248095207468b3caa5996af129308d8b507c41daf167ed339383ebeac1107e4" parameters=[i32] returns=i32 @"BaseWorker.hx":8:2-10:3
   table "vtable.LeafWorker" layout="vtable.layout.BaseWorker" class="instance.class.052bef6cf799ac1888c4b62a3747e82400f93b8c39aca670a5934cc92db7d46a" @"LeafWorker.hx":1:1-9:2
-    entry slot="slot.BaseWorker.value" implementation="method.LeafWorker.value"
+    entry slot="slot.BaseWorker.value" implementation="method.LeafWorker.value" object-slot=none
   table "vtable.MiddleWorker" layout="vtable.layout.BaseWorker" class="instance.class.a8f643ee254ec60908f3c2d6804e290a7b4fcddfa035580f3dc9917c98b36216" @"MiddleWorker.hx":1:1-9:2
-    entry slot="slot.BaseWorker.value" implementation="method.MiddleWorker.value"
+    entry slot="slot.BaseWorker.value" implementation="method.MiddleWorker.value" object-slot=none
 end dispatch
 module "BaseWorker" @"BaseWorker.hx":1:1-24:2
   type "type.class.e248095207468b3caa5996af129308d8b507c41daf167ed339383ebeac1107e4" name="BaseWorker" kind=class @"BaseWorker.hx":1:1-24:2

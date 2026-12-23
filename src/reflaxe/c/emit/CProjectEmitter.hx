@@ -1213,6 +1213,11 @@ class CProjectEmitter {
 					fail('virtual table `${table.id}` entry $index differs from its layout slot order');
 				if (entry.implementationFunctionId != null)
 					validateLogicalText(entry.implementationFunctionId, "virtual table implementation function ID");
+				if (entry.objectSlotId != null) {
+					validateLogicalText(entry.objectSlotId, "virtual table object slot ID");
+					if (entry.adapterCName == null)
+						fail('virtual table `${table.id}` reads a class slot without an adapter');
+				}
 				if (entry.adapterCName != null) {
 					if (entry.implementationFunctionId == null)
 						fail('virtual table `${table.id}` has an adapter without an implementation');

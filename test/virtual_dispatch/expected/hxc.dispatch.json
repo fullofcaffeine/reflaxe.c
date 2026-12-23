@@ -11,13 +11,14 @@
     }
   ],
   "status": "analyzed-reachable-instance-dispatch",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "tables": [
     {
       "entries": [
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_slot_BaseWorker_value_method_LeafWorker_value",
           "implementationFunctionId": "method.LeafWorker.value",
+          "objectSlotId": null,
           "slotId": "slot.BaseWorker.value"
         }
       ],
@@ -31,6 +32,7 @@
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_slot_BaseWorker_value_method_MiddleWorker_value",
           "implementationFunctionId": "method.MiddleWorker.value",
+          "objectSlotId": null,
           "slotId": "slot.BaseWorker.value"
         }
       ],

@@ -3,7 +3,7 @@
 E3.T06 admits ordinary instance methods and reachable class-hierarchy virtual
 calls for the bounded concrete-class program already supported by E3.T04 and
 E3.T05. The compiler discovers calls from pinned-Haxe typed expressions,
-records the choice in schema-27 HxcIR, and emits program-local strict C11. The
+records the choice in schema-28 HxcIR, and emits program-local strict C11. The
 slice works in `portable` and `metal`, selects no `hxrt` feature, and exposes no
 public C ABI.
 
@@ -79,6 +79,28 @@ HxcIR's `IRIOConstructInterface` builds the pair, while `IRCDInterface` names
 the exact interface, slot, and receiver used by a call. The validator checks
 that the interface instance, table, slot, object implementation, and function
 signature agree before C syntax is selected.
+
+A variable of class `X` can also hold an object of a subclass `Y`. When that
+value becomes an interface value, the compiler knows only `X`, so the pair gets
+the interface table of `X`. If the program creates a `Y` that overrides a
+method, the entry of that method does not name one body. Its adapter reads the
+body from the class table that the object carries:
+
+```c
+static int32_t thunk_I_n_slot_X_n(void *receiver)
+{
+  return ((struct X *)receiver)->vtable->slot_X_n((struct X *)receiver);
+}
+```
+
+The field `objectSlotId` of the entry names this class slot in HxcIR and in the
+report. Other entries stay fixed. If no created subclass overrides an interface
+method, the objects need no table pointer for it. The validator rejects a fixed
+entry when a subclass has another body.
+
+The class slot belongs to the topmost class that declares the method. If that
+class returns a different type than the interface, the compiler stops with
+`HXC1001`; `haxe_c-oogu.71` owns this limit.
 
 An ordinary child-interface value can also flow to a declared parent
 interface. For example, a `CounterView` that extends `ReadableView` may be

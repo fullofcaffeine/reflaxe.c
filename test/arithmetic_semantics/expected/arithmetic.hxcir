@@ -1,4 +1,4 @@
-hxcir schema=27
+hxcir schema=28
 module "ArithmeticFixture" @"test/arithmetic_semantics/fixtures/ArithmeticFixture.hx":12:3-293:22
   function "function.ArithmeticFixture.fadd" name="ArithmeticFixture.fadd" returns=f64 failure=infallible exception-strategy=none entry="entry" @"test/arithmetic_semantics/fixtures/ArithmeticFixture.hx":54:3-54:22
     parameter "parameter.0" type=f64 ownership=owned-or-value @"test/arithmetic_semantics/fixtures/ArithmeticFixture.hx":54:3-54:22

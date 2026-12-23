@@ -55,6 +55,7 @@ GENERIC_OVERRIDE = FIXTURES / "generic_override"
 GENERIC_SUPERCLASS = FIXTURES / "generic_superclass"
 INLINED_METHOD_CALLS = FIXTURES / "inlined_method_calls"
 GENERIC_ROOT_OVERRIDE = FIXTURES / "generic_root_override"
+INTERFACE_OVERRIDE = FIXTURES / "interface_override"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1795,6 +1796,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "generic-superclass", GENERIC_SUPERCLASS, "superclass:")
         check_balanced_program(args.toolchain, "inlined-method-calls", INLINED_METHOD_CALLS, "area 23 35")
         check_balanced_program(args.toolchain, "generic-root-override", GENERIC_ROOT_OVERRIDE, "slot 3 1 10")
+        check_balanced_program(args.toolchain, "interface-override", INTERFACE_OVERRIDE, "item 1:4 crate")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

@@ -34,18 +34,20 @@
     }
   ],
   "status": "analyzed-reachable-instance-dispatch",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "tables": [
     {
       "entries": [
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_CounterView_doubled_method_AlternateCounter_doubled",
           "implementationFunctionId": "method.AlternateCounter.doubled",
+          "objectSlotId": null,
           "slotId": "interface-slot.CounterView.doubled"
         },
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_CounterView_read_method_AlternateCounter_read",
           "implementationFunctionId": "method.AlternateCounter.read",
+          "objectSlotId": null,
           "slotId": "interface-slot.CounterView.read"
         }
       ],
@@ -59,6 +61,7 @@
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_ReadableView_read_method_AlternateCounter_read",
           "implementationFunctionId": "method.AlternateCounter.read",
+          "objectSlotId": null,
           "slotId": "interface-slot.ReadableView.read"
         }
       ],
@@ -72,11 +75,13 @@
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_CounterView_doubled_method_Counter_doubled",
           "implementationFunctionId": "method.Counter.doubled",
+          "objectSlotId": null,
           "slotId": "interface-slot.CounterView.doubled"
         },
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_CounterView_read_method_Counter_read",
           "implementationFunctionId": "method.Counter.read",
+          "objectSlotId": null,
           "slotId": "interface-slot.CounterView.read"
         }
       ],
@@ -90,6 +95,7 @@
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_ReadableView_read_method_Counter_read",
           "implementationFunctionId": "method.Counter.read",
+          "objectSlotId": null,
           "slotId": "interface-slot.ReadableView.read"
         }
       ],
@@ -103,6 +109,7 @@
         {
           "adapterCName": "hxc_compiler_virtual_dispatch_thunk_interface_slot_ResetView_resetValue_method_Counter_resetValue",
           "implementationFunctionId": "method.Counter.resetValue",
+          "objectSlotId": null,
           "slotId": "interface-slot.ResetView.resetValue"
         }
       ],

@@ -79,6 +79,7 @@ private typedef CBodyEmitterVirtualThunk = {
 	final slot:CBodyEmitterVirtualSlot;
 	final implementationFunctionId:String;
 	final implementationOwnerInstanceId:String;
+	final objectSlot:Null<CBodyEmitterVirtualSlot>;
 	final cName:CIdentifier;
 	final receiverName:CIdentifier;
 	final argumentNames:Array<CIdentifier>;
@@ -520,6 +521,7 @@ class CBodyEmitter {
 					slot: requireVirtualSlot(thunk.prepared.slot.input.id),
 					implementationFunctionId: thunk.prepared.implementationFunctionId,
 					implementationOwnerInstanceId: thunk.prepared.implementationOwner.instanceId,
+					objectSlot: thunk.prepared.objectSlot == null ? null : requireVirtualSlot(thunk.prepared.objectSlot.input.id),
 					cName: thunk.cName,
 					receiverName: thunk.receiverName,
 					argumentNames: thunk.argumentNames.copy()
@@ -6645,13 +6647,19 @@ class CBodyEmitter {
 		final result:Array<CDecl> = [];
 		for (thunk in virtualThunks) {
 			final declaration = virtualThunkDeclarator(thunk, DFunction(DName(thunk.cName), FPPrototype(virtualThunkParameters(thunk), false)));
-			final implementationReceiver = typedDeclarator(IRTPointer(IRTInstance(thunk.implementationOwnerInstanceId), true), DName(null));
+			// The adapter receives the address of the complete object. The class that
+			// owns the selected method starts at the same address.
+			final objectSlot = thunk.objectSlot;
+			final implementationReceiver = typedDeclarator(IRTPointer(IRTInstance(objectSlot == null ? thunk.implementationOwnerInstanceId : objectSlot.ownerInstanceId),
+				true), DName(null));
 			final arguments:Array<CExpr> = [
 				ECast(implementationReceiver.type, implementationReceiver.declarator, EIdentifier(thunk.receiverName))
 			];
 			for (name in thunk.argumentNames)
 				arguments.push(EIdentifier(name));
-			final call = ECall(EIdentifier(requireFunctionName(functionNames, thunk.implementationFunctionId, thunk.id)), arguments);
+			final implementation = objectSlot == null ? EIdentifier(requireFunctionName(functionNames, thunk.implementationFunctionId,
+				thunk.id)) : objectSlotFunction(objectSlot, arguments[0], thunk.id, "interface adapter");
+			final call = ECall(implementation, arguments);
 			final statements:Array<CStmt> = switch thunk.slot.returnType {
 				case IRTVoid: [SExpr(call), SReturn(null)];
 				case _: [SReturn(call)];
@@ -9178,7 +9186,6 @@ class CBodyEmitter {
 	function virtualCallExpression(slotId:String, receiverValueId:String, argumentValueIds:Array<String>, values:Map<String, CExpr>, fn:HxcIRFunction,
 			instructionId:String):CExpr {
 		final slot = requireVirtualSlot(slotId);
-		final layout = requireLayoutForSlot(slot);
 		final receiverType = valueType(fn, receiverValueId);
 		final receiverInstanceId = switch receiverType {
 			case IRTPointer(IRTInstance(instanceId), _): instanceId;
@@ -9194,16 +9201,26 @@ class CBodyEmitter {
 			};
 			classUpcastExpression(rawReceiver, receiverType, IRTPointer(IRTInstance(slot.ownerInstanceId), nullable), instructionId, fn.id);
 		};
-		final rootPath = classBasePath(slot.ownerInstanceId, layout.rootInstanceId, instructionId, fn.id, true);
-		var rootObject:CExpr = slotReceiver;
-		for (index in 0...rootPath.length)
-			rootObject = EMember(rootObject, rootPath[index], index == 0);
-		final header = EMember(rootObject, requireClassDispatchHeader(layout.rootInstanceId), rootPath.length == 0);
-		final functionPointer = EMember(header, slot.cMember, true);
 		final arguments:Array<CExpr> = [slotReceiver];
 		for (argumentValueId in argumentValueIds)
 			arguments.push(requireValue(values, argumentValueId, fn.id));
-		return ECall(functionPointer, arguments);
+		return ECall(objectSlotFunction(slot, slotReceiver, instructionId, fn.id), arguments);
+	}
+
+	/**
+		Read one function pointer from the class table that an object carries.
+
+		`receiver` points to the class that owns the slot. Only the topmost class
+		stores the table pointer, so the path goes through the embedded base classes.
+	**/
+	function objectSlotFunction(slot:CBodyEmitterVirtualSlot, receiver:CExpr, instructionId:String, functionId:String):CExpr {
+		final layout = requireLayoutForSlot(slot);
+		final rootPath = classBasePath(slot.ownerInstanceId, layout.rootInstanceId, instructionId, functionId, true);
+		var rootObject:CExpr = receiver;
+		for (index in 0...rootPath.length)
+			rootObject = EMember(rootObject, rootPath[index], index == 0);
+		final header = EMember(rootObject, requireClassDispatchHeader(layout.rootInstanceId), rootPath.length == 0);
+		return EMember(header, slot.cMember, true);
 	}
 
 	function interfaceCallExpression(interfaceTypeId:String, slotId:String, receiverValueId:String, argumentValueIds:Array<String>, values:Map<String, CExpr>,

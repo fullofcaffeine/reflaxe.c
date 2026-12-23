@@ -217,7 +217,7 @@ def validate_hxcir(hxcir: str) -> None:
     """Prove exact Dynamic meaning before generated C syntax is selected."""
 
     markers = (
-        "hxcir schema=27\n",
+        "hxcir schema=28\n",
         "dynamic\n",
         "category=int storage=inline-int32",
         "category=float storage=inline-float64",
