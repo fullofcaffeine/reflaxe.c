@@ -10,7 +10,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -25,6 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(CASE))
@@ -1345,28 +1345,6 @@ def alternate_locale() -> str:
     return "C"
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise CaxecraftFailure(
-                f"Haxe server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise CaxecraftFailure("Haxe server did not accept connections")
-
-
 @contextmanager
 def haxe_compilation_server():
     """Own one loopback-only Haxe server and always reap its process.
@@ -1390,7 +1368,7 @@ def haxe_compilation_server():
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, str(installation.compiler), CaxecraftFailure)
         yield HaxeServerConnection(endpoint, installation)
     finally:
         if server.poll() is None:

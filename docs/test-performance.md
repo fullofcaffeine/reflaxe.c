@@ -583,6 +583,14 @@ Their mutable outputs use suite-owned temporary roots, compiler servers bind
 ephemeral loopback ports, and repository inputs are read-only. Warm-server,
 stale-output, and mode-switch sequences remain serial inside their shard.
 
+A free port is not yet an owned port. Two suites can pick the same port before
+either server starts. The second server then stops, and its suite would send its
+requests to the first one. When that server ends during a request, Haxe reports
+exit code 0 with missing output. `scripts/test/haxe_server.py` prevents this: each
+runner asks the server for a random token that only its own servers have, and
+fails with a clear message when another server answers. The test is
+`test/governance/test_haxe_server.py`.
+
 ### Resource contention and timeout interpretation
 
 Every bounded Haxe-focused runner starts its command in a separate operating-system process group. The runner stops that complete group when its timeout expires.

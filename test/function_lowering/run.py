@@ -9,11 +9,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +29,7 @@ from scripts.test.c_fixture_harness import (  # noqa: E402
 )
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 HXML = Path(__file__).with_name("function_lowering.hxml")
@@ -42,7 +41,12 @@ MODULE_FIELDS_UNSUPPORTED = FIXTURES / "module_fields_unsupported"
 DEFAULT_ARGUMENT = FIXTURES / "default"
 OPTIONAL_ARGUMENT = FIXTURES / "optional"
 CALL_RESULTS = FIXTURES / "call_results"
+SHARED_REPLACEMENT = FIXTURES / "shared_replacement"
+PAYLOAD_REPLACEMENT = FIXTURES / "payload_replacement"
+FIELD_REPLACEMENT = FIXTURES / "field_replacement"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
+PRIVATE_OVERRIDE = FIXTURES / "private_override"
+CALLBACK_CAPTURE = FIXTURES / "callback_capture"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1625,29 +1629,9 @@ def check_balanced_program(selected: str | None, name: str, fixture: Path, first
                 )
 
 
-def wait_for_compiler_server(server: subprocess.Popen[str], endpoint: tuple[str, int]) -> None:
-    """Wait for the owned local server without hiding an early process failure."""
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise FunctionLoweringFailure(
-                "Haxe compiler server exited before accepting default-argument requests\n"
-                f"stdout:\n{stdout}stderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(endpoint, timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise FunctionLoweringFailure("Haxe compiler server did not accept connections within 10 seconds")
-
-
 def check_default_argument_server_determinism() -> None:
     """Prove repeated warm requests retain declaration defaults and clean state."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
+    port = available_port()
     endpoint = str(port)
     server = subprocess.Popen(
         [development_tool("haxe"), "--wait", endpoint],
@@ -1658,7 +1642,7 @@ def check_default_argument_server_determinism() -> None:
         text=True,
     )
     try:
-        wait_for_compiler_server(server, ("127.0.0.1", port))
+        wait_for_server(server, port, development_tool("haxe"), FunctionLoweringFailure)
         with tempfile.TemporaryDirectory(prefix="hxc-function-defaults-server-") as temporary:
             root = Path(temporary)
             for name, fixture in (
@@ -1696,8 +1680,9 @@ def check_argument_diagnostics() -> None:
             "TFunction(capturing-closure:outer-local:offset)",
             16,
         ),
-        "map_reassignment": ("TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)", 21),
-        "iterator_reassignment": ("TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)", 22),
+        "borrowed_replacement": ("TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)", 19),
+        "nested_replacement": ("TBinop(OpAssign:nested-Bytes-replacement-not-admitted)", 15),
+        "nested_block_replacement": ("TBinop(OpAssign:nested-Array-replacement-not-admitted)", 17),
     }
     with tempfile.TemporaryDirectory(prefix="hxc-function-negative-") as temporary:
         root = Path(temporary)
@@ -1788,7 +1773,12 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_nonreturn_partitions(args.toolchain)
         check_direct_argument_defaults(args.toolchain)
         check_balanced_program(args.toolchain, "call-results", CALL_RESULTS, "maps:")
+        check_balanced_program(args.toolchain, "shared-replacement", SHARED_REPLACEMENT, "replaced:")
+        check_balanced_program(args.toolchain, "payload-replacement", PAYLOAD_REPLACEMENT, "payload:")
+        check_balanced_program(args.toolchain, "field-replacement", FIELD_REPLACEMENT, "field:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
+        check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
+        check_balanced_program(args.toolchain, "callback-capture", CALLBACK_CAPTURE, "callback:")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (

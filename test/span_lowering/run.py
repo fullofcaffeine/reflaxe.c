@@ -10,7 +10,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 HXML = Path(__file__).with_name("span_lowering.hxml")
 FIXTURE = Path(__file__).with_name("fixtures")
@@ -276,29 +276,6 @@ def elapsed_milliseconds(start_ns: int) -> int:
     return max(0, (time.monotonic_ns() - start_ns + 500_000) // 1_000_000)
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise SpanLoweringFailure(
-                "Haxe compiler server exited before accepting span requests\n"
-                f"stdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise SpanLoweringFailure("Haxe compiler server did not accept span requests")
-
-
 class HaxeHarness:
     """Own one isolated server plus path-free timing evidence for this run."""
 
@@ -326,7 +303,7 @@ class HaxeHarness:
             text=True,
         )
         try:
-            wait_for_server(self.server, port)
+            wait_for_server(self.server, port, development_tool("haxe"), SpanLoweringFailure)
         except BaseException:
             self.server.terminate()
             try:

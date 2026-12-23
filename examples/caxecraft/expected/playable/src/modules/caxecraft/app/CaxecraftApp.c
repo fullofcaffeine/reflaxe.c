@@ -4036,6 +4036,7 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
   hxc_string hxc_l_tmp_managed_flow_owner_n589 = { 0 };
   hxc_string hxc_l_tmp_sys_println_string_argument_owner_n59 = { 0 };
   struct hxc_caxecraft_app_HudView hxc_l_hudView_hb9a1ac151415 = { 0 };
+  struct hxc_bytes_ref *hxc_l_canonical = { 0 };
   hxc_string hxc_l_tmp_string_concat_right_owner_n60 = { 0 };
   struct hxc_caxecraft_app_EditorTestPlayRequest hxc_l_tmp_instance_call_argument_0_owner_n603 = { 0 };
   struct hxc_caxecraft_app_EditorTestPlayStartResult hxc_l_tmp_enum_switch_subject_owner_n604 = { 0 };
@@ -11237,7 +11238,11 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
                 abort();
               }
               struct hxc_bytes_ref *hxc_l_tmp_enum_payload_project_n2108 = hxc_l_editorActionForFrame.hxc_payload.hxc_StartTestPlay.hxc_canonical;
-              struct hxc_bytes_ref *hxc_l_canonical = hxc_l_tmp_enum_payload_project_n2108;
+              hxc_l_canonical = hxc_l_tmp_enum_payload_project_n2108;
+              if (hxc_bytes_ref_retain(hxc_l_canonical) != HXC_STATUS_OK)
+              {
+                abort();
+              }
               struct hxc_caxecraft_app_ActivePlayableLevel *hxc_l_tmp_load_result_n2109 = hxc_l_activeLevel;
               hxc_l_gc_roots[668] = (const void *)hxc_l_tmp_load_result_n2109;
               if (hxc_l_tmp_load_result_n2109 == NULL)
@@ -11731,6 +11736,10 @@ void hxc_caxecraft_app_CaxecraftApp_run(struct hxc_caxecraft_app_CaxecraftApp *h
               }
               hxc_enum_447e0e6e_destroy(&hxc_l_tmp_enum_switch_subject_owner_n604);
               hxc_record_79135587_destroy(&hxc_l_tmp_instance_call_argument_0_owner_n603);
+              if (hxc_bytes_ref_release(hxc_l_canonical) != HXC_STATUS_OK)
+              {
+                abort();
+              }
               break;
             }
           default:

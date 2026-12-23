@@ -10,11 +10,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -73,6 +71,7 @@ TYPE_HEADER_BY_LAYOUT = {
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 from scripts.test.c_fixture_harness import (  # noqa: E402
@@ -171,29 +170,6 @@ def render(
     if not isinstance(report, dict):
         raise AggregateLoweringFailure(f"{label} report is not an object")
     return payload, report
-
-
-def available_port() -> int:
-    """Reserve an unused loopback port for this test's isolated Haxe server."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise AggregateLoweringFailure(
-                f"Haxe server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise AggregateLoweringFailure("Haxe server did not accept connections")
 
 
 def required_text(report: dict[str, object], key: str) -> str:
@@ -1130,7 +1106,7 @@ def check_production_server_determinism(root: Path, expected_hxcir: str) -> None
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), AggregateLoweringFailure)
         server_hxcir: list[str] = []
         for name in ("server-first", "server-warm"):
             output = root / name
@@ -1500,7 +1476,7 @@ def check_array_literal_flow(*, requested_toolchain: str) -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), AggregateLoweringFailure)
             rendered: list[tuple[Path, str]] = []
             for name in ("server-cold", "server-warm"):
                 output = root / name
@@ -1905,7 +1881,7 @@ def check_mutable_record_matrix(*, requested_toolchain: str) -> None:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), AggregateLoweringFailure)
         check_mutable_record_borrow(
             requested_toolchain=requested_toolchain, connect=endpoint
         )
@@ -2177,7 +2153,7 @@ def check_managed_optional(*, requested_toolchain: str) -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), AggregateLoweringFailure)
             for name in ("server-first", "server-warm"):
                 output = root / name
                 result = custom_target(

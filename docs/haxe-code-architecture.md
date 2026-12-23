@@ -429,6 +429,10 @@ pointer. A `final` class or otherwise proven direct method call needs no virtual
 table. A reachable polymorphic hierarchy receives only the closed-world table
 it actually needs.
 
+A private Haxe method is visible to subclasses, and they can override it. A call
+to a private method stays direct only when no class that the program creates
+overrides it.
+
 ```c
 struct hxc_WaterSimulation {
     int32_t pending_count;

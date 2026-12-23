@@ -7,11 +7,9 @@ import argparse
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 GENERATED = CASE / "generated"
@@ -452,12 +451,6 @@ def validate_generated_project(
             raise TypedMapFailure(f"generated application C retained forbidden shape {forbidden!r}")
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
 @contextmanager
 def haxe_server() -> Iterator[str]:
     """Yield one bounded worktree server endpoint and stop its exact process."""
@@ -472,20 +465,7 @@ def haxe_server() -> Iterator[str]:
         text=True,
     )
     try:
-        deadline = time.monotonic() + 10.0
-        while time.monotonic() < deadline:
-            if server.poll() is not None:
-                stdout, stderr = server.communicate()
-                raise TypedMapFailure(
-                    f"Haxe server exited before determinism requests: {stdout!r} {stderr!r}"
-                )
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                    break
-            except OSError:
-                time.sleep(0.05)
-        else:
-            raise TypedMapFailure("Haxe server did not accept determinism requests")
+        wait_for_server(server, port, development_tool("haxe"), TypedMapFailure)
         yield endpoint
     finally:
         server.terminate()

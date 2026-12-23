@@ -11,11 +11,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 HXML = Path(__file__).with_name("project_emitter.hxml")
 EXPECTED = Path(__file__).with_name("expected")
@@ -1228,31 +1227,6 @@ def check_renamed_symbol_and_module_cleanup() -> None:
         check_manifest(fresh, expected_original_build=False)
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise ProjectEmitterFailure(
-                "Haxe compiler server exited early\n"
-                f"stdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise ProjectEmitterFailure(
-        "Haxe compiler server did not accept connections within 10 seconds"
-    )
-
-
 def check_compiler_server_determinism() -> None:
     with tempfile.TemporaryDirectory(prefix="reflaxe-c-project-server-") as temporary:
         root = Path(temporary)
@@ -1277,7 +1251,7 @@ def check_compiler_server_determinism() -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), ProjectEmitterFailure)
             run_emitter(
                 "full",
                 shared,

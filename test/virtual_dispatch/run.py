@@ -10,11 +10,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -112,6 +110,7 @@ REQUIRED_INTERFACE_NATIVE_COVERAGE = frozenset(
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.test.bounded_process import server_process, run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 
 from scripts.test.c_fixture_harness import (  # noqa: E402
@@ -1053,25 +1052,6 @@ def check_negative_cases(*, connect: str) -> None:
                 )
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            raise VirtualDispatchFailure("Haxe server exited early")
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise VirtualDispatchFailure("Haxe server did not accept connections")
-
-
 @contextmanager
 def haxe_server() -> Iterator[str]:
     port = available_port()
@@ -1090,7 +1070,7 @@ def haxe_server() -> Iterator[str]:
                 [development_tool("haxe"), "--wait", endpoint],
                 cwd=ROOT, env=environment, stdout=stdout, stderr=stderr,
             ) as server:
-                wait_for_server(server, port)
+                wait_for_server(server, port, development_tool("haxe"), VirtualDispatchFailure)
                 ready = True
                 yield endpoint
         except VirtualDispatchFailure as error:

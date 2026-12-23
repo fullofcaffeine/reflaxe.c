@@ -726,7 +726,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "183271953823a021cc8087494497e3c2e805d5972ca850330b1a5a8661535f09",
+      "sha256": "ad77ef420cd962c155513afcdd31297c635f600d2cd9676b4878ee09e6a19338",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -742,7 +742,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "3de8dee8b9f6c85c60caa8c963c41a477ece94e135309acd6cd4071b901fbf66",
+      "sha256": "f15b7aa36547f287cbe76559700fa04b46311d001a7c8e18544c2ae23fd9bfc0",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -774,7 +774,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "4c7572be5518abbd06ddfb77f0caf1fc1640a98e68c12afb90a2c52b5e12789a",
+      "sha256": "8f7f078a5c58718673d97e80e0b8ef8ff52ca8f6b3ad66bdce86a7927c59931e",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -4880,7 +4880,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "35804090a1ea996a1e467b47ec8fe8fda57b91807d06b3eb9b3bcf61eb79ab0a",
+      "sha256": "db59b8ebaaffc97cb49816acccf7d631947973835684260fb76afaeb46a43176",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -4908,7 +4908,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "b2f228395da697ea0d06c6789e0cbaaff736ed713029b7986edb95e4610137a8",
+      "sha256": "2aa175d17870f270b460db126e62541b030cbf486b934d0a211749523e0fa29e",
       "path": "src/modules/caxecraft/app/CaxecraftEditorScreen.c",
       "kind": "source"
     },
@@ -4978,7 +4978,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "150347f30bb69353b315ef46dce4fbb6531fbea592a2055e726a1a5b6e7fe350",
+      "sha256": "4038f5f8894533b8f23ba8fae3db1a74d650f29b58cf50185a95186c3e46a37d",
       "path": "src/modules/caxecraft/app/EditorObjectRenderer.c",
       "kind": "source"
     },
@@ -5160,7 +5160,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "e602ad2ef2aa2517f476b0fa9b15f4f5a470646d09e4bccba2dde693a9e80790",
+      "sha256": "653cd1701662d4c60bd0c727a2adf6d3913d9b2ffb2141b8f377e111f67747bc",
       "path": "src/modules/caxecraft/app/RuntimeTextureAtlasCatalog.c",
       "kind": "source"
     },
@@ -5552,7 +5552,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "237f0f18f8e7a879f1aa47df72decee9aaa74c0f785b23337f0f2416d37fe661",
+      "sha256": "7c89e076a1fdff9abed3ba4b63e42d860c6e4afbf74fc596bdfde05d6c328cfc",
       "path": "src/modules/caxecraft/content/ContentPackagePath.c",
       "kind": "source"
     },
@@ -5636,7 +5636,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "ff220c4e6e2a9489f926026af20b5860fb37e3afd69935289f79240fde8a711a",
+      "sha256": "46d22a52848568a4556330f5441186218e4b6d872521ab43895d3c3e1cccf89b",
       "path": "src/modules/caxecraft/content/LoadedContentGeneration.c",
       "kind": "source"
     },
@@ -5706,7 +5706,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1a0dec28d15733b675723e245ed484356840b02a5c10b641e5b6aa2744aaea84",
+      "sha256": "c120a19f058b6f5feafafc911f15c6da7339a93f397387ab99b6bf68f5e42355",
       "path": "src/modules/caxecraft/content/RuntimeContentPack.c",
       "kind": "source"
     },
@@ -6042,7 +6042,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "106a564add124852e01fed52787c30b3629a81f2228515183ccf771c0ad62473",
+      "sha256": "a5a5d2d87615592028745607f3739de3efadbc8fb95c1ab7efed3f6517ed97fe",
       "path": "src/modules/caxecraft/editor/EditorBuildControls.c",
       "kind": "source"
     },
@@ -6126,7 +6126,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "9321c43a3c17a2349701fe2496e6365dc1111554530ad440c47109c2da4e40df",
+      "sha256": "92e7c2c966c2a6a829a17b23abd3cd12073cde1adb563824ee28b60bfc5b92b5",
       "path": "src/modules/caxecraft/editor/EditorFlowIdentityRename.c",
       "kind": "source"
     },
@@ -6210,7 +6210,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3dfe33a453f072d5d96e65e79b41c1b97fa16d4395f9a8d3a17e59e2f4d183a0",
+      "sha256": "0f1a400e11220a6b4bee2af0542c2cd17343c56234f2a704aecb60269ee5a990",
       "path": "src/modules/caxecraft/editor/EditorObjectDelete.c",
       "kind": "source"
     },
@@ -6266,7 +6266,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "93638adebe7b8d0409643a93f787127ea355bcb2f17109be545e375fb6d37221",
+      "sha256": "2f42ab571c4ba7b59314cbeb8a0bd3e453f0661e08158c843434120592746de0",
       "path": "src/modules/caxecraft/editor/EditorObservationPlan.c",
       "kind": "source"
     },
@@ -6364,7 +6364,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8583d2bedbbd942beb5a3827ee4e6260907f0eac518418bea2f8e6f09035033e",
+      "sha256": "f700cae015b890d3b5bff4ea93cee08e258699d353e71a25cbd03e19bd3c4151",
       "path": "src/modules/caxecraft/editor/EditorSession.c",
       "kind": "source"
     },
@@ -6588,7 +6588,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "6e8883a67cfd462e272b5af892a68ee9dadcd2487f447f1c4c267b26e5b96e16",
+      "sha256": "f8c67e690f49ea27b13b2e00b7379d49f393c02a118a6d810e6fd485af007c67",
       "path": "src/modules/caxecraft/localization/RuntimeUiCatalog.c",
       "kind": "source"
     },
@@ -6616,7 +6616,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3c2c56c60e673ff3f3928ab207f367c7deafef608490ba1357fef8033508ad67",
+      "sha256": "e892d3f81381e9b3813a85828a7dace069444cddcb68a37b412cf56271cdcac5",
       "path": "src/modules/caxecraft/scenario/CaxeFlowActionRegistry.c",
       "kind": "source"
     },
@@ -6672,7 +6672,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "c636a87ea08a71e553cc6a1fc0a4a12ebaf2e9b03bb906e6e91f2f5f388d654e",
+      "sha256": "bcebf4c5091dbe558f243c433fec3dc2e060015a97879f92b696b01b63a341c3",
       "path": "src/modules/caxecraft/scenario/CaxeFlowEventRegistry.c",
       "kind": "source"
     },
@@ -6686,7 +6686,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "ea3dae09bd30475dbf87fcb1b8489ddd9ebbd2963bd2d8d0f3c9085623a475fb",
+      "sha256": "87ca7f2e1b7c07ae8104e8da7933aaf4e9c8d9f19ca22388f49a93139d6953e0",
       "path": "src/modules/caxecraft/scenario/CaxeFlowExecutor.c",
       "kind": "source"
     },
@@ -6966,7 +6966,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "bdfbea648a12ce9617056de0b9052f5311d0d8ff703339f22b5063d3c49c8866",
+      "sha256": "1c627e80df7c4514f1407bde252ee93834bdd0c29e3dbefc95bb9de31b62d377",
       "path": "src/modules/caxecraft/scenario/ScenarioTokenGrammar.c",
       "kind": "source"
     },
@@ -6980,7 +6980,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1d511419d4f8922262e9e5c3af7e31e1ebedbeada2a9c7e6e012fe984d46ed20",
+      "sha256": "4275dbbf9b8a6ca9d2aa449f1806a167ac59ddecf0586ad4e843e3c429e213ee",
       "path": "src/modules/caxecraft/scenario/ScenarioValidationContext.c",
       "kind": "source"
     },

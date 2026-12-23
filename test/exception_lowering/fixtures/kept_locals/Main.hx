@@ -87,6 +87,28 @@ class Main {
 		return box.values.length * 100 + name.length;
 	}
 
+	static function flags(k:Int):Map<Int, Bool> {
+		final result:Map<Int, Bool> = [];
+		result.set(k, true);
+		return result;
+	}
+
+	/** A map and Bytes are shared objects too. The old ones are released in the body. */
+	static function shared(k:Int, fail:Bool):Int {
+		var map = flags(k);
+		var bytes = haxe.io.Bytes.alloc(1);
+		try {
+			map = flags(k + 10);
+			bytes = haxe.io.Bytes.alloc(4);
+			step(fail, k);
+			map = flags(k + 20);
+			bytes = haxe.io.Bytes.alloc(2);
+		} catch (error:ExceptionPayload) {
+			return bytes.length * 10 + (map.exists(k + 10) ? 1 : 0);
+		}
+		return bytes.length * 10 + (map.exists(k + 20) ? 1 : 0);
+	}
+
 	/** The inner handler and then the outer one read values that the bodies changed. */
 	static function nested(k:Int, fail:Bool):Int {
 		var result = 0;
@@ -236,6 +258,7 @@ class Main {
 			total = (total * 3) % 100003 + array(k, fail);
 			total = (total * 3) % 100003 + record(k, fail);
 			total = (total * 3) % 100003 + nested(k, fail);
+			total = (total * 3) % 100003 + shared(k, fail);
 			total = (total * 3) % 100003 + object(k, fail);
 			total = (total * 3) % 100003 + borrowed(k, fail);
 			total = (total * 3) % 100003 + settled(k, fail);

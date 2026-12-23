@@ -22,7 +22,6 @@
     "test/differential/string-map/negative/abstract_class_value/Main.hx",
     "test/differential/string-map/negative/class_value/Main.hx",
     "test/differential/string-map/negative/payload_enum_value/Main.hx",
-    "test/differential/string-map/negative/reassignment/Main.hx",
     "test/differential/string-map/negative/value_type/Main.hx",
     "test/differential/string-map/run.py",
     "test/differential/string-map/string_map_runtime.c"

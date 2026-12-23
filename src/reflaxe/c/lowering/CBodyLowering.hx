@@ -586,10 +586,13 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("enum-constructor adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		final fieldReplacement = new CBodyFieldReplacement();
+		for (fn in prepared)
+			fieldReplacement.discover(fn.bodyExpression, fn.role.match(PBRConstructor(_)));
 		final builders:Array<FunctionBuilder> = [];
 		for (fn in prepared)
 			builders.push(new FunctionBuilder(context, fn, preparedById, constructorSignaturesById, globalRegistry, aggregateRegistry, dynamicRegistry,
-				enumConstructorAdapters, functionLiterals, preparedDispatch));
+				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement));
 		CPhaseTiming.stopDetail(functionPreparationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionPreparation));
 		// Representation is a whole-program decision. Discover local typed containers
@@ -666,7 +669,7 @@ class CBodyLowering {
 			dynamicRegistry.plan());
 		CPhaseTiming.stopDetail(representationCanonicalExportTimer);
 		final representationReplayRevisionTimer = CPhaseTiming.startDetail(CDTHxcIRRepresentationReplayRevision);
-		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById));
+		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById, fieldReplacement));
 		CPhaseTiming.stopDetail(representationReplayRevisionTimer);
 		CPhaseTiming.stopDetail(representationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRRepresentationPlanning));
@@ -989,7 +992,7 @@ class CBodyLowering {
 		does not trust a shortened digest as semantic evidence.
 	**/
 	function functionReplayProgramRevision(sharedProgram:HxcIRProgram, functionsById:Map<String, PreparedBodyFunction>,
-			constructorSignaturesById:Map<String, PreparedConstructorSignature>):String {
+			constructorSignaturesById:Map<String, PreparedConstructorSignature>, fieldReplacement:CBodyFieldReplacement):String {
 		final haxeVersion = Context.definedValue("haxe");
 		final lines = [
 			("body-function-replay schema=" + CBodyFunctionReplayCache.SCHEMA_VERSION),
@@ -998,6 +1001,7 @@ class CBodyLowering {
 			("build-mode=" + (replayPart(Std.string(context.buildMode)))),
 			"shared-program",
 			new HxcIRDumper().dumpBuilderProgram(sharedProgram),
+			"replaced-fields=" + replayPart(fieldReplacement.revision()),
 			"callables"
 		];
 		final functionIds = [for (id in functionsById.keys()) id];
@@ -1975,6 +1979,21 @@ private typedef SpanLoopPattern = {
 	final sourceExpression:TypedExpr;
 }
 
+/** What an assignment needs to know about one reference-counted runtime object. */
+private typedef CBodySharedReference = {
+	/** Runtime feature that owns the retain and release functions, such as `int-map`. */
+	final feature:String;
+
+	/** Haxe type name for diagnostics and runtime reasons. */
+	final typeName:String;
+
+	/** Values that already carry a reference, so storing one needs no retain. */
+	final freshValueIds:Map<String, Bool>;
+
+	/** Locals that own a reference, by compiler id, with the cleanup that releases it. */
+	final cleanupIds:Map<Int, String>;
+}
+
 private typedef LoweredValue = {
 	final id:String;
 	final type:HxcIRTypeRef;
@@ -2814,6 +2833,9 @@ private class FunctionLiteralRegistry {
 	final staticAdapterTargetsById:Map<String, PreparedBodyFunction> = [];
 	final staticAdapterTemporaryRequestsById:Map<String, Map<String, CSymbolRequest>> = [];
 
+	/** Printed function values per source position, in discovery order. */
+	final copiesByPosition:Map<String, Array<String>> = [];
+
 	public function new(context:CompilationContext, aggregateRegistry:CBodyAggregateRegistry) {
 		this.context = context;
 		this.aggregateRegistry = aggregateRegistry;
@@ -2896,9 +2918,13 @@ private class FunctionLiteralRegistry {
 		final source = HaxeSourceSpan.fromPosition(expression.pos, owner.sourcePath);
 		final info = Context.getPosInfos(expression.pos);
 		final mode = expectedClosure == null ? "direct" : "stack";
+		// Only a later copy at the same position needs a longer name.
+		final copy = copyIndex(expression, owner);
+		final copyParts = copy == 0 ? [] : ["copy", Std.string(copy)];
+		final copySuffix = copy == 0 ? "" : '.copy.$copy';
 		final request = new CSymbolRequest(CSKClosure,
-			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]),
-			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)]);
+			owner.declarationPath.split(".").concat([owner.fieldName, "lambda", mode, Std.string(info.min), Std.string(info.max)]).concat(copyParts),
+			CNSOrdinary("translation-unit"), CSVInternal, null, [], [], info.min, [owner.displayName, "lambda", mode, Std.string(info.min)].concat(copyParts));
 		context.symbols.register(request);
 		final parameters:Array<PreparedParameter> = [];
 		final parameterRequests:Map<String, CSymbolRequest> = [];
@@ -2975,7 +3001,7 @@ private class FunctionLiteralRegistry {
 			declarationPath: owner.declarationPath,
 			sourcePath: owner.sourcePath,
 			displayName: ("" + owner.displayName + " lambda at " + source.startLine + ":" + source.startColumn),
-			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min),
+			fieldName: ("" + owner.fieldName + ".lambda." + mode + "." + info.min + copySuffix),
 			specialization: null,
 			sourceExpression: expression,
 			sourcePosition: expression.pos,
@@ -2983,7 +3009,7 @@ private class FunctionLiteralRegistry {
 			functionSourcePlan: null,
 			bodyExpression: value.expr,
 			role: PBRFunction,
-			irId: ("function.lambda." + owner.irId + "." + mode + "." + info.min + "." + info.max),
+			irId: ("function.lambda." + owner.irId + "." + mode + "." + info.min + "." + info.max + copySuffix),
 			parameters: parameters,
 			returnMapping: returnMapping,
 			borrowedSpanReturn: null,
@@ -3355,9 +3381,38 @@ private class FunctionLiteralRegistry {
 		return CBodyLowering.compareUtf8(left.sourceName, right.sourceName);
 	}
 
-	static function expressionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
+	/** Name one function value of this owner. A later copy at the same position gets its own key. */
+	function expressionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
+		final position = positionKey(expression, owner);
+		final copy = copyIndex(expression, owner);
+		return copy == 0 ? position : position + "\x00copy\x00" + copy;
+	}
+
+	static function positionKey(expression:TypedExpr, owner:PreparedBodyFunction):String {
 		final info = Context.getPosInfos(expression.pos);
 		return ("" + owner.irId + "\x00" + info.file + "\x00" + info.min + "\x00" + info.max);
+	}
+
+	/**
+		Count the different function values that Haxe placed at one source position.
+
+		Haxe copies a callback when it unrolls a loop or inlines a function. Each
+		copy keeps the position but can hold other constants and variables, so a
+		position alone would run the first copy for all of them. The printed typed
+		expression contains the constants and the variable numbers. Copies with
+		equal text do the same work and share one function. The numbers can change
+		between builds, so only the order of discovery reaches a generated name.
+	**/
+	function copyIndex(expression:TypedExpr, owner:PreparedBodyFunction):Int {
+		final position = positionKey(expression, owner);
+		var copies = copiesByPosition.get(position);
+		if (copies == null) {
+			copies = [];
+			copiesByPosition.set(position, copies);
+		}
+		final text = TypedExprTools.toString(expression);
+		final known = copies.indexOf(text);
+		return known >= 0 ? known : copies.push(text) - 1;
 	}
 
 	static function isRestType(type:Type):Bool
@@ -4502,6 +4557,7 @@ private class FunctionBuilder {
 	final enumConstructorAdapters:EnumConstructorAdapterRegistry;
 	final functionLiterals:FunctionLiteralRegistry;
 	final dispatch:CPreparedBodyDispatch;
+	final fieldReplacement:CBodyFieldReplacement;
 	final functionContext:String;
 	final parameterValuesByCompilerId:Map<Int, LoweredValue> = [];
 	final capturedPlacesByCompilerId:Map<Int, CapturedPlaceBinding> = [];
@@ -4568,6 +4624,34 @@ private class FunctionBuilder {
 	final freshManagedOptionalValueIds:Map<String, Bool> = [];
 	final borrowedManagedArrayElementOwners:Map<String, CBodyManagedArrayElementOwner> = [];
 	final arrayCleanupActionIdsByCompilerId:Map<Int, String> = [];
+
+	/**
+		How many enclosing expressions can still hold an operand.
+
+		Replacing a reference-counted local releases its old object. An enclosing
+		expression can have read that object without a reference of its own, as in
+		`use(list, { list = [4]; 5; })`. `lowerAssignment` therefore rejects such a
+		replacement while the count is not zero. The count needs no reset after an
+		error, because an unsupported node ends the build of this function.
+
+		Each place counts inline instead of through a helper with a callback. Haxe
+		limits the call depth of macros, and nested source uses a frame per level.
+	**/
+	var openOperandDepth:Int = 0;
+
+	/**
+		Whether an open expression can run code that replaces a field.
+
+		Set when `openOperandDepth` leaves zero. An inner expression narrows the
+		answer to itself while it is lowered, when its result cannot point into a
+		field value: in `use(o.xs[i], o.reset())` the element is already copied
+		when `reset` runs.
+	**/
+	var openOperandsRunCode:Bool = false;
+
+	/** Answer of `stableLocals`, or `null` before the first question. */
+	var stableLocalIds:Null<Map<Int, Bool>> = null;
+
 	final intMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final iteratorCleanupActionIdsByCompilerId:Map<Int, String> = [];
 	final stringMapCleanupActionIdsByCompilerId:Map<Int, String> = [];
@@ -4615,6 +4699,10 @@ private class FunctionBuilder {
 	var selfValue:Null<LoweredValue> = null;
 	var localOrdinal = 0;
 	var temporaryOrdinal = 0;
+
+	/** Role and number pairs that `claimGeneratedName` gave out. */
+	final claimedGeneratedNames:Map<String, Bool> = [];
+
 	var instructionOrdinal = 0;
 	var valueOrdinal = 0;
 	var blockOrdinal = 0;
@@ -4678,9 +4766,10 @@ private class FunctionBuilder {
 	public function new(context:CompilationContext, prepared:PreparedBodyFunction, functionsById:Map<String, PreparedBodyFunction>,
 			constructorSignaturesById:Map<String, PreparedConstructorSignature>, globalRegistry:BodyGlobalRegistry, aggregateRegistry:CBodyAggregateRegistry,
 			dynamicRegistry:CBodyDynamicRegistry, enumConstructorAdapters:EnumConstructorAdapterRegistry, functionLiterals:FunctionLiteralRegistry,
-			dispatch:CPreparedBodyDispatch) {
+			dispatch:CPreparedBodyDispatch, fieldReplacement:CBodyFieldReplacement) {
 		this.context = context;
 		this.prepared = prepared;
+		this.fieldReplacement = fieldReplacement;
 		this.input = prepared;
 		this.functionsById = functionsById;
 		this.constructorSignaturesById = constructorSignaturesById;
@@ -4998,7 +5087,10 @@ private class FunctionBuilder {
 							if (isDirectStaticFunctionExpression(callee) && hasReachableStaticTarget(callee)) {
 								final targetId = directStaticFunctionId(callee, arguments);
 								final target = functionsById.get(targetId);
-								if (target != null)
+								if (target != null) {
+									for (index in arguments.length...target.parameters.length)
+										if (target.parameters[index].mapping.kind == CBVKDynamic)
+											discoverDynamicNull(expression.pos);
 									for (index in 0...arguments.length)
 										if (index < target.parameters.length) {
 											final argument = arguments[index];
@@ -5013,7 +5105,9 @@ private class FunctionBuilder {
 													dynamicRegistry.requireUnbox(adapter, sourceSpan(argument.pos));
 											}
 										}
-							}
+								}
+							} else
+								discoverDynamicArguments(callee, arguments);
 							TypedExprTools.iter(expression, visit);
 					}
 				case TBinop(OpEq | OpNotEq, left, right) if (isDynamicSourceType(left.t) || isDynamicSourceType(right.t)):
@@ -5032,8 +5126,7 @@ private class FunctionBuilder {
 				case TConst(TNull) if (isDynamicSourceType(expression.t)):
 					// Haxe already gives this null the type Dynamic, so no type
 					// boundary shows that it still needs a box.
-					final source = sourceSpan(expression.pos);
-					dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
+					discoverDynamicNull(expression.pos);
 				case TCast(inner, _):
 					discoverDynamicBoundary(inner, expression.t, "TCast");
 					visit(inner);
@@ -5061,6 +5154,37 @@ private class FunctionBuilder {
 				for (pair in comparableDynamicPairs(leftTypes, rightTypes))
 					dynamicRegistry.requireEqual(pair.left, pair.right, comparison.source);
 		}
+	}
+
+	/**
+		Register the boxes for arguments of a method or a stored function.
+
+		The callee's own type tells which parameters are Dynamic. Static calls that
+		are not direct Haxe calls stay out: the compiler gives some of them, such as
+		`Sys.println`, special code that boxes nothing.
+	**/
+	function discoverDynamicArguments(callee:TypedExpr, arguments:Array<TypedExpr>):Void {
+		switch unwrapExpression(callee).expr {
+			case TField(_, FStatic(_, _) | FEnum(_, _)) | TConst(TSuper):
+				return;
+			case _:
+		}
+		switch TypeTools.follow(callee.t) {
+			case TFun(parameters, _):
+				for (index in 0...arguments.length)
+					if (index < parameters.length)
+						discoverDynamicBoundary(arguments[index], parameters[index].t, 'TCall(argument:$index)');
+				for (index in arguments.length...parameters.length)
+					if (isDynamicSourceType(parameters[index].t))
+						discoverDynamicNull(callee.pos);
+			case _:
+		}
+	}
+
+	/** Register the box for a null, also for an argument that the caller leaves out. */
+	function discoverDynamicNull(position:Position):Void {
+		final source = sourceSpan(position);
+		dynamicRegistry.requireBox(dynamicRegistry.requireNull(source), source);
 	}
 
 	/** The Dynamic local that this expression reads directly, or `null`. */
@@ -5275,6 +5399,34 @@ private class FunctionBuilder {
 		return owners != null && owners.length == 1 ? owners[0] : known;
 	}
 
+	/** Recognize the `null` literal for a slot whose type has a null value. */
+	static function isNullForDynamicSlot(operand:TypedExpr, slot:CPreparedBodyDynamicType):Bool
+		return switch unwrapExpression(operand).expr {
+			case TConst(TNull): switch slot.category {
+					case IRDCString | IRDCArray: true;
+					case IRDCObject: slot.storage == IRDSManagedReference;
+					case _: false;
+				}
+			case _: false;
+		};
+
+	/** Accept a value of the slot's exact type, or `null` when the slot can hold it. */
+	function fitsDynamicSlot(operand:TypedExpr, actual:CPreparedBodyDynamicType, slot:CPreparedBodyDynamicType):Bool
+		return isNullForDynamicSlot(operand, slot) || hasOnlyDynamicType(operand, actual, slot);
+
+	/** Register the box that a typed slot needs for one operand. */
+	function discoverDynamicSlotOperand(operand:TypedExpr, slot:CPreparedBodyDynamicType, role:String):Null<CPreparedBodyDynamicType> {
+		if (!isNullForDynamicSlot(operand, slot))
+			return discoverDynamicOperand(operand, role);
+		// Dynamic can hold an object only when the collector owns its class. This
+		// null can be the only Dynamic value of the class, so ask for that here.
+		final mapping = slot.mapping;
+		if (mapping != null && slot.storage == IRDSManagedReference)
+			aggregateRegistry.requireEscapingReturnClasses(mapping);
+		dynamicRegistry.requireBox(slot, sourceSpan(operand.pos));
+		return slot;
+	}
+
 	/** Tell whether an operand always has the exact type that a typed slot needs. */
 	function hasOnlyDynamicType(operand:TypedExpr, actual:CPreparedBodyDynamicType, expected:CPreparedBodyDynamicType):Bool {
 		final types = possibleDynamicTypes(operand, actual);
@@ -5404,7 +5556,7 @@ private class FunctionBuilder {
 		final member = dynamicRegistry.requireField(owner, name, valueAdapter, field.mutable, sourceSpan(position));
 		if (write) {
 			if (assigned != null) {
-				final assignedAdapter = discoverDynamicOperand(assigned, 'Dynamic field `$name` assignment');
+				final assignedAdapter = discoverDynamicSlotOperand(assigned, valueAdapter, 'Dynamic field `$name` assignment');
 				if (assignedAdapter == null)
 					return;
 			}
@@ -5426,7 +5578,7 @@ private class FunctionBuilder {
 		if (shape == null || arguments.length != method.parameters.length)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], 'Dynamic method `$name` argument $index');
+			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic method `$name` argument $index');
 		final member = dynamicRegistry.requireMethod(owner, name, shape, method.targetId, sourceSpan(position));
 		dynamicRegistry.requireInvoke(member, shape, sourceSpan(position));
 	}
@@ -5443,7 +5595,7 @@ private class FunctionBuilder {
 		if (shape == null)
 			return;
 		for (index in 0...arguments.length)
-			discoverDynamicOperand(arguments[index], 'Dynamic function argument $index');
+			discoverDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'Dynamic function argument $index');
 		dynamicRegistry.requireCall(callable, shape, sourceSpan(position));
 	}
 
@@ -5481,13 +5633,19 @@ private class FunctionBuilder {
 		return null;
 	}
 
-	/** Resolve one exact concrete-class method from the prepared callable index. */
+	/**
+		Resolve one exact concrete-class method from the prepared callable index.
+
+		Only an instance method has the `parameter.self` receiver. A static function
+		can have the same name and take the same class first, but Haxe never calls
+		it through an object.
+	**/
 	function dynamicMethod(owner:CBodyValueType, name:String):Null<{targetId:String, parameters:Array<CBodyValueType>, result:CBodyValueType}> {
 		final ownerClass = owner.classValue();
 		if (ownerClass == null)
 			return null;
 		for (candidate in functionsById) {
-			if (candidate.fieldName != name || candidate.parameters.length == 0)
+			if (candidate.fieldName != name || candidate.parameters.length == 0 || candidate.parameters[0].ir.id != "parameter.self")
 				continue;
 			final receiver = candidate.parameters[0].mapping.classValue();
 			if (receiver == null || receiver.instanceId != ownerClass.instanceId)
@@ -5504,12 +5662,19 @@ private class FunctionBuilder {
 		return null;
 	}
 
-	/** Recognize Dynamic through typedef aliases without classifying it as data. */
+	/**
+		Recognize Dynamic through typedef aliases without classifying it as data.
+
+		`Null<Dynamic>` is Dynamic too, because Dynamic already has a null value.
+		Haxe writes this type itself for an optional parameter such as `?d:Dynamic`.
+	**/
 	function isDynamicSourceType(type:Type, depth:Int = 0):Bool {
 		if (depth > 32)
 			return false;
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
+			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
+				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);
 			case TLazy(resolve): isDynamicSourceType(resolve(), depth + 1);
 			case TType(reference, parameters):
@@ -6391,17 +6556,35 @@ private class FunctionBuilder {
 				// The child occupies an inline subobject of the parent. Its own
 				// constructor runs against that stable address exactly once.
 			case TBinop(OpAssign, left, right):
-				// A statement assignment is the whole expression: no enclosing
-				// operand can still hold a value that the replacement releases.
-				lowerAssignment(expression, left, right, true);
+				// A statement can still sit in a block that is part of a larger
+				// expression, so ask whether an enclosing operand is open. An
+				// object or index on the left side is such an operand for the right.
+				final statementPosition = openOperandDepth == 0;
+				if (isLocalPlace(left))
+					lowerAssignment(expression, left, right, statementPosition);
+				else {
+					if (openOperandDepth == 0)
+						openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(right) || CBodyFieldReplacement.runsOtherCode(left);
+					openOperandDepth++;
+					lowerAssignment(expression, left, right, statementPosition);
+					openOperandDepth--;
+				}
 			case TConst(_) | TLocal(_) | TArray(_, _) | TField(_, _) | TCast(_, _) | TBinop(_, _, _) | TUnop(_, _, _):
 				lowerValue(expression);
 			case TCall(_, _) if (isEnumConstructorExpression(expression)):
 				lowerValue(expression);
 			case TCall(callee, arguments) if (isSuperCall(callee)):
+				if (openOperandDepth == 0)
+					openOperandsRunCode = true;
+				openOperandDepth++;
 				lowerSuperCall(expression, arguments);
+				openOperandDepth--;
 			case TCall(_, _):
+				if (openOperandDepth == 0)
+					openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(expression);
+				openOperandDepth++;
 				lowerIgnoredCall(expression);
+				openOperandDepth--;
 			case TThrow(value):
 				lowerThrow(expression, value);
 			case TTry(body, catches):
@@ -7695,8 +7878,11 @@ private class FunctionBuilder {
 		// borrow that owner instead of retaining and releasing a redundant local
 		// copy. Returning the binding still fails closed because a borrowed local
 		// has no cleanup owner that can be transferred across the function boundary.
+		// The borrow is safe only while nothing can give the enum local a new value,
+		// because that releases the payload. Otherwise the binding keeps its own
+		// reference, as a String or record binding always does.
 		final borrowedEnumManagedPayload = initializer != null
-			&& isEnumPayloadProjection(initializer)
+			&& isPayloadOfStableEnum(initializer)
 			&& (localMapping.arrayValue() != null || localMapping.bytesValue() != null);
 		final value:Null<LoweredValue> = switch initializer {
 			case null if (managedFlowCarrier || uninitializedDirectLocal || tracedDirectFlowCarrier):
@@ -7964,8 +8150,12 @@ private class FunctionBuilder {
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference) {
 				unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
 			}
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructor-argument-$index');
@@ -8196,8 +8386,12 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression) && !signature.arguments[index].borrowedReference)
 				return unsupported(argumentExpression, 'TNew(stack-reference-escape:constructor-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'constructed-receiver-argument-$index');
@@ -8304,8 +8498,12 @@ private class FunctionBuilder {
 		final arguments:Array<String> = [];
 		for (index in 0...argumentExpressions.length) {
 			final sourceArgument = argumentExpressions[index];
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
 			var argument = coerce(lowerValue(sourceArgument, signature.arguments[index].mapping), signature.arguments[index].mapping, sourceArgument.pos,
 				'TNew(managed-argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, sourceArgument.pos, 'managed-constructor-argument-$index');
@@ -8378,8 +8576,12 @@ private class FunctionBuilder {
 			final argument = argumentExpressions[index];
 			if (referencesStackConstructedValue(argument))
 				unsupported(argument, 'TNew(stack-reference-escape:super-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
 			var converted = coerce(lowerValue(argument, target.arguments[index].mapping), target.arguments[index].mapping, argument.pos,
 				'TCall(super:argument:$index,target=$baseId)');
+			openOperandDepth--;
 			converted = stabilizeFreshManagedString(converted, argument.pos, 'super-constructor-argument-$index');
 			converted = stabilizeFreshManagedArray(converted, argument.pos, 'super-constructor-argument-$index');
 			converted = stabilizeFreshManagedBytes(converted, argument.pos, 'super-constructor-argument-$index');
@@ -8657,7 +8859,12 @@ private class FunctionBuilder {
 	}
 
 	/** Reserve one deterministic C name for compiler-owned exception storage. */
-	function registerExceptionStorage(storageId:String, role:String, ordinal:Int):Void {
+	function registerExceptionStorage(storageId:String, role:String, firstOrdinal:Int):Void {
+		if (localRequests.exists(storageId))
+			return;
+		var ordinal = firstOrdinal;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal++;
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
 			CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 		context.symbols.register(request);
@@ -9608,6 +9815,13 @@ private class FunctionBuilder {
 		};
 	}
 
+	/** Recognize a local on the left side. It has no operand that must be kept. */
+	static function isLocalPlace(expression:TypedExpr):Bool
+		return switch unwrapExpression(expression).expr {
+			case TLocal(_): true;
+			case _: false;
+		};
+
 	function lowerValue(expression:TypedExpr, ?expectedMapping:CBodyValueType):LoweredValue {
 		if (collectProfileWork)
 			profileValueLoweringCalls++;
@@ -9623,7 +9837,18 @@ private class FunctionBuilder {
 			if (!targetDynamic && sourceDynamic && !(isStringCarrier(expectedMapping.irType) && isConcreteStringSelection(expression)))
 				return lowerDynamicUnbox(expression, expectedMapping);
 		}
-		return switch expression.expr {
+		// A call or an operator keeps earlier operands while it lowers later ones. A
+		// wrapper, a block, an `if` or a `switch` only passes its result on, so an
+		// assignment inside one is as safe as the place where the wrapper stands.
+		final keepsOperands = switch expression.expr {
+			case TParenthesis(_) | TMeta(_, _) | TCast(_, _) | TBlock(_) | TIf(_, _, _) | TSwitch(_, _, _): 0;
+			case _: 1;
+		};
+		final enclosingRunsCode = openOperandsRunCode;
+		if (keepsOperands == 1 && (openOperandDepth == 0 || enclosingRunsCode && CBodyFieldReplacement.returnsOwnValue(expression)))
+			openOperandsRunCode = CBodyFieldReplacement.runsOtherCode(expression);
+		openOperandDepth += keepsOperands;
+		final result = switch expression.expr {
 			case TConst(constant): lowerConstant(expression, constant, expectedMapping);
 			case TLocal(variable): lowerLocal(expression, variable);
 			case TArray(collection, index):
@@ -9756,6 +9981,9 @@ private class FunctionBuilder {
 				lowerManagedConstructedValue(expression, construction, expectedMapping);
 			case _: unsupported(expression, nodeName(expression));
 		};
+		openOperandDepth -= keepsOperands;
+		openOperandsRunCode = enclosingRunsCode;
+		return result;
 	}
 
 	/** Box one exact typed expression without widening any ordinary typed path. */
@@ -9880,9 +10108,9 @@ private class FunctionBuilder {
 		final fieldAdapter = dynamicRegistry.requireType(field.mapping, sourceSpan(expression.pos));
 		if (fieldAdapter == null)
 			return unsupported(expression, ("Dynamic(field `" + name + "` has-unsupported-type:" + field.mapping.cSpelling + ")"));
-		final value = lowerDynamicOperand(assigned, 'field `$name` assignment');
+		final value = lowerDynamicSlotOperand(assigned, fieldAdapter, 'field `$name` assignment');
 		final actual = requireDynamicAdapter(value, assigned.pos, 'field `$name` assignment');
-		if (!hasOnlyDynamicType(assigned, actual, fieldAdapter))
+		if (!fitsDynamicSlot(assigned, actual, fieldAdapter))
 			return unsupported(assigned, ("Dynamic(field `" + name + "` assignment-type-mismatch:" + actual.id + "->" + fieldAdapter.id + ")"));
 		final member = dynamicRegistry.requireField(owner, name, fieldAdapter, true, sourceSpan(expression.pos));
 		final operation = dynamicRegistry.requireSet(member, sourceSpan(expression.pos));
@@ -9897,6 +10125,22 @@ private class FunctionBuilder {
 			mapping: CBodyValueType.dynamicValue(),
 			dynamicTypeId: fieldAdapter.id
 		};
+	}
+
+	/**
+		Lower an operand for a slot whose type is known, such as a field.
+
+		The `null` literal has no type of its own. Stored as plain Dynamic null, it
+		would not match a String, Array or object slot. It therefore becomes a null
+		of the slot's type, like the result of a function that returns `Null<T>`.
+	**/
+	function lowerDynamicSlotOperand(expression:TypedExpr, slot:CPreparedBodyDynamicType, role:String):LoweredValue {
+		final mapping = slot.mapping;
+		if (mapping == null || !isNullForDynamicSlot(expression, slot))
+			return lowerDynamicOperand(expression, role);
+		// Haxe types this literal as Dynamic, so build the typed null directly.
+		final typed = lowerConstant(expression, TNull, mapping);
+		return boxExactValue(expression, typed, slot);
 	}
 
 	/** Convert one typed or already-Dynamic operand to an exact Dynamic value. */
@@ -10384,7 +10628,55 @@ private class FunctionBuilder {
 			borrowedReferenceValueIds.set(result.id, true);
 			return {id: result.id, type: result.type, mapping: CBodyValueType.classReference(ownedChild, false)};
 		}
-		return loadPlace({place: place, mapping: field.type, mutable: field.mutable}, expression.pos, "class-field-load");
+		final loaded = loadPlace({place: place, mapping: field.type, mutable: field.mutable}, expression.pos, "class-field-load");
+		return switch unwrapExpression(expression).expr {
+			case TField(_, FInstance(_, _, fieldReference))
+				if (openOperandDepth > 0 && openOperandsRunCode && fieldReplacement.canReplace(fieldReference.get())):
+				keepFieldValue(loaded, expression.pos, fieldName);
+			case _: loaded;
+		};
+	}
+
+	/**
+		Give a value from an object field its own reference until the scope ends.
+
+		The field can get a new value while the enclosing expression still uses the
+		old one, as in `use(o.xs, o.reset())`; see `CBodyFieldReplacement`. The
+		compiler rejects a replacement of a Bytes, map or iterator field, so those
+		values need nothing here. The collector already protects a traced Array.
+	**/
+	function keepFieldValue(value:LoweredValue, position:Position, fieldName:String):LoweredValue {
+		final array = value.mapping.arrayValue();
+		final managedEnum = value.mapping.enumValue();
+		final record = value.mapping.aggregateValue();
+		final optional = value.mapping.optionalValue();
+		final feature = value.mapping.irType == IRTManagedString ? "string" : array != null && !array.managedByCollector ? "array" : null;
+		final retain:Null<HxcIRImplementation> = if (feature != null) IRIRuntime(feature) else if (managedEnum != null && managedEnum.managedLifetime)
+			programHelper(managedEnum.retainImplementationId()) else if (record != null
+			&& record.managedLifetime) programHelper(record.retainImplementationId()) else if (optional != null && optional.managedLifetime)
+			programHelper(optional.retainImplementationId()) else null;
+		final release:Null<HxcIRImplementation> = if (feature != null) IRIRuntime(feature) else if (managedEnum != null && managedEnum.managedLifetime)
+			programHelper(managedEnum.destroyImplementationId()) else if (record != null
+			&& record.managedLifetime) programHelper(record.destroyImplementationId()) else if (optional != null && optional.managedLifetime)
+			programHelper(optional.destroyImplementationId()) else null;
+		if (retain == null || release == null)
+			return value;
+		final source = sourceSpan(position);
+		final role = 'field-$fieldName';
+		final ownerLocalId = createFlowLocal(value.mapping, value.id, source, role + "-owner");
+		appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), retain), source, "retain-replaceable-field-value");
+		ownLocalUntilCleanup('field-value.$ownerLocalId.release', ownerLocalId, release, source, position);
+		if (feature != null) {
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "retain", "object field value kept across other code", source, position));
+			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "cleanup-release", "object field value kept across other code", source, position));
+		}
+		return loadPlace({place: IRPLocal(ownerLocalId), mapping: value.mapping, mutable: false}, position, role + "-borrow");
+	}
+
+	static function programHelper(id:Null<String>):HxcIRImplementation {
+		if (id == null)
+			throw new CBodyEmissionError("managed field value lost its ownership plan");
+		return IRIProgramLocal(id);
 	}
 
 	function lowerStatementConditional(expression:TypedExpr, condition:TypedExpr, whenTrue:TypedExpr, whenFalse:Null<TypedExpr>):Void {
@@ -11520,6 +11812,9 @@ private class FunctionBuilder {
 		}
 		if (constant == TNull) {
 			final mapping = expectedMapping == null ? bodyValueType(expression.t, expression.pos, "TConst(TNull:type)") : expectedMapping;
+			// A Dynamic null is a boxed value, not a plain C null.
+			if (mapping.kind == CBVKDynamic)
+				return lowerDynamicBox(expression);
 			if (!mapping.hasExactNullCarrier() && mapping.optionalValue() == null)
 				return unsupported(expression, "TConst(TNull:requires-nullable-reference-or-direct-optional-context)");
 			final result:HxcIRResult = {id: nextValueId(), type: mapping.irType};
@@ -12047,14 +12342,7 @@ private class FunctionBuilder {
 		// replacement can free a container that an enclosing operand still reads.
 		if (managedArray != null && !managedArray.managedByCollector && !statementPosition)
 			unsupported(expression, "TBinop(OpAssign:nested-Array-replacement-not-admitted)");
-		if (target.mapping.stringMapValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-StringMap-reassignment-not-admitted)");
-		if (target.mapping.intMapValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-IntMap-reassignment-not-admitted)");
-		if (target.mapping.iteratorValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-Iterator-reassignment-not-admitted)");
-		if (target.mapping.bytesValue() != null)
-			unsupported(expression, "TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)");
+		final sharedReference = admittedSharedReferenceReplacement(expression, left, target.mapping, statementPosition);
 		final stagedTarget = stageFlowPlace(target, left.pos, expressionCreatesFlow(right), "assignment-target");
 		final source = lowerValue(right, target.mapping);
 		final value = coerce(source, target.mapping, right.pos, "TBinop(OpAssign:right)");
@@ -12085,6 +12373,8 @@ private class FunctionBuilder {
 				arrayLocalCleanupId == null ? "ordinary Haxe Array field replacement" : "ordinary Haxe Array local replacement", sourceSpan, expression.pos));
 			return replacement;
 		}
+		if (sharedReference != null)
+			return replaceSharedReferenceLocal(sharedReference, stableTarget.place, value, target.mapping, expression.pos, right.pos);
 		final optional = target.mapping.optionalValue();
 		if (optional != null && optional.managedLifetime) {
 			final destroyId = optional.destroyImplementationId();
@@ -12186,8 +12476,12 @@ private class FunctionBuilder {
 			final argumentExpression = argumentExpressions[index];
 			if (referencesStackConstructedValue(argumentExpression))
 				return unsupported(argumentExpression, 'TNew(stack-local-replacement-borrowed-argument:$index)');
+			if (openOperandDepth == 0)
+				openOperandsRunCode = true;
+			openOperandDepth++;
 			var argument = coerce(lowerValue(argumentExpression, signature.arguments[index].mapping), signature.arguments[index].mapping,
 				argumentExpression.pos, 'TNew(reconstructed-argument:$index,target=$targetId)');
+			openOperandDepth--;
 			argument = stabilizeFreshManagedString(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
 			argument = stabilizeFreshManagedArray(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
 			argument = stabilizeFreshManagedBytes(argument, argumentExpression.pos, 'reconstructed-constructor-argument-$index');
@@ -12320,8 +12614,9 @@ private class FunctionBuilder {
 		  holds. (Array parameters that the body assigns are rejected earlier, as
 		  `mutable-parameter-type-not-admitted`.)
 
-		The caller admits the replacement only as a whole statement (see
-		`lowerAssignment`). Nested source such as `list.push((list = next()).length)`
+		The caller admits the replacement only as a whole statement that no larger
+		expression encloses (see `lowerAssignment` and `openOperandDepth`).
+		Nested source such as `list.push((list = next()).length)`
 		still works in ordinary builds, because Haxe's static analyzer moves the
 		assignment into its own statement and copies the earlier read of `list`
 		into a separate local with its own owner. The nested cases in the
@@ -12339,6 +12634,80 @@ private class FunctionBuilder {
 		if (cleanupId == null)
 			return unsupported(expression, "TBinop(OpAssign:unowned-Array-local-reassignment-not-admitted)");
 		return cleanupId;
+	}
+
+	/**
+		Decide whether `left = right` may replace a map, Bytes or iterator local.
+
+		These four runtime objects are reference counted, like an Array. The rules
+		are the ones of `admittedArrayLocalReplacement`: the local must own one
+		reference that its cleanup releases, and the assignment must be a whole
+		statement. A field, or a local that borrows an enum payload in a `switch`
+		arm, has no such reference and is rejected. Returns null when the value is
+		none of these four types.
+	**/
+	function admittedSharedReferenceReplacement(expression:TypedExpr, left:TypedExpr, mapping:CBodyValueType,
+			statementPosition:Bool):Null<CBodySharedReference> {
+		final shared:Null<CBodySharedReference> = if (mapping.stringMapValue() != null) {
+			feature: "string-map",
+			typeName: "StringMap",
+			freshValueIds: freshManagedStringMapValueIds,
+			cleanupIds: stringMapCleanupActionIdsByCompilerId
+		} else if (mapping.intMapValue() != null) {
+			feature: "int-map",
+			typeName: "IntMap",
+			freshValueIds: freshManagedIntMapValueIds,
+			cleanupIds: intMapCleanupActionIdsByCompilerId
+		} else if (mapping.iteratorValue() != null) {
+			feature: "iterator",
+			typeName: "Iterator",
+			freshValueIds: freshManagedIteratorValueIds,
+			cleanupIds: iteratorCleanupActionIdsByCompilerId
+		} else if (mapping.bytesValue() != null) {
+			feature: "bytes",
+			typeName: "Bytes",
+			freshValueIds: freshManagedBytesValueIds,
+			cleanupIds: bytesCleanupActionIdsByCompilerId
+		} else null;
+		if (shared == null)
+			return null;
+		final owned = switch unwrapExpression(left).expr {
+			case TLocal(variable): shared.cleanupIds.exists(variable.id);
+			case _: false;
+		};
+		if (!owned)
+			return unsupported(expression, 'TBinop(OpAssign:managed-${shared.typeName}-reassignment-not-admitted)');
+		// An enclosing expression can still hold a borrowed read of the old object.
+		if (!statementPosition)
+			return unsupported(expression, 'TBinop(OpAssign:nested-${shared.typeName}-replacement-not-admitted)');
+		return shared;
+	}
+
+	/**
+		Give an owned local a new shared object: keep the new one, release the old one.
+
+		The new reference comes first, so `value = value` never frees the object. A
+		fresh result already carries a reference and needs no retain. The cleanup at
+		the end of the scope releases whatever the local holds then.
+	**/
+	function replaceSharedReferenceLocal(shared:CBodySharedReference, place:HxcIRPlace, value:LoweredValue, mapping:CBodyValueType, position:Position,
+			rightPosition:Position):LoweredValue {
+		final source = sourceSpan(position);
+		final implementation = IRIRuntime(shared.feature);
+		final role = shared.feature + "-local-assignment";
+		var replacement = value;
+		if (!shared.freshValueIds.remove(value.id)) {
+			final ownerLocalId = createFlowLocal(mapping, value.id, source, role + "-owner");
+			appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), implementation), source, "retain-" + role + "-replacement");
+			runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "retain", 'ordinary Haxe ${shared.typeName} local replacement', source,
+				position));
+			replacement = loadPlace({place: IRPLocal(ownerLocalId), mapping: mapping, mutable: false}, rightPosition, role + "-owned-load");
+		}
+		appendInstruction(null, IRIORelease(place, implementation), source, "release-" + role + "-target");
+		appendInstruction(null, IRIOStore(place, replacement.id), source, "store-" + role + "-replacement");
+		runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "cleanup-release", 'ordinary Haxe ${shared.typeName} local replacement', source,
+			position));
+		return replacement;
 	}
 
 	/**
@@ -14315,9 +14684,9 @@ private class FunctionBuilder {
 		final stagedCallable = stageFlowValue(callableValue, callee, laterExpressionCreatesFlow(arguments, -1), "dynamic-callable");
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
-			final argument = lowerDynamicOperand(arguments[index], 'function argument $index');
+			final argument = lowerDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'function argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'function argument $index');
-			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
+			if (!fitsDynamicSlot(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(function argument " + index + " type-mismatch:" + actual.id + "->" + (shape.parameterTypes[index].id) + ")"));
 			stagedArguments.push(stageFlowValue(argument, arguments[index], laterExpressionCreatesFlow(arguments, index), 'dynamic-call-argument-$index'));
@@ -14346,9 +14715,9 @@ private class FunctionBuilder {
 		final stagedReceiver = stageFlowValue(receiverValue, receiver, laterExpressionCreatesFlow(arguments, -1), 'dynamic-method-$name-receiver');
 		final stagedArguments:Array<StagedFlowValue> = [];
 		for (index in 0...arguments.length) {
-			final argument = lowerDynamicOperand(arguments[index], 'method `$name` argument $index');
+			final argument = lowerDynamicSlotOperand(arguments[index], shape.parameterTypes[index], 'method `$name` argument $index');
 			final actual = requireDynamicAdapter(argument, arguments[index].pos, 'method `$name` argument $index');
-			if (!hasOnlyDynamicType(arguments[index], actual, shape.parameterTypes[index]))
+			if (!fitsDynamicSlot(arguments[index], actual, shape.parameterTypes[index]))
 				return unsupported(arguments[index],
 					("Dynamic(method `"
 						+ name
@@ -17610,10 +17979,28 @@ private class FunctionBuilder {
 		if (temporaryRequests.exists(valueId)) {
 			return;
 		}
-		final ordinal = temporaryOrdinal++;
+		var ordinal = temporaryOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = temporaryOrdinal++;
 		final request = new CSymbolRequest(CSKTemporary, input.declarationPath.split(".").concat([input.fieldName, role]),
 			CNSOrdinary(prepared.functionRequest.stableKey()), CSVInternal, null, [], [], ordinal);
 		temporaryRequests.set(valueId, request);
+	}
+
+	/**
+		Reserve one role and number for a generated variable of this function.
+
+		Values and flow locals count separately, but the name registry identifies
+		both by role and number. Two variables with the same pair would count as one
+		symbol and get one C name. Returns `false` when the pair is taken, and the
+		caller then tries its next number.
+	**/
+	function claimGeneratedName(role:String, ordinal:Int):Bool {
+		final key = '$ordinal:$role';
+		if (claimedGeneratedNames.exists(key))
+			return false;
+		claimedGeneratedNames.set(key, true);
+		return true;
 	}
 
 	/** Stable pseudo-value key used for the hidden returned-span length parameter. */
@@ -17879,7 +18266,9 @@ private class FunctionBuilder {
 	 * uninitialized-declaration operation, then assigns it in both branches.
 	 */
 	function declareFlowLocal(mapping:CBodyValueType, source:HxcSourceSpan, role:String):String {
-		final ordinal = localOrdinal++;
+		var ordinal = localOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = localOrdinal++;
 		final localId = 'local.$ordinal';
 		locals.push({
 			id: localId,
@@ -17909,7 +18298,9 @@ private class FunctionBuilder {
 
 	/** Save one settled ABI pointer without pretending it is a source record value. */
 	function createMutableAggregateBorrowFlowLocal(type:HxcIRTypeRef, valueId:String, source:HxcSourceSpan, role:String):String {
-		final ordinal = localOrdinal++;
+		var ordinal = localOrdinal++;
+		while (!claimGeneratedName(role, ordinal))
+			ordinal = localOrdinal++;
 		final localId = 'local.$ordinal';
 		locallyRequireMutableAggregatePointer(type, role);
 		locals.push({
@@ -18787,12 +19178,52 @@ private class FunctionBuilder {
 		};
 	}
 
-	/** A switch-pattern binding borrows storage from its still-live enum value. */
-	static function isEnumPayloadProjection(expression:TypedExpr):Bool
+	/**
+		Recognize a payload read from an enum local that keeps its value.
+
+		The local must belong to this function, as a declaration or a parameter, and
+		no assignment may target it, also not in a nested function. The answer does
+		not follow the order of statements: one assignment anywhere is enough to
+		give each payload binding of that local its own reference.
+	**/
+	function isPayloadOfStableEnum(expression:TypedExpr):Bool
 		return switch unwrapExpression(expression).expr {
-			case TEnumParameter(_, _, _): true;
+			case TEnumParameter(owner, _, _):
+				switch unwrapExpression(owner).expr {
+					case TLocal(variable): stableLocals().exists(variable.id);
+					case _: false;
+				}
 			case _: false;
 		};
+
+	/** List the parameters and declared locals that no assignment targets, once per function. */
+	function stableLocals():Map<Int, Bool> {
+		final known = stableLocalIds;
+		if (known != null)
+			return known;
+		final stable:Map<Int, Bool> = [];
+		final assigned:Map<Int, Bool> = [];
+		for (parameter in prepared.parameters)
+			stable.set(parameter.compilerId, true);
+		function visit(expression:TypedExpr):Void {
+			switch expression.expr {
+				case TVar(variable, _):
+					stable.set(variable.id, true);
+				case TBinop(OpAssign | OpAssignOp(_), target, _):
+					switch unwrapExpression(target).expr {
+						case TLocal(variable): assigned.set(variable.id, true);
+						case _:
+					}
+				case _:
+			}
+			TypedExprTools.iter(expression, visit);
+		}
+		visit(prepared.bodyExpression);
+		for (compilerId in assigned.keys())
+			stable.remove(compilerId);
+		stableLocalIds = stable;
+		return stable;
+	}
 
 	static function isAbstractMethod(callee:TypedExpr, ownerPath:String, methodName:String):Bool {
 		return switch unwrapExpression(callee).expr {

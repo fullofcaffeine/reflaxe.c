@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -20,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 SUCCESS_SENTINEL = "content-digest: OK"
 
@@ -63,31 +63,6 @@ def run_digest_vectors(haxe: str) -> None:
             "unexpected digest-probe output\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
         )
-
-
-def available_port() -> int:
-    """Reserve an ephemeral loopback port for this isolated test process."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    """Wait until the owned Haxe server accepts requests or fails visibly."""
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise RuntimeError(
-                "Haxe compiler server exited early\n"
-                f"stdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise RuntimeError("Haxe compiler server did not accept requests within 10 seconds")
 
 
 def run_cache_request(
@@ -219,7 +194,7 @@ def run_cache_lifecycle(haxe: str) -> None:
         ("changed-path", True, 3, 0),
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, haxe, RuntimeError)
         with tempfile.TemporaryDirectory(prefix="reflaxe-c-digest-cache-") as temporary:
             root = Path(temporary)
             for index, (mode, enabled, hits, misses) in enumerate(sequence):
@@ -300,7 +275,7 @@ def run_native_helper_fatal_lifecycle(haxe: str) -> None:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, haxe, RuntimeError)
         started = time.monotonic()
         result = run_bounded_process(
             [

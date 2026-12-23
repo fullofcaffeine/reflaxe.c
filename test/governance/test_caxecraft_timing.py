@@ -1024,7 +1024,9 @@ class CaxecraftTimingTests(unittest.TestCase):
             ],
         )
         self.assertNotIn("HAXE_NO_SERVER", popen.call_args.kwargs["env"])
-        wait_for_server.assert_called_once_with(server, 48123)
+        wait_for_server.assert_called_once_with(
+            server, 48123, "/test/haxe-5/haxe", caxecraft.CaxecraftFailure
+        )
         server.terminate.assert_called_once_with()
         server.kill.assert_called_once_with()
 

@@ -359,8 +359,13 @@ result must already be registered with the collector at that point. The case
 
 A null String, Array, or object keeps its own type inside the carrier. A
 comparison with null therefore looks at the stored value. Two values of
-different types are equal when both are null. The case
+different types are equal when both are null. The `null` literal gets the type
+of the String, Array, or class-object field or parameter that receives it. Any
+other field or parameter stops with `HXC1001`. The case
 `test/differential/dynamic-runtime/nulls` compares these answers with Eval.
+
+A method call through `Dynamic` finds only instance methods that the class
+declares itself. A call of an inherited method stops with `HXC1001`.
 
 A `Dynamic` local can hold different types after a branch, a loop, or a `try`.
 For each read, the compiler finds every assignment that can supply the value. A
@@ -709,8 +714,11 @@ needs lifetime work.
 
 Keys are compared by canonical UTF-8 contents and copied into table-owned
 storage, so a temporary String view cannot leave a dangling pointer.
-Initializing another local from a map retains the same mutable table; replacing
-an already-owning local is not admitted yet. An explicit
+Initializing another local from a map retains the same mutable table. A map,
+`Bytes` or iterator local that owns its object can also get a new value:
+generated C keeps the new object first, then releases the old one. The
+assignment must be its own statement, and no larger expression may enclose it,
+as for an Array local. An explicit
 `Null<Map<String, V>>` uses the same pointer carrier: `NULL` is absence, map
 identity equality compares pointers, and retain/release treat `NULL` as a
 successful no-op so ordinary cleanup needs no special branch. Operations that
@@ -764,7 +772,8 @@ handwritten-C native fixture injects allocator and callback failures directly,
 so code generation and hxrt cannot accidentally validate the same bug
 together. Records with collector-managed children use the separate
 `gc-string-map` representation below. Other unsupported value families and
-owner-replacing assignments still require their own typed lifetime contracts.
+assignments that replace a map owned by a field still require their own typed
+lifetime contracts.
 
 <!-- hxrt-feature:gc-string-map -->
 ### `gc-string-map`

@@ -9,11 +9,9 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 EXPECTED = Path(__file__).resolve().parent / "expected/typed-ast-inventory.json"
@@ -33,7 +32,7 @@ INCREMENTAL_REPORT_PREFIX = "HXC_INCREMENTAL_INPUT="
 # A request bound is further multiplied by HXC_TEST_TIMEOUT_SCALE in the
 # bounded-process runner.
 INCREMENTAL_REQUEST_SECONDS = 60
-SERVER_START_SECONDS = 10
+SERVER_START_SECONDS = 20
 SERVER_STOP_SECONDS = 5
 CONSTRUCTOR_REPORT_PREFIX = "HXC_CONSTRUCTOR_LOWERING="
 CONTROL_FLOW_CACHE_REPORT_PREFIX = "HXC_CONTROL_FLOW_PLAN_CACHE="
@@ -421,28 +420,6 @@ def check_expected_snapshot() -> None:
         )
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + SERVER_START_SECONDS
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise TypedAstProbeFailure(
-                f"Haxe compiler server exited early\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise TypedAstProbeFailure(f"Haxe compiler server did not accept connections within {SERVER_START_SECONDS} seconds")
-
-
 def check_compiler_server_isolation() -> None:
     cold_isolation = compile_fixture("isolation")
     port = available_port()
@@ -458,7 +435,7 @@ def check_compiler_server_isolation() -> None:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
         rich = compile_fixture("rich", connect=endpoint)
         first_isolation = compile_fixture("isolation", connect=endpoint)
         repeated_isolation = compile_fixture("isolation", connect=endpoint)
@@ -1792,7 +1769,11 @@ def check_backend_invalidation_catalog() -> None:
                 stderr=subprocess.PIPE,
                 text=True,
             )
-            wait_for_server(process, port)
+            try:
+                wait_for_server(process, port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
+            except BaseException:
+                stop_server(process)
+                raise
             return process, endpoint
 
         server, endpoint = launch_server()
@@ -2016,7 +1997,7 @@ def check_compiler_server_rebuild_inventory() -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
             prime = compile_successful_incremental_fixture(
                 editable, connect=endpoint, output=output
             )
@@ -2450,7 +2431,7 @@ def check_compiler_server_rebuild_inventory() -> None:
             text=True,
         )
         try:
-            wait_for_server(restarted, restarted_port)
+            wait_for_server(restarted, restarted_port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
             restarted_first = compile_successful_incremental_fixture(
                 editable, connect=restarted_endpoint, output=output
             )
@@ -2617,7 +2598,7 @@ def check_server_output_path_reuse() -> None:
             text=True,
         )
         try:
-            wait_for_server(started, port)
+            wait_for_server(started, port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
         except BaseException:
             stop_server(started)
             raise
@@ -2783,7 +2764,7 @@ def check_function_source_anchor_server() -> None:
             text=True,
         )
         try:
-            wait_for_server(server, port)
+            wait_for_server(server, port, development_tool("haxe"), TypedAstProbeFailure, seconds=SERVER_START_SECONDS)
             first = compile_successful_incremental_fixture(
                 fixture, connect=endpoint, output=root / "first"
             )

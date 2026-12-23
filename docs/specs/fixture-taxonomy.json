@@ -1116,7 +1116,7 @@
         "validated HxcIR retains String plus exact Bool, signed Int, raw or nominal String, nominal enum, or closed-record specialization identity, nullable lookup, ownership, failure, and string-map runtime intent before C syntax is selected",
         "generated C uses one typed hxc_string_map_ref pointer per map specialization, exact sizeof/_Alignof storage, byte copies for Bool, signed int32_t, and native enums, plus complete type-specific copy/assign/destroy callbacks for managed Strings and records with managed children, without Dynamic or universal boxing",
         "key copying, growth, replacement, injected allocation/callback failure, absent lookup, and malformed native calls preserve logical contents and balance allocator/value ownership under strict and sanitizer lanes",
-        "unsupported key/value families including Float, classes hidden behind abstracts, and tagged payload enums, plus iteration and owner-replacing assignment, fail before output rather than emitting incomplete collection or pointer-lifetime semantics",
+        "unsupported key/value families including Float, classes hidden behind abstracts, and tagged payload enums, fail before output rather than emitting incomplete collection semantics",
         "split, package, unity, reversed discovery, warm compiler-server, C++ private headers, runtime-none diagnostics, and selective symbols remain deterministic and fail closed"
       ]
     },
