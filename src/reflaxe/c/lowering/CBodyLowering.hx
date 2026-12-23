@@ -8824,6 +8824,9 @@ private class FunctionBuilder {
 				source: source
 			});
 			fieldCleanupActionIds.push(cleanupId);
+			if (entry.field.type.bytesValue() != null)
+				runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "cleanup-release",
+					"haxe.io.Bytes field `" + constructedClass.haxePath + "." + fieldPath + "` lifetime", source, expression.pos));
 		}
 
 		// The runtime can release a field that is still empty, so registering before
