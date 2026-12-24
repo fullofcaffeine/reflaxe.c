@@ -75,13 +75,6 @@ struct hxc_anonymous_record_41f65f0a1c59 {
   double hxc_leave;
 };
 
-struct hxc_caxecraft_domain_CharacterCommandStepResult {
-  struct hxc_caxecraft_domain_Character hxc_character;
-  int32_t hxc_drowningDamage;
-  struct hxc_caxecraft_domain_Immersion hxc_immersion;
-  bool hxc_resolved;
-};
-
 struct hxc_caxecraft_domain_GameTickResult {
   struct hxc_caxecraft_domain_Character hxc_character;
   bool hxc_committed;
@@ -92,6 +85,13 @@ struct hxc_caxecraft_domain_GameTickResult {
   struct hxc_array_ref *hxc_itemDrops;
   int32_t hxc_tickIndex;
   struct hxc_caxecraft_domain_WaterTickResult hxc_water;
+};
+
+struct hxc_caxecraft_domain_CharacterCommandStepResult {
+  struct hxc_caxecraft_domain_Character hxc_character;
+  int32_t hxc_drowningDamage;
+  struct hxc_caxecraft_domain_Immersion hxc_immersion;
+  bool hxc_resolved;
 };
 
 enum hxc_caxecraft_domain_CharacterDamageCause_tag {
@@ -199,6 +199,8 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
 struct hxc_array_ref *hxc_caxecraft_domain_GameSession_currentFlowPositions(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_CaxeFlowExecutor *hxc_l_executor);
 
 struct hxc_caxecraft_domain_CharacterDamageResult hxc_caxecraft_domain_GameSession_damageCharacter(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_CharacterDamageCommand hxc_l_command);
+
+struct hxc_array_ref *hxc_caxecraft_domain_GameSession_dropGifts(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_gifts);
 
 int32_t hxc_caxecraft_domain_GameSession_externalFlowEventCapacity(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 

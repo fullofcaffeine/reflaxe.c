@@ -8,10 +8,76 @@ world 32 16 32
 palette 0 caxecraft:air
 palette 1 caxecraft:bedrock
 chunk world.base 0 0 0 32 16 32
-  run 1 512
-  run 0 15872
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
+  run 1 32
+  run 0 480
 end chunk
 fluid water.fixture caxecraft:water volume 30 1 30 1 1 1
+object door.vault
+  tag door
+  placement stateful caxecraft:castle-portcullis caxecraft:sealed 4500 1000 3500 90
+end object
 object guide.nia
   tag friend
   placement npc caxecraft:nia dialogue.guide 8500 1000 8500 270
@@ -20,9 +86,21 @@ object item.suit
   tag equipment
   placement item caxecraft:tideweave-suit 1 1500 1000 3500 0
 end object
+object lock.vault
+  tag lock
+  placement stateful caxecraft:gate-winch caxecraft:waiting 1500 1000 5500 0
+end object
+object note.farewell
+  tag gift
+  placement stateful caxecraft:ceesh-field-note caxecraft:waiting 1500 1000 2500 0
+end object
 object player.start
   tag player
   placement player-spawn 1500 1000 3500 0
+end object
+object zone.sky
+  tag gift
+  placement trigger-zone 0 6 0 4 8 8
 end object
 dialogue dialogue.guide
   line speaker guide.nia literal "Take the suit with you."
@@ -30,4 +108,21 @@ end dialogue
 objective objective.travel active title literal "Travel"
   body literal "Go to the next level."
 end objective
+rule rule.farewell-gift priority 10 once
+  when interact note.farewell
+  if (always)
+  do give-item player.start caxecraft:lantern 1
+  do campaign-exit next-level
+end rule
+rule rule.open-door priority 10 repeat
+  when interact lock.vault
+  if (inventory-has player.start caxecraft:lantern greater-or-equal 1)
+  do take-item player.start caxecraft:lantern 1
+  do set-object-state door.vault caxecraft:open
+end rule
+rule rule.sky-gift priority 20 once
+  when enter-zone zone.sky
+  if (event-actor player.start)
+  do give-item player.start caxecraft:lantern 1
+end rule
 end-map

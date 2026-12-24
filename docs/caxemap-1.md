@@ -450,9 +450,11 @@ slot of an item whose count is zero. `take-item` removes at most what the owner
 holds.
 
 A gift always arrives. The hotbar takes the part that fits, and the rest drops
-at the player's feet as a pickup. The player can collect it after a slot or
-stack has room. The later actions of the rule still run. A drop belongs to the
-running level: it is gone when the player leaves the level, like an enemy drop.
+to the ground below the player as a pickup. In the air, it falls to the first
+solid terrain. The player can collect it after a slot or stack has room. The later
+actions of the rule still run, and one of them may be `campaign-exit`. A gift that
+is still on the ground goes with the player and lands where the player enters the
+next level. An enemy's drop stays behind and is gone.
 
 Any other owner, such as a chest, holds at most one full stack of each item. A
 gift above that limit fills the stack, and the extra items are not created.

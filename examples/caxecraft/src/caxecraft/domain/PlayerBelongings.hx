@@ -1,5 +1,9 @@
 package caxecraft.domain;
 
+import caxecraft.gameplay.InventoryState.InventoryStack;
+import caxecraft.gameplay.ItemDrop.undeliveredGifts;
+import caxecraft.gameplay.ItemDropState;
+
 /**
 	Moves what the player owns from one level to the next.
 
@@ -8,6 +12,10 @@ package caxecraft.domain;
 	session before it publishes the new one, then unpacks them into the new
 	session. Both kinds of level change, the loading screen and the prepared
 	doorway, use the same two functions.
+
+	A gift that is still on the ground is a belonging too. A rule may give a key only
+	once, so leaving the key behind could close a door for ever. The gift goes along
+	and lands where the player arrives. Enemy drops stay in the old level.
 
 	The hotbar is not listed here. Its owner lives outside the session and keeps it
 	through every level change.
@@ -21,19 +29,39 @@ package caxecraft.domain;
 typedef PlayerBelongings = {
 	/** The suit that the player wears, or null for ordinary swimming. */
 	final aquaticEquipment:Null<AquaticEquipment>;
+
+	/** Gifts that no hotbar slot has accepted yet, usually none. */
+	final gifts:Array<InventoryStack>;
 }
 
-/** Copy what the player has in one level. The session does not change. */
-function packBelongings(view:GameView):PlayerBelongings
-	return {aquaticEquipment: view.aquaticEquipment};
+/** What the caller must keep after the belongings reach a new level. */
+typedef PlayerArrival = {
+	/** The gifts, now on the ground at the player's new position. */
+	final itemDrops:Array<ItemDropState>;
+
+	/**
+		False when the session has no valid player.
+
+		That is an ownership defect, so the caller must stop instead of continuing
+		without the items.
+	**/
+	final resolved:Bool;
+}
 
 /**
-	Give the packed belongings to the player of a newly published level.
+	Copy what the player has in one level, without changing that level.
 
-	False means that the session has no valid player. That is an ownership defect,
-	so the caller must stop instead of continuing without the items.
+	`itemDrops` are the drops of the same level, including those of its last tick.
 **/
-function unpackBelongings(session:GameSession, belongings:PlayerBelongings):Bool {
+function packBelongings(view:GameView, itemDrops:Array<ItemDropState>):PlayerBelongings
+	return {aquaticEquipment: view.aquaticEquipment, gifts: undeliveredGifts(itemDrops)};
+
+/** Give the packed belongings to the player of a newly published level. */
+function unpackBelongings(session:GameSession, belongings:PlayerBelongings):PlayerArrival {
 	final equipment = belongings.aquaticEquipment;
-	return equipment == null || session.wearAquaticEquipment(equipment).resolved;
+	final dressed = equipment == null || session.wearAquaticEquipment(equipment).resolved;
+	return {
+		itemDrops: session.dropGifts(belongings.gifts),
+		resolved: dressed && session.hasLocalPlayer()
+	};
 }

@@ -698,7 +698,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "2aafc65b0e5c3adc354860aa6b2b545a285418593ed0ae223168319edd9ea02c",
+      "sha256": "6d0d961b5f2835691fcb9c982ecfa8b8f551ed204ab2f629f65be92d8a6f1bf7",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },
@@ -730,7 +730,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "00754afffc8b775be540848a76d51dff577dabf5d2333e11f8fdd7dd785a3369",
+      "sha256": "1fc9f1902ab50d83f96c44be6b8240641b1b8ef68333a99640e798b300abaac6",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -746,7 +746,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "4fb92ea3ce427e3f75b9b8b08b97fe7c0667e4f63ace44cf271c1b5af70122c2",
+      "sha256": "bc7849444ee35adc49d227424b1dd9ede887d0c5ae6727c908a0830d70d955c5",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -778,7 +778,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "536a4f0b7cc3926c9a17a1decaa934302181f6fbd476a011e4f4c06b0a4b2051",
+      "sha256": "f9dd6cbb20498ee175b40937fc50a1f83d69750f61524afea7f767955951bf2c",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -792,7 +792,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "452fac827321de7f59fd5bd7fb402369084bc8be5c7a181a8618f17a52bab4fa",
+      "sha256": "50dc8d13305a9bb6e07990af96ef1fba02bd6be6786125904ebcee3209a7917e",
       "path": "include/hxc/detail/program_types.h",
       "kind": "private-header"
     },
@@ -918,7 +918,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "f37747495b2224696aabd5bd91f566eddec7f2a5cf93a4c1caf4fc82ce7a7b14",
+      "sha256": "b55f9965a29f8dd33822fc96c25592b56169a3e1d313f987f18446c2cabf2492",
       "path": "include/hxc/modules/caxecraft/app/CaxecraftApp.h",
       "kind": "private-header"
     },
@@ -2192,7 +2192,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "898b494adb80ce87a72f0c490d85bc50662f2c769a20b3bf8b82f43556dbd98d",
+      "sha256": "132823dae043b81d00f063c190bf64f577d9ad984e4c7bb78f3fd68ffecb210a",
       "path": "include/hxc/modules/caxecraft/domain/CharacterPhysics.h",
       "kind": "private-header"
     },
@@ -2248,7 +2248,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "9497da0260ef35cef4b82573013670aa85f28f4adb72ae24b4381dc05f81b534",
+      "sha256": "9cae0b0a74609d55cbe6a87f013ec7113e6540b199ea0bfcc3947850fc502c04",
       "path": "include/hxc/modules/caxecraft/domain/GameSession.h",
       "kind": "private-header"
     },
@@ -2304,7 +2304,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "abb1f60878ea7f4f3d4481f6f5c2c1e7613b65f6b40c8782367fe14d5f464bd5",
+      "sha256": "6d816d32852cc1ddd241199782c65bd2b4c0fff5f59c2abd6feacc0d66ccd2df",
       "path": "include/hxc/modules/caxecraft/domain/PlayerBelongings.h",
       "kind": "private-header"
     },
@@ -3032,7 +3032,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "5598ef3868a607310c7a90555dfb936cced409aa62f0af2e9e3feb9da687d995",
+      "sha256": "e172b927670d3fa6b4013a079d18260d11eba92c12893da5aa2044542424e5b7",
       "path": "include/hxc/modules/caxecraft/gameplay/ItemDrop.h",
       "kind": "private-header"
     },
@@ -3046,7 +3046,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "75fbf341dc070a4e97f2cd8233cb61c130ff9e249ab3b64de51ad9b11a5394ca",
+      "sha256": "59156c5057683052cacd8d20e4cc65d9bdee2716100a64359f55b0a2cfc8e0ce",
       "path": "include/hxc/modules/caxecraft/gameplay/ItemDropState.h",
       "kind": "private-header"
     },
@@ -4800,7 +4800,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "9ffdeedb174522a07c96a9635f733f95671f5a5dc4e5fdce8fc083c00994bc50",
+      "sha256": "66fb23b67337ffbbfa0b3401c9d42dc634ef0bb98b7a77ea97b79345b0d6dc0f",
       "path": "src/hxc/support.c",
       "kind": "source"
     },
@@ -4870,7 +4870,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "9a1587ab2844c4e79d3d71c20a0d179ab75e5c581376a4f4840276d8716faacc",
+      "sha256": "95ea1f63b4efb9c21edcd9214322a4311e321f9c279b409abb0154216ecb975a",
       "path": "src/modules/caxecraft/app/AuthoredItemRenderer.c",
       "kind": "source"
     },
@@ -4926,7 +4926,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "3b94ef85282480adcb373bf66759a3a71cae4fd736b4991344ada4e061a622d9",
+      "sha256": "c569883074f6446e900eaa86beae6f07da7829f25ea828dc86fb339e9a510c2b",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -5864,7 +5864,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "a6dd7a0549040112c90f7adef2f5b47d51ffcd222e6af0d1c8ac30be9e4e6e09",
+      "sha256": "fe68a010c499dae3a15a7bc0ce9ddb31e33f258b87269a2d6c17c0835aa4c02f",
       "path": "src/modules/caxecraft/domain/CharacterPhysics.c",
       "kind": "source"
     },
@@ -5892,7 +5892,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "10b2a93a546320f7df5f0b993f3b8d3e7b5f0faba687e787bee1f6dc79473bd0",
+      "sha256": "0ce2264367f0c48d612706730d755567d4b13278a0459ddfef14bb6e50254b92",
       "path": "src/modules/caxecraft/domain/GameSession.c",
       "kind": "source"
     },
@@ -5920,7 +5920,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "4127daced2d5977766eac21d00aa917645b0cb626ba14756c239b458c514b504",
+      "sha256": "10edde81defb51f3c0b860b56ba16d6232ccc36c841fce9e75af3b518a0fa5db",
       "path": "src/modules/caxecraft/domain/PlayerBelongings.c",
       "kind": "source"
     },
@@ -6522,7 +6522,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "df858b5b678e3ab369845c9015ce81d317d170759df2af1ef4d4ae191a27fe15",
+      "sha256": "c79526535de65432c205ed2fdf87362367bf1f570a9f321906d373d9ad23d8f7",
       "path": "src/modules/caxecraft/gameplay/ItemDrop.c",
       "kind": "source"
     },

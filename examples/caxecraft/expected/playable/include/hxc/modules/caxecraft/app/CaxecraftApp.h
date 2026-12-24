@@ -20,11 +20,6 @@ struct hxc_caxecraft_app_CaxecraftApp {
   struct hxc_caxecraft_input_NavigationRepeater hxc_editorNavigation;
 };
 
-struct hxc_caxecraft_app_CaxecraftApp_ActorPhaseObservation {
-  enum hxc_caxecraft_domain_ActorControllerPhase hxc_phase;
-  bool hxc_valid;
-};
-
 struct hxc_caxecraft_app_CaxecraftApp_EditorTestPlayShellSnapshot {
   double hxc_accumulator;
   hxc_string hxc_activeDialogue;
@@ -69,6 +64,11 @@ struct hxc_caxecraft_app_CaxecraftApp_ActiveEditorTestPlayRun {
   int32_t hxc_generationId;
   struct hxc_caxecraft_app_EditorTestPlayRuntime *hxc_runtime;
   struct hxc_caxecraft_app_CaxecraftApp_EditorTestPlayShellSnapshot hxc_snapshot;
+};
+
+struct hxc_caxecraft_app_CaxecraftApp_ActorPhaseObservation {
+  enum hxc_caxecraft_domain_ActorControllerPhase hxc_phase;
+  bool hxc_valid;
 };
 
 enum hxc_caxecraft_app_CaxecraftApp_AvailableInteractionTarget_tag {

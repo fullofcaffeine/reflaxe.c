@@ -3,6 +3,7 @@ package caxecraft.gameplay;
 import caxecraft.domain.Character;
 import caxecraft.domain.CharacterBody;
 import caxecraft.domain.Vitals.isDefeated;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 
 /**
 	Deterministic spawn and pickup rules for items on the ground.
@@ -13,6 +14,9 @@ import caxecraft.domain.Vitals.isDefeated;
 	so the editor can keep an earlier list while Test Play runs.
 **/
 inline final PICKUP_DISTANCE_SQUARED:Float = 2.25;
+
+/** A drop floats this far above the ground, so its picture is not cut off. */
+private inline final HOVER_HEIGHT:Float = 0.24;
 
 /** Drops of one item closer than a quarter block count as the same pile. */
 inline final SAME_PILE_DISTANCE_SQUARED:Float = 0.0625;
@@ -39,13 +43,33 @@ typedef DropCollection = {
 **/
 function fromDefeatedCharacter(character:Character, item:ItemDefinition, amount:Int):ItemDropState {
 	if (!character.id.isValid() || !isDefeated(character.vitals))
-		return atFeet(character.body, item, 0);
-	return atFeet(character.body, item, amount);
+		return make(item, character.body.x, character.body.y + HOVER_HEIGHT, character.body.z, 0, false);
+	return make(item, character.body.x, character.body.y + HOVER_HEIGHT, character.body.z, amount, false);
 }
 
-/** Put a quantity on the ground at one body's feet; zero makes an empty drop. */
-function atFeet(body:CharacterBody, item:ItemDefinition, amount:Int):ItemDropState
-	return make(item, body.x, body.y + 0.24, body.z, amount);
+/**
+	Put the part of an authored gift that did not fit under one body.
+
+	`groundY` is the top of the ground below the body, not the height of its feet.
+	A player who gets a gift during a jump or a fall can then still reach it.
+**/
+function fromGift(body:CharacterBody, groundY:Float, rest:InventoryStack):ItemDropState
+	return make(rest.item, body.x, groundY + HOVER_HEIGHT, body.z, rest.quantity, true);
+
+/**
+	List the gifts that still lie on the ground, one stack for each drop.
+
+	The caller takes them to the next level. Enemy drops are not in the list. The
+	quantity may be larger than one inventory stack, because several gifts can lie
+	in one pile.
+**/
+function undeliveredGifts(drops:Array<ItemDropState>):Array<InventoryStack> {
+	final result:Array<InventoryStack> = [];
+	for (drop in drops)
+		if (drop.gift && drop.active)
+			result.push({item: drop.item, quantity: drop.amount});
+	return result;
+}
 
 /** True when an active drop is close enough to collect. */
 function isInRange(state:ItemDropState, playerX:Float, playerY:Float, playerZ:Float):Bool {
@@ -56,7 +80,8 @@ function isInRange(state:ItemDropState, playerX:Float, playerY:Float, playerZ:Fl
 	Return a new list with one more visible drop, or the same list for an empty drop.
 
 	A drop joins a pile of the same item at practically the same place, and every
-	other drop stays separate. Joining keeps the list short when a repeating rule gives an item to
+	other drop stays separate. A gift never joins an enemy's drop, because only the
+	gift goes to the next level. Joining keeps the list short when a repeating rule gives an item to
 	a player who stands still with a full hotbar.
 **/
 function withDrop(drops:Array<ItemDropState>, drop:ItemDropState):Array<ItemDropState> {
@@ -65,9 +90,10 @@ function withDrop(drops:Array<ItemDropState>, drop:ItemDropState):Array<ItemDrop
 	final result = drops.copy();
 	for (index in 0...result.length) {
 		final present = result[index];
-		if (present.item.id.text() == drop.item.id.text()
+		if (present.gift == drop.gift
+			&& present.item.id.text() == drop.item.id.text()
 			&& distanceSquared(present, drop.x, drop.y, drop.z) <= SAME_PILE_DISTANCE_SQUARED) {
-			result[index] = make(present.item, present.x, present.y, present.z, present.amount + drop.amount);
+			result[index] = make(present.item, present.x, present.y, present.z, present.amount + drop.amount, present.gift);
 			return result;
 		}
 	}
@@ -87,7 +113,7 @@ function anyInRange(drops:Array<ItemDropState>, playerX:Float, playerY:Float, pl
 function collectAmount(state:ItemDropState, amount:Int):ItemDropState {
 	if (!state.active || amount <= 0)
 		return state;
-	return make(state.item, state.x, state.y, state.z, state.amount - amount);
+	return make(state.item, state.x, state.y, state.z, state.amount - amount, state.gift);
 }
 
 /**
@@ -131,12 +157,13 @@ private function distanceSquared(state:ItemDropState, x:Float, y:Float, z:Float)
 	return dx * dx + dy * dy + dz * dz;
 }
 
-private function make(item:ItemDefinition, x:Float, y:Float, z:Float, amount:Int):ItemDropState
+private function make(item:ItemDefinition, x:Float, y:Float, z:Float, amount:Int, gift:Bool):ItemDropState
 	return {
 		item: item,
 		x: x,
 		y: y,
 		z: z,
 		amount: amount > 0 ? amount : 0,
+		gift: gift,
 		active: amount > 0
 	};

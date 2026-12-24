@@ -141,6 +141,22 @@ function recoverSpawn(cells:WorldView, state:CharacterBody):CharacterBody {
 	};
 }
 
+/**
+	Return the top of the first solid terrain below a body, or its own feet level.
+
+	The search uses the whole width of the body, as walking does, so a body at the
+	edge of a block still stands on that block. Water does not stop the search. The
+	bottom of the world counts as solid, which gives every body an answer. Doors and
+	other authored objects do not count: they can move away and leave the result in
+	the air.
+**/
+function groundBelow(cells:WorldView, state:CharacterBody):Float {
+	var height = floorToInt(state.y + EPSILON);
+	while (!overlaps(cells, state.x, height - 1, state.z))
+		height--;
+	return height;
+}
+
 /** Advance exactly one 50 ms simulation tick. */
 function step(cells:WorldView, original:CharacterBody, command:StepInput):CharacterBody {
 	var state = original;

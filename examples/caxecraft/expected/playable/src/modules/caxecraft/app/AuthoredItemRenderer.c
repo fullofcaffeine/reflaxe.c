@@ -32,7 +32,7 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_c
     }
     hxc_l_tmp_array_element_owner_n10 = hxc_l_tmp_array_get_result_n3;
     hxc_l_drop = hxc_l_tmp_array_element_owner_n10;
-    if (hxc_record_ebcd0849_retain(&hxc_l_drop) != HXC_STATUS_OK)
+    if (hxc_record_aadcc2cb_retain(&hxc_l_drop) != HXC_STATUS_OK)
     {
       abort();
     }
@@ -76,8 +76,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_c
       double hxc_l_tmp_load_result_n22 = hxc_l_y;
       hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(hxc_l_camera, hxc_l_tmp_class_field_load_result_n18, hxc_l_tmp_class_field_load_result_n20, (struct Vector3){ .x = (float)hxc_l_tmp_record_field_load_result_n21, .y = (float)hxc_l_tmp_load_result_n22, .z = (float)hxc_l_z }, hxc_l_itemTexture, hxc_l_itemTextureReady, hxc_l_adventureTexture, hxc_l_adventureTextureReady, hxc_l_runtimeTextures, 0.72, 0.72);
     }
-    hxc_record_ebcd0849_destroy(&hxc_l_drop);
-    hxc_array_0bc09fdc_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n10);
+    hxc_record_aadcc2cb_destroy(&hxc_l_drop);
+    hxc_array_7ef113d8_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n10);
   }
   if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {

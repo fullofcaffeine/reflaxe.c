@@ -11,13 +11,29 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadResult;
 import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevel;
 import caxecraft.domain.AquaticEquipment;
+import caxecraft.domain.Aquatics.input as aquaticInput;
+import caxecraft.domain.Character.start as startCharacter;
 import caxecraft.domain.CharacterPhysics.body as createBody;
+import caxecraft.domain.CharacterBody;
+import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.PlayerBelongings.packBelongings;
 import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.domain.World;
+import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.InventoryFullReason;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemDrop.collectInRange;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.withDrop;
+import caxecraft.gameplay.ItemDropState;
+import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
 import caxecraft.scenario.ContentId;
+import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
 
 /**
@@ -33,14 +49,111 @@ import haxe.io.Bytes;
 	runner executes the same steps under Eval and as generated C.
 **/
 function checkLevelChange(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final first = load(map, registry, 1);
-	if (first == null)
+	final suitLevel = open(map, registry);
+	if (suitLevel == null)
 		return 200;
-	final active = switch ActivePlayableLevel.create(first) {
-		case PlayableLevelCreated(value): value;
-		case PlayableLevelCreationRejected(_): return 201;
-	};
-	return checkWornSuit(active, map, registry);
+	final suitFailure = checkWornSuit(suitLevel, map, registry);
+	if (suitFailure != 0)
+		return suitFailure;
+	final giftLevel = open(map, registry);
+	if (giftLevel == null)
+		return 201;
+	final giftFailure = checkGiftOfTheLastTick(giftLevel, map, registry);
+	return giftFailure != 0 ? giftFailure : checkGiftInTheAir(map, registry);
+}
+
+/**
+	A gift from the tick that ends a level opens a door in the next level.
+
+	The lantern stands for a story key. Nine full slots refuse it, and the rule that
+	gives it also leaves the level, so the player never had a chance to collect it.
+**/
+private function checkGiftOfTheLastTick(active:ActivePlayableLevel, map:Bytes, registry:RuntimeContentRegistry):Int {
+	final second = stage(map, registry, 2);
+	final third = stage(map, registry, 3);
+	final key = registry.itemDefinition(new ContentId("caxecraft:lantern"));
+	final bread = registry.itemDefinition(new ContentId("caxecraft:bread"));
+	if (second == null || third == null || key == null || bread == null)
+		return 220;
+	final walk = new LevelWalk(active, fullHotbarWithout(key));
+	// An enemy's drop of the same item, in the same place, must stay behind.
+	final body = walk.position();
+	final defeated = startCharacter(EntityId.fromValidatedStorageCode(9), createBody(body.x, body.y, body.z), registry.defaultAquaticProfile(), 0);
+	walk.drops = withDrop(walk.drops, fromDefeatedCharacter(defeated, key, 4));
+	if (walk.onGround(key) != 4)
+		return 221;
+	if (!walk.use("note.farewell") || !walk.leaving)
+		return 222;
+	if (Inventory.countItem(walk.hotbar, key.id) != 0 || walk.onGround(key) != 5 || walk.drops.length != 2)
+		return 223;
+
+	if (!walk.moveTo(second))
+		return 224;
+	if (walk.onGround(key) != 1)
+		return 225;
+	// The hotbar is still full, so the key waits, and it follows once more.
+	if (walk.collect() != InventoryFullReason.GroundItem || !walk.moveTo(third) || walk.onGround(key) != 1)
+		return 226;
+
+	final lighter = Inventory.withQuantity(walk.hotbar, bread, 0);
+	if (lighter == null)
+		return 227;
+	walk.hotbar = lighter;
+	if (walk.collect() != InventoryFullReason.None || walk.drops.length != 0 || Inventory.countItem(walk.hotbar, key.id) != 1)
+		return 228;
+	if (!walk.use("lock.vault") || walk.state("door.vault") != "caxecraft:open")
+		return 229;
+	return Inventory.countItem(walk.hotbar, key.id) == 0 ? 0 : 230;
+}
+
+/** A gift during a fall lands on the ground, also beside a block that the player only half covers. */
+private function checkGiftInTheAir(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry);
+	final key = registry.itemDefinition(new ContentId("caxecraft:lantern"));
+	if (active == null || key == null)
+		return 240;
+	final walk = new LevelWalk(active, fullHotbarWithout(key));
+	if (!walk.place(2.5, 9.0, 4.5) || !walk.tick())
+		return 241;
+	if (walk.drops.length != 1 || walk.position().y < 8.0)
+		return 242;
+	// The ground is one block thick, so its top is at height one.
+	if (walk.drops[0].y < 1.0 || walk.drops[0].y > 1.5)
+		return 243;
+	for (_ in 0...60)
+		if (!walk.tick())
+			return 244;
+	if (walk.collect() != InventoryFullReason.GroundItem)
+		return 245;
+
+	// A new level gives its gift above a three-block pillar. The player's centre is
+	// beside the pillar, but the body would land on it, so the gift does too.
+	final next = stage(map, registry, 2);
+	if (next == null || !walk.moveTo(next))
+		return 246;
+	for (height in 1...4)
+		if (!active.session().replaceTerrainDuringLoad(World.coord(2, height, 6), Bedrock))
+			return 247;
+	walk.drops = [];
+	if (!walk.place(1.8, 9.0, 6.5) || !walk.tick() || walk.drops.length != 1)
+		return 248;
+	return walk.drops[0].y >= 4.0 && walk.drops[0].y <= 4.5 ? 0 : 249;
+}
+
+/** Nine different items, each with one piece, and none of them is `missing`. */
+private function fullHotbarWithout(missing:ItemDefinition):InventoryState {
+	final stacks:Array<InventoryStack> = [];
+	for (index in 0...Inventory.SLOT_COUNT)
+		stacks.push({
+			item: {
+				id: new ContentId(index == 0 ? "caxecraft:bread" : 'caxecraft:filler-$index'),
+				maximumStack: 1,
+				use: missing.use,
+				placedBlock: missing.placedBlock
+			},
+			quantity: 1
+		});
+	return Inventory.fromStacks(0, stacks);
 }
 
 /** The shown suit and the real breath limit agree in every level and after a defeat. */
@@ -61,7 +174,8 @@ private function checkWornSuit(active:ActivePlayableLevel, map:Bytes, registry:R
 	if (!active.session().collectAuthoredAquaticEquipment(0, suit).collected || !wears(active.session(), suit, suitBreath))
 		return 206;
 
-	if (!moveTo(active, second))
+	final walk = new LevelWalk(active, Inventory.empty());
+	if (!walk.moveTo(second))
 		return 207;
 	if (!wears(active.session(), suit, suitBreath))
 		return 208;
@@ -75,7 +189,7 @@ private function checkWornSuit(active:ActivePlayableLevel, map:Bytes, registry:R
 	final third = stage(map, registry, 3);
 	if (third == null)
 		return 213;
-	if (!moveTo(active, third))
+	if (!walk.moveTo(third))
 		return 211;
 	return wears(active.session(), suit, suitBreath) ? 0 : 212;
 }
@@ -88,15 +202,106 @@ private function wears(session:GameSession, suit:Null<AquaticEquipment>, breath:
 	return sameItem && view.localPlayer.aquaticProfile.maximumBreathTicks == breath;
 }
 
-/** Publish one prepared level and take the player's belongings there. */
-private function moveTo(active:ActivePlayableLevel, next:StagedPlayableLevel):Bool {
-	final belongings = packBelongings(active.session().view());
-	switch active.publishStaged(next) {
-		case PlayableLevelPublished(_, _):
-		case PlayableLevelPublicationRejected(_):
-			return false;
+/**
+	One player's walk through several levels.
+
+	`CaxecraftApp` keeps the hotbar and the drops between ticks and moves them at a
+	level change. This class keeps the same two values and calls the same functions.
+**/
+private final class LevelWalk {
+	public var hotbar:InventoryState;
+	public var drops:Array<ItemDropState> = [];
+
+	/** True after a rule asked to leave the level. */
+	public var leaving:Bool = false;
+
+	final active:ActivePlayableLevel;
+
+	public function new(active:ActivePlayableLevel, hotbar:InventoryState) {
+		this.active = active;
+		this.hotbar = hotbar;
 	}
-	return unpackBelongings(active.session(), belongings);
+
+	/** Run one tick and keep everything that it hands back. False means a stopped level. */
+	public function tick():Bool {
+		final result = active.session().tick({
+			intent: aquaticInput(0.0, 0.0, false, false),
+			damagePolicy: CharacterDamagePolicy.Invulnerable,
+			waterUpdateBudget: 0,
+			inventory: hotbar
+		});
+		hotbar = result.inventory;
+		for (drop in result.itemDrops)
+			drops = withDrop(drops, drop);
+		final flow = result.flow;
+		if (!result.committed || flow == null || flow.diagnostics.length != 0)
+			return false;
+		for (event in flow.presentation)
+			switch event {
+				case CampaignExitRequested(_):
+					leaving = true;
+				case _:
+			}
+		return true;
+	}
+
+	/** Interact with one object and run the tick that handles it. */
+	public function use(object:String):Bool
+		return active.session().interactWithStatefulObject(new ScenarioId(object)) && tick();
+
+	/** Publish one prepared level and take the player's belongings there. */
+	public function moveTo(next:StagedPlayableLevel):Bool {
+		final belongings = packBelongings(active.session().view(), drops);
+		switch active.publishStaged(next) {
+			case PlayableLevelPublished(_, _):
+			case PlayableLevelPublicationRejected(_):
+				return false;
+		}
+		final arrival = unpackBelongings(active.session(), belongings);
+		drops = arrival.itemDrops;
+		leaving = false;
+		return arrival.resolved;
+	}
+
+	/** Collect what fits here and return why the rest stayed. */
+	public function collect():InventoryFullReason {
+		final body = position();
+		final result = collectInRange(drops, hotbar, body.x, body.y, body.z);
+		hotbar = result.inventory;
+		drops = result.remaining;
+		return result.refused;
+	}
+
+	public function place(x:Float, y:Float, z:Float):Bool
+		return active.session().reviveLocalPlayerAt(createBody(x, y, z)).resolved;
+
+	public function position():CharacterBody
+		return active.session().view().localPlayer.body;
+
+	public function state(object:String):String {
+		final value = active.session().statefulObjectState(new ScenarioId(object));
+		return value == null ? "" : value.text();
+	}
+
+	/** Count one item in all drops. */
+	public function onGround(item:ItemDefinition):Int {
+		var total = 0;
+		for (drop in drops)
+			if (drop.item.id.text() == item.id.text())
+				total += drop.amount;
+		return total;
+	}
+}
+
+/** Open the map as the first level of a new walk. */
+private function open(map:Bytes, registry:RuntimeContentRegistry):Null<ActivePlayableLevel> {
+	final first = load(map, registry, 1);
+	if (first == null)
+		return null;
+	return switch ActivePlayableLevel.create(first) {
+		case PlayableLevelCreated(value): value;
+		case PlayableLevelCreationRejected(_): null;
+	};
 }
 
 private function stage(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<StagedPlayableLevel> {

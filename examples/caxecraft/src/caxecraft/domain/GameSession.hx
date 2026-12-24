@@ -16,6 +16,7 @@ import caxecraft.domain.Character.reviveAt as reviveCharacterAt;
 import caxecraft.domain.Character.stepWithCollisions as advanceCharacterState;
 import caxecraft.domain.Character.withVitals as withCharacterVitals;
 import caxecraft.domain.CharacterPhysics.collisionBox as characterCollisionBox;
+import caxecraft.domain.CharacterPhysics.groundBelow;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
@@ -24,8 +25,9 @@ import caxecraft.domain.WaterCellCodec.isSolidCode as isSolidStorageCode;
 import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.gameplay.ItemDefinition;
-import caxecraft.gameplay.ItemDrop.atFeet as itemDropAtFeet;
+import caxecraft.gameplay.ItemDrop.fromGift as itemDropFromGift;
 import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
 import caxecraft.gameplay.MiningOutcome;
@@ -102,7 +104,7 @@ typedef GameTickResult = {
 	final inventory:InventoryState;
 
 	/**
-		Gifts that did not fit in the hotbar, on the ground at the player's feet.
+		Gifts that did not fit in the hotbar, on the ground below the player.
 
 		The list is new for each tick and usually empty. The caller adds it to the
 		drops it already keeps; ignoring it would lose part of a gift.
@@ -1456,7 +1458,7 @@ final class GameSession extends SessionStorageBase {
 			completedTicks++;
 		var flowResult:Null<FlowTickResult> = null;
 		var inventory = input.inventory;
-		final itemDrops:Array<ItemDropState> = [];
+		var itemDrops:Array<ItemDropState> = [];
 		if (committed) {
 			final executor = flowExecutor;
 			if (executor != null) {
@@ -1464,8 +1466,7 @@ final class GameSession extends SessionStorageBase {
 				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
 				inventory = executor.currentHotbar();
-				for (rest in executor.currentHotbarOverflow())
-					itemDrops.push(itemDropAtFeet(characterResult.character.body, rest.item, rest.quantity));
+				itemDrops = dropGifts(executor.currentHotbarOverflow());
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
 			}
@@ -1481,6 +1482,24 @@ final class GameSession extends SessionStorageBase {
 			itemDrops: itemDrops,
 			committed: committed
 		};
+	}
+
+	/**
+		Put gifts that the hotbar cannot hold on the ground below the local player.
+
+		Authored rules use this during a tick, and `PlayerBelongings` uses it when the
+		player arrives with gifts from the level before. The session owns the terrain,
+		so it finds the ground. The caller keeps the returned drops.
+	**/
+	public function dropGifts(gifts:Array<InventoryStack>):Array<ItemDropState> {
+		final drops:Array<ItemDropState> = [];
+		if (gifts.length == 0)
+			return drops;
+		final body = readLocalPlayer().body;
+		final ground = groundBelow(worldStorage.constSpan(), body);
+		for (rest in gifts)
+			drops.push(itemDropFromGift(body, ground, rest));
+		return drops;
 	}
 
 	/**

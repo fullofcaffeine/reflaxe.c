@@ -7,6 +7,7 @@
 struct hxc_caxecraft_gameplay_ItemDropState {
   bool hxc_active;
   int32_t hxc_amount;
+  bool hxc_gift;
   struct hxc_caxecraft_gameplay_ItemDefinition hxc_item;
   double hxc_x;
   double hxc_y;

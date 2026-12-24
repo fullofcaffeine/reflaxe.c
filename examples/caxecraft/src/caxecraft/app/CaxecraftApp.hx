@@ -736,7 +736,7 @@ final class CaxecraftApp {
 		// replaces the whole list, so a saved snapshot can share it safely.
 		var enemies:Array<EnemyObservation> = initialEnemies;
 		var swordCombat:SwordCombatState = startSwordCombat();
-		// Visible drops from defeated enemies; replaced, never changed in place.
+		// Drops from defeated enemies and gifts that did not fit; replaced, never changed in place.
 		var itemDrops:Array<ItemDropState> = [];
 		final initialHeading = headingForSpawn(initialLevel.spawnTransform());
 		var lookX = initialHeading.x;
@@ -1201,7 +1201,7 @@ final class CaxecraftApp {
 							}
 					};
 				final readyDestination = stagedDestination;
-				final belongings = packBelongings(initialView);
+				final belongings = packBelongings(initialView, itemDrops);
 				var destinationPublished = false;
 				if (readyDestination != null)
 					switch activeLevel.publishStaged(readyDestination) {
@@ -1218,7 +1218,8 @@ final class CaxecraftApp {
 										selectedCampaignLevelIndex = index;
 							levelView = activeLevel.level();
 							session = activeLevel.session();
-							if (!unpackBelongings(session, belongings))
+							final arrival = unpackBelongings(session, belongings);
+							if (!arrival.resolved)
 								quit = true;
 							initialView = session.view();
 							if (!initialView.valid) {
@@ -1236,7 +1237,7 @@ final class CaxecraftApp {
 									quit = true;
 								enemies = publishedEnemies == null ? [] : publishedEnemies;
 								swordCombat = startSwordCombat();
-								itemDrops = [];
+								itemDrops = arrival.itemDrops;
 								cameraWaterBlend = 0.0;
 								final publishedHeading = headingForSpawn(levelView.spawnTransform());
 								lookX = publishedHeading.x;
