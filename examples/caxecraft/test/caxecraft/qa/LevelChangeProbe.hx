@@ -18,6 +18,7 @@ import caxecraft.domain.CharacterBody;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
+import caxecraft.domain.GameSession.CharacterDamageCause;
 import caxecraft.domain.PlayerBelongings.packBelongings;
 import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.Vitals.MAX_HEALTH;
@@ -66,7 +67,10 @@ function checkLevelChange(map:Bytes, registry:RuntimeContentRegistry):Int {
 	if (airFailure != 0)
 		return airFailure;
 	final objectFailure = checkGiftOnAnObject(map, registry);
-	return objectFailure != 0 ? objectFailure : checkArrivalInsideBlocks(map, registry);
+	if (objectFailure != 0)
+		return objectFailure;
+	final blockFailure = checkArrivalInsideBlocks(map, registry);
+	return blockFailure != 0 ? blockFailure : checkHealth(map, registry);
 }
 
 /**
@@ -197,6 +201,54 @@ private function checkArrivalInsideBlocks(map:Bytes, registry:RuntimeContentRegi
 	if (walk.drops.length != 1 || walk.drops[0].amount != 2)
 		return 263;
 	return walk.position().y >= 3.9 && walk.collect() == InventoryFullReason.GroundItem ? 0 : 264;
+}
+
+/** Health after an exit equals the health before it, for both kinds of exit. */
+private function checkHealth(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final hurtAtDoorway = healthAfterExit(map, registry, MAX_HEALTH, 1, true);
+	if (hurtAtDoorway != 1)
+		return 270;
+	final healedAtDoorway = healthAfterExit(map, registry, 1, MAX_HEALTH, true);
+	if (healedAtDoorway != MAX_HEALTH)
+		return 271;
+	final hurtAtLoading = healthAfterExit(map, registry, MAX_HEALTH, 1, false);
+	if (hurtAtLoading != 1)
+		return 272;
+	final healedAtLoading = healthAfterExit(map, registry, 1, MAX_HEALTH, false);
+	if (healedAtLoading != MAX_HEALTH)
+		return 273;
+
+	// A defeated player who still goes through a doorway does not arrive alive.
+	final active = open(map, registry);
+	final next = stage(map, registry, 2);
+	if (active == null || next == null)
+		return 279;
+	final walk = new LevelWalk(active, Inventory.empty());
+	if (!walk.hurt(MAX_HEALTH) || !walk.moveTo(next) || walk.health() != 0)
+		return 280;
+	return walk.place(1.5, 1.0, 3.5) && walk.health() == MAX_HEALTH ? 0 : 281;
+}
+
+/**
+	Enter a level with one health, leave it with another, and return the health there.
+
+	A doorway level is `prepared` before the health changes, a loading level after it.
+	A result of -1 means that a step before the arrival failed.
+**/
+private function healthAfterExit(map:Bytes, registry:RuntimeContentRegistry, entering:Int, leaving:Int, prepared:Bool):Int {
+	final active = open(map, registry, entering);
+	final early = prepared ? stage(map, registry, 2, entering) : null;
+	final berries = registry.itemDefinition(new ContentId("caxecraft:berries"));
+	if (active == null || berries == null)
+		return -1;
+	final walk = new LevelWalk(active, Inventory.fromStacks(0, [{item: berries, quantity: 9}]));
+	if (leaving < entering && !walk.hurt(entering - leaving))
+		return -1;
+	while (walk.health() < leaving)
+		if (!walk.eat())
+			return -1;
+	final next = prepared ? early : stage(map, registry, 2, leaving);
+	return walk.health() == leaving && next != null && walk.moveTo(next) ? walk.health() : -1;
 }
 
 /** Nine different items, each with one piece, and none of them is `missing`. */
@@ -343,6 +395,25 @@ private final class LevelWalk {
 	public function place(x:Float, y:Float, z:Float):Bool
 		return active.session().reviveLocalPlayerAt(createBody(x, y, z)).resolved;
 
+	public function health():Int
+		return active.session().view().localPlayer.vitals.health;
+
+	public function hurt(amount:Int):Bool
+		return active.session().damageCharacter({
+			target: active.session().view().localPlayer.id,
+			amount: amount,
+			cause: CharacterDamageCause.Environment
+		}).resolved;
+
+	/** Eat one piece of the selected food. False means that nothing was eaten. */
+	public function eat():Bool {
+		final before = health();
+		final food = Inventory.selectedItem(hotbar);
+		final meal = active.session().useSelectedRecovery(hotbar, food == null ? null : food.id);
+		hotbar = meal.inventory;
+		return meal.resolved && health() > before;
+	}
+
 	public function position():CharacterBody
 		return active.session().view().localPlayer.body;
 
@@ -362,8 +433,8 @@ private final class LevelWalk {
 }
 
 /** Open the map as the first level of a new walk. */
-private function open(map:Bytes, registry:RuntimeContentRegistry):Null<ActivePlayableLevel> {
-	final first = load(map, registry, 1);
+private function open(map:Bytes, registry:RuntimeContentRegistry, health:Int = MAX_HEALTH):Null<ActivePlayableLevel> {
+	final first = load(map, registry, 1, health);
 	if (first == null)
 		return null;
 	return switch ActivePlayableLevel.create(first) {
@@ -372,8 +443,8 @@ private function open(map:Bytes, registry:RuntimeContentRegistry):Null<ActivePla
 	};
 }
 
-private function stage(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<StagedPlayableLevel> {
-	final candidate = load(map, registry, generation);
+private function stage(map:Bytes, registry:RuntimeContentRegistry, generation:Int, health:Int = MAX_HEALTH):Null<StagedPlayableLevel> {
+	final candidate = load(map, registry, generation, health);
 	if (candidate == null)
 		return null;
 	return switch ActivePlayableLevel.stage(candidate) {
@@ -382,11 +453,11 @@ private function stage(map:Bytes, registry:RuntimeContentRegistry, generation:In
 	};
 }
 
-private function load(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<RuntimeLevelCandidate>
+private function load(map:Bytes, registry:RuntimeContentRegistry, generation:Int, health:Int = MAX_HEALTH):Null<RuntimeLevelCandidate>
 	return switch loadRuntimeLevel(InMemoryBytes(map, "level-change", "test/level-change.caxemap"), ContentGenerationId.fromSequence(generation), registry,
 		registry, {
 			entityId: EntityId.fromValidatedStorageCode(1),
-			initialHealth: MAX_HEALTH,
+			initialHealth: health,
 			aquaticProfile: registry.defaultAquaticProfile()
 		}) {
 			case RuntimeLevelReady(candidate): candidate;

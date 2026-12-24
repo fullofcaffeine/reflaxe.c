@@ -196,6 +196,23 @@ double hxc_caxecraft_gameplay_ItemDrop_distanceSquared(struct hxc_caxecraft_game
   return hxc_l_tmp_load_result_n3 * hxc_l_tmp_load_result_n4 + hxc_l_tmp_load_result_n5 * hxc_l_tmp_load_result_n6 + hxc_l_tmp_load_result_n7 * hxc_l_dz;
 }
 
+struct hxc_caxecraft_gameplay_ItemDropState hxc_caxecraft_gameplay_ItemDrop_fallenTo(struct hxc_caxecraft_gameplay_ItemDropState hxc_l_drop, double hxc_l_groundY)
+{
+  struct hxc_caxecraft_gameplay_ItemDropState hxc_l_tmp_returned_record_owner_n3 = { 0 };
+  double hxc_l_y = hxc_l_groundY + 0.24;
+  if (!(hxc_l_y < hxc_l_drop.hxc_y - 0.001))
+  {
+    hxc_l_tmp_returned_record_owner_n3 = hxc_l_drop;
+    if (hxc_record_aadcc2cb_retain(&hxc_l_tmp_returned_record_owner_n3) != HXC_STATUS_OK)
+    {
+      abort();
+    }
+    return hxc_l_tmp_returned_record_owner_n3;
+  }
+  struct hxc_caxecraft_gameplay_ItemDropState hxc_l_tmp_call_result_n8 = hxc_caxecraft_gameplay_ItemDrop_make(hxc_l_drop.hxc_item, hxc_l_drop.hxc_x, hxc_l_y, hxc_l_drop.hxc_z, hxc_l_drop.hxc_amount, hxc_l_drop.hxc_gift);
+  return hxc_l_tmp_call_result_n8;
+}
+
 struct hxc_caxecraft_gameplay_ItemDropState hxc_caxecraft_gameplay_ItemDrop_fromDefeatedCharacter(struct hxc_caxecraft_domain_Character hxc_l_character, struct hxc_caxecraft_gameplay_ItemDefinition hxc_l_item, int32_t hxc_l_amount)
 {
   bool hxc_l_tmp_short_circuit_result_n3 = hxc_l_character.hxc_id <= 0;
@@ -255,6 +272,12 @@ struct hxc_caxecraft_gameplay_ItemDropState hxc_caxecraft_gameplay_ItemDrop_make
   double hxc_l_tmp_record_field_x_load_result_n3 = hxc_l_tmp_record_field_x_n8;
   double hxc_l_tmp_record_field_y_load_result_n4 = hxc_l_tmp_record_field_y_n9;
   return (struct hxc_caxecraft_gameplay_ItemDropState){ .hxc_active = hxc_l_amount > 0, .hxc_amount = hxc_l_tmp_conditional_load_result_n1, .hxc_gift = hxc_l_gift, .hxc_item = hxc_l_tmp_record_field_item_load_result_n2, .hxc_x = hxc_l_tmp_record_field_x_load_result_n3, .hxc_y = hxc_l_tmp_record_field_y_load_result_n4, .hxc_z = hxc_l_tmp_record_field_z_n10 };
+}
+
+struct hxc_caxecraft_domain_CharacterBody hxc_caxecraft_gameplay_ItemDrop_restingBody(struct hxc_caxecraft_gameplay_ItemDropState hxc_l_drop)
+{
+  struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n3 = hxc_caxecraft_domain_CharacterPhysics_body(hxc_l_drop.hxc_x, hxc_l_drop.hxc_y - 0.24, hxc_l_drop.hxc_z);
+  return hxc_l_tmp_call_result_n3;
 }
 
 struct hxc_array_ref *hxc_caxecraft_gameplay_ItemDrop_undeliveredGifts(struct hxc_array_ref *hxc_l_drops)

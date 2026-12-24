@@ -405,6 +405,8 @@ takes the value out of the old session and puts the suit on in the new one. A
 doorway level may be prepared before the player finds the suit; for that reason
 level loading always uses the ordinary profile. Editor Test Play also starts
 with the ordinary profile, and the ordinary game keeps its own session meanwhile.
+Health travels in the same way, but breath does not: each level starts with full
+breath. The header of `PlayerBelongings` lists what travels and what does not.
 
 The focused `test:caxecraft-aquatics` lane owns the behavior assertions in
 Haxe. It covers dry, shallow, floating, submerged, and waterline states;

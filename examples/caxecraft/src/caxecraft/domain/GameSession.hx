@@ -58,6 +58,7 @@ import caxecraft.scenario.ScenarioContentRegistry;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.domain.Vitals.isDefeated as characterVitalsDefeated;
+import caxecraft.domain.Vitals.startAt as startVitalsAt;
 
 /**
 	All controller-neutral input required for one exact simulation tick.
@@ -1242,6 +1243,17 @@ final class GameSession extends SessionStorageBase {
 		if (index < 0 || index >= AuthoredItemSlots.CAPACITY)
 			return false;
 		return authoredItemStorage[index] != 0;
+	}
+
+	/**
+		Give the local player the exact health brought from another level.
+
+		This is not healing or damage, so no rule or enemy observes it. Zero keeps the
+		player defeated. The protection after a hit starts empty.
+	**/
+	public function restoreLocalPlayerHealth(health:Int):LocalCharacterCommandResult {
+		final original = readLocalPlayer();
+		return commitLocalCharacter(original, withCharacterVitals(original, startVitalsAt(health)));
 	}
 
 	/**
