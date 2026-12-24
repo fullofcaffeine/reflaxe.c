@@ -118,7 +118,7 @@ Mossling and the two roads out of Western Falls, but no count here.
 | Characters | 1: Nia | 2: Moss, Fallskeeper | 1: Fallskeeper |
 | Objectives | 2 | 4 | 3 |
 | Journal entries | 0 | 3 | 3 |
-| Item pickups | 2: berries, Tideweave | 4: berries, bread, lantern, Tideweave | 2: berries, Tideweave |
+| Item pickups | 2: berries, berries | 4: berries, bread, lantern, Tideweave | 2: berries, Tideweave |
 | Checkpoints | 0 | 0 | 0 |
 | Shortest route, straight lines | about 15 blocks | about 80 blocks | about 54 blocks |
 
@@ -146,7 +146,7 @@ This is a reading of the data and code, not a score.
 - **Encounter density: low.** Each place has one enemy. Western Falls has the
   only puzzle with more than one step.
 - **Feedback: uneven.** Fights have text notices. Items placed in a level give
-  no pickup notice, except the suit. Flooded Ruins now has every notice text that
+  no pickup notice, except the suits in Western Falls and Flooded Ruins. Flooded Ruins now has every notice text that
   the game can show there. The Ember
   Wisp's text promises a lantern, but the pickup code always adds berries. The
   game has no sound.
@@ -158,9 +158,9 @@ This is a reading of the data and code, not a score.
   health. Rules, items and opened doors stay as they were. From the Western Falls
   vault, the start is about 58 blocks away in a straight line.
 - **Curiosity: a good start.** Western Falls has a side path with a note and
-  berries, and Flooded Ruins has the air cave. Evergrove has no reward for
-  looking around, except a second Tideweave suit in the stream. That suit was
-  placed to test swimming, and it gives away the Western Falls reward. The bread
+  berries, and Flooded Ruins has the air cave. Evergrove has berries
+  on the sand bank of its stream, so a player who explores the water finds a
+  small reward, and the Tideweave suit stays a Western Falls surprise. The bread
   in Western Falls cannot be eaten: its use is `none` in the content pack.
 
 [app]: ../examples/caxecraft/src/caxecraft/app/CaxecraftApp.hx
@@ -229,9 +229,9 @@ does not create one.
 8. **Add sound.** Engine: `haxe_c-bf3.1`.
 9. **Make text easy for children to read.** Engine and text: `haxe_c-xge.15.8`,
    which waits for the font decision in `haxe_c-xge.45`.
-10. **Save Tideweave for Western Falls.** Removing the Evergrove suit is a content
-    edit, but a compiled swimming pilot and a level-loader test use it. Move those
-    checks first. No task found.
+10. **Save Tideweave for Western Falls.** Done in the content: the Evergrove suit
+    is now a pair of berries. The compiled swimming pilot swims without a suit,
+    and the Flooded Ruins pilot proves the suit. `haxe_c-xge.20.15`.
 11. **Give the act an ending.** Content for a short dialogue and journal entry. A
     camera moment needs the cutscene work in `haxe_c-xge.20.3`.
 12. **Replace the level picker with New Game and Continue.** Engine: a later part

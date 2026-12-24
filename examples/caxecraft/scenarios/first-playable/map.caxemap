@@ -1127,11 +1127,10 @@ object item.nia-berries
   tag gift
   placement item caxecraft:berries 2 17500 5000 14500 0
 end object
-object item.tideweave
-  tag deferred-vault-proof
-  tag mechanics-proof
-  tag quest
-  placement item caxecraft:tideweave-suit 1 4500 5000 4500 0
+object item.stream-berries
+  tag discovery
+  tag reward
+  placement item caxecraft:berries 2 4500 5000 4500 0
 end object
 object player.start
   tag player

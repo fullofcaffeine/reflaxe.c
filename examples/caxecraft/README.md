@@ -438,9 +438,14 @@ npm run caxecraft:play -- \
 # and 2-warmup/12-measured-frame protocol.
 npm run benchmark:caxecraft-renderer
 
-# Prove Tideweave pickup, true submersion, sand-bank mining, and a held-rise
-# return to dry ground through the real generated native game.
+# Prove true submersion and a held-rise return to dry ground, without a suit,
+# through the real generated native game. The pilot kept its older name.
 npm run caxecraft:play -- --pilot aquatic-gear
+
+# Prove Tideweave pickup, sand mining underwater, and the return to dry ground
+# in Flooded Ruins.
+npm run caxecraft:play -- --pilot adventure-journey \
+  --piloscript pilots/flooded-ruins.piloscript
 
 # Prove real move-and-jump rendering between varied display intervals
 npm run caxecraft:play -- --pilot smooth-motion
