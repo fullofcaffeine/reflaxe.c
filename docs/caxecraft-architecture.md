@@ -297,17 +297,28 @@ into one short message from `locales/ui.json` and one full line for the log.
 - **A rule faults.** All rules of that level stop. `ruleFailure()` returns the
   rule and the reason. Movement, water, fights, mining, placing, items, defeat,
   and return go on, and their rule events are dropped. Doors, talks, goals, and
-  exits belong to rules, so they stop. The player leaves through Pause, then
-  Enter (top gamepad button). The menu then starts the same level again with
-  fresh rules, and the player keeps the belongings. Pause offers this only while
-  `hasLevelProblem()` is true, because a healthy level would lose its progress.
+  exits belong to rules, so they stop. After the message a small sign stays on the
+  screen, because a silent exit would look like the player's fault. The player
+  leaves through Pause, then Enter (top gamepad button). Pause offers this only
+  while `hasLevelProblem()` is true, because a healthy level would lose its progress.
+  In Adventure the menu starts the same level again with fresh rules. The player
+  gets back the belongings and the hotbar from the arrival in that level
+  (`LevelStart`), so a key that the broken run used is there again. In Creative the
+  menu goes back to the same stopped level, so that nobody loses a building. The
+  text there promises no new start, and it warns that an adventure erases the
+  building.
 - **The next level cannot load.** The player stays in the present level.
   `keepExitOpen()` remembers the exit and its place. When the player walks away
-  and comes back, `GameTickResult.exitRequest` asks for the same exit again. The
+  and comes back, `GameTickResult.exitRequest` asks for the same exit again. Each
+  broken exit of a level waits by itself. The
   rule that opened the exit does not run twice, so its gifts cannot come twice.
 
 A rule event that does not fit in the current tick also gives a message. The
-action did not happen, and the player can try it again.
+action did not happen, and the player can try it again. Test Play never leaves its
+level, so an exit there gives a message with the name of the exit.
+
+A message can be read for ten seconds. Time behind a talk, a pause, or a defeat does
+not count, because those panels cover the message (`levelProblemIsVisible`).
 The first presentation-owned `HudView` is also shipped: `CaxecraftApp` constructs it
 from committed values after fixed updates, and HUD drawing receives that value
 instead of a long positional parameter list. It is still a migration seam, not

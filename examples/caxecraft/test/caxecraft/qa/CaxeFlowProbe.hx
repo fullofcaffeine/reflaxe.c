@@ -672,8 +672,11 @@ final class CaxeFlowProbe {
 		for (_ in 0...ScenarioLimits.MAX_PREDICATE_EVALUATIONS_PER_TICK)
 			predicateFlood.push(Always);
 		final predicateRule = rule("rule.predicate-budget", 0, Repeat, EnterZone(ZONE), All(predicateFlood), []);
-		expectLimit(scenario({variables: [], sequences: [], rules: [predicateRule]}), oneEvent(), PredicateEvaluations,
+		final predicateResult = expectLimit(scenario({variables: [], sequences: [], rules: [predicateRule]}), oneEvent(), PredicateEvaluations,
 			ScenarioLimits.MAX_PREDICATE_EVALUATIONS_PER_TICK, "rule.predicate-budget");
+		final blockedRule = predicateResult.failure == null ? null : predicateResult.failure.rule;
+		require(blockedRule != null
+			&& blockedRule.text() == "rule.predicate-budget", "a rule that never started lost its name in the failure");
 
 		final deferredFlood:Array<FlowAction> = [];
 		for (_ in 0...ScenarioLimits.MAX_DEFERRED_EVENTS + 1)
@@ -695,6 +698,11 @@ final class CaxeFlowProbe {
 		}
 
 		final missingObject = id("object.missing");
+		// A rule of an earlier tick must not get the blame for a fault without a rule.
+		final healthy = newExecutor(scenario({variables: [], sequences: [], rules: [budgetRule([])]}));
+		require(healthy.runTick(oneEvent()).firedRules.length == 1, "the healthy rule did not run");
+		final later = healthy.runTick({events: [], positions: [position(missingObject, 0, 0, 0)]});
+		require(later.failure != null && later.failure.rule == null, "a rule of an earlier tick was named for a later fault");
 		final missingResult = newExecutor(scenario(emptyFlow())).runTick({
 			events: [],
 			positions: [position(missingObject, 0, 0, 0)]

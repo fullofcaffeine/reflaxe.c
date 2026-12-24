@@ -51,6 +51,9 @@ typedef HudLayout = {
 	/** Message about a problem in the level, between the crosshair and the breath row. */
 	final problem:HudRectangle;
 
+	/** Small sign below the goal that stays while the rules of the level are stopped. */
+	final stoppedSign:HudRectangle;
+
 	/** Crosshair plus its shape-based target ring at the viewport center. */
 	final crosshair:HudRectangle;
 
@@ -159,7 +162,9 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 	final alertX = alertFitsTop ? freeLeft + Std.int((freeWidth - alertWidth) / 2) : Std.int((width - alertWidth) / 2);
 	final alertY = alertFitsTop ? margin : topStatusBottom + 8;
 	final alert = rectangle(alertX, alertY, alertWidth, alertHeight);
-	final diagnosticsY = maximum(objective.y + objective.height, alert.y + alert.height) + 8;
+	final signY = maximum(objective.y + objective.height, alert.y + alert.height) + 8;
+	final signHeight = compact ? 48 : 52;
+	final diagnosticsY = signY + signHeight + 8;
 	final crosshairSize = compact ? 20 : 24;
 	final crosshairRingSize = crosshairSize + 6;
 	final breathWidth = 10 * 18 - 4;
@@ -176,6 +181,7 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 		action: rectangle(Std.int((width - actionWidth) / 2), actionY, actionWidth, actionHeight),
 		breath: rectangle(Std.int((width - breathWidth) / 2), breathCenterY - 6, breathWidth, 12),
 		problem: rectangle(Std.int((width - problemWidth) / 2), breathCenterY - 14 - problemHeight, problemWidth, problemHeight),
+		stoppedSign: rectangle(margin, signY, objectiveWidth, signHeight),
 		crosshair: rectangle(Std.int((width - crosshairRingSize) / 2), Std.int((height - crosshairRingSize) / 2), crosshairRingSize, crosshairRingSize),
 		hotbar: rectangle(Std.int((width - hotbarWidth) / 2), hotbarY, hotbarWidth, slotSize),
 		slotSize: slotSize,

@@ -1,5 +1,6 @@
 package caxecraft.domain;
 
+import caxecraft.gameplay.InventoryState;
 import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.gameplay.ItemDrop.undeliveredGifts;
 import caxecraft.gameplay.ItemDropState;
@@ -82,3 +83,22 @@ function unpackBelongings(session:GameSession, belongings:PlayerBelongings):Play
 		itemDrops: session.dropGifts(belongings.gifts),
 		resolved: healthy && dressed};
 }
+
+/**
+	Everything that the player had when a level began, so that level can begin again.
+
+	Rules that stopped in the middle can have taken a key while its door is new and
+	closed again. A restart therefore gives back these values and drops what the
+	broken run took or gave. The application keeps the value of the present level only;
+	it is not a saved game and ends with the program.
+**/
+typedef LevelStart = {
+	final belongings:PlayerBelongings;
+
+	/** The hotbar, whose owner is the application and not the session. */
+	final hotbar:InventoryState;
+}
+
+/** Record what the player has now, for the level that comes next. */
+function levelStart(view:GameView, itemDrops:Array<ItemDropState>, hotbar:InventoryState):LevelStart
+	return {belongings: packBelongings(view, itemDrops), hotbar: hotbar};

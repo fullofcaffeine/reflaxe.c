@@ -29,6 +29,8 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.qa.LevelChangeProbe.checkLevelChange;
+import caxecraft.app.LevelProblem.CampaignExitResolution;
+import caxecraft.app.LevelProblem.resolveCampaignExit;
 import caxecraft.qa.LevelProblemProbe.checkLevelProblems;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
@@ -136,6 +138,12 @@ function selfCheck():Int {
 	if (manifest.transitionForRequest(forward.destinationLevel, new ScenarioId(forward.exit.text())) != null
 		|| manifest.transitionForRequest(entry.id, new ScenarioId("missing-exit")) != null)
 		return 120;
+	// An exit that the campaign does not know is a message with that exit in the log.
+	switch resolveCampaignExit(manifest, entry, new ScenarioId("missing-exit")) {
+		case ExitUnavailable(detail) if (detail.indexOf("missing-exit") >= 0):
+		case _:
+			return 121;
+	}
 	final destination = manifest.level(forward.destinationLevel);
 	if (destination == null)
 		return 6;

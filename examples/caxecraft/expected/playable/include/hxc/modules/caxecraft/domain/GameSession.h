@@ -9,7 +9,6 @@
 #include "hxc/modules/caxecraft/domain/Immersion.h"
 #include "hxc/modules/caxecraft/domain/PlayerAgent.h"
 #include "hxc/modules/caxecraft/domain/SessionStorageBase.h"
-#include "hxc/modules/caxecraft/domain/WaitingExit.h"
 #include "hxc/modules/caxecraft/domain/WaterSimulation.h"
 #include "hxc/modules/caxecraft/domain/WaterTickResult.h"
 #include "hxc/modules/caxecraft/gameplay/InventoryState.h"
@@ -43,7 +42,7 @@ struct hxc_caxecraft_domain_GameSession {
   struct hxc_array_ref *hxc_activeStatefulCollision;
   struct hxc_array_ref *hxc_activeLocalPlayerCollision;
   hxc_string hxc_requestedExit;
-  struct hxc_optional_caxecraft_domain_WaitingExit hxc_waitingExit;
+  struct hxc_array_ref *hxc_waitingExits;
   struct hxc_array_ref *hxc_pendingFlowEvents;
   hxc_string hxc_localPlayerAuthoredId;
   struct hxc_array_ref *hxc_triggerZoneIds;
@@ -239,6 +238,8 @@ bool hxc_caxecraft_domain_GameSession_placeTerrain(struct hxc_caxecraft_domain_G
 
 bool hxc_caxecraft_domain_GameSession_placeWaterSource(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord);
 
+struct hxc_array_ref *hxc_caxecraft_domain_GameSession_placementOccurrences(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord, enum hxc_caxecraft_domain_BlockKind hxc_l_kind, hxc_string hxc_l_usedItem);
+
 struct hxc_caxecraft_domain_PlayerCameraView hxc_caxecraft_domain_GameSession_playerCamera(struct hxc_caxecraft_domain_GameSession *hxc_l_self, enum hxc_caxecraft_domain_PlayerCameraMode hxc_l_mode, struct hxc_caxecraft_domain_CharacterBody hxc_l_body, double hxc_l_lookX, double hxc_l_lookY, double hxc_l_lookZ);
 
 void hxc_caxecraft_domain_GameSession_queueAuthoredItemCollected(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index);
@@ -270,6 +271,8 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
 struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_GameSession_reviveLocalPlayerAt(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_CharacterBody hxc_l_body);
 
 struct hxc_optional_caxecraft_scenario_FlowFailure hxc_caxecraft_domain_GameSession_ruleFailure(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
+
+bool hxc_caxecraft_domain_GameSession_rulesHaveRoomForBlockChange(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord, enum hxc_caxecraft_domain_BlockKind hxc_l_kind, hxc_string hxc_l_usedItem);
 
 hxc_string hxc_caxecraft_domain_GameSession_settleExitRequest(struct hxc_caxecraft_domain_GameSession *hxc_l_self, hxc_string hxc_l_fromRules);
 

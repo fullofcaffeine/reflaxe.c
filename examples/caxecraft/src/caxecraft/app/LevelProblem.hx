@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.HudLayout.hudReplacementState;
 import caxecraft.content.CampaignManifest;
 import caxecraft.content.CampaignManifest.CampaignLevel;
 import caxecraft.content.CampaignManifest.CampaignTransition;
@@ -22,7 +23,9 @@ import caxecraft.scenario.ScenarioId;
 
 	There is one type for all of these problems, so that the game needs only one
 	message place. `GameSession` stays the owner of the facts. This module only turns
-	a fact into text, and `LevelProblemBoard` remembers what is on the screen.
+	a fact into text, and `LevelProblemBoard` remembers what is on the screen. The
+	message goes away after some seconds. When rules stopped, a small sign stays,
+	because the level cannot repair itself.
 **/
 enum LevelProblem {
 	/** A faulty rule stopped all rules of this level. */
@@ -36,6 +39,25 @@ enum LevelProblem {
 
 	/** The level that the player chose in the menu could not open. */
 	ChosenLevelUnavailable(detail:String);
+
+	/** A creator reached an exit in Test Play, which never leaves its level. */
+	ExitInTestPlay(exit:ScenarioId);
+}
+
+/**
+	Who reads the message, because each reader can do something different next.
+
+	A closed enum is used instead of two flags, so a creator cannot also be a player.
+**/
+enum LevelProblemReader {
+	/** The menu starts the level again from the beginning. */
+	AdventurePlayer;
+
+	/** The menu keeps this level and everything that the player built in it. */
+	CreativePlayer;
+
+	/** The editor is one step away, and the rule can be repaired there. */
+	LevelCreator;
 }
 
 /** Where an authored exit leads, or why it leads nowhere. */
@@ -47,10 +69,13 @@ enum CampaignExitResolution {
 /** Characters on one line of the message panel; three lines fit. */
 inline final LEVEL_PROBLEM_LINE_LENGTH:Int = 56;
 
+/** Characters on one line of the small sign; two lines fit. */
+inline final STOPPED_SIGN_LINE_LENGTH:Int = 36;
+
 /** Longest rule name that fits on the message panel. */
 private inline final SHOWN_NAME_LENGTH:Int = 40;
 
-/** Seconds that one message stays on the screen; long enough for a young reader. */
+/** Seconds that one message can be read; long enough for a young reader. */
 private inline final SHOWN_SECONDS:Float = 10.0;
 
 /**
@@ -74,43 +99,92 @@ final class LevelProblemBoard {
 		return before == null || !sameKind(before, problem);
 	}
 
-	/** Let real time pass and remove an old message. */
-	public function advance(frameSeconds:Float):Void
-		if (secondsLeft > 0.0)
+	/**
+		Let real time pass and remove an old message.
+
+		Only time that shows the message counts. A talk, a pause, or a defeat covers it,
+		and then the message waits until the player can read it.
+	**/
+	public function advance(frameSeconds:Float, visible:Bool):Void
+		if (visible && secondsLeft > 0.0)
 			secondsLeft -= frameSeconds;
 
 	/** Forget the message, because the player is in another level or screen now. */
 	public function clear():Void
 		shown = null;
 
-	/** Return the visible problem, or null. */
+	/** Return the problem that is not read yet, or null. */
 	public function current():Null<LevelProblem>
 		return secondsLeft > 0.0 ? shown : null;
 
-	/** Return the visible text, or empty text. `forCreator` names the faulty rule. */
-	public function text(catalog:RuntimeUiCatalog, locale:LocaleCursor, forCreator:Bool):String {
+	/** Return the text of that problem, or empty text. */
+	public function text(catalog:RuntimeUiCatalog, locale:LocaleCursor, reader:LevelProblemReader):String {
 		final problem = current();
-		return problem == null ? "" : levelProblemText(catalog, locale, problem, forCreator);
+		return problem == null ? "" : levelProblemText(catalog, locale, problem, reader);
 	}
 }
+
+/** Tell who sits in front of this screen. */
+function levelProblemReader(screen:AppScreen, mode:GameMode):LevelProblemReader
+	return screen == EditorTestPlay ? LevelCreator : mode == GameMode.Adventure ? AdventurePlayer : CreativePlayer;
+
+/**
+	True when this screen draws the message.
+
+	The campaign menu always does. During play the pause panel, a talk, and the defeat
+	panel replace the ordinary display, and with it the message.
+**/
+function levelProblemIsVisible(screen:AppScreen, defeated:Bool, talking:Bool):Bool
+	return switch screen {
+		case CampaignSelect: true;
+		case Playing | EditorTestPlay: hudReplacementState(defeated, false, talking) == NormalHud;
+		case Title | Paused | Loading | Editor: false;
+	};
 
 /**
 	Return the short text for one problem.
 
 	A player reads that it is not their fault and what to do next. A creator in Test
-	Play reads which rule stopped and why.
+	Play reads which rule stopped and why. A player in Creative reads what still works,
+	because the menu does not start that level again.
 **/
-function levelProblemText(catalog:RuntimeUiCatalog, locale:LocaleCursor, problem:LevelProblem, forCreator:Bool):String
+function levelProblemText(catalog:RuntimeUiCatalog, locale:LocaleCursor, problem:LevelProblem, reader:LevelProblemReader):String
 	return switch problem {
-		case RulesStopped(failure): forCreator ? stoppedRuleText(catalog, locale, failure) : line(catalog, locale, "level-problem.rules-stopped", []);
+		case RulesStopped(failure):
+			switch reader {
+				case AdventurePlayer: line(catalog, locale, "level-problem.rules-stopped", []);
+				case CreativePlayer: line(catalog, locale, "level-problem.rules-stopped-creative", []);
+				case LevelCreator: stoppedRuleText(catalog, locale, failure);
+			};
 		case RulesBusy: line(catalog, locale, "level-problem.rules-busy", []);
 		case NextLevelUnavailable(_): line(catalog, locale, "level-problem.next-level", []);
 		case ChosenLevelUnavailable(_): line(catalog, locale, "level-problem.chosen-level", []);
+		case ExitInTestPlay(exit): line(catalog, locale, "level-problem.exit-in-test", [shownName(exit)]);
 	};
 
-/** Return the help line for the way back to the menu. */
-function leaveLevelText(catalog:RuntimeUiCatalog, locale:LocaleCursor, gamepad:Bool):String
-	return line(catalog, locale, gamepad ? "level-problem.leave-gamepad" : "level-problem.leave", []);
+/**
+	Return the small sign that stays while the rules of a level are stopped.
+
+	A door or an exit then does nothing, also long after the message went away. The
+	sign tells the player again that this is not their fault and what to do.
+**/
+function stoppedLevelSign(catalog:RuntimeUiCatalog, locale:LocaleCursor, reader:LevelProblemReader):String
+	return line(catalog, locale, switch reader {
+		case AdventurePlayer: "level-problem.sign";
+		case CreativePlayer: "level-problem.sign-creative";
+		case LevelCreator: "level-problem.sign-creator";
+	}, []);
+
+/**
+	Return the help line for the way back to the menu.
+
+	Creative goes on with the same level, so its line promises no new start. It also
+	warns that an adventure would replace what the player built.
+**/
+function leaveLevelText(catalog:RuntimeUiCatalog, locale:LocaleCursor, gamepad:Bool, reader:LevelProblemReader):String
+	return line(catalog, locale,
+		reader == CreativePlayer ? (gamepad ? "level-problem.leave-creative-gamepad" : "level-problem.leave-creative") : gamepad ? "level-problem.leave-gamepad" : "level-problem.leave",
+		[]);
 
 /** Name the rule that stopped and the reason, in words for a level creator of any age. */
 function stoppedRuleText(catalog:RuntimeUiCatalog, locale:LocaleCursor, failure:FlowFailure):String {
@@ -149,17 +223,25 @@ function levelProblemLog(catalog:RuntimeUiCatalog, level:String, problem:LevelPr
 		case RulesBusy: "the rules could not accept one more event in this tick.";
 		case NextLevelUnavailable(detail): "the next level is not available: " + detail;
 		case ChosenLevelUnavailable(detail): "the chosen level is not available: " + detail;
+		case ExitInTestPlay(exit): "Test Play stays in its level at exit " + exit.text() + ".";
 	};
 
 /** Return every catalog key that this module can use, so a test can find a missing one. */
 function requiredLevelProblemMessageIds():Array<MessageId>
 	return [
 		new MessageId("level-problem.chosen-level"),
+		new MessageId("level-problem.exit-in-test"),
 		new MessageId("level-problem.leave"),
+		new MessageId("level-problem.leave-creative"),
+		new MessageId("level-problem.leave-creative-gamepad"),
 		new MessageId("level-problem.leave-gamepad"),
 		new MessageId("level-problem.next-level"),
 		new MessageId("level-problem.rules-busy"),
 		new MessageId("level-problem.rules-stopped"),
+		new MessageId("level-problem.rules-stopped-creative"),
+		new MessageId("level-problem.sign"),
+		new MessageId("level-problem.sign-creative"),
+		new MessageId("level-problem.sign-creator"),
 		new MessageId("level-problem.stopped"),
 		new MessageId("level-problem.stopped-unknown"),
 		new MessageId("level-problem.stopped-at.impossible"),
@@ -191,6 +273,7 @@ private function sameKind(left:LevelProblem, right:LevelProblem):Bool
 		case RulesBusy: right.match(RulesBusy);
 		case NextLevelUnavailable(_): right.match(NextLevelUnavailable(_));
 		case ChosenLevelUnavailable(_): right.match(ChosenLevelUnavailable(_));
+		case ExitInTestPlay(_): right.match(ExitInTestPlay(_));
 	};
 
 private inline function line(catalog:RuntimeUiCatalog, locale:LocaleCursor, id:String, arguments:Array<String>):String

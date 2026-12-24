@@ -1998,10 +1998,31 @@
       }
     },
     {
+      "id": "level-problem.exit-in-test",
+      "text": {
+        "en": "YOU REACHED THE EXIT \"{0}\". IN TEST PLAY YOU STAY IN THIS LEVEL.",
+        "es-MX": "LLEGASTE A LA SALIDA \"{0}\". EN LA PRUEBA TE QUEDAS EN ESTE NIVEL."
+      }
+    },
+    {
       "id": "level-problem.leave",
       "text": {
         "en": "ENTER  BACK TO THE MENU, TO START THE LEVEL AGAIN",
         "es-MX": "ENTER  VOLVER AL MENÚ Y EMPEZAR EL NIVEL DE NUEVO"
+      }
+    },
+    {
+      "id": "level-problem.leave-creative",
+      "text": {
+        "en": "ENTER  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "ENTER  MENÚ. SI EMPIEZAS AVENTURA, SE BORRA LO QUE CONSTRUISTE"
+      }
+    },
+    {
+      "id": "level-problem.leave-creative-gamepad",
+      "text": {
+        "en": "TOP BUTTON  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ. AVENTURA BORRA LO QUE CONSTRUISTE"
       }
     },
     {
@@ -2030,6 +2051,34 @@
       "text": {
         "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. PAUSE TO START THE LEVEL AGAIN.",
         "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. HAZ PAUSA PARA EMPEZAR EL NIVEL DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped-creative",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. YOU CAN STILL BUILD AND EXPLORE.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. TODAVÍA PUEDES CONSTRUIR Y EXPLORAR."
+      }
+    },
+    {
+      "id": "level-problem.sign",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. PAUSE TO START AGAIN.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. HAZ PAUSA PARA EMPEZAR DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.sign-creative",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. YOU CAN STILL BUILD.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. TODAVÍA PUEDES CONSTRUIR."
+      }
+    },
+    {
+      "id": "level-problem.sign-creator",
+      "text": {
+        "en": "THE RULES STOPPED. GO BACK TO THE EDITOR TO FIX THEM.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. VUELVE AL EDITOR PARA ARREGLARLAS."
       }
     },
     {

@@ -337,8 +337,8 @@ final class GameSession extends SessionStorageBase {
 	/** The exit of the latest request, so a failed level change can keep it open. */
 	var requestedExit:Null<ScenarioId> = null;
 
-	/** An exit that could not open and that the player may try again, or null. */
-	var waitingExit:Null<WaitingExit> = null;
+	/** Exits that could not open and that the player may try again, at most one for each exit. */
+	var waitingExits:Array<WaitingExit> = [];
 
 	/** Semantic events waiting for the next successfully committed fixed tick. */
 	var pendingFlowEvents:Array<FlowEventOccurrence> = [];
@@ -612,7 +612,7 @@ final class GameSession extends SessionStorageBase {
 
 	/** True when the level cannot go on as its author planned, so the menu must be in reach. */
 	public function hasLevelProblem():Bool
-		return ruleFailure() != null || waitingExit != null;
+		return ruleFailure() != null || waitingExits.length > 0;
 
 	/**
 		Keep the latest requested exit open after the next level could not load.
@@ -623,8 +623,10 @@ final class GameSession extends SessionStorageBase {
 	**/
 	public function keepExitOpen():Void {
 		final exit = requestedExit;
-		if (exit != null)
-			waitingExit = waitingExitAt(exit, readLocalPlayer().body, exitZoneBounds(exit));
+		if (exit == null)
+			return;
+		requestedExit = null;
+		waitingExits.push(waitingExitAt(exit, readLocalPlayer().body, exitZoneBounds(exit)));
 	}
 
 	/** Bounds of the trigger zone that opens this exit, or null when no zone does. */
@@ -644,16 +646,25 @@ final class GameSession extends SessionStorageBase {
 		return null;
 	}
 
-	/** Join a new request of the rules with an exit that still waits for the player. */
+	/**
+		Join a new request of the rules with the exits that still wait for the player.
+
+		One tick asks for one exit, and the rules go first. The requested exit leaves the
+		list; `keepExitOpen` puts it back when its level cannot load. The other exits stay.
+	**/
 	function settleExitRequest(fromRules:Null<ScenarioId>):Null<ScenarioId> {
+		if (fromRules == null && waitingExits.length == 0)
+			return null;
+		final body = readLocalPlayer().body;
 		var request = fromRules;
-		final waiting = waitingExit;
-		if (waiting != null) {
-			final body = readLocalPlayer().body;
+		final others:Array<WaitingExit> = [];
+		for (waiting in waitingExits) {
 			if (request == null && waitingExitCalls(waiting, body))
 				request = waiting.exit;
-			waitingExit = request == null ? observeWaitingExit(waiting, body) : null;
+			if (request == null || waiting.exit != request)
+				others.push(observeWaitingExit(waiting, body));
 		}
+		waitingExits = others;
 		if (request != null)
 			requestedExit = request;
 		return request;
@@ -739,6 +750,15 @@ final class GameSession extends SessionStorageBase {
 				return false;
 		return true;
 	}
+
+	/**
+		Rule events that wait for the next tick.
+
+		Checks use it to prove that a level with stopped rules does not collect events
+		that nobody will read.
+	**/
+	public function waitingRuleEvents():Int
+		return pendingFlowEvents.length;
 
 	/** Append one already validated batch after its gameplay transaction commits. */
 	function commitFlowEvents(events:Array<FlowEventOccurrence>):Void
@@ -1521,21 +1541,36 @@ final class GameSession extends SessionStorageBase {
 	/** Place one validated block and atomically publish its optional item use. */
 	public function placeTerrain(coord:BlockCoord, kind:BlockKind, ?usedItem:ContentId):Bool {
 		final cells:WorldCells = worldStorage.span();
-		final changed = blockChangedOccurrences(coord, kind);
-		if (changed == null)
-			return false;
-		final stagedEvents = changed;
-		if (usedItem != null) {
-			final used = itemUseOccurrences(usedItem);
-			if (used == null)
-				return false;
-			for (event in used)
-				stagedEvents.push(event);
-		}
-		if (!flowEventsCanCommit(stagedEvents) || !water.placeTerrain(cells, coord, kind))
+		final stagedEvents = placementOccurrences(coord, kind, usedItem);
+		if (stagedEvents == null || !flowEventsCanCommit(stagedEvents) || !water.placeTerrain(cells, coord, kind))
 			return false;
 		commitFlowEvents(stagedEvents);
 		return true;
+	}
+
+	/**
+		False when the rules have no room for the events of this block change now.
+
+		`removeTerrain` and `placeTerrain` return false for several reasons. The caller
+		asks here to tell a player who hit bedrock from a player who must wait a moment.
+		`Air` means a removal. Nothing changes.
+	**/
+	public function rulesHaveRoomForBlockChange(coord:BlockCoord, kind:BlockKind, ?usedItem:ContentId):Bool {
+		final events = placementOccurrences(coord, kind, usedItem);
+		return events == null || flowEventsCanCommit(events);
+	}
+
+	/** Build all events of one placed or removed block, or null when it has no valid author. */
+	function placementOccurrences(coord:BlockCoord, kind:BlockKind, usedItem:Null<ContentId>):Null<Array<FlowEventOccurrence>> {
+		final events = blockChangedOccurrences(coord, kind);
+		if (events == null || usedItem == null)
+			return events;
+		final used = itemUseOccurrences(usedItem);
+		if (used == null)
+			return null;
+		for (event in used)
+			events.push(event);
+		return events;
 	}
 
 	/** Stable whole-world summary for save checks and cross-target test evidence. */

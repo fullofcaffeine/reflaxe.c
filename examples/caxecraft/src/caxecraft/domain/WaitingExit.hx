@@ -13,7 +13,7 @@ import caxecraft.scenario.ScenarioId;
 	session asks for the same exit once more.
 
 	The value is a plain record because it has no owner or lifetime of its own.
-	`GameSession` keeps at most one, and a new level starts without it.
+	`GameSession` keeps one for each broken exit, and a new level starts without any.
 **/
 typedef WaitingExit = {
 	/** Authored exit that the campaign must resolve again. */

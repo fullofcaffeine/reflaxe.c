@@ -90,6 +90,10 @@ object lever.exit
   tag exit
   placement stateful caxecraft:gate-winch caxecraft:waiting 24500 1000 24500 0
 end object
+object lever.slow-tangle
+  tag lock
+  placement stateful caxecraft:gate-winch caxecraft:waiting 5500 1000 1500 0
+end object
 object lever.tangled
   tag lock
   placement stateful caxecraft:gate-winch caxecraft:waiting 1500 1000 5500 0
@@ -118,6 +122,19 @@ objective objective.travel active title literal "Travel"
 end objective
 sequence sequence.leave
   do campaign-exit exit.gate
+end sequence
+sequence sequence.tangle-all
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
+  do call sequence.tangle-one
 end sequence
 sequence sequence.tangle-one
   do call sequence.tangle-two
@@ -156,6 +173,7 @@ end rule
 rule rule.exit-road priority 10 once
   when enter-zone zone.exit
   if (event-actor player.start)
+  do dialogue dialogue.guide
   do give-item player.start caxecraft:lantern 1
   do campaign-exit exit.road
 end rule
@@ -169,9 +187,16 @@ rule rule.note-gift priority 10 repeat
   if (always)
   do give-item player.start caxecraft:lantern 1
 end rule
+rule rule.slow-tangle priority 10 once
+  when interact lever.slow-tangle
+  if (always)
+  do schedule timer.tangle 2 sequence.tangle-all
+end rule
 rule rule.tangled-lever priority 10 repeat
   when interact lever.tangled
   if (always)
+  do give-item player.start caxecraft:lantern 1
+  do campaign-exit exit.gate
   do call sequence.tangle-one
   do call sequence.tangle-one
   do call sequence.tangle-one

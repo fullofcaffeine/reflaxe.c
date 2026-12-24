@@ -26,6 +26,8 @@ import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.GameSession.CharacterDamageCause;
 import caxecraft.domain.GameSession.GameTickResult;
+import caxecraft.domain.PlayerBelongings.levelStart;
+import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.World;
 import caxecraft.gameplay.Inventory;
@@ -64,7 +66,17 @@ function checkLevelProblems(map:Bytes, registry:RuntimeContentRegistry, store:Co
 		if (gateFailure != 0)
 			return gateFailure + index * 100;
 	}
-	return checkRetryAfterRuleFault(map, registry);
+	final retryFailure = checkRetryAfterRuleFault(map, registry);
+	if (retryFailure != 0)
+		return retryFailure;
+	final twoExitsFailure = checkTwoBrokenExits(map, registry);
+	if (twoExitsFailure != 0)
+		return twoExitsFailure;
+	final placeFailure = checkExitPlace(map, registry);
+	if (placeFailure != 0)
+		return placeFailure;
+	final sequenceFailure = checkFaultInSequence(map, registry);
+	return sequenceFailure != 0 ? sequenceFailure : checkRestart(map, registry);
 }
 
 /**
@@ -147,11 +159,24 @@ private function checkBusyRules(map:Bytes, registry:RuntimeContentRegistry):Int 
 	final session = active.session();
 	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
 	final note = new ScenarioId("note.door");
+	final garden = World.coord(3, 1, 3);
+	final outside = World.coord(20, 1, 20);
+	final sand = new ContentId("caxecraft:sand");
+	if (!session.replaceTerrainDuringLoad(garden, Sand) || !session.rulesHaveRoomForBlockChange(garden, Air))
+		return 334;
 	var accepted = 0;
 	while (accepted < 1000 && session.interactWithStatefulObject(note))
 		accepted++;
 	if (accepted == 0 || accepted == 1000 || session.ruleFailure() != null || session.hasLevelProblem())
 		return 331;
+	// A block in a trigger zone and a used item both need room; plain building does not.
+	if (session.removeTerrain(garden)
+		|| session.rulesHaveRoomForBlockChange(garden, Air)
+		|| session.placeTerrain(outside, Sand, sand)
+		|| session.rulesHaveRoomForBlockChange(outside, Sand, sand)
+		|| !session.rulesHaveRoomForBlockChange(outside, Sand)
+		|| !session.placeTerrain(outside, Sand))
+		return 335;
 	final busy = play.step();
 	if (!busy.committed || session.ruleFailure() != null)
 		return 332;
@@ -223,6 +248,137 @@ private function checkRetryAfterRuleFault(map:Bytes, registry:RuntimeContentRegi
 	return play.place(13.0, 1.0, 15.0) && play.countExitRequests(exit, 3) == 1 ? 0 : 364;
 }
 
+/**
+	Two broken exits of one level both stay open.
+
+	The second failure must not remove the first exit. A rule that asks for an exit
+	in the same tick goes first, and the exit that waits then still answers.
+**/
+private function checkTwoBrokenExits(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry, 5);
+	if (active == null)
+		return 380;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	final road = new ScenarioId("exit.road");
+	final gate = new ScenarioId("exit.gate");
+	if (!play.step().committed || !play.place(13.0, 1.0, 15.0) || play.countExitRequests(road, 3) != 1)
+		return 381;
+	session.keepExitOpen();
+	if (!play.place(24.5, 1.0, 23.0) || !session.interactWithStatefulObject(new ScenarioId("lever.exit")))
+		return 382;
+	// The lever asks after three ticks. The player is back on the road by then.
+	if (play.countExitRequests(gate, 2) != 0 || !play.place(13.0, 1.0, 15.0))
+		return 383;
+	final together = play.step().exitRequest;
+	if (together == null || together != gate)
+		return 384;
+	session.keepExitOpen();
+	if (play.countExitRequests(road, 5) != 1)
+		return 385;
+	session.keepExitOpen();
+	// Both exits failed. Each one still answers at its own place.
+	if (!play.place(2.0, 1.0, 26.0) || !session.hasLevelProblem() || play.countExitRequests(gate, 5) != 0)
+		return 386;
+	if (!play.place(13.0, 1.0, 15.0) || play.countExitRequests(gate, 1) != 1)
+		return 387;
+	return play.countExitRequests(road, 5) == 1 && !session.hasLevelProblem() ? 0 : 388;
+}
+
+/** An exit that waits covers its whole zone, and a small step is not a departure. */
+private function checkExitPlace(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry, 6);
+	if (active == null)
+		return 390;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	final road = new ScenarioId("exit.road");
+	final gate = new ScenarioId("exit.gate");
+	// Enter one corner of the zone from x 10 to 16 and z 14 to 16.
+	if (!play.step().committed || !play.place(10.5, 1.0, 14.5) || play.countExitRequests(road, 3) != 1)
+		return 391;
+	session.keepExitOpen();
+	// One short step over the edge and back asks for nothing.
+	if (!play.place(9.5, 1.0, 14.5)
+		|| play.countExitRequests(road, 3) != 0
+		|| !play.place(10.5, 1.0, 14.5)
+		|| play.countExitRequests(road, 3) != 0)
+		return 392;
+	// After a real departure the opposite corner of the zone works too.
+	if (!play.place(2.0, 1.0, 26.0)
+		|| play.countExitRequests(road, 3) != 0
+		|| !play.place(15.5, 1.0, 15.5)
+		|| play.countExitRequests(road, 3) != 1)
+		return 393;
+
+	// A lever has no zone, so its place is a small box around the player.
+	if (!play.place(24.5, 1.0, 23.0)
+		|| !session.interactWithStatefulObject(new ScenarioId("lever.exit"))
+		|| play.countExitRequests(gate, 6) != 1)
+		return 394;
+	session.keepExitOpen();
+	if (!play.place(26.5, 1.0, 23.0)
+		|| play.countExitRequests(gate, 3) != 0
+		|| !play.place(24.5, 1.0, 23.0)
+		|| play.countExitRequests(gate, 3) != 0)
+		return 395;
+	return play.place(28.0, 1.0, 23.0)
+		&& play.countExitRequests(gate, 3) == 0
+		&& play.place(25.5, 1.0, 23.0)
+		&& play.countExitRequests(gate, 3) == 1 ? 0 : 396;
+}
+
+/** A fault inside a sequence that a timer started names that sequence. */
+private function checkFaultInSequence(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry, 7);
+	if (active == null)
+		return 400;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	if (!play.step().committed || !play.place(5.5, 1.0, 2.5) || !session.interactWithStatefulObject(new ScenarioId("lever.slow-tangle")))
+		return 401;
+	for (_ in 0...6)
+		play.step();
+	final failure = session.ruleFailure();
+	return failure != null && failure.rule != null && failure.rule.text() == "sequence.tangle-all" ? 0 : 402;
+}
+
+/** A restart gives back what the player had on arrival, not what the broken run left. */
+private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry, 8);
+	final next = open(map, registry, 9);
+	final berries = registry.itemDefinition(new ContentId("caxecraft:berries"));
+	final suit = registry.itemAquaticEquipment(registry.itemStorageCode(new ContentId("caxecraft:tideweave-suit")));
+	if (active == null || next == null || berries == null || suit == null)
+		return 410;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, [{item: berries, quantity: 3}]));
+	final start = levelStart(session.view(), [], play.hotbar);
+	final lantern = new ContentId("caxecraft:lantern");
+	// The run gives a lantern, uses a berry, finds the suit, and hurts the player.
+	if (!play.step().committed || !session.interactWithStatefulObject(new ScenarioId("lever.tangled")))
+		return 411;
+	play.step();
+	if (session.ruleFailure() == null
+		|| Inventory.countItem(play.hotbar, lantern) != 1
+		|| !play.hurt(2)
+		|| !session.collectAuthoredAquaticEquipment(1, suit).collected)
+		return 412;
+	play.hotbar = session.useSelectedRecovery(play.hotbar, berries.id).inventory;
+	if (Inventory.countItem(play.hotbar, berries.id) != 2)
+		return 413;
+	final arrival = unpackBelongings(next.session(), start.belongings);
+	final view = next.session().view();
+	if (!arrival.resolved
+		|| arrival.itemDrops.length != 0
+		|| view.localPlayer.vitals.health != MAX_HEALTH
+		|| view.aquaticEquipment != null)
+		return 414;
+	return Inventory.countItem(start.hotbar, lantern) == 0
+		&& Inventory.countItem(start.hotbar, berries.id) == 3
+		&& next.session().ruleFailure() == null ? 0 : 415;
+}
+
 /** Give the level loader a file that is not a level; it must reject it. */
 private function loadsText(registry:RuntimeContentRegistry):Bool
 	return open(Bytes.ofString("CAXEMAP 1\nthis is not a level\n"), registry, 8) != null;
@@ -267,6 +423,9 @@ private function checkPlayAfterRuleFault(map:Bytes, registry:RuntimeContentRegis
 	final failure = session.ruleFailure();
 	if (fault.flow == null || fault.flow.failure == null || failure == null || !session.hasLevelProblem())
 		return 304;
+	// The faulty rule also asked for an exit, but a stopped rule leads nowhere.
+	if (fault.exitRequest != null)
+		return 307;
 	// The failure names the rule that a creator must repair, not the inner sequence.
 	if (failure.rule == null || failure.rule.text() != "rule.tangled-lever" || session.caxeFlowSnapshot() != null)
 		return 305;
@@ -300,6 +459,9 @@ private function checkPlayAfterRuleFault(map:Bytes, registry:RuntimeContentRegis
 	final meal = session.useSelectedRecovery(play.hotbar, berries.id);
 	if (!meal.resolved || Inventory.countItem(meal.inventory, berries.id) != 8)
 		return 318;
+	// Nobody reads events after the stop, so none may be kept for ever.
+	if (session.waitingRuleEvents() != 0)
+		return 322;
 	// Time goes on, and the player can fall and return.
 	final before = session.completedTickCount();
 	for (_ in 0...30)

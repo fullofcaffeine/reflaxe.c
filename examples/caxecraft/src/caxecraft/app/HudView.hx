@@ -183,6 +183,9 @@ typedef HudFeedbackView = {
 	/** Localized message about a problem in this level, or empty text. */
 	final levelProblem:String;
 
+	/** Localized small sign while the rules are stopped and no message covers it, or empty text. */
+	final stoppedLevelSign:String;
+
 	/** Localized way back to the menu for a level with a problem, or empty text. */
 	final leaveLevelHelp:String;
 }

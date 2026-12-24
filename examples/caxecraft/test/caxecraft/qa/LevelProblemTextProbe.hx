@@ -1,12 +1,19 @@
 package caxecraft.qa;
 
 import caxecraft.app.HudLayout.hudWrappedTextFits;
+import caxecraft.app.AppScreen;
+import caxecraft.app.GameMode;
 import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
 import caxecraft.app.LevelProblem.LevelProblemBoard;
+import caxecraft.app.LevelProblem.LevelProblemReader;
+import caxecraft.app.LevelProblem.STOPPED_SIGN_LINE_LENGTH;
 import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.levelProblemLog;
+import caxecraft.app.LevelProblem.levelProblemIsVisible;
+import caxecraft.app.LevelProblem.levelProblemReader;
 import caxecraft.app.LevelProblem.levelProblemText;
+import caxecraft.app.LevelProblem.stoppedLevelSign;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
@@ -42,30 +49,50 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 			RulesStopped(failures[0]),
 			RulesBusy,
 			NextLevelUnavailable("detail"),
-			ChosenLevelUnavailable("detail")
+			ChosenLevelUnavailable("detail"),
+			ExitInTestPlay(rule)
 		])
-			if (!fits(levelProblemText(catalog, locale, problem, false)))
+			for (reader in [AdventurePlayer, CreativePlayer])
+				if (!fits(levelProblemText(catalog, locale, problem, reader)))
+					return 1;
+		// A player reads no rule names; only a creator can use them.
+		for (reader in [AdventurePlayer, CreativePlayer])
+			if (levelProblemText(catalog, locale, RulesStopped(failures[0]), reader).indexOf(rule.text()) >= 0)
 				return 1;
+		final triedExit = levelProblemText(catalog, locale, ExitInTestPlay(rule), LevelCreator);
+		if (!fits(triedExit) || triedExit.indexOf(rule.text()) < 0)
+			return 7;
 		for (failure in failures) {
-			final text = levelProblemText(catalog, locale, RulesStopped(failure), true);
+			final text = levelProblemText(catalog, locale, RulesStopped(failure), LevelCreator);
 			if (!fits(text) || (failure.rule != null && text.indexOf(rule.text()) < 0))
 				return 2;
 		}
-		if (levelProblemText(catalog, locale, RulesStopped(failures[2]), true).indexOf(missing.text()) < 0)
+		if (levelProblemText(catalog, locale, RulesStopped(failures[2]), LevelCreator).indexOf(missing.text()) < 0)
 			return 3;
 		// The way back is one line of 70 characters.
-		for (gamepad in [false, true])
-			if (!hudWrappedTextFits(leaveLevelText(catalog, locale, gamepad), 70, 1)
-				|| leaveLevelText(catalog, locale, gamepad).length == 0)
-				return 4;
+		for (reader in [AdventurePlayer, CreativePlayer]) {
+			for (gamepad in [false, true])
+				if (!hudWrappedTextFits(leaveLevelText(catalog, locale, gamepad, reader), 70, 1)
+					|| leaveLevelText(catalog, locale, gamepad, reader).length == 0)
+					return 4;
+			if (!hudWrappedTextFits(stoppedLevelSign(catalog, locale, reader), STOPPED_SIGN_LINE_LENGTH, 2)
+				|| stoppedLevelSign(catalog, locale, reader).length == 0)
+				return 8;
+		}
+		// Creative keeps the same level and the building, so it must not promise a new start.
+		if (levelProblemText(catalog, locale, RulesStopped(failures[0]),
+			CreativePlayer) == levelProblemText(catalog, locale, RulesStopped(failures[0]), AdventurePlayer)
+			|| leaveLevelText(catalog, locale, false, CreativePlayer) == leaveLevelText(catalog, locale, false, AdventurePlayer)
+			|| stoppedLevelSign(catalog, locale, CreativePlayer) == stoppedLevelSign(catalog, locale, AdventurePlayer))
+			return 9;
 	}
-	if (levelProblemText(catalog, first, RulesBusy, false) == levelProblemText(catalog, second, RulesBusy, false))
+	if (levelProblemText(catalog, first, RulesBusy, AdventurePlayer) == levelProblemText(catalog, second, RulesBusy, AdventurePlayer))
 		return 5;
 	// A very long name is shortened on the screen, but not in the log.
 	final longRule = new ScenarioId("rule.this-name-is-much-longer-than-one-line-of-the-message-panel-can-show");
 	final longFailure = RulesStopped(stopped(LimitExceeded(SequenceCalls, 1024, longRule), longRule));
 	final log = levelProblemLog(catalog, "level.test", longFailure);
-	if (!fits(levelProblemText(catalog, second, longFailure, true))
+	if (!fits(levelProblemText(catalog, second, longFailure, LevelCreator))
 		|| log.indexOf(longRule.text()) < 0
 		|| log.indexOf("sequence-calls") < 0
 		|| log.indexOf("1024") < 0
@@ -74,20 +101,37 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 	return boardFailure(catalog);
 }
 
-/** One message is new once, stays for a while, and then goes away. */
+/** One message is new once, stays while it can be read, and then goes away. */
 private function boardFailure(catalog:RuntimeUiCatalog):Int {
+	if (levelProblemReader(Playing, GameMode.Adventure) != AdventurePlayer
+		|| levelProblemReader(Playing, GameMode.Creative) != CreativePlayer
+		|| levelProblemReader(EditorTestPlay, GameMode.Adventure) != LevelCreator)
+		return 14;
+	// Five shipped rules start a talk and ask for an exit in the same tick.
+	if (!levelProblemIsVisible(Playing, false, false)
+		|| !levelProblemIsVisible(EditorTestPlay, false, false)
+		|| !levelProblemIsVisible(CampaignSelect, true, true)
+		|| levelProblemIsVisible(Playing, false, true)
+		|| levelProblemIsVisible(Playing, true, false)
+		|| levelProblemIsVisible(Paused, false, false)
+		|| levelProblemIsVisible(Loading, false, false)
+		|| levelProblemIsVisible(Title, false, false)
+		|| levelProblemIsVisible(Editor, false, false))
+		return 15;
 	final board = new LevelProblemBoard();
 	final locale = catalog.defaultLocale();
-	if (board.text(catalog, locale, false) != "" || !board.report(RulesBusy) || board.report(RulesBusy))
+	if (board.text(catalog, locale, AdventurePlayer) != "" || !board.report(RulesBusy) || board.report(RulesBusy))
 		return 10;
-	board.advance(5.0);
-	if (board.text(catalog, locale, false) == "" || !board.report(NextLevelUnavailable("detail")))
+	// A long talk does not use up the time.
+	board.advance(60.0, false);
+	board.advance(5.0, true);
+	if (board.text(catalog, locale, AdventurePlayer) == "" || !board.report(NextLevelUnavailable("detail")))
 		return 11;
-	board.advance(60.0);
+	board.advance(60.0, true);
 	if (board.current() != null || !board.report(NextLevelUnavailable("detail")))
 		return 12;
 	board.clear();
-	return board.text(catalog, locale, false) == "" ? 0 : 13;
+	return board.text(catalog, locale, AdventurePlayer) == "" ? 0 : 13;
 }
 
 private function fits(text:String):Bool

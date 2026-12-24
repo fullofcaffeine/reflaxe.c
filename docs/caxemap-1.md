@@ -622,7 +622,7 @@ says that the terminal fault retained that prefix, so the game can fail visibly
 without mistaking an unknown suffix for completed work.
 
 In the game, a terminal fault stops only the rules of that level. The game stays
-open, and starting the level again gives fresh rules. See
+open. In Adventure, starting the level again gives fresh rules. See
 [the session contract](caxecraft-architecture.md) for what still works.
 
 For example, if rule A sets `quest.bridge` and rule B tests that value in the
