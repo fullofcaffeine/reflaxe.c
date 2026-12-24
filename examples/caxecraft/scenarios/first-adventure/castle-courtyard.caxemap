@@ -11,6 +11,7 @@ locale en
   message block_stack_full "NO ROOM FOR MORE BLOCKS: USE ONE FIRST"
   message ceesh_castle "I STOPPED THE FORGE LIFT. OPEN THIS LOCK. THEN TAKE MY WORK TUNNEL INTO THE UNDERWORKS."
   message ceesh_note "I FIXED THE CONTROLS. NOW THEY WORK IN ANY ORDER. TURN THE WEST WHEEL AND THE EAST SWITCH."
+  message ceesh_tunnel "THE INNER GATE IS OPEN. GO THROUGH IT. MY WORK TUNNEL GOES DOWN TO THE UNDERWORKS."
   message courtyard_open "BOTH CONTROLS ARE READY. THE COURTYARD GATE OPENS."
   message east_ready "THE EAST SWITCH LIGHTS UP. TURN THE WEST WHEEL."
   message enemy_alert "EMBER WISP ALERT"
@@ -44,6 +45,7 @@ locale es-mx
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
   message ceesh_castle "DETUVÉ EL ELEVADOR DE LA FORJA. ABRE ESTA CERRADURA. DESPUÉS SIGUE MI TÚNEL HASTA LA PARTE BAJA DEL CASTILLO."
   message ceesh_note "ARREGLÉ LOS CONTROLES. AHORA FUNCIONAN EN CUALQUIER ORDEN. GIRA LA RUEDA OESTE Y USA EL INTERRUPTOR ESTE."
+  message ceesh_tunnel "LA PUERTA INTERIOR ESTÁ ABIERTA. CRÚZALA. MI TÚNEL BAJA HASTA LOS TÚNELES DEL CASTILLO."
   message courtyard_open "LOS DOS CONTROLES ESTÁN LISTOS. LA PUERTA DEL PATIO SE ABRE."
   message east_ready "EL INTERRUPTOR ESTE SE ENCIENDE. GIRA LA RUEDA OESTE."
   message enemy_alert "FUEGO FATUO ALERTA"
@@ -748,6 +750,9 @@ end dialogue
 dialogue dialogue.ceesh.castle
   line speaker guide.ceesh message ceesh_castle
 end dialogue
+dialogue dialogue.ceesh.tunnel
+  line speaker guide.ceesh message ceesh_tunnel
+end dialogue
 dialogue dialogue.courtyard-open
   line speaker guide.ceesh message courtyard_open
 end dialogue
@@ -784,6 +789,11 @@ end objective
 variable quest.east-relay-ready quest flag false
 variable quest.lamplighter-nook-found quest flag false
 variable quest.west-winch-ready quest flag false
+rule rule.ceesh-explains-the-lock priority 110 repeat
+  when interact guide.ceesh
+  if (not (objective objective.enter-underworks active))
+  do dialogue dialogue.ceesh.castle
+end rule
 rule rule.ceesh-note-read priority 100 once
   when interact castle.ceesh-note
   if (objective objective.read-note active)
@@ -791,6 +801,11 @@ rule rule.ceesh-note-read priority 100 once
   do dialogue dialogue.ceesh-note
   do objective objective.read-note complete
   do objective objective.set-controls active
+end rule
+rule rule.ceesh-points-to-the-tunnel priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.enter-underworks active)
+  do dialogue dialogue.ceesh.tunnel
 end rule
 rule rule.courtyard-opens-from-east priority 110 once
   when state-changed quest.east-relay-ready

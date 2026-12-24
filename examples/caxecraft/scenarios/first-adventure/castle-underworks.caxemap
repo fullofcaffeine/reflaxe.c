@@ -11,6 +11,7 @@ locale en
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message cache_body "CEESH STORED EMERGENCY BERRIES BESIDE THE BLUE WATER PATH."
   message cache_title "CEESH'S EMERGENCY BERRIES"
+  message ceesh_archive "BROWSER'S POWER IS OFF. GO EAST THROUGH THE OPEN GATE. THE FORGE ARCHIVE IS THERE."
   message ceesh_briefing "BLUE WATER GOES NORTH. ASH MARKS THE SOUTH PATH. STOP EITHER POWER LINE. BOTH WAYS MEET AT THE ARCHIVE."
   message coolant_ready "THE BLUE WATER SWITCH STOPS BROWSER'S POWER. THE PATH TO THE ARCHIVE OPENS."
   message enemy_alert "EMBER WISP ALERT"
@@ -36,6 +37,7 @@ locale es-mx
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message cache_body "CEESH GUARDÓ BAYAS DE EMERGENCIA JUNTO AL CAMINO DEL AGUA AZUL."
   message cache_title "BAYAS DE EMERGENCIA DE CEESH"
+  message ceesh_archive "BROWSER YA NO TIENE ENERGÍA. VE AL ESTE POR LA PUERTA ABIERTA. AHÍ ESTÁ EL ARCHIVO DE LA FORJA."
   message ceesh_briefing "EL AGUA AZUL VA AL NORTE. LA CENIZA MARCA EL SUR. CORTA UNA LÍNEA. AMBOS CAMINOS LLEGAN AL ARCHIVO."
   message coolant_ready "EL INTERRUPTOR DEL AGUA CORTA LA ENERGÍA DE BROWSER. EL CAMINO AL ARCHIVO SE ABRE."
   message enemy_alert "FUEGO FATUO ALERTA"
@@ -1863,6 +1865,9 @@ end dialogue
 dialogue dialogue.cache-found
   line speaker guide.ceesh message cache_body
 end dialogue
+dialogue dialogue.ceesh.archive
+  line speaker guide.ceesh message ceesh_archive
+end dialogue
 dialogue dialogue.ceesh.briefing
   line speaker guide.ceesh message ceesh_briefing
 end dialogue
@@ -1898,6 +1903,11 @@ rule rule.ceesh-briefing priority 90 repeat
   when interact guide.ceesh
   if (objective objective.isolate-wing active)
   do dialogue dialogue.ceesh.briefing
+end rule
+rule rule.ceesh-points-to-the-archive priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.reach-archive active)
+  do dialogue dialogue.ceesh.archive
 end rule
 rule rule.coolant-gallery-isolates-wing priority 100 once
   when interact underworks.coolant-relay

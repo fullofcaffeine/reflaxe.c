@@ -273,7 +273,7 @@ EVAL_CASES = {
             EvalProbe("scenario-model.hxml", "scenario-model: -1919555730\n"),
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 16266 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 16676 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),
@@ -300,7 +300,7 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 16266 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 16676 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),
