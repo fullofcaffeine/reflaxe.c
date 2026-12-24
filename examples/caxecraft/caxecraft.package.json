@@ -236,7 +236,7 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "2e700a786275a9ca4f68270e1fd16717b8806373f7ab3ebab5d45e0445497ba0"
+      "sha256": "5fef64a8ffacfb6516fa7bfc33cda0de35e68bdee5fd3edaf14a3738f3be6be2"
     },
     {
       "kind": "localization",
@@ -254,7 +254,7 @@
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "4574e23f1433f67b688ce55ab3f89a3687bd70dbbe636de208358555e78af3cb"
+      "sha256": "c1c540b777d8e7c7f14513d93f8e2a7e77de5d85de06956890840c184c6aaf68"
     },
     {
       "kind": "level",
@@ -307,8 +307,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 16266,
-      "sha256": "0f1035af30e58f9590c2c6775ea4e2ec976324744615834181a1cc688c1bf7e5"
+      "byteLength": 16367,
+      "sha256": "59f85149eb794977902bd928e2517137bb1aa0631f5b9ea8410f7ef1a909f1d1"
     }
   ],
   "dependencies": []

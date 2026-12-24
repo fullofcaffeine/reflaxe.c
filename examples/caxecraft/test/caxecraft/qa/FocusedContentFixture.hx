@@ -129,11 +129,11 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 
 	/** Admit the one enemy profile used by current focused maps. */
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:mossling";
+		return id.text() == "caxecraft:mossling" || isCompanion(id);
 
-	/** This fixture defines no companion. */
+	/** Admit the one companion that the shipped Evergrove level places. */
 	public function isCompanion(id:ContentId):Bool
-		return false;
+		return id.text() == "caxecraft:ivvy";
 
 	/** Admit the one non-player character used by current focused maps. */
 	public function hasNpc(id:ContentId):Bool
@@ -249,9 +249,9 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		return id.text() == "caxecraft:mossling" ? WrongActorContentKind(EnemyContent) : UnknownActorContent;
 	}
 
-	/** This fixture defines no companion. */
+	/** Resolve the admitted companion with a reviewed reach. */
 	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
-		return null;
+		return isCompanion(id) ? {type: id, reach: 3.0} : null;
 
 	/** Resolve Mossling's manually reviewed mechanics or report exact kind/absence. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
