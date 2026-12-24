@@ -11,6 +11,7 @@
 #include "hxc/modules/caxecraft/domain/WaterSimulation.h"
 #include "hxc/modules/caxecraft/domain/WaterTickResult.h"
 #include "hxc/modules/caxecraft/gameplay/InventoryState.h"
+#include "hxc/modules/caxecraft/gameplay/ItemDefinition.h"
 #include "hxc/modules/caxecraft/scenario/CaxeFlow.h"
 #include "hxc/modules/caxecraft/scenario/CaxeFlowRuntime.h"
 
@@ -57,6 +58,7 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult {
 struct hxc_caxecraft_domain_GameTickInput {
   int32_t hxc_damagePolicy;
   struct hxc_caxecraft_domain_CharacterIntent hxc_intent;
+  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
   int32_t hxc_waterUpdateBudget;
 };
 
@@ -78,27 +80,16 @@ struct hxc_caxecraft_domain_CharacterCommandStepResult {
   bool hxc_resolved;
 };
 
-struct hxc_caxecraft_domain_AuthoredInventoryItemResult {
-  int32_t hxc_collected;
-  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
-  bool hxc_resolved;
-};
-
 struct hxc_caxecraft_domain_GameTickResult {
   struct hxc_caxecraft_domain_Character hxc_character;
   bool hxc_committed;
   int32_t hxc_drowningDamage;
   struct hxc_optional_caxecraft_scenario_FlowTickResult hxc_flow;
   struct hxc_caxecraft_domain_Immersion hxc_immersion;
+  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
+  struct hxc_array_ref *hxc_itemDrops;
   int32_t hxc_tickIndex;
   struct hxc_caxecraft_domain_WaterTickResult hxc_water;
-};
-
-struct hxc_caxecraft_domain_LocalRecoveryResult {
-  struct hxc_caxecraft_domain_Character hxc_character;
-  int32_t hxc_decision;
-  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
-  bool hxc_resolved;
 };
 
 enum hxc_caxecraft_domain_CharacterDamageCause_tag {
@@ -129,6 +120,19 @@ struct hxc_caxecraft_domain_CharacterDamageCommand {
   int32_t hxc_amount;
   struct hxc_caxecraft_domain_CharacterDamageCause hxc_cause;
   int32_t hxc_target;
+};
+
+struct hxc_caxecraft_domain_LocalRecoveryResult {
+  struct hxc_caxecraft_domain_Character hxc_character;
+  int32_t hxc_decision;
+  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
+  bool hxc_resolved;
+};
+
+struct hxc_caxecraft_domain_AuthoredInventoryItemResult {
+  int32_t hxc_collected;
+  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
+  bool hxc_resolved;
 };
 
 struct hxc_caxecraft_domain_CharacterDamageResult {
@@ -184,7 +188,7 @@ void hxc_caxecraft_domain_GameSession_clearActorControllerEvents(struct hxc_caxe
 
 struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticProfile hxc_l_replacement);
 
-struct hxc_caxecraft_domain_AuthoredInventoryItemResult hxc_caxecraft_domain_GameSession_collectAuthoredInventoryItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, enum hxc_caxecraft_gameplay_ItemKind hxc_l_kind, int32_t hxc_l_quantity);
+struct hxc_caxecraft_domain_AuthoredInventoryItemResult hxc_caxecraft_domain_GameSession_collectAuthoredInventoryItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, struct hxc_caxecraft_gameplay_ItemDefinition hxc_l_item, int32_t hxc_l_quantity);
 
 void hxc_caxecraft_domain_GameSession_commitFlowEvents(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_events);
 
@@ -210,7 +214,7 @@ struct hxc_array_ref *hxc_caxecraft_domain_GameSession_itemUseOccurrences(struct
 
 struct hxc_optional_caxecraft_scenario_FlowEventOccurrence hxc_caxecraft_domain_GameSession_localActorOccurrence(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_FlowEvent hxc_l_source);
 
-struct hxc_caxecraft_gameplay_MiningResult hxc_caxecraft_domain_GameSession_mineTerrain(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory);
+struct hxc_caxecraft_gameplay_MiningResult hxc_caxecraft_domain_GameSession_mineTerrain(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, struct hxc_optional_caxecraft_gameplay_ItemDefinition hxc_l_drop);
 
 bool hxc_caxecraft_domain_GameSession_placeInitialWaterVolume(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_origin, int32_t hxc_l_width, int32_t hxc_l_height, int32_t hxc_l_depth);
 
