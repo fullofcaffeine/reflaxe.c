@@ -2,7 +2,7 @@
 
 This directory is the content home for the small Adventure slice that currently
 contains Nia and the Mossling. [`map.caxemap`](map.caxemap) owns its finite
-world, initial water, Tideweave placement, story references, and its complete
+world, initial water, small berry rewards, story references, and its complete
 English and Mexican Spanish prose.
 Nia's lines are scenario content: they do not belong in the reusable game UI
 catalog or in the Haxe game loop.

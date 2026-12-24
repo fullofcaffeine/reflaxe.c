@@ -284,6 +284,10 @@ private final class NativeProbeContentRegistry implements ScenarioContentRegistr
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:mossling";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:nia";
 

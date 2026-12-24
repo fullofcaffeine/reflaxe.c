@@ -171,6 +171,7 @@ function selfCheck():Int {
 				npcAssets++;
 				switch entry.use {
 					case PlaceObjectAsset({kind: EditorNpc(_)}):
+					case PlaceObjectAsset({kind: EditorEnemy(type)}) if (registry.isCompanion(type)):
 					case _: return 76;
 				}
 			case EnemyAssets:
@@ -209,15 +210,12 @@ function selfCheck():Int {
 	for (entry in translatedSearch)
 		if (entry.id == searchedItem.id)
 			foundFirstItem = true;
-	if (assets.length != registry.blockCount()
-		- 1
-		+ registry.itemCount()
-		+ registry.npcCount()
-		+ registry.enemyCount() * 2
-		+ registry.editorObjectCount() || terrainAssets != registry.blockCount() - 1
-		|| itemAssets != registry.itemCount()
+	if (assets.length != registry.blockCount() - 1 + registry.itemCount() + registry.npcCount() + registry.companionCount() + registry.enemyCount() * 2
+		+ registry.editorObjectCount()
+		|| terrainAssets != registry.blockCount()
+		- 1 || itemAssets != registry.itemCount()
 		|| npcAssets != registry.npcCount()
-		|| enemyAssets != registry.enemyCount() * 2
+		+ registry.companionCount() || enemyAssets != registry.enemyCount() * 2
 		|| enemyWaveAssets != registry.enemyCount()
 		|| mechanismAssets != registry.editorObjectCount()
 		|| !editorObjectLabelsMatch
@@ -291,6 +289,15 @@ function selfCheck():Int {
 		]:
 		case _:
 			return 39;
+	}
+	for (index in 0...registry.companionCount()) {
+		final id = registry.companionIdAt(index);
+		if (id == null || !registry.hasEntity(id) || registry.hasNpc(id))
+			return 93;
+		// A companion without words in every language must fail here, not in the game.
+		for (text in ["ask-follow", "ask-stay", "answer-follow", "answer-stay", "purr"])
+			if (!catalog.hasTemplate(new MessageId("companion." + id.text().split(":").join(".") + "." + text)))
+				return 94;
 	}
 	final markerId = new ScenarioId("editor.marker");
 	final transform:ScenarioTransform = {
@@ -673,13 +680,21 @@ function negativeChecks():Int {
 		return 77;
 	if (!rejectsParsedPack(parsed, replaceValue([field("editorObjects"), index(1), field("activeState")], JsonString("caxecraft:other")), InvalidInvariant))
 		return 78;
+	final poses = [field("companions"), index(0), field("poses")];
+	if (!rejectsParsedPack(parsed, removeField(poses, "purr"), MissingField))
+		return 90;
+	if (!rejectsParsedPack(parsed, replaceValue(poses.concat([field("hop"), field("emptyBelowMilli")]), JsonNumber("901")), InvalidInteger))
+		return 91;
+	if (!rejectsParsedPack(parsed, replaceValue([field("companions"), index(0), field("id")], JsonString("caxecraft:enemy")), CrossKindId))
+		return 92;
 	return uiNegativeChecks(minimalUiCatalog());
 }
 
 /** Build a tiny exact root whose unsupported version begins on source line two. */
 function locatedUnsupportedVersionPack():String
 	return '{\n"schemaVersion":3,"logicalPath":null,"packId":null,"packVersion":null,"assetManifestId":null,"assetCells":null,"airBlock":null,'
-		+ '"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"enemies":null,'
+		+
+		'"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"companions":null,"enemies":null,'
 		+ '"drops":null,"effects":null,"editorObjects":null,"prefabs":null,"statefulObjects":null,"states":null,"signals":null}';
 
 /**
@@ -707,7 +722,14 @@ function minimalPack():String
 		+ '"icon":{"asset":"items","cell":"grass-block"}},{"id":"caxecraft:gear","maxStack":1,"useProfile":"equip-aquatic","placementBlock":null,'
 		+ '"aquaticProfile":"caxecraft:standard","icon":{"asset":"adventure-items","cell":"tideweave-suit-folded"}},'
 		+ '{"id":"caxecraft:item","maxStack":64,"useProfile":"none","placementBlock":null,"aquaticProfile":null,"icon":{"asset":"items","cell":"berries"}}],'
-		+ '"npcs":[],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
+		+ '"npcs":[],"companions":[{"id":"caxecraft:friend","interactionRadiusMilli":3000,"sizeMilli":800,"poses":{'
+		+ '"sit":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-toward":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-away":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-right":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"hop":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+
+		'"purr":{"presentation":{"asset":"items","cell":"grass-block"},"emptyBelowMilli":50}}}],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
 		+ '"strikeRadiusMilli":3000,"attackRadiusMilli":1400,"windupTicks":8,"recoveryTicks":12,"stepMilli":80,"drop":"caxecraft:drop",'
 		+ '"presentation":{"asset":"entities","cell":"mossling-front"}}],'
 		+ '"drops":[{"id":"caxecraft:drop","item":"caxecraft:item","quantity":1,"pickupRadiusMilli":1500,"presentation":{"asset":"items","cell":"berries"}}],'

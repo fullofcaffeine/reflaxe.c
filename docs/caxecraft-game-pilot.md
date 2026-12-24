@@ -98,8 +98,8 @@ npm run caxecraft:play -- --pilot full-inventory-mining
 # Resize the real native window to 960x540, prove the title reflows, and quit.
 npm run caxecraft:play -- --pilot resize-layout
 
-# Walk the authored Adventure level, collect Tideweave through the ordinary
-# world-item path, equip its aquatic profile, show the HUD result, and quit.
+# Walk to the Evergrove stream, go under water without a suit, swim back to dry
+# ground with held rise, show the result, and quit.
 npm run caxecraft:play -- --pilot aquatic-gear
 
 # Move and jump through the ordinary game loop at deterministic 8/17/25 ms
@@ -235,20 +235,21 @@ framebuffer). The same responsive title layout and asset ownership code runs at
 both sizes; the scripted request and screenshot path are absent from release
 builds.
 
-The aquatic-gear pilot starts in Adventure mode and follows deterministic
-movement intent toward the Tideweave placement authored by the level data. The
-ordinary fixed tick, collision, generic world-item range check, content-pack
-item profile, aquatic-profile adoption, item removal, renderer, and HUD paths
-perform the result. Protocol version 7 records the `aquaticGearEquipped` flag
-and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
+The aquatic-gear pilot starts in Adventure mode and walks into the Evergrove
+stream. The ordinary fixed tick, collision, water, renderer, and HUD paths
+perform the result. The host requires that the player went under water, came
+back to dry ground, and wears no suit. The pilot kept the name from the time
+when the stream held a Tideweave suit. The reloadable
+[`flooded-ruins.piloscript`](../examples/caxecraft/pilots/flooded-ruins.piloscript)
+now proves the suit: it collects and equips Tideweave through the ordinary
+item path, goes under water, mines one sand block there, and returns to dry
+ground. Protocol version 7 records the `aquaticGearEquipped` flag and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
 counters. A gameplay frame must report a valid initial sixteen-chunk build, and
 the edit pilot must report later rebuild work while its final steady frame
 reports no unnecessary dirty rebuild. These are semantic renderer facts, not
-timing claims. The host also rejects a completed journey when the equipment
-flag is absent. This is a narrow
-integration proof for pickup and equipment. It does not replace the Eval/native
-aquatics tests that own buoyancy, breath, drowning, and profile rules, nor does
-it yet claim that a deep underwater Adventure route is authored.
+timing claims. These two pilots are narrow integration proofs for swimming and
+for the suit. They do not replace the Eval/native
+aquatics tests that own buoyancy, breath, drowning, and profile rules.
 
 The smooth-motion pilot walks and jumps while keeping gameplay at exact 50 ms
 ticks and feeding the
@@ -550,7 +551,7 @@ gameplay results.
 
 The object reports the current screen, level, objective, dialogue, journal,
 player position, heading, health, breath, hotbar, crosshair target, and recent
-events. It also reports nearby actors and mechanisms within 12 blocks. A
+events. It also reports nearby actors, companions, and mechanisms within 12 blocks. A
 clipped 7-by-7 surface map gives the agent a small navigation view.
 
 Each checkpoint JSON object names its matching framebuffer capture. The JSON

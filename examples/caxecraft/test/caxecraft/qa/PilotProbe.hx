@@ -179,12 +179,12 @@ final class PilotProbe {
 		final name = PilotScriptName.AquaticGear;
 		require(PilotScript.stableName(name) == "aquatic-gear", "aquatic gear script lost its stable name");
 		require(PilotScript.sample(name, 0).moveForward == 1.0 && PilotScript.sample(name, 0).moveRight == -1.0,
-			"aquatic gear script lost its authored-item approach");
+			"aquatic gear script lost its approach to the stream");
 		require(PilotScript.sample(name, 88).lookYaw > 0.0
 			&& PilotScript.sample(name, 93).lookYaw > 0.0
 			&& PilotScript.sample(name, 88).lookPitch < 0.0,
 			"aquatic gear script lost its real-camera turn toward the bank");
-		require(PilotScript.sample(name, 94).primaryPressed, "aquatic gear script lost its submerged bank-mining action");
+		require(!PilotScript.sample(name, 94).primaryPressed, "aquatic gear script must swim without mining the bank");
 		require(PilotScript.sample(name, 95).riseHeld
 			&& PilotScript.sample(name, 95).moveForward == 1.0, "aquatic gear script lost its moving bank exit");
 		require(PilotScript.sample(name, 130).riseHeld

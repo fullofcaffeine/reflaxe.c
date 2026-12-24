@@ -930,9 +930,9 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
 		|| items[0].authoredId.text() != "item.nia-berries"
 		|| items[0].contentId.text() != "caxecraft:berries"
 		|| items[0].quantity != 2
-		|| items[1].authoredId.text() != "item.tideweave"
-		|| items[1].contentId.text() != "caxecraft:tideweave-suit"
-		|| items[1].storage.value() != 8
+		|| items[1].authoredId.text() != "item.stream-berries"
+		|| items[1].contentId.text() != "caxecraft:berries"
+		|| items[1].quantity != 2
 		|| actors.length != 2
 		|| actors[0].authoredId.text() != "enemy.mossling"
 		|| actors[0].contentId.text() != "caxecraft:mossling"

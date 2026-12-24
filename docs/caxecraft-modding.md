@@ -175,6 +175,26 @@ discovery remain separate work.
 | complete package transport | `caxecraft.package.json` | this manifest receipts every semantic file and selected asset that must travel together |
 | automated player input and assertions | Piloscript/native pilot | tests exercise content; they are not content |
 
+### Add or change a companion
+
+A companion is a friend who follows the player. The engine owns the behavior. The
+content pack owns the name, the pictures, and the words. To make one:
+
+1. Add an entry to `companions` in the content pack. Give it an `id`, an
+   `interactionRadiusMilli`, a `sizeMilli`, and all six `poses`: `sit`,
+   `walk-toward`, `walk-away`, `walk-right`, `hop`, and `purr`. The game mirrors
+   `walk-right` for the other direction.
+2. For each pose, `emptyBelowMilli` is the empty part of the cell below the feet,
+   in thousandths of the cell. A correct value puts the feet on the ground.
+3. Add five texts to `locales/ui.json` in every language. For the content ID
+   `caxecraft:ivvy`, the keys start with `companion.caxecraft.ivvy.` and end with
+   `ask-follow`, `ask-stay`, `answer-follow`, `answer-stay`, and `purr`.
+4. Place it in a level with `placement entity <id> <transform>`, or select it
+   among the characters in the editor. A level can have one companion.
+
+A companion cannot be hurt, cannot be lost, and starts no trigger. Do not use it
+as a condition of a story.
+
 ## Which checks belong to content and which belong to the foundation
 
 Content should remain easy to reshape. Engine tests protect reusable rules and
@@ -314,6 +334,8 @@ belong to foundation development, not every map edit:
 ```sh
 # Parse, validate, execute, and round-trip the scenario/CaxeFlow model.
 npm run test:caxecraft-scenario-model
+# This also plays the rules of every campaign level in every order, and fails
+# when some order leaves the player with no way to finish.
 npm run test:caxecraft-caxeflow
 
 # Check editor commands, history, and disposable test play.

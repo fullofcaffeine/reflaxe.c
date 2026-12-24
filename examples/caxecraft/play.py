@@ -1359,12 +1359,12 @@ def build_pilot_report(
     elif any(signed[index] != 0 for index in range(42, 50)):
         raise PlayFailure("non-editor pilot unexpectedly reported editor Test Play lifecycle state")
     if pilot == "aquatic-gear" and not (
-        aquatic_gear_equipped and submersion_observed and water_exit_observed and sand_mined_observed
+        submersion_observed and water_exit_observed and not aquatic_gear_equipped
     ):
         raise PlayFailure(
-            "aquatic-gear pilot did not complete the real gear/submerge/mine/exit path "
+            "aquatic-gear pilot did not swim the Evergrove stream without a suit "
             f"(gear={aquatic_gear_equipped}, submerged={submersion_observed}, "
-            f"sandMined={sand_mined_observed}, exited={water_exit_observed})"
+            f"exited={water_exit_observed})"
         )
     if pilot == "smooth-motion" and (
         not interpolation_observed
@@ -4035,8 +4035,10 @@ def run_pilot_sample(
             # Some pilots deliberately finish under terrain or close to their
             # subject. Their semantic owner proves the destination. The host
             # still requires varied terrain, the HUD, and a nonblank scene.
+            # The swimming pilot ends on the stream bank with its view turned
+            # down and away from the sun. Its water flags are the evidence.
             expected_open_sky=pilot
-            not in ("move-jump-edit", "adventure-journey"),
+            not in ("move-jump-edit", "adventure-journey", "aquatic-gear"),
             # Runtime journeys can validly present snow, ash, desert, caves, or
             # modded terrain. Their script owns the level-specific expectation.
             expected_green_terrain=pilot != "adventure-journey",

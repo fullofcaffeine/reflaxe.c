@@ -28,9 +28,11 @@ is the first actor loop, not the planned finished game. The
 in-game editor uses these same levels for editing and Test Play. The title
 menu also offers Creative and Adventure. Adventure starts in Evergrove.
 The [campaign manifest](../examples/caxecraft/campaigns/first-adventure/campaign.json)
-lists the available levels and connections. Broader combat and enemies, persistence, complete
-localization, Ivvy behavior, additional Adventure-cast art, and audio remain
-unimplemented.
+lists the available levels and connections. Ivvy has a first small form: she
+follows or stays, catches up, waits beside water, travels between levels, and
+purrs. Her help cues, retrieval, checkpoint comfort, and bubble collar remain
+unimplemented. Broader combat and enemies, persistence, complete localization,
+additional Adventure-cast art, and audio also remain unimplemented.
 
 Evergrove now has one authored west gate. After Nia gives the player the river
 objective, that gate loads a 64 by 16 by 32 outdoor level. The level joins an
@@ -54,9 +56,10 @@ The [Act 1 brief and fun rubric](caxecraft-act1.md) plans and measures the first
 Evergrove itself is now a compact authored village rather than the former flat
 meadow: the runtime-loaded CAXEMAP includes the arrival road and gate, a house,
 garden, well, bridge, wooded edges, and a continuous deep stream. The real
-native Adventure path can equip Tideweave, enter a genuinely submerged state,
-mine one sand-bank block, and climb back onto dry ground with held rise. This
-proves that bounded interaction only; it does not yet implement the planned
+native Adventure path can enter a genuinely submerged state in that stream and
+climb back onto dry ground with held rise. The Flooded Ruins pilot equips
+Tideweave and mines a sand block underwater. This proves those bounded
+interactions only; it does not yet implement the planned
 flooded ruins, complete village story, Ivvy route, or finished campaign.
 
 The Castle Courtyard is also playable from the Adventure level picker. The
@@ -379,7 +382,9 @@ its path are not copied into or distributed from this repository. The stylized
 Ivvy atlas is original Caxecraft art and the manifest retains only a
 non-identifying reference description.
 
-Ivvy remains a companion rather than an automation system:
+Ivvy remains a companion rather than an automation system. The list below is the
+complete design. Today the game has follow and stay, catch-up, a purr that only
+shows a picture and a text, no harm, and safe waiting beside water:
 
 - **Follow / stay:** a simple interaction controls positioning; Ivvy avoids
   the crosshair, build target, doors, and narrow traversal space.
@@ -399,11 +404,14 @@ Ivvy remains a companion rather than an automation system:
   cover, retreat, or recovery, never death, injury spectacle, lost quest items,
   or a child-facing failure caused by the pet.
 
-The renderer-independent companion state is closed and inspectable: Follow,
-Stay, CatchUp, PointSecret, Warn, Retrieve, Purr, Swim, Cover, and Sleep are
-the initial design vocabulary. Exact variants may be revised before
-implementation, but behavior must remain bounded, deterministic, serializable,
-and covered by C-versus-Eval traces.
+The renderer-independent companion state is closed and inspectable. The module
+`caxecraft.domain.Companion` has two orders, follow and stay, and six
+activities: rest, walk, give way, come into view, catch up, and purr. When a quiet
+player has stood for one second, a following companion walks once to a free place
+three blocks ahead and 1.5 blocks to the side, so the purr can be seen. PointSecret, Warn,
+Retrieve, Swim, Cover, and Sleep remain design vocabulary. Exact variants may be
+revised before implementation, but behavior must remain bounded, deterministic,
+serializable, and covered by C-versus-Eval checks.
 
 ### Player systems and bounded content
 

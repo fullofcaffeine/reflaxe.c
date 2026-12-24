@@ -84,6 +84,9 @@ typedef HudView = {
 	/** Player-facing meaning of the nearest available authored interaction. */
 	final interactionPrompt:InteractionPrompt;
 
+	/** Localized answer, purr, or request text of a companion, or empty text. It comes after every other notice. */
+	final companionNotice:String;
+
 	/**
 		The warning that the banner announces this frame.
 

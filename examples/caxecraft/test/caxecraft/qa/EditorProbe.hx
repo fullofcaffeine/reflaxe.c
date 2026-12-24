@@ -5313,6 +5313,10 @@ private final class Registry implements ScenarioContentRegistry {
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:entity";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";
 

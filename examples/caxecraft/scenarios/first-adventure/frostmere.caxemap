@@ -5,8 +5,10 @@ asset-pack packs/caxecraft/base
 default-locale en
 locale en
   message adventure_progress "REACH THE ASHFALL BEACON"
-  message adventure_tagline "FIND NIA. LOWER THE BRIDGE. LIGHT THE ASHFALL SIGNALS."
+  message adventure_tagline "FIND NIA. OPEN THE BRIDGE GATE. LIGHT THE THREE MARKS."
   message attack_hit "COPPER STRIKE"
+  message beacon_early "FIRST TAKE THE GOLD LANTERN. THEN USE THIS MARK."
+  message beacon_marks "FIRST LIGHT THE THREE MARKS: RIVER, MOON, FLAME. THEN USE THIS MARK."
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message block_stack_full "NO ROOM FOR MORE BLOCKS: USE ONE FIRST"
   message enemy_alert "SNOWBOUND MOSSLING ALERT"
@@ -15,40 +17,48 @@ locale en
   message enemy_windup "MOSSLING GETS READY: DODGE"
   message guide_talk "E  TALK"
   message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
-  message journal_ashfall_body "THE GOLD LANTERN SHINES IN THE ASH. TWO STONE PILES MARK THE ROAD TO ASHFALL."
+  message journal_ashfall_body "USE THE LAST FLAME MARK, PAST THE PLACE WHERE THE GOLD LANTERN WAS. IT TAKES YOU TO ASHFALL."
   message journal_ashfall_title "THE ROAD TO ASHFALL"
-  message journal_frostmere_body "NIA'S ORDER IS WAVE, FORGE, THEN FLAME. USE THE THREE SIGNALS PAST THE WOOD BRIDGE."
-  message journal_frostmere_title "THE THREE FROSTMERE SIGNALS"
+  message journal_frostmere_body "THE ORDER IS RIVER, MOON, THEN FLAME. THE THREE MARKS ARE PAST THE WOODEN BRIDGE."
+  message journal_frostmere_title "THE THREE FROSTMERE MARKS"
   message journal_western_road_body "A ROOT ARCH MARKS THE END OF THE GREEN PATH. THE SNOW ROAD TURNS WEST TO NIA."
   message journal_western_road_title "CEESH'S FROSTMERE ROAD"
-  message nia_welcome "FOLLOW THE ROAD WEST. CEESH'S BLUE WHEEL LOWERS THE BRIDGE."
+  message lantern_early "YOU HAVE THE GOLD LANTERN! KEEP IT. NOW LIGHT THE THREE MARKS: RIVER, MOON, FLAME."
+  message nia_ashfall "GO UP PAST WHERE THE LANTERN WAS. USE THE LAST FLAME MARK TO GO TO ASHFALL."
+  message nia_lantern "THE GATE PAST THE THREE MARKS IS OPEN. GO THROUGH IT AND TAKE THE GOLD LANTERN."
+  message nia_marks "CROSS THE WOODEN BRIDGE. USE THE MARKS IN THIS ORDER: RIVER, MOON, FLAME."
+  message nia_welcome "FOLLOW THE ROAD WEST. TURN CEESH'S WHEEL. IT OPENS THE STONE GATE IN FRONT OF THE BRIDGE."
   message object_use "E  USE"
   message objective_arrival_body "PASS UNDER THE ROOT ARCH. NIA WAITS WHERE THE GREEN PATH MEETS THE SNOW."
   message objective_arrival_title "FOLLOW THE WESTERN ROAD TO NIA"
-  message objective_lantern_body "THE SIGNAL GATE IS OPEN. CLIMB TO THE GOLD LANTERN AND THE ASHFALL BEACON."
-  message objective_lantern_title "RECOVER THE ASHFALL LANTERN"
-  message objective_overlook_body "PAST THE WOOD BRIDGE, USE WAVE, FORGE, THEN FLAME. A MISTAKE RESETS ALL THREE."
-  message objective_overlook_title "LIGHT THE THREE ASHFALL SIGNALS"
-  message objective_seek_ashfall_body "THE SNOW ENDS UNDER A DARK SKY. THE ASHFALL BRIDGE IS AHEAD."
-  message objective_seek_ashfall_title "ASHFALL LIES BEYOND FROSTMERE"
-  message objective_winch_body "FOLLOW THE SNOW PATH UP TO CEESH'S BLUE WHEEL."
-  message objective_winch_title "LOWER THE RAVINE BRIDGE"
+  message objective_lantern_body "THE GATE IS OPEN. CLIMB TO THE GOLD LANTERN."
+  message objective_lantern_title "TAKE THE GOLD LANTERN PAST THE GATE"
+  message objective_overlook_body "PAST THE WOODEN BRIDGE, USE RIVER, MOON, THEN FLAME. A MISTAKE RESETS ALL THREE."
+  message objective_overlook_title "LIGHT THE MARKS: RIVER, MOON, FLAME"
+  message objective_seek_ashfall_body "THE LAST FLAME MARK IS AT THE TOP OF THE HILL, PAST THE PLACE WHERE THE LANTERN WAS."
+  message objective_seek_ashfall_title "USE THE LAST FLAME MARK UP THE HILL TO REACH ASHFALL"
+  message objective_winch_body "FOLLOW THE SNOW PATH UP TO CEESH'S WHEEL. IT OPENS THE STONE GATE."
+  message objective_winch_title "TURN THE WHEEL TO OPEN THE BRIDGE GATE"
   message pickup_many "+2 BERRIES"
   message pickup_one "+1 BERRY"
   message player_fallen "HAXIRIO FELL"
-  message ravine_winch_opened "CEESH'S BLUE WHEEL TURNS. THE BRIDGE DROPS INTO PLACE."
+  message ravine_winch_opened "THE WHEEL TURNS. THE STONE GATE OPENS. CROSS THE BRIDGE. USE THE MARKS: RIVER, MOON, FLAME."
   message recovery_empty "NO BERRIES LEFT"
   message recovery_used "BERRIES: +1 HEART"
   message road_marker_found "CEESH'S ROAD SIGN: WATER BELOW. SNOW ABOVE. NIA KNOWS THE SAFE WAY UP."
   message scenario_title "Caxecraft: Frostmere"
-  message signals_reset "THE SIGNALS TURN OFF. START AGAIN: WAVE, FORGE, FLAME."
-  message signals_solved "THE THREE SIGNALS LIGHT UP. THE ASHFALL GATE OPENS."
+  message signals_reset "THE MARKS TURN OFF. START AGAIN: RIVER, MOON, FLAME."
+  message signals_solved "THE THREE MARKS LIGHT UP. THE GATE OPENS. TAKE THE GOLD LANTERN."
+  message signals_solved_lantern "THE THREE MARKS LIGHT UP. YOU HAVE THE GOLD LANTERN. GO UP TO THE LAST FLAME MARK."
   message speaker_nia_name "Nia"
+  message winch_late "THE WHEEL TURNS. THE STONE GATE OPENS."
 end locale
 locale es-mx
   message adventure_progress "LLEGA AL FARO DE ASHFALL"
-  message adventure_tagline "ENCUENTRA A NIA. BAJA EL PUENTE. ENCIENDE LAS SEÑALES."
+  message adventure_tagline "ENCUENTRA A NIA. ABRE LA PUERTA DEL PUENTE. ENCIENDE LAS TRES MARCAS."
   message attack_hit "GOLPE DE COBRE"
+  message beacon_early "PRIMERO TOMA LA LINTERNA DORADA. LUEGO USA ESTA MARCA."
+  message beacon_marks "PRIMERO ENCIENDE LAS TRES MARCAS: RÍO, LUNA, LLAMA. LUEGO USA ESTA MARCA."
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
   message enemy_alert "MUSGUITO DE NIEVE ALERTA"
@@ -57,35 +67,41 @@ locale es-mx
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
   message guide_talk "E  HABLAR"
   message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
-  message journal_ashfall_body "LA LINTERNA DORADA BRILLA ENTRE LA CENIZA. DOS PILAS DE PIEDRA MARCAN EL CAMINO A ASHFALL."
+  message journal_ashfall_body "USA LA ÚLTIMA MARCA DE LLAMA, MÁS ALLÁ DE DONDE ESTABA LA LINTERNA DORADA. TE LLEVA A ASHFALL."
   message journal_ashfall_title "EL CAMINO A ASHFALL"
-  message journal_frostmere_body "EL ORDEN DE NIA ES OLA, FORJA Y LLAMA. USA LAS TRES SEÑALES DESPUÉS DEL PUENTE DE MADERA."
-  message journal_frostmere_title "LAS TRES SEÑALES DE FROSTMERE"
+  message journal_frostmere_body "EL ORDEN ES RÍO, LUNA Y LLAMA. LAS TRES MARCAS ESTÁN DESPUÉS DEL PUENTE DE MADERA."
+  message journal_frostmere_title "LAS TRES MARCAS DE FROSTMERE"
   message journal_western_road_body "UN ARCO DE RAÍCES MARCA EL FIN DEL CAMINO VERDE. EL CAMINO DE NIEVE GIRA AL OESTE HACIA NIA."
   message journal_western_road_title "EL CAMINO DE CEESH A FROSTMERE"
-  message nia_welcome "SIGUE EL CAMINO AL OESTE. LA RUEDA AZUL DE CEESH BAJA EL PUENTE."
+  message lantern_early "¡TIENES LA LINTERNA DORADA! GUÁRDALA. AHORA ENCIENDE LAS TRES MARCAS: RÍO, LUNA, LLAMA."
+  message nia_ashfall "SUBE MÁS ALLÁ DE DONDE ESTABA LA LINTERNA. USA LA ÚLTIMA MARCA DE LLAMA PARA IR A ASHFALL."
+  message nia_lantern "LA PUERTA DESPUÉS DE LAS TRES MARCAS ESTÁ ABIERTA. CRÚZALA Y TOMA LA LINTERNA DORADA."
+  message nia_marks "CRUZA EL PUENTE DE MADERA. USA LAS MARCAS EN ESTE ORDEN: RÍO, LUNA, LLAMA."
+  message nia_welcome "SIGUE EL CAMINO AL OESTE. GIRA LA RUEDA DE CEESH. ABRE LA PUERTA DE PIEDRA QUE ESTÁ ANTES DEL PUENTE."
   message object_use "E  USAR"
   message objective_arrival_body "PASA BAJO EL ARCO DE RAÍCES. NIA ESPERA DONDE EL CAMINO VERDE LLEGA A LA NIEVE."
   message objective_arrival_title "SIGUE EL CAMINO DEL OESTE HASTA NIA"
-  message objective_lantern_body "LA PUERTA ESTÁ ABIERTA. SUBE A LA LINTERNA DORADA Y AL FARO DE ASHFALL."
-  message objective_lantern_title "RECUPERA LA LINTERNA DE ASHFALL"
-  message objective_overlook_body "DESPUÉS DEL PUENTE, USA OLA, FORJA Y LLAMA. UN ERROR REINICIA LAS TRES."
-  message objective_overlook_title "ENCIENDE LAS TRES SEÑALES DE ASHFALL"
-  message objective_seek_ashfall_body "LA NIEVE TERMINA BAJO UN CIELO OSCURO. EL PUENTE DE ASHFALL ESTÁ ADELANTE."
-  message objective_seek_ashfall_title "ASHFALL ESTÁ DESPUÉS DE FROSTMERE"
-  message objective_winch_body "SIGUE EL CAMINO DE NIEVE HASTA LA RUEDA AZUL DE CEESH."
-  message objective_winch_title "BAJA EL PUENTE DEL BARRANCO"
+  message objective_lantern_body "LA PUERTA ESTÁ ABIERTA. SUBE HASTA LA LINTERNA DORADA."
+  message objective_lantern_title "TOMA LA LINTERNA DORADA DETRÁS DE LA PUERTA"
+  message objective_overlook_body "DESPUÉS DEL PUENTE DE MADERA, USA RÍO, LUNA Y LLAMA. UN ERROR REINICIA LAS TRES."
+  message objective_overlook_title "ENCIENDE LAS MARCAS: RÍO, LUNA, LLAMA"
+  message objective_seek_ashfall_body "LA ÚLTIMA MARCA DE LLAMA ESTÁ EN LO ALTO, MÁS ALLÁ DE DONDE ESTABA LA LINTERNA."
+  message objective_seek_ashfall_title "SUBE A LA ÚLTIMA MARCA DE LLAMA. TE LLEVARÁ A ASHFALL"
+  message objective_winch_body "SIGUE EL CAMINO DE NIEVE HASTA LA RUEDA DE CEESH. ABRE LA PUERTA DE PIEDRA."
+  message objective_winch_title "GIRA LA RUEDA PARA ABRIR LA PUERTA DEL PUENTE"
   message pickup_many "+2 BAYAS"
   message pickup_one "+1 BAYA"
   message player_fallen "HAXIRIO CAYÓ"
-  message ravine_winch_opened "LA RUEDA AZUL DE CEESH GIRA. EL PUENTE BAJA A SU LUGAR."
+  message ravine_winch_opened "LA RUEDA GIRA. LA PUERTA DE PIEDRA SE ABRE. CRUZA EL PUENTE. USA LAS MARCAS: RÍO, LUNA, LLAMA."
   message recovery_empty "NO QUEDAN BAYAS"
   message recovery_used "BAYAS: +1 CORAZÓN"
   message road_marker_found "LETRERO DE CEESH: AGUA ABAJO. NIEVE ARRIBA. NIA CONOCE EL CAMINO SEGURO."
   message scenario_title "Caxecraft: Frostmere"
-  message signals_reset "LAS SEÑALES SE APAGAN. EMPIEZA DE NUEVO: OLA, FORJA, LLAMA."
-  message signals_solved "LAS TRES SEÑALES SE ENCIENDEN. LA PUERTA DE ASHFALL SE ABRE."
+  message signals_reset "LAS MARCAS SE APAGAN. EMPIEZA DE NUEVO: RÍO, LUNA, LLAMA."
+  message signals_solved "LAS TRES MARCAS SE ENCIENDEN. LA PUERTA SE ABRE. TOMA LA LINTERNA DORADA."
+  message signals_solved_lantern "LAS TRES MARCAS SE ENCIENDEN. YA TIENES LA LINTERNA DORADA. SUBE A LA ÚLTIMA MARCA DE LLAMA."
   message speaker_nia_name "Nia"
+  message winch_late "LA RUEDA GIRA. LA PUERTA DE PIEDRA SE ABRE."
 end locale
 title message scenario_title
 mode adventure
@@ -132,9 +148,7 @@ chunk world.base 0 0 0 32 16 32
   run 8 2
   run 9 2
   run 8 4
-  run 0 8
-  run 5 1
-  run 0 6
+  run 0 15
   run 8 5
   run 9 1
   run 8 3
@@ -426,37 +440,47 @@ chunk world.base 0 0 0 32 16 32
   run 7 3
   run 9 3
   run 7 1
-  run 0 11
+  run 9 2
+  run 0 7
+  run 9 2
   run 7 1
   run 9 2
   run 7 3
   run 2 4
   run 7 2
-  run 9 2
-  run 0 3
+  run 9 5
   run 7 3
-  run 0 13
+  run 9 3
+  run 0 7
+  run 9 3
   run 7 2
-  run 0 1
-  run 5 1
-  run 0 1
   run 9 1
+  run 5 1
+  run 9 2
   run 7 3
-  run 0 2
+  run 9 2
   run 7 2
-  run 0 22
+  run 9 9
+  run 0 7
+  run 9 6
   run 5 1
+  run 9 1
+  run 7 1
+  run 9 14
+  run 0 11
+  run 9 4
+  run 5 1
+  run 9 5
   run 0 1
-  run 7 1
-  run 0 29
-  run 5 1
-  run 0 9
+  run 9 3
   run 6 3
-  run 0 18
+  run 9 1
+  run 0 17
   run 6 1
   run 5 1
   run 6 1
-  run 0 8
+  run 9 2
+  run 0 6
   run 6 3
   run 0 18
   run 6 3
@@ -468,7 +492,11 @@ chunk world.base 0 0 0 32 16 32
   run 8 1
   run 7 1
   run 8 1
-  run 0 36
+  run 0 8
+  run 9 3
+  run 0 18
+  run 9 3
+  run 0 4
   run 1 32
   run 9 168
   run 2 16
@@ -659,14 +687,18 @@ chunk world.base 0 0 0 32 16 32
   run 0 22
   run 9 9
   run 2 1
-  run 0 10
-  run 5 3
   run 0 9
+  run 5 5
+  run 0 8
   run 2 1
   run 9 4
   run 2 4
   run 7 1
-  run 0 22
+  run 0 9
+  run 5 1
+  run 0 3
+  run 5 1
+  run 0 8
   run 7 1
   run 2 4
   run 7 4
@@ -675,25 +707,45 @@ chunk world.base 0 0 0 32 16 32
   run 0 224
   run 1 32
   run 9 5
-  run 0 22
+  run 0 5
+  run 5 4
+  run 0 5
+  run 5 4
+  run 0 4
   run 9 10
-  run 0 22
+  run 0 6
+  run 5 3
+  run 0 5
+  run 5 3
+  run 0 5
   run 9 10
-  run 0 22
+  run 0 7
+  run 5 2
+  run 0 5
+  run 5 2
+  run 0 6
   run 9 10
-  run 0 22
+  run 0 8
+  run 5 1
+  run 0 5
+  run 5 1
+  run 0 7
   run 9 10
   run 0 22
   run 9 9
   run 2 1
-  run 0 10
-  run 5 3
   run 0 9
+  run 5 5
+  run 0 8
   run 2 1
   run 9 4
   run 2 4
   run 7 1
-  run 0 22
+  run 0 9
+  run 5 1
+  run 0 3
+  run 5 1
+  run 0 8
   run 7 1
   run 2 4
   run 7 4
@@ -702,25 +754,45 @@ chunk world.base 0 0 0 32 16 32
   run 0 224
   run 1 32
   run 9 5
-  run 0 22
+  run 0 5
+  run 5 4
+  run 0 5
+  run 5 4
+  run 0 4
   run 9 10
-  run 0 22
+  run 0 6
+  run 5 3
+  run 0 5
+  run 5 3
+  run 0 5
   run 9 10
-  run 0 22
+  run 0 7
+  run 5 2
+  run 0 5
+  run 5 2
+  run 0 6
   run 9 10
-  run 0 22
+  run 0 8
+  run 5 1
+  run 0 5
+  run 5 1
+  run 0 7
   run 9 10
   run 0 22
   run 9 9
   run 2 1
-  run 0 10
-  run 5 3
   run 0 9
+  run 5 5
+  run 0 8
   run 2 1
   run 9 4
   run 2 4
   run 7 1
-  run 0 22
+  run 0 9
+  run 5 1
+  run 0 3
+  run 5 1
+  run 0 8
   run 7 1
   run 2 4
   run 7 4
@@ -866,7 +938,7 @@ chunk world.base 0 0 0 32 16 32
   run 0 11
   run 7 1
   run 9 2
-  run 0 3
+  run 7 3
   run 2 4
   run 7 2
   run 9 2
@@ -1212,17 +1284,24 @@ chunk region.western-road 32 0 0 32 16 32
   run 9 224
   run 7 3
   run 2 29
-  run 0 3
+  run 9 3
   run 7 4
   run 9 7
   run 7 9
   run 9 5
   run 7 4
-  run 0 7
+  run 9 7
   run 7 7
-  run 0 9
+  run 9 9
   run 7 5
-  run 0 164
+  run 9 36
+  run 0 2
+  run 9 30
+  run 0 6
+  run 9 9
+  run 0 7
+  run 9 7
+  run 0 67
   run 1 32
   run 9 224
   run 7 3
@@ -1790,10 +1869,13 @@ chunk region.western-road 32 0 0 32 16 32
   run 3 3
   run 0 352
 end chunk
-fluid snow.ravine-meltwater caxecraft:water volume 5 3 14 22 2 3
+fluid snow.ravine-meltwater caxecraft:water volume 5 3 14 22 2 1
+fluid snow.ravine-meltwater-east caxecraft:water volume 21 3 15 6 2 2
+fluid snow.ravine-meltwater-middle caxecraft:water volume 14 3 15 5 2 2
+fluid snow.ravine-meltwater-west caxecraft:water volume 5 3 15 7 2 2
 object ashfall.beacon
   tag landmark
-  placement stateful caxecraft:vault-glyph-flame caxecraft:waiting 16500 12000 500 180
+  placement stateful caxecraft:vault-glyph-flame caxecraft:waiting 16500 11000 500 0
 end object
 object guide.nia
   tag friend
@@ -1842,11 +1924,29 @@ object snow.winch
   placement stateful caxecraft:gate-winch caxecraft:waiting 16500 6000 18500 0
 end object
 speaker guide.nia name message speaker_nia_name
+dialogue dialogue.beacon.early
+  line narrator message beacon_early
+end dialogue
+dialogue dialogue.beacon.marks
+  line narrator message beacon_marks
+end dialogue
 dialogue dialogue.courier-overlook
   line narrator message road_marker_found
 end dialogue
+dialogue dialogue.lantern.early
+  line narrator message lantern_early
+end dialogue
+dialogue dialogue.nia.ashfall
+  line speaker guide.nia message nia_ashfall
+end dialogue
 dialogue dialogue.nia.frostmere
   line speaker guide.nia message nia_welcome
+end dialogue
+dialogue dialogue.nia.lantern
+  line speaker guide.nia message nia_lantern
+end dialogue
+dialogue dialogue.nia.marks
+  line speaker guide.nia message nia_marks
 end dialogue
 dialogue dialogue.signals.reset
   line speaker guide.nia message signals_reset
@@ -1854,8 +1954,14 @@ end dialogue
 dialogue dialogue.signals.solved
   line speaker guide.nia message signals_solved
 end dialogue
+dialogue dialogue.signals.solved-with-lantern
+  line speaker guide.nia message signals_solved_lantern
+end dialogue
 dialogue dialogue.snow.winch
   line speaker guide.nia message ravine_winch_opened
+end dialogue
+dialogue dialogue.snow.winch-late
+  line narrator message winch_late
 end dialogue
 journal journal.ashfall-threshold title message journal_ashfall_title
   body message journal_ashfall_body
@@ -1888,6 +1994,16 @@ rule rule.beacon-enters-ashfall priority 100 once
   if (objective objective.seek-ashfall active)
   do campaign-exit frostmere-north
 end rule
+rule rule.beacon-waits-for-the-lantern priority 90 repeat
+  when interact ashfall.beacon
+  if (objective objective.recover-lantern active)
+  do dialogue dialogue.beacon.early
+end rule
+rule rule.beacon-waits-for-the-marks priority 90 repeat
+  when interact ashfall.beacon
+  if (object-state signal.gate caxecraft:sealed)
+  do dialogue dialogue.beacon.marks
+end rule
 rule rule.courier-overlook-recorded priority 70 once
   when interact road.ceesh-note
   if (flag quest.western-road-recorded false)
@@ -1896,11 +2012,20 @@ rule rule.courier-overlook-recorded priority 70 once
   do dialogue dialogue.courier-overlook
   do journal journal.western-road
 end rule
-rule rule.lantern-reveals-ashfall priority 100 once
+rule rule.lantern-counts-at-any-time priority 80 once
   when collect-item caxecraft:lantern
-  if (objective objective.recover-lantern active)
-  do journal journal.ashfall-threshold
+  if (always)
   do objective objective.recover-lantern complete
+end rule
+rule rule.lantern-found-before-the-marks priority 70 once
+  when collect-item caxecraft:lantern
+  if (object-state signal.gate caxecraft:sealed)
+  do dialogue dialogue.lantern.early
+end rule
+rule rule.lantern-reveals-ashfall priority 80 once
+  when objective-changed objective.recover-lantern
+  if (all (objective objective.recover-lantern complete) (object-state signal.gate caxecraft:open))
+  do journal journal.ashfall-threshold
   do objective objective.seek-ashfall active
 end rule
 rule rule.nia-marks-the-ascent priority 100 once
@@ -1911,28 +2036,72 @@ rule rule.nia-marks-the-ascent priority 100 once
   do objective objective.ask-nia complete
   do objective objective.turn-winch active
 end rule
+rule rule.nia-repeats-the-ashfall priority 110 repeat
+  when interact guide.nia
+  if (objective objective.seek-ashfall active)
+  do dialogue dialogue.nia.ashfall
+end rule
+rule rule.nia-repeats-the-lantern priority 110 repeat
+  when interact guide.nia
+  if (objective objective.recover-lantern active)
+  do dialogue dialogue.nia.lantern
+end rule
+rule rule.nia-repeats-the-marks priority 110 repeat
+  when interact guide.nia
+  if (objective objective.reach-overlook active)
+  do dialogue dialogue.nia.marks
+end rule
+rule rule.nia-repeats-the-wheel priority 110 repeat
+  when interact guide.nia
+  if (objective objective.turn-winch active)
+  do dialogue dialogue.nia.frostmere
+end rule
 rule rule.ravine-winch-opens priority 100 once
   when interact snow.winch
-  if (objective objective.turn-winch active)
+  if (all (object-state snow.gate caxecraft:sealed) (object-state signal.gate caxecraft:sealed))
   do set-object-state snow.winch caxecraft:entered
   do set-object-state snow.gate caxecraft:open
   do dialogue dialogue.snow.winch
+  do journal journal.frostmere-route
+  do objective objective.ask-nia complete
   do objective objective.turn-winch complete
   do objective objective.reach-overlook active
 end rule
+rule rule.ravine-winch-opens-after-the-marks priority 100 once
+  when interact snow.winch
+  if (all (object-state snow.gate caxecraft:sealed) (object-state signal.gate caxecraft:open))
+  do set-object-state snow.winch caxecraft:entered
+  do set-object-state snow.gate caxecraft:open
+  do dialogue dialogue.snow.winch-late
+end rule
 rule rule.signal-flame-completes-the-tune priority 100 once
   when interact signal.flame
-  if (counter quest.signal-progress equal 2)
+  if (all (counter quest.signal-progress equal 2) (not (objective objective.recover-lantern complete)))
   do set-object-state signal.flame caxecraft:entered
   do set-object-state signal.gate caxecraft:open
   do set-counter quest.signal-progress 3
   do dialogue dialogue.signals.solved
+  do objective objective.ask-nia complete
+  do objective objective.turn-winch complete
   do objective objective.reach-overlook complete
   do objective objective.recover-lantern active
 end rule
+rule rule.signal-flame-completes-the-tune-with-lantern priority 100 once
+  when interact signal.flame
+  if (all (counter quest.signal-progress equal 2) (objective objective.recover-lantern complete))
+  do set-object-state signal.flame caxecraft:entered
+  do set-object-state signal.gate caxecraft:open
+  do set-counter quest.signal-progress 3
+  do dialogue dialogue.signals.solved-with-lantern
+  do journal journal.ashfall-threshold
+  do objective objective.ask-nia complete
+  do objective objective.turn-winch complete
+  do objective objective.reach-overlook complete
+  do objective objective.seek-ashfall active
+end rule
 rule rule.signal-flame-resets-the-tune priority 90 repeat
   when interact signal.flame
-  if (not (counter quest.signal-progress equal 2))
+  if (all (object-state signal.gate caxecraft:sealed) (not (counter quest.signal-progress equal 2)))
   do set-counter quest.signal-progress 0
   do set-object-state signal.flame caxecraft:waiting
   do set-object-state signal.forge caxecraft:waiting
@@ -1947,7 +2116,7 @@ rule rule.signal-forge-continues-the-tune priority 100 repeat
 end rule
 rule rule.signal-forge-resets-the-tune priority 90 repeat
   when interact signal.forge
-  if (not (counter quest.signal-progress equal 1))
+  if (all (object-state signal.gate caxecraft:sealed) (not (counter quest.signal-progress equal 1)))
   do set-counter quest.signal-progress 0
   do set-object-state signal.flame caxecraft:waiting
   do set-object-state signal.forge caxecraft:waiting
@@ -1962,7 +2131,7 @@ rule rule.signal-wave-begins-the-tune priority 100 repeat
 end rule
 rule rule.signal-wave-resets-the-tune priority 90 repeat
   when interact signal.wave
-  if (not (counter quest.signal-progress equal 0))
+  if (all (object-state signal.gate caxecraft:sealed) (not (counter quest.signal-progress equal 0)))
   do set-counter quest.signal-progress 0
   do set-object-state signal.flame caxecraft:waiting
   do set-object-state signal.forge caxecraft:waiting

@@ -18,9 +18,9 @@ locale en
   message fallskeeper_lantern "THE LANTERN IS IN THE FLOODED CAVE BELOW MY LEDGE. TAKE A BREATH. THEN DIVE."
   message fallskeeper_marks "THE FOUR MARKS OPEN IT. USE RIVER, LEAF, MOON, THEN FLAME. A MISTAKE RESETS THEM."
   message fallskeeper_task "LOOK DOWN FROM MY LEDGE. THE RIVER MARK IS ON THE WOODEN BRIDGE BY THE WATERFALL."
-  message flooded_route_body "THE TIDE SWITCH OPENS THE FLOODED RUINS. THE WEST ROAD TO FROSTMERE STAYS OPEN."
+  message flooded_route_body "SNOW GATE: FROSTMERE. TIDE SWITCH BY THE CAVE: FLOODED RUINS."
   message flooded_route_title "TWO WAYS TO THE CASTLE"
-  message grotto_complete "THE LANTERN SHOWS TWO ROADS. GO WEST TO FROSTMERE, OR USE THE TIDE SWITCH FOR THE UNDERWATER ROAD."
+  message grotto_complete "TWO ROADS GO TO THE CASTLE. THE SNOW GATE IS IN THE WEST MEADOW. THE TIDE SWITCH IS BY THE CAVE BELOW THE FALLSKEEPER."
   message guide_again "FOLLOW THE STONE STEPS WEST. THE FALLSKEEPER KNOWS THE FOUR MARKS."
   message guide_first "THE FALLSKEEPER WAITS PAST THE SHRINE. FOLLOW THE STONE STEPS WEST."
   message guide_lantern "LOOK FOR THE LANTERN IN THE FLOODED CAVE BELOW THE FALLSKEEPER."
@@ -34,23 +34,25 @@ locale en
   message object_use "E  USE"
   message objective_fallskeeper_body "MOSS KNOWS THE WAY. THE FALLSKEEPER WAITS WEST OF THE SHRINE."
   message objective_fallskeeper_title "ASK THE FALLSKEEPER FOR THE FOUR MARKS"
-  message objective_grotto_body "TIDEWEAVE HELPS YOU SWIM UNDERWATER. FIND ITS LANTERN."
-  message objective_grotto_title "CROSS THE FLOODED CAVE"
-  message objective_route_body "TAKE THE WEST ROAD TO FROSTMERE, OR USE THE TIDE SWITCH TO ENTER THE FLOODED RUINS."
-  message objective_route_title "CHOOSE A ROAD TO THE CASTLE"
-  message overlook_arrival "CEESH MARKED THIS ROOT PATH BEFORE BROWSER TOOK THE ARCHIVE. HIGH PATH ABOVE. SUPPLIES BY THE RIVER."
+  message objective_grotto_body "THE LANTERN IS IN THE FLOODED CAVE BELOW THE FALLSKEEPER. TIDEWEAVE HELPS YOU SWIM THERE."
+  message objective_grotto_title "FIND THE LANTERN IN THE CAVE BELOW THE FALLSKEEPER"
+  message objective_route_body "TURN THE WHEEL AT THE SNOW GATE FOR FROSTMERE. OR USE THE TIDE SWITCH BY THE CAVE FOR THE FLOODED RUINS."
+  message objective_route_title "CHOOSE A ROAD: WEST SNOW GATE, OR TIDE SWITCH BY THE CAVE"
+  message overlook_arrival "TWO PATHS GO TO THE FALLSKEEPER. ONE IS HIGH. THE OTHER IS LOW, BY THE RIVER. CEESH LEFT FOOD ON THE LOW PATH."
   message pickup_many "+2 BERRIES"
   message pickup_one "+1 BERRY"
   message player_fallen "HAXIRIO FELL"
   message recovery_empty "NO BERRIES LEFT"
   message recovery_used "BERRIES: +1 HEART"
+  message road_locked "THIS ROAD IS SHUT. FIND TIDEWEAVE AND THE LANTERN FIRST. THE FALLSKEEPER CAN HELP."
   message scenario_title "Caxecraft: Western Falls"
+  message snow_gate_ready "THE SNOW GATE IS OPEN. WALK THROUGH IT TO GO TO FROSTMERE. THE OTHER ROAD STARTS AT THE TIDE SWITCH BY THE CAVE."
   message speaker_fallskeeper_name "Fallskeeper"
   message speaker_moss_name "Moss"
   message survey_note_body "CEESH FOUND TWO SAFE WAYS DOWN: THE ROOT BRIDGE AND THE LOWER RIVERBANK. BOTH MEET AT THE FALLSKEEPER'S SHRINE."
   message survey_note_found "CEESH'S MAP: THE ROOT BRIDGE AND RIVERBANK MEET BY THE FALLSKEEPER."
   message survey_note_title "CEESH'S RIVER MAP"
-  message tide_gate_ready "TIDEWEAVE STARTS THE TIDE SWITCH. THE FLOODED RUINS OPEN BELOW."
+  message tide_gate_ready "THE WATER GATE IN THE CAVE IS OPEN. SWIM THROUGH IT TO GO TO THE FLOODED RUINS. THE OTHER ROAD IS THE SNOW GATE IN THE WEST MEADOW."
   message tideweave_found "HAXIRIO PUTS ON TIDEWEAVE. HOLD SHIFT TO DIVE. HOLD SPACE TO RISE."
   message vault_open "THE VAULT IS OPEN. SWIM UNDER THE BRIDGE. MINE THE SAND INSIDE FOR TIDEWEAVE."
   message vault_reset "THE MARKS TURN OFF. START AGAIN WITH RIVER."
@@ -70,9 +72,9 @@ locale es-mx
   message fallskeeper_lantern "LA LINTERNA ESTÁ EN LA CUEVA INUNDADA, ABAJO DE AQUÍ. TOMA AIRE. LUEGO BUCEA."
   message fallskeeper_marks "LAS CUATRO MARCAS LA ABREN. USA RÍO, HOJA, LUNA Y LLAMA. UN ERROR LAS REINICIA."
   message fallskeeper_task "MIRA ABAJO DESDE AQUÍ. LA MARCA DEL RÍO ESTÁ EN EL PUENTE DE MADERA JUNTO A LA CASCADA."
-  message flooded_route_body "EL INTERRUPTOR DE MAREA ABRE LAS RUINAS INUNDADAS. EL CAMINO A FROSTMERE SIGUE ABIERTO."
+  message flooded_route_body "PUERTA DE NIEVE: FROSTMERE. INTERRUPTOR: RUINAS INUNDADAS."
   message flooded_route_title "DOS CAMINOS AL CASTILLO"
-  message grotto_complete "LA LINTERNA MUESTRA DOS CAMINOS. VE AL OESTE A FROSTMERE O USA EL INTERRUPTOR PARA IR BAJO EL AGUA."
+  message grotto_complete "DOS CAMINOS VAN AL CASTILLO. LA PUERTA DE NIEVE ESTÁ EN EL PRADO OESTE. EL INTERRUPTOR DE MAREA ESTÁ JUNTO A LA CUEVA, DEBAJO DEL GUARDIÁN."
   message guide_again "SIGUE LOS ESCALONES DE PIEDRA AL OESTE. EL GUARDIÁN CONOCE LAS CUATRO MARCAS."
   message guide_first "EL GUARDIÁN ESPERA DESPUÉS DEL SANTUARIO. SIGUE LOS ESCALONES DE PIEDRA AL OESTE."
   message guide_lantern "BUSCA LA LINTERNA EN LA CUEVA INUNDADA, DEBAJO DEL GUARDIÁN."
@@ -85,24 +87,26 @@ locale es-mx
   message journal_fallskeeper_title "LAS CUATRO MARCAS"
   message object_use "E  USAR"
   message objective_fallskeeper_body "MOSS CONOCE EL CAMINO. EL GUARDIÁN ESPERA AL OESTE DEL SANTUARIO."
-  message objective_fallskeeper_title "PREGUNTA AL GUARDIÁN POR LAS CUATRO MARCAS"
-  message objective_grotto_body "TIDEWEAVE TE AYUDA A NADAR BAJO EL AGUA. ENCUENTRA SU LINTERNA."
-  message objective_grotto_title "CRUZA LA CUEVA INUNDADA"
-  message objective_route_body "TOMA EL CAMINO A FROSTMERE O USA EL INTERRUPTOR PARA ENTRAR EN LAS RUINAS INUNDADAS."
-  message objective_route_title "ELIGE UN CAMINO AL CASTILLO"
-  message overlook_arrival "CEESH MARCÓ ESTE CAMINO DE RAÍCES ANTES DE QUE BROWSER TOMARA EL ARCHIVO. EL CAMINO ALTO ESTÁ ARRIBA. HAY PROVISIONES JUNTO AL RÍO."
+  message objective_fallskeeper_title "PIDE LAS CUATRO MARCAS AL GUARDIÁN"
+  message objective_grotto_body "LA LINTERNA ESTÁ EN LA CUEVA INUNDADA, DEBAJO DEL GUARDIÁN. TIDEWEAVE TE AYUDA A NADAR HASTA AHÍ."
+  message objective_grotto_title "BUSCA LA LINTERNA EN LA CUEVA BAJO EL GUARDIÁN"
+  message objective_route_body "GIRA LA RUEDA DE LA PUERTA DE NIEVE PARA IR A FROSTMERE. O USA EL INTERRUPTOR DE MAREA JUNTO A LA CUEVA PARA IR A LAS RUINAS INUNDADAS."
+  message objective_route_title "ELIGE PUERTA DE NIEVE AL OESTE O INTERRUPTOR JUNTO A LA CUEVA"
+  message overlook_arrival "DOS CAMINOS VAN AL GUARDIÁN. UNO VA POR ARRIBA. EL OTRO VA POR ABAJO, JUNTO AL RÍO. CEESH DEJÓ COMIDA EN EL CAMINO BAJO."
   message pickup_many "+2 BAYAS"
   message pickup_one "+1 BAYA"
   message player_fallen "HAXIRIO CAYÓ"
   message recovery_empty "NO QUEDAN BAYAS"
   message recovery_used "BAYAS: +1 CORAZÓN"
+  message road_locked "ESTE CAMINO ESTÁ CERRADO. PRIMERO ENCUENTRA TIDEWEAVE Y LA LINTERNA. EL GUARDIÁN PUEDE AYUDARTE."
   message scenario_title "Caxecraft: Western Falls"
+  message snow_gate_ready "LA PUERTA DE NIEVE ESTÁ ABIERTA. CRÚZALA PARA IR A FROSTMERE. EL OTRO CAMINO EMPIEZA EN EL INTERRUPTOR DE MAREA JUNTO A LA CUEVA."
   message speaker_fallskeeper_name "Guardián de las Cataratas"
   message speaker_moss_name "Moss"
   message survey_note_body "CEESH ENCONTRÓ DOS CAMINOS SEGUROS: EL PUENTE DE RAÍCES Y LA ORILLA BAJA. AMBOS LLEGAN AL SANTUARIO."
   message survey_note_found "MAPA DE CEESH: EL PUENTE DE RAÍCES Y LA ORILLA LLEGAN AL GUARDIÁN."
   message survey_note_title "MAPA DEL RÍO DE CEESH"
-  message tide_gate_ready "TIDEWEAVE ACTIVA EL INTERRUPTOR. LAS RUINAS INUNDADAS SE ABREN ABAJO."
+  message tide_gate_ready "LA PUERTA DE AGUA DE LA CUEVA ESTÁ ABIERTA. CRÚZALA NADANDO PARA IR A LAS RUINAS INUNDADAS. EL OTRO CAMINO ES LA PUERTA DE NIEVE DEL PRADO OESTE."
   message tideweave_found "HAXIRIO SE PONE TIDEWEAVE. MANTÉN SHIFT PARA BUCEAR. MANTÉN ESPACIO PARA SUBIR."
   message vault_open "LA BÓVEDA ESTÁ ABIERTA. NADA BAJO EL PUENTE. EXCAVA LA ARENA DE ADENTRO PARA ENCONTRAR TIDEWEAVE."
   message vault_reset "LAS MARCAS SE APAGAN. EMPIEZA DE NUEVO CON RÍO."
@@ -801,7 +805,8 @@ chunk region.western-falls 0 0 0 32 16 32
   run 3 6
   run 4 1
   run 3 1
-  run 0 4
+  run 7 3
+  run 0 1
   run 4 6
   run 9 1
   run 0 3
@@ -811,7 +816,9 @@ chunk region.western-falls 0 0 0 32 16 32
   run 3 2
   run 0 3
   run 5 2
-  run 0 7
+  run 0 3
+  run 7 3
+  run 0 1
   run 6 1
   run 7 1
   run 8 1
@@ -822,13 +829,16 @@ chunk region.western-falls 0 0 0 32 16 32
   run 3 2
   run 0 5
   run 5 2
-  run 0 6
+  run 0 3
+  run 7 3
   run 9 6
   run 0 4
   run 3 7
   run 0 7
   run 5 2
-  run 0 30
+  run 0 3
+  run 7 3
+  run 0 24
   run 5 2
   run 0 30
   run 5 2
@@ -846,7 +856,7 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 3
   run 9 9
   run 2 9
-  run 3 3
+  run 7 3
   run 9 6
   run 3 1
   run 9 1
@@ -873,7 +883,9 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 21
   run 3 2
   run 4 7
-  run 0 103
+  run 0 12
+  run 7 3
+  run 0 88
   run 6 3
   run 0 162
   run 1 32
@@ -884,7 +896,7 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 3
   run 9 9
   run 2 9
-  run 3 3
+  run 7 3
   run 9 6
   run 3 2
   run 0 4
@@ -897,16 +909,16 @@ chunk region.western-falls 0 0 0 32 16 32
   run 9 4
   run 2 2
   run 4 2
-  run 0 19
-  run 9 3
-  run 0 1
+  run 0 23
   run 2 2
   run 9 3
   run 4 2
   run 0 21
   run 3 7
   run 4 2
-  run 0 268
+  run 0 12
+  run 7 3
+  run 0 253
   run 1 32
   run 9 32
   run 2 11
@@ -919,11 +931,45 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 3
   run 9 8
   run 3 10
-  run 0 14
+  run 7 3
+  run 0 11
+  run 2 8
+  run 4 2
+  run 0 8
+  run 7 3
+  run 0 11
+  run 2 6
+  run 4 2
+  run 0 10
+  run 7 3
+  run 0 8
+  run 3 9
+  run 0 12
+  run 7 3
+  run 0 253
+  run 1 32
+  run 9 32
+  run 2 11
+  run 9 11
+  run 2 21
+  run 9 1
+  run 0 2
+  run 9 8
+  run 2 10
+  run 3 11
+  run 9 1
+  run 0 2
+  run 9 8
+  run 4 2
+  run 3 8
+  run 0 11
+  run 2 1
+  run 0 2
   run 2 8
   run 4 2
   run 0 19
-  run 9 3
+  run 2 1
+  run 0 2
   run 2 6
   run 4 2
   run 0 21
@@ -934,17 +980,25 @@ chunk region.western-falls 0 0 0 32 16 32
   run 2 11
   run 9 11
   run 2 21
-  run 9 11
+  run 9 1
+  run 0 2
+  run 9 8
   run 2 10
   run 3 11
-  run 9 11
+  run 9 1
+  run 0 2
+  run 9 8
   run 4 2
   run 3 8
   run 0 11
-  run 2 11
+  run 2 1
+  run 0 2
+  run 2 8
   run 4 2
   run 0 19
-  run 2 9
+  run 2 1
+  run 0 2
+  run 2 6
   run 4 2
   run 0 21
   run 3 9
@@ -954,37 +1008,25 @@ chunk region.western-falls 0 0 0 32 16 32
   run 2 11
   run 9 11
   run 2 21
-  run 9 11
+  run 9 1
+  run 0 2
+  run 9 8
   run 2 10
   run 3 11
-  run 9 11
+  run 9 1
+  run 0 2
+  run 9 8
   run 4 2
   run 3 8
   run 0 11
-  run 2 11
+  run 2 1
+  run 0 2
+  run 2 8
   run 4 2
   run 0 19
-  run 2 9
-  run 4 2
-  run 0 21
-  run 3 9
-  run 0 268
-  run 1 32
-  run 9 32
-  run 2 11
-  run 9 11
-  run 2 21
-  run 9 11
-  run 2 10
-  run 3 11
-  run 9 11
-  run 4 2
-  run 3 8
-  run 0 11
-  run 2 11
-  run 4 2
-  run 0 19
-  run 2 9
+  run 2 1
+  run 0 2
+  run 2 6
   run 4 2
   run 0 21
   run 3 9
@@ -2048,6 +2090,7 @@ fluid water.evergrove-well caxecraft:water volume 44 5 22 1 1 1
 fluid water.falls-pool caxecraft:water volume 5 3 19 10 2 5
 fluid water.flooded-grotto caxecraft:water volume 11 3 24 3 2 4
 fluid water.flooded-grotto-source caxecraft:water source 12 5 25
+fluid water.tide-tunnel caxecraft:water volume 12 3 28 2 2 3
 fluid water.waterfall-source caxecraft:water source 8 10 17
 object boundary.east.root-north
   tag boundary
@@ -2176,7 +2219,22 @@ end object
 object route.flooded-ruins-relay
   tag destination
   tag mechanism
-  placement stateful caxecraft:gate-relay caxecraft:waiting 14500 3000 26500 180
+  placement stateful caxecraft:gate-relay caxecraft:waiting 10500 5000 28500 270
+end object
+object route.snow-gate
+  tag destination
+  tag mechanism
+  placement stateful caxecraft:castle-portcullis caxecraft:sealed 2500 5000 24500 90
+end object
+object route.snow-wheel
+  tag destination
+  tag mechanism
+  placement stateful caxecraft:gate-winch caxecraft:waiting 3500 5000 27500 90
+end object
+object route.water-gate
+  tag destination
+  tag mechanism
+  placement stateful caxecraft:castle-portcullis caxecraft:sealed 14750 4000 28500 0
 end object
 object vault.gate
   tag vault-gate
@@ -2202,9 +2260,13 @@ object zone.evergrove-entry
   tag entrance
   placement trigger-zone 61 0 16 3 16 8
 end object
+object zone.flooded-ruins-road
+  tag destination
+  placement trigger-zone 12 3 30 2 3 1
+end object
 object zone.frostmere-road
   tag destination
-  placement trigger-zone 5 0 19 5 16 8
+  placement trigger-zone 0 5 25 2 3 2
 end object
 object zone.western-overlook
   tag landmark
@@ -2255,6 +2317,12 @@ dialogue dialogue.moss.vault-open
 end dialogue
 dialogue dialogue.overlook.arrival
   line narrator message overlook_arrival
+end dialogue
+dialogue dialogue.road-locked
+  line narrator message road_locked
+end dialogue
+dialogue dialogue.snow-gate
+  line narrator message snow_gate_ready
 end dialogue
 dialogue dialogue.survey.note
   line narrator message survey_note_found
@@ -2337,17 +2405,26 @@ rule rule.flame-resets-wrong-code priority 120 repeat
   do set-object-state vault.glyph-river caxecraft:waiting
   do dialogue dialogue.vault.reset
 end rule
-rule rule.flooded-ruins-route-opens priority 100 once
+rule rule.flooded-ruins-road-taken priority 100 once
+  when enter-zone zone.flooded-ruins-road
+  if (all (objective objective.choose-castle-road active) (object-state route.water-gate caxecraft:open))
+  do campaign-exit western-falls-flooded-ruins
+end rule
+rule rule.flooded-ruins-route-opens priority 100 repeat
   when interact route.flooded-ruins-relay
   if (objective objective.choose-castle-road active)
   do set-object-state route.flooded-ruins-relay caxecraft:entered
+  do set-object-state route.water-gate caxecraft:open
   do dialogue dialogue.flooded-route
-  do journal journal.flooded-route
-  do campaign-exit western-falls-flooded-ruins
 end rule
-rule rule.frostmere-road-opens priority 100 once
+rule rule.flooded-ruins-route-waits priority 90 repeat
+  when interact route.flooded-ruins-relay
+  if (not (objective objective.choose-castle-road active))
+  do dialogue dialogue.road-locked
+end rule
+rule rule.frostmere-road-taken priority 100 once
   when enter-zone zone.frostmere-road
-  if (objective objective.choose-castle-road active)
+  if (all (objective objective.choose-castle-road active) (object-state route.snow-gate caxecraft:open))
   do campaign-exit western-falls-frostmere-road
 end rule
 rule rule.lantern-completes-the-grotto priority 80 once
@@ -2449,6 +2526,18 @@ rule rule.road-reveals-exits priority 80 once
   if (objective objective.choose-castle-road active)
   do dialogue dialogue.grotto.complete
   do journal journal.flooded-route
+end rule
+rule rule.snow-gate-opens priority 100 repeat
+  when interact route.snow-wheel
+  if (objective objective.choose-castle-road active)
+  do set-object-state route.snow-wheel caxecraft:entered
+  do set-object-state route.snow-gate caxecraft:open
+  do dialogue dialogue.snow-gate
+end rule
+rule rule.snow-gate-waits priority 90 repeat
+  when interact route.snow-wheel
+  if (not (objective objective.choose-castle-road active))
+  do dialogue dialogue.road-locked
 end rule
 rule rule.suit-opens-road-after-lantern priority 80 once
   when objective-changed objective.find-tideweave

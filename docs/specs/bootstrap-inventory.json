@@ -474,7 +474,7 @@
       ],
       "limitations": [
         "A human interactive smoke, Windows one-command native link adapter, packaged hxc/watch workflow, fresh-install walkthrough, general Haxe or String support, supported-platform claim, performance claim, and stable public ABI remain unproven.",
-        "The current texture-free playable slice is not the designed Creative/Adventure game; visual integration, inventory, creatures, NPCs, editor, persistence, localization, Ivvy behavior, authored content, and measured chunk rendering retain separate owners.",
+        "The current texture-free playable slice is not the designed Creative/Adventure game; visual integration, inventory, creatures, NPCs, editor, persistence, localization, the remaining Ivvy behavior, authored content, and measured chunk rendering retain separate owners.",
         "Both examples use reusable compiler paths without raw C injection or an example-specific compiler branch; fixture-only native consumers are not generated application source."
       ]
     },

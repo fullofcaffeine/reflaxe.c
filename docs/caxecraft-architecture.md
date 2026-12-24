@@ -366,9 +366,18 @@ final class EntityStore {
 
 `EntityStore` owns each `Character` exactly once. `PlayerAgent` binds human
 input, camera, and player-only policy to a character ID; it does not own a
-second copy of that character. An NPC or companion binds the same character
-model to an artificial-intelligence, dialogue, companion, or scripted
-controller. Empty equipment, a disabled combat profile, water immunity, or no
+second copy of that character. An NPC binds the same character
+model to an artificial-intelligence, dialogue, or scripted
+controller.
+
+A companion is a deliberate exception. `caxecraft.domain.Companion` owns one plain
+record beside the characters, and `GameSession.stepCompanion` advances it once per
+tick. It uses the shared collision and water rules, but it is not a `Character`.
+Thus it has no health, no target identity, and no box that stops the player, and
+no trigger zone sees it. A character would bring all of these, and each system
+would then need a rule to ignore the companion.
+
+For characters, empty equipment, a disabled combat profile, water immunity, or no
 usable inventory are ordinary validated capability states, not reasons to
 create another movement, weapon, life, or water implementation. The exact
 component names and storage are earned by vertical migrations. Inventory,
@@ -451,7 +460,7 @@ Runtime entities instead have:
 - registered behavior and presentation profiles; and
 - mutable state owned by an actor store or cohesive actor instance.
 
-Nia, the Fallskeeper, Ivvy, Mosslings, and Browser become authored compositions
+Nia, the Fallskeeper, Mosslings, and Browser become authored compositions
 of capabilities. Avoid a record with dozens of unrelated nullable fields. Start
 with the smallest closed roles and component groups the shipped game needs.
 Storage may later evolve behind `ActorStore` without changing content files.

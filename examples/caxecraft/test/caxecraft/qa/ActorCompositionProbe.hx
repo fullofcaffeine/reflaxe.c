@@ -13,6 +13,7 @@ import caxecraft.content.ActorContentResolver.ActorContentKind;
 import caxecraft.content.ActorContentResolver.ActorContentResolution;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanError;
 import caxecraft.content.ActorIdentityPlanner.actorEntityId;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.Aquatics.profile as aquaticProfile;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.Character.start as startCharacter;
@@ -368,6 +369,10 @@ final class InvalidActorResolver implements ActorContentResolver {
 			controller: StationaryDialogue(3500)
 		});
 	}
+
+	/** This fixture defines no companion. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return null;
 
 	public function resolveEnemy(id:ContentId):ActorContentResolution
 		return id.text() == "test:invalid" ? WrongActorContentKind(NpcContent) : UnknownActorContent;

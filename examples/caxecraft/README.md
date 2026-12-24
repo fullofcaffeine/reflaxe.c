@@ -438,9 +438,14 @@ npm run caxecraft:play -- \
 # and 2-warmup/12-measured-frame protocol.
 npm run benchmark:caxecraft-renderer
 
-# Prove Tideweave pickup, true submersion, sand-bank mining, and a held-rise
-# return to dry ground through the real generated native game.
+# Prove true submersion and a held-rise return to dry ground, without a suit,
+# through the real generated native game. The pilot kept its older name.
 npm run caxecraft:play -- --pilot aquatic-gear
+
+# Prove Tideweave pickup, sand mining underwater, and the return to dry ground
+# in Flooded Ruins.
+npm run caxecraft:play -- --pilot adventure-journey \
+  --piloscript pilots/flooded-ruins.piloscript
 
 # Prove real move-and-jump rendering between varied display intervals
 npm run caxecraft:play -- --pilot smooth-motion
@@ -1054,9 +1059,8 @@ That command proves exact offline asset bytes and dimensions. It also proves
 atlas-cell order, VOX structure, the complete file inventory, and source records. The
 domain runner invokes the same validator before compiling.
 The playable currently packages the panorama, wordmark, HUD, base/Adventure
-item, entity, and base/Adventure terrain atlases as exact verified primary
-bytes. The remaining character, Ivvy, and cutscene-editor atlases remain
-design-only, so the
+item, entity, Adventure character, Ivvy, and base/Adventure terrain atlases as
+exact verified primary bytes. The cutscene-editor atlas remains design-only, so the
 asset gate alone is still not gameplay or visual-polish evidence. See
 [`assets/README.md`](assets/README.md) for the exact boundary.
 
@@ -1113,7 +1117,9 @@ Each request still performs the byte-identical fixture, repeated-write, CRLF,
 reverse-order, exact diagnostic, and bounded-work assertions inside Haxe; a
 matching one-line trace is therefore evidence that all five requests reached
 the same checked result, not merely that they printed the same fixture size.
-The fixed-tick rule executor has its own fast command:
+The fixed-tick rule executor has its own command. The same command loads every
+campaign level and plays its rules in every possible order. It fails when a
+player who takes an item or uses a control early can no longer finish the level:
 
 ```sh
 npm run test:caxecraft-caxeflow

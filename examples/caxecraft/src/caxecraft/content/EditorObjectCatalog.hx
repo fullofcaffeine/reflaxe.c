@@ -23,7 +23,7 @@ enum EditorObjectRecipeKind {
 	/** Place one NPC; the editor binds its first dialogue and interaction rule. */
 	EditorNpc(npcType:ContentId);
 
-	/** Place one ordinary hostile or ambient entity. */
+	/** Place one CAXEMAP entity: an enemy, or the companion of the level. */
 	EditorEnemy(entityType:ContentId);
 
 	/** Place a hidden three-enemy group that appears when its trigger is entered. */
