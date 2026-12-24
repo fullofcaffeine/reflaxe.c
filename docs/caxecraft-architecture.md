@@ -303,10 +303,12 @@ into one short message from `locales/ui.json` and one full line for the log.
   while `hasLevelProblem()` is true, because a healthy level would lose its progress.
   In Adventure the menu starts the same level again with fresh rules. The player
   gets back the belongings and the hotbar from the arrival in that level
-  (`LevelStart`), so a key that the broken run used is there again. In Creative the
+  (`LevelStart`), so a key that the broken run used is there again. Blocks that the
+  player placed there go away, and Pause says so. In Creative the
   menu goes back to the same stopped level, so that nobody loses a building. The
   text there promises no new start, and it warns that an adventure erases the
-  building.
+  building. The campaign menu warns again, because the adventure starts there
+  (`campaignMenuNotice`).
 - **The next level cannot load.** The player stays in the present level.
   `keepExitOpen()` remembers the exit and its place. When the player walks away
   and comes back, `GameTickResult.exitRequest` asks for the same exit again. Each

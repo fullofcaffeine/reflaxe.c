@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play two short journeys through a level with a mistake in the real game.
+"""Play three short journeys through a level with a mistake in the real game.
 
 What it protects: a faulty rule or a damaged next level must never close the game
 or trap the player. The probes check the rules of that promise. This check covers
@@ -9,7 +9,7 @@ program: message, pause, menu, restart, and a talk that hides the message.
 How it works: the check copies the verified game, gives it the small level
 `test/fixtures/caxemap/runtime-level-problem.caxemap` as its first level, and
 plays one Piloscript from `test/fixtures/pilots/`. The scripts own the screens and
-counts that they expect. This file checks only which events a player could see,
+counts that they expect. This file checks only which messages the game drew,
 because Piloscript has no word for them.
 
 Nobody runs this for you. No npm test, commit hook, or CI lane starts it today, so it
@@ -102,15 +102,35 @@ def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, dama
     return [json.loads(line[len(OBSERVATION) :]) for line in lines if line.startswith(OBSERVATION)]
 
 
-def expect_events(pilot: str, observations: list[dict[str, object]], expected: list[tuple[bool, bool]]) -> None:
-    """Compare the visible message and the visible small sign at each checkpoint."""
+def expect_events(pilot: str, observations: list[dict[str, object]], expected: list[str]) -> None:
+    """Compare the message, sign, or warning that the game drew at each checkpoint; "" means none."""
 
-    seen = [
-        ("level-problem" in observation["events"], "level-stopped" in observation["events"])
-        for observation in observations
-    ]
+    known = {"level-problem", "level-stopped", "start-erases-building"}
+    seen = [" ".join(sorted(known.intersection(observation["events"]))) for observation in observations]
     if seen != expected:
-        raise LevelProblemPilotFailure(f"{pilot}: (message, sign) at the checkpoints was {seen}, expected {expected}")
+        raise LevelProblemPilotFailure(f"{pilot}: at the checkpoints the game drew {seen}, expected {expected}")
+
+
+def refusal_help(output: str) -> str:
+    """Say why the built game was refused, in words that lead to the right next step.
+
+    A game that was built from a shell with another PATH or C compiler looks like an old
+    game, but a changed source file is not the reason. A second build is then not needed
+    when the check runs again with the first PATH.
+    """
+
+    build = (
+        "python3 examples/caxecraft/play.py --pilot adventure-journey "
+        f"--raylib-configuration {RAYLIB_CONFIGURATION}"
+    )
+    if "tool identity changed" in output or any(
+        f"environment {change}:" in output for change in ("added", "removed", "changed")
+    ):
+        return (
+            "the game was built with another PATH, compiler, or build setting than this shell has now. "
+            f"Run this check from the shell that built the game, or build again from this shell: {build}"
+        )
+    return f"build the current game first: {build}"
 
 
 def require_current_build() -> Path:
@@ -125,17 +145,17 @@ def require_current_build() -> Path:
         "--raylib-configuration",
         RAYLIB_CONFIGURATION,
     ]
-    if subprocess.run(command, cwd=CASE.parents[1], check=False).returncode != 0:
-        raise LevelProblemPilotFailure(
-            "build the current game first: python3 examples/caxecraft/play.py --pilot adventure-journey "
-            f"--raylib-configuration {RAYLIB_CONFIGURATION}"
-        )
+    checked = subprocess.run(command, cwd=CASE.parents[1], capture_output=True, text=True, check=False)
+    if checked.returncode != 0:
+        output = checked.stdout + checked.stderr
+        print("\n".join(output.splitlines()[-5:]), file=sys.stderr)
+        raise LevelProblemPilotFailure(refusal_help(output))
     variant = f"{play.host_platform()}-{RAYLIB_CONFIGURATION}-split-pilot-adventure-journey"
     return CASE / "_build/play/variants" / variant / "bin"
 
 
 def check_journeys(bin_directory: Path) -> None:
-    """Play both journeys with the given game."""
+    """Play the three journeys with the given game."""
 
     with tempfile.TemporaryDirectory(prefix="caxecraft-level-problem-") as scratch:
         root = Path(scratch)
@@ -146,14 +166,21 @@ def check_journeys(bin_directory: Path) -> None:
         expect_events(
             fault,
             play_journey(bin_directory, content, root / fault, fault, None),
-            [(False, False), (True, False), (False, True), (False, False)],
+            ["", "level-problem", "level-stopped", "", ""],
         )
         # The talk covers the message, so the message waits until the talk ends.
         broken_exit = "level-broken-exit"
         expect_events(
             broken_exit,
             play_journey(bin_directory, content, root / broken_exit, broken_exit, next_level),
-            [(False, False), (True, False), (False, False)],
+            ["", "level-problem", ""],
+        )
+        # Creative keeps the stopped level, so the menu warns until the adventure starts.
+        building = "level-creative-building"
+        expect_events(
+            building,
+            play_journey(bin_directory, content, root / building, building, None),
+            ["", "start-erases-building", "", ""],
         )
 
 
@@ -163,7 +190,7 @@ def main() -> int:
     except (LevelProblemPilotFailure, play.PlayFailure) as error:
         print(f"level_problem_pilots: {error}", file=sys.stderr)
         return 1
-    print("level_problem_pilots: a rule fault and a broken exit keep the game open")
+    print("level_problem_pilots: a rule fault, a broken exit, and a building in Creative are handled")
     return 0
 
 

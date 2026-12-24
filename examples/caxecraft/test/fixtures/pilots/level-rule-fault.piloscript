@@ -28,6 +28,9 @@ action 222 menu-confirm
 expect 222 screen title
 expect 222 mode adventure
 
+# The campaign menu does not draw the sign, so the game must not report it here.
+checkpoint 225 capture campaign-selection
+
 # The level starts again with the belongings of the first arrival.
 action 224 menu-confirm
 expect 224 screen campaign

@@ -32,6 +32,7 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.World;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDrop.undeliveredGifts;
 import caxecraft.gameplay.ItemDefinition;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.scenario.ContentId;
@@ -353,8 +354,12 @@ private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
 		return 410;
 	final session = active.session();
 	final play = new ProblemPlay(session, Inventory.fromStacks(0, [{item: berries, quantity: 3}]));
-	final start = levelStart(session.view(), [], play.hotbar);
 	final lantern = new ContentId("caxecraft:lantern");
+	final lanternItem = registry.itemDefinition(lantern);
+	if (lanternItem == null)
+		return 410;
+	// One gift still lies on the ground at the arrival. It can be a key, so a restart must keep it.
+	final start = levelStart(session.view(), session.dropGifts([{item: lanternItem, quantity: 1}]), play.hotbar);
 	// The run gives a lantern, uses a berry, finds the suit, and hurts the player.
 	if (!play.step().committed || !session.interactWithStatefulObject(new ScenarioId("lever.tangled")))
 		return 411;
@@ -370,10 +375,13 @@ private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
 	final arrival = unpackBelongings(next.session(), start.belongings);
 	final view = next.session().view();
 	if (!arrival.resolved
-		|| arrival.itemDrops.length != 0
+		|| arrival.itemDrops.length != 1
 		|| view.localPlayer.vitals.health != MAX_HEALTH
 		|| view.aquaticEquipment != null)
 		return 414;
+	final waiting = undeliveredGifts(arrival.itemDrops);
+	if (waiting.length != 1 || waiting[0].item.id != lantern || waiting[0].quantity != 1)
+		return 416;
 	return Inventory.countItem(start.hotbar, lantern) == 0
 		&& Inventory.countItem(start.hotbar, berries.id) == 3
 		&& next.session().ruleFailure() == null ? 0 : 415;

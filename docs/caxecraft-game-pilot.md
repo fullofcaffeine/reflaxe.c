@@ -120,9 +120,10 @@ npm run caxecraft:play -- --pilot campaign-travel
 npm run caxecraft:play -- --pilot adventure-journey
 ```
 
-Two more journeys use a small level with a faulty rule and a damaged next level.
-They prove message, pause, menu, and restart in the real program. They need a built
-game and refuse an older one:
+Three more journeys use a small level with a faulty rule and a damaged next level.
+They prove message, pause, menu, restart, and the warning about a Creative building in
+the real program. They need a built game. They refuse an older one, and one that was
+built with another PATH or compiler; the refusal names the cause:
 
 ```sh
 npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software

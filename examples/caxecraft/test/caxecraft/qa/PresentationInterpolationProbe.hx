@@ -432,6 +432,7 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| !rectangleFits(journalModal.pause, width, height)
 		|| !rectangleFits(simpleModal.leaveLevel, width, height)
 		|| !rectangleFits(journalModal.leaveLevel, width, height)
+		|| simpleModal.leaveLevel.height < 54 // two lines of its text
 		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)

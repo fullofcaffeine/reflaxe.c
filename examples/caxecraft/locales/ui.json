@@ -2040,6 +2040,13 @@
       }
     },
     {
+      "id": "level-problem.erases-building",
+      "text": {
+        "en": "STARTING AN ADVENTURE ERASES WHAT YOU BUILT. TO KEEP BUILDING, GO BACK AND CHOOSE CREATIVE MODE.",
+        "es-MX": "SI EMPIEZAS UNA AVENTURA, SE BORRA LO QUE CONSTRUISTE. PARA SEGUIR CONSTRUYENDO, REGRESA Y ELIGE MODO CREATIVO."
+      }
+    },
+    {
       "id": "level-problem.exit-in-test",
       "text": {
         "en": "YOU REACHED THE EXIT \"{0}\". IN TEST PLAY YOU STAY IN THIS LEVEL.",
@@ -2049,8 +2056,8 @@
     {
       "id": "level-problem.leave",
       "text": {
-        "en": "ENTER  BACK TO THE MENU, TO START THE LEVEL AGAIN",
-        "es-MX": "ENTER  VOLVER AL MENÚ Y EMPEZAR EL NIVEL DE NUEVO"
+        "en": "ENTER  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "ENTER  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
       }
     },
     {
@@ -2070,8 +2077,8 @@
     {
       "id": "level-problem.leave-gamepad",
       "text": {
-        "en": "TOP BUTTON  BACK TO THE MENU, TO START THE LEVEL AGAIN",
-        "es-MX": "BOTÓN SUPERIOR  VOLVER AL MENÚ Y EMPEZAR EL NIVEL DE NUEVO"
+        "en": "TOP BUTTON  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
       }
     },
     {

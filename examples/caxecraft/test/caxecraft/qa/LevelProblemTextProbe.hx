@@ -7,13 +7,16 @@ import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
 import caxecraft.app.LevelProblem.LevelProblemBoard;
 import caxecraft.app.LevelProblem.LevelProblemReader;
+import caxecraft.app.LevelProblem.LEAVE_LEVEL_LINE_LENGTH;
 import caxecraft.app.LevelProblem.STOPPED_SIGN_LINE_LENGTH;
+import caxecraft.app.LevelProblem.campaignMenuNotice;
 import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.levelProblemLog;
 import caxecraft.app.LevelProblem.levelProblemIsVisible;
 import caxecraft.app.LevelProblem.levelProblemReader;
 import caxecraft.app.LevelProblem.levelProblemText;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
+import caxecraft.app.LevelProblem.stoppedSignIsVisible;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
@@ -69,10 +72,10 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 		}
 		if (levelProblemText(catalog, locale, RulesStopped(failures[2]), LevelCreator).indexOf(missing.text()) < 0)
 			return 3;
-		// The way back is one line of 70 characters.
+		// The way back has two lines on its panel.
 		for (reader in [AdventurePlayer, CreativePlayer]) {
 			for (gamepad in [false, true])
-				if (!hudWrappedTextFits(leaveLevelText(catalog, locale, gamepad, reader), 70, 1)
+				if (!hudWrappedTextFits(leaveLevelText(catalog, locale, gamepad, reader), LEAVE_LEVEL_LINE_LENGTH, 2)
 					|| leaveLevelText(catalog, locale, gamepad, reader).length == 0)
 					return 4;
 			if (!hudWrappedTextFits(stoppedLevelSign(catalog, locale, reader), STOPPED_SIGN_LINE_LENGTH, 2)
@@ -118,6 +121,14 @@ private function boardFailure(catalog:RuntimeUiCatalog):Int {
 		|| levelProblemIsVisible(Title, false, false)
 		|| levelProblemIsVisible(Editor, false, false))
 		return 15;
+	// The campaign menu draws the message but no sign, so nobody may report a sign there.
+	if (!stoppedSignIsVisible(Playing, false, false)
+		|| !stoppedSignIsVisible(EditorTestPlay, false, false)
+		|| stoppedSignIsVisible(CampaignSelect, false, false)
+		|| stoppedSignIsVisible(Playing, false, true)
+		|| stoppedSignIsVisible(Playing, true, false)
+		|| stoppedSignIsVisible(Paused, false, false))
+		return 16;
 	final board = new LevelProblemBoard();
 	final locale = catalog.defaultLocale();
 	if (board.text(catalog, locale, AdventurePlayer) != "" || !board.report(RulesBusy) || board.report(RulesBusy))
@@ -131,7 +142,28 @@ private function boardFailure(catalog:RuntimeUiCatalog):Int {
 	if (board.current() != null || !board.report(NextLevelUnavailable("detail")))
 		return 12;
 	board.clear();
-	return board.text(catalog, locale, AdventurePlayer) == "" ? 0 : 13;
+	if (board.text(catalog, locale, AdventurePlayer) != "")
+		return 13;
+	return menuNoticeFailure(catalog, board);
+}
+
+/** The campaign menu warns about a Creative building, but a level that cannot open comes first. */
+private function menuNoticeFailure(catalog:RuntimeUiCatalog, board:LevelProblemBoard):Int {
+	final first = catalog.defaultLocale();
+	for (locale in [first, catalog.nextLocale(first)]) {
+		board.clear();
+		if (campaignMenuNotice(catalog, locale, board, false) != "")
+			return 17;
+		final warning = campaignMenuNotice(catalog, locale, board, true);
+		if (!fits(warning))
+			return 18;
+		board.report(ChosenLevelUnavailable("detail"));
+		final problem = board.text(catalog, locale, AdventurePlayer);
+		if (problem == warning || campaignMenuNotice(catalog, locale, board, true) != problem)
+			return 19;
+	}
+	board.clear();
+	return 0;
 }
 
 private function fits(text:String):Bool

@@ -64,11 +64,14 @@ import caxecraft.app.LevelProblem.LevelProblemBoard;
 import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
 import caxecraft.app.LevelProblem.STOPPED_SIGN_LINE_LENGTH;
+import caxecraft.app.LevelProblem.LEAVE_LEVEL_LINE_LENGTH;
+import caxecraft.app.LevelProblem.campaignMenuNotice;
 import caxecraft.app.LevelProblem.levelProblemIsVisible;
 import caxecraft.app.LevelProblem.levelProblemLog;
 import caxecraft.app.LevelProblem.levelProblemReader;
 import caxecraft.app.LevelProblem.resolveCampaignExit;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
+import caxecraft.app.LevelProblem.stoppedSignIsVisible;
 import caxecraft.app.TitleMenuFlow.allowsCampaignTravel;
 import caxecraft.app.TitleMenuFlow.titleMenuState;
 import caxecraft.app.CampaignMenu.CampaignMenuHit;
@@ -760,6 +763,9 @@ final class CaxecraftApp {
 		var presentStart:LevelStart = levelStart(initialSession.view(), itemDrops, inventory);
 		// What a new adventure begins with, also after an earlier one in the same program run.
 		final adventureStart = presentStart;
+		// True while the present level holds a change made in Creative. Nothing saves it, so
+		// the campaign menu warns before a start replaces the level.
+		var hasCreativeBuilding = false;
 		final initialHeading = headingForSpawn(initialLevel.spawnTransform());
 		var lookX = initialHeading.x;
 		var lookY = initialHeading.y;
@@ -1260,6 +1266,7 @@ final class CaxecraftApp {
 							levelView = activeLevel.level();
 							session = activeLevel.session();
 							presentStart = nextStart;
+							hasCreativeBuilding = false;
 							inventory = nextStart.hotbar;
 							final arrival = unpackBelongings(session, nextStart.belongings);
 							if (!arrival.resolved)
@@ -1814,9 +1821,10 @@ final class CaxecraftApp {
 					} else if (hit.hit) {
 						final removedCoordinate = World.coord(hit.cellX, hit.cellY, hit.cellZ);
 						final removed = session.removeTerrain(removedCoordinate);
-						if (removed)
+						if (removed) {
 							terrainRenderer.invalidate(removedCoordinate);
-						else if (!session.rulesHaveRoomForBlockChange(removedCoordinate, BlockKind.Air))
+							hasCreativeBuilding = hasCreativeBuilding || screen == AppScreen.Playing;
+						} else if (!session.rulesHaveRoomForBlockChange(removedCoordinate, BlockKind.Air))
 							showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 						#if caxecraft_pilot
 						if (removed)
@@ -1861,6 +1869,8 @@ final class CaxecraftApp {
 							#end
 							if (selectedMode == GameMode.Adventure)
 								inventory = Inventory.consumeSelected(inventory);
+							else
+								hasCreativeBuilding = hasCreativeBuilding || screen == AppScreen.Playing;
 						}
 					}
 				}
@@ -1971,7 +1981,7 @@ final class CaxecraftApp {
 						promptDevice);
 				drawLevelProblem(campaignMenuLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
 					selectedCampaign == null ? 0 : selectedCampaign.levelCount(), 0).problem,
-					18, levelProblems.text(uiCatalog, locale, AdventurePlayer));
+					18, campaignMenuNotice(uiCatalog, locale, levelProblems, hasCreativeBuilding));
 			} else if (onLoading) {
 				drawCampaignLoading(pendingCampaignLabel, locale, uiCatalog);
 			} else if (onEditor) {
@@ -2207,11 +2217,17 @@ final class CaxecraftApp {
 					recentEvents.push("item-collected");
 				if (recoveryFeedbackFrames > 0)
 					recentEvents.push("recovery-used");
-				final problemVisible = levelProblemIsVisible(screen, characterIsDefeated(character.vitals), conversation != null);
-				if (problemVisible && levelProblems.current() == null && session.ruleFailure() != null)
-					recentEvents.push("level-stopped");
-				if (problemVisible && levelProblems.current() != null)
-					recentEvents.push("level-problem");
+				final defeated = characterIsDefeated(character.vitals);
+				final talking = conversation != null;
+				if (levelProblems.current() != null) {
+					if (levelProblemIsVisible(screen, defeated, talking))
+						recentEvents.push("level-problem");
+				} else {
+					if (session.ruleFailure() != null && stoppedSignIsVisible(screen, defeated, talking))
+						recentEvents.push("level-stopped");
+					if (hasCreativeBuilding && screenShowsCampaignSelection(screen))
+						recentEvents.push("start-erases-building");
+				}
 				final interaction = switch nearestAvailableInteraction(session, levelView) {
 					case NoAvailableInteraction: session.companionInteractionAvailable(lookX, lookZ) ? "ask-companion" : "none";
 					case DialogueInteraction(id): "talk:" + authoredDialogueId(levelView, id);
@@ -2882,7 +2898,8 @@ final class CaxecraftApp {
 		}
 		drawUiText(uiCatalog, view.locale, pauseHelpMessage(view.promptDevice), panel.x + 30, panel.y + panel.height - 34, 16, color);
 		if (view.feedback.leaveLevelHelp.length > 0)
-			drawNoticePanel(hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection(), 70);
+			drawNoticePanel(hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection(),
+				LEAVE_LEVEL_LINE_LENGTH);
 	}
 
 	/** Draw the reviewed crosshair cell, or a line fallback when the atlas is unavailable. */

@@ -72,6 +72,9 @@ inline final LEVEL_PROBLEM_LINE_LENGTH:Int = 56;
 /** Characters on one line of the small sign; two lines fit. */
 inline final STOPPED_SIGN_LINE_LENGTH:Int = 36;
 
+/** Characters on one line below the pause panel; two lines fit. */
+inline final LEAVE_LEVEL_LINE_LENGTH:Int = 60;
+
 /** Longest rule name that fits on the message panel. */
 private inline final SHOWN_NAME_LENGTH:Int = 40;
 
@@ -142,6 +145,26 @@ function levelProblemIsVisible(screen:AppScreen, defeated:Bool, talking:Bool):Bo
 	};
 
 /**
+	True when this screen can draw the small sign of a stopped level.
+
+	The sign belongs to the display of ordinary play. The campaign menu draws only the
+	message, because the stopped level is not on the screen there.
+**/
+function stoppedSignIsVisible(screen:AppScreen, defeated:Bool, talking:Bool):Bool
+	return screen != CampaignSelect && levelProblemIsVisible(screen, defeated, talking);
+
+/**
+	Return the text above the campaign card, or empty text.
+
+	A level that cannot open comes first, because the player has just asked for it.
+	Otherwise the text warns a player who built something in Creative: every start from
+	this menu loads a new level, and the building is not saved.
+**/
+function campaignMenuNotice(catalog:RuntimeUiCatalog, locale:LocaleCursor, board:LevelProblemBoard, erasesBuilding:Bool):String
+	return board.current() != null ? board.text(catalog, locale,
+		AdventurePlayer) : erasesBuilding ? line(catalog, locale, "level-problem.erases-building", []) : "";
+
+/**
 	Return the short text for one problem.
 
 	A player reads that it is not their fault and what to do next. A creator in Test
@@ -178,8 +201,9 @@ function stoppedLevelSign(catalog:RuntimeUiCatalog, locale:LocaleCursor, reader:
 /**
 	Return the help line for the way back to the menu.
 
-	Creative goes on with the same level, so its line promises no new start. It also
-	warns that an adventure would replace what the player built.
+	In Adventure the level starts again without the blocks that the player placed, so the
+	line says that before the player decides. Creative goes on with the same level, so its
+	line promises no new start. It warns that an adventure would replace the building.
 **/
 function leaveLevelText(catalog:RuntimeUiCatalog, locale:LocaleCursor, gamepad:Bool, reader:LevelProblemReader):String
 	return line(catalog, locale,
@@ -230,6 +254,7 @@ function levelProblemLog(catalog:RuntimeUiCatalog, level:String, problem:LevelPr
 function requiredLevelProblemMessageIds():Array<MessageId>
 	return [
 		new MessageId("level-problem.chosen-level"),
+		new MessageId("level-problem.erases-building"),
 		new MessageId("level-problem.exit-in-test"),
 		new MessageId("level-problem.leave"),
 		new MessageId("level-problem.leave-creative"),

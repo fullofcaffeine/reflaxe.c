@@ -63,6 +63,7 @@
       "src/modules/caxecraft/app/HudDigits.c",
       "src/modules/caxecraft/app/HudLayout.c",
       "src/modules/caxecraft/app/InteractionPrompt.c",
+      "src/modules/caxecraft/app/LevelProblem.c",
       "src/modules/caxecraft/app/Main.c",
       "src/modules/caxecraft/app/MotionInterpolation.c",
       "src/modules/caxecraft/app/RaylibGameInput.c",
@@ -125,6 +126,7 @@
       "src/modules/caxecraft/domain/SessionStorageBase.c",
       "src/modules/caxecraft/domain/Vitals.c",
       "src/modules/caxecraft/domain/VoxelRaycast.c",
+      "src/modules/caxecraft/domain/WaitingExit.c",
       "src/modules/caxecraft/domain/WaterCellCodec.c",
       "src/modules/caxecraft/domain/WaterSimulation.c",
       "src/modules/caxecraft/domain/WaterStorageBase.c",
@@ -177,6 +179,7 @@
       "src/modules/caxecraft/scenario/CaxeFlowActionRegistry.c",
       "src/modules/caxecraft/scenario/CaxeFlowClock.c",
       "src/modules/caxecraft/scenario/CaxeFlowCopy.c",
+      "src/modules/caxecraft/scenario/CaxeFlowDiagnosticText.c",
       "src/modules/caxecraft/scenario/CaxeFlowEventOwnership.c",
       "src/modules/caxecraft/scenario/CaxeFlowEventRegistry.c",
       "src/modules/caxecraft/scenario/CaxeFlowExecutor.c",
@@ -243,6 +246,7 @@
       "include/hxc/modules/caxecraft/app/HudResources.h",
       "include/hxc/modules/caxecraft/app/HudView.h",
       "include/hxc/modules/caxecraft/app/InteractionPrompt.h",
+      "include/hxc/modules/caxecraft/app/LevelProblem.h",
       "include/hxc/modules/caxecraft/app/LoadedWorldItem.h",
       "include/hxc/modules/caxecraft/app/Main.h",
       "include/hxc/modules/caxecraft/app/MotionInterpolation.h",
@@ -335,6 +339,7 @@
       "include/hxc/modules/caxecraft/domain/Vitals.h",
       "include/hxc/modules/caxecraft/domain/VitalsState.h",
       "include/hxc/modules/caxecraft/domain/VoxelRaycast.h",
+      "include/hxc/modules/caxecraft/domain/WaitingExit.h",
       "include/hxc/modules/caxecraft/domain/WaterCellCodec.h",
       "include/hxc/modules/caxecraft/domain/WaterCellState.h",
       "include/hxc/modules/caxecraft/domain/WaterSimulation.h",
@@ -398,6 +403,7 @@
       "include/hxc/modules/caxecraft/scenario/CaxeFlowActionRegistry.h",
       "include/hxc/modules/caxecraft/scenario/CaxeFlowClock.h",
       "include/hxc/modules/caxecraft/scenario/CaxeFlowCopy.h",
+      "include/hxc/modules/caxecraft/scenario/CaxeFlowDiagnosticText.h",
       "include/hxc/modules/caxecraft/scenario/CaxeFlowEventOwnership.h",
       "include/hxc/modules/caxecraft/scenario/CaxeFlowEventRegistry.h",
       "include/hxc/modules/caxecraft/scenario/CaxeFlowExecutor.h",
@@ -675,7 +681,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "a2f6eb9d8140561870e010d3b8b7e22d827744950b8c44e70fa8cc9baabd8c13",
+      "sha256": "0e306ef353cc203b1e775a62cb4d0f22193f7ce22c452113055022575667d534",
       "path": "cmake/CMakeLists.txt",
       "kind": "cmake-adapter"
     },
@@ -707,7 +713,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "7714b02673b1d1d01de2f507894ebd235e6c15ca66d022f7c53abd65de5dc541",
+      "sha256": "8dbbf01a8394940258e901eeef71bc91194d54a93239eea926ca2d238fe53d9d",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },
@@ -739,7 +745,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "ef0910c6f43823dd6c300b9791e01cf3760a5dfc72705e647540599407d843a4",
+      "sha256": "0775a604e8e35ea169b25f890d7a522b19c870091598d6d6e300ff9191f654e1",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -755,7 +761,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "a7c59a67d8565e655cf6090f786112c162d32874a21f47d8313cae866ed52f08",
+      "sha256": "5ab3f3981b1261dbfc84d481e9937a6d5bcadd59153fbd8de5de8a316a240d09",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -787,7 +793,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "27939ec6a5faa2ba4104c7283d3f30f23f4b2017e63204623a3a1c2354343918",
+      "sha256": "4bd117a3c819747ee7e2c0f80a1a8324458c59245e411b42b80179fe6c16ca26",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -801,7 +807,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "35315a113a9a039a34d967e560f2eb87a6ff0b15a107e0432d0174520864b439",
+      "sha256": "45da576b5332ecdab0022197b11934f543f1fb71773f05f522ecf2d6de1cd9fd",
       "path": "include/hxc/detail/program_types.h",
       "kind": "private-header"
     },
@@ -857,7 +863,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "2e2e6518da07a7b5a08d56ea7cd9e738e357f02b5c975819417d0d1f2daeb433",
+      "sha256": "d55fc8186ab1c3817626ec89071124c78b7b5f392d18b63887123f9558cf66d7",
       "path": "include/hxc/modules/caxecraft/app/AppScreen.h",
       "kind": "private-header"
     },
@@ -885,7 +891,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "5bc72d4ef3b2c7896d60569388ea7664b3d143de1c71148fd56a29fb87452958",
+      "sha256": "d33d2a205b489691d27b127608a57a9944c3dbdd4c8d3ac6c0182f7e8e0e852f",
       "path": "include/hxc/modules/caxecraft/app/CampaignMenu.h",
       "kind": "private-header"
     },
@@ -927,7 +933,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "595d72954783da077c8038d826b46b5f3fb34332b32a68db86c702a8219e9f5d",
+      "sha256": "5b491b400ff638fe36ffe81a59d26f67b3f1d68351c3ac305256904aebda1f21",
       "path": "include/hxc/modules/caxecraft/app/CaxecraftApp.h",
       "kind": "private-header"
     },
@@ -955,7 +961,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "2d10e86c3c2c9ea55f10a8c9a54039d89cc71cc4f67934238ee897f2fad125ac",
+      "sha256": "af83a6893cc53bbc4fdcb34290ef50a553ba841504c4c56c690b8588ac3a0ac0",
       "path": "include/hxc/modules/caxecraft/app/CaxecraftEditorScreen.h",
       "kind": "private-header"
     },
@@ -1137,7 +1143,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "4b239f88a6bcbdbb3d0cb4cb81fbc501c1ae28fd1f2eb7596583bc4ea53bb8de",
+      "sha256": "fefff7772325bccdfd688f9f2a09a0acd733ed389ede559ede18905c3cf8d038",
       "path": "include/hxc/modules/caxecraft/app/HudLayout.h",
       "kind": "private-header"
     },
@@ -1165,7 +1171,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "268dda87a3d9ff385aad408a465b464a121982c35fb9b863864b53f1ab102568",
+      "sha256": "66671e7026f04b0244cac6c0b63b4f0ccbde08bcc88fc8de76ff117b9426d9ea",
       "path": "include/hxc/modules/caxecraft/app/HudView.h",
       "kind": "private-header"
     },
@@ -1181,6 +1187,20 @@
       },
       "sha256": "66637869b06ffeb899b5d9fe33ad4858cc79dbef17ea91eb9a5adf8659fe24e4",
       "path": "include/hxc/modules/caxecraft/app/InteractionPrompt.h",
+      "kind": "private-header"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "5e57ba4612126f12bf6fc496e9b67a494cd0e5cbc1eb23b441b6805e54d9183e",
+      "path": "include/hxc/modules/caxecraft/app/LevelProblem.h",
       "kind": "private-header"
     },
     {
@@ -1235,7 +1255,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1a550ec3e1bb85e2a80e02246664bbb5076d07ddf3239695f8c8851614ab53d8",
+      "sha256": "648bb6822f607e61b712dc64eeb790ccc55e79efeeea3b77036d2103c0cdbcad",
       "path": "include/hxc/modules/caxecraft/app/RaylibGameInput.h",
       "kind": "private-header"
     },
@@ -2313,7 +2333,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "a5da45d09af838fd637e46b62f74cdf983887c5916aa43edc24cef9a1f7d5db5",
+      "sha256": "356dc02a0fe577a138b5113ab66a2fe4ee82ae96a5ab589800548c34d3ba3575",
       "path": "include/hxc/modules/caxecraft/domain/GameSession.h",
       "kind": "private-header"
     },
@@ -2369,7 +2389,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "e0222b5862e986ba99189215a6d3560ee9a73a832f6c0c0767043999754d2ea3",
+      "sha256": "93a925d21e64fe29245b0dd6c2d689bb54df6884d13bc19ff1aa65340e033935",
       "path": "include/hxc/modules/caxecraft/domain/PlayerBelongings.h",
       "kind": "private-header"
     },
@@ -2469,6 +2489,20 @@
       },
       "sha256": "5bdd2fd7e40dc9065758d1207a9b10277a518ad8a56d83cc7b0d6452bd9e1c6e",
       "path": "include/hxc/modules/caxecraft/domain/VoxelRaycast.h",
+      "kind": "private-header"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "b42f45b224d1e3207e46434443eabca21646ee33766b39b368a18a411574f991",
+      "path": "include/hxc/modules/caxecraft/domain/WaitingExit.h",
       "kind": "private-header"
     },
     {
@@ -3363,7 +3397,21 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "81e1720826c8fd6ef3390a2109440957a15dcbdc717a6b39f01552d44322375d",
+      "sha256": "230d9c106dbc6925eeca4db1be863b838b8dc03d14c0f418d8785b995435feb1",
+      "path": "include/hxc/modules/caxecraft/scenario/CaxeFlowDiagnosticText.h",
+      "kind": "private-header"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "0066a1d18c06c52b11c8a67732e9db0eb026d441f149a5b77120512bf6204ab5",
       "path": "include/hxc/modules/caxecraft/scenario/CaxeFlowEventOwnership.h",
       "kind": "private-header"
     },
@@ -3391,7 +3439,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "d8965550fc7afa5528f5578f8c5cd2bbf7bd9e0021f64f1b8cfee30aa4d4f1cc",
+      "sha256": "4fbf3a5a8fa94f4f69fee5d1d22a9ed75913527ec9cdf771a00bfeee4cde8767",
       "path": "include/hxc/modules/caxecraft/scenario/CaxeFlowExecutor.h",
       "kind": "private-header"
     },
@@ -3461,7 +3509,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "a3d17d0bbe29054450a2e1673b907d3be6197036e6493124441048c3c9717b02",
+      "sha256": "338ae47f99a886029805056180724778cbd44c7a06cf4efad70ee76c683ed666",
       "path": "include/hxc/modules/caxecraft/scenario/CaxeFlowRuntime.h",
       "kind": "private-header"
     },
@@ -4119,7 +4167,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "b1883323c7c1abb7d4e37289add6c12088b9f3c3cd3f47f2bbc2beb433979abb",
+      "sha256": "18f4687b1e798279ebc15d767aa9a4a9352043581c01fb4a4768723ee6106694",
       "path": "include/hxc/program.h",
       "kind": "private-header"
     },
@@ -4135,7 +4183,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "7711e56fc7ba919a47ec5f8528311be9562dc7892ec918aadbc3aff34923616f",
+      "sha256": "b23937fd0e10a34f82334548ea8fbecb3cd53dec59e88bd751cf6ba24cdad2e5",
       "path": "meson.build",
       "kind": "meson-adapter"
     },
@@ -4865,7 +4913,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8757d21a4c5bddcf020ae5855bac0f39fca704ee4d56f3575973b70d063d5ac0",
+      "sha256": "0efe9af7b1f9a80662be7777ba6cb162244fc1c90d5586e0f592d8ea895eef40",
       "path": "src/hxc/support.c",
       "kind": "source"
     },
@@ -4921,7 +4969,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "0081ebe91e99fd763f0056dac305134988be0cb7e048e274912bf81b84d07c5e",
+      "sha256": "ef9f808935509d9867726cf6787247b15b925d2e5ddab5e8999c7fa104ad466e",
       "path": "src/modules/caxecraft/app/AppScreen.c",
       "kind": "source"
     },
@@ -4949,7 +4997,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "50023c506a7db1999e43136a29aff866b5222893bc8bea0a28236bce08e9e853",
+      "sha256": "ae4b8fd226d8f3661aa04258f31f6d06c05d7294b2832e0070f43dd0b6cd79bf",
       "path": "src/modules/caxecraft/app/CampaignMenu.c",
       "kind": "source"
     },
@@ -4991,7 +5039,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1bf14c931b8afd460d16c716b30d5b99c785d8371e788415af843c024e5e40bd",
+      "sha256": "b9187e919a0aa70b6829629856c7ba245247457b1ed366f81444b2a52bc64437",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -5019,7 +5067,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "f700b1a777237b46d9334c513841b61b98351d2393140ec944d3016770c3fbe1",
+      "sha256": "08bd2309bc7ba393779cfe4f51a67ddbefe4c8febc26a6291be1b6b3c41d1949",
       "path": "src/modules/caxecraft/app/CaxecraftEditorScreen.c",
       "kind": "source"
     },
@@ -5201,7 +5249,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1e31b13f94110998e4237863b6743943769d163ef4693033c59e25698b59e66a",
+      "sha256": "2d13c82217ddff195eca9d20d9bb4110b6c3d98fefbbb8a2b45f79a8390201f8",
       "path": "src/modules/caxecraft/app/HudLayout.c",
       "kind": "source"
     },
@@ -5217,6 +5265,20 @@
       },
       "sha256": "45b1143492d70b74cfce7965b2cfbf91b1ff64dfb3e5aeacfbc53d8ae1e0832d",
       "path": "src/modules/caxecraft/app/InteractionPrompt.c",
+      "kind": "source"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "a715347fede265d9727ac91492cc09c5df275b3f22073ac296841cb1d613c11a",
+      "path": "src/modules/caxecraft/app/LevelProblem.c",
       "kind": "source"
     },
     {
@@ -5257,7 +5319,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "239cc1d6101b84f89eaf2d0d60181ecb51e26e1ba99439736320167535fbc9b1",
+      "sha256": "68775168f92d9d237c9c78180b174a7271648b11e81be7b8b268a55151a8188b",
       "path": "src/modules/caxecraft/app/RaylibGameInput.c",
       "kind": "source"
     },
@@ -5999,7 +6061,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8c23eb5d047196e9608df9941ca51deddbafb7033bd822f4aa346fa2269d6ce2",
+      "sha256": "af59bb88a27df6fe335b22873e9d134586b39fdc0a1a666e0c16592ba6a781e9",
       "path": "src/modules/caxecraft/domain/GameSession.c",
       "kind": "source"
     },
@@ -6027,7 +6089,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "e40097301ad66ef63d7b40b20dabe53117d74ba42e808a5a12b76a6c9e87fe1b",
+      "sha256": "f178c4229384c594a14b357629af6aa5c7b85d69e935ad9a4880bf42107de40d",
       "path": "src/modules/caxecraft/domain/PlayerBelongings.c",
       "kind": "source"
     },
@@ -6085,6 +6147,20 @@
       },
       "sha256": "6e8129dd82cd3f2db62f62d80572df6e427c0ca46a10c481145ac0f322791e9d",
       "path": "src/modules/caxecraft/domain/VoxelRaycast.c",
+      "kind": "source"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "d5a35691f931c39b217448031b9ca064a5c92e00f3d42953cded56c72f649096",
+      "path": "src/modules/caxecraft/domain/WaitingExit.c",
       "kind": "source"
     },
     {
@@ -6825,7 +6901,21 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "615201bf3f5251dc3415b9591657a6e607b4d95b47b17237f19e227806b11824",
+      "sha256": "fc06595576aa8b537a2d995cdcf72b3853e6dd13402a1c7a4626a87fe7e4b14b",
+      "path": "src/modules/caxecraft/scenario/CaxeFlowDiagnosticText.c",
+      "kind": "source"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "c1b589d23b6228a5f27e8ad57373562fe6155d4e8c4c41ed738e25a841c552cd",
       "path": "src/modules/caxecraft/scenario/CaxeFlowEventOwnership.c",
       "kind": "source"
     },
@@ -6853,7 +6943,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "01af595ded48f0960cd364b367887afc167e3a6320bbd9df0816c4b9b12dc930",
+      "sha256": "57a6c89101573f2589843284530306366403c644372ba256aa457ff5df9e6e45",
       "path": "src/modules/caxecraft/scenario/CaxeFlowExecutor.c",
       "kind": "source"
     },

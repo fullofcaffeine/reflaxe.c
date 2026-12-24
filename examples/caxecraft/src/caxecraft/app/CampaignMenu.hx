@@ -40,7 +40,7 @@ typedef CampaignMenuLayout = {
 	final firstLevelIndex:Int;
 	final visibleLevelCount:Int;
 
-	/** Message about a level that could not open. */
+	/** Message about a level that could not open, or about a building that a start erases. */
 	final problem:HudRectangle;
 }
 
@@ -48,8 +48,8 @@ typedef CampaignMenuLayout = {
  * Fit campaign rows between the story header and action buttons.
  *
  * Large campaigns use a moving row window. This keeps the selected level
- * visible without letting runtime data draw over the controls. A message about a
- * level that could not open lies above the card, on the wordmark, for the same reason.
+ * visible without letting runtime data draw over the controls. The one message of this
+ * screen lies above the card, on the wordmark, for the same reason.
  */
 function campaignMenuLayout(width:Int, height:Int, levelCount:Int, selectedLevelIndex:Int):CampaignMenuLayout {
 	var panelHeight = 270 + levelCount * LEVEL_ROW_HEIGHT;

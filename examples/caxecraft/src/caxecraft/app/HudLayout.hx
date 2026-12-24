@@ -227,7 +227,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 		conversationText: text,
 		conversationHelp: help,
 		pause: pause,
-		leaveLevel: rectangle(Std.int((width - leaveWidth) / 2), pause.y + pause.height + 10, leaveWidth, 38),
+		leaveLevel: rectangle(Std.int((width - leaveWidth) / 2), pause.y + pause.height + 10, leaveWidth, 56),
 		defeat: rectangle(Std.int((width - defeatWidth) / 2), Std.int((height - 148) / 2), defeatWidth, 148)
 	};
 }
