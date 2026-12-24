@@ -230,7 +230,7 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "ad444d3f9ebba84f1dd4f678efbaa30371d14b988d30aff9804b03f221274420"
+      "sha256": "1a202aa8ab7e469df498cd6da97002e75197f023204f319a5ccaf047143ee888"
     },
     {
       "kind": "localization",
@@ -295,8 +295,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 47913,
-      "sha256": "2fc55386a7d37380b48ead1e67643a72fcf37c82c3f964dcdc5e565518f8e92e"
+      "byteLength": 47800,
+      "sha256": "d654c3227b66e2eab745a52eda84d4a0daa696258b92b68aa16171700a7fe225"
     },
     {
       "kind": "level",
