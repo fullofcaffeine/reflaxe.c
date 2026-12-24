@@ -2,7 +2,7 @@
   "assetManifest": {
     "packId": "caxecraft-showcase-v1-draft",
     "schemaVersion": 1,
-    "sha256": "e29a023c400a86c63cd12ca8fbca5a503d4d3de9968333812630d7a37ea4d204"
+    "sha256": "3f287a23884b728988dc352a00620e6c0481b16bff592f6c0a523a01f7dbf7b4"
   },
   "files": [
     {
@@ -24,6 +24,6 @@
       "sha256": "59f85149eb794977902bd928e2517137bb1aa0631f5b9ea8410f7ef1a909f1d1"
     }
   ],
-  "generationSha256": "46e8c2fedb58418107f445cfc7c94183d270c3517986128599454721d90b928d",
+  "generationSha256": "5336f8825ea23d4129cc7b06cfecf29554fc9e0147de09a60f46a237242922f6",
   "schemaVersion": 1
 }

@@ -252,7 +252,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "7122505cca4a57091121840377c5033287eb7fd71ccb4ede244c77d06265df88",
+      "sha256": "eed227a367ba586cae179f8a543c13c8e0f18f8c75630c31a5ab0c6bff39c78d",
       "generationRecord": "adventure-characters",
       "rights": "caxecraft-original",
       "grid": {
@@ -287,7 +287,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "4317ec8e7a23a3ef358124c01bb2982fb2846da46f83ab146e6a9aa522664938",
+      "sha256": "19c75f64cb52a15429c169a1a41a2e1a1f9362b249fc66ed9f38ab93a34f82fe",
       "generationRecord": "adventure-items",
       "rights": "caxecraft-original",
       "grid": {
@@ -322,7 +322,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": false,
-      "sha256": "9b4293014566b76c95f56e683b9380b51e19287087633f801be33477a237e3f0",
+      "sha256": "7d625935df26677b5bd2154572d4d4826de87d9ccdccc9101e16e059685b226a",
       "generationRecord": "adventure-terrain",
       "rights": "caxecraft-original",
       "grid": {
@@ -390,7 +390,7 @@
       "width": 1254,
       "height": 1254,
       "alpha": false,
-      "sha256": "0e0278630196ece89b231c538b2ab4a3ca2cb2d9319b552fc097348f0f6cf9f2",
+      "sha256": "7848ac47a96e1f8f17a4cdc8ceca5a77f50966e203627362ca4e07d0655e04be",
       "generationRecord": "castle-gate",
       "rights": "caxecraft-original",
       "grid": {
@@ -410,7 +410,7 @@
       "width": 1536,
       "height": 1024,
       "alpha": true,
-      "sha256": "0da18e9299aec1bf34a7ba03d0079b88d039bceefb92e967ff5b6088d87fbcc8",
+      "sha256": "cb79c3adecde5c3ef908a2b2fb25c0dd7dd32782dd323efea83073673edbbd69",
       "generationRecord": "castle-mechanisms",
       "rights": "caxecraft-original",
       "grid": {
@@ -470,7 +470,7 @@
       "width": 1024,
       "height": 1280,
       "alpha": true,
-      "sha256": "3bf66a401458f3288261b3ee27efe49b4335f54185074e0bde2c19b85573e927",
+      "sha256": "0628f5b0b66a66db2015dce79deba03fff7d4bdb58d0bbded2503f2c3158c973",
       "generationRecord": "entities",
       "rights": "caxecraft-original",
       "grid": {
@@ -740,7 +740,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "d64823fa0ce8168634f5b389f85bfb5002a68482ea4fe697e890c291333ee388",
+      "sha256": "8e7f95e70911ef58742fbdb3a3671bd3f40b236f36c6a1f3370769bbb1d00eeb",
       "generationRecord": "hud",
       "rights": "caxecraft-original",
       "grid": {
@@ -775,7 +775,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "e63a7b9a2235175ef164742a2bf569f997e585b9dd2fe25d8f65952001d5eea1",
+      "sha256": "510441db5c452959cb8875af9f15e0f0beab6858f8177007bbe0545d209cc591",
       "generationRecord": "items",
       "rights": "caxecraft-original",
       "grid": {
@@ -810,7 +810,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "ff3c17ec0aa1762a86dbf02d4668382f80cf4657ba655107029091aa20b8fc4d",
+      "sha256": "f21ffeaec0fadf20371635fea580c9d5408a0521eff1172d0a72bc539ce25dd3",
       "generationRecord": "ivvy",
       "rights": "caxecraft-original",
       "grid": {
@@ -845,7 +845,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": false,
-      "sha256": "7bba5133568d69850f8764fe43b70a93228ab5aded8d276649685902691ec217",
+      "sha256": "21244d9dc689ce52db1bfd7448763a17cf078b3537e62934a44e323fc0dd5b7f",
       "generationRecord": "terrain",
       "rights": "caxecraft-original",
       "grid": {
@@ -880,7 +880,7 @@
       "width": 1983,
       "height": 793,
       "alpha": false,
-      "sha256": "9afa069ce5547b46ed0d4881f247d7ece04d3380fb828cce10d5b72399e01b68",
+      "sha256": "91f6c87e990f8563c2339f17c4bd98d4a9578338d5af6acd6fa83a8adb86a1a2",
       "generationRecord": "wordmark",
       "rights": "caxecraft-original"
     },
@@ -891,7 +891,7 @@
       "width": 1600,
       "height": 900,
       "alpha": false,
-      "sha256": "15fe8f38afb11392eeeeae9d503f368c47ce5a7c9d19b8dce4a28dc9f1ea5ce3",
+      "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f",
       "generationRecord": "panorama",
       "rights": "caxecraft-original"
     }

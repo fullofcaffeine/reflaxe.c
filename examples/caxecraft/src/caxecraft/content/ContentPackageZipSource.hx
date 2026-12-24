@@ -112,12 +112,11 @@ final class ContentPackageZipSource implements ContentPackageSource {
 	/**
 	 * Largest sum of stored payload bytes in the first in-memory profile.
 	 *
-	 * Keeping 256 KiB below the archive ceiling leaves bounded room for names
-	 * and record metadata: 512 entries with ordinary paths need about 100 KiB. The
-	 * archive ceiling still rejects a package with longer names. A future streaming profile can admit larger packages
+	 * Keeping one MiB below the archive ceiling leaves bounded room for names
+	 * and record metadata. A future streaming profile can admit larger packages
 	 * under its own separately tested memory contract.
 	 */
-	public static inline final MAXIMUM_PAYLOAD_BYTES:Int = 16 * 1024 * 1024 - 256 * 1024;
+	public static inline final MAXIMUM_PAYLOAD_BYTES:Int = 15 * 1024 * 1024;
 
 	static inline final LOCAL_HEADER_SIGNATURE:Int = 0x04034b50;
 	static inline final CENTRAL_HEADER_SIGNATURE:Int = 0x02014b50;

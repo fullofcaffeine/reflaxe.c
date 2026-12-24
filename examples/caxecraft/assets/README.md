@@ -27,7 +27,22 @@ classified as primary design-source inputs, licensed under the repository's
 `GPL-3.0-only` license; their interactive creation history is provenance, not a
 byte-regeneration command. Online generation is never part of a clean build.
 Any future resize, packing, compression, conversion, or runtime-ready derivative
-must have deterministic source-to-byte regeneration. `haxe_c-xge.15` still owns
+must have deterministic source-to-byte regeneration. One such step is done: the
+packaged PNG files were packed again without loss, because the image tools use
+fast settings and the package has a 15 MiB limit. Repeat it after each new PNG:
+
+```bash
+python3 examples/caxecraft/recompress_png.py FILE...
+python3 examples/caxecraft/recompress_png.py --same-pixels-as REVISION FILE...
+```
+
+The first command packs again only when every channel of every pixel, alpha
+included, stays equal. It prints the new length and SHA-256. Put the digest in
+`assets/manifest.json`, put both values in `caxecraft.package.json`, and run
+`npm run caxecraft:content:refresh`. The second command proves that the files
+still have the pixels and metadata of an earlier Git revision.
+
+ `haxe_c-xge.15` still owns
 those derived-asset tools, runtime sampling/lifetime decisions, visual goldens,
 Git/LFS growth policy, and human review before these assets can be called
 shipped art. The primary runtime files need no regeneration recipe because

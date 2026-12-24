@@ -174,7 +174,7 @@ function sameError(actual:ContentPackageZipError, expected:ContentPackageZipErro
 			[EntryCommentUnsupported(0), EntryCommentUnsupported(0)] | [DirectoryEntryUnsupported(0), DirectoryEntryUnsupported(0)] |
 			[SpecialEntryUnsupported(0), SpecialEntryUnsupported(0)] | [InvalidUtf8EntryName(0), InvalidUtf8EntryName(0)] |
 			[Utf8FlagRequired(0), Utf8FlagRequired(0)] | [InvalidEntryPath(0, AbsolutePath), InvalidEntryPath(0, AbsolutePath)] |
-			[EntryTooLarge(0, 16777216), EntryTooLarge(0, 16777216)] | [PayloadBudgetExceeded(16515072), PayloadBudgetExceeded(16515072)] |
+			[EntryTooLarge(0, 16777216), EntryTooLarge(0, 16777216)] | [PayloadBudgetExceeded(15728640), PayloadBudgetExceeded(15728640)] |
 			[LocalHeaderMalformed(0), LocalHeaderMalformed(0)] | [LocalHeaderMismatch(0), LocalHeaderMismatch(0)] | [
 				EntryCrcMismatch("caxecraft.package.json"),
 				EntryCrcMismatch("caxecraft.package.json")
