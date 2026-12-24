@@ -57,7 +57,7 @@ import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
 import caxecraft.qa.FocusedContentFixture.testItem;
-import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.tideweaveEquipment;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.ScenarioId;
@@ -367,7 +367,7 @@ function selfCheck():Int {
 	});
 	if (!rejectedCollectionTick.committed || rejectedCollectionTick.flow == null || rejectedCollectionTick.flow.firedRules.length != 0)
 		return 116;
-	final equipped = flowSession.collectAuthoredAquaticEquipment(1, tideweaveAquaticProfile());
+	final equipped = flowSession.collectAuthoredAquaticEquipment(1, tideweaveEquipment());
 	if (!equipped.resolved || !equipped.collected || equipped.character.aquaticProfile.maximumBreathTicks != 1200)
 		return 117;
 	final equipmentTick = flowSession.tick({

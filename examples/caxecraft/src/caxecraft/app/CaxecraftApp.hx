@@ -105,6 +105,9 @@ import caxecraft.domain.AquaticMedium;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.GameSession.CharacterDamageCause;
+import caxecraft.domain.GameView;
+import caxecraft.domain.PlayerBelongings.packBelongings;
+import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.advancePlayerLookFrame;
 import caxecraft.domain.Aquatics.canMine as playerCanMine;
@@ -237,7 +240,6 @@ private typedef EditorTestPlayShellSnapshot = {
 	final inventoryFullReason:InventoryFullReason;
 	final recoveryFeedback:RecoveryDecision;
 	final recoveryFeedbackFrames:Int;
-	final aquaticEquipmentCode:Int;
 	final aquaticEquipmentFrames:Int;
 	final campaignLevel:Null<CampaignLevel>;
 	final pendingCampaignLevel:Null<CampaignLevel>;
@@ -755,7 +757,7 @@ final class CaxecraftApp {
 			final portalPlayer:LevelPlayerOptions = {
 				entityId: initialPresentation.localPlayer.id,
 				initialHealth: initialPresentation.localPlayer.vitals.health,
-				aquaticProfile: initialPresentation.localPlayer.aquaticProfile
+				aquaticProfile: contentRegistry.defaultAquaticProfile()
 			};
 			switch preloadPortal({
 				store: contentStore,
@@ -820,7 +822,6 @@ final class CaxecraftApp {
 		var inventoryFullReason = InventoryFullReason.None;
 		var recoveryFeedback = RecoveryDecision.NotRecoveryItem;
 		var recoveryFeedbackFrames = 0;
-		var aquaticEquipmentCode = -1;
 		var aquaticEquipmentFrames = 0;
 		#if caxecraft_pilot
 		var removedBlocks = 0;
@@ -1058,7 +1059,6 @@ final class CaxecraftApp {
 					inventoryFullReason = saved.inventoryFullReason;
 					recoveryFeedback = saved.recoveryFeedback;
 					recoveryFeedbackFrames = saved.recoveryFeedbackFrames;
-					aquaticEquipmentCode = saved.aquaticEquipmentCode;
 					aquaticEquipmentFrames = saved.aquaticEquipmentFrames;
 					campaignLevel = saved.campaignLevel;
 					pendingCampaignLevel = saved.pendingCampaignLevel;
@@ -1182,7 +1182,7 @@ final class CaxecraftApp {
 				final playerOptions:LevelPlayerOptions = {
 					entityId: character.id,
 					initialHealth: character.vitals.health,
-					aquaticProfile: character.aquaticProfile
+					aquaticProfile: contentRegistry.defaultAquaticProfile()
 				};
 				final nextGeneration = generationSequence.allocate();
 				var stagedDestination:Null<StagedPlayableLevel> = null;
@@ -1201,6 +1201,7 @@ final class CaxecraftApp {
 							}
 					};
 				final readyDestination = stagedDestination;
+				final belongings = packBelongings(initialView);
 				var destinationPublished = false;
 				if (readyDestination != null)
 					switch activeLevel.publishStaged(readyDestination) {
@@ -1217,6 +1218,8 @@ final class CaxecraftApp {
 										selectedCampaignLevelIndex = index;
 							levelView = activeLevel.level();
 							session = activeLevel.session();
+							if (!unpackBelongings(session, belongings))
+								quit = true;
 							initialView = session.view();
 							if (!initialView.valid) {
 								quit = true;
@@ -1261,7 +1264,7 @@ final class CaxecraftApp {
 									final nextPortalPlayer:LevelPlayerOptions = {
 										entityId: character.id,
 										initialHealth: character.vitals.health,
-										aquaticProfile: character.aquaticProfile
+										aquaticProfile: contentRegistry.defaultAquaticProfile()
 									};
 									switch preloadPortal({
 										store: contentStore,
@@ -1404,7 +1407,7 @@ final class CaxecraftApp {
 			final observedMode = selectedMode == GameMode.Creative ? "creative" : "adventure";
 			final observedMedium = if (character.aquatic.medium == AquaticMedium.Dry) "dry" else if (character.aquatic.medium == AquaticMedium.Wading)
 				"wading" else if (character.aquatic.medium == AquaticMedium.Floating) "floating" else "submerged";
-			final observedEquipment = aquaticEquipmentCode < 0 ? "none" : contentRegistry.itemIdForStorageCode(aquaticEquipmentCode);
+			final observedEquipment = aquaticEquipmentName(initialView);
 			final observedStatefulObjectIds:Array<String> = [];
 			final observedStatefulObjectStates:Array<String> = [];
 			final pilotLevelView = levelView;
@@ -1612,17 +1615,14 @@ final class CaxecraftApp {
 							&& authoredItemIsInRange(character.body.x, character.body.y, character.body.z, loadedItem.xMilli, loadedItem.yMilli,
 								loadedItem.zMilli)) {
 							final itemCode = loadedItem.storageCode;
-							if (contentRegistry.itemUseProfile(itemCode) == ItemUse.EquipAquatic
-								&& contentRegistry.itemProvidesAquaticProfile(itemCode)) {
-								final replacement = contentRegistry.itemAquaticProfile(itemCode);
-								final equipment = session.collectAuthoredAquaticEquipment(pickupIndex, replacement);
-								character = equipment.character;
-								if (!equipment.resolved)
+							final equipment = contentRegistry.itemAquaticEquipment(itemCode);
+							if (contentRegistry.itemUseProfile(itemCode) == ItemUse.EquipAquatic && equipment != null) {
+								final pickup = session.collectAuthoredAquaticEquipment(pickupIndex, equipment);
+								character = pickup.character;
+								if (!pickup.resolved)
 									quit = true;
-								else if (equipment.collected) {
-									aquaticEquipmentCode = itemCode;
+								else if (pickup.collected)
 									aquaticEquipmentFrames = 120;
-								}
 							} else {
 								final pickedItem = contentRegistry.itemDefinitionAt(itemCode);
 								if (pickedItem != null) {
@@ -1842,6 +1842,7 @@ final class CaxecraftApp {
 				quit = true;
 			else
 				character = committedView.localPlayer;
+			final wornEquipment = committedView.aquaticEquipment;
 			availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(session, levelView));
 			final presentationActorPhases = session.actorControllerStateSnapshots();
 			final presentationEnemies = observeEnemies(session, levelView, presentationActorPhases);
@@ -2016,7 +2017,7 @@ final class CaxecraftApp {
 						x: character.body.x,
 						z: character.body.z,
 						vitals: character.vitals,
-						aquaticEquipmentCode: aquaticEquipmentCode,
+						aquaticEquipmentCode: wornEquipment == null ? -1 : contentRegistry.itemStorageCode(wornEquipment.item),
 						aquaticEquipmentVisible: aquaticEquipmentFrames > 0,
 						headSubmerged: character.aquatic.headSubmerged,
 						breathTicks: character.aquatic.breathTicks,
@@ -2066,19 +2067,19 @@ final class CaxecraftApp {
 			if (pilotComplete)
 				drawPilotTelemetry(pilotName, pilotInputHash, frameCount + 1, completedTicks, character.body, session.worldView(), hit, removedBlocks,
 					placedBlocks, rejectedEdits, visibleBlocks, terrainDrawCalls, character.vitals.health, inventory.selected, conversation != null,
-					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
-					reviewScreenshotObserved, submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved,
-					visibleTerrainFaces, rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, measuredTerrainMicroseconds,
-					measuredTerrainFrames, measuredUpdateMicroseconds, measuredPreparationMicroseconds, activeLevel.generationId().value(),
-					activeLevel.publicationCount(), firstEditorTestPlayGeneration, lastEditorTestPlayGeneration, renderedEditorTestPlayGeneration,
-					editorTestPlayStarts, editorTestPlayStops, editorTestPlayTicks, editorTerrainPatchDirtyChunks, editorTerrainPatchFallbacks);
+					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, wornEquipment != null, interpolationObserved, reviewScreenshotObserved,
+					submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved, visibleTerrainFaces,
+					rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, measuredTerrainMicroseconds, measuredTerrainFrames,
+					measuredUpdateMicroseconds, measuredPreparationMicroseconds, activeLevel.generationId().value(), activeLevel.publicationCount(),
+					firstEditorTestPlayGeneration, lastEditorTestPlayGeneration, renderedEditorTestPlayGeneration, editorTestPlayStarts, editorTestPlayStops,
+					editorTestPlayTicks, editorTerrainPatchDirtyChunks, editorTerrainPatchFallbacks);
 			#else
 			if (pilotComplete)
 				drawPilotTelemetry(pilotName, pilotInputHash, frameCount + 1, completedTicks, character.body, session.worldView(), hit, removedBlocks,
 					placedBlocks, rejectedEdits, visibleBlocks, terrainDrawCalls, character.vitals.health, inventory.selected, conversation != null,
-					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, aquaticEquipmentCode >= 0, interpolationObserved,
-					reviewScreenshotObserved, submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved,
-					visibleTerrainFaces, rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, 0, 0, 0, 0, activeLevel.generationId().value(),
+					anyEnemyStanding(enemies), onTitle, onEditor, paused, captured, wornEquipment != null, interpolationObserved, reviewScreenshotObserved,
+					submersionObserved, waterExitObserved, sandMinedObserved, flowRuleObserved, objectiveChangeObserved, visibleTerrainFaces,
+					rebuiltTerrainChunks, totalRebuiltTerrainChunks, terrainCacheValid, 0, 0, 0, 0, activeLevel.generationId().value(),
 					activeLevel.publicationCount(), firstEditorTestPlayGeneration, lastEditorTestPlayGeneration, renderedEditorTestPlayGeneration,
 					editorTestPlayStarts, editorTestPlayStops, editorTestPlayTicks, editorTerrainPatchDirtyChunks, editorTerrainPatchFallbacks);
 			#end
@@ -2150,7 +2151,7 @@ final class CaxecraftApp {
 					journal: observedJournal,
 					interaction: interaction,
 					aquaticMedium: observedMedium,
-					aquaticEquipment: observedEquipment,
+					aquaticEquipment: aquaticEquipmentName(committedView),
 					position: {
 						xMilli: Std.int(character.body.x * 1000.0),
 						yMilli: Std.int(character.body.y * 1000.0),
@@ -2199,7 +2200,8 @@ final class CaxecraftApp {
 						playerOptions: {
 							entityId: ordinaryPlayer.id,
 							initialHealth: ordinaryPlayer.vitals.health,
-							aquaticProfile: ordinaryPlayer.aquaticProfile
+							// Test Play starts with the starter kit, so no worn suit either.
+							aquaticProfile: contentRegistry.defaultAquaticProfile()
 						}
 					}) {
 						case EditorTestPlayRejected(_):
@@ -2253,7 +2255,6 @@ final class CaxecraftApp {
 										inventoryFullReason: inventoryFullReason,
 										recoveryFeedback: recoveryFeedback,
 										recoveryFeedbackFrames: recoveryFeedbackFrames,
-										aquaticEquipmentCode: aquaticEquipmentCode,
 										aquaticEquipmentFrames: aquaticEquipmentFrames,
 										campaignLevel: campaignLevel,
 										pendingCampaignLevel: pendingCampaignLevel,
@@ -2304,7 +2305,6 @@ final class CaxecraftApp {
 									inventoryFullReason = InventoryFullReason.None;
 									recoveryFeedback = RecoveryDecision.NotRecoveryItem;
 									recoveryFeedbackFrames = 0;
-									aquaticEquipmentCode = -1;
 									aquaticEquipmentFrames = 0;
 									terrainRenderer.invalidateAll();
 									editorNavigation.release();
@@ -2447,6 +2447,12 @@ final class CaxecraftApp {
 		if (label == "level-selection")
 			return "caxecraft-pilot-runtime-level-selection.png";
 		return "caxecraft-pilot-runtime-final.png";
+	}
+
+	/** Name the worn suit for a pilot observation, or `none`. */
+	static function aquaticEquipmentName(view:GameView):String {
+		final equipment = view.aquaticEquipment;
+		return equipment == null ? "none" : equipment.item.text();
 	}
 
 	/** Recover the authored dialogue ID that matches one validated runtime ID. */

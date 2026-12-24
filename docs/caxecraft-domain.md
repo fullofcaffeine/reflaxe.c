@@ -397,6 +397,15 @@ validated content item, effect, game mode, or mod may resolve to stronger
 control, longer breath, underwater mining, or cold protection. This keeps
 mechanics reusable and content data-owned.
 
+A worn suit stays with the player through a level change and a defeat. The
+session keeps one `AquaticEquipment` value, which pairs the item with its
+profile, and `GameView` publishes it. The icon and the breath limit therefore
+come from the same owner. Each level has a new session, so `PlayerBelongings`
+takes the value out of the old session and puts the suit on in the new one. A
+doorway level may be prepared before the player finds the suit; for that reason
+level loading always uses the ordinary profile. Editor Test Play also starts
+with the ordinary profile, and the ordinary game keeps its own session meanwhile.
+
 The focused `test:caxecraft-aquatics` lane owns the behavior assertions in
 Haxe. It covers dry, shallow, floating, submerged, and waterline states;
 hysteresis; rising and descending; generic enhanced capabilities; breath loss,

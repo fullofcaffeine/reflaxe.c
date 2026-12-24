@@ -25,6 +25,7 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaReader;
 import caxecraft.content.RuntimeAssetInventory.RuntimeAssetFacts;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.ActorControllerProfile.WanderChaseMeleeProfile;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
 import caxecraft.domain.BlockKind;
@@ -434,25 +435,17 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	public function itemPresentation(code:Int):Null<RuntimePresentation>
 		return isValidItemStorageCode(code) ? items[code].presentation : null;
 
-	/** True when the selected item supplies an aquatic-profile override. */
-	public function itemProvidesAquaticProfile(code:Int):Bool
-		return isValidItemStorageCode(code) && switch items[code].aquaticProfile {
-			case NoRuntimeReference: false;
-			case RuntimeReferenceReady(_): true;
+	/** Return what one item does when worn in water, or null when it is no suit. */
+	public function itemAquaticEquipment(code:Int):Null<AquaticEquipment> {
+		if (!isValidItemStorageCode(code))
+			return null;
+		final item = items[code];
+		return switch item.aquaticProfile {
+			case NoRuntimeReference: null;
+			case RuntimeReferenceReady(reference):
+				final definition = findAquatic(reference.id);
+				definition == null ? null : {item: new ContentId(item.id), profile: definition.profile()};
 		};
-
-	/** Return an item's aquatic profile, falling back only for an invalid caller code. */
-	public function itemAquaticProfile(code:Int):AquaticProfile {
-		if (isValidItemStorageCode(code)) {
-			switch items[code].aquaticProfile {
-				case RuntimeReferenceReady(reference):
-					final definition = findAquatic(reference.id);
-					if (definition != null)
-						return definition.profile();
-				case NoRuntimeReference:
-			}
-		}
-		return defaultAquaticProfile();
 	}
 
 	/** Return the schema-validated default movement/survival profile. */

@@ -2,6 +2,7 @@
 #define HXC_CAXECRAFT_DOMAIN_GAME_SESSION_H_INCLUDED
 
 #include "hxc/detail/program_types.h"
+#include "hxc/modules/caxecraft/domain/AquaticEquipment.h"
 #include "hxc/modules/caxecraft/domain/Character.h"
 #include "hxc/modules/caxecraft/domain/CharacterIntent.h"
 #include "hxc/modules/caxecraft/domain/EntityStore.h"
@@ -21,6 +22,7 @@ struct hxc_caxecraft_domain_GameSession {
   struct hxc_array_ref *hxc_actorControllers;
   struct hxc_array_ref *hxc_actorControllerEvents;
   struct hxc_caxecraft_domain_PlayerAgent hxc_localPlayer;
+  struct hxc_optional_caxecraft_domain_AquaticEquipment hxc_aquaticEquipment;
   int32_t hxc_completedTicks;
   struct hxc_caxecraft_scenario_CaxeFlowExecutor *hxc_flowExecutor;
   struct hxc_array_ref *hxc_flowBlockStorageCodes;
@@ -186,7 +188,7 @@ bool hxc_caxecraft_domain_GameSession_characterAcceptsMeleeDamage(struct hxc_cax
 
 void hxc_caxecraft_domain_GameSession_clearActorControllerEvents(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 
-struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticProfile hxc_l_replacement);
+struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticEquipment hxc_l_equipment);
 
 struct hxc_caxecraft_domain_AuthoredInventoryItemResult hxc_caxecraft_domain_GameSession_collectAuthoredInventoryItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, struct hxc_caxecraft_gameplay_ItemDefinition hxc_l_item, int32_t hxc_l_quantity);
 
@@ -273,6 +275,8 @@ bool hxc_caxecraft_domain_GameSession_triggerZoneSegmentCrosses(struct hxc_caxec
 struct hxc_caxecraft_domain_LocalRecoveryResult hxc_caxecraft_domain_GameSession_useSelectedRecovery(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, hxc_string hxc_l_itemType);
 
 struct hxc_caxecraft_domain_GameView hxc_caxecraft_domain_GameSession_view(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
+
+struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_GameSession_wearAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_AquaticEquipment hxc_l_equipment);
 
 const uint8_t *hxc_caxecraft_domain_GameSession_worldView(struct hxc_caxecraft_domain_GameSession *hxc_l_self, size_t *hxc_l_returned_span_length);
 

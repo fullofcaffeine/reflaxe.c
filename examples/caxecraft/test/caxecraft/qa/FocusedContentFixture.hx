@@ -14,6 +14,7 @@ import caxecraft.content.LevelContentResolver.StatefulObjectCollisionProfile;
 import caxecraft.content.LevelContentResolver.StatefulObjectBounds;
 import caxecraft.content.LevelContentResolver.StatefulObjectStateMechanics;
 import caxecraft.domain.ActorControllerProfile;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
 import caxecraft.domain.BlockKind;
@@ -36,9 +37,12 @@ import caxecraft.scenario.ScenarioContentRegistry;
 function standardAquaticProfile():AquaticProfile
 	return createAquaticProfile(120, 4, 0.35, 14.0, 20.0, 12.0, 0.18, 20, false, false);
 
-/** Equipped Tideweave movement and survival facts expected by session tests. */
-function tideweaveAquaticProfile():AquaticProfile
-	return createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true);
+/** One suit with the Tideweave movement and survival facts, for session tests. */
+function tideweaveEquipment():AquaticEquipment
+	return {
+		item: new ContentId("caxecraft:tideweave-suit"),
+		profile: createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true)
+	};
 
 /** Build one synthetic item so mechanics tests do not depend on a content pack. */
 function testItem(name:String, use:ItemUse, placedBlock:BlockKind):ItemDefinition

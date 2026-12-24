@@ -15292,8 +15292,9 @@ bool hxc_caxecraft_content_RuntimeContentRegistry_isAirBlock(struct hxc_caxecraf
   return hxc_l_tmp_string_equality_result_n2;
 }
 
-struct hxc_caxecraft_domain_AquaticProfile hxc_caxecraft_content_RuntimeContentRegistry_itemAquaticProfile(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, int32_t hxc_l_code)
+struct hxc_optional_caxecraft_domain_AquaticEquipment hxc_caxecraft_content_RuntimeContentRegistry_itemAquaticEquipment(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, int32_t hxc_l_code)
 {
+  hxc_string hxc_l_tmp_record_field_item_owner_n7 = { 0 };
   bool hxc_l_tmp_short_circuit_result_n2 = hxc_l_code >= 0;
   if (hxc_l_code >= 0)
   {
@@ -15309,69 +15310,79 @@ struct hxc_caxecraft_domain_AquaticProfile hxc_caxecraft_content_RuntimeContentR
     }
     hxc_l_tmp_short_circuit_result_n2 = hxc_l_code < hxc_l_tmp_array_length_result_n1;
   }
-  if (hxc_l_tmp_short_circuit_result_n2)
+  if (!hxc_l_tmp_short_circuit_result_n2)
   {
-    if (hxc_l_self == NULL)
-    {
-      abort();
-    }
-    struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_self).hxc_items;
-    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_array_get_result_n4;
-    if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n3, (size_t)hxc_l_code, &hxc_l_tmp_array_get_result_n4) != HXC_STATUS_OK)
-    {
-      abort();
-    }
-    if (hxc_l_tmp_array_get_result_n4 == NULL)
-    {
-      abort();
-    }
-    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n5 = (*hxc_l_tmp_array_get_result_n4).hxc_aquaticProfile;
-    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_g = hxc_l_tmp_class_field_load_result_n5;
-    switch (hxc_l_g.hxc_tag) {
-      case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
-        {
-          break;
-        }
-      case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
-        {
-          if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady)
-          {
-            abort();
-          }
-          struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n8 = hxc_l_g.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference;
-          struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_reference = hxc_l_tmp_enum_payload_project_n8;
-          struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n9 = hxc_l_reference;
-          if (hxc_l_tmp_load_result_n9 == NULL)
-          {
-            abort();
-          }
-          hxc_string hxc_l_tmp_class_field_load_result_n10 = (*hxc_l_tmp_load_result_n9).hxc_id;
-          struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_tmp_instance_call_result_n11 = hxc_caxecraft_content_RuntimeContentRegistry_findAquatic(hxc_l_self, hxc_l_tmp_class_field_load_result_n10);
-          struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_definition = hxc_l_tmp_instance_call_result_n11;
-          if (hxc_l_definition != NULL)
-          {
-            struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_tmp_load_result_n13 = hxc_l_definition;
-            if (hxc_l_tmp_load_result_n13 == NULL)
-            {
-              abort();
-            }
-            struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_instance_call_result_n14 = hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition_profile(hxc_l_tmp_load_result_n13);
-            return hxc_l_tmp_instance_call_result_n14;
-          }
-          break;
-        }
-      default:
-        {
-          abort();
-        }
-    }
+    return (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = false };
   }
   if (hxc_l_self == NULL)
   {
     abort();
   }
-  struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_instance_call_result_n15 = hxc_caxecraft_content_RuntimeContentRegistry_defaultAquaticProfile(hxc_l_self);
-  return hxc_l_tmp_instance_call_result_n15;
+  struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_self).hxc_items;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_array_get_result_n4;
+  if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n3, (size_t)hxc_l_code, &hxc_l_tmp_array_get_result_n4) != HXC_STATUS_OK)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_item = hxc_l_tmp_array_get_result_n4;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_load_result_n5 = hxc_l_item;
+  if (hxc_l_tmp_load_result_n5 == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n6 = (*hxc_l_tmp_load_result_n5).hxc_aquaticProfile;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_g = hxc_l_tmp_class_field_load_result_n6;
+  switch (hxc_l_g.hxc_tag) {
+    case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
+      {
+        return (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = false };
+      }
+    case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
+      {
+        break;
+      }
+    default:
+      {
+        abort();
+      }
+  }
+  if (hxc_l_g.hxc_tag != hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_enum_payload_project_n9 = hxc_l_g.hxc_payload.hxc_RuntimeReferenceReady.hxc_reference;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_reference = hxc_l_tmp_enum_payload_project_n9;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeReference *hxc_l_tmp_load_result_n10 = hxc_l_reference;
+  if (hxc_l_tmp_load_result_n10 == NULL)
+  {
+    abort();
+  }
+  hxc_string hxc_l_tmp_class_field_load_result_n11 = (*hxc_l_tmp_load_result_n10).hxc_id;
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_tmp_instance_call_result_n12 = hxc_caxecraft_content_RuntimeContentRegistry_findAquatic(hxc_l_self, hxc_l_tmp_class_field_load_result_n11);
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_definition = hxc_l_tmp_instance_call_result_n12;
+  if (!(hxc_l_definition == NULL))
+  {
+    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_load_result_n14 = hxc_l_item;
+    if (hxc_l_tmp_load_result_n14 == NULL)
+    {
+      abort();
+    }
+    hxc_string hxc_l_tmp_class_field_load_result_n15 = (*hxc_l_tmp_load_result_n14).hxc_base.hxc_id;
+    hxc_l_tmp_record_field_item_owner_n7 = hxc_l_tmp_class_field_load_result_n15;
+    if (hxc_string_retain(hxc_l_tmp_record_field_item_owner_n7) != HXC_STATUS_OK)
+    {
+      abort();
+    }
+    hxc_string hxc_l_tmp_record_field_item_owned_load_result_n16 = hxc_l_tmp_record_field_item_owner_n7;
+    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition *hxc_l_tmp_load_result_n17 = hxc_l_definition;
+    if (hxc_l_tmp_load_result_n17 == NULL)
+    {
+      abort();
+    }
+    struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_instance_call_result_n18 = hxc_caxecraft_content_RuntimeContentPack_RuntimeAquaticDefinition_profile(hxc_l_tmp_load_result_n17);
+    return (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = true, .hxc_value = (struct hxc_caxecraft_domain_AquaticEquipment){ .hxc_item = hxc_l_tmp_record_field_item_owned_load_result_n16, .hxc_profile = hxc_l_tmp_instance_call_result_n18 } };
+  }
+  return (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = false };
 }
 
 struct hxc_optional_caxecraft_gameplay_ItemDefinition hxc_caxecraft_content_RuntimeContentRegistry_itemDefinition(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, hxc_string hxc_l_id)
@@ -15634,59 +15645,6 @@ struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeC
   }
   struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_class_field_load_result_n5 = (*hxc_l_tmp_array_get_result_n4).hxc_presentation;
   return hxc_l_tmp_class_field_load_result_n5;
-}
-
-bool hxc_caxecraft_content_RuntimeContentRegistry_itemProvidesAquaticProfile(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, int32_t hxc_l_code)
-{
-  bool hxc_l_tmp_short_circuit_result_n2 = hxc_l_code >= 0;
-  if (hxc_l_code >= 0)
-  {
-    if (hxc_l_self == NULL)
-    {
-      abort();
-    }
-    struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n0 = (*hxc_l_self).hxc_items;
-    int32_t hxc_l_tmp_array_length_result_n1;
-    if (hxc_array_ref_length(hxc_l_tmp_class_field_load_result_n0, &hxc_l_tmp_array_length_result_n1) != HXC_STATUS_OK)
-    {
-      abort();
-    }
-    hxc_l_tmp_short_circuit_result_n2 = hxc_l_code < hxc_l_tmp_array_length_result_n1;
-  }
-  if (!hxc_l_tmp_short_circuit_result_n2)
-  {
-    return false;
-  }
-  if (hxc_l_self == NULL)
-  {
-    abort();
-  }
-  struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_self).hxc_items;
-  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeItemDefinition *hxc_l_tmp_array_get_result_n4;
-  if (hxc_array_ref_get_copy(hxc_l_tmp_class_field_load_result_n3, (size_t)hxc_l_code, &hxc_l_tmp_array_get_result_n4) != HXC_STATUS_OK)
-  {
-    abort();
-  }
-  if (hxc_l_tmp_array_get_result_n4 == NULL)
-  {
-    abort();
-  }
-  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference hxc_l_tmp_class_field_load_result_n5 = (*hxc_l_tmp_array_get_result_n4).hxc_aquaticProfile;
-  switch (hxc_l_tmp_class_field_load_result_n5.hxc_tag) {
-    case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_NoRuntimeReference:
-      {
-        break;
-      }
-    case hxc_caxecraft_content_RuntimeContentPack_RuntimeOptionalReference_RuntimeReferenceReady:
-      {
-        return true;
-      }
-    default:
-      {
-        abort();
-      }
-  }
-  return false;
 }
 
 int32_t hxc_caxecraft_content_RuntimeContentRegistry_itemStorageCode(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, hxc_string hxc_l_id)

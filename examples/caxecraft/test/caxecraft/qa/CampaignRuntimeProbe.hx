@@ -28,6 +28,7 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadError;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.qa.LevelChangeProbe.checkLevelChange;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
@@ -51,6 +52,9 @@ import haxe.io.Bytes;
  *   CAXEMAP pipeline and publish it; publication invariants and the generated-C
  *   ABI observer are the oracle. Dynamic digests prove Eval/native agreement,
  *   not independent truth about one campaign's decoration.
+ *
+ * - Given a small synthetic map loaded as two levels, `LevelChangeProbe` moves
+ *   one player between them; the items that the player had are the oracle.
  *
  * The probe intentionally makes no graphical transition, save, editor, ZIP,
  * or arbitrary-campaign claim. Those remain broader owners after this tracer.
@@ -110,6 +114,14 @@ function selfCheck():Int {
 	};
 	if (!verifySchemaRejections(schemaFixture()))
 		return 5;
+
+	final levelChangeMap = switch store.read("test/fixtures/caxemap/runtime-level-change.caxemap") {
+		case PackageBytesRead(value): value.bytes;
+		case PackageBytesRejected(_): return 131;
+	};
+	final levelChangeFailure = checkLevelChange(levelChangeMap, initial.registry());
+	if (levelChangeFailure != 0)
+		return levelChangeFailure;
 
 	final entry = manifest.entryLevel();
 	final forward = manifest.unambiguousTransitionFrom(entry.id);

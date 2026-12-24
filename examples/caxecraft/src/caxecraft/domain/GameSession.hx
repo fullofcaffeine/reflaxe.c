@@ -254,6 +254,14 @@ final class GameSession extends SessionStorageBase {
 	/** Human-control binding; it names the store entry and owns no character copy. */
 	var localPlayer:PlayerAgent;
 
+	/**
+		The suit that the local player wears, or null for ordinary swimming.
+
+		Only `wearAquaticEquipment` sets it, together with the character's aquatic
+		profile. The shown item and the real ability therefore change together.
+	**/
+	var aquaticEquipment:Null<AquaticEquipment> = null;
+
 	/** Number of fixed simulation steps that this session has committed. */
 	var completedTicks:Int = 0;
 
@@ -727,11 +735,13 @@ final class GameSession extends SessionStorageBase {
 		`EntityStore.put` completes before the binding changes, so a rejected
 		character leaves the session unbound. The small `PlayerAgent` stores only the
 		accepted identity; it never creates a second body, vitals, or aquatic state.
+		A newly bound character wears no equipment.
 	**/
 	public function bindLocalPlayer(character:Character):Bool {
 		if (!entities.put(character))
 			return false;
 		localPlayer = bindPlayerAgent(character.id);
+		aquaticEquipment = null;
 		return true;
 	}
 
@@ -1119,6 +1129,7 @@ final class GameSession extends SessionStorageBase {
 		return {
 			valid: isValidCharacter(character),
 			localPlayer: character,
+			aquaticEquipment: aquaticEquipment,
 			completedTicks: completedTicks
 		};
 	}
@@ -1228,15 +1239,30 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
-		Collect one active authored item and adopt its validated aquatic capability.
+		Put validated aquatic equipment on the local player.
 
-		The caller resolves content data into `replacement`; it never receives the
+		The player gets the item's breath and movement rules and keeps the breath
+		already spent, so changing a suit under water is not a free refill. The item
+		stays on after a defeat. An unresolved result leaves everything unchanged.
+	**/
+	public function wearAquaticEquipment(equipment:AquaticEquipment):LocalCharacterCommandResult {
+		final original = readLocalPlayer();
+		final committed = commitLocalCharacter(original, adoptCharacterProfile(original, equipment.profile));
+		if (committed.resolved)
+			aquaticEquipment = equipment;
+		return committed;
+	}
+
+	/**
+		Collect one active authored item and wear it as aquatic equipment.
+
+		The caller resolves content data into `equipment`; it never receives the
 		item buffer. The session first proves the item and character exist, then
 		reserves room for its CaxeFlow event, commits the character profile, clears the
 		item flag, and queues that event. Rejection leaves the character, item, and
 		flow unchanged.
 	**/
-	public function collectAuthoredAquaticEquipment(index:Int, replacement:AquaticProfile):AuthoredAquaticEquipmentResult {
+	public function collectAuthoredAquaticEquipment(index:Int, equipment:AquaticEquipment):AuthoredAquaticEquipmentResult {
 		final original = readLocalPlayer();
 		if (!isValidCharacter(original)) {
 			return {
@@ -1259,7 +1285,7 @@ final class GameSession extends SessionStorageBase {
 				resolved: false
 			};
 		}
-		final committed = commitLocalCharacter(original, adoptCharacterProfile(original, replacement));
+		final committed = wearAquaticEquipment(equipment);
 		if (committed.resolved) {
 			authoredItemStorage[index] = 0;
 			queueAuthoredItemCollected(index);

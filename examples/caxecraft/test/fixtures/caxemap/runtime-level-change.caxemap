@@ -1,0 +1,33 @@
+CAXEMAP 1
+feature required caxecraft:core
+map qa.runtime-level-change
+asset-pack packs/caxecraft/base
+title literal "Level change runtime probe"
+mode adventure
+world 32 16 32
+palette 0 caxecraft:air
+palette 1 caxecraft:bedrock
+chunk world.base 0 0 0 32 16 32
+  run 1 512
+  run 0 15872
+end chunk
+fluid water.fixture caxecraft:water volume 30 1 30 1 1 1
+object guide.nia
+  tag friend
+  placement npc caxecraft:nia dialogue.guide 8500 1000 8500 270
+end object
+object item.suit
+  tag equipment
+  placement item caxecraft:tideweave-suit 1 1500 1000 3500 0
+end object
+object player.start
+  tag player
+  placement player-spawn 1500 1000 3500 0
+end object
+dialogue dialogue.guide
+  line speaker guide.nia literal "Take the suit with you."
+end dialogue
+objective objective.travel active title literal "Travel"
+  body literal "Go to the next level."
+end objective
+end-map

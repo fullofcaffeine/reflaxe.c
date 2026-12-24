@@ -4,6 +4,7 @@ import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanError;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanResult;
 import caxecraft.content.ActorIdentityPlanner.actorEntityId;
 import caxecraft.content.ActorIdentityPlanner.planActorIdentities;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.Character.start as startCharacter;
@@ -22,7 +23,7 @@ import caxecraft.scenario.ScenarioId;
 import caxecraft.qa.FocusedContentFixture.holding;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
 import caxecraft.qa.FocusedContentFixture.testItem;
-import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.tideweaveEquipment;
 
 /**
 	Executable specification for session ownership and gameplay operations.
@@ -167,17 +168,20 @@ function selfCheck():Int {
 		return 33;
 	if (!session.activateAuthoredItemDuringLoad(0))
 		return 45;
-	final aquaticEquipment = session.collectAuthoredAquaticEquipment(0, tideweaveAquaticProfile());
+	if (session.view().aquaticEquipment != null)
+		return 51;
+	final aquaticEquipment = session.collectAuthoredAquaticEquipment(0, tideweaveEquipment());
 	if (!aquaticEquipment.resolved
 		|| !aquaticEquipment.collected
 		|| aquaticEquipment.character.id != localId
 		|| aquaticEquipment.character.aquaticProfile.maximumBreathTicks != 1200
 		|| session.authoredItemIsActive(0))
 		return 22;
-	final repeatedEquipment = session.collectAuthoredAquaticEquipment(0, localProfile);
+	final repeatedEquipment = session.collectAuthoredAquaticEquipment(0, {item: lantern.id, profile: localProfile});
 	if (!repeatedEquipment.resolved
 		|| repeatedEquipment.collected
 		|| repeatedEquipment.character.aquaticProfile.maximumBreathTicks != 1200
+		|| !wears(session, tideweaveEquipment())
 		|| session.authoredItemIsActive(0))
 		return 23;
 	if (!session.activateAuthoredItemDuringLoad(0))
@@ -240,7 +244,8 @@ function selfCheck():Int {
 		|| revived.character.id != localId
 		|| revived.character.body.x != 4.5
 		|| revived.character.vitals.health != 6
-		|| session.readLocalPlayer().body.x != 4.5)
+		|| session.readLocalPlayer().body.x != 4.5
+		|| !wears(session, tideweaveEquipment()))
 		return 28;
 	final firstTick = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
@@ -364,6 +369,15 @@ function checkActorIdentityPlanning():Int {
 			return 43;
 	}
 	return 0;
+}
+
+/** True when the shown item and the real ability both belong to one suit. */
+private function wears(session:GameSession, expected:AquaticEquipment):Bool {
+	final view = session.view();
+	final worn = view.aquaticEquipment;
+	return worn != null
+		&& worn.item.text() == expected.item.text()
+		&& view.localPlayer.aquaticProfile.maximumBreathTicks == expected.profile.maximumBreathTicks;
 }
 
 /** Stable cross-target summary of the assembled candidate's owned state. */
