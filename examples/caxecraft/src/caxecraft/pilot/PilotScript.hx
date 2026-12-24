@@ -5,6 +5,7 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.gameplay.Recovery.BERRY_HEALTH;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.StarterKit.starterStacks;
 import caxecraft.pilot.GameInputFrame.GameInputFrames;
 import caxecraft.pilot.PilotCheckpoint.PilotCheckpointKind;
 import caxecraft.pilot.PilotCatalog.pilotFrameLimit;
@@ -102,17 +103,9 @@ final class PilotScript {
 			frame++;
 		}
 		hash = mix(hash, initialHealth(name));
-		final inventory = initialInventory(name);
-		hash = mix(hash, inventory.selected);
-		hash = mix(hash, inventory.grass);
-		hash = mix(hash, inventory.dirt);
-		hash = mix(hash, inventory.stone);
-		hash = mix(hash, inventory.haxeforge);
-		hash = mix(hash, inventory.sword);
-		hash = mix(hash, inventory.berries);
-		hash = mix(hash, inventory.bread);
-		hash = mix(hash, inventory.lantern);
-		return mix(hash, inventory.sand);
+		for (stack in starterStacks())
+			hash = mix(hash, stack.quantity);
+		return mix(hash, fillsBlockStacks(name) ? 1 : 0);
 	}
 
 	public static function frameLimit(name:PilotScriptName):Int
@@ -301,17 +294,17 @@ final class PilotScript {
 	/**
 	 * Initial state owned by a deterministic native pilot, never release play.
 	 *
-	 * Exact full stacks make rejection paths reproducible. The mining pilot fills
-	 * all three collectable block stacks because terrain material is a world fact,
-	 * not something an input script should duplicate or guess.
+	 * The caller supplies the ordinary starter kit, already resolved through its
+	 * content pack. Exact full stacks make rejection paths reproducible. The mining
+	 * pilot fills every stack that places terrain, because terrain material is a
+	 * world fact, not something an input script should duplicate or guess.
 	 */
-	public static function initialInventory(name:PilotScriptName):InventoryState {
-		final starter = Inventory.starter();
-		if (name == FullInventoryMining)
-			return Inventory.make(starter.selected, Inventory.MAX_STACK, Inventory.MAX_STACK, Inventory.MAX_STACK, starter.haxeforge, starter.sword,
-				starter.berries, starter.bread, starter.lantern, Inventory.MAX_STACK);
-		return starter;
-	}
+	public static function initialInventory(name:PilotScriptName, starter:InventoryState):InventoryState
+		return fillsBlockStacks(name) ? Inventory.fillPlaceable(starter) : starter;
+
+	/** True for the one pilot that starts with no room for another block. */
+	static inline function fillsBlockStacks(name:PilotScriptName):Bool
+		return name == FullInventoryMining;
 
 	public static inline function complete(name:PilotScriptName, frameNumber:Int):Bool
 		return frameNumber >= frameLimit(name) - 1;

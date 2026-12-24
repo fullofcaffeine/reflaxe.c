@@ -134,10 +134,11 @@ reference description are checked in.
 All atlases use row-major coordinates from the top left. The validator pins the
 exact semantic cell order, the complete asset-directory file set, and a minimal
 PNG metadata profile containing only sRGB intent and pixel dimensions. Future
-Runtime coordinates are centralized as typed `ItemKind`/hotbar mappings in
-`CaxecraftAtlas` and material/face mappings in `TerrainAtlas`; adding a used
-cell requires updating one presentation table and the manifest-owned semantic
-order rather than scattering integer rectangles through gameplay.
+Item icons are named by the content pack and drawn by `AuthoredItemRenderer`, so
+a new item can use any declared cell without a Haxe change. Material and face
+mappings are centralized in `TerrainAtlas`; adding a used terrain cell requires
+updating that presentation table and the manifest-owned semantic order rather
+than scattering integer rectangles through gameplay.
 
 `atlases/cutscene-editor.png` is the design source for the planned visual
 cinematic tools. Its 16 cells cover camera placement and movement, shot

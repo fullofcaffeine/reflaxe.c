@@ -42,18 +42,21 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.Vitals.applyDamage;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
-import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
-import caxecraft.gameplay.BerryDropState;
+import caxecraft.gameplay.ItemDrop.anyInRange as anyItemDropInRange;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Inventory;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
+import caxecraft.gameplay.StarterKit.starterInventory;
 import caxecraft.gameplay.SwordCombat.SwordStrike;
 import caxecraft.gameplay.SwordCombat.decideAmong as decideSwordStrike;
 import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
 import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.testItem;
 import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
@@ -124,6 +127,9 @@ function main():Void {
 /** Return zero, or the stable number of the first broken loading invariant. */
 function selfCheck():Int {
 	final registry = new FocusedContentRegistry();
+	final bread:Null<ItemDefinition> = registry.itemDefinition(new ContentId("caxecraft:bread"));
+	if (bread == null)
+		return 200;
 	final options:LevelPlayerOptions = {
 		entityId: EntityId.fromValidatedStorageCode(1),
 		initialHealth: MAX_HEALTH,
@@ -191,7 +197,8 @@ function selfCheck():Int {
 	final initialFlowTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!initialFlowTick.committed
 		|| initialFlowTick.flow == null
@@ -222,7 +229,8 @@ function selfCheck():Int {
 	final flowTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!flowTick.committed || flowTick.flow == null)
 		return 107;
@@ -264,12 +272,14 @@ function selfCheck():Int {
 	final gateApproach = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	final gateBlocked = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!gateApproach.committed
 		|| !gateBlocked.committed
@@ -281,7 +291,8 @@ function selfCheck():Int {
 	final statefulTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!statefulTick.committed
 		|| statefulTick.flow == null
@@ -300,7 +311,8 @@ function selfCheck():Int {
 	final gatePassed = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!gatePassed.committed || gatePassed.character.body.x <= gateBlocked.character.body.x)
 		return 123;
@@ -310,7 +322,8 @@ function selfCheck():Int {
 		final zoneExit = flowSession.tick({
 			intent: aquaticInput(1.0, 0.0, false, false),
 			damagePolicy: CharacterDamagePolicy.Invulnerable,
-			waterUpdateBudget: 0
+			waterUpdateBudget: 0,
+			inventory: Inventory.empty()
 		});
 		if (!zoneExit.committed || zoneExit.flow == null || zoneExit.flow.diagnostics.length != 0)
 			return 124;
@@ -321,13 +334,17 @@ function selfCheck():Int {
 	}
 	if (leaveRuleCount != 1)
 		return 125;
-	final collected = flowSession.collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), ItemKind.Bread, 2);
-	if (!collected.resolved || collected.collected != 2 || collected.inventory.bread != 2 || flowSession.authoredItemIsActive(0))
+	final collected = flowSession.collectAuthoredInventoryItem(0, Inventory.empty(), bread, 2);
+	if (!collected.resolved
+		|| collected.collected != 2
+		|| Inventory.countItem(collected.inventory, bread.id) != 2
+		|| flowSession.authoredItemIsActive(0))
 		return 112;
 	final collectionTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!collectionTick.committed
 		|| collectionTick.flow == null
@@ -338,14 +355,15 @@ function selfCheck():Int {
 		return 113;
 	if (!flowSession.activateAuthoredItemDuringLoad(0))
 		return 114;
-	final fullInventory = Inventory.make(0, 0, 0, 0, 0, 0, 0, Inventory.MAX_STACK, 0);
-	final rejectedCollection = flowSession.collectAuthoredInventoryItem(0, fullInventory, ItemKind.Bread, 2);
+	final fullInventory = Inventory.fromStacks(0, [{item: bread, quantity: bread.maximumStack}]);
+	final rejectedCollection = flowSession.collectAuthoredInventoryItem(0, fullInventory, bread, 2);
 	if (!rejectedCollection.resolved || rejectedCollection.collected != 0 || !flowSession.authoredItemIsActive(0))
 		return 115;
 	final rejectedCollectionTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!rejectedCollectionTick.committed || rejectedCollectionTick.flow == null || rejectedCollectionTick.flow.firedRules.length != 0)
 		return 116;
@@ -355,7 +373,8 @@ function selfCheck():Int {
 	final equipmentTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!equipmentTick.committed
 		|| equipmentTick.flow == null
@@ -372,7 +391,8 @@ function selfCheck():Int {
 	final defeatTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!defeatTick.committed
 		|| defeatTick.flow == null
@@ -445,7 +465,7 @@ function selfCheck():Int {
 	if (firstEditorRun == null || firstEditorRun.generationId().value() != 4)
 		return 131;
 	final editorRunItemsBefore = firstEditorRun.semanticTrace().activeItems;
-	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), ItemKind.Bread, 2);
+	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.empty(), bread, 2);
 	if (!editorRunPickup.resolved
 		|| editorRunPickup.collected != 2
 		|| firstEditorRun.semanticTrace().activeItems != editorRunItemsBefore - 1)
@@ -662,8 +682,8 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		case PlayableLevelCreated(owner): owner;
 		case PlayableLevelCreationRejected(_): return 147;
 	};
-	final swordReady = Inventory.select(Inventory.starter(), 4);
-	if (!Inventory.selectedIs(swordReady, ItemKind.CopperSword) || swordReady.sword <= 0)
+	final swordReady = Inventory.select(starterInventory(registry), 4);
+	if (Inventory.selectedUse(swordReady) != ItemUse.MeleeSword || Inventory.countAt(swordReady, 4) != 1)
 		return 150;
 	final peacefulSession = peacefulOwner.session();
 	final peacefulPlayer = peacefulSession.view().localPlayer;
@@ -741,11 +761,12 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 
 	// Each defeated enemy adds its own drop, a standing one adds none, and a
 	// drop in reach is found even when it is not the first one listed.
-	final alphaDrop = berryDropFromDefeatedCharacter(defeatedObservation(alpha).character, 2);
-	final betaDrop = berryDropFromDefeatedCharacter(defeatedObservation(beta).character, 3);
-	final standingDrop = berryDropFromDefeatedCharacter(alpha.character, 2);
-	final noDrops:Array<BerryDropState> = [];
-	final drops = withBerryDrop(withBerryDrop(noDrops, alphaDrop), betaDrop);
+	final berries = testItem("berries", ConsumeOneHeart, Air);
+	final alphaDrop = itemDropFromDefeatedCharacter(defeatedObservation(alpha).character, berries, 2);
+	final betaDrop = itemDropFromDefeatedCharacter(defeatedObservation(beta).character, berries, 3);
+	final standingDrop = itemDropFromDefeatedCharacter(alpha.character, berries, 2);
+	final noDrops:Array<ItemDropState> = [];
+	final drops = withItemDrop(withItemDrop(noDrops, alphaDrop), betaDrop);
 	// One block east and half a block north of enemy.beta reaches its drop
 	// but not enemy.alpha's.
 	final nearBetaX = beta.character.body.x + 1.0;
@@ -755,11 +776,11 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		|| drops.length != 2
 		|| drops[0].amount != 2
 		|| drops[1].amount != 3
-		|| withBerryDrop(drops, standingDrop).length != 2
+		|| withItemDrop(drops, standingDrop).length != 2
 		|| noDrops.length != 0
-		|| anyBerryDropInRange(drops, px, twoPlayer.body.y, pz)
-		|| anyBerryDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
-		|| !anyBerryDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
+		|| anyItemDropInRange(drops, px, twoPlayer.body.y, pz)
+		|| anyItemDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
+		|| !anyItemDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
 		return 158;
 	return 0;
 }
@@ -811,7 +832,8 @@ function idleFlowTick(session:caxecraft.domain.GameSession):Null<FlowTickResult>
 	final result = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	return result.committed && result.flow != null && result.flow.diagnostics.length == 0 ? result.flow : null;
 }

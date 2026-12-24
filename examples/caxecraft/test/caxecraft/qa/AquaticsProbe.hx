@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.Inventory;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.Character.applyAttack as applyCharacterAttack;
@@ -273,7 +274,8 @@ function trace():Int {
 		final result = session.tick({
 			intent: aquaticInput(1.0, 0.25, ascend, descend),
 			damagePolicy: CharacterDamagePolicy.Survival,
-			waterUpdateBudget: 0
+			waterUpdateBudget: 0,
+			inventory: Inventory.empty()
 		});
 		if (!result.committed)
 			return 0;

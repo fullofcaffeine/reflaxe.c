@@ -27,6 +27,10 @@ import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.ActorControllerProfile.WanderChaseMeleeProfile;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
+import caxecraft.domain.BlockKind;
+import caxecraft.domain.World;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioContentRegistry;
 import haxe.io.Bytes;
@@ -46,17 +50,6 @@ enum RuntimeContentPackResult {
 
 	/** No partial registry escaped the failed candidate. */
 	RuntimeContentPackRejected(diagnostic:RuntimeSchemaDiagnostic);
-}
-
-/** Closed item actions implemented by the current game engine. */
-enum RuntimeItemUseProfile {
-	ConsumeOneHeart;
-	EquipAquatic;
-	HaxeforgeTool;
-	LightSource;
-	MeleeSword;
-	NoItemUse;
-	PlaceBlock;
 }
 
 /** Reviewed visual asset/cell pair with its manifest-ordered cell index. */
@@ -391,7 +384,7 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return code >= 0 && code < items.length;
 
 	/** Return the selected item's closed action after validating its code. */
-	public function itemUseProfile(code:Int):RuntimeItemUseProfile
+	public function itemUseProfile(code:Int):ItemUse
 		return isValidItemStorageCode(code) ? items[code].useProfile : NoItemUse;
 
 	/** Return the selected item's stable content ID, or an empty value for an invalid code. */
@@ -406,6 +399,35 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 			case RuntimeReferenceReady(reference): blockStorageCode(new ContentId(reference.id));
 			case NoRuntimeReference: -1;
 		};
+	}
+
+	/**
+		Return the gameplay facts of one pack-local item, or null for a bad code.
+
+		This is the only conversion from pack data to an inventory item. Because it
+		reads no item name, an item added to the pack works without a Haxe change.
+	**/
+	public function itemDefinitionAt(code:Int):Null<ItemDefinition> {
+		if (!isValidItemStorageCode(code))
+			return null;
+		final item = items[code];
+		final placedCode = itemPlacementBlockStorageCode(code);
+		return {
+			id: new ContentId(item.id),
+			maximumStack: item.maximumStack,
+			use: item.useProfile,
+			placedBlock: placedCode < 0 ? BlockKind.Air : World.kindFromCode(placedCode)
+		};
+	}
+
+	/** Return the gameplay facts of one item ID, or null when it is unknown. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return itemDefinitionAt(itemStorageCode(id));
+
+	/** Return the item that mining one terrain material yields, or null. */
+	public function itemDroppedByBlock(kind:BlockKind):Null<ItemDefinition> {
+		final block = blockContentIdForStorageCode(World.kindCode(kind));
+		return block == null ? null : itemDefinitionAt(blockDropItemStorageCode(block));
 	}
 
 	/** Return the selected item's reviewed icon, or null for an invalid code. */
@@ -575,6 +597,14 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 			if (drop.id == id.text())
 				return drop.quantity;
 		return 0;
+	}
+
+	/** Return the item that one pack drop entry names, or null for an unknown drop. */
+	public function dropItemById(id:ContentId):Null<ItemDefinition> {
+		for (drop in drops)
+			if (drop.id == id.text())
+				return itemDefinition(new ContentId(drop.item.id));
+		return null;
 	}
 
 	/**
@@ -1429,7 +1459,7 @@ final class RuntimeContentPack {
 	}
 
 	/** Convert a validated item profile spelling into a closed runtime choice. */
-	static function itemUse(value:String):RuntimeItemUseProfile {
+	static function itemUse(value:String):ItemUse {
 		if (value == "consume-one-heart")
 			return ConsumeOneHeart;
 		if (value == "equip-aquatic")
@@ -2049,7 +2079,7 @@ private final class RuntimeItemDefinition extends RuntimeLocatedId {
 	public final maximumStack:Int;
 
 	/** Closed gameplay action performed when the item is used. */
-	public final useProfile:RuntimeItemUseProfile;
+	public final useProfile:ItemUse;
 
 	/** Optional terrain created by the place-block action. */
 	public final placementBlock:RuntimeOptionalReference;
@@ -2061,7 +2091,7 @@ private final class RuntimeItemDefinition extends RuntimeLocatedId {
 	public final presentation:RuntimePresentation;
 
 	/** Construct one fully validated item definition. */
-	public function new(id:String, line:Int, column:Int, maximumStack:Int, useProfile:RuntimeItemUseProfile, placementBlock:RuntimeOptionalReference,
+	public function new(id:String, line:Int, column:Int, maximumStack:Int, useProfile:ItemUse, placementBlock:RuntimeOptionalReference,
 			aquaticProfile:RuntimeOptionalReference, presentation:RuntimePresentation) {
 		super(id, line, column);
 		this.maximumStack = maximumStack;

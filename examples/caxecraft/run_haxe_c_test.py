@@ -187,8 +187,8 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "inventory.hxml",
-                "caxecraft-inventory: 9 typed slots; selection, wrap, consume, "
-                "lossless collect, empty, and full bounds passed\n",
+                "caxecraft-inventory: 9 content-defined slots; selection, wrap, consume, "
+                "lossless collect, slot reuse, and full bounds passed\n",
             ),
         ),
         source_audits=(
@@ -196,7 +196,7 @@ EVAL_CASES = {
         ),
         alternate_locale=True,
         success_message=(
-            "caxecraft-inventory: OK: bounded typed hotbar and C/{locale} determinism"
+            "caxecraft-inventory: OK: bounded content-defined hotbar and C/{locale} determinism"
         ),
     ),
     "gameplay": EvalTestCase(

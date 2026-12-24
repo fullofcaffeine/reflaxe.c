@@ -226,10 +226,29 @@ The exact IDs must exist with the right kinds in the validated scenario and
 content registry. Unknown actions, missing objects, wrong item kinds, and
 invalid quantities fail before the scenario becomes live.
 
+Because the gift goes to the player spawn, it appears in the visible hotbar. The
+same is true for `take-item`, and `inventory-has` counts what the hotbar holds.
+A key therefore needs only content: add an item with `"useProfile": "none"` and
+an icon to the pack, place it or give it in a map, and check for it in a rule:
+
+```text
+rule open-vault priority 10 repeat
+  when interact lock.vault
+  if (inventory-has player.start caxecraft:amber-key greater-or-equal 1)
+  do take-item player.start caxecraft:amber-key 1
+  do set-object-state door.vault caxecraft:open
+end rule
+```
+
+`caxecraft:amber-key` is an example, not an item in the shipped pack.
+`test/fixtures/caxemap/runtime-key-door.caxemap` plays this rule in editor Test
+Play with a pack that defines the key. An item can select only the mechanics
+that the engine already has; a new kind of *use* still needs Haxe.
+
 Starting inventory is authored setup too. The completed loader will establish
 it through the same validated CaxeFlow action path when a campaign/level session
-starts. It must not remain in `Inventory.starter()` or be reconstructed by the
-application loop. The entry-trigger spelling and campaign ownership are still
+starts. Today the list is still Haxe, in `StarterKit.hx`. It must not remain there or be
+reconstructed by the application loop. The entry-trigger spelling and campaign ownership are still
 being implemented, so this guide does not invent syntax for them.
 
 `PilotScript` has different authority. It says “press interact on this frame,

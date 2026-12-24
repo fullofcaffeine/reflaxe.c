@@ -106,11 +106,11 @@ function after(decision:SwordCombatDecision, state:SwordCombatState):SwordCombat
 
 /** Apply the readiness checks in their fixed order, then the reach result. */
 private function classify(state:SwordCombatState, inventory:InventoryState, vitals:VitalsState, targetInReach:Bool):SwordCombatDecision {
-	if (!Inventory.selectedIs(inventory, ItemKind.CopperSword))
+	if (Inventory.selectedUse(inventory) != MeleeSword)
 		return NotSword;
 	if (isDefeated(vitals))
 		return PlayerDefeated;
-	if (inventory.sword <= 0)
+	if (Inventory.countAt(inventory, inventory.selected) <= 0)
 		return SwordMissing;
 	if (state.cooldownTicks > 0)
 		return CoolingDown;
