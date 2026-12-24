@@ -71,6 +71,8 @@ STORED_BYTES = FIXTURES / "stored_bytes"
 STRING_CHOICE_AS_DYNAMIC = FIXTURES / "string_choice_as_dynamic"
 STRING_CHOICE_BESIDE_DYNAMIC_NULL = FIXTURES / "string_choice_beside_dynamic_null"
 OPTIONAL_ENUM_ELEMENTS = FIXTURES / "optional_enum_elements"
+COLLECTED_ARRAY_ITERATORS = FIXTURES / "collected_array_iterators"
+CHOSEN_MANAGED_RECORDS = FIXTURES / "chosen_managed_records"
 CLOSURE_ESCAPE = FIXTURES / "closure_escape"
 INCOMPATIBLE_FUNCTION_FLOW = FIXTURES / "incompatible_function_flow"
 NATIVE = Path(__file__).with_name("native")
@@ -1711,6 +1713,8 @@ def check_argument_diagnostics() -> None:
         "borrowed_replacement": ("TBinop(OpAssign:managed-Bytes-reassignment-not-admitted)", 19),
         "nested_replacement": ("TBinop(OpAssign:nested-Bytes-replacement-not-admitted)", 15),
         "borrowed_selection": ("TIf(true-value):borrowed-object-as-result", 38),
+        "borrowed_record_selection": ("conditional-true-acquire:borrowed-object-as-result", 35),
+        "borrowed_record_assignment": ("managed-flow-carrier-acquire:borrowed-object-as-result", 38),
         "nested_block_replacement": ("TBinop(OpAssign:nested-Array-replacement-not-admitted)", 17),
     }
     with tempfile.TemporaryDirectory(prefix="hxc-function-negative-") as temporary:
@@ -1832,6 +1836,8 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "string-choice-as-dynamic", STRING_CHOICE_AS_DYNAMIC, "none\n")
         check_balanced_program(args.toolchain, "string-choice-beside-dynamic-null", STRING_CHOICE_BESIDE_DYNAMIC_NULL, "early\n")
         check_balanced_program(args.toolchain, "optional-enum-elements", OPTIONAL_ENUM_ELEMENTS, "read:")
+        check_balanced_program(args.toolchain, "collected-array-iterators", COLLECTED_ARRAY_ITERATORS, "returned 77\n")
+        check_balanced_program(args.toolchain, "chosen-managed-records", CHOSEN_MANAGED_RECORDS, "chosen 1\n")
         check_default_argument_server_determinism()
         check_argument_diagnostics()
     except (
