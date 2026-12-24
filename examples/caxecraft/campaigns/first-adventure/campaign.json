@@ -31,8 +31,8 @@
     {
       "id": "evergrove",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 16642,
-      "sha256": "5e52377449c03dafc6df51f7cc02f4941f8c332b595e6b2a1ed056bab2f53d85"
+      "byteLength": 16646,
+      "sha256": "1f31c916b55c79d4752046de0d2db2b7770b29a2d1039d480da112e54ef830de"
     },
     {
       "id": "flooded-ruins",

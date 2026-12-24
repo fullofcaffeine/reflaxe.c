@@ -18,12 +18,12 @@
       "sha256": "d49ced727142bfae036259da57c1922d4b6a0b95d4fd42da1f0a97803585a5d5"
     },
     {
-      "byteLength": 16642,
+      "byteLength": 16646,
       "kind": "level-map",
       "path": "scenarios/first-playable/map.caxemap",
-      "sha256": "5e52377449c03dafc6df51f7cc02f4941f8c332b595e6b2a1ed056bab2f53d85"
+      "sha256": "1f31c916b55c79d4752046de0d2db2b7770b29a2d1039d480da112e54ef830de"
     }
   ],
-  "generationSha256": "99213e31d219780dbc136d124d1f9cf45f9c68f16dd021ad692bed33afcae58b",
+  "generationSha256": "f75cf48104a2b1eb276e8ee6dc55ceb0ae341768eb80b8492c5684e734596906",
   "schemaVersion": 1
 }
