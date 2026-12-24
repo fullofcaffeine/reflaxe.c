@@ -2,6 +2,7 @@ package caxecraft.gameplay;
 
 import caxecraft.domain.Character;
 import caxecraft.domain.CharacterBody;
+import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.Vitals.isDefeated;
 import caxecraft.gameplay.InventoryState.InventoryStack;
 
@@ -17,6 +18,9 @@ inline final PICKUP_DISTANCE_SQUARED:Float = 2.25;
 
 /** A drop floats this far above the ground, so its picture is not cut off. */
 private inline final HOVER_HEIGHT:Float = 0.24;
+
+/** Rounding below this height is not a fall. */
+private inline final FALL_TOLERANCE:Float = 0.001;
 
 /** Drops of one item closer than a quarter block count as the same pile. */
 inline final SAME_PILE_DISTANCE_SQUARED:Float = 0.0625;
@@ -55,6 +59,16 @@ function fromDefeatedCharacter(character:Character, item:ItemDefinition, amount:
 **/
 function fromGift(body:CharacterBody, groundY:Float, rest:InventoryStack):ItemDropState
 	return make(rest.item, body.x, groundY + HOVER_HEIGHT, body.z, rest.quantity, true);
+
+/** A body that stands where one drop lies, for the shared search for ground. */
+function restingBody(drop:ItemDropState):CharacterBody
+	return createBody(drop.x, drop.y - HOVER_HEIGHT, drop.z);
+
+/** Move one drop down to new ground. It never moves up. */
+function fallenTo(drop:ItemDropState, groundY:Float):ItemDropState {
+	final y = groundY + HOVER_HEIGHT;
+	return y < drop.y - FALL_TOLERANCE ? make(drop.item, drop.x, y, drop.z, drop.amount, drop.gift) : drop;
+}
 
 /**
 	List the gifts that still lie on the ground, one stack for each drop.

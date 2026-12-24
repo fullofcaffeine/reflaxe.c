@@ -17,6 +17,7 @@ import caxecraft.domain.Character.stepWithCollisions as advanceCharacterState;
 import caxecraft.domain.Character.withVitals as withCharacterVitals;
 import caxecraft.domain.CharacterPhysics.collisionBox as characterCollisionBox;
 import caxecraft.domain.CharacterPhysics.groundBelow;
+import caxecraft.domain.CharacterPhysics.recoverSpawnWithCollisions;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
@@ -27,7 +28,10 @@ import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemDrop.fallenTo as fallenItemDrop;
 import caxecraft.gameplay.ItemDrop.fromGift as itemDropFromGift;
+import caxecraft.gameplay.ItemDrop.restingBody;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
 import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
 import caxecraft.gameplay.MiningOutcome;
@@ -1466,9 +1470,9 @@ final class GameSession extends SessionStorageBase {
 				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
 				inventory = executor.currentHotbar();
-				itemDrops = dropGifts(executor.currentHotbarOverflow());
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
+				itemDrops = dropGifts(executor.currentHotbarOverflow());
 			}
 		}
 		return {
@@ -1488,18 +1492,44 @@ final class GameSession extends SessionStorageBase {
 		Put gifts that the hotbar cannot hold on the ground below the local player.
 
 		Authored rules use this during a tick, and `PlayerBelongings` uses it when the
-		player arrives with gifts from the level before. The session owns the terrain,
-		so it finds the ground. The caller keeps the returned drops.
+		player arrives with gifts from the level before. An arrival point can be inside
+		a block; the next tick then lifts the player out, so the search starts from the
+		lifted position. Equal items form one pile. The caller keeps the returned drops
+		and passes them to `settleGifts` after each tick.
 	**/
 	public function dropGifts(gifts:Array<InventoryStack>):Array<ItemDropState> {
-		final drops:Array<ItemDropState> = [];
+		var drops:Array<ItemDropState> = [];
 		if (gifts.length == 0)
 			return drops;
-		final body = readLocalPlayer().body;
-		final ground = groundBelow(worldStorage.constSpan(), body);
+		final body = recoverSpawnWithCollisions(worldStorage.constSpan(), activeStatefulCollision, readLocalPlayer().body);
+		final ground = groundBelow(worldStorage.constSpan(), activeStatefulCollision, body);
 		for (rest in gifts)
-			drops.push(itemDropFromGift(body, ground, rest));
+			drops = withItemDrop(drops, itemDropFromGift(body, ground, rest));
 		return drops;
+	}
+
+	/**
+		Let gifts fall again when the thing below them is gone.
+
+		A gift rests on a door, a bridge, or a block like the player does. When the
+		door opens or the block is mined, the gift falls to the next solid thing, so it
+		never hangs out of reach. Enemy drops do not move. The same list comes back
+		when nothing falls.
+	**/
+	public function settleGifts(drops:Array<ItemDropState>):Array<ItemDropState> {
+		var result = drops;
+		for (index in 0...drops.length) {
+			final drop = drops[index];
+			if (!drop.gift)
+				continue;
+			final fallen = fallenItemDrop(drop, groundBelow(worldStorage.constSpan(), activeStatefulCollision, restingBody(drop)));
+			if (fallen.y < drop.y) {
+				if (result == drops)
+					result = drops.copy();
+				result[index] = fallen;
+			}
+		}
+		return result;
 	}
 
 	/**

@@ -449,9 +449,12 @@ the same tick. The hotbar has nine slots. A new item uses a free slot, or the
 slot of an item whose count is zero. `take-item` removes at most what the owner
 holds.
 
-A gift always arrives. The hotbar takes the part that fits, and the rest drops
-to the ground below the player as a pickup. In the air, it falls to the first
-solid terrain. The player can collect it after a slot or stack has room. The later
+A gift for the player is never thrown away while the game runs. The hotbar takes
+the part that fits, and the rest drops below the player as a pickup. It falls to
+the first solid terrain or solid object, such as a boulder or a closed door. When
+that support opens, moves away, or is mined, the gift falls again. It does not
+move out of the way: a door that closes, or a block placed, can cover it until the
+player leaves the level. The player can collect it after a slot or stack has room. The later
 actions of the rule still run, and one of them may be `campaign-exit`. A gift that
 is still on the ground goes with the player and lands where the player enters the
 next level. An enemy's drop stays behind and is gone.

@@ -1532,6 +1532,7 @@ final class CaxecraftApp {
 				inventory = gameTick.inventory;
 				for (drop in gameTick.itemDrops)
 					itemDrops = withItemDrop(itemDrops, drop);
+				itemDrops = session.settleGifts(itemDrops);
 				final flow = gameTick.flow;
 				if (flow != null) {
 					if (screen == AppScreen.EditorTestPlay)

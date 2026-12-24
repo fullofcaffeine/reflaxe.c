@@ -29,6 +29,7 @@ import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.gameplay.ItemDefinition;
 import caxecraft.gameplay.ItemDrop.collectInRange;
 import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.fromGift;
 import caxecraft.gameplay.ItemDrop.withDrop;
 import caxecraft.gameplay.ItemDropState;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
@@ -59,7 +60,13 @@ function checkLevelChange(map:Bytes, registry:RuntimeContentRegistry):Int {
 	if (giftLevel == null)
 		return 201;
 	final giftFailure = checkGiftOfTheLastTick(giftLevel, map, registry);
-	return giftFailure != 0 ? giftFailure : checkGiftInTheAir(map, registry);
+	if (giftFailure != 0)
+		return giftFailure;
+	final airFailure = checkGiftInTheAir(map, registry);
+	if (airFailure != 0)
+		return airFailure;
+	final objectFailure = checkGiftOnAnObject(map, registry);
+	return objectFailure != 0 ? objectFailure : checkArrivalInsideBlocks(map, registry);
 }
 
 /**
@@ -120,9 +127,8 @@ private function checkGiftInTheAir(map:Bytes, registry:RuntimeContentRegistry):I
 	// The ground is one block thick, so its top is at height one.
 	if (walk.drops[0].y < 1.0 || walk.drops[0].y > 1.5)
 		return 243;
-	for (_ in 0...60)
-		if (!walk.tick())
-			return 244;
+	if (!walk.wait(60))
+		return 244;
 	if (walk.collect() != InventoryFullReason.GroundItem)
 		return 245;
 
@@ -138,6 +144,59 @@ private function checkGiftInTheAir(map:Bytes, registry:RuntimeContentRegistry):I
 	if (!walk.place(1.8, 9.0, 6.5) || !walk.tick() || walk.drops.length != 1)
 		return 248;
 	return walk.drops[0].y >= 4.0 && walk.drops[0].y <= 4.5 ? 0 : 249;
+}
+
+/** A gift rests on a solid object, and it falls when that object opens. */
+private function checkGiftOnAnObject(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry);
+	final next = stage(map, registry, 2);
+	final key = registry.itemDefinition(new ContentId("caxecraft:lantern"));
+	if (active == null || next == null || key == null)
+		return 250;
+	// The boulder never opens. It is three blocks high and stands on height one.
+	final walk = new LevelWalk(active, fullHotbarWithout(key));
+	if (!walk.place(14.5, 9.0, 4.0) || !walk.tick() || walk.drops.length != 1)
+		return 251;
+	if (walk.drops[0].y < 4.0 || walk.drops[0].y > 4.5)
+		return 252;
+	if (!walk.wait(60) || walk.position().y < 3.9 || walk.collect() != InventoryFullReason.GroundItem)
+		return 253;
+
+	// The closed door is as high, and the gift stays on it for as long as it is closed.
+	if (!walk.moveTo(next))
+		return 254;
+	walk.drops = [];
+	if (!walk.place(4.5, 9.0, 3.5) || !walk.tick() || !walk.wait(60) || walk.drops.length != 1)
+		return 255;
+	if (walk.drops[0].y < 4.0 || walk.drops[0].y > 4.5)
+		return 256;
+	walk.hotbar = Inventory.fromStacks(0, [{item: key, quantity: 1}]);
+	if (!walk.place(2.0, 1.0, 5.0) || !walk.use("lock.vault") || walk.state("door.vault") != "caxecraft:open")
+		return 257;
+	return walk.drops.length == 1 && walk.drops[0].amount == 1 && walk.drops[0].y > 1.0 && walk.drops[0].y < 1.5 ? 0 : 258;
+}
+
+/** The first tick lifts a player out of blocks, and the gifts wait there as one pile. */
+private function checkArrivalInsideBlocks(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = open(map, registry);
+	final next = stage(map, registry, 2);
+	final key = registry.itemDefinition(new ContentId("caxecraft:lantern"));
+	if (active == null || next == null || key == null)
+		return 260;
+	for (height in 1...4)
+		if (!next.session().replaceTerrainDuringLoad(World.coord(1, height, 3), Bedrock))
+			return 261;
+	final walk = new LevelWalk(active, fullHotbarWithout(key));
+	final gift:InventoryStack = {item: key, quantity: 1};
+	walk.drops = [
+		fromGift(createBody(3.5, 1.0, 3.5), 1.0, gift),
+		fromGift(createBody(9.5, 1.0, 9.5), 1.0, gift)
+	];
+	if (!walk.moveTo(next) || !walk.tick())
+		return 262;
+	if (walk.drops.length != 1 || walk.drops[0].amount != 2)
+		return 263;
+	return walk.position().y >= 3.9 && walk.collect() == InventoryFullReason.GroundItem ? 0 : 264;
 }
 
 /** Nine different items, each with one piece, and none of them is `missing`. */
@@ -233,6 +292,7 @@ private final class LevelWalk {
 		hotbar = result.inventory;
 		for (drop in result.itemDrops)
 			drops = withDrop(drops, drop);
+		drops = active.session().settleGifts(drops);
 		final flow = result.flow;
 		if (!result.committed || flow == null || flow.diagnostics.length != 0)
 			return false;
@@ -242,6 +302,14 @@ private final class LevelWalk {
 					leaving = true;
 				case _:
 			}
+		return true;
+	}
+
+	/** Run several ticks. */
+	public function wait(ticks:Int):Bool {
+		for (_ in 0...ticks)
+			if (!tick())
+				return false;
 		return true;
 	}
 

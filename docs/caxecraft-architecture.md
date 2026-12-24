@@ -253,7 +253,8 @@ The hotbar crosses `tick` in the same way. `GameTickInput` lends the current
 take actions. The rules keep no second copy of the player's items.
 `GameTickResult.itemDrops` carries the part of a gift that did not fit, and the
 application adds it to the drops that defeated enemies leave. Each drop records
-whether it was a gift. At a level change, `PlayerBelongings` takes only the gifts
+whether it was a gift. After each tick, `GameSession.settleGifts` lets a gift fall
+when its support is gone. At a level change, `PlayerBelongings` takes only the gifts
 along, as plain item stacks.
 
 Recovery still accepts and returns the current immutable `InventoryState`

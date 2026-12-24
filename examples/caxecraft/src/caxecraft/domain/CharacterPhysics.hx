@@ -142,19 +142,24 @@ function recoverSpawn(cells:WorldView, state:CharacterBody):CharacterBody {
 }
 
 /**
-	Return the top of the first solid terrain below a body, or its own feet level.
+	Return the top of the first solid thing below a body, or its own feet level.
 
-	The search uses the whole width of the body, as walking does, so a body at the
-	edge of a block still stands on that block. Water does not stop the search. The
-	bottom of the world counts as solid, which gives every body an answer. Doors and
-	other authored objects do not count: they can move away and leave the result in
-	the air.
+	Terrain counts, and so does every authored object that is solid now, such as a
+	boulder, a closed door, or a lowered bridge. The search uses the whole width of
+	the body, as walking does, so a body at the edge of a block still stands on that
+	block. Water does not stop the search. The bottom of the world counts as solid,
+	which gives every body an answer.
 **/
-function groundBelow(cells:WorldView, state:CharacterBody):Float {
-	var height = floorToInt(state.y + EPSILON);
-	while (!overlaps(cells, state.x, height - 1, state.z))
-		height--;
-	return height;
+function groundBelow(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Float {
+	var blockY = floorToInt(state.y + EPSILON);
+	while (!overlaps(cells, state.x, blockY - 1, state.z))
+		blockY--;
+	var ground:Float = blockY;
+	for (box in collisions)
+		if (box.maximumY > ground && box.maximumY <= state.y + EPSILON && state.x + HALF_WIDTH > box.minimumX && state.x - HALF_WIDTH < box.maximumX
+			&& state.z + HALF_WIDTH > box.minimumZ && state.z - HALF_WIDTH < box.maximumZ)
+			ground = box.maximumY;
+	return ground;
 }
 
 /** Advance exactly one 50 ms simulation tick. */
@@ -368,7 +373,7 @@ private function overlapsWithCollisions(cells:WorldView, collisions:Array<Dynami
 }
 
 /** Lift an invalid body until terrain and dynamic boxes both leave it clear. */
-private function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):CharacterBody {
+function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):CharacterBody {
 	var recoveredY = state.y;
 	var attempts = 0;
 	while (overlapsWithCollisions(cells, collisions, state.x, recoveredY, state.z) && attempts < World.HEIGHT) {
