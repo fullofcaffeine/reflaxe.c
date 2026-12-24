@@ -21,9 +21,9 @@
       "byteLength": 16367,
       "kind": "level-map",
       "path": "scenarios/first-playable/map.caxemap",
-      "sha256": "59f85149eb794977902bd928e2517137bb1aa0631f5b9ea8410f7ef1a909f1d1"
+      "sha256": "27b194acb272c0af727de133030bfb5b9711034237a6cc22c17e30ebbfb8d519"
     }
   ],
-  "generationSha256": "bfd00cd8fa61a181e438f5418c20fc3331af755ea4623c41db9734f242eaaf3b",
+  "generationSha256": "4a4dfc8fa26c131250025090d219ef07fdf6e7712093bcfeee997a560869ec23",
   "schemaVersion": 1
 }

@@ -1115,7 +1115,7 @@ fluid water.evergrove-stream-under-bridge caxecraft:water volume 4 3 21 3 1 2
 fluid water.village-well caxecraft:water volume 12 5 22 1 1 1
 object companion.ivvy
   tag companion
-  placement entity caxecraft:ivvy 13500 5000 9500 0
+  placement entity caxecraft:ivvy 12500 5000 8500 0
 end object
 object enemy.mossling
   tag enemy
