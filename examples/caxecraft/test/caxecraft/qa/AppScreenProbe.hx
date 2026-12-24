@@ -9,6 +9,7 @@ import caxecraft.app.AppScreen.finishLoading;
 import caxecraft.app.AppScreen.finishEditorTestPlay;
 import caxecraft.app.AppScreen.initialScreen;
 import caxecraft.app.AppScreen.isPlaying;
+import caxecraft.app.AppScreen.leavePausedLevel;
 import caxecraft.app.AppScreen.loseFocus;
 import caxecraft.app.AppScreen.closeCampaignSelection;
 import caxecraft.app.AppScreen.openCampaignSelection;
@@ -74,6 +75,11 @@ function selfCheck():Int {
 		return 6;
 	if (togglePause(playing) != AppScreen.Paused)
 		return 7;
+	// A stopped level has a way out, and only pause offers it.
+	if (leavePausedLevel(pausedByFocus) != AppScreen.Title
+		|| leavePausedLevel(playing) != AppScreen.Playing
+		|| leavePausedLevel(AppScreen.EditorTestPlay) != AppScreen.EditorTestPlay)
+		return 35;
 	final focusLoss = advancePlayScreenFrame({
 		screen: playing,
 		focused: false,

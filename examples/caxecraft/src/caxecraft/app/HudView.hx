@@ -179,4 +179,10 @@ typedef HudFeedbackView = {
 
 	/** Whether the recovery decision should currently be shown. */
 	final recoveryVisible:Bool;
+
+	/** Localized message about a problem in this level, or empty text. */
+	final levelProblem:String;
+
+	/** Localized way back to the menu for a level with a problem, or empty text. */
+	final leaveLevelHelp:String;
 }

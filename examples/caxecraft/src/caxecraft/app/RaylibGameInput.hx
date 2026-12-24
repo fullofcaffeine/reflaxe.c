@@ -41,6 +41,15 @@ function cameraTogglePressed(captured:Bool):Bool
 	return captured && Raylib.IsKeyPressed(KeyboardKey.F5);
 
 /**
+	Ask to leave a paused level that has a problem.
+
+	The gamepad uses its top button. Its bottom button already resumes the game from
+	pause, so the ordinary menu confirm would do both at once.
+**/
+function leaveLevelPressed():Bool
+	return Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsGamepadButtonPressed(0, GamepadButton.FaceUp);
+
+/**
  * Sample every supported local device exactly once for this application frame.
  *
  * Focus is supplied by the application so a lost window produces no input

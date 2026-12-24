@@ -29,6 +29,7 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.qa.LevelChangeProbe.checkLevelChange;
+import caxecraft.qa.LevelProblemProbe.checkLevelProblems;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
@@ -55,6 +56,8 @@ import haxe.io.Bytes;
  *
  * - Given a small synthetic map loaded as two levels, `LevelChangeProbe` moves
  *   one player between them; the items that the player had are the oracle.
+ * - Given a small synthetic map with a rule that must fail, `LevelProblemProbe`
+ *   keeps playing it; every ordinary action that still works is the oracle.
  *
  * The probe intentionally makes no graphical transition, save, editor, ZIP,
  * or arbitrary-campaign claim. Those remain broader owners after this tracer.
@@ -207,6 +210,13 @@ function selfCheck():Int {
 	}
 	if (active.generationId().value() != 1 || active.publicationCount() != 0)
 		return 14;
+	final levelProblemMap = switch store.read("test/fixtures/caxemap/runtime-level-problem.caxemap") {
+		case PackageBytesRead(value): value.bytes;
+		case PackageBytesRejected(_): return 132;
+	};
+	final levelProblemFailure = checkLevelProblems(levelProblemMap, initial.registry(), store, destination, [missingDestination, staleHashDestination]);
+	if (levelProblemFailure != 0)
+		return levelProblemFailure;
 
 	final second = switch loadCampaignLevel(store, destination, ContentGenerationId.fromSequence(2), initial.registry(), initial.registry(), player) {
 		case CampaignLevelReady(value): value;

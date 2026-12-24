@@ -9,12 +9,14 @@
 #include "hxc/modules/caxecraft/domain/Immersion.h"
 #include "hxc/modules/caxecraft/domain/PlayerAgent.h"
 #include "hxc/modules/caxecraft/domain/SessionStorageBase.h"
+#include "hxc/modules/caxecraft/domain/WaitingExit.h"
 #include "hxc/modules/caxecraft/domain/WaterSimulation.h"
 #include "hxc/modules/caxecraft/domain/WaterTickResult.h"
 #include "hxc/modules/caxecraft/gameplay/InventoryState.h"
 #include "hxc/modules/caxecraft/gameplay/ItemDefinition.h"
 #include "hxc/modules/caxecraft/scenario/CaxeFlow.h"
 #include "hxc/modules/caxecraft/scenario/CaxeFlowRuntime.h"
+#include "hxc/modules/caxecraft/scenario/ScenarioGeometry.h"
 
 struct hxc_caxecraft_domain_GameSession {
   struct hxc_caxecraft_domain_SessionStorageBase hxc_base;
@@ -40,6 +42,8 @@ struct hxc_caxecraft_domain_GameSession {
   struct hxc_array_ref *hxc_statefulObjectCollisionSolid;
   struct hxc_array_ref *hxc_activeStatefulCollision;
   struct hxc_array_ref *hxc_activeLocalPlayerCollision;
+  hxc_string hxc_requestedExit;
+  struct hxc_optional_caxecraft_domain_WaitingExit hxc_waitingExit;
   struct hxc_array_ref *hxc_pendingFlowEvents;
   hxc_string hxc_localPlayerAuthoredId;
   struct hxc_array_ref *hxc_triggerZoneIds;
@@ -73,18 +77,6 @@ struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult {
 struct hxc_anonymous_record_41f65f0a1c59 {
   double hxc_enter;
   double hxc_leave;
-};
-
-struct hxc_caxecraft_domain_GameTickResult {
-  struct hxc_caxecraft_domain_Character hxc_character;
-  bool hxc_committed;
-  int32_t hxc_drowningDamage;
-  struct hxc_optional_caxecraft_scenario_FlowTickResult hxc_flow;
-  struct hxc_caxecraft_domain_Immersion hxc_immersion;
-  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
-  struct hxc_array_ref *hxc_itemDrops;
-  int32_t hxc_tickIndex;
-  struct hxc_caxecraft_domain_WaterTickResult hxc_water;
 };
 
 struct hxc_caxecraft_domain_CharacterCommandStepResult {
@@ -131,6 +123,19 @@ struct hxc_caxecraft_domain_LocalRecoveryResult {
   bool hxc_resolved;
 };
 
+struct hxc_caxecraft_domain_GameTickResult {
+  struct hxc_caxecraft_domain_Character hxc_character;
+  bool hxc_committed;
+  int32_t hxc_drowningDamage;
+  hxc_string hxc_exitRequest;
+  struct hxc_optional_caxecraft_scenario_FlowTickResult hxc_flow;
+  struct hxc_caxecraft_domain_Immersion hxc_immersion;
+  struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
+  struct hxc_array_ref *hxc_itemDrops;
+  int32_t hxc_tickIndex;
+  struct hxc_caxecraft_domain_WaterTickResult hxc_water;
+};
+
 struct hxc_caxecraft_domain_AuthoredInventoryItemResult {
   int32_t hxc_collected;
   struct hxc_caxecraft_gameplay_InventoryState hxc_inventory;
@@ -155,6 +160,8 @@ struct hxc_optional_caxecraft_domain_CharacterDamageResult {
 };
 
 void hxc_compiler_constructor_caxecraft_domain_GameSession(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
+
+hxc_string hxc_caxecraft_domain_GameSession_firstExitRequest(struct hxc_caxecraft_scenario_FlowTickResult hxc_l_result);
 
 struct hxc_caxecraft_scenario_FlowEventPosition hxc_caxecraft_domain_GameSession_flowEventPosition(struct hxc_caxecraft_domain_Character hxc_l_character);
 
@@ -202,11 +209,15 @@ struct hxc_caxecraft_domain_CharacterDamageResult hxc_caxecraft_domain_GameSessi
 
 struct hxc_array_ref *hxc_caxecraft_domain_GameSession_dropGifts(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_gifts);
 
+struct hxc_optional_caxecraft_scenario_VoxelBounds hxc_caxecraft_domain_GameSession_exitZoneBounds(struct hxc_caxecraft_domain_GameSession *hxc_l_self, hxc_string hxc_l_exit);
+
 int32_t hxc_caxecraft_domain_GameSession_externalFlowEventCapacity(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 
 hxc_string hxc_caxecraft_domain_GameSession_flowBlockContentId(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_code);
 
 bool hxc_caxecraft_domain_GameSession_flowEventsCanCommit(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_events);
+
+bool hxc_caxecraft_domain_GameSession_hasLevelProblem(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 
 void hxc_caxecraft_domain_GameSession_installValidatedScenarioFlow(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_Scenario hxc_l_scenario, struct hxc_compiler_interface_dispatch_caxecraft_scenario_ScenarioContentRegistry_value hxc_l_registry, hxc_string hxc_l_playerId, struct hxc_array_ref *hxc_l_actorEntities, struct hxc_array_ref *hxc_l_actorIds, struct hxc_array_ref *hxc_l_itemContentIds, struct hxc_array_ref *hxc_l_objectIds, struct hxc_array_ref *hxc_l_objectPositionsMilli, struct hxc_array_ref *hxc_l_objectRadiiMilli, struct hxc_array_ref *hxc_l_objectBoundsMilli, struct hxc_array_ref *hxc_l_objectStateStarts, struct hxc_array_ref *hxc_l_objectStateCounts, struct hxc_array_ref *hxc_l_objectCollisionStates, struct hxc_array_ref *hxc_l_objectCollisionSolid, struct hxc_array_ref *hxc_l_zoneIds, struct hxc_array_ref *hxc_l_zoneBounds);
 
@@ -215,6 +226,8 @@ bool hxc_caxecraft_domain_GameSession_interactWithActor(struct hxc_caxecraft_dom
 bool hxc_caxecraft_domain_GameSession_interactWithStatefulObject(struct hxc_caxecraft_domain_GameSession *hxc_l_self, hxc_string hxc_l_id);
 
 struct hxc_array_ref *hxc_caxecraft_domain_GameSession_itemUseOccurrences(struct hxc_caxecraft_domain_GameSession *hxc_l_self, hxc_string hxc_l_itemType);
+
+void hxc_caxecraft_domain_GameSession_keepExitOpen(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 
 struct hxc_optional_caxecraft_scenario_FlowEventOccurrence hxc_caxecraft_domain_GameSession_localActorOccurrence(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_FlowEvent hxc_l_source);
 
@@ -255,6 +268,10 @@ bool hxc_caxecraft_domain_GameSession_replaceAuthoredActors(struct hxc_caxecraft
 struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_GameSession_restoreLocalPlayerHealth(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_health);
 
 struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_GameSession_reviveLocalPlayerAt(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_CharacterBody hxc_l_body);
+
+struct hxc_optional_caxecraft_scenario_FlowFailure hxc_caxecraft_domain_GameSession_ruleFailure(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
+
+hxc_string hxc_caxecraft_domain_GameSession_settleExitRequest(struct hxc_caxecraft_domain_GameSession *hxc_l_self, hxc_string hxc_l_fromRules);
 
 struct hxc_array_ref *hxc_caxecraft_domain_GameSession_settleGifts(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_drops);
 

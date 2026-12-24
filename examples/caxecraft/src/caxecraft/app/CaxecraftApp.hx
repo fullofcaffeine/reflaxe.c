@@ -57,6 +57,14 @@ import caxecraft.app.AppScreen.stopsEditorTestPlay;
 import caxecraft.app.AppScreen.AppPointerDirective;
 import caxecraft.app.AppScreen.advancePlayScreenFrame;
 import caxecraft.app.TitleMenuFlow.advanceTitleMenuFrame;
+import caxecraft.app.AppScreen.leavePausedLevel;
+import caxecraft.app.LevelProblem;
+import caxecraft.app.LevelProblem.CampaignExitResolution;
+import caxecraft.app.LevelProblem.LevelProblemBoard;
+import caxecraft.app.LevelProblem.leaveLevelText;
+import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
+import caxecraft.app.LevelProblem.levelProblemLog;
+import caxecraft.app.LevelProblem.resolveCampaignExit;
 import caxecraft.app.TitleMenuFlow.allowsCampaignTravel;
 import caxecraft.app.TitleMenuFlow.titleMenuState;
 import caxecraft.app.CampaignMenu.CampaignMenuHit;
@@ -167,6 +175,7 @@ import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.input.NavigationInput.NavigationRepeater;
 import caxecraft.input.NavigationInput.NavigationSample;
 import caxecraft.app.RaylibGameInput.cameraTogglePressed as cameraToggleFromDevices;
+import caxecraft.app.RaylibGameInput.leaveLevelPressed as leaveLevelFromDevices;
 #if caxecraft_devmode
 import caxecraft.app.RaylibGameInput.debugHudTogglePressed;
 #end
@@ -823,6 +832,7 @@ final class CaxecraftApp {
 		var recoveryFeedback = RecoveryDecision.NotRecoveryItem;
 		var recoveryFeedbackFrames = 0;
 		var aquaticEquipmentFrames = 0;
+		final levelProblems = new LevelProblemBoard();
 		#if caxecraft_pilot
 		var removedBlocks = 0;
 		var placedBlocks = 0;
@@ -979,6 +989,7 @@ final class CaxecraftApp {
 			final menuConfirmPressed = PilotScript.menuConfirmPressed(pilotAction);
 			final descendHeld = PilotScript.descendHeld(pilotAction);
 			final cameraTogglePressed = PilotScript.cameraTogglePressed(pilotAction);
+			final leaveLevelPressed = menuConfirmPressed;
 			final promptDevice = ControlPromptDevice.KeyboardMouse;
 			#else
 			final focused = Raylib.IsWindowFocused();
@@ -1010,7 +1021,13 @@ final class CaxecraftApp {
 			final menuConfirmPressed = frameInput.menuConfirmPressed;
 			final descendHeld = frameInput.descendHeld;
 			final cameraTogglePressed = cameraToggleFromDevices(screenCapturesPointer(screen));
+			final leaveLevelPressed = focused && leaveLevelFromDevices();
 			#end
+			// A live agent that thinks must not miss the message, just as its world waits.
+			#if caxecraft_pilot_runtime
+			if (!(agentSession && agentWaiting))
+			#end
+			levelProblems.advance(frameSeconds);
 			// Escape and focus loss are a stop barrier. Dispose the test owner and
 			// restore the exact ordinary shell before any campaign, tick, or input
 			// effect from this sample can run.
@@ -1026,9 +1043,12 @@ final class CaxecraftApp {
 						editorTestPlayTicks += testLevel.session().view().completedTicks;
 					editorTestPlayStops++;
 					#end
+					final stoppedLevel = run.runtime.level();
+					final ruleFailure = stoppedLevel == null ? null : stoppedLevel.session().ruleFailure();
 					run.runtime.stop();
 					activeEditorTestPlay = null;
-					editorScreen.finishTestPlay(true);
+					levelProblems.clear();
+					editorScreen.finishTestPlay(true, ruleFailure);
 					screen = finishEditorTestPlay(screen);
 					final saved = run.snapshot;
 					inventory = saved.inventory;
@@ -1186,16 +1206,17 @@ final class CaxecraftApp {
 				};
 				final nextGeneration = generationSequence.allocate();
 				var stagedDestination:Null<StagedPlayableLevel> = null;
+				var loadProblem = "the prepared level could not replace the active level";
 				if (requestedCampaignPortal != null)
 					stagedDestination = requestedCampaignPortal.staged();
 				if (stagedDestination == null)
 					switch loadCampaignLevel(contentStore, destination, nextGeneration, contentRegistry, contentRegistry, playerOptions) {
 						case CampaignLevelRejected(error):
-							Sys.println("caxecraft: campaign level rejected: " + campaignLevelLoadFailure(error));
+							loadProblem = campaignLevelLoadFailure(error);
 						case CampaignLevelReady(candidate):
 							switch ActivePlayableLevel.stage(candidate) {
 								case PlayableLevelStageRejected(_):
-									Sys.println("caxecraft: campaign level lacks required playable bindings");
+									loadProblem = destination.id.text() + " lacks required playable bindings";
 								case PlayableLevelStaged(staged):
 									stagedDestination = staged;
 							}
@@ -1206,9 +1227,9 @@ final class CaxecraftApp {
 				if (readyDestination != null)
 					switch activeLevel.publishStaged(readyDestination) {
 						case PlayableLevelPublicationRejected(_):
-							Sys.println("caxecraft: campaign level could not replace the active level");
 						case PlayableLevelPublished(_, selected):
 							destinationPublished = true;
+							levelProblems.clear();
 							campaignLevel = destination;
 							levelLabel = destination.id.text();
 							final selectedCampaign = campaign;
@@ -1298,6 +1319,12 @@ final class CaxecraftApp {
 					loadingFramePresented = false;
 					screen = beginLoading(screen);
 					Raylib.EnableCursor();
+				} else if (!destinationPublished) {
+					// The present level goes on. An authored exit stays open for another try.
+					if (requestedFromAuthoredExit)
+						session.keepExitOpen();
+					showLevelProblem(levelProblems, requestedFromAuthoredExit ? NextLevelUnavailable(loadProblem) : ChosenLevelUnavailable(loadProblem),
+						levelLabel, uiCatalog);
 				}
 				if (requestedFromAuthoredExit) {
 					pendingCampaignLevel = null;
@@ -1352,11 +1379,15 @@ final class CaxecraftApp {
 						case NoAvailableInteraction:
 						case DialogueInteraction(id):
 							if (!session.interactWithActor(id))
-								quit = true;
+								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 						case StatefulObjectInteraction(id):
 							if (!session.interactWithStatefulObject(id))
-								quit = true;
+								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 					}
+					// Nothing answers after the rules stopped, so say why again.
+					final stopped = session.ruleFailure();
+					if (stopped != null && availableInteractionPrompt != InteractionPrompt.NoInteractionPrompt)
+						levelProblems.report(RulesStopped(stopped));
 				}
 			}
 
@@ -1382,6 +1413,11 @@ final class CaxecraftApp {
 					Raylib.DisableCursor();
 				case ReleasePointer:
 					Raylib.EnableCursor();
+			}
+
+			if (screen == AppScreen.Paused && leaveLevelPressed && session.hasLevelProblem()) {
+				screen = leavePausedLevel(screen);
+				levelProblems.clear();
 			}
 
 			// These are read-only projections of one closed state, not independent
@@ -1537,6 +1573,9 @@ final class CaxecraftApp {
 				if (flow != null) {
 					if (screen == AppScreen.EditorTestPlay)
 						editorScreen.observeFlowTrace(flow.trace);
+					final failure = flow.failure;
+					if (failure != null)
+						showLevelProblem(levelProblems, RulesStopped(failure), screen == AppScreen.EditorTestPlay ? "editor Test Play" : levelLabel, uiCatalog);
 					#if caxecraft_pilot
 					if (flow.firedRules.length > 0)
 						flowRuleObserved = true;
@@ -1549,40 +1588,6 @@ final class CaxecraftApp {
 									conversation = beginConversation();
 								case FlowPresentationEvent.JournalAdded(id):
 									latestJournalId = id;
-								case FlowPresentationEvent.CampaignExitRequested(exit):
-									if (selectedMode != GameMode.Adventure || !acceptsCampaignExit(screen)) {
-										Sys.println("caxecraft: ignored campaign exit outside active Adventure play: " + exit.text());
-									} else {
-										final selectedCampaign = campaign;
-										final sourceLevel = campaignLevel;
-										if (selectedCampaign == null || sourceLevel == null) {
-											Sys.println("caxecraft: ignored campaign exit without an active campaign: " + exit.text());
-										} else {
-											final transition = selectedCampaign.transitionForRequest(sourceLevel.id, exit);
-											if (transition == null) {
-												Sys.println('caxecraft: ignored unknown campaign exit ${exit.text()} from ${sourceLevel.id.text()}');
-											} else {
-												final nextLevel = selectedCampaign.level(transition.destinationLevel);
-												if (nextLevel == null) {
-													Sys.println("caxecraft: campaign destination disappeared after manifest validation");
-												} else {
-													final portal = preparedPortal;
-													if (portal != null && portal.matches(transition)) {
-														pendingCampaignPortal = portal;
-														preparedPortal = null;
-													} else {
-														pendingCampaignLevel = nextLevel;
-														pendingCampaignLabel = nextLevel.id.text();
-														loadingFramePresented = false;
-														screen = beginLoading(screen);
-														Raylib.EnableCursor();
-													}
-													accumulator = 0.0;
-													jumpQueued = false;
-												}
-											}
-										}
-									}
 								case _:
 							}
 						#if caxecraft_pilot
@@ -1594,6 +1599,32 @@ final class CaxecraftApp {
 							objectiveChangeObserved = true;
 						#end
 						currentObjectiveId = flow.activeObjective;
+					}
+				}
+				final exit = gameTick.exitRequest;
+				if (exit != null) {
+					if (selectedMode != GameMode.Adventure || !acceptsCampaignExit(screen)) {
+						Sys.println("caxecraft: ignored campaign exit outside active Adventure play: " + exit.text());
+					} else {
+						switch resolveCampaignExit(campaign, campaignLevel, exit) {
+							case ExitUnavailable(detail):
+								session.keepExitOpen();
+								showLevelProblem(levelProblems, NextLevelUnavailable(detail), levelLabel, uiCatalog);
+							case ExitLeadsTo(transition, nextLevel):
+								final portal = preparedPortal;
+								if (portal != null && portal.matches(transition)) {
+									pendingCampaignPortal = portal;
+									preparedPortal = null;
+								} else {
+									pendingCampaignLevel = nextLevel;
+									pendingCampaignLabel = nextLevel.id.text();
+									loadingFramePresented = false;
+									screen = beginLoading(screen);
+									Raylib.EnableCursor();
+								}
+								accumulator = 0.0;
+								jumpQueued = false;
+						}
 					}
 				}
 				#if caxecraft_pilot
@@ -1622,7 +1653,7 @@ final class CaxecraftApp {
 								final pickup = session.collectAuthoredAquaticEquipment(pickupIndex, equipment);
 								character = pickup.character;
 								if (!pickup.resolved)
-									quit = true;
+									showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 								else if (pickup.collected)
 									aquaticEquipmentFrames = 120;
 							} else {
@@ -1631,7 +1662,7 @@ final class CaxecraftApp {
 									final pickup = session.collectAuthoredInventoryItem(pickupIndex, inventory, pickedItem, loadedItem.quantity);
 									inventory = pickup.inventory;
 									if (!pickup.resolved)
-										quit = true;
+										showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 								}
 							}
 						}
@@ -1691,7 +1722,7 @@ final class CaxecraftApp {
 										cause: CharacterDamageCause.LocalPlayerItem(swordItem.id)
 									});
 									if (damage == null || !damage.resolved)
-										quit = true;
+										showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 									else if (damage.damageApplied > 0)
 										strikeHitFrames = 16;
 								}
@@ -1749,7 +1780,7 @@ final class CaxecraftApp {
 								inventoryFullFrames = 90;
 							}
 							if (mining.outcome == MiningOutcome.FlowEventUnavailable)
-								quit = true;
+								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 						}
 					} else if (hit.hit) {
 						final removedCoordinate = World.coord(hit.cellX, hit.cellY, hit.cellZ);
@@ -1770,7 +1801,7 @@ final class CaxecraftApp {
 					final recovery = session.useSelectedRecovery(inventory, selectedItemType);
 					character = recovery.character;
 					if (!recovery.resolved)
-						quit = true;
+						showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 					else if (recovery.decision != RecoveryDecision.NotRecoveryItem) {
 						recoveryFeedback = recovery.decision;
 						recoveryFeedbackFrames = 90;
@@ -1904,6 +1935,8 @@ final class CaxecraftApp {
 					CampaignMenu.draw(titleTexture, titleTextureReady, wordmarkTexture, wordmarkTextureReady, selectedCampaign, locale, uiCatalog,
 						selectedCampaignLevelIndex, levelView.scenarioTitle(scenarioLocale(locale)), levelView.adventureTagline(scenarioLocale(locale)),
 						promptDevice);
+				drawLevelProblem(hudLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), Inventory.SLOT_COUNT),
+					levelProblems.text(uiCatalog, locale, false));
 			} else if (onLoading) {
 				drawCampaignLoading(pendingCampaignLabel, locale, uiCatalog);
 			} else if (onEditor) {
@@ -2034,8 +2067,10 @@ final class CaxecraftApp {
 						pickupAmount: pickupAmount,
 						inventoryFullReason: inventoryFullReason,
 						recoveryDecision: recoveryFeedback,
-						recoveryVisible: recoveryFeedbackFrames > 0
-					},
+						recoveryVisible: recoveryFeedbackFrames > 0,
+						levelProblem: levelProblems.text(uiCatalog, locale, screen == AppScreen.EditorTestPlay),
+						leaveLevelHelp: paused
+						&& session.hasLevelProblem() ? leaveLevelText(uiCatalog, locale, promptDevice == ControlPromptDevice.Gamepad) : ""},
 					paused: paused,
 					pointerCaptured: captured,
 					promptDevice: promptDevice,
@@ -2132,6 +2167,8 @@ final class CaxecraftApp {
 					recentEvents.push("item-collected");
 				if (recoveryFeedbackFrames > 0)
 					recentEvents.push("recovery-used");
+				if (levelProblems.current() != null)
+					recentEvents.push("level-problem");
 				final interaction = switch nearestAvailableInteraction(session, levelView) {
 					case NoAvailableInteraction: "none";
 					case DialogueInteraction(id): "talk:" + authoredDialogueId(levelView, id);
@@ -2769,6 +2806,7 @@ final class CaxecraftApp {
 					drawBreath(breathTicks, maximumBreathTicks, layout, width);
 				drawEnemyAlert(view, layout, locale, text);
 				drawActionNotice(view, layout, uiCatalog, locale, text);
+				drawLevelProblem(layout, view.feedback.levelProblem);
 				if (view.debugMetricsVisible)
 					drawDiagnostics(view, layout, uiCatalog, locale, text);
 				if (vitals.safeTicks > 15)
@@ -2797,6 +2835,8 @@ final class CaxecraftApp {
 			drawWrappedText(view.journalBody, panel.x + 30, panel.y + 104, 16, Std.int((panel.width - 60) / 8), 22, 3, color);
 		}
 		drawUiText(uiCatalog, view.locale, pauseHelpMessage(view.promptDevice), panel.x + 30, panel.y + panel.height - 34, 16, color);
+		if (view.feedback.leaveLevelHelp.length > 0)
+			drawNoticePanel(hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection(), 70);
 	}
 
 	/** Draw the reviewed crosshair cell, or a line fallback when the atlas is unavailable. */
@@ -2916,11 +2956,23 @@ final class CaxecraftApp {
 	}
 
 	/** Draw one compact notice with bounded wrapping inside its assigned region. */
-	static function drawNoticePanel(panel:HudRectangle, value:String, fontSize:Int, color:Color, border:Color, maximumCharacters:Int):Void {
+	static function drawNoticePanel(panel:HudRectangle, value:String, fontSize:Int, color:Color, border:Color, maximumCharacters:Int,
+			maximumLines:Int = 2):Void {
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, border);
-		drawWrappedText(value, panel.x + 12, panel.y + 9, fontSize, maximumCharacters, fontSize + 2, 2, color);
+		drawWrappedText(value, panel.x + 12, panel.y + 9, fontSize, maximumCharacters, fontSize + 2, maximumLines, color);
 	}
+
+	/** Draw the message about a problem in the level, or nothing for empty text. */
+	static function drawLevelProblem(layout:HudLayout, value:String):Void
+		if (value.length > 0)
+			drawNoticePanel(layout.problem, value, layout.compact ? 13 : 18, CaxecraftPalette.hudText(), CaxecraftPalette.selection(),
+				LEVEL_PROBLEM_LINE_LENGTH, 3);
+
+	/** Put one problem on the screen and write a new one to the log with every detail. */
+	static function showLevelProblem(board:LevelProblemBoard, problem:LevelProblem, level:String, catalog:RuntimeUiCatalog):Void
+		if (board.report(problem))
+			Sys.println(levelProblemLog(catalog, level, problem));
 
 	/** Draw the blocking conversation as a responsive lower-screen panel. */
 	static function drawConversation(view:HudView, resources:HudResources, runtimeTextures:RuntimeTextureAtlasCatalog, uiCatalog:RuntimeUiCatalog,

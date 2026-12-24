@@ -1991,6 +1991,90 @@
       }
     },
     {
+      "id": "level-problem.chosen-level",
+      "text": {
+        "en": "THIS LEVEL COULD NOT OPEN. TRY AGAIN, OR ASK A GROWN-UP FOR HELP.",
+        "es-MX": "ESTE NIVEL NO PUDO ABRIRSE. INTÉNTALO OTRA VEZ O PIDE AYUDA A UN ADULTO."
+      }
+    },
+    {
+      "id": "level-problem.leave",
+      "text": {
+        "en": "ENTER  BACK TO THE MENU, TO START THE LEVEL AGAIN",
+        "es-MX": "ENTER  VOLVER AL MENÚ Y EMPEZAR EL NIVEL DE NUEVO"
+      }
+    },
+    {
+      "id": "level-problem.leave-gamepad",
+      "text": {
+        "en": "TOP BUTTON  BACK TO THE MENU, TO START THE LEVEL AGAIN",
+        "es-MX": "BOTÓN SUPERIOR  VOLVER AL MENÚ Y EMPEZAR EL NIVEL DE NUEVO"
+      }
+    },
+    {
+      "id": "level-problem.next-level",
+      "text": {
+        "en": "THE NEXT PLACE COULD NOT OPEN. YOU ARE SAFE HERE. WALK AWAY AND COME BACK TO TRY AGAIN.",
+        "es-MX": "EL SIGUIENTE LUGAR NO PUDO ABRIRSE. AQUÍ ESTÁS A SALVO. ALÉJATE Y REGRESA PARA INTENTARLO OTRA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.rules-busy",
+      "text": {
+        "en": "TOO MUCH IS HAPPENING HERE. TRY AGAIN, OR TRY IN ANOTHER SPOT.",
+        "es-MX": "AQUÍ PASAN DEMASIADAS COSAS. INTÉNTALO OTRA VEZ O EN OTRO LUGAR."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. PAUSE TO START THE LEVEL AGAIN.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. HAZ PAUSA PARA EMPEZAR EL NIVEL DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.stopped",
+      "text": {
+        "en": "THE RULES STOPPED. TOO MANY THINGS HAPPENED AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASARON DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.impossible",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT ASKED FOR SOMETHING THAT CANNOT BE DONE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". PIDIÓ ALGO QUE NO SE PUEDE HACER."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.missing",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT NEEDS \"{1}\", BUT THAT IS NOT THERE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". NECESITA \"{1}\", PERO NO ESTÁ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.too-much",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT DID TOO MANY THINGS AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HIZO DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.waiting",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". TOO MANY TIMERS ARE WAITING.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HAY DEMASIADOS TEMPORIZADORES EN ESPERA."
+      }
+    },
+    {
+      "id": "level-problem.stopped-unknown",
+      "text": {
+        "en": "THE RULES STOPPED. SOMETHING HAPPENED THAT THEY DO NOT KNOW.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASÓ ALGO QUE NO CONOCEN."
+      }
+    },
+    {
       "id": "scenario.diagnostic.default-locale",
       "text": {
         "en": "Default locale {0} has no message catalog. Check line {1}, column {2}.",

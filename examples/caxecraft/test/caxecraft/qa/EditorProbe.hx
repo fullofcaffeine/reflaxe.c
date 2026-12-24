@@ -2,6 +2,7 @@ package caxecraft.qa;
 
 import caxecraft.content.ContentPackageStore;
 import caxecraft.qa.KeyDoorProbe.checkKeyDoor;
+import caxecraft.qa.LevelProblemProbe.checkStoppedTestPlay;
 import caxecraft.gameplay.ItemDefinition;
 import caxecraft.editor.EditorActionPalette.availableScenarioActions;
 import caxecraft.editor.EditorBuildControls.EditorBuildPointerState;
@@ -2007,6 +2008,9 @@ final class EditorProbe {
 		final failure = checkKeyDoor(store);
 		if (failure != 0)
 			throw "content-defined key and door failed at step " + failure;
+		final stoppedFailure = checkStoppedTestPlay(store);
+		if (stoppedFailure != 0)
+			throw "Test Play with a faulty rule failed at step " + stoppedFailure;
 		new GiftOverflowProbe(store).run();
 	}
 

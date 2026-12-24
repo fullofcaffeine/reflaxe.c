@@ -444,6 +444,11 @@ call <sequence-id> [<argument> ...]
 choose <seed-variable-id> <choice-count>
 ```
 
+`campaign-exit` asks the campaign for the next level. If that level cannot load,
+the player stays here and can walk back to the same place to ask again. The rule
+itself does not run again, so a `once` rule is safe and its other actions happen
+only once.
+
 For the player spawn, `give-item` and `take-item` change the visible hotbar in
 the same tick. The hotbar has nine slots. A new item uses a free slot, or the
 slot of an item whose count is zero. `take-item` removes at most what the owner
@@ -615,6 +620,10 @@ that stopped, the number of attempted work items, the completed rule/action
 prefix, and the retained presentation/trace prefix. Its disposition explicitly
 says that the terminal fault retained that prefix, so the game can fail visibly
 without mistaking an unknown suffix for completed work.
+
+In the game, a terminal fault stops only the rules of that level. The game stays
+open, and starting the level again gives fresh rules. See
+[the session contract](caxecraft-architecture.md) for what still works.
 
 For example, if rule A sets `quest.bridge` and rule B tests that value in the
 same tick, B tests the old value. The change queues `StateChanged` for the next

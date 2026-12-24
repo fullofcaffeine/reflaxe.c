@@ -289,6 +289,25 @@ that binding is unavailable or a stable-ID commit fails. Normal no-ops, such as
 trying an inactive item slot or recovering at full health, remain successfully
 resolved and carry their specific typed outcome instead of pretending that the
 session itself failed.
+
+A mistake in a level must not close the game, so two level problems have a
+defined result. The session keeps the facts, and `LevelProblem.hx` turns them
+into one short message from `locales/ui.json` and one full line for the log.
+
+- **A rule faults.** All rules of that level stop. `ruleFailure()` returns the
+  rule and the reason. Movement, water, fights, mining, placing, items, defeat,
+  and return go on, and their rule events are dropped. Doors, talks, goals, and
+  exits belong to rules, so they stop. The player leaves through Pause, then
+  Enter (top gamepad button). The menu then starts the same level again with
+  fresh rules, and the player keeps the belongings. Pause offers this only while
+  `hasLevelProblem()` is true, because a healthy level would lose its progress.
+- **The next level cannot load.** The player stays in the present level.
+  `keepExitOpen()` remembers the exit and its place. When the player walks away
+  and comes back, `GameTickResult.exitRequest` asks for the same exit again. The
+  rule that opened the exit does not run twice, so its gifts cannot come twice.
+
+A rule event that does not fit in the current tick also gives a message. The
+action did not happen, and the player can try it again.
 The first presentation-owned `HudView` is also shipped: `CaxecraftApp` constructs it
 from committed values after fixed updates, and HUD drawing receives that value
 instead of a long positional parameter list. It is still a migration seam, not

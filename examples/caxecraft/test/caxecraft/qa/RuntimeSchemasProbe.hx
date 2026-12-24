@@ -51,6 +51,8 @@ import caxecraft.scenario.MessageId;
 import caxecraft.scenario.CaxeFlowActionRegistry.allFlowActionDescriptors;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateDescriptors;
+import caxecraft.qa.LevelProblemTextProbe.levelProblemTextFailure;
+import caxecraft.app.LevelProblem.requiredLevelProblemMessageIds;
 import caxecraft.scenario.CaxeFlowDiagnosticText.requiredCaxeFlowDiagnosticMessageIds;
 import caxecraft.scenario.ScenarioDiagnosticText.requiredScenarioDiagnosticMessageIds;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
@@ -374,6 +376,9 @@ function selfCheck():Int {
 		return 77;
 	if (catalog.templateCount() <= 0 || !allRequiredTemplatesExist(catalog))
 		return 71;
+	final levelProblemFailure = levelProblemTextFailure(catalog);
+	if (levelProblemFailure != 0)
+		return 80 + levelProblemFailure;
 	final eventArgument = "zone.harbor";
 	final eventEn = catalog.format(Locale0, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
 	final eventEsMx = catalog.format(Locale1, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
@@ -462,6 +467,9 @@ function removeFirstOccurrence(source:String, needle:String):String {
 /** Prove every code-owned key used by this slice exists in the data catalog. */
 function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
 	for (message in requiredCaxeFlowDiagnosticMessageIds())
+		if (!catalog.hasTemplate(message))
+			return false;
+	for (message in requiredLevelProblemMessageIds())
 		if (!catalog.hasTemplate(message))
 			return false;
 	for (message in requiredScenarioDiagnosticMessageIds())

@@ -22,6 +22,9 @@ import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
 import caxecraft.domain.PlayerAgent.bind as bindPlayerAgent;
+import caxecraft.domain.WaitingExit.observeWaitingExit;
+import caxecraft.domain.WaitingExit.waitingExitAt;
+import caxecraft.domain.WaitingExit.waitingExitCalls;
 import caxecraft.domain.WaterCellCodec.isSolidCode as isSolidStorageCode;
 import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
@@ -50,11 +53,14 @@ import caxecraft.domain.GameSessionFlowSnapshot.TriggerActorSnapshot;
 import caxecraft.domain.GameSessionFlowSnapshot.TriggerMembershipSnapshot;
 import caxecraft.scenario.CaxeFlowEventRegistry.flowEventOccurrence;
 import caxecraft.scenario.CaxeFlowEventRegistry.externalFlowEventCapacity as availableExternalFlowEvents;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
+import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTickResult;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPosition;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioContentRegistry;
+import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.domain.Vitals.isDefeated as characterVitalsDefeated;
@@ -97,7 +103,7 @@ typedef GameTickResult = {
 	final drowningDamage:Int;
 	final water:WaterTickResult;
 
-	/** Authored-rule observations committed after mechanics, or null before a flow is installed. */
+	/** Rule observations of this tick, or null when no rules are installed or they stopped earlier. */
 	final flow:Null<FlowTickResult>;
 
 	/**
@@ -115,6 +121,14 @@ typedef GameTickResult = {
 		drops it already keeps; ignoring it would lose part of a gift.
 	**/
 	final itemDrops:Array<ItemDropState>;
+
+	/**
+		The exit through which the player asks to leave now, or null.
+
+		It comes from an authored rule, or from the player who returns to an exit that
+		could not open before. Only the first exit of one tick counts.
+	**/
+	final exitRequest:Null<ScenarioId>;
 
 	final committed:Bool;
 }
@@ -320,6 +334,12 @@ final class GameSession extends SessionStorageBase {
 	/** Stateful solids plus stationary actors that the local player cannot enter. */
 	var activeLocalPlayerCollision:Array<DynamicCollisionBox> = [];
 
+	/** The exit of the latest request, so a failed level change can keep it open. */
+	var requestedExit:Null<ScenarioId> = null;
+
+	/** An exit that could not open and that the player may try again, or null. */
+	var waitingExit:Null<WaitingExit> = null;
+
 	/** Semantic events waiting for the next successfully committed fixed tick. */
 	var pendingFlowEvents:Array<FlowEventOccurrence> = [];
 
@@ -491,10 +511,13 @@ final class GameSession extends SessionStorageBase {
 		Character bodies and world cells are intentionally outside this value. The
 		game-session persistence layer owns those facts and must restore them before
 		advancing the first tick.
+
+		Rules that stopped in the middle of a tick have no snapshot. A saved game must
+		not keep that half-done state.
 	**/
 	public function caxeFlowSnapshot():Null<GameSessionFlowSnapshot> {
 		final executor = flowExecutor;
-		if (executor == null)
+		if (executor == null || executor.fault() != null)
 			return null;
 		final actors:Array<TriggerActorSnapshot> = [];
 		for (actorIndex in 0...triggerActorIds.length) {
@@ -576,6 +599,79 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
+		Why the rules of this level stopped, or null while they run.
+
+		One faulty rule stops all rules of the level for good. Everything that is not a
+		rule goes on: movement, water, fights, mining, items, and the return after a
+		defeat. Gameplay then drops its rule events, because no rule can hear them.
+	**/
+	public function ruleFailure():Null<FlowFailure> {
+		final executor = flowExecutor;
+		return executor == null ? null : executor.failure();
+	}
+
+	/** True when the level cannot go on as its author planned, so the menu must be in reach. */
+	public function hasLevelProblem():Bool
+		return ruleFailure() != null || waitingExit != null;
+
+	/**
+		Keep the latest requested exit open after the next level could not load.
+
+		The player stays here. The exit is requested again when the player walks away
+		and comes back. Its rule does not run twice, so a gift of that rule cannot come
+		twice, and it also works for a rule that may run only once.
+	**/
+	public function keepExitOpen():Void {
+		final exit = requestedExit;
+		if (exit != null)
+			waitingExit = waitingExitAt(exit, readLocalPlayer().body, exitZoneBounds(exit));
+	}
+
+	/** Bounds of the trigger zone that opens this exit, or null when no zone does. */
+	function exitZoneBounds(exit:ScenarioId):Null<VoxelBounds> {
+		final executor = flowExecutor;
+		final zone = executor == null ? null : executor.campaignExitZone(exit);
+		if (zone == null)
+			return null;
+		for (index in 0...triggerZoneIds.length)
+			if (triggerZoneIds[index] == zone) {
+				final offset = index * 6;
+				return {
+					origin: {x: triggerZoneBounds[offset], y: triggerZoneBounds[offset + 1], z: triggerZoneBounds[offset + 2]},
+					size: {width: triggerZoneBounds[offset + 3], height: triggerZoneBounds[offset + 4], depth: triggerZoneBounds[offset + 5]}
+				};
+			}
+		return null;
+	}
+
+	/** Join a new request of the rules with an exit that still waits for the player. */
+	function settleExitRequest(fromRules:Null<ScenarioId>):Null<ScenarioId> {
+		var request = fromRules;
+		final waiting = waitingExit;
+		if (waiting != null) {
+			final body = readLocalPlayer().body;
+			if (request == null && waitingExitCalls(waiting, body))
+				request = waiting.exit;
+			waitingExit = request == null ? observeWaitingExit(waiting, body) : null;
+		}
+		if (request != null)
+			requestedExit = request;
+		return request;
+	}
+
+	/** First exit that one successful rule tick requests, or null. */
+	static function firstExitRequest(result:FlowTickResult):Null<ScenarioId> {
+		if (result.failure == null)
+			for (event in result.presentation)
+				switch event {
+					case FlowPresentationEvent.CampaignExitRequested(exit):
+						return exit;
+					case _:
+				}
+		return null;
+	}
+
+	/**
 		Reserve the spatial worst case before engine adapters queue other events.
 
 		Validated scenarios always retain at least one slot for a non-spatial event.
@@ -591,7 +687,8 @@ final class GameSession extends SessionStorageBase {
 		The session checks the same range rule that controls the interaction prompt.
 		It then converts the numeric runtime identity to the matching CAXEMAP identity.
 		A false result changes no rule state and means that no valid interaction was
-		available or the bounded event queue could not accept the event.
+		available or the bounded event queue could not accept the event. After the rules
+		stopped, a valid interaction still succeeds, but nothing answers it.
 	**/
 	public function interactWithActor(id:EntityId):Bool {
 		if (!actorInteractionAvailable(id))
@@ -614,6 +711,8 @@ final class GameSession extends SessionStorageBase {
 
 	/** Queue one player-owned event only after validated gameplay commits it. */
 	function queueLocalActorEvent(source:FlowEvent):Bool {
+		if (ruleFailure() != null)
+			return true;
 		final actor = localPlayerAuthoredId;
 		return actor != null && queueFlowEvent(flowEventOccurrence(source, ActorEventContext(actor)));
 	}
@@ -622,13 +721,18 @@ final class GameSession extends SessionStorageBase {
 		Validate one event batch before its matching gameplay transaction commits.
 
 		A batch is all-or-nothing. This matters when one block lies in overlapping
-		zones or one sword hit emits both use-item and entity-defeated events.
+		zones or one sword hit emits both use-item and entity-defeated events. Stopped
+		rules cannot refuse a transaction, so `commitFlowEvents` drops its events.
 	**/
 	function flowEventsCanCommit(events:Array<FlowEventOccurrence>):Bool {
 		if (events.length == 0)
 			return true;
 		final executor = flowExecutor;
-		if (executor == null || executor.fault() != null || pendingFlowEvents.length + events.length > externalFlowEventCapacity())
+		if (executor == null)
+			return false;
+		if (executor.fault() != null)
+			return true;
+		if (pendingFlowEvents.length + events.length > externalFlowEventCapacity())
 			return false;
 		for (event in events)
 			if (!executor.acceptsRuntimeEvent(event))
@@ -638,8 +742,9 @@ final class GameSession extends SessionStorageBase {
 
 	/** Append one already validated batch after its gameplay transaction commits. */
 	function commitFlowEvents(events:Array<FlowEventOccurrence>):Void
-		for (event in events)
-			pendingFlowEvents.push(event);
+		if (ruleFailure() == null)
+			for (event in events)
+				pendingFlowEvents.push(event);
 
 	/** Build one actor-owned event, or reject a missing local authored identity. */
 	function localActorOccurrence(source:FlowEvent):Null<FlowEventOccurrence> {
@@ -1462,6 +1567,7 @@ final class GameSession extends SessionStorageBase {
 				flow: null,
 				inventory: input.inventory,
 				itemDrops: [],
+				exitRequest: null,
 				committed: false
 			};
 		}
@@ -1475,9 +1581,11 @@ final class GameSession extends SessionStorageBase {
 		var flowResult:Null<FlowTickResult> = null;
 		var inventory = input.inventory;
 		var itemDrops:Array<ItemDropState> = [];
+		var exitRequest:Null<ScenarioId> = null;
 		if (committed) {
 			final executor = flowExecutor;
-			if (executor != null) {
+			// The tick of a rule fault still reports it. Later ticks have no rules.
+			if (executor != null && executor.fault() == null) {
 				queueTriggerZoneTransitions();
 				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
@@ -1485,7 +1593,9 @@ final class GameSession extends SessionStorageBase {
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
 				itemDrops = dropGifts(executor.currentHotbarOverflow());
+				exitRequest = firstExitRequest(flowResult);
 			}
+			exitRequest = settleExitRequest(exitRequest);
 		}
 		return {
 			tickIndex: tickIndex,
@@ -1496,6 +1606,7 @@ final class GameSession extends SessionStorageBase {
 			flow: flowResult,
 			inventory: inventory,
 			itemDrops: itemDrops,
+			exitRequest: exitRequest,
 			committed: committed
 		};
 	}

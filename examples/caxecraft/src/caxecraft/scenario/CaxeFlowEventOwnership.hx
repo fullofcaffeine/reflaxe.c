@@ -33,6 +33,22 @@ function flowOwnsCampaignExit(flow:CaxeFlow, exit:ScenarioId):Bool {
 	return false;
 }
 
+/**
+	Find the trigger zone that a player enters to leave through one exit.
+
+	Null means that something else opens the exit, such as a mechanism, a timer, or a
+	sequence. The caller then has only the player's own position.
+**/
+function zoneOfCampaignExit(flow:CaxeFlow, exit:ScenarioId):Null<ScenarioId> {
+	for (rule in flow.rules)
+		switch rule.event {
+			case EnterZone(zone) if (actionsOwnCampaignExit(rule.actions, exit)):
+				return zone;
+			case _:
+		}
+	return null;
+}
+
 /** Search ordered and choice-nested actions for one timer owner. */
 private function actionsOwnTimer(actions:Array<FlowAction>, timer:ScenarioId):Bool {
 	for (action in actions)

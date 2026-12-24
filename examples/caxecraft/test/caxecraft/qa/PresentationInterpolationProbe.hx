@@ -384,6 +384,7 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| !rectangleFits(layout.alert, width, height)
 		|| !rectangleFits(layout.action, width, height)
 		|| !rectangleFits(layout.breath, width, height)
+		|| !rectangleFits(layout.problem, width, height)
 		|| !rectangleFits(layout.crosshair, width, height)
 		|| !rectangleFits(layout.hotbar, width, height))
 		return 3;
@@ -403,6 +404,8 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| hudRectanglesOverlap(layout.action, layout.crosshair)
 		|| hudRectanglesOverlap(layout.breath, layout.hotbar)
 		|| hudRectanglesOverlap(layout.breath, layout.crosshair)
+		|| hudRectanglesOverlap(layout.problem, layout.breath)
+		|| hudRectanglesOverlap(layout.problem, layout.crosshair)
 		|| hudRectanglesOverlap(layout.crosshair, layout.hotbar))
 		return 6;
 	final simpleModal = hudModalLayout(width, height, false);
@@ -410,7 +413,10 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 	if (!rectangleFits(simpleModal.conversation, width, height)
 		|| !rectangleFits(simpleModal.pause, width, height)
 		|| !rectangleFits(simpleModal.defeat, width, height)
-		|| !rectangleFits(journalModal.pause, width, height))
+		|| !rectangleFits(journalModal.pause, width, height)
+		|| !rectangleFits(simpleModal.leaveLevel, width, height)
+		|| !rectangleFits(journalModal.leaveLevel, width, height)
+		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)
 		|| !rectangleContains(simpleModal.conversation, simpleModal.conversationText)

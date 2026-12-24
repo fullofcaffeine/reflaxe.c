@@ -19,6 +19,7 @@ import caxecraft.scenario.CaxeFlowEventRegistry.flowEventId;
 import caxecraft.scenario.CaxeFlowEventRegistry.flowEventOccurrence;
 import caxecraft.scenario.CaxeFlowEventOwnership.flowOwnsCampaignExit;
 import caxecraft.scenario.CaxeFlowEventOwnership.flowOwnsTimer;
+import caxecraft.scenario.CaxeFlowEventOwnership.zoneOfCampaignExit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailureDisposition;
@@ -75,6 +76,10 @@ final class CaxeFlowExecutor {
 	var runtimeFault:Null<FlowRuntimeDiagnostic> = null;
 	var runtimeFailure:Null<FlowFailure> = null;
 	var tickFailure:Null<FlowFailure> = null;
+
+	/** Rule, or timer-started sequence, whose actions run now; a failure names it. */
+	var running:Null<ScenarioId> = null;
+
 	var firedRules:Array<ScenarioId> = [];
 	var trace:Array<FlowTraceEntry> = [];
 	var actionCount:Int = 0;
@@ -180,6 +185,7 @@ final class CaxeFlowExecutor {
 		deferred = pending;
 
 		for (ready in readySequences) {
+			running = ready.sequence;
 			executeSequence(ready.sequence, ready.arguments, ready.sequence, 1);
 			if (hasFailed())
 				return result();
@@ -188,6 +194,7 @@ final class CaxeFlowExecutor {
 			final rule = admitted.rule;
 			rulePlanner.markFired(rule, admitted.occurrence, currentTick);
 			firedRules.push(rule.id);
+			running = rule.id;
 			executeActions(rule.actions, null, rule.id, 0);
 			if (hasFailed())
 				break;
@@ -201,6 +208,10 @@ final class CaxeFlowExecutor {
 	/** Return the terminal runtime fault, or null while ticks remain admissible. */
 	public inline function fault():Null<FlowRuntimeDiagnostic>
 		return runtimeFault;
+
+	/** Return the terminal fault with the rule that caused it, or null as `fault` does. */
+	public inline function failure():Null<FlowFailure>
+		return runtimeFailure;
 
 	public inline function variable(id:ScenarioId):Null<FlowValue>
 		return state.variable(id);
@@ -662,6 +673,7 @@ final class CaxeFlowExecutor {
 		presentation = [];
 		diagnostics = [];
 		tickFailure = null;
+		running = null;
 		firedRules = [];
 		trace = [];
 		actionCount = 0;
@@ -699,6 +711,7 @@ final class CaxeFlowExecutor {
 			} : attempted;
 			final detail:FlowFailure = {
 				diagnostic: diagnostic,
+				rule: running != null ? running : diagnosticOwner(diagnostic),
 				disposition: TerminalFaultRetainedPrefix,
 				attempted: rejected,
 				completedRules: firedRules.length,
@@ -712,6 +725,18 @@ final class CaxeFlowExecutor {
 			tickFailure = detail;
 		}
 	}
+
+	/** The rule or sequence that a diagnostic itself names, if any. */
+	static function diagnosticOwner(diagnostic:FlowRuntimeDiagnostic):Null<ScenarioId>
+		return switch diagnostic {
+			case LimitExceeded(_, _, owner): owner;
+			case InvalidRuntimeAction(owner): owner;
+			case InvalidRuntimeReference(_) | InvalidRuntimeEvent(_): null;
+		};
+
+	/** The trigger zone whose own rule leaves through this exit, or null for any other cause. */
+	public function campaignExitZone(exit:ScenarioId):Null<ScenarioId>
+		return zoneOfCampaignExit(scenario.flow, exit);
 
 	inline function hasFailed():Bool
 		return diagnostics.length != 0;

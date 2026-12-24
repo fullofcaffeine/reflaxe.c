@@ -192,6 +192,8 @@ import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
+import caxecraft.app.LevelProblem.stoppedRuleText;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioEnvironment.ScenarioHorizonEdge;
@@ -234,6 +236,7 @@ private enum EditorNotice {
 	Invalid;
 	InvalidReason(message:UiMessage);
 	Testing;
+	RulesStoppedInTest(failure:FlowFailure);
 	Saved;
 	SaveFailed;
 }
@@ -894,20 +897,20 @@ final class CaxecraftEditorScreen {
 			&& (selection != null || selectedObjectIndex() >= 0), disclosureLeft, cardTop + 38, Std.int(disclosureWidth), 30);
 
 		final status = switch notice {
-			case Ready: UiMessage.EditorReady;
-			case Valid: UiMessage.EditorValid;
-			case Invalid: UiMessage.EditorInvalid;
-			case InvalidReason(message): message;
-			case Testing: UiMessage.EditorTesting;
-			case Saved: UiMessage.EditorSaved;
-			case SaveFailed: UiMessage.EditorSaveFailed;
+			case Ready: uiCatalog.text(locale, UiMessage.EditorReady);
+			case Valid: uiCatalog.text(locale, UiMessage.EditorValid);
+			case Invalid: uiCatalog.text(locale, UiMessage.EditorInvalid);
+			case InvalidReason(message): uiCatalog.text(locale, message);
+			case Testing: uiCatalog.text(locale, UiMessage.EditorTesting);
+			case RulesStoppedInTest(failure): stoppedRuleText(uiCatalog, locale, failure);
+			case Saved: uiCatalog.text(locale, UiMessage.EditorSaved);
+			case SaveFailed: uiCatalog.text(locale, UiMessage.EditorSaveFailed);
 		};
 		final invalid = switch notice {
-			case Invalid | InvalidReason(_): true;
+			case Invalid | InvalidReason(_) | RulesStoppedInTest(_): true;
 			case Ready | Valid | Testing | Saved | SaveFailed: false;
 		};
-		Raylib.DrawTextString(uiCatalog.text(locale, status), left + 12, top + height - 24, 14,
-			invalid ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText());
+		Raylib.DrawTextString(status, left + 12, top + height - 24, 14, invalid ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText());
 	}
 
 	/** Draw one large tool card with a non-text color mark and selected border. */
@@ -3453,12 +3456,17 @@ final class CaxecraftEditorScreen {
 		flowTrace = retainLatestFlowTrace(flowTrace, trace, 12);
 	}
 
-	/** Unlock the same workspace after the disposable game runtime stops. */
-	public function finishTestPlay(started:Bool):Void {
+	/**
+		Unlock the same workspace after the disposable game runtime stops.
+
+		`failure` tells that a rule stopped the rules during the test. The status line
+		then names that rule, because the creator can repair it here.
+	**/
+	public function finishTestPlay(started:Bool, failure:Null<FlowFailure> = null):Void {
 		final current = session;
 		if (current != null)
 			current.finishExternalTestPlay();
-		notice = started ? Valid : Invalid;
+		notice = !started ? Invalid : failure == null ? Valid : RulesStoppedInTest(failure);
 	}
 
 	/**
