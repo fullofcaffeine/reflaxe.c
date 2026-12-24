@@ -86,6 +86,21 @@ function packBelongings(view:GameView, itemDrops:Array<ItemDropState>):PlayerBel
 		companion: view.companion
 	};
 
+/**
+	Leave the companion behind, because a new adventure starts.
+
+	The new adventure then begins with the companion of its first level, at its own
+	place and before the first meeting. Without this step, one from an earlier
+	adventure in the same program run would replace it.
+**/
+function withoutCompanion(belongings:PlayerBelongings):PlayerBelongings
+	return {
+		health: belongings.health,
+		aquaticEquipment: belongings.aquaticEquipment,
+		gifts: belongings.gifts,
+		companion: null
+	};
+
 /** Give the packed belongings to the player of a newly published level. */
 function unpackBelongings(session:GameSession, belongings:PlayerBelongings):PlayerArrival {
 	final healthy = session.restoreLocalPlayerHealth(belongings.health).resolved;

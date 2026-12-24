@@ -5,6 +5,7 @@ import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelPublicationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelStageResult;
 import caxecraft.app.ActivePlayableLevel.StagedPlayableLevel;
+import caxecraft.app.CompanionPresentation.companionInView;
 import caxecraft.app.CompanionPresentation.companionLook;
 import caxecraft.app.CompanionPresentation.companionText;
 import caxecraft.app.EditorTestPlayRuntime;
@@ -23,6 +24,7 @@ import caxecraft.domain.CharacterBody;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.CharacterPhysics.fits;
+import caxecraft.domain.Companion.CATCH_UP_TICKS;
 import caxecraft.domain.Companion.CHECKPOINT_PURR_TICKS;
 import caxecraft.domain.Companion.CompanionActivity;
 import caxecraft.domain.Companion.CompanionOrder;
@@ -33,9 +35,11 @@ import caxecraft.domain.GameSession;
 import caxecraft.domain.GameSession.CharacterDamageCause;
 import caxecraft.domain.PlayerBelongings.packBelongings;
 import caxecraft.domain.PlayerBelongings.unpackBelongings;
+import caxecraft.domain.PlayerBelongings.withoutCompanion;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.World;
 import caxecraft.gameplay.Inventory;
+import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
 
 /**
@@ -72,7 +76,18 @@ function checkCompanion(map:Bytes, registry:RuntimeContentRegistry):Int {
 		checkPurr(maps, registry),
 		checkRepeatable(maps, registry),
 		checkInvalidLevels(maps, registry),
-		checkLooks(maps, registry)
+		checkLooks(maps, registry),
+		checkPurrInView(maps, registry),
+		checkPurrWithLittleRoom(maps, registry),
+		checkNoWayIntoView(maps, registry),
+		checkNoPurr(maps, registry),
+		checkBesideDoorway(maps, registry),
+		checkHearing(maps, registry),
+		checkOwnPlace(maps, registry),
+		checkCatchUpPlaces(maps, registry),
+		checkAuthoredDoor(maps, registry),
+		checkSteps(maps, registry),
+		checkNewAdventure(maps, registry)
 	];
 	for (failure in checks)
 		if (failure != 0)
@@ -120,13 +135,15 @@ private function checkWaitAndAsk(maps:CompanionMaps, registry:RuntimeContentRegi
 		return 413;
 	session.askCompanion(1.0, 0.0);
 	friend = walk.friend();
-	if (friend.order != FollowPlayer || companionText(friend, true) != "answer-follow")
+	if (friend.order != FollowPlayer || companionText(friend, true, true) != "answer-follow")
 		return 414;
+	walk.lookX = 1.0;
+	walk.lookZ = 0.0;
 	walk.wait(80);
-	if (companionText(walk.friend(), true) != "ask-stay" || companionText(walk.friend(), false) != "")
+	if (companionText(walk.friend(), true, true) != "ask-stay" || companionText(walk.friend(), false, true) != "")
 		return 415;
 	session.askCompanion(1.0, 0.0);
-	return walk.friend().order == StayHere && companionText(walk.friend(), true) == "answer-stay" ? 0 : 416;
+	return walk.friend().order == StayHere && companionText(walk.friend(), true, true) == "answer-stay" ? 0 : 416;
 }
 
 /** The companion walks around a wall. It neither enters the wall nor needs a catch-up. */
@@ -141,7 +158,7 @@ private function checkFollowAroundCorner(maps:CompanionMaps, registry:RuntimeCon
 	walk.wait(60);
 	if (walk.caughtUp || walk.wasInsideSolid)
 		return 422;
-	if (walk.friend().body.z > 19.0 || walk.distance() > 3.0)
+	if (walk.friend().body.z > 19.0 || walk.distance() > 3.5)
 		return 423;
 	return walk.distance() >= 1.0 && walk.friend().activity == Resting ? 0 : 424;
 }
@@ -169,6 +186,7 @@ private function checkGiveWay(maps:CompanionMaps, registry:RuntimeContentRegistr
 	if (walk.distance() < 0.9)
 		return 432;
 	// Looking is not enough to send the companion away, but work is.
+	walk.wait(60);
 	final looked = walk.friend().body;
 	walk.lookX = looked.x - walk.player().x;
 	walk.lookZ = looked.z - walk.player().z;
@@ -178,10 +196,10 @@ private function checkGiveWay(maps:CompanionMaps, registry:RuntimeContentRegistr
 	walk.working = true;
 	walk.wait(1);
 	walk.working = false;
+	if (walk.friend().activity != GivingWay)
+		return 435;
 	walk.wait(40);
-	final toX = walk.friend().body.x - walk.player().x;
-	final toZ = walk.friend().body.z - walk.player().z;
-	return toX * walk.lookX + toZ * walk.lookZ <= 0.2 * walk.distance() && walk.distance() >= 0.9 ? 0 : 434;
+	return (walk.ahead() < 0.0 || walk.aside() >= 0.9) && walk.distance() >= 0.9 ? 0 : 434;
 }
 
 /** The companion does not stop in a doorway, and it catches up when the doorway closes. */
@@ -198,21 +216,20 @@ private function checkDoorway(maps:CompanionMaps, registry:RuntimeContentRegistr
 		return 441;
 	walk.walkTo(15.5, 24.5);
 	walk.wait(60);
-	// Tell the companion to stay, go through, and close the way.
+	// Ask twice, so that it follows again. Then the player is on the other side of a closed way.
 	walk.faceFriend();
 	walk.session.askCompanion(walk.lookX, walk.lookZ);
 	if (walk.friend().order != StayHere)
 		return 442;
 	walk.faceFriend();
 	walk.session.askCompanion(walk.lookX, walk.lookZ);
-	walk.walkTo(15.5, 21.4);
-	walk.walkTo(15.5, 18.5);
+	walk.place(15.5, 18.5);
 	walk.block(15, 20, 3);
 	walk.walkTo(15.5, 14.5);
 	walk.wait(120);
 	if (!walk.caughtUp)
 		return 443;
-	return walk.friend().body.z < 20.0 && walk.distance() <= 3.0 && !walk.wasInsideSolid ? 0 : 444;
+	return walk.friend().body.z < 20.0 && walk.distance() <= 3.5 && !walk.wasInsideSolid ? 0 : 444;
 }
 
 /** An order to stay survives a long walk. */
@@ -294,12 +311,12 @@ private function checkLevelExits(maps:CompanionMaps, registry:RuntimeContentRegi
 			if (next == null || !moveTo(active, next))
 				return 481;
 			final arrived = new CompanionWalk(active);
-			if (arrived.friend().order != (stays ? StayHere : FollowPlayer))
+			if (arrived.friend().order != (stays ? StayHere : FollowPlayer) || !arrived.friend().met)
 				return 482;
 			if (arrived.distance() > 2.0 || arrived.isInsideSolid())
 				return 483;
 			arrived.wait(40);
-			if (arrived.distance() > 3.0 || arrived.isInsideSolid())
+			if (arrived.distance() > 3.5 || arrived.isInsideSolid())
 				return 484;
 			// A level without its own companion receives the same one.
 			final last = stage(maps.plain(), registry, 3);
@@ -337,7 +354,7 @@ private function checkArrivalInsideBlocks(maps:CompanionMaps, registry:RuntimeCo
 	if (walk.isInsideSolid())
 		return 493;
 	walk.wait(60);
-	return !walk.wasInsideSolid && walk.player().y > 3.9 && walk.friend().body.y > 3.9 && walk.distance() <= 3.0 ? 0 : 494;
+	return !walk.wasInsideSolid && walk.player().y > 3.9 && walk.friend().body.y > 3.9 && walk.distance() <= 3.5 ? 0 : 494;
 }
 
 /** The companion waits on dry ground while the player swims, and then comes along. */
@@ -353,7 +370,7 @@ private function checkWater(maps:CompanionMaps, registry:RuntimeContentRegistry)
 	if (!walk.walkTo(24.5, 20.5))
 		return 503;
 	walk.wait(80);
-	if (walk.wasWet || walk.friend().body.x < 20.0 || walk.distance() > 3.0)
+	if (walk.wasWet || walk.friend().body.x < 20.0 || walk.distance() > 3.5)
 		return 504;
 
 	// A companion that a level puts into water moves to dry ground at once.
@@ -378,11 +395,15 @@ private function checkDefeat(maps:CompanionMaps, registry:RuntimeContentRegistry
 	if (!hurt.defeated)
 		return 511;
 	walk.wait(PURR_TICKS + 20);
-	if (walk.friend().activity == Purring || walk.friend().order != FollowPlayer || walk.session.companionInteractionAvailable(1.0, 0.0))
+	walk.faceFriend();
+	if (walk.friend().activity == Purring
+		|| walk.friend().order != FollowPlayer
+		|| walk.distance() > walk.friend().profile.reach
+		|| walk.session.companionInteractionAvailable(walk.lookX, walk.lookZ))
 		return 512;
 	walk.place(5.5, 14.5);
 	walk.wait(80);
-	return walk.caughtUp && walk.distance() <= 3.0 && walk.friend().order == FollowPlayer ? 0 : 513;
+	return walk.caughtUp && walk.distance() <= 3.5 && walk.friend().order == FollowPlayer ? 0 : 513;
 }
 
 /** Test Play in the editor has its own companion, so the adventure keeps its state. */
@@ -429,7 +450,7 @@ private function checkPurr(maps:CompanionMaps, registry:RuntimeContentRegistry):
 		if (walk.friend().activity != Resting)
 			return 531;
 		walk.wait(20);
-		if (walk.friend().activity != Purring || companionText(walk.friend(), true) != "purr")
+		if (walk.friend().activity != Purring || companionText(walk.friend(), true, true) != "purr")
 			return 532;
 		walk.working = true;
 		walk.wait(1);
@@ -519,6 +540,279 @@ private function checkLooks(maps:CompanionMaps, registry:RuntimeContentRegistry)
 	return 0;
 }
 
+/**
+	After a walk, a following companion comes once into the view of a quiet player and purrs there.
+
+	It is not on the line of the crosshair, it does not circle when the player looks
+	around, and it follows again when the player goes on.
+**/
+private function checkPurrInView(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 16.5, 28.5);
+	if (walk == null)
+		return 570;
+	walk.walkTo(16.5, 18.5);
+	walk.wait(PURR_TICKS + 40);
+	if (walk.friend().activity != Purring || walk.ahead() < 2.7 || walk.aside() < 1.2 || walk.aside() > walk.ahead())
+		return 571;
+	if (walk.wasInsideSolid || walk.caughtUp || !walk.session.companionInteractionAvailable(walk.lookX, walk.lookZ))
+		return 572;
+	// The player looks around. The companion has found its place and stays there.
+	final place = walk.friend().body;
+	walk.lookZ = 1.0;
+	walk.wait(PURR_TICKS);
+	if (walk.friend().body.x != place.x || walk.friend().body.z != place.z)
+		return 573;
+	walk.walkTo(16.5, 27.5);
+	return walk.distance() <= 4.0 && walk.friend().activity == Walking ? 0 : 574;
+}
+
+/** With a wall ahead, the companion uses a nearer place, and in front of a wall it stays behind the player. */
+private function checkPurrWithLittleRoom(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	for (near in [false, true]) {
+		final walk = following(maps, registry, 16.5, 28.5);
+		if (walk == null)
+			return 580;
+		for (x in 5...28)
+			walk.block(x, 14, 3);
+		walk.walkTo(16.5, near ? 15.7 : 17.7);
+		walk.wait(PURR_TICKS + 10);
+		final friend = walk.friend();
+		if (friend.activity != Purring || walk.wasInsideSolid || walk.distance() > 3.5)
+			return 581;
+		final seen = companionInView(friend, walk.player(), walk.lookX, walk.lookZ);
+		if (seen == near || (!near && walk.ahead() < 1.7))
+			return 582;
+		// A purr that the player cannot see has no text, and neither has a request.
+		if (companionText(friend, false, seen) != (near ? "" : "purr") || companionText(friend, true, false) != "")
+			return 583;
+	}
+	return 0;
+}
+
+/** A pillar before the player hides both places, and a player who walks on ends the walk into view. */
+private function checkNoWayIntoView(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final hidden = following(maps, registry, 16.5, 28.5);
+	final called = following(maps, registry, 16.5, 28.5);
+	if (hidden == null || called == null)
+		return 584;
+	hidden.block(16, 17, 3);
+	hidden.walkTo(16.5, 18.6);
+	hidden.wait(PURR_TICKS + 10);
+	if (hidden.ahead() > 0.0 || hidden.friend().activity != Purring)
+		return 585;
+	called.walkTo(16.5, 18.5);
+	for (_ in 0...60)
+		if (called.friend().activity != ComingIntoView)
+			called.wait(1);
+	if (called.friend().activity != ComingIntoView)
+		return 586;
+	called.walkTo(16.5, 19.0);
+	return called.friend().activity != ComingIntoView ? 0 : 587;
+}
+
+/** A player who moves or stands in water gets no purr. */
+private function checkNoPurr(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final active = open(maps.withCompanion(18.5, 20.5), registry);
+	final river = open(maps.withCompanionAndRiver(15.4, 20.5), registry);
+	if (active == null || river == null)
+		return 590;
+	final walk = new CompanionWalk(active);
+	walk.place(17.0, 20.5);
+	for (_ in 0...20) {
+		walk.walkTo(17.0, 21.5);
+		walk.walkTo(17.0, 19.5);
+	}
+	if (walk.ticks < PURR_TICKS * 2 || walk.purred)
+		return 591;
+	final swim = new CompanionWalk(river);
+	swim.place(16.6, 20.5);
+	swim.wait(PURR_TICKS * 2);
+	return observeWater(swim.session.worldView(), swim.player()).feetWet && swim.distance() < 2.0 && !swim.purred ? 0 : 592;
+}
+
+/** The companion leaves a door opening free, wherever the player stops behind it. */
+private function checkBesideDoorway(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 15.5, 24.5);
+	if (walk == null)
+		return 600;
+	for (x in 0...32)
+		if (x != 15)
+			walk.block(x, 20, 3);
+	for (step in 0...16) {
+		walk.walkTo(15.5, 24.5);
+		walk.wait(60);
+		walk.walkTo(15.5, 19.6 - step * 0.1);
+		walk.wait(28);
+		final z = walk.friend().body.z;
+		if ((z > 19.71 && z < 21.29) || walk.distance() < 0.9)
+			return 601;
+	}
+	return 0;
+}
+
+/** The companion hears a player within its reach, also from a pit two blocks deep, and not from farther away. */
+private function checkHearing(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final active = open(maps.withCompanion(18.5, 20.5), registry);
+	if (active == null)
+		return 610;
+	final walk = new CompanionWalk(active);
+	final session = walk.session;
+	final reach = walk.friend().profile.reach;
+	walk.place(18.5 - reach + 0.1, 20.5);
+	if (!session.companionInteractionAvailable(1.0, 0.0))
+		return 611;
+	walk.place(18.5 - reach - 0.1, 20.5);
+	if (session.companionInteractionAvailable(1.0, 0.0))
+		return 612;
+	walk.placeAt(16.5, 5.0, 20.5);
+	if (session.companionInteractionAvailable(1.0, 0.0))
+		return 613;
+	walk.placeAt(16.5, 3.0, 20.5);
+	if (!session.companionInteractionAvailable(1.0, 0.0))
+		return 614;
+	// At the player's own feet it hears, but the player cannot see it.
+	walk.place(18.4, 20.5);
+	return session.companionInteractionAvailable(-1.0, 0.0) && !companionInView(walk.friend(), walk.player(), 1.0, 0.0) ? 0 : 615;
+}
+
+/** The companion gives its place to a player who comes to it, before they meet and also afterwards. */
+private function checkOwnPlace(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 16.5, 20.5);
+	if (walk == null)
+		return 620;
+	walk.wait(5);
+	walk.walkTo(14.5, 20.5);
+	if (walk.gaveWayAt < 1.0)
+		return 621;
+	final again = following(maps, registry, 16.5, 20.5);
+	if (again == null)
+		return 622;
+	again.place(again.friend().body.x, again.friend().body.z);
+	again.wait(15);
+	return again.distance() >= 0.9 ? 0 : 623;
+}
+
+/** A catch-up begins beyond 12 blocks, and it ends neither in water nor behind a wall. */
+private function checkCatchUpPlaces(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final far = following(maps, registry, 6.5, 20.5);
+	if (far == null)
+		return 630;
+	far.place(14.5, 20.5);
+	far.wait(2);
+	if (far.friend().activity != Walking)
+		return 631;
+	far.place(24.5, 20.5);
+	far.wait(2);
+	if (far.friend().activity != CatchingUp)
+		return 632;
+	// First a short jump out of sight, then nothing, and no slide to the new place.
+	if (companionLook(far.friend(), 1.0, 0.0) == null)
+		return 633;
+	far.wait(CATCH_UP_TICKS - 3);
+	if (companionLook(far.friend(), 1.0, 0.0) != null)
+		return 634;
+	while (far.friend().activity == CatchingUp)
+		far.wait(1);
+	if (far.friend().previous.x != far.friend().body.x || far.distance() > 2.0 || far.ahead() > 0.1)
+		return 635;
+
+	// The river is behind the player's back.
+	final shore = following(maps, registry, 5.5, 20.5, true);
+	if (shore == null)
+		return 636;
+	shore.place(20.6, 20.5);
+	shore.lookX = 1.0;
+	shore.lookZ = 0.0;
+	shore.wait(30);
+	if (!shore.caughtUp || shore.wasWet || shore.friend().body.x < 20.0)
+		return 637;
+
+	// The player stands with the back to the thin closed door, between two walls. Behind the
+	// door is the only free ground, but no way. The companion must walk and not appear there.
+	final niche = following(maps, registry, 26.5, 3.5);
+	if (niche == null)
+		return 638;
+	for (z in [1, 2, 4, 5])
+		niche.block(3, z, 3);
+	niche.place(3.9, 3.5);
+	niche.lookX = -1.0;
+	niche.lookZ = 0.0;
+	niche.wait(30);
+	return niche.friend().body.x > 12.0 ? 0 : 639;
+}
+
+/** An authored door stops the companion, and it opens for the companion in the same tick. */
+private function checkAuthoredDoor(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	for (opens in [false, true]) {
+		final active = open(maps.withCompanionAndDoor(6.5, 3.5), registry);
+		if (active == null)
+			return 640;
+		final walk = new CompanionWalk(active);
+		walk.place(8.5, 3.5);
+		walk.wait(2);
+		walk.session.askCompanion(-1.0, 0.0);
+		walk.place(1.5, 3.5);
+		walk.wait(20);
+		final waiting = walk.friend().body.x;
+		if (walk.friend().activity != Walking || waiting < 5.0 || waiting > 5.3)
+			return 641;
+		if (opens) {
+			if (!walk.session.interactWithStatefulObject(new ScenarioId("note.farewell")))
+				return 642;
+			walk.wait(1);
+			if (walk.friend().body.x >= waiting)
+				return 643;
+			walk.wait(30);
+			if (walk.caughtUp || walk.friend().body.x > 4.0)
+				return 644;
+		} else {
+			while (!walk.caughtUp && walk.ticks < 200) {
+				walk.wait(1);
+				if (walk.friend().body.x < 5.0)
+					return 645;
+			}
+			walk.wait(20);
+			if (walk.friend().body.x > 4.0)
+				return 646;
+		}
+	}
+	return 0;
+}
+
+/** The companion climbs one block without a catch-up, and it falls when its ground is gone. */
+private function checkSteps(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 14.5, 20.5);
+	if (walk == null)
+		return 650;
+	for (x in 16...24)
+		for (z in 17...24)
+			walk.block(x, z, 1);
+	walk.placeAt(19.5, 2.0, 20.5);
+	walk.wait(60);
+	if (walk.caughtUp || walk.friend().body.y < 1.99)
+		return 651;
+	walk.faceFriend();
+	walk.session.askCompanion(walk.lookX, walk.lookZ);
+	for (x in 16...24)
+		for (z in 17...24)
+			if (!walk.session.replaceTerrainDuringLoad(World.coord(x, 1, z), Air))
+				return 652;
+	walk.wait(30);
+	return walk.friend().order == StayHere && walk.friend().body.y < 1.01 ? 0 : 653;
+}
+
+/** A new adventure begins with the companion of its level, which the player has not met. */
+private function checkNewAdventure(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 16.5, 23.5);
+	final active = open(maps.withCompanion(18.5, 20.5), registry);
+	if (walk == null || active == null)
+		return 660;
+	if (!unpackBelongings(active.session(), withoutCompanion(packBelongings(walk.session.view(), []))).resolved)
+		return 661;
+	final friend = active.session().view().companion;
+	return friend != null && !friend.met && friend.order == StayHere && friend.body.x == 18.5 && friend.body.z == 20.5 ? 0 : 662;
+}
+
 /** Start a level in which the companion already follows a player who stands two blocks to the left. */
 private function following(maps:CompanionMaps, registry:RuntimeContentRegistry, x:Float, z:Float, river:Bool = false):Null<CompanionWalk> {
 	final active = open(river ? maps.withCompanionAndRiver(x - 2.0, z) : maps.withCompanion(x - 2.0, z), registry);
@@ -561,6 +855,11 @@ private final class CompanionMaps {
 	public function withCompanionAndCheckpoint(x:Float, z:Float):Bytes
 		return Bytes.ofString(with(with(base, "door.vault", object("companion.friend", type, x, z)), "companion.friend",
 			'object checkpoint.rest\n  tag rest\n  placement checkpoint ${milli(x)} 1000 ${milli(z + 1.0)} 0\nend object\n'));
+
+	/** The gift rule opens the sealed door instead of leaving the level. */
+	public function withCompanionAndDoor(x:Float, z:Float):Bytes
+		return Bytes.ofString(swap(with(base, "door.vault", object("companion.friend", type, x, z)), "do campaign-exit next-level",
+			"do set-object-state door.vault caxecraft:open"));
 
 	public function withEnemy(x:Float, z:Float):Bytes
 		return Bytes.ofString(with(base, "guide.nia", object("enemy.near", "caxecraft:mossling", x, z)));
@@ -614,6 +913,10 @@ private final class CompanionWalk {
 	public var caughtUp:Bool = false;
 	public var wasInsideSolid:Bool = false;
 	public var wasWet:Bool = false;
+	public var purred:Bool = false;
+
+	/** Distance at which the companion began to give way, or zero. */
+	public var gaveWayAt:Float = 0.0;
 
 	public function new(active:ActivePlayableLevel)
 		this.session = active.session();
@@ -635,6 +938,16 @@ private final class CompanionWalk {
 		return Math.sqrt(x * x + z * z);
 	}
 
+	/** Distance of the companion in the view direction. Negative means behind the player. */
+	public function ahead():Float
+		return (friend().body.x - player().x) * lookX + (friend().body.z - player().z) * lookZ;
+
+	/** Distance of the companion from the line of the crosshair. */
+	public function aside():Float {
+		final side = (friend().body.x - player().x) * lookZ - (friend().body.z - player().z) * lookX;
+		return side < 0.0 ? -side : side;
+	}
+
 	public function faceFriend():Void {
 		lookX = friend().body.x - player().x;
 		lookZ = friend().body.z - player().z;
@@ -644,7 +957,10 @@ private final class CompanionWalk {
 		return !fits(session.worldView(), [], friend().body);
 
 	public function place(x:Float, z:Float):Void
-		session.reviveLocalPlayerAt(createBody(x, 1.0, z));
+		placeAt(x, 1.0, z);
+
+	public function placeAt(x:Float, y:Float, z:Float):Void
+		session.reviveLocalPlayerAt(createBody(x, y, z));
 
 	/** Build a bedrock pillar on the floor. */
 	public function block(x:Int, z:Int, height:Int):Void
@@ -686,6 +1002,10 @@ private final class CompanionWalk {
 			return;
 		if (found.activity == CatchingUp)
 			caughtUp = true;
+		if (found.activity == Purring)
+			purred = true;
+		if (found.activity == GivingWay && gaveWayAt == 0.0)
+			gaveWayAt = distance();
 		if (isInsideSolid())
 			wasInsideSolid = true;
 		if (observeWater(session.worldView(), found.body).feetWet)

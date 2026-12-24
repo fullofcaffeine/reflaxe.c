@@ -371,7 +371,7 @@
   "companions": [
     {
       "id": "caxecraft:ivvy",
-      "interactionRadiusMilli": 3000,
+      "interactionRadiusMilli": 3500,
       "sizeMilli": 850,
       "poses": {
         "sit": {

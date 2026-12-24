@@ -1,6 +1,7 @@
 package caxecraft.app;
 
 #if c
+import caxecraft.app.CompanionPresentation.companionInView;
 import caxecraft.app.CompanionPresentation.companionLook;
 import caxecraft.app.CompanionPresentation.companionPosition;
 import caxecraft.app.CompanionPresentation.companionText;
@@ -43,14 +44,15 @@ function drawCompanion(camera:Camera3D, registry:RuntimeContentRegistry, texture
 /**
 	Return the localized companion text for this frame, or empty text.
 
-	The UI catalog finds it by content ID, for example
-	`companion.caxecraft.ivvy.purr`. No text or name is written in Haxe.
+	The UI catalog finds it by content ID: `companion.`, the ID with a dot instead of
+	the colon, and the name of the text. No text or name is written in Haxe.
 **/
 function companionNotice(session:GameSession, catalog:RuntimeUiCatalog, locale:LocaleCursor, device:ControlPromptDevice, lookX:Float, lookZ:Float):String {
-	final state = session.view().companion;
+	final view = session.view();
+	final state = view.companion;
 	if (state == null)
 		return "";
-	final text = companionText(state, session.companionInteractionAvailable(lookX, lookZ));
+	final text = companionText(state, session.companionInteractionAvailable(lookX, lookZ), companionInView(state, view.localPlayer.body, lookX, lookZ));
 	if (text.length == 0)
 		return "";
 	final message = catalog.format(locale, new MessageId("companion." + state.profile.type.text().split(":").join(".") + "." + text), []);

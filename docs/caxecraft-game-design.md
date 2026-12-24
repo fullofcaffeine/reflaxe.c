@@ -404,8 +404,10 @@ shows a picture and a text, no harm, and safe waiting beside water:
   or a child-facing failure caused by the pet.
 
 The renderer-independent companion state is closed and inspectable. The module
-`caxecraft.domain.Companion` has two orders, follow and stay, and five
-activities: rest, walk, give way, catch up, and purr. PointSecret, Warn,
+`caxecraft.domain.Companion` has two orders, follow and stay, and six
+activities: rest, walk, give way, come into view, catch up, and purr. When a quiet
+player has stood for one second, a following companion walks once to a free place
+three blocks ahead and 1.5 blocks to the side, so the purr can be seen. PointSecret, Warn,
 Retrieve, Swim, Cover, and Sleep remain design vocabulary. Exact variants may be
 revised before implementation, but behavior must remain bounded, deterministic,
 serializable, and covered by C-versus-Eval checks.

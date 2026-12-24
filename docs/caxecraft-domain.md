@@ -411,7 +411,8 @@ breath. The header of `PlayerBelongings` lists what travels and what does not.
 A companion also travels. `Companion.hx` owns its closed state and its rules, and
 `GameSession` keeps the current value beside the characters. After the first
 request, `PlayerBelongings` brings it through each level change with its order, and
-the new session puts it at a safe place beside the player. `CompanionProbe`, a part
+the new session puts it at a safe place beside the player. A new adventure from the
+menu leaves it behind and begins with the companion of the first level. `CompanionProbe`, a part
 of the campaign-runtime suite, checks this under Eval and as generated C.
 
 The focused `test:caxecraft-aquatics` lane owns the behavior assertions in

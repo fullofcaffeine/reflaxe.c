@@ -51,6 +51,9 @@ enum CompanionActivity {
 	/** Walk to a free place, because the player needs this one. */
 	GivingWay;
 
+	/** Walk once to a place where a quiet player can see it. */
+	ComingIntoView;
+
 	/** Out of the way for a moment, before appearing at a safe place. */
 	CatchingUp;
 
@@ -110,7 +113,7 @@ typedef CompanionState = {
 	/** Ticks of walking since the last reached footstep. */
 	final stuckTicks:Int;
 
-	/** Ticks that the player has been calm near the resting companion. */
+	/** Ticks that the player has been calm near the companion. It reaches each number once in one calm time. */
 	final calmTicks:Int;
 
 	/** Remaining ticks in which the answer to the last request is shown. */
@@ -140,6 +143,9 @@ typedef CompanionScene = {
 /** Ticks between disappearing and appearing during a catch-up. */
 inline final CATCH_UP_TICKS:Int = 12;
 
+/** Ticks of calm before a following companion comes into view. */
+private inline final INTO_VIEW_TICKS:Int = 20;
+
 /** Ticks of calm before an ordinary purr. */
 inline final PURR_TICKS:Int = 100;
 
@@ -150,7 +156,7 @@ inline final CHECKPOINT_PURR_TICKS:Int = 40;
 inline final ANSWER_TICKS:Int = 60;
 
 /** A resting companion starts to walk when the player is farther away. */
-private inline final START_DISTANCE:Float = 3.0;
+private inline final START_DISTANCE:Float = 3.5;
 
 /** A walking companion stops when the player is nearer. */
 private inline final NEAR_DISTANCE:Float = 2.1;
@@ -158,7 +164,17 @@ private inline final NEAR_DISTANCE:Float = 2.1;
 /** Beyond this distance walking takes too long, so a catch-up replaces it. */
 private inline final FAR_DISTANCE:Float = 12.0;
 
-private inline final CALM_DISTANCE:Float = 2.6;
+private inline final CALM_DISTANCE:Float = 3.5;
+
+/** A companion nearer than this gives way to work in its direction. */
+private inline final WORK_DISTANCE:Float = 4.0;
+
+/** Distance from the crosshair line at which a companion shows itself. */
+private inline final VIEW_SIDE:Float = 1.5;
+
+/** Largest height difference at which a companion hears the player, for example from a pit. */
+private inline final HEARING_HEIGHT:Float = 3.0;
+
 private inline final CHECKPOINT_DISTANCE:Float = 2.5;
 private inline final STUCK_TICKS:Int = 30;
 private inline final FOOTSTEP_SPACING:Float = 0.75;
@@ -188,7 +204,7 @@ function arrived(cells:WorldView, solids:Array<DynamicCollisionBox>, state:Compa
 
 /** True when the player is close enough and looks roughly toward the companion. */
 function canBeAsked(state:CompanionState, player:CharacterBody, lookX:Float, lookZ:Float):Bool {
-	if (state.activity == CatchingUp || differsInHeight(state.body.y, player.y, 1.5))
+	if (state.activity == CatchingUp || differsInHeight(state.body.y, player.y, HEARING_HEIGHT))
 		return false;
 	final toX = state.body.x - player.x;
 	final toZ = state.body.z - player.z;
@@ -244,7 +260,7 @@ function step(cells:WorldView, solids:Array<DynamicCollisionBox>, state:Companio
 		return after(state, withoutMotion(state.body), Resting, trail, 0, 0);
 
 	return switch state.activity {
-		case Walking | GivingWay:
+		case Walking | GivingWay | ComingIntoView:
 			walk(cells, solids, state, scene, trail, away);
 		case Resting | Purring | CatchingUp:
 			rest(cells, solids, state, scene, trail, away);
@@ -268,6 +284,11 @@ private function rest(cells:WorldView, solids:Array<DynamicCollisionBox>, state:
 	if (!isCalm(cells, state, scene, away))
 		return after(state, body, Resting, trail, stuckTicks, 0);
 	final calmTicks = state.calmTicks + 1;
+	if (state.order == FollowPlayer && calmTicks == INTO_VIEW_TICKS) {
+		final way = wayIntoView(cells, solids, state.body, scene);
+		if (way.length > 0)
+			return after(state, body, ComingIntoView, way, 0, calmTicks);
+	}
 	final wanted = isNearCheckpoint(state.body, scene.checkpoints) ? CHECKPOINT_PURR_TICKS : PURR_TICKS;
 	return after(state, body, state.activity == Purring || calmTicks >= wanted ? Purring : Resting, trail, stuckTicks, calmTicks);
 }
@@ -280,12 +301,23 @@ private function walk(cells:WorldView, solids:Array<DynamicCollisionBox>, state:
 		reached++;
 	final ahead = reached == 0 ? trail : trail.slice(reached);
 	final stuckTicks = reached == 0 ? state.stuckTicks + 1 : 0;
-	if (state.activity == GivingWay) {
+	// The calm goes on while the companion comes into view, so one calm time has one such walk.
+	final calmTicks = state.activity == ComingIntoView ? state.calmTicks + 1 : 0;
+	if (state.activity == ComingIntoView) {
+		if (!isCalm(cells, state, scene, away))
+			return after(state, withoutMotion(state.body), Resting, [], 0, 0);
+		if (ahead.length == 0 || stuckTicks >= STUCK_TICKS)
+			return after(state, withoutMotion(state.body), Resting, [], 0, calmTicks);
+	} else if (state.activity == GivingWay) {
 		if (reached > 0 || stuckTicks >= STUCK_TICKS)
 			return after(state, withoutMotion(state.body), Resting, ahead, 0, 0);
 	} else {
-		// A doorway is a bad place to stop, so walk on until there is more room.
-		if (away <= NEAR_DISTANCE && (away <= 1.0 || !isNarrow(cells, solids, state.body.x, state.body.y, state.body.z)))
+		// A doorway is a bad place to stop, so walk on until there is more room. In a
+		// long passage the player has no more room either, so stop at arm's length.
+		final stops = away <= NEAR_DISTANCE
+			&& (!isNarrow(cells, solids, state.body.x, state.body.y, state.body.z)
+				|| (away <= 1.0 && isNarrow(cells, solids, scene.player.x, scene.player.y, scene.player.z)));
+		if (stops)
 			return after(state, withoutMotion(state.body), Resting, [], 0, 0);
 	}
 	if (ahead.length == 0)
@@ -304,7 +336,7 @@ private function walk(cells:WorldView, solids:Array<DynamicCollisionBox>, state:
 	final moved = stepWithCollisions(cells, solids, state.body, walkInput(moveX, moveZ, target.y > state.body.y + 0.3));
 	if (isWet(cells, moved))
 		return after(state, withoutMotion(state.body), Resting, ahead, STUCK_TICKS, 0);
-	return after(state, moved, state.activity, ahead, stuckTicks, 0);
+	return after(state, moved, state.activity, ahead, stuckTicks, calmTicks);
 }
 
 /** Wait until the short absence ends, then choose the place that is safe at that moment. */
@@ -409,6 +441,45 @@ private function spotBeside(cells:WorldView, solids:Array<DynamicCollisionBox>, 
 	return acceptNarrow ? narrow : null;
 }
 
+/**
+	Plan the short walk from behind a quiet player into the player's view.
+
+	The place is three blocks ahead and 1.5 blocks to the side. At three blocks the
+	feet are above the item bar, and at that side the companion hides neither the
+	crosshair nor the block behind it. With less room it is two blocks ahead, where
+	the companion is seen beside the item bar. The companion prefers its own side, and
+	it passes beside the player, not through the player.
+
+	The result is empty when the companion is already in view or when no such place is
+	free. The companion then stays where it is.
+**/
+private function wayIntoView(cells:WorldView, solids:Array<DynamicCollisionBox>, body:CharacterBody, scene:CompanionScene):Array<CompanionPoint> {
+	final lookLength = length(scene.lookX, scene.lookZ);
+	if (lookLength <= 0.001)
+		return [];
+	final forwardX = scene.lookX / lookLength;
+	final forwardZ = scene.lookZ / lookLength;
+	final player = groundUnder(cells, solids, scene.player);
+	final here = groundUnder(cells, solids, body);
+	final ahead = (here.x - player.x) * forwardX + (here.z - player.z) * forwardZ;
+	final side = (here.x - player.x) * forwardZ - (here.z - player.z) * forwardX;
+	if (ahead >= 1.9 && absolute(side) >= 0.9 && absolute(side) <= ahead)
+		return [];
+	for (distance in [3.0, 2.0])
+		for (direction in [1.0, -1.0]) {
+			final toSide = (side < 0.0 ? -direction : direction) * VIEW_SIDE;
+			final beside:CompanionPoint = {x: player.x + forwardZ * toSide, y: player.y, z: player.z - forwardX * toSide};
+			final spot:CompanionPoint = {x: beside.x + forwardX * distance, y: player.y, z: beside.z + forwardZ * distance};
+			if (!isFreeWalk(cells, solids, player, spot) || isNarrow(cells, solids, spot.x, spot.y, spot.z))
+				continue;
+			if (ahead > 0.0 && isFreeWalk(cells, solids, here, spot))
+				return [spot];
+			if (ahead <= 0.0 && isFreeWalk(cells, solids, here, beside) && isFreeWalk(cells, solids, beside, spot))
+				return [beside, spot];
+		}
+	return [];
+}
+
 /** Find dry, free ground in the eight neighboring cells, on this level or one block higher or lower. */
 private function spotAround(cells:WorldView, solids:Array<DynamicCollisionBox>, body:CharacterBody):Null<CompanionPoint> {
 	final centerX = Std.int(body.x) + 0.5;
@@ -430,10 +501,11 @@ private function spotAround(cells:WorldView, solids:Array<DynamicCollisionBox>, 
 	Add the player's place to the footsteps when the player stands on dry ground.
 
 	A swimming or jumping player leaves none. That is why the companion waits at the
-	shore and does not walk over an edge that the player jumped across.
+	shore and does not walk over an edge that the player jumped across. A companion
+	that comes into view has its own short way, which must not get the player's place.
 **/
 private function withFootstep(cells:WorldView, solids:Array<DynamicCollisionBox>, state:CompanionState, scene:CompanionScene):Array<CompanionPoint> {
-	if (state.order != FollowPlayer || !scene.player.grounded || isWet(cells, scene.player))
+	if (state.order != FollowPlayer || state.activity == ComingIntoView || !scene.player.grounded || isWet(cells, scene.player))
 		return state.trail;
 	final trail = state.trail;
 	if (trail.length > 0) {
@@ -472,7 +544,7 @@ private function isInTheWay(body:CharacterBody, scene:CompanionScene, away:Float
 		return true;
 	final toX = body.x - scene.player.x;
 	final toZ = body.z - scene.player.z;
-	if (scene.working && away < 3.0 && isAhead(toX, toZ, scene.lookX, scene.lookZ))
+	if (scene.working && away < WORK_DISTANCE && isAhead(toX, toZ, scene.lookX, scene.lookZ))
 		return true;
 	return away < 1.8
 		&& length(scene.player.velocityX, scene.player.velocityZ) > 0.5

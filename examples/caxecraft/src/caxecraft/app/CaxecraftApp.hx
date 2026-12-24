@@ -110,6 +110,7 @@ import caxecraft.domain.GameSession.CharacterDamageCause;
 import caxecraft.domain.GameView;
 import caxecraft.domain.PlayerBelongings.packBelongings;
 import caxecraft.domain.PlayerBelongings.unpackBelongings;
+import caxecraft.domain.PlayerBelongings.withoutCompanion;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.advancePlayerLookFrame;
 import caxecraft.domain.Aquatics.canMine as playerCanMine;
@@ -1205,7 +1206,8 @@ final class CaxecraftApp {
 							}
 					};
 				final readyDestination = stagedDestination;
-				final belongings = packBelongings(initialView, itemDrops);
+				final packed = packBelongings(initialView, itemDrops);
+				final belongings = requestedFromCampaignMenu ? withoutCompanion(packed) : packed;
 				var destinationPublished = false;
 				if (readyDestination != null)
 					switch activeLevel.publishStaged(readyDestination) {

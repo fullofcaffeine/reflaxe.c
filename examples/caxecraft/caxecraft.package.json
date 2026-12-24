@@ -248,13 +248,13 @@
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
       "byteLength": 28785,
-      "sha256": "402fa885b7b56f9b73ea110dbdb3d09108fa53c8e7b0d479a3c8af1e4fb77bf9"
+      "sha256": "f9748cd558a17e6d3886cbf78de31928dcb6f9e99824dfd7bb79f6b389fbd4ef"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "7b5099bf5fe36677d4e0b388db42c0955f418a84a0e1b1b91ed5f47bba64363d"
+      "sha256": "20cafb57d66c77f65dbbfed3332e6049b62cd7529ee8d28e5079da00c9529302"
     },
     {
       "kind": "level",
