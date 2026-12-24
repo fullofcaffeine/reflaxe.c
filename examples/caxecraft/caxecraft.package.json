@@ -230,7 +230,7 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "dc2aee0c45e6b4b9552153a73082c2b9567b27a2864c5f48e8769dedfdbc4fad"
+      "sha256": "ad444d3f9ebba84f1dd4f678efbaa30371d14b988d30aff9804b03f221274420"
     },
     {
       "kind": "localization",
@@ -253,20 +253,20 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/ashfall.caxemap",
-      "byteLength": 17064,
-      "sha256": "5dd8ee0e533eff7df9d4b97b290c01f3c60d9606fbe8d84e964720240b284e80"
+      "byteLength": 17431,
+      "sha256": "32874eaa401803df8b8e651362c30f861348f5ca25bc11eef4ea6fcce2bbb122"
     },
     {
       "kind": "level",
       "path": "scenarios/first-adventure/browser-chamber.caxemap",
-      "byteLength": 16923,
-      "sha256": "b3e023d0309ba1e6a95cc973ebede5eb0e78096a17359f3c660792723a93ba87"
+      "byteLength": 17033,
+      "sha256": "c32f3ef69bb929e5299a097695e36e22c2097e0bdf3c4a679a73719fcaa90021"
     },
     {
       "kind": "level",
       "path": "scenarios/first-adventure/castle-courtyard.caxemap",
-      "byteLength": 17331,
-      "sha256": "3cff7434cb6e09aaf3c5cae4cbbf331c1efafbc190f70e499e1e2f06680471f0"
+      "byteLength": 17651,
+      "sha256": "b4b9dd748a481a99ac64bc289fb30d6ae8f4fa0e186d1005efd7efae5e09758d"
     },
     {
       "kind": "level",
@@ -289,8 +289,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/frostmere.caxemap",
-      "byteLength": 33198,
-      "sha256": "a176e72ffde596b223551c4a370df6e3ab4161750ab91bde60d2c37237aea309"
+      "byteLength": 36491,
+      "sha256": "983fd57019a988202a4e736af6cccf89a873145613b0c2d0f1ec194244139d62"
     },
     {
       "kind": "level",

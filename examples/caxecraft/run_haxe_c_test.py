@@ -175,6 +175,11 @@ EVAL_CASES = {
                 "caxeflow: 13 events, 14 predicates, 19 actions; "
                 "context/trace/per-actor/repeat/defer/sequence/budgets; trace=-670871898\n",
             ),
+            # Loads every campaign level and plays its rules in every order.
+            EvalProbe(
+                "campaign-any-order.hxml",
+                "campaign-any-order: 9 levels can be finished after every order of play\n",
+            ),
         ),
         alternate_locale=True,
         success_message=(

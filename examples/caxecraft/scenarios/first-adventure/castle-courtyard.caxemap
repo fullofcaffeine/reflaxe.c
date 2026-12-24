@@ -802,6 +802,12 @@ rule rule.ceesh-note-read priority 100 once
   do objective objective.read-note complete
   do objective objective.set-controls active
 end rule
+rule rule.ceesh-note-read-again priority 90 repeat
+  when interact castle.ceesh-note
+  if (objective objective.read-note complete)
+  do set-object-state castle.ceesh-note caxecraft:entered
+  do dialogue dialogue.ceesh-note
+end rule
 rule rule.ceesh-points-to-the-tunnel priority 110 repeat
   when interact guide.ceesh
   if (objective objective.enter-underworks active)
@@ -812,6 +818,7 @@ rule rule.courtyard-opens-from-east priority 110 once
   if (all (flag quest.east-relay-ready true) (flag quest.west-winch-ready true))
   do set-object-state castle.outer-gate caxecraft:open
   do dialogue dialogue.courtyard-open
+  do objective objective.read-note complete
   do objective objective.set-controls complete
   do objective objective.enter-keep active
 end rule
@@ -820,6 +827,7 @@ rule rule.courtyard-opens-from-west priority 110 once
   if (all (flag quest.east-relay-ready true) (flag quest.west-winch-ready true))
   do set-object-state castle.outer-gate caxecraft:open
   do dialogue dialogue.courtyard-open
+  do objective objective.read-note complete
   do objective objective.set-controls complete
   do objective objective.enter-keep active
 end rule

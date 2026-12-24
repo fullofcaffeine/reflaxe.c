@@ -584,15 +584,23 @@ rule rule.beacon-resets-unfinished-supports priority 90 repeat
   do set-object-state ash.river-sluice caxecraft:waiting
   do dialogue dialogue.beacon.reset
 end rule
-rule rule.both-supports-point-to-forge priority 80 once
+rule rule.beacon-returns-to-the-supports priority 90 repeat
+  when interact ash.bridge-beacon
+  if (all (flag quest.span-forged false) (objective objective.finish-bridge active))
+  do objective objective.finish-bridge hidden
+  do objective objective.cool-anchors active
+end rule
+rule rule.both-supports-point-to-forge priority 80 repeat
   when state-changed quest.river-sluice-ready
   if (all (flag quest.river-sluice-ready true) (flag quest.root-brace-ready true))
+  do objective objective.ask-nia complete
   do objective objective.cool-anchors complete
   do objective objective.finish-bridge active
 end rule
-rule rule.both-supports-point-to-forge-reversed priority 80 once
+rule rule.both-supports-point-to-forge-reversed priority 80 repeat
   when state-changed quest.root-brace-ready
   if (all (flag quest.river-sluice-ready true) (flag quest.root-brace-ready true))
+  do objective objective.ask-nia complete
   do objective objective.cool-anchors complete
   do objective objective.finish-bridge active
 end rule

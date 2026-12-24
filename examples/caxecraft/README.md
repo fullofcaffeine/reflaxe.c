@@ -1118,7 +1118,9 @@ Each request still performs the byte-identical fixture, repeated-write, CRLF,
 reverse-order, exact diagnostic, and bounded-work assertions inside Haxe; a
 matching one-line trace is therefore evidence that all five requests reached
 the same checked result, not merely that they printed the same fixture size.
-The fixed-tick rule executor has its own fast command:
+The fixed-tick rule executor has its own command. The same command loads every
+campaign level and plays its rules in every possible order. It fails when a
+player who takes an item or uses a control early can no longer finish the level:
 
 ```sh
 npm run test:caxecraft-caxeflow

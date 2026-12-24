@@ -743,10 +743,13 @@ variable quest.east-relay-ready quest flag false
 variable quest.west-relay-ready quest flag false
 rule rule.browser-defeated priority 100 once
   when entity-defeated enemy.browser
-  if (objective objective.confront-browser active)
+  if (always)
+  do set-object-state arena.entry-gate caxecraft:open
   do set-object-state arena.exit-gate caxecraft:open
   do dialogue dialogue.browser-defeated
   do journal journal.browser-defeated
+  do objective objective.join-ceesh complete
+  do objective objective.prepare-arena complete
   do objective objective.confront-browser complete
   do objective objective.return-to-ceesh active
 end rule
