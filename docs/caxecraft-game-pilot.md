@@ -120,6 +120,18 @@ npm run caxecraft:play -- --pilot campaign-travel
 npm run caxecraft:play -- --pilot adventure-journey
 ```
 
+Two more journeys use a small level with a faulty rule and a damaged next level.
+They prove message, pause, menu, and restart in the real program. They need a built
+game and refuse an older one:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software
+python3 examples/caxecraft/test/level_problem_pilots.py
+```
+
+No npm test, commit hook, or CI lane runs them, so they protect nothing until a
+person runs them. `haxe_c-xge.20.21` owns that for all pilots.
+
 The compiled scripts are `LaunchSmoke`, `MoveJumpEdit`, `PauseRecapture`,
 `CombatDrop`, `RecoveryUse`, `FullInventoryMining`, `ResizeLayout`,
 `AquaticGear`, `SmoothMotion`, `EditorShell`, and `CampaignTravel`.

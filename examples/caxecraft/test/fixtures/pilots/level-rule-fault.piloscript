@@ -1,0 +1,39 @@
+PILOSCRIPT 1
+name level-rule-fault
+frames 270
+
+# Start the small test level in Adventure. The starter kit has one lantern.
+action 0 menu-next
+action 1 menu-confirm
+action 2 menu-confirm
+expect 2 screen playing
+expect 2 publications 1
+checkpoint 4 capture title-selection
+expect 4 lanterns 1
+
+# The lever gives a lantern, asks for an exit, and then its rule fails.
+action 6 interact
+checkpoint 10 capture level-selection
+expect 10 screen playing
+expect 10 lanterns 2
+expect 10 publications 1
+
+# The message goes away after ten seconds. Only the small sign stays.
+checkpoint 215 capture campaign-selection
+
+# Pause offers the way back to the menu.
+action 220 pause
+expect 220 screen paused
+action 222 menu-confirm
+expect 222 screen title
+expect 222 mode adventure
+
+# The level starts again with the belongings of the first arrival.
+action 224 menu-confirm
+expect 224 screen campaign
+action 226 menu-confirm
+expect 226 screen playing
+expect 226 publications 2
+checkpoint 230 capture final
+expect 230 lanterns 1
+end
