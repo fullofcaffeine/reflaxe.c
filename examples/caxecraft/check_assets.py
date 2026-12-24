@@ -510,7 +510,7 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         "boundary-boulder-model", "boundary-root-model", "boundary-thicket-model",
         "field-note-model", "field-note-opening-model", "field-note-open-model",
         "forge-relay-model", "forge-relay-switching-model", "forge-relay-active-model",
-        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "terrain",
+        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "terrain",
         "vault-glyph-flame-model", "vault-glyph-flame-lighting-model", "vault-glyph-flame-active-model",
         "vault-glyph-leaf-model", "vault-glyph-leaf-lighting-model", "vault-glyph-leaf-active-model",
         "vault-glyph-moon-model", "vault-glyph-moon-lighting-model", "vault-glyph-moon-active-model",
@@ -521,7 +521,6 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         fail(f"required runtime assets are missing: {missing}")
     if runtime.get("designOnlyAssets") != [
         "cutscene-editor",
-        "ivvy",
     ]:
         fail("design-only atlas inventory drifted without runtime review")
     for field in ("pathPolicy", "lifetimePolicy", "derivation"):

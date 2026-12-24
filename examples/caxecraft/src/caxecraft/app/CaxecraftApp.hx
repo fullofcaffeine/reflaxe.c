@@ -63,6 +63,8 @@ import caxecraft.app.CampaignMenu.CampaignMenuHit;
 import caxecraft.app.CampaignMenuFlow.advanceCampaignMenuFrame;
 import caxecraft.app.CaxecraftEditorScreen.EditorScreenAction;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayStartResult;
+import caxecraft.app.CompanionRenderer.companionNotice;
+import caxecraft.app.CompanionRenderer.drawCompanion;
 import caxecraft.app.MotionInterpolation.advance as advanceMotion;
 import caxecraft.app.MotionInterpolation.reset as resetMotion;
 import caxecraft.app.MotionInterpolation.sample as sampleMotion;
@@ -777,6 +779,8 @@ final class CaxecraftApp {
 		}
 		var jumpQueued = false;
 		var swordQueued = false;
+		// True until the next tick after the player mined, placed, or hit something.
+		var workQueued = false;
 		var selectedMode:GameMode = GameMode.Creative;
 		#if (caxecraft_pilot_move_jump_edit
 			|| caxecraft_pilot_combat_drop
@@ -1350,6 +1354,7 @@ final class CaxecraftApp {
 				} else {
 					switch nearestAvailableInteraction(session, levelView) {
 						case NoAvailableInteraction:
+							session.askCompanion(lookX, lookZ);
 						case DialogueInteraction(id):
 							if (!session.interactWithActor(id))
 								quit = true;
@@ -1499,6 +1504,8 @@ final class CaxecraftApp {
 				&& selectedMode == GameMode.Adventure
 				&& Inventory.selectedUse(inventory) == ItemUse.MeleeSword)
 				swordQueued = true;
+			if (captured && !conversationOwnedInput && !recapturedThisFrame && (primaryPressed || secondaryPressed))
+				workQueued = true;
 			// A live agent alternates between a bounded action batch and an
 			// observation. Hold the world while it decides what to do next, just as
 			// the pause menu holds the world for a human player. Otherwise breath,
@@ -1533,6 +1540,8 @@ final class CaxecraftApp {
 				for (drop in gameTick.itemDrops)
 					itemDrops = withItemDrop(itemDrops, drop);
 				itemDrops = session.settleGifts(itemDrops);
+				session.stepCompanion(lookX, lookZ, workQueued);
+				workQueued = false;
 				final flow = gameTick.flow;
 				if (flow != null) {
 					if (screen == AppScreen.EditorTestPlay)
@@ -1993,6 +2002,7 @@ final class CaxecraftApp {
 				if (cameraView.avatarVisible)
 					drawPlayerAvatar(camera, runtimeTextures, renderPosition.x, renderPosition.y, renderPosition.z);
 				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemies, itemDrops);
+				drawCompanion(camera, contentRegistry, runtimeTextures, committedView.companion, lookX, lookZ, accumulator / FIXED_SECONDS);
 				AuthoredItemRenderer.drawWorldItems(contentRegistry, camera, session.authoredItemsView(), levelView, itemTexture, itemTextureReady,
 					adventureItemTexture, adventureItemTextureReady, runtimeTextures);
 				AuthoredItemRenderer.drawItemDrops(contentRegistry, camera, itemDrops, itemTexture, itemTextureReady, adventureItemTexture,
@@ -2050,6 +2060,7 @@ final class CaxecraftApp {
 					conversationPortraitAsset: levelView.dialogueActorPresentationAsset(conversationSpeaker),
 					conversationPortraitCell: levelView.dialogueActorPresentationCell(conversationSpeaker),
 					interactionPrompt: availableInteractionPrompt,
+					companionNotice: companionNotice(session, uiCatalog, locale, promptDevice, lookX, lookZ),
 					enemyAlert: alertEnemy(enemies, character.body.x, character.body.z),
 					levelTitle: levelView.scenarioTitle(scenarioLocale(locale)),
 					objectiveTitle: levelView.objectiveTitle(currentObjectiveId, scenarioLocale(locale)),
@@ -2133,7 +2144,7 @@ final class CaxecraftApp {
 				if (recoveryFeedbackFrames > 0)
 					recentEvents.push("recovery-used");
 				final interaction = switch nearestAvailableInteraction(session, levelView) {
-					case NoAvailableInteraction: "none";
+					case NoAvailableInteraction: session.companionInteractionAvailable(lookX, lookZ) ? "ask-companion" : "none";
 					case DialogueInteraction(id): "talk:" + authoredDialogueId(levelView, id);
 					case StatefulObjectInteraction(id): "use:" + id.text();
 				};
@@ -2171,7 +2182,7 @@ final class CaxecraftApp {
 					},
 					inventory: agentInventory(inventory),
 					target: agentTarget(hit, session.worldView()),
-					nearby: agentNearby(session, levelView, character),
+					nearby: agentNearby(session, levelView, character, lookX, lookZ),
 					terrainRadius: runtimePilot.inspectionRadius(),
 					terrain: agentTerrain(session.worldView(), playerCellX, playerCellZ, runtimePilot.inspectionRadius()),
 					events: recentEvents,
@@ -2894,7 +2905,8 @@ final class CaxecraftApp {
 			value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
 			if (view.promptDevice == ControlPromptDevice.Gamepad)
 				value = gamepadInteractionPrompt(value, uiCatalog.text(locale, UiMessage.InteractionControlGamepad));
-		}
+		} else
+			value = view.companionNotice;
 		if (value.length > 0)
 			drawNoticePanel(layout.action, value, layout.compact ? 13 : 15, noticeColor, CaxecraftPalette.selection(), layout.compact ? 31 : 38);
 	}

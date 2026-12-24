@@ -11,6 +11,7 @@ import caxecraft.content.ResolvedLevelPlan;
 import caxecraft.content.ResolvedLevelPlan.LevelPlayerOptions;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanError;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanResult;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.World;
@@ -504,6 +505,10 @@ private final class RejectingLevelRegistry implements LevelContentResolver {
 
 	public function resolveNpc(id:ContentId):ActorContentResolution
 		return base.resolveNpc(id);
+
+	/** Keep the companions of the wrapped content. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return base.resolveCompanion(id);
 
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
 		if (rejection == WrongActorKind && id.text() == "caxecraft:mossling")

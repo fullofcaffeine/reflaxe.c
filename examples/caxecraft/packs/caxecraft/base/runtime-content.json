@@ -2,20 +2,20 @@
   "assetManifest": {
     "packId": "caxecraft-showcase-v1-draft",
     "schemaVersion": 1,
-    "sha256": "ff978252b44cb07177fe44386c2aec9188fbc70d7e319e127a5614285ea6b2df"
+    "sha256": "e29a023c400a86c63cd12ca8fbca5a503d4d3de9968333812630d7a37ea4d204"
   },
   "files": [
     {
-      "byteLength": 27229,
+      "byteLength": 28785,
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "sha256": "a4f01f14e59103596e6e35194412718484c49f63b16b2dc79ad8b7ad7c478644"
+      "sha256": "402fa885b7b56f9b73ea110dbdb3d09108fa53c8e7b0d479a3c8af1e4fb77bf9"
     },
     {
-      "byteLength": 54866,
+      "byteLength": 55876,
       "kind": "ui-catalog",
       "path": "locales/ui.json",
-      "sha256": "d49ced727142bfae036259da57c1922d4b6a0b95d4fd42da1f0a97803585a5d5"
+      "sha256": "9ef16291e8f52a317ff55b6670f6485744a717868d2bc2bfcb00df9ac9ebdd6e"
     },
     {
       "byteLength": 16266,
@@ -24,6 +24,6 @@
       "sha256": "0f1035af30e58f9590c2c6775ea4e2ec976324744615834181a1cc688c1bf7e5"
     }
   ],
-  "generationSha256": "a1b819f78beda907c62fed77da408d9f014a6028a1c3d361beee3973f16c43e2",
+  "generationSha256": "ad2744c5d200bcec646bf415f861bc4e53f73bcedd165d68b8a832738d8833fb",
   "schemaVersion": 1
 }

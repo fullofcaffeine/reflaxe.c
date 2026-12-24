@@ -60,6 +60,12 @@
     },
     {
       "kind": "asset",
+      "path": "assets/atlases/ivvy.png",
+      "byteLength": 822430,
+      "sha256": "ff3c17ec0aa1762a86dbf02d4668382f80cf4657ba655107029091aa20b8fc4d"
+    },
+    {
+      "kind": "asset",
       "path": "assets/atlases/terrain.png",
       "byteLength": 1247110,
       "sha256": "7bba5133568d69850f8764fe43b70a93228ab5aded8d276649685902691ec217"
@@ -74,7 +80,7 @@
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
       "byteLength": 34461,
-      "sha256": "ff978252b44cb07177fe44386c2aec9188fbc70d7e319e127a5614285ea6b2df"
+      "sha256": "e29a023c400a86c63cd12ca8fbca5a503d4d3de9968333812630d7a37ea4d204"
     },
     {
       "kind": "asset",
@@ -235,20 +241,20 @@
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 54866,
-      "sha256": "d49ced727142bfae036259da57c1922d4b6a0b95d4fd42da1f0a97803585a5d5"
+      "byteLength": 55876,
+      "sha256": "9ef16291e8f52a317ff55b6670f6485744a717868d2bc2bfcb00df9ac9ebdd6e"
     },
     {
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "byteLength": 27229,
-      "sha256": "a4f01f14e59103596e6e35194412718484c49f63b16b2dc79ad8b7ad7c478644"
+      "byteLength": 28785,
+      "sha256": "402fa885b7b56f9b73ea110dbdb3d09108fa53c8e7b0d479a3c8af1e4fb77bf9"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "baa446ba5e54597eb861f6a13764b435117007a3fe6f1f15252ac8e5eb9eb03c"
+      "sha256": "4574e23f1433f67b688ce55ab3f89a3687bd70dbbe636de208358555e78af3cb"
     },
     {
       "kind": "level",

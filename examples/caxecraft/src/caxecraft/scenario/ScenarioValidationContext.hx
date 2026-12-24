@@ -70,7 +70,8 @@ final class ScenarioValidationContext {
 			switch object.placement {
 				case Checkpoint(_):
 					checkpointIds.set(object.id.text(), true);
-				case Entity(_, _):
+				// A companion cannot be defeated, so a rule must not wait for that.
+				case Entity(entityType, _) if (!registry.isCompanion(entityType)):
 					entityIds.set(object.id.text(), true);
 				case Npc(_, _, _):
 					npcIds.set(object.id.text(), true);

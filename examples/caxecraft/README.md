@@ -1054,9 +1054,8 @@ That command proves exact offline asset bytes and dimensions. It also proves
 atlas-cell order, VOX structure, the complete file inventory, and source records. The
 domain runner invokes the same validator before compiling.
 The playable currently packages the panorama, wordmark, HUD, base/Adventure
-item, entity, and base/Adventure terrain atlases as exact verified primary
-bytes. The remaining character, Ivvy, and cutscene-editor atlases remain
-design-only, so the
+item, entity, Adventure character, Ivvy, and base/Adventure terrain atlases as
+exact verified primary bytes. The cutscene-editor atlas remains design-only, so the
 asset gate alone is still not gameplay or visual-polish evidence. See
 [`assets/README.md`](assets/README.md) for the exact boundary.
 

@@ -41,12 +41,12 @@ final class CaxecraftAtlas {
 
 	/** Draw one cell from any validated regular atlas as a world billboard. */
 	public static function drawAtlasSprite(camera:Camera3D, texture:Texture2D, cellIndex:Int, columns:Int, rows:Int, position:Vector3, width:Float,
-			height:Float):Void {
+			height:Float, mirrored:Bool = false):Void {
 		if (columns <= 0 || rows <= 0 || cellIndex < 0 || cellIndex >= columns * rows)
 			return;
 		final column = cellIndex % columns;
 		final row = Std.int(cellIndex / columns);
-		CaxecraftTextures.drawAtlasBillboard(camera, texture, column, row, columns, rows, position, width, height, CaxecraftPalette.textureTint());
+		CaxecraftTextures.drawAtlasBillboard(camera, texture, column, row, columns, rows, position, width, height, CaxecraftPalette.textureTint(), mirrored);
 	}
 
 	/** Draw exactly one manifest-validated cell from the 4x5 entity atlas. */

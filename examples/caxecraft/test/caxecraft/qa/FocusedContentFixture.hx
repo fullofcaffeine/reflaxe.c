@@ -13,6 +13,7 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.LevelContentResolver.StatefulObjectCollisionProfile;
 import caxecraft.content.LevelContentResolver.StatefulObjectBounds;
 import caxecraft.content.LevelContentResolver.StatefulObjectStateMechanics;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
@@ -130,6 +131,10 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:mossling";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	/** Admit the one non-player character used by current focused maps. */
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:nia";
@@ -243,6 +248,10 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 			});
 		return id.text() == "caxecraft:mossling" ? WrongActorContentKind(EnemyContent) : UnknownActorContent;
 	}
+
+	/** This fixture defines no companion. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return null;
 
 	/** Resolve Mossling's manually reviewed mechanics or report exact kind/absence. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution {

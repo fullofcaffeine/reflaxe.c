@@ -49,11 +49,11 @@
       "vault-glyph-river-active-model",
       "vault-glyph-river-lighting-model",
       "vault-glyph-river-model",
+      "ivvy",
       "terrain"
     ],
     "designOnlyAssets": [
-      "cutscene-editor",
-      "ivvy"
+      "cutscene-editor"
     ],
     "pathPolicy": "Exact manifest paths below the executable assets directory; no host or source-checkout path is embedded.",
     "lifetimePolicy": "Each valid texture or model has one explicit owner and one matching unload call before CloseWindow; copied native values are non-owning aliases.",

@@ -4,9 +4,11 @@ This directory contains the first original Caxecraft visual-design pack. The
 native game now packages and loads the title panorama, wordmark, HUD atlas,
 base and Adventure item atlases, entity atlas, base and Adventure terrain
 atlases, and voxel world props. Props can use separate model files for their
-idle, transition, and active frames. Three atlases remain design inputs: their
-presence is not evidence that Adventure characters, Ivvy, or cutscene-editor
-icons are used by the native game yet. The
+idle, transition, and active frames. The Adventure character atlas and the Ivvy
+atlas are packaged too. The Ivvy atlas has more poses than the game shows: her
+collar, her finds, and her pointing pose wait for later work. The cutscene-editor
+atlas remains a design input: its presence is not evidence that the native game
+uses its icons. The
 complete scope is described by the
 [game design document](../../../docs/caxecraft-game-design.md) and
 [domain design](../../../docs/caxecraft-domain.md).
