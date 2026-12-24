@@ -141,6 +141,10 @@ function recoverSpawn(cells:WorldView, state:CharacterBody):CharacterBody {
 	};
 }
 
+/** True when a body of the shared size touches no terrain and no solid box here. */
+function fits(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Bool
+	return !overlapsWithCollisions(cells, collisions, state.x, state.y, state.z);
+
 /**
 	Return the top of the first solid thing below a body, or its own feet level.
 

@@ -4787,7 +4787,8 @@ final class CaxecraftEditorScreen {
 					setActiveTool(SelectTool);
 					selectObject(objectGizmos[index].id);
 					return selectedObjectIndex() == index;
-				case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | TriggerVolumeVisual | FallbackObjectVisual:
+				case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | CompanionVisual(_) | TriggerVolumeVisual |
+					FallbackObjectVisual:
 			}
 		return false;
 	}
@@ -4811,7 +4812,8 @@ final class CaxecraftEditorScreen {
 				switch objectVisuals[index] {
 					case ActorVisual(_, _):
 						aimed = index;
-					case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | TriggerVolumeVisual | FallbackObjectVisual:
+					case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | CompanionVisual(_) | TriggerVolumeVisual |
+						FallbackObjectVisual:
 				}
 		if (aimed < 0)
 			return false;

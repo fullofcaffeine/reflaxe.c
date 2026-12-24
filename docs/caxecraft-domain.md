@@ -408,6 +408,13 @@ with the ordinary profile, and the ordinary game keeps its own session meanwhile
 Health travels in the same way, but breath does not: each level starts with full
 breath. The header of `PlayerBelongings` lists what travels and what does not.
 
+A companion also travels. `Companion.hx` owns its closed state and its rules, and
+`GameSession` keeps the current value beside the characters. After the first
+request, `PlayerBelongings` brings it through each level change with its order, and
+the new session puts it at a safe place beside the player. A new adventure from the
+menu leaves it behind and begins with the companion of the first level. `CompanionProbe`, a part
+of the campaign-runtime suite, checks this under Eval and as generated C.
+
 The focused `test:caxecraft-aquatics` lane owns the behavior assertions in
 Haxe. It covers dry, shallow, floating, submerged, and waterline states;
 hysteresis; rising and descending; generic enhanced capabilities; breath loss,

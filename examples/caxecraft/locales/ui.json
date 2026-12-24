@@ -850,6 +850,41 @@
       }
     },
     {
+      "id": "companion.caxecraft.ivvy.answer-follow",
+      "text": {
+        "en": "MEOW. IVVY COMES WITH YOU.",
+        "es-MX": "MIAU. IVVY VA CONTIGO."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.answer-stay",
+      "text": {
+        "en": "MEW. IVVY WAITS RIGHT HERE.",
+        "es-MX": "MIU. IVVY TE ESPERA AQUÍ."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-follow",
+      "text": {
+        "en": "E  ASK IVVY TO COME ALONG",
+        "es-MX": "E  PÍDELE A IVVY QUE VENGA"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-stay",
+      "text": {
+        "en": "E  ASK IVVY TO WAIT",
+        "es-MX": "E  PÍDELE A IVVY QUE ESPERE"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.purr",
+      "text": {
+        "en": "IVVY PURRS. SHE IS HAPPY.",
+        "es-MX": "IVVY RONRONEA. ESTÁ FELIZ."
+      }
+    },
+    {
       "id": "editor.action.add-counter.help",
       "text": {
         "en": "Add this amount to a saved number.",
@@ -1246,6 +1281,13 @@
       "text": {
         "en": "HAXEFORGE",
         "es-MX": "HAXEFORGE"
+      }
+    },
+    {
+      "id": "editor.asset.caxecraft.ivvy.label",
+      "text": {
+        "en": "IVVY",
+        "es-MX": "IVVY"
       }
     },
     {

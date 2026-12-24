@@ -12,7 +12,9 @@ import caxecraft.content.ResolvedLevelPlan.LevelPlayerOptions;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanError;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanResult;
 import caxecraft.domain.CaxecraftTrace;
+import caxecraft.domain.Companion.CompanionPoint;
 import caxecraft.domain.EntityId;
+import caxecraft.domain.GameSession;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioId;
@@ -747,6 +749,7 @@ private function loadRuntimeLevelInternal(source:RuntimeLevelSource, generationI
 				.installValidatedScenarioFlow(scenario, validationRegistry, generation.plan().player().authoredId, actorEntities, actorIds, itemContentIds,
 					statefulObjectIds, statefulObjectPositionsMilli, statefulObjectRadiiMilli, statefulObjectBoundsMilli, statefulObjectStateStarts,
 					statefulObjectStateCounts, statefulObjectCollisionStates, statefulObjectCollisionSolid, triggerZoneIds, triggerZoneBounds);
+			installCompanion(generation.session(), scenario, resolutionRegistry);
 			RuntimeLevelReady(new RuntimeLevelCandidate(generation, {
 				authority: input.authority,
 				rootLabel: input.rootLabel,
@@ -759,6 +762,27 @@ private function loadRuntimeLevelInternal(source:RuntimeLevelSource, generationI
 		case ContentGenerationRejected(error):
 			RuntimeLevelRejected(RuntimeLevelGenerationRejected(error));
 	};
+}
+
+/**
+	Give the session its authored companion and all checkpoint places.
+
+	The session keeps the checkpoints also without a companion, because one can arrive
+	with the player from another level.
+**/
+private function installCompanion(session:GameSession, scenario:Scenario, resolver:LevelContentResolver):Void {
+	final checkpoints:Array<CompanionPoint> = [];
+	for (object in scenario.objects)
+		switch object.placement {
+			case Checkpoint(transform):
+				checkpoints.push({x: transform.xMilli / 1000.0, y: transform.yMilli / 1000.0, z: transform.zMilli / 1000.0});
+			case Entity(entityType, transform):
+				final profile = resolver.resolveCompanion(entityType);
+				if (profile != null)
+					session.placeCompanion(profile, transform.xMilli / 1000.0, transform.yMilli / 1000.0, transform.zMilli / 1000.0);
+			case _:
+		}
+	session.adoptCompanionCheckpoints(checkpoints);
 }
 
 /** Acquire one immutable byte vector and normalized receipt from either source. */

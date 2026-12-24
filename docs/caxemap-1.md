@@ -268,6 +268,12 @@ half-open: the origin is included and origin plus size is excluded. Validation
 resolves every content ID through the compile-time registry and rejects
 overlaps or locations disallowed by the registered placement kind.
 
+An `entity` can also be a companion, when the content pack lists its content ID in
+`companions`. The companion waits at its position until the player asks it to
+follow. A level can have at most one companion, and validation rejects a second
+one. An `entity-defeated` rule cannot name a companion, because nothing can defeat
+it. After the first request, a player keeps the same companion in every next level.
+
 A campaign can also use a trigger zone as a level doorway. Campaign manifest
 schema 2 names the source zone with `sourceAnchor`. It names the destination
 zone with `destinationEntrance`. Both zones must be near opposite map edges.

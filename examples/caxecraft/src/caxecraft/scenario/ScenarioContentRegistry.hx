@@ -26,6 +26,14 @@ interface ScenarioContentRegistry {
 	function itemStorageCode(id:ContentId):Int;
 
 	function hasEntity(id:ContentId):Bool;
+
+	/**
+		True when this entity is a companion.
+
+		A level may place one, and no rule may wait for its defeat.
+	**/
+	function isCompanion(id:ContentId):Bool;
+
 	function hasNpc(id:ContentId):Bool;
 	function hasPrefab(id:ContentId):Bool;
 	function hasStatefulObject(id:ContentId):Bool;

@@ -1,6 +1,7 @@
 package caxecraft.app;
 
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
+import caxecraft.app.CompanionPresentation.companionActivityName;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.Character;
@@ -47,12 +48,13 @@ function agentTarget(hit:RaycastHit, world:WorldView):AgentTargetObservation {
 }
 
 /**
- * Describe actors and mechanisms no more than 12 blocks from the player.
+ * Describe actors, mechanisms, and a companion no more than 12 blocks from the player.
  *
  * Authored IDs make this result useful to content tools. Distance and current
- * interaction availability still come from the live session.
+ * interaction availability still come from the live session. A companion can hear
+ * the player only from the front, so the view direction is needed too.
  */
-function agentNearby(session:GameSession, level:PlayableLevelView, player:Character):Array<AgentNearbyObservation> {
+function agentNearby(session:GameSession, level:PlayableLevelView, player:Character, lookX:Float, lookZ:Float):Array<AgentNearbyObservation> {
 	final nearby:Array<AgentNearbyObservation> = [];
 	for (index in 0...level.dialogueActorCount()) {
 		final entityId = level.dialogueActorIdAt(index);
@@ -105,6 +107,21 @@ function agentNearby(session:GameSession, level:PlayableLevelView, player:Charac
 				state: state == null ? "missing" : state.text()
 			});
 		}
+	}
+	final companion = session.view().companion;
+	if (companion != null) {
+		final distanceSquared = horizontalDistanceSquaredMilliBlocks(player.body.x, player.body.z, companion.body.x, companion.body.z);
+		if (distanceSquared <= 144000000)
+			nearby.push({
+				id: companion.profile.type.text(),
+				kind: "companion",
+				xMilli: Std.int(companion.body.x * 1000.0),
+				yMilli: Std.int(companion.body.y * 1000.0),
+				zMilli: Std.int(companion.body.z * 1000.0),
+				distanceSquaredMilliBlocks: Std.int(distanceSquared),
+				interactable: session.companionInteractionAvailable(lookX, lookZ),
+				state: companionActivityName(companion)
+			});
 	}
 	return nearby;
 }

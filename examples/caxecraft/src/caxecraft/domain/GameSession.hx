@@ -18,6 +18,14 @@ import caxecraft.domain.Character.withVitals as withCharacterVitals;
 import caxecraft.domain.CharacterPhysics.collisionBox as characterCollisionBox;
 import caxecraft.domain.CharacterPhysics.groundBelow;
 import caxecraft.domain.CharacterPhysics.recoverSpawnWithCollisions;
+import caxecraft.domain.Companion.CompanionPoint;
+import caxecraft.domain.Companion.CompanionProfile;
+import caxecraft.domain.Companion.CompanionState;
+import caxecraft.domain.Companion.arrived as companionArrived;
+import caxecraft.domain.Companion.asked as companionAsked;
+import caxecraft.domain.Companion.canBeAsked as companionCanBeAsked;
+import caxecraft.domain.Companion.placed as companionPlaced;
+import caxecraft.domain.Companion.step as advanceCompanion;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
@@ -269,6 +277,17 @@ final class GameSession extends SessionStorageBase {
 	**/
 	var aquaticEquipment:Null<AquaticEquipment> = null;
 
+	/**
+		The companion in this level, or null for a level without one.
+
+		It is not in `entities`, so no combat, zone, or collision code can reach it.
+		`Companion` owns its behavior; this session owns only the current value.
+	**/
+	var companion:Null<CompanionState> = null;
+
+	/** Authored checkpoint places, read only by the companion. */
+	var companionCheckpoints:Array<CompanionPoint> = [];
+
 	/** Number of fixed simulation steps that this session has committed. */
 	var completedTicks:Int = 0;
 
@@ -465,6 +484,71 @@ final class GameSession extends SessionStorageBase {
 		flowExecutor = new CaxeFlowExecutor(scenario, registry, null, playerId);
 		pendingFlowEvents.push(flowEventOccurrence(FlowEvent.LevelEntered(scenario.id)));
 		refreshStatefulCollision();
+	}
+
+	/** Put the authored companion at its place while the level loads. */
+	@:allow(caxecraft.content.RuntimeLevelLoader)
+	private function placeCompanion(profile:CompanionProfile, x:Float, y:Float, z:Float):Void
+		companion = companionPlaced(profile, x, y, z);
+
+	/** Tell the companion where the level has checkpoints. They matter also for one that arrives later. */
+	@:allow(caxecraft.content.RuntimeLevelLoader)
+	private function adoptCompanionCheckpoints(checkpoints:Array<CompanionPoint>):Void
+		companionCheckpoints = checkpoints;
+
+	/**
+		Advance the companion once, after the `tick` that moved the player.
+
+		This is a separate call because only the companion needs the view direction and
+		the player's work. A level without a companion returns at once.
+	**/
+	public function stepCompanion(lookX:Float, lookZ:Float, working:Bool):Void {
+		final current = companion;
+		if (current == null)
+			return;
+		final player = readLocalPlayer();
+		if (!isValidCharacter(player))
+			return;
+		refreshLocalPlayerCollision();
+		companion = advanceCompanion(worldStorage.constSpan(), activeLocalPlayerCollision, current, {
+			player: player.body,
+			lookX: lookX,
+			lookZ: lookZ,
+			working: working,
+			unhurt: player.vitals.safeTicks == 0 && !characterVitalsDefeated(player.vitals),
+			checkpoints: companionCheckpoints
+		});
+	}
+
+	/** True when the player can ask the companion to follow or to stay. */
+	public function companionInteractionAvailable(lookX:Float, lookZ:Float):Bool {
+		final current = companion;
+		final player = readLocalPlayer();
+		return current != null
+			&& isValidCharacter(player)
+			&& !characterVitalsDefeated(player.vitals)
+			&& companionCanBeAsked(current, player.body, lookX, lookZ);
+	}
+
+	/** Change the companion's order when it can hear the player. Otherwise do nothing. */
+	public function askCompanion(lookX:Float, lookZ:Float):Void {
+		final current = companion;
+		if (current != null && companionInteractionAvailable(lookX, lookZ))
+			companion = companionAsked(current);
+	}
+
+	/**
+		Receive the companion that came with the player from another level.
+
+		It replaces a companion that this level placed, so the player never has two.
+		Only one that the player never asked gives way to the companion of this level.
+		Otherwise a new adventure would move that companion from its authored place.
+	**/
+	public function welcomeCompanion(arriving:CompanionState):Void {
+		if (companion != null && !arriving.met)
+			return;
+		refreshLocalPlayerCollision();
+		companion = companionArrived(worldStorage.constSpan(), activeLocalPlayerCollision, arriving, readLocalPlayer().body);
 	}
 
 	/**
@@ -1137,6 +1221,7 @@ final class GameSession extends SessionStorageBase {
 			valid: isValidCharacter(character),
 			localPlayer: character,
 			aquaticEquipment: aquaticEquipment,
+			companion: companion,
 			completedTicks: completedTicks
 		};
 	}

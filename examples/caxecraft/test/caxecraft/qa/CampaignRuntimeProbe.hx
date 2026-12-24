@@ -28,6 +28,7 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadError;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.qa.CompanionProbe.checkCompanion;
 import caxecraft.qa.LevelChangeProbe.checkLevelChange;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
@@ -55,6 +56,9 @@ import haxe.io.Bytes;
  *
  * - Given a small synthetic map loaded as two levels, `LevelChangeProbe` moves
  *   one player between them; the items that the player had are the oracle.
+ *
+ * - Given the same map with one companion, `CompanionProbe` walks the player
+ *   through walls, water, level exits, and Test Play; positions are the oracle.
  *
  * The probe intentionally makes no graphical transition, save, editor, ZIP,
  * or arbitrary-campaign claim. Those remain broader owners after this tracer.
@@ -122,6 +126,9 @@ function selfCheck():Int {
 	final levelChangeFailure = checkLevelChange(levelChangeMap, initial.registry());
 	if (levelChangeFailure != 0)
 		return levelChangeFailure;
+	final companionFailure = checkCompanion(levelChangeMap, initial.registry());
+	if (companionFailure != 0)
+		return companionFailure;
 
 	final entry = manifest.entryLevel();
 	final forward = manifest.unambiguousTransitionFrom(entry.id);

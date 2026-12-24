@@ -56,6 +56,27 @@
       ]
     },
     {
+      "id": "ivvy",
+      "cells": [
+        "sit-front",
+        "sit-three-quarter",
+        "stand-side",
+        "stand-back",
+        "walk-front",
+        "walk-three-quarter",
+        "walk-side",
+        "hop",
+        "point-secret",
+        "sniff-drop",
+        "retrieve-drop",
+        "checkpoint-purr",
+        "bubble-collar",
+        "cover",
+        "sleep",
+        "victory"
+      ]
+    },
+    {
       "id": "terrain",
       "cells": [
         "meadow-grass-top", "grass-side", "rich-soil", "slate-stone",
@@ -344,6 +365,57 @@
       "presentation": {
         "asset": "entities",
         "cell": "nia-front"
+      }
+    }
+  ],
+  "companions": [
+    {
+      "id": "caxecraft:ivvy",
+      "interactionRadiusMilli": 3500,
+      "sizeMilli": 850,
+      "poses": {
+        "sit": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "sit-front"
+          },
+          "emptyBelowMilli": 55
+        },
+        "walk-toward": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "walk-front"
+          },
+          "emptyBelowMilli": 70
+        },
+        "walk-away": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "stand-back"
+          },
+          "emptyBelowMilli": 23
+        },
+        "walk-right": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "walk-side"
+          },
+          "emptyBelowMilli": 109
+        },
+        "hop": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "hop"
+          },
+          "emptyBelowMilli": 60
+        },
+        "purr": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "victory"
+          },
+          "emptyBelowMilli": 164
+        }
       }
     }
   ],

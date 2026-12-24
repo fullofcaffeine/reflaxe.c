@@ -1070,6 +1070,10 @@ private final class CaxeFlowProbeRegistry implements ScenarioContentRegistry {
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:browser";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";
 

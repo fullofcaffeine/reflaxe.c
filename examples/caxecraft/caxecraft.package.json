@@ -13,68 +13,74 @@
     {
       "kind": "asset",
       "path": "assets/atlases/adventure-characters.png",
-      "byteLength": 1113948,
-      "sha256": "7122505cca4a57091121840377c5033287eb7fd71ccb4ede244c77d06265df88"
+      "byteLength": 1008225,
+      "sha256": "eed227a367ba586cae179f8a543c13c8e0f18f8c75630c31a5ab0c6bff39c78d"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/adventure-items.png",
-      "byteLength": 813741,
-      "sha256": "4317ec8e7a23a3ef358124c01bb2982fb2846da46f83ab146e6a9aa522664938"
+      "byteLength": 676200,
+      "sha256": "19c75f64cb52a15429c169a1a41a2e1a1f9362b249fc66ed9f38ab93a34f82fe"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/adventure-terrain.png",
-      "byteLength": 1321950,
-      "sha256": "9b4293014566b76c95f56e683b9380b51e19287087633f801be33477a237e3f0"
+      "byteLength": 1115608,
+      "sha256": "7d625935df26677b5bd2154572d4d4826de87d9ccdccc9101e16e059685b226a"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/castle-gate.png",
-      "byteLength": 1653747,
-      "sha256": "0e0278630196ece89b231c538b2ab4a3ca2cb2d9319b552fc097348f0f6cf9f2"
+      "byteLength": 1328750,
+      "sha256": "7848ac47a96e1f8f17a4cdc8ceca5a77f50966e203627362ca4e07d0655e04be"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/castle-mechanisms.png",
-      "byteLength": 1447199,
-      "sha256": "0da18e9299aec1bf34a7ba03d0079b88d039bceefb92e967ff5b6088d87fbcc8"
+      "byteLength": 1263743,
+      "sha256": "cb79c3adecde5c3ef908a2b2fb25c0dd7dd32782dd323efea83073673edbbd69"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/entities.png",
-      "byteLength": 1280129,
-      "sha256": "3bf66a401458f3288261b3ee27efe49b4335f54185074e0bde2c19b85573e927"
+      "byteLength": 848379,
+      "sha256": "0628f5b0b66a66db2015dce79deba03fff7d4bdb58d0bbded2503f2c3158c973"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/hud.png",
-      "byteLength": 771031,
-      "sha256": "d64823fa0ce8168634f5b389f85bfb5002a68482ea4fe697e890c291333ee388"
+      "byteLength": 639048,
+      "sha256": "8e7f95e70911ef58742fbdb3a3671bd3f40b236f36c6a1f3370769bbb1d00eeb"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/items.png",
-      "byteLength": 1002129,
-      "sha256": "e63a7b9a2235175ef164742a2bf569f997e585b9dd2fe25d8f65952001d5eea1"
+      "byteLength": 881432,
+      "sha256": "510441db5c452959cb8875af9f15e0f0beab6858f8177007bbe0545d209cc591"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/atlases/ivvy.png",
+      "byteLength": 711134,
+      "sha256": "f21ffeaec0fadf20371635fea580c9d5408a0521eff1172d0a72bc539ce25dd3"
     },
     {
       "kind": "asset",
       "path": "assets/atlases/terrain.png",
-      "byteLength": 1247110,
-      "sha256": "7bba5133568d69850f8764fe43b70a93228ab5aded8d276649685902691ec217"
+      "byteLength": 1028911,
+      "sha256": "21244d9dc689ce52db1bfd7448763a17cf078b3537e62934a44e323fc0dd5b7f"
     },
     {
       "kind": "asset",
       "path": "assets/branding/caxecraft-wordmark.png",
-      "byteLength": 1249962,
-      "sha256": "9afa069ce5547b46ed0d4881f247d7ece04d3380fb828cce10d5b72399e01b68"
+      "byteLength": 883542,
+      "sha256": "91f6c87e990f8563c2339f17c4bd98d4a9578338d5af6acd6fa83a8adb86a1a2"
     },
     {
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
       "byteLength": 34461,
-      "sha256": "ff978252b44cb07177fe44386c2aec9188fbc70d7e319e127a5614285ea6b2df"
+      "sha256": "3f287a23884b728988dc352a00620e6c0481b16bff592f6c0a523a01f7dbf7b4"
     },
     {
       "kind": "asset",
@@ -223,32 +229,32 @@
     {
       "kind": "asset",
       "path": "assets/showcase/title-panorama.png",
-      "byteLength": 2234539,
-      "sha256": "15fe8f38afb11392eeeeae9d503f368c47ce5a7c9d19b8dce4a28dc9f1ea5ce3"
+      "byteLength": 1953519,
+      "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f"
     },
     {
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "1a202aa8ab7e469df498cd6da97002e75197f023204f319a5ccaf047143ee888"
+      "sha256": "91391af35e7f194cacac50bf9f63be6e86b2be6064e51d314bcba7a3361e5af6"
     },
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 54866,
-      "sha256": "d49ced727142bfae036259da57c1922d4b6a0b95d4fd42da1f0a97803585a5d5"
+      "byteLength": 55876,
+      "sha256": "9ef16291e8f52a317ff55b6670f6485744a717868d2bc2bfcb00df9ac9ebdd6e"
     },
     {
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "byteLength": 27229,
-      "sha256": "a4f01f14e59103596e6e35194412718484c49f63b16b2dc79ad8b7ad7c478644"
+      "byteLength": 28785,
+      "sha256": "f9748cd558a17e6d3886cbf78de31928dcb6f9e99824dfd7bb79f6b389fbd4ef"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "91a882524be2c896a22e5246d3f9bee7b90a39e9a37b46afb15b5e956e3a9ed9"
+      "sha256": "d412a5371b69398c5e2404245aa5c69ac4e4d9af2e1075b2339957b89fa09e9a"
     },
     {
       "kind": "level",
@@ -301,8 +307,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 16646,
-      "sha256": "1f31c916b55c79d4752046de0d2db2b7770b29a2d1039d480da112e54ef830de"
+      "byteLength": 16747,
+      "sha256": "c6984aa22124f6575c58af6ef5bb6a6314eafa5edb0c02956a1cea0d3268c31c"
     }
   ],
   "dependencies": []

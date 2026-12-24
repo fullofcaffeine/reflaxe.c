@@ -539,7 +539,7 @@ gameplay results.
 
 The object reports the current screen, level, objective, dialogue, journal,
 player position, heading, health, breath, hotbar, crosshair target, and recent
-events. It also reports nearby actors and mechanisms within 12 blocks. A
+events. It also reports nearby actors, companions, and mechanisms within 12 blocks. A
 clipped 7-by-7 surface map gives the agent a small navigation view.
 
 Each checkpoint JSON object names its matching framebuffer capture. The JSON

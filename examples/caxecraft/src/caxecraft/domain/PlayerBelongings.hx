@@ -1,5 +1,6 @@
 package caxecraft.domain;
 
+import caxecraft.domain.Companion.CompanionState;
 import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.gameplay.ItemDrop.undeliveredGifts;
 import caxecraft.gameplay.ItemDropState;
@@ -22,6 +23,10 @@ import caxecraft.gameplay.ItemDropState;
 	- health, also zero: a defeated player arrives defeated and must still revive;
 	- the worn suit;
 	- gifts that still lie on the ground;
+	- the companion, also one that was told to stay, so a level exit cannot lose it.
+	  Its order stays; it gets a new safe place beside the player, and it replaces a
+	  companion that the next level places itself. Before the player's first request,
+	  the companion of the next level stays instead;
 	- the hotbar, which is not listed below, because its owner lives outside the
 	  session and keeps it through every level change.
 
@@ -49,6 +54,9 @@ typedef PlayerBelongings = {
 
 	/** Gifts that no hotbar slot has accepted yet, usually none. */
 	final gifts:Array<InventoryStack>;
+
+	/** The companion as it was in the old level, or null when there was none. */
+	final companion:Null<CompanionState>;
 }
 
 /** What the caller must keep after the belongings reach a new level. */
@@ -71,13 +79,36 @@ typedef PlayerArrival = {
 	`itemDrops` are the drops of the same level, including those of its last tick.
 **/
 function packBelongings(view:GameView, itemDrops:Array<ItemDropState>):PlayerBelongings
-	return {health: view.localPlayer.vitals.health, aquaticEquipment: view.aquaticEquipment, gifts: undeliveredGifts(itemDrops)};
+	return {
+		health: view.localPlayer.vitals.health,
+		aquaticEquipment: view.aquaticEquipment,
+		gifts: undeliveredGifts(itemDrops),
+		companion: view.companion
+	};
+
+/**
+	Leave the companion behind, because a new adventure starts.
+
+	The new adventure then begins with the companion of its first level, at its own
+	place and before the first meeting. Without this step, one from an earlier
+	adventure in the same program run would replace it.
+**/
+function withoutCompanion(belongings:PlayerBelongings):PlayerBelongings
+	return {
+		health: belongings.health,
+		aquaticEquipment: belongings.aquaticEquipment,
+		gifts: belongings.gifts,
+		companion: null
+	};
 
 /** Give the packed belongings to the player of a newly published level. */
 function unpackBelongings(session:GameSession, belongings:PlayerBelongings):PlayerArrival {
 	final healthy = session.restoreLocalPlayerHealth(belongings.health).resolved;
 	final equipment = belongings.aquaticEquipment;
 	final dressed = equipment == null || session.wearAquaticEquipment(equipment).resolved;
+	final companion = belongings.companion;
+	if (companion != null)
+		session.welcomeCompanion(companion);
 	return {
 		itemDrops: session.dropGifts(belongings.gifts),
 		resolved: healthy && dressed};
