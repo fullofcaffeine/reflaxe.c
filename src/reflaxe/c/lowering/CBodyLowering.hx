@@ -14730,7 +14730,12 @@ private class FunctionBuilder {
 		final arrayResult = resultMapping.arrayValue();
 		final managedArrayResult = arrayResult != null && !arrayResult.managedByCollector;
 		final managedBytesResult = resultMapping.bytesValue() != null;
-		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedEnumResult != null;
+		// Copying the C struct of a record does not create owners for the managed
+		// fields inside it. Its retain helper does, so each branch can give the
+		// join one complete record owner.
+		final aggregateResult = resultMapping.aggregateValue();
+		final managedAggregateResult = aggregateResult != null && aggregateResult.managedLifetime;
+		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedAggregateResult || managedEnumResult != null;
 		final branchInitializesResult = conditionalDirectValue(resultMapping);
 		final tracedDirectResult = branchInitializesResult && resultMapping.containsCollectorManagedReference();
 		final referenceResult = joinsCollectorReference(resultMapping);
@@ -14739,6 +14744,7 @@ private class FunctionBuilder {
 			&& resultMapping.irType != IRTManagedString
 			&& !managedArrayResult
 			&& !managedBytesResult
+			&& !managedAggregateResult
 			&& optionalResult == null
 			&& managedEnumResult == null
 			&& !branchInitializesResult
@@ -14827,6 +14833,8 @@ private class FunctionBuilder {
 			freshManagedArrayValueIds.set(loaded.id, true);
 		if (managedBytesResult)
 			freshManagedBytesValueIds.set(loaded.id, true);
+		if (managedAggregateResult)
+			freshManagedAggregateValueIds.set(loaded.id, true);
 		if (managedStringResult)
 			freshManagedStringValueIds.set(loaded.id, true);
 		if (managedStringResult)
@@ -14846,6 +14854,9 @@ private class FunctionBuilder {
 	 */
 	function appendManagedCarrierAcquire(localId:String, value:LoweredValue, mapping:CBodyValueType, managedEnum:Null<CPreparedBodyEnumInstance>,
 			source:HxcSourceSpan, position:Position, role:String):Void {
+		// Retaining a record keeps its counted fields alive, but not an object
+		// that the record only borrows through an interface field.
+		rejectOwnedClassBorrow(value, position, role + ":borrowed-object-as-result");
 		final fresh = if (mapping.irType == IRTManagedString) {
 			freshManagedStringValueRoles.remove(value.id);
 			freshManagedStringValueIds.remove(value.id);
