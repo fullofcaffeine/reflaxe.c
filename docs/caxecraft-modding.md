@@ -314,6 +314,8 @@ belong to foundation development, not every map edit:
 ```sh
 # Parse, validate, execute, and round-trip the scenario/CaxeFlow model.
 npm run test:caxecraft-scenario-model
+# This also plays the rules of every campaign level in every order, and fails
+# when some order leaves the player with no way to finish.
 npm run test:caxecraft-caxeflow
 
 # Check editor commands, history, and disposable test play.

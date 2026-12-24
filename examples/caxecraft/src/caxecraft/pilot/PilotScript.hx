@@ -132,8 +132,6 @@ final class PilotScript {
 				return ForwardLeft;
 			if (frameNumber < 94)
 				return LookLeft;
-			if (frameNumber == 94)
-				return Mine;
 			if (frameNumber < 130)
 				return ForwardRise;
 			return frameNumber < 146 ? Rise : Idle;

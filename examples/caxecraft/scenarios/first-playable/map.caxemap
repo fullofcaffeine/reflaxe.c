@@ -15,7 +15,8 @@ locale en
   message enemy_windup "MOSSLING GETS READY: DODGE"
   message guide_again "TAKE THE SAND ROAD WEST AND CROSS THE WOODEN BRIDGE. IF THE MOSSLING GETS READY, STEP BACK. THEN STRIKE."
   message guide_talk "E  TALK TO NIA"
-  message guide_welcome "BROWSER TOOK CEESH TO THE FORGE ARCHIVE. FOLLOW THE RIVER WEST. I LEFT BERRIES FOR YOU."
+  message guide_welcome "PRINCESS CEESH BUILDS GREAT MACHINES WITH YOU. BROWSER, A LOUD AND MEAN T-REX, TOOK HER AND THE FORGE ARCHIVE."
+  message guide_west "NOW EVERYBODY MUST DO THE OLD, SLOW WORK BY HAND. FOLLOW THE RIVER WEST. JOIN CEESH AND STOP BROWSER. I LEFT BERRIES FOR YOU."
   message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
   message object_use "E  USE"
   message objective_west_body "GO THROUGH EVERGROVE'S WEST GATE. FOLLOW THE RIVER TO THE FALLS."
@@ -41,7 +42,8 @@ locale es-mx
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
   message guide_again "SIGUE EL CAMINO DE ARENA AL OESTE Y CRUZA EL PUENTE DE MADERA. SI EL MUSGUITO SE PREPARA, HAZTE PARA ATRÁS. LUEGO ATACA."
   message guide_talk "E  HABLAR CON NIA"
-  message guide_welcome "BROWSER SE LLEVÓ A CEESH AL ARCHIVO DE LA FORJA. SIGUE EL RÍO AL OESTE. DEJÉ BAYAS PARA TI."
+  message guide_welcome "LA PRINCESA CEESH CONSTRUYE GRANDES MÁQUINAS CONTIGO. BROWSER, UN T-REX RUIDOSO Y MALO, SE LLEVÓ A CEESH Y TOMÓ EL ARCHIVO DE LA FORJA."
+  message guide_west "AHORA TODOS HACEN A MANO EL TRABAJO VIEJO Y LENTO. SIGUE EL RÍO AL OESTE. ÚNETE A CEESH Y DETÉN A BROWSER. DEJÉ BAYAS PARA TI."
   message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
   message object_use "E  USAR"
   message objective_west_body "PASA POR LA PUERTA OESTE DE EVERGROVE. SIGUE EL RÍO HASTA LAS CATARATAS."
@@ -1125,11 +1127,10 @@ object item.nia-berries
   tag gift
   placement item caxecraft:berries 2 17500 5000 14500 0
 end object
-object item.tideweave
-  tag deferred-vault-proof
-  tag mechanics-proof
-  tag quest
-  placement item caxecraft:tideweave-suit 1 4500 5000 4500 0
+object item.stream-berries
+  tag discovery
+  tag reward
+  placement item caxecraft:berries 2 4500 5000 4500 0
 end object
 object player.start
   tag player
@@ -1145,6 +1146,7 @@ dialogue dialogue.nia.again
 end dialogue
 dialogue dialogue.nia.welcome
   line speaker guide.nia message guide_welcome
+  line speaker guide.nia message guide_west
 end dialogue
 objective objective.explore hidden title message objective_west_title
   body message objective_west_body

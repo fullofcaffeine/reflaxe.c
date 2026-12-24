@@ -10,6 +10,10 @@ locale en
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message browser_defeated "THE ARCHIVE IS OURS AGAIN. YOU STOPPED HIS CHARGE. WE WON TOGETHER."
   message ceesh_briefing "I BUILT TWO FORGE SWITCHES INTO THE WALLS. TURN BOTH ON. MAKE BROWSER CHARGE. STRIKE WHEN HE IS STUNNED."
+  message ceesh_fight "MAKE BROWSER CHARGE. STEP ASIDE. STRIKE WHEN HE IS STUNNED."
+  message ceesh_switches "TURN ON BOTH FORGE SWITCHES. ONE IS WEST AND ONE IS EAST. THEN I WILL OPEN THE GATE."
+  message ceesh_terrace "YOU STOPPED BROWSER! GO THROUGH THE OPEN GATE TO THE QUIET TERRACE."
+  message ceesh_thanks "THE ARCHIVE IS FREE. THANK YOU, HAXIRIO!"
   message east_ready "THE EAST SWITCH IS READY. ONE MORE SWITCH WILL OPEN THE ROOM."
   message enemy_alert "BROWSER CHARGES - DODGE SIDEWAYS"
   message enemy_dropped_items "BROWSER DROPPED HIS LAST STOLEN FOOD"
@@ -42,6 +46,10 @@ locale es-mx
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message browser_defeated "EL ARCHIVO ES NUESTRO OTRA VEZ. DETUVISTE SU CARGA. GANAMOS JUNTOS."
   message ceesh_briefing "PUSE DOS INTERRUPTORES EN LAS PAREDES. ENCIENDE AMBOS. HAZ QUE BROWSER CARGUE. ATACA CUANDO QUEDE ATURDIDO."
+  message ceesh_fight "HAZ QUE BROWSER CARGUE. HAZTE A UN LADO. ATACA CUANDO QUEDE ATURDIDO."
+  message ceesh_switches "ENCIENDE LOS DOS INTERRUPTORES. UNO ESTÁ AL OESTE Y EL OTRO AL ESTE. LUEGO ABRIRÉ LA PUERTA."
+  message ceesh_terrace "¡DETUVISTE A BROWSER! CRUZA LA PUERTA ABIERTA HASTA LA TERRAZA TRANQUILA."
+  message ceesh_thanks "EL ARCHIVO ES LIBRE. ¡GRACIAS, HAXIRIO!"
   message east_ready "EL INTERRUPTOR ESTE ESTÁ LISTO. FALTA UNO PARA ABRIR LA SALA."
   message enemy_alert "BROWSER CARGA - ESQUIVA A UN LADO"
   message enemy_dropped_items "BROWSER SOLTÓ SU ÚLTIMA COMIDA ROBADA"
@@ -692,6 +700,18 @@ end dialogue
 dialogue dialogue.ceesh-briefing
   line speaker guide.ceesh message ceesh_briefing
 end dialogue
+dialogue dialogue.ceesh.fight
+  line speaker guide.ceesh message ceesh_fight
+end dialogue
+dialogue dialogue.ceesh.switches
+  line speaker guide.ceesh message ceesh_switches
+end dialogue
+dialogue dialogue.ceesh.terrace
+  line speaker guide.ceesh message ceesh_terrace
+end dialogue
+dialogue dialogue.ceesh.thanks
+  line speaker guide.ceesh message ceesh_thanks
+end dialogue
 dialogue dialogue.east-ready
   line speaker guide.ceesh message east_ready
 end dialogue
@@ -723,10 +743,13 @@ variable quest.east-relay-ready quest flag false
 variable quest.west-relay-ready quest flag false
 rule rule.browser-defeated priority 100 once
   when entity-defeated enemy.browser
-  if (objective objective.confront-browser active)
+  if (always)
+  do set-object-state arena.entry-gate caxecraft:open
   do set-object-state arena.exit-gate caxecraft:open
   do dialogue dialogue.browser-defeated
   do journal journal.browser-defeated
+  do objective objective.join-ceesh complete
+  do objective objective.prepare-arena complete
   do objective objective.confront-browser complete
   do objective objective.return-to-ceesh active
 end rule
@@ -736,6 +759,26 @@ rule rule.ceesh-briefing priority 100 once
   do dialogue dialogue.ceesh-briefing
   do objective objective.join-ceesh complete
   do objective objective.prepare-arena active
+end rule
+rule rule.ceesh-repeats-the-fight priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.confront-browser active)
+  do dialogue dialogue.ceesh.fight
+end rule
+rule rule.ceesh-repeats-the-switches priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.prepare-arena active)
+  do dialogue dialogue.ceesh.switches
+end rule
+rule rule.ceesh-repeats-the-terrace priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.return-to-ceesh active)
+  do dialogue dialogue.ceesh.terrace
+end rule
+rule rule.ceesh-thanks-haxirio priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.return-to-ceesh complete)
+  do dialogue dialogue.ceesh.thanks
 end rule
 rule rule.east-opens-entry priority 90 once
   when interact arena.relay-east

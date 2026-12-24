@@ -54,9 +54,10 @@ The [Act 1 brief and fun rubric](caxecraft-act1.md) plans and measures the first
 Evergrove itself is now a compact authored village rather than the former flat
 meadow: the runtime-loaded CAXEMAP includes the arrival road and gate, a house,
 garden, well, bridge, wooded edges, and a continuous deep stream. The real
-native Adventure path can equip Tideweave, enter a genuinely submerged state,
-mine one sand-bank block, and climb back onto dry ground with held rise. This
-proves that bounded interaction only; it does not yet implement the planned
+native Adventure path can enter a genuinely submerged state in that stream and
+climb back onto dry ground with held rise. The Flooded Ruins pilot equips
+Tideweave and mines a sand block underwater. This proves those bounded
+interactions only; it does not yet implement the planned
 flooded ruins, complete village story, Ivvy route, or finished campaign.
 
 The Castle Courtyard is also playable from the Adventure level picker. The
