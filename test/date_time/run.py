@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -67,17 +66,6 @@ def development_tool(name: str) -> str:
     return str(local) if local.is_file() else name
 
 
-def background_command(command: list[str]) -> list[str]:
-    """Lower one expensive process root while an interactive editor shares the host."""
-    nice = shutil.which("nice")
-    taskpolicy = shutil.which("taskpolicy")
-    if platform.system() == "Darwin" and taskpolicy is not None and nice is not None:
-        return [taskpolicy, "-b", nice, "-n", "10", *command]
-    if nice is not None:
-        return [nice, "-n", "10", *command]
-    return command
-
-
 def haxe_environment(*, server: bool) -> dict[str, str]:
     """Keep compiler-server reuse explicit and local to this runner."""
     environment = os.environ.copy()
@@ -94,7 +82,7 @@ def haxe_server() -> Iterator[str]:
     port = available_port()
     endpoint = str(port)
     server = subprocess.Popen(
-        background_command([development_tool("haxe"), "--wait", endpoint]),
+        [development_tool("haxe"), "--wait", endpoint],
         cwd=ROOT,
         env=haxe_environment(server=True),
         stdout=subprocess.PIPE,
@@ -380,7 +368,7 @@ def compile_generated(
         str(executable),
     ]
     result = run_bounded_process(
-        background_command(command),
+        command,
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -440,7 +428,7 @@ def compile_runtime_contract(
         str(executable),
     ]
     result = run_bounded_process(
-        background_command(command),
+        command,
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -492,7 +480,7 @@ def compile_cpp_header(family: str, project: Path, build: Path) -> None:
         str(executable),
     ]
     result = run_bounded_process(
-        background_command(command),
+        command,
         cwd=ROOT,
         input=source,
         check=False,
