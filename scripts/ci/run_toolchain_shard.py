@@ -1565,7 +1565,16 @@ def run_shard(
     timing_report: Path | None = None,
     stream: TextIO | None = None,
     selected_commands: tuple[str, ...] | None = None,
+    keep_going: bool = False,
 ) -> None:
+    """Run the commands of one shard in order; any failure makes the shard fail.
+
+    Normally the shard ends at the first failure, which is the fast answer on a
+    developer's machine. With ``keep_going`` it runs the other commands too and
+    names every failed one at the end. A hosted run can wait for hours, so it
+    must not hide the later failures.
+    """
+
     if shard not in SHARDS:
         raise ToolchainShardFailure(
             f"unknown shard {shard!r}; choose one of: {', '.join(SHARD_ORDER)}"
@@ -1584,6 +1593,7 @@ def run_shard(
     shard_start = time.monotonic_ns()
     records: list[dict[str, object]] = []
     failure: ToolchainShardFailure | None = None
+    failures: list[str] = []
     for index, script in enumerate(commands, start=1):
         print(
             f"toolchain-shard: {shard}: [{index}/{len(commands)}] npm run {script}",
@@ -1654,13 +1664,20 @@ def run_shard(
             file=stream,
             flush=True,
         )
-        if failure is not None:
-            break
-        if exit_code != 0:
+        if failure is None and exit_code != 0:
             failure = ToolchainShardFailure(
                 f"shard {shard} stopped at {script} with exit {result.returncode}"
             )
-            break
+        if failure is not None:
+            if not keep_going:
+                break
+            failures.append(f"{script} (exit {exit_code}): {failure}")
+            failure = None
+    if failures:
+        failure = ToolchainShardFailure(
+            f"shard {shard}: {len(failures)} of {len(commands)} command(s) failed: "
+            + "; ".join(failures)
+        )
 
     payload: dict[str, object] = {
         "schemaVersion": 1,
@@ -2159,6 +2176,11 @@ def parse_args(argv: Iterable[str]) -> argparse.Namespace:
         help="write an ordered machine-readable timing report for --run",
     )
     parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="for --run: run the other commands after a failure and name every failed one",
+    )
+    parser.add_argument(
         "--jobs",
         type=int,
         help="worker count for --run-all (default: resource-aware, 1-4)",
@@ -2218,7 +2240,12 @@ def main(argv: Iterable[str] = ()) -> int:
                 include_native=args.with_native,
             )
             return 0
-        run_shard(args.run, scripts, timing_report=args.timing_report)
+        run_shard(
+            args.run,
+            scripts,
+            timing_report=args.timing_report,
+            keep_going=args.keep_going,
+        )
         return 0
     except (ToolchainShardFailure, OSError) as error:
         print(f"toolchain-shards: ERROR: {error}", file=sys.stderr)

@@ -90,6 +90,7 @@ jobs:
           HXC_CAXECRAFT_PHASE_REPORT_DIR: ${{ runner.temp }}/toolchain-${{ matrix.shard }}-phases
         run: >-
           npm run test:toolchain:shard -- "${{ matrix.shard }}"
+          --keep-going
           --timing-report "$RUNNER_TEMP/toolchain-${{ matrix.shard }}-timing.json"
 
       - name: Preserve toolchain suite timings

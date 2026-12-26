@@ -2596,6 +2596,7 @@ def compile_native(
             [
                 compiler,
                 *flags,
+                *define_flags,
                 *include_flags,
                 "-Dmain=hxc_generated_main",
                 "-Wno-missing-prototypes",

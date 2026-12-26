@@ -408,7 +408,8 @@ class SharedGenerationTests(unittest.TestCase):
             self.share(source)
             os.utime(self.entry(source), ns=(index, index))
         take_shared_generation(self.store, self.two, request("a"))
-        size = sum(p.stat().st_size for p in self.entry("a").rglob("*") if p.is_file())
+        # The store counts folders too. They are tiny on macOS and 4 KiB on Linux.
+        size = sum(p.lstat().st_size for p in self.entry("a").rglob("*"))
         self.share("d", limit_bytes=int(size * 3.5))
         self.assertEqual(
             [source for source in "abcd" if self.entry(source).exists()], ["a", "c", "d"]

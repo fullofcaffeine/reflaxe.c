@@ -1011,6 +1011,36 @@ class ToolchainShardTests(unittest.TestCase):
         self.assertEqual(report["commands"][0]["durationMs"], 5)
         self.assertEqual(report["durationMs"], 8)
 
+    def test_keep_going_runs_every_command_and_names_every_failure(self) -> None:
+        commands = ("one", "two", "three", "four")
+        exits = {"one": 0, "two": 7, "three": 0, "four": 9}
+        for keep_going, expected in ((False, ["one", "two"]), (True, list(commands))):
+            with self.subTest(keep_going=keep_going), tempfile.TemporaryDirectory() as temporary:
+                report_path = Path(temporary) / "timing.json"
+                with (
+                    mock.patch.object(self.runner, "SHARDS", {"sample": commands}),
+                    mock.patch.object(
+                        self.runner.subprocess,
+                        "run",
+                        side_effect=lambda arguments, **_: self.runner.subprocess.CompletedProcess(
+                            arguments, exits[arguments[-1]]
+                        ),
+                    ),
+                    self.assertRaises(self.runner.ToolchainShardFailure) as raised,
+                ):
+                    self.runner.run_shard(
+                        "sample",
+                        {},
+                        timing_report=report_path,
+                        stream=io.StringIO(),
+                        keep_going=keep_going,
+                    )
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual([record["script"] for record in report["commands"]], expected)
+                self.assertEqual(report["outcome"], "failed")
+                self.assertIn("exit 7", str(raised.exception))
+                self.assertEqual("exit 9" in str(raised.exception), keep_going)
+
     def test_parallel_job_count_is_bounded(self) -> None:
         self.assertEqual(self.runner.requested_jobs(1), 1)
         self.assertEqual(self.runner.requested_jobs(4), 4)

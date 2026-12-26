@@ -518,6 +518,9 @@ npm run test:toolchain-shards
 # Run one focused shard locally; each command inside it remains serial.
 npm run test:toolchain:shard -- contracts
 
+# Do not stop at the first failure; name every failed command at the end.
+npm run test:toolchain:shard -- contracts --keep-going
+
 # Run every isolation-approved shard with a resource-aware 1-4 workers.
 npm run test:toolchain:parallel
 
