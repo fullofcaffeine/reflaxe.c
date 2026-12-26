@@ -151,6 +151,7 @@
 #include "hxc/modules/caxecraft/editor/CreatorWorldSession.h"
 #include "hxc/modules/caxecraft/editor/EditorAssetBrowser.h"
 #include "hxc/modules/caxecraft/editor/EditorBuildControls.h"
+#include "hxc/modules/caxecraft/editor/EditorCharacterTalk.h"
 #include "hxc/modules/caxecraft/editor/EditorCommandReducer.h"
 #include "hxc/modules/caxecraft/editor/EditorEnvironment.h"
 #include "hxc/modules/caxecraft/editor/EditorFlowAuthoring.h"

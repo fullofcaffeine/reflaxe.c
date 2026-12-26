@@ -27,6 +27,7 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.Scenario;
+import caxecraft.scenario.ScenarioContentRegistry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
@@ -59,6 +60,9 @@ typedef EditorReduction = {
 typedef EditorReductionContext = {
 	final settings:EditorSettings;
 	final worldGridEditable:Bool;
+
+	/** Knows which kinds of thing are companions. */
+	final registry:ScenarioContentRegistry;
 }
 
 /** Internal typed result for candidate command application. */
@@ -114,7 +118,7 @@ function apply(scenario:Scenario, command:EditorCommand, context:EditorReduction
 		case StampPrefab(id, prefabType, tags, transform):
 			stampPrefab(scenario, id, prefabType, tags, transform);
 		case PutObject(object):
-			putPlacedObject(scenario, object);
+			putPlacedObject(scenario, object, context.registry);
 		case MoveObjectBy(id, delta):
 			moveObjectBy(scenario, id, delta);
 		case RotateObjectBy(id, degrees):
@@ -338,15 +342,36 @@ private function removePlacedObject(scenario:Scenario, id:ScenarioId):EditorRedu
 /**
 	Add one object, or replace the object with the same ID.
 
-	A new player start is refused while another one exists. A start that is already in
-	the level can still change, so a level with two starts stays repairable.
+	A new player start or companion is refused while another one exists, because a level
+	with two cannot be saved. One that is already in the level can still change, so a
+	level with two stays repairable.
 **/
-private function putPlacedObject(scenario:Scenario, object:ScenarioObject):EditorReductionResult {
+private function putPlacedObject(scenario:Scenario, object:ScenarioObject, registry:ScenarioContentRegistry):EditorReductionResult {
 	final makesNewStart = object.placement.match(PlayerSpawn(_)) && !isPlayerStart(scenario.objects, object.id);
 	if (makesNewStart && hasOtherPlayerStart(scenario.objects, object.id))
 		return ReductionRejected(SecondPlayerStart(object.id));
+	if (isCompanion(object, registry)) {
+		var alreadyCompanion = false;
+		var otherCompanion = false;
+		for (placed in scenario.objects)
+			if (isCompanion(placed, registry)) {
+				if (same(placed.id, object.id))
+					alreadyCompanion = true;
+				else
+					otherCompanion = true;
+			}
+		if (otherCompanion && !alreadyCompanion)
+			return ReductionRejected(SecondCompanion(object.id));
+	}
 	return ready(withObjects(scenario, putObject(scenario.objects, object)), Placement);
 }
+
+/** True for a friend that travels with the player. */
+private function isCompanion(object:ScenarioObject, registry:ScenarioContentRegistry):Bool
+	return switch object.placement {
+		case Entity(entityType, _): registry.isCompanion(entityType);
+		case _: false;
+	};
 
 /** True when the level has a player start with this ID. */
 private function isPlayerStart(objects:Array<ScenarioObject>, id:ScenarioId):Bool {

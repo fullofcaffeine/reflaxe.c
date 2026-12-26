@@ -273,6 +273,9 @@ enum EditorError {
 	/** The level already has a player start, so `id` cannot become another one. */
 	SecondPlayerStart(id:ScenarioId);
 
+	/** The player has one companion, so `id` cannot become a second one. */
+	SecondCompanion(id:ScenarioId);
+
 	/** The requested whole-voxel move would place some or all of the object outside the finite world. */
 	ObjectMoveOutsideWorld(id:ScenarioId, delta:VoxelPoint);
 

@@ -309,6 +309,9 @@ private enum EditorNotice {
 
 	/** A world keeps one player start: it cannot go or be copied, but it can move. */
 	OneStart;
+
+	/** A second companion was refused. */
+	OneCompanion;
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -1231,6 +1234,7 @@ final class CaxecraftEditorScreen {
 			case NoRoomToSave: uiCatalog.format(locale, WorldUiMessage.FullMessage.messageId(), ['${CreatorWorldStore.MAXIMUM_WORLDS}']);
 			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
 			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
+			case OneCompanion: uiCatalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1304,7 +1308,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function forgetNews():Void {
 		notice = switch notice {
-			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart: Ready;
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion: Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
 			case kept: kept;
 		};
@@ -4075,6 +4079,8 @@ final class CaxecraftEditorScreen {
 				notice = Ready;
 			case MutationRejected(SecondPlayerStart(_), _):
 				notice = OneStart;
+			case MutationRejected(SecondCompanion(_), _):
+				notice = OneCompanion;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -4926,6 +4932,9 @@ final class CaxecraftEditorScreen {
 						invalidatePreview();
 						notice = Ready;
 						true;
+					case MutationRejected(SecondCompanion(_), _):
+						notice = OneCompanion;
+						false;
 					case MutationRejected(_, _):
 						notice = Invalid;
 						false;

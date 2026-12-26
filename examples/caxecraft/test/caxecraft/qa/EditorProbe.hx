@@ -324,6 +324,8 @@ final class EditorProbe {
 		checkTranslatedTalkCopy();
 		checkSpeakerLabels();
 		checkOnePlayerStart();
+		checkOneCompanion();
+		checkTwoCompanions();
 		checkTwoPlayerStarts();
 		checkTriggerResize();
 		checkCheckpointPlacement();
@@ -5591,6 +5593,62 @@ final class EditorProbe {
 		}
 	}
 
+	/** Make one friend that travels with the player. */
+	static function companionAt(name:String, xMilli:Int):ScenarioObject
+		return {id: id(name), tags: [], placement: Entity(content("caxecraft:companion"), transform(xMilli, 0, 500))};
+
+	/** Open the base level with more things in it. */
+	static function openWith(more:Array<ScenarioObject>):EditorSession {
+		final base = baseScenario();
+		return switch EditorSession.open(withObjects(base, base.objects.concat(more)), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level with more things did not open: $error';
+		};
+	}
+
+	/**
+		A level has one companion at most, and it can move, go, and come back.
+
+		A level with two cannot be saved. So a copy, a new one from Things, and the change
+		of another thing into one are all refused, and nothing in the level changes.
+	**/
+	static function checkOneCompanion():Void {
+		final friend = companionAt("friend", 500);
+		final session = openWith([]);
+		expectApplied(session.apply(PutObject(friend)), Placement, "place the first companion");
+		final before = expectValid(session, "level with one companion");
+		final revision = session.revision();
+		final copy = duplicateObjectWithConnectedRules(friend.id, session.draftSnapshot());
+		require(copy != null, "the copy of the companion has no plan");
+		require(session.mutate({baseRevision: revision, mutation: ApplyBatch(copy.commands)}).match(MutationRejected(SecondCompanion(_), _)),
+			"the copy made a second companion");
+		expectRejected(session.apply(PutObject(companionAt("friend.second", 1500))), error -> error.match(SecondCompanion(_)), "a second companion was placed");
+		require(session.revision() == revision && expectValid(session, "level after the refused companions").compare(before) == 0,
+			"a refused companion changed the level");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Entity(content("caxecraft:entity"), transform(500, 0, 500))})), Placement,
+			"an enemy is not a companion");
+		expectRejected(session.apply(PutObject(companionAt(IVVY.text(), 500))), error -> error.match(SecondCompanion(_)),
+			"another thing became a second companion");
+		expectHistory(session.undo(), Placement, "undo the enemy");
+		expectApplied(session.apply(PutObject(companionAt("friend", 1500))), Placement, "move the companion");
+		require(deleteForUse(session, friend.id).match(DeletedObjectUnused), "the companion could not be removed");
+		expectApplied(session.apply(PutObject(friend)), Placement, "place a companion again");
+		require(expectValid(session, "level with the companion again").compare(before) == 0, "the companion did not come back");
+	}
+
+	/** A level that already has two companions can be repaired: either one can go. */
+	static function checkTwoCompanions():Void {
+		for (removed in ["friend", "friend.second"]) {
+			final session = openWith([companionAt("friend", 500), companionAt("friend.second", 1500)]);
+			requireValidationFailure(session, "a level with two companions is valid");
+			expectApplied(session.apply(PutObject(companionAt("friend.second", 500))), Placement, "change one of two companions");
+			expectRejected(session.apply(PutObject(companionAt("friend.third", 500))), error -> error.match(SecondCompanion(_)),
+				"a third companion was placed");
+			require(deleteForUse(session, id(removed)).match(DeletedObjectUnused), 'the delete of $removed failed');
+			expectValid(session, "level after the delete of one of two companions");
+		}
+	}
+
 	/** Delete one object as the editor screen does, and return what still uses it. */
 	static function deleteForUse(session:EditorSession, object:ScenarioId):EditorDeletedObjectUse {
 		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot());
@@ -6379,11 +6437,10 @@ private final class Registry implements ScenarioContentRegistry {
 		return -1;
 
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:entity";
+		return id.text() == "caxecraft:entity" || isCompanion(id);
 
-	/** This fixture defines no companion. */
 	public function isCompanion(id:ContentId):Bool
-		return false;
+		return id.text() == "caxecraft:companion";
 
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";

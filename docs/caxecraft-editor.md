@@ -479,7 +479,8 @@ The mouse is always free. No click captures it, so every button works at once.
   removes it. The name of the thing goes in the same step, and one Undo brings both
   back. When a talk or a rule still needs the thing, Ivvy says so at once. The only
   player start can move, but it cannot be removed or copied, because every world has
-  exactly one start.
+  exactly one start. A friend that travels with the player can be moved and removed,
+  but a second one is refused, because a level with two of them cannot be saved.
 - `B` opens and closes Things, and `T` opens and closes Text. In Things, use
   left/right to change the category, up/down to choose a row, Enter to use it,
   and Tab to enter or leave the search text.

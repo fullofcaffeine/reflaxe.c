@@ -454,6 +454,7 @@ final class UiTextFitProbe {
 		for (message in [EditorScreenMessage.SayStillInTalk, EditorScreenMessage.SayStillInRule])
 			box("still used", stillUsedText(catalog, locale, message, name), sentence);
 		box("one start", catalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []), sentence);
+		box("one companion", catalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []), sentence);
 		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);
 		for (diagnostic in [
 			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.ScheduledWork, 1, name),
