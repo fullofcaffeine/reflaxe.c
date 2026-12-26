@@ -402,6 +402,18 @@ The details end above the row of blocks. When that row is hidden, they reach dow
 to the workbench. With More Details or the list of the world, the Hand hides its
 plate with the two keys, so that the details get this place.
 
+A click on a name in the list of the world does the same as a click on the thing
+itself: it chooses the thing, or answers a rule card that waits for one. The
+buttons of the chosen thing then push the list down. So the end of the same click,
+and a second click within 0.3 seconds, do nothing. The same rest follows
+every change of the number of rule cards in the details. A new priority changes no
+card, so quick clicks on its buttons still count.
+
+**Known limit:** the list marks the chosen thing, but it does not scroll to it. So
+the marked name can be out of view after the choice. When a thing is deleted while
+the list is at its end, the list can go back to its first name.
+`haxe_c-xge.19.6.14` gives the list a page of its own.
+
 **Known limit:** at 1280x720, WHEN, IF, and DO of the first rule of a zone fit. At
 800x450 only the button that connects a zone fits, and no rule card does. There, when
 a thing is chosen, the list of the world also has no room while More Details is open or

@@ -12,6 +12,10 @@ package raygui;
  * foreign return value. This narrow compile-time friendship keeps the raw
  * constructor sealed without exposing mutable application state or granting
  * any run-time ownership.
+ *
+ * Which name to ask for depends on the control. A button returns `Pressed` for
+ * a click, and a text box returns it when editing starts or ends. A list view
+ * never returns `Pressed`: it returns `Changed` when the marked row changes.
  */
 enum abstract GuiResult(Int) to Int {
 	var None = 0;

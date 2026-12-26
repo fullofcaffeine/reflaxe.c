@@ -485,6 +485,8 @@ final class CaxecraftApp {
 		if (pilotName == PilotScriptName.EditorShell && onEditor && frameCount == 9) {
 			if (!editorScreen.applyPilotCatalogObject())
 				rejectedEditCount++;
+			if (!editorScreen.applyPilotWorldListClicks())
+				rejectedEditCount++;
 			if (!editorScreen.applyPilotSelectFirstActor())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotOrbitCamera())

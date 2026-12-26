@@ -15,6 +15,8 @@ import caxecraft.app.EditorLayout.editorMainArea;
 import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
+import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.EditorPicture;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.editorContrast;
 import caxecraft.app.EditorPalette.editorTextPairs;
@@ -77,6 +79,7 @@ import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
 import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
+import caxecraft.editor.EditorFlowProjection.flowCardCount;
 import caxecraft.editor.EditorFlowProjection.projectFlowRules;
 import caxecraft.editor.EditorFlowProjection.projectFlowTrace;
 import caxecraft.editor.EditorFlowProjection.projectTriggerOverlaps;
@@ -2348,8 +2351,8 @@ final class EditorProbe {
 			require(contrast >= 4.5, 'text ${StringTools.hex(pair.text.rgb(), 6)} on ${StringTools.hex(pair.surface.rgb(), 6)} has contrast $contrast');
 			checks++;
 		}
-		return checks + checkRing() + checkOpenPanel() + checkEditorPointer() + checkSlowPress() + checkPanelRest() + checkNativeWidgets() + checkTapLimit()
-			+ checkEditorHelp() + checkHelpDevice();
+		return checks + checkRing() + checkOpenPanel() + checkEditorPointer() + checkSlowPress() + checkPanelRest() + checkMovedButtons()
+			+ checkNativeWidgets() + checkTapLimit() + checkEditorHelp() + checkHelpDevice();
 	}
 
 	/** Describe a world without any panel. */
@@ -2503,6 +2506,75 @@ final class EditorProbe {
 		require(pointer.released && pointer.ignored, "a double click works in the screen that just opened");
 		return 9;
 	}
+
+	/** Prove that a click never works on a button that came under the pointer during that click. */
+	static function checkMovedButtons():Int {
+		final details = editorLayout(1280, 720).details;
+		final x = details.x + 20;
+		final y = details.y + 200;
+		final list = picture(NoPanel, true, -1, -1);
+		final chosen = picture(NoPanel, true, 3, 6);
+		require(editorPictureChanged(list, chosen), "a choice from the list is not a new picture");
+		require(editorPictureChanged(chosen, picture(NoPanel, true, 3, 5)), "a removed card is not a new picture");
+		require(editorPictureChanged(chosen, {
+			panel: NoPanel,
+			detailsShown: true,
+			chosen: 3,
+			placeChosen: true,
+			cards: 6
+		}), "the rows of a chosen place are not a new picture");
+		require(editorPictureChanged(chosen, picture(MorePanel, true, 3, 6))
+			&& editorPictureChanged(chosen, picture(NoPanel, false, 3, 6)),
+			"a panel or the end of the details is not a new picture");
+		require(!editorPictureChanged(chosen, chosen), "an equal picture stops quick clicks on the same button");
+		require(!editorPictureChanged(picture(NoPanel, false, 3, 6), picture(NoPanel, false, 5, 9)), "hidden details stop the pointer");
+		// The press chooses a name. The next frame shows the buttons of that thing below the mouse.
+		var pointer = pointerAfter(initialEditorPointer(), x, y, true);
+		require(nativeWidgetsMayPress(pointer, details), "the press on a name was lost");
+		require(nativeWidgetsMayPress(pointerAfter(pointer, x, y, false), details), "without a new picture the release belongs to the details");
+		if (editorPictureChanged(list, chosen))
+			pointer = restEditorPointer(pointer);
+		pointer = pointerAfter(pointer, x, y, false);
+		require(pointer.released
+			&& !nativeWidgetsMayPress(pointer, details), "the release of a click on a name pressed a button of the thing");
+		pointer = pointerAfter(pointerAfter(pointer, x, y, true), x, y, false);
+		require(!nativeWidgetsMayPress(pointer, details), "a double click on a name pressed a button of the thing");
+		checkCardCount();
+		return 15;
+	}
+
+	/** Prove which edits of a rule change the number of cards, also with more cards than fit. */
+	static function checkCardCount():Void {
+		final zone = id("zone.cards");
+		function rule(ruleId:ScenarioId, priority:Int, repeat:FlowRepeatPolicy, actions:Int):FlowRule
+			return {
+				id: ruleId,
+				priority: priority,
+				repeat: repeat,
+				event: EnterZone(zone),
+				predicate: Always,
+				actions: [for (_ in 0...actions) SetObjective(OBJECTIVE, Active)]
+			};
+		final count = (rules:Array<FlowRule>) -> flowCardCount(zone, true, projectFlowRules(rules), []);
+		final long = count([rule(id("rule.cards"), 1, Once, 9)]);
+		require(count([rule(id("rule.cards"), 2, Repeat, 9)]) == long, "another priority or repeat changes the number of cards");
+		require(count([rule(id("rule.cards"), 1, Once, 8)]) == long - 1, "a removed card does not change the number of cards");
+		require(count([rule(id("rule.cards"), 1, Once, 9), rule(id("rule.more"), 1, Once, 1)]) > long, "a new rule does not change the number of cards");
+		require(flowCardCount(id("zone.other"), true, projectFlowRules([rule(id("rule.cards"), 1, Once, 9)]), []) == 0, "a thing without rules has cards");
+		final overlaps = [{first: id("zone.other"), second: zone}];
+		require(flowCardCount(zone, true, [], overlaps) == 1 && flowCardCount(zone, false, [], overlaps) == 0,
+			"an overlap is not counted for exactly the zones");
+	}
+
+	/** Describe one frame for the check of moved buttons. */
+	static function picture(panel:EditorOpenPanel, detailsShown:Bool, chosen:Int, cards:Int):EditorPicture
+		return {
+			panel: panel,
+			detailsShown: detailsShown,
+			chosen: chosen,
+			placeChosen: false,
+			cards: cards
+		};
 
 	/** Prove that a press that began in the world never works on a button of raygui. */
 	static function checkNativeWidgets():Int {

@@ -72,6 +72,7 @@ import caxecraft.editor.EditorFlowProjection.EditorFlowTraceProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
 import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
+import caxecraft.editor.EditorFlowProjection.flowCardCount;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.retainLatestFlowTrace;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowAuthoringResult;
@@ -234,6 +235,8 @@ import caxecraft.app.EditorLayout.editorMainArea;
 import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
+import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.EditorPicture;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.EditorColor;
 import caxecraft.app.EditorPointer;
@@ -433,11 +436,8 @@ final class CaxecraftEditorScreen {
 	/** True while the panel with the less used controls is open. */
 	var morePanelOpen:Bool;
 
-	/** Panel of the frame before. A change starts the short rest of the pointer. */
-	var lastPanel:EditorOpenPanel;
-
-	/** The same for the details, because their buttons appear above the world. */
-	var lastDetailsShown:Bool;
+	/** What the frame before showed. A change starts the short rest of the pointer. */
+	var lastPicture:EditorPicture;
 
 	/** Place of Ivvy's bubble in the last picture, or `null` before the first one. */
 	var sentencePlace:Null<HudRectangle>;
@@ -592,8 +592,13 @@ final class CaxecraftEditorScreen {
 		worldPrompt = NoBuildTarget;
 		useAtCenter = false;
 		morePanelOpen = false;
-		lastPanel = NoPanel;
-		lastDetailsShown = false;
+		lastPicture = {
+			panel: NoPanel,
+			detailsShown: false,
+			chosen: -1,
+			placeChosen: false,
+			cards: -1
+		};
 		sentencePlace = null;
 		waitingField = NoOpenField;
 		focusBeforeQuestion = initialFocus();
@@ -837,20 +842,29 @@ final class CaxecraftEditorScreen {
 	 * typing in a field does nothing in the world, because the child only wanted to
 	 * leave the field. A window that loses the focus also takes the press back.
 	 *
-	 * This is also the only place that starts the rest after a change of the panel in
-	 * front. Whatever opened or closed it, a second click then does nothing.
+	 * This is also the only place that starts the rest after a change of the picture.
+	 * Whatever changed it, the end of the same press and a second click do nothing.
 	 *
 	 * Returns true when the player used the mouse in this frame.
 	 */
 	function readPointer(layout:EditorLayout):Bool {
 		final mouse = Raylib.GetMousePosition();
 		final focused = Raylib.IsWindowFocused();
-		final panel = openPanel();
-		final withDetails = detailsShown();
-		if (panel != lastPanel || withDetails != lastDetailsShown)
+		final chosen = selectedObjectIndex();
+		final cards = if (detailsOpen && chosen >= 0) {
+			final gizmo = objectGizmos[chosen];
+			flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
+		} else -1;
+		final picture:EditorPicture = {
+			panel: openPanel(),
+			detailsShown: detailsShown(),
+			chosen: chosen,
+			placeChosen: selection != null,
+			cards: cards
+		};
+		if (editorPictureChanged(lastPicture, picture))
 			pointer = restEditorPointer(pointer);
-		lastPanel = panel;
-		lastDetailsShown = withDetails;
+		lastPicture = picture;
 		pointer = nextEditorPointer(pointer, {
 			kind: MousePointer,
 			x: Std.int(mouse.x.toFloat()),
@@ -1893,10 +1907,7 @@ final class CaxecraftEditorScreen {
 			final listHeight = height - (cursorTop - top) - 14;
 			if (listHeight > 40) {
 				final result = objectList.drawString(Rectangle.fromFloat(left + 12, cursorTop, width - 24, listHeight), objectLabels);
-				if (result.has(GuiResult.Pressed)) {
-					focusedControl = EditorFocusTarget.WorldList;
-					selectObjectFromWorldList();
-				}
+				applyWorldListResult(result);
 			}
 		}
 	}
@@ -3651,12 +3662,48 @@ final class CaxecraftEditorScreen {
 		return world.hasUnsavedChanges() || (document != null && document.isDirty());
 	}
 
-	/** Select a World List object through the same stable workspace identity. */
-	function selectObjectFromWorldList():Void {
-		final index = objectList.activeIndex();
-		if (index < 0 || index >= objectGizmos.length)
+	/**
+	 * Choose the thing whose name was clicked in the World List.
+	 *
+	 * The answer is the same as for a click on the thing itself: a waiting rule card
+	 * takes it, or else it becomes the chosen thing.
+	 *
+	 * A list reports a click as `Changed`, not as `Pressed` like a button. A click
+	 * on the marked name makes raygui remove the mark. The thing stays chosen
+	 * then, so the mark comes back. It also comes back to the old name when a
+	 * refused name in the open name field keeps the old thing chosen.
+	 */
+	function applyWorldListResult(result:GuiResult):Void {
+		if (!result.has(GuiResult.Changed))
 			return;
-		selectObject(objectGizmos[index].id);
+		focusedControl = EditorFocusTarget.WorldList;
+		final index = objectList.activeIndex();
+		if (index >= 0 && index < objectGizmos.length)
+			chooseThing(index);
+		markChosenRow();
+	}
+
+	/** Give the clicked thing to a waiting rule card, or choose it. */
+	function chooseThing(index:Int):Void {
+		final id = objectGizmos[index].id;
+		if (!flowWorldPickActive()) {
+			selectObject(id);
+			return;
+		}
+		final picked = presentationObject(id);
+		if (picked != null)
+			applyFlowObjectPick(picked);
+	}
+
+	/**
+	 * Mark the chosen thing in the World List, or no name.
+	 *
+	 * This does not scroll the list, so the marked name can be out of view. raygui
+	 * itself goes back to the first name when the kept place is behind the end.
+	 */
+	function markChosenRow():Void {
+		if (objectList.activeIndex() != selectedObjectGizmoIndex)
+			objectList = new GuiListViewState(selectedObjectGizmoIndex, objectList.firstVisibleIndex());
 	}
 
 	/**
@@ -3688,7 +3735,6 @@ final class CaxecraftEditorScreen {
 		objectGrab = NoObjectGrab;
 		if (!changeSelection(NodeSelection(ObjectNode(id))))
 			return;
-		objectList = new GuiListViewState(objectIndex(id));
 		final world = projection;
 		final currentCamera = camera;
 		if (world != null && currentCamera != null && cameraMode(currentCamera) == EditorCameraMode.OrbitCamera)
@@ -3972,7 +4018,6 @@ final class CaxecraftEditorScreen {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
 				syncSelection(current.selectedBounds());
-				objectList = new GuiListViewState(-1);
 				detailsOpen = false;
 				notice = noticeAfterDelete(current, id);
 				refreshProjection(false, KeepTerrain);
@@ -4581,9 +4626,7 @@ final class CaxecraftEditorScreen {
 		else
 			updatePreview(previewPoint, previewTool);
 		if (!holdingObject && flowWorldPickActive() && hoveredObject >= 0 && tapped) {
-			final picked = presentationObject(objectGizmos[hoveredObject].id);
-			if (picked != null)
-				applyFlowObjectPick(picked);
+			chooseThing(hoveredObject);
 			current = projection;
 			if (current == null)
 				return;
@@ -4598,7 +4641,7 @@ final class CaxecraftEditorScreen {
 					return;
 			}
 		} else if (!holdingObject && hoveredObject >= 0 && tapped) {
-			selectObject(objectGizmos[hoveredObject].id);
+			chooseThing(hoveredObject);
 		} else if (!holdingObject && hoveredObject < 0 && terrainMode && hover != null && (tapped || secondTapped)) {
 			final edited = switch terrainAction(activeTool, tapped, secondTapped, hover) {
 				case NoTerrainAction: false;
@@ -5035,8 +5078,6 @@ final class CaxecraftEditorScreen {
 			for (gizmo in objectGizmos)
 				labels.push(gizmo.id.text());
 			objectLabels = labels.join(";");
-			if (objectList.activeIndex() < 0 || objectList.activeIndex() >= objectGizmos.length)
-				objectList = new GuiListViewState(-1);
 			syncSelection(current.selectedBounds());
 		}
 		invalidatePreview();
@@ -5087,6 +5128,7 @@ final class CaxecraftEditorScreen {
 		final named = objectNameTarget;
 		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
 			forgetObjectName();
+		markChosenRow();
 	}
 
 	/** Combine copied non-terrain details with the retained world projection. */
@@ -5851,6 +5893,68 @@ final class CaxecraftEditorScreen {
 			return false;
 		selectObject(objectGizmos[0].id);
 		return selectedObjectIndex() == 0;
+	}
+
+	/**
+	 * Click the last and the first name of the World List, then the first again.
+	 *
+	 * The pilot sets the mark as raygui leaves it after a click, and sends the
+	 * result that the pinned `GuiListView` returns. The native raygui consumer
+	 * makes real clicks and checks both facts. The end of such a click must not
+	 * press a button of the chosen thing; see `editorPictureChanged`.
+	 */
+	public function applyPilotWorldListClicks():Bool {
+		final last = objectGizmos.length - 1;
+		if (last < 1)
+			return false;
+		final focused = focusedControl;
+		for (row in [last, 0, -1]) {
+			final chosen = row < 0 ? 0 : row;
+			objectList = new GuiListViewState(row, 1);
+			applyWorldListResult(GuiResult.Changed);
+			if (selectedObjectIndex() != chosen || objectList.activeIndex() != chosen || objectList.firstVisibleIndex() != 1)
+				return false;
+		}
+		// Without a change there was no click, so another marked name chooses nothing.
+		objectList = new GuiListViewState(last, 1);
+		applyWorldListResult(GuiResult.None);
+		if (selectedObjectIndex() != 0)
+			return false;
+		markChosenRow();
+		final marked = objectList.activeIndex() == 0;
+		final rested = pilotListPressRests(last);
+		focusedControl = focused;
+		return marked && rested;
+	}
+
+	/**
+	 * Hold the mouse on the last name and say if the end of this press does nothing.
+	 *
+	 * The choice puts other buttons under the mouse. No real button is down in the
+	 * pilot, so the next reading of the mouse is the end of the press.
+	 */
+	function pilotListPressRests(last:Int):Bool {
+		final layout = editorLayout(1280, 720);
+		final listWasOpen = worldListOpen;
+		worldListOpen = true;
+		readPointer(layout);
+		pointer = nextEditorPointer(initialEditorPointer(), {
+			kind: MousePointer,
+			x: layout.details.x + 20,
+			y: layout.details.y + 200,
+			down: true,
+			secondDown: false,
+			otherFinger: false,
+			longPressWorks: false,
+			seconds: 0.016
+		}, layout.slack);
+		objectList = new GuiListViewState(last, 1);
+		applyWorldListResult(GuiResult.Changed);
+		readPointer(layout);
+		final rests = pointer.released && pointer.ignored;
+		worldListOpen = listWasOpen;
+		pointer = initialEditorPointer();
+		return rests && selectedObjectIndex() == last;
 	}
 
 	/** Select the first validated actor visual for the Orbit screenshot. */

@@ -284,6 +284,24 @@ function flowRuleReferencesObject(rule:EditorFlowRuleProjection, objectId:Scenar
 	return false;
 }
 
+/**
+	Count the rows that the rules and overlaps of one object need, also those without room.
+
+	The editor compares this number from frame to frame. A changed number means that a
+	button can lie at a new place. A new priority or repeat keeps the number.
+**/
+function flowCardCount(objectId:ScenarioId, isZone:Bool, rules:Array<EditorFlowRuleProjection>, overlaps:Array<EditorTriggerOverlap>):Int {
+	var count = 0;
+	if (isZone)
+		for (overlap in overlaps)
+			if (overlap.first.text() == objectId.text() || overlap.second.text() == objectId.text())
+				count++;
+	for (rule in rules)
+		if (flowRuleReferencesObject(rule, objectId))
+			count += 1 + rule.cards.length + rule.nestedCards.length;
+	return count;
+}
+
 /** Return references without exposing a renderer-specific card shape. */
 private function cardReferences(card:EditorFlowCard):Array<EditorFlowReference>
 	return switch card {

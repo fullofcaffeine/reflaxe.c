@@ -128,6 +128,21 @@ typedef EditorWorldCover = {
 	final bubble:Null<HudRectangle>;
 }
 
+/** What decides which control lies under the pointer, compared from frame to frame. */
+typedef EditorPicture = {
+	final panel:EditorOpenPanel;
+	final detailsShown:Bool;
+
+	/** Row of the chosen thing in the world list, or -1 while nothing or a place is chosen. */
+	final chosen:Int;
+
+	/** True while a place is chosen. Its rows push down everything below them. */
+	final placeChosen:Bool;
+
+	/** Rule cards of the chosen thing, or -1 while More Details is closed; see `flowCardCount`. */
+	final cards:Int;
+}
+
 /** Heights of the rows in the details of one chosen thing, from the top of the plate. */
 typedef EditorDetailsRows = {
 	final name:Int;
@@ -389,6 +404,26 @@ function editorOpenPanel(facts:EditorPanelFacts):EditorOpenPanel
 	return if (facts.question) LeaveQuestion else if (facts.text) TextPanel else if (facts.assets) AssetPanel else if (facts.environment) EnvironmentPanel else
 		if (facts.flowCards) FlowCardPanel else if (facts.flowDocuments) FlowDocumentPanel else if (facts.flowDefinitions) FlowDefinitionPanel else
 			if (facts.more) MorePanel else NoPanel;
+
+/**
+ * Say if other controls can lie under the pointer now than in the frame before.
+ *
+ * The list of raygui works at the press, but its buttons work at the release,
+ * wherever the press began. So one click on a name could choose a thing and then
+ * delete it, because the buttons of that thing push the list away. A double click
+ * can hit a moved button in the same way. The pointer rests after each such change.
+ *
+ * The number of cards notices every reason for a change: an edit, Undo, or a removed
+ * card. The place where the drawn rows end would not do. It stays the same when
+ * another card moves up from below the end of the plate. It also differs for one
+ * frame after each edit, because the drawing stops there. A thing that only moves,
+ * or a rule with another priority, changes nothing here, so quick clicks on their
+ * buttons still count.
+ */
+function editorPictureChanged(before:EditorPicture, now:EditorPicture):Bool
+	return before.panel != now.panel
+		|| before.detailsShown != now.detailsShown
+		|| (now.detailsShown && (before.chosen != now.chosen || before.placeChosen != now.placeChosen || before.cards != now.cards));
 
 /** Place the rows of the details, so that all of them fit in the smallest window. */
 function editorDetailsRows(layout:EditorLayout, turns:Bool, resizes:Bool):EditorDetailsRows {
