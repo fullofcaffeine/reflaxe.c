@@ -55,8 +55,7 @@ class CBodyConstructor {
 		return 'constructor.$haxePath';
 
 	public static function classPath(reference:Ref<ClassType>):String {
-		final value = reference.get();
-		return value.pack.concat([value.name]).join(".");
+		return reference.toString();
 	}
 }
 #else

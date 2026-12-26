@@ -66,8 +66,7 @@ class CBodyIntrinsicReceiver {
 
 	/** Recognize only Haxe's root `String`, never a user class with the same name. */
 	public static function isCoreString(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return value.pack.length == 0 && value.name == "String";
+		return reference.toString() == "String";
 	}
 }
 #else

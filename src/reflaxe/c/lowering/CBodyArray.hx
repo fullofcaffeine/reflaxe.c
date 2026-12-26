@@ -397,7 +397,7 @@ class CBodyArrayRegistry {
 	public function valueType(type:Type, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,
 			node:String):Null<CPreparedBodyArray> {
 		return switch type {
-			case TInst(reference, parameters) if (isCoreArray(reference.get())):
+			case TInst(reference, parameters) if (CBodyArrayRecognition.isCoreArray(reference)):
 				require(parameters, position, ownerModule, sourcePath, fail, node);
 			case _:
 				null;
@@ -631,9 +631,6 @@ class CBodyArrayRegistry {
 	static function identifierOrNull(symbols:CSymbolRegistry, request:Null<CSymbolRequest>):Null<CIdentifier>
 		return request == null ? null : symbols.identifierFor(request);
 
-	static function isCoreArray(value:ClassType):Bool
-		return value.pack.length == 0 && value.name == "Array";
-
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
 		return '${bytes.length}:$value';
@@ -674,7 +671,7 @@ class CBodyArrayRecognition {
 	}
 
 	public static function isCoreArray(reference:Ref<ClassType>):Bool
-		return isCoreArrayClass(reference.get());
+		return reference.toString() == "Array";
 
 	/** Recognize an already read declaration without decoding its fields again. */
 	public static function isCoreArrayClass(value:ClassType):Bool
