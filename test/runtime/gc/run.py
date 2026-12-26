@@ -39,10 +39,19 @@ INTERVAL_HOOKS = ROOT / "runtime/hxrt/test/interval_observer_hooks.h"
 FREESTANDING = ROOT / "runtime/hxrt/test/gc_freestanding.c"
 SCALING = ROOT / "runtime/hxrt/test/gc_scaling.c"
 CPP_HEADER = ROOT / "runtime/hxrt/test/gc_header_cpp.cpp"
+COLLECTOR_OBSERVER = ROOT / "runtime/hxrt/test/collector_observer.c"
 GENERATED_ROOT_HARNESS = ROOT / "runtime/hxrt/test/generated_root_frame_harness.c"
-GENERATED_ROOT_HXML = ROOT / "test/runtime/gc/generated_root_frame.hxml"
 GENERATED_ROOT_PREFIX = "HXC_GENERATED_ROOT_FRAME="
-IGNORED_RESULT_MODES = ("auto", "all")
+ROOT_FRAME_MODES = ("auto", "all")
+
+# A small fixture costs almost as much to compile as three, so the full run compiles these
+# three fixtures as one program, ``CollectorFixtures``. The value is the name in the result line.
+# The order is the order in which that program runs them.
+FIXTURES = {
+    "LeafGetterFixture": "leaf-getter",
+    "InterfaceRootFixture": "interface-roots",
+    "IgnoredResultFixture": "ignored-results",
+}
 
 # All Haxe compiles, C builds, and test programs of this suite share these workers.
 # More would mostly compete with the other suites on the same computer.
@@ -172,26 +181,11 @@ def require_success(result: subprocess.CompletedProcess[str], label: str) -> Non
         )
 
 
-def render_generated_root_frame(
+def read_generated_root_report(
+    result: subprocess.CompletedProcess[str],
     label: str,
 ) -> tuple[str, list[dict[str, object]]]:
-    """Render compiler-owned root operations in an isolated Haxe process."""
-    haxe = ROOT / "node_modules/.bin/haxe"
-    if not haxe.is_file():
-        raise GcTestFailure("generated root-frame evidence requires pinned Haxe")
-    environment = os.environ.copy()
-    # This is a cold determinism probe, not the interactive warm-server lane.
-    environment["HAXE_NO_SERVER"] = "1"
-    result = run_bounded_process(
-        [str(haxe), str(GENERATED_ROOT_HXML)],
-        cwd=ROOT,
-        env=environment,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    require_success(result, label)
+    """Read and check the root operations that `GeneratedRootFrameProbe` printed in a Haxe compile."""
     lines = [
         line
         for line in result.stdout.splitlines()
@@ -216,16 +210,6 @@ def render_generated_root_frame(
         raise GcTestFailure(f"{label} omitted project-layout evidence")
     validate_generated_projects(projects, label)
     return source, projects
-
-
-def render_generated_root_frames(
-    executor: concurrent.futures.Executor,
-) -> list[concurrent.futures.Future[tuple[str, list[dict[str, object]]]]]:
-    """Start two isolated cold samples side by side, in the order of their labels."""
-    return [
-        executor.submit(render_generated_root_frame, label)
-        for label in ("first generated root-frame render", "second generated root-frame render")
-    ]
 
 
 def validate_generated_projects(
@@ -373,25 +357,101 @@ def generated_project_lane(
         )
 
 
-def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
-    """Compile real Haxe and check both frame omission and retained caller roots.
+def compile_haxe(generated: Path, main: str, mode: str, *extra: str) -> subprocess.CompletedProcess[str]:
+    """Compile one Haxe program of this folder to C in one root-frame mode, in its own cold process.
 
-    With `keep_all_frames`, build with `hxc_gc_root_frames=all` and require the
-    functions that normally have no frame to have one.
+    The split layout gives each Haxe module its own C file, so a check reads only the
+    code of its fixture.
     """
-    generated = root / ("all-root-frames" if keep_all_frames else "leaf-getters")
-    require_success(
-        run([
-            str(ROOT / "node_modules/.bin/haxe"),
+    haxe = ROOT / "node_modules/.bin/haxe"
+    if not haxe.is_file():
+        raise GcTestFailure("the collector fixtures require pinned Haxe")
+    result = run(
+        [
+            str(haxe),
             "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
-            "-main", "LeafGetterFixture", "-D", "hxc_runtime=auto",
-            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
-            *(("-D", "hxc_gc_root_frames=all") if keep_all_frames else ()),
-            "--custom-target", f"c={generated}",
-        ]),
-        "leaf getter Haxe compilation",
+            "-main", main, "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=split",
+            # "auto" is the default. Leave it out, so that this compile also checks the default.
+            *(("-D", "hxc_gc_root_frames=all") if mode == "all" else ()),
+            *extra, "--custom-target", f"c={generated}",
+        ],
+        # A warm compile server would let one compile see the state of another one.
+        environment={**os.environ, "HAXE_NO_SERVER": "1"},
     )
-    source = (generated / "src/program.c").read_text(encoding="utf-8")
+    if result.returncode != 0:
+        # The probe report is one very long line. It would hide the Haxe error below it.
+        result.stdout = "".join(
+            line for line in result.stdout.splitlines(keepends=True) if not line.startswith(GENERATED_ROOT_PREFIX)
+        )
+    require_success(result, f"{main} Haxe compilation ({mode})")
+    return result
+
+
+def render_fixture(root: Path, fixture: str, mode: str) -> Path:
+    """Compile one fixture as its own program."""
+    generated = root / f"{fixture}-{mode}"
+    compile_haxe(generated, fixture, mode)
+    if fixture == "LeafGetterFixture":
+        check_leaf_getter_frames(generated, keep_all_frames=mode == "all")
+    if fixture == "InterfaceRootFixture":
+        check_interface_root_updates(generated)
+    return generated
+
+
+@dataclass(frozen=True)
+class Render:
+    """The results of one Haxe compile of the full run."""
+
+    project: Path
+    root_source: str
+    root_projects: list[dict[str, object]]
+
+
+def render_all(root: Path, mode: str) -> Render:
+    """Compile all fixtures as one program, and run the root-frame probe in the same compile.
+
+    The probe is a compile-time macro. It builds its C from fixed input, so it neither
+    reads nor changes the fixtures, and a Haxe compile of its own would only cost time.
+    """
+    generated = root / f"CollectorFixtures-{mode}"
+    result = compile_haxe(generated, "CollectorFixtures", mode, "--macro", "GeneratedRootFrameProbe.install()")
+    source, projects = read_generated_root_report(result, f"generated root-frame render ({mode})")
+    check_leaf_getter_frames(generated, keep_all_frames=mode == "all")
+    check_interface_root_updates(generated)
+    return Render(generated, source, projects)
+
+
+def render_both_modes(
+    executor: concurrent.futures.Executor,
+    root: Path,
+) -> list[concurrent.futures.Future[Render]]:
+    """Start the two cold compiles side by side, in the order of ``ROOT_FRAME_MODES``."""
+    return [executor.submit(render_all, root, mode) for mode in ROOT_FRAME_MODES]
+
+
+def check_same_root_report(first: Render, second: Render) -> None:
+    """Require the same probe report, byte for byte, from two separate cold Haxe processes.
+
+    The two compiles differ in one setting, ``hxc_gc_root_frames``. The probe does not use
+    it today. The message names it, because a probe that starts to use it is a more likely
+    reason for a difference than a compiler with unstable output.
+    """
+    if (first.root_source, first.root_projects) != (second.root_source, second.root_projects):
+        raise GcTestFailure(
+            "the generated root-frame report differs between the two cold Haxe compiles. They differ in one setting: "
+            "hxc_gc_root_frames is not set (auto) in the first and all in the second. "
+            "Check first whether the probe now depends on that setting; if it does not, the output is not deterministic"
+        )
+
+
+def check_leaf_getter_frames(generated: Path, *, keep_all_frames: bool) -> None:
+    """Check both frame omission and retained caller roots of the leaf getter fixture.
+
+    With `keep_all_frames`, the program was built with `hxc_gc_root_frames=all`, and the
+    functions that normally have no frame must have one.
+    """
+    source = (generated / "src/modules/LeafGetterFixture.c").read_text(encoding="utf-8")
     def body(suffix: str) -> str:
         matches = re.findall(
             rf"\bhxc_[A-Za-z0-9_]*{re.escape(suffix)}\([^\n]*\)\n\{{(.*?)\n\}}",
@@ -424,39 +484,15 @@ def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
     if len(getter_lines) != 4:
         raise GcTestFailure("leaf getter source locations became ambiguous")
     plan = json.loads((generated / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
-    frame_reasons = [reason for reason in expanded_reasons(plan) if reason["operationId"] == "root-frame"]
+    # The program can contain other fixtures, so the source file decides, not the total.
+    frame_reasons = [
+        reason for reason in expanded_reasons(plan)
+        if reason["operationId"] == "root-frame" and reason["source"]["file"] == "LeafGetterFixture.hx"
+    ]
     if not frame_reasons:
         raise GcTestFailure("runtime report lost the calling controls' physical frames")
     if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons) != keep_all_frames:
         raise GcTestFailure("runtime report disagrees with the emitted frames of the collection-free methods")
-    return generated
-
-
-def leaf_getter_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
-    """Read a returned span after observed pressure collection under native sanitizers."""
-    sources = sorted(generated.rglob("*.c"))
-    observer = ROOT / "runtime/hxrt/test/leaf_getter_observer.c"
-    for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True)):
-        executable = build / f"leaf-getter-{optimization}"
-        sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
-        command = [
-            toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
-            f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
-            f"-I{ROOT / 'runtime/hxrt/test'}", *(str(path) for path in sources),
-            str(observer), "-o", str(executable),
-        ]
-        require_success(run(command), f"{toolchain.family} {optimization} leaf getter build")
-        # Like every other sanitized run here, give the child the sanitizer
-        # runtime that ships with the selected Clang.
-        result = run([str(executable)], environment=sanitizer_execution_environment(
-            toolchain.cc, toolchain.family, command
-        ))
-        require_success(result, f"{toolchain.family} {optimization} leaf getter run")
-        if result.stderr or not re.fullmatch(r"LeafGetterFixture.hx:[0-9]+: leaf-getter: OK\n", result.stdout):
-            raise GcTestFailure(
-                f"{toolchain.family} {optimization} leaf getter pressure/lifetime failed\n"
-                f"stdout:\n{result.stdout}stderr:\n{result.stderr}"
-            )
 
 
 def compile_and_run(
@@ -649,20 +685,9 @@ def cpp_lane(toolchain: Toolchain, build: Path) -> None:
     require_success(run([str(executable)]), f"{toolchain.family} C++17 collector header run")
 
 
-def render_interface_roots(root: Path) -> Path:
-    """Compile the interface fixture and check that mixed classes are told apart."""
-    generated = root / "interface-roots"
-    require_success(
-        run([
-            str(ROOT / "node_modules/.bin/haxe"),
-            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
-            "-main", "InterfaceRootFixture", "-D", "hxc_runtime=auto",
-            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
-            "--custom-target", f"c={generated}",
-        ]),
-        "interface root Haxe compilation",
-    )
-    source = (generated / "src/program.c").read_text(encoding="utf-8")
+def check_interface_root_updates(generated: Path) -> None:
+    """Check that the interface fixture tells managed classes and stack classes apart."""
+    source = (generated / "src/modules/InterfaceRootFixture.c").read_text(encoding="utf-8")
     updates = [
         line for line in source.splitlines()
         if "hxc_l_gc_roots[" in line and ".object" in line
@@ -672,65 +697,65 @@ def render_interface_roots(root: Path) -> Path:
     for line in updates:
         if ".table == &" not in line or "BoxedScore" not in line or "StackScore" in line:
             raise GcTestFailure(f"interface root does not select only the managed class: {line.strip()}")
-    return generated
 
 
-def render_ignored_result(root: Path, mode: str) -> Path:
-    """Compile calls with ignored managed results in one root-frame mode."""
-    generated = root / f"ignored-results-{mode}"
-    require_success(
-        run([
-            str(ROOT / "node_modules/.bin/haxe"),
-            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
-            "-main", "IgnoredResultFixture", "-D", "hxc_runtime=auto",
-            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
-            "-D", f"hxc_gc_root_frames={mode}", "--custom-target", f"c={generated}",
-        ]),
-        f"ignored result Haxe compilation ({mode})",
-    )
-    return generated
-
-
-def check_fixture(
-    toolchain: Toolchain, build: Path, generated: Path, fixture: str, name: str, optimization: str, sanitized: bool,
+def check_fixtures(
+    toolchain: Toolchain, build: Path, generated: Path, fixtures: tuple[str, ...], optimization: str, sanitized: bool,
 ) -> None:
-    """Build and run one generated fixture under real collection pressure."""
+    """Build and run one generated program under real collection pressure.
+
+    Each fixture prints exactly one line. The first missing or different line names the
+    fixture that failed, also when a sanitizer stopped the program.
+    """
     label = f"{toolchain.family} {optimization} {generated.name}"
     executable = build / f"{generated.name}-{optimization}"
     sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
     command = [
         toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
         f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
-        *(str(path) for path in sorted(generated.rglob("*.c"))), "-o", str(executable),
+        f"-I{COLLECTOR_OBSERVER.parent}",
+        *(str(path) for path in sorted(generated.rglob("*.c"))),
+        str(COLLECTOR_OBSERVER), "-o", str(executable),
     ]
     require_success(run(command), f"{label} build")
+    # Give the child the sanitizer runtime that ships with the selected Clang.
     result = run([str(executable)], environment=sanitizer_execution_environment(
         toolchain.cc, toolchain.family, command
     ))
-    require_success(result, f"{label} run")
-    if result.stderr or not re.fullmatch(rf"{fixture}\.hx:[0-9]+: {name}: OK\n", result.stdout):
-        raise GcTestFailure(f"{label} failed\nstdout:\n{result.stdout}stderr:\n{result.stderr}")
+    lines = result.stdout.splitlines()
+    report = f"with exit {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    for index, fixture in enumerate(fixtures):
+        expected = rf"{fixture}\.hx:[0-9]+: {FIXTURES[fixture]}: OK"
+        if index >= len(lines) or not re.fullmatch(expected, lines[index]):
+            raise GcTestFailure(f"{label} run: {fixture} failed {report}")
+    if result.returncode != 0 or result.stderr or len(lines) != len(fixtures):
+        raise GcTestFailure(f"{label} run failed after all fixtures {report}")
 
 
-def fixture_checks(toolchain: Toolchain, build: Path, generated: Path, fixture: str, name: str) -> list[Callable[[], None]]:
-    """The three builds of one fixture share only their input files."""
+def fixture_checks(
+    toolchain: Toolchain, build: Path, projects: list[Path], fixtures: tuple[str, ...],
+) -> list[Callable[[], None]]:
+    """The three builds of one program share only their input files."""
     return [
-        partial(check_fixture, toolchain, build, generated, fixture, name, optimization, sanitized)
+        partial(check_fixtures, toolchain, build, generated, fixtures, optimization, sanitized)
+        for generated in projects
         for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True))
     ]
 
 
-def interface_root_checks(toolchain: Toolchain, build: Path, generated: Path) -> list[Callable[[], None]]:
-    """Keep objects alive that only an interface value holds."""
-    return fixture_checks(toolchain, build, generated, "InterfaceRootFixture", "interface-roots")
-
-
-def ignored_result_checks(toolchain: Toolchain, build: Path, projects: list[Path]) -> list[Callable[[], None]]:
-    """Compile and run ignored managed results without a C warning in either mode."""
-    return [
-        check for generated in projects
-        for check in fixture_checks(toolchain, build, generated, "IgnoredResultFixture", "ignored-results")
-    ]
+def run_one_fixture(toolchains: list[Toolchain], fixture: str, report: str) -> int:
+    """Compile and run one fixture as its own program, for work on that fixture."""
+    with tempfile.TemporaryDirectory(prefix=f"haxe-c-gc-{FIXTURES[fixture]}-") as temporary, Work() as work:
+        root = Path(temporary)
+        renders = [work.pool.submit(render_fixture, root, fixture, mode) for mode in ROOT_FRAME_MODES]
+        projects = [render.result() for render in renders]
+        for toolchain in toolchains:
+            build = root / toolchain.family
+            build.mkdir()
+            work.add(*fixture_checks(toolchain, build, projects, (fixture,)))
+        work.finish()
+    print(report)
+    return 0
 
 
 def main() -> int:
@@ -747,40 +772,20 @@ def main() -> int:
     arguments = parser.parse_args()
     toolchains = resolve(arguments.toolchain)
     if arguments.leaf_getters_only:
-        with tempfile.TemporaryDirectory(prefix="haxe-c-leaf-getters-") as temporary:
-            root = Path(temporary)
-            generated = render_leaf_getters(root)
-            render_leaf_getters(root, keep_all_frames=True)
-            for toolchain in toolchains:
-                build = root / toolchain.family
-                build.mkdir()
-                leaf_getter_lane(toolchain, build, generated)
-        print("gc-runtime: leaf getters: OK: emitted frames, runtime reports, pressure lifetime, and sanitizers")
-        return 0
+        return run_one_fixture(
+            toolchains, "LeafGetterFixture",
+            "gc-runtime: leaf getters: OK: emitted frames, runtime reports, pressure lifetime, and sanitizers",
+        )
     if arguments.interface_roots_only:
-        with tempfile.TemporaryDirectory(prefix="haxe-c-interface-roots-") as temporary:
-            root = Path(temporary)
-            generated = render_interface_roots(root)
-            with Work() as work:
-                for toolchain in toolchains:
-                    build = root / toolchain.family
-                    build.mkdir()
-                    work.add(*interface_root_checks(toolchain, build, generated))
-                work.finish()
-        print("gc-runtime: interface roots: OK: managed and stack classes, pressure lifetime, and sanitizers")
-        return 0
+        return run_one_fixture(
+            toolchains, "InterfaceRootFixture",
+            "gc-runtime: interface roots: OK: managed and stack classes, pressure lifetime, and sanitizers",
+        )
     if arguments.ignored_results_only:
-        with tempfile.TemporaryDirectory(prefix="haxe-c-ignored-results-") as temporary:
-            root = Path(temporary)
-            projects = [render_ignored_result(root, mode) for mode in IGNORED_RESULT_MODES]
-            with Work() as work:
-                for toolchain in toolchains:
-                    build = root / toolchain.family
-                    build.mkdir()
-                    work.add(*ignored_result_checks(toolchain, build, projects))
-                work.finish()
-        print("gc-runtime: ignored results: OK: every call form, both root-frame modes, strict warnings, and sanitizers")
-        return 0
+        return run_one_fixture(
+            toolchains, "IgnoredResultFixture",
+            "gc-runtime: ignored results: OK: every call form, both root-frame modes, strict warnings, and sanitizers",
+        )
     if arguments.interval_observer_only:
         with tempfile.TemporaryDirectory(prefix="haxe-c-interval-observer-") as temporary:
             for toolchain in toolchains:
@@ -793,11 +798,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="haxe-c-gc-runtime-") as temporary, Work() as work:
         root = Path(temporary)
         # The Haxe compiles take longest and most checks need their output, so they start first.
-        cold_renders = render_generated_root_frames(work.pool)
-        leaf_getters = work.pool.submit(render_leaf_getters, root)
-        all_frames = work.pool.submit(render_leaf_getters, root, keep_all_frames=True)
-        interface_roots = work.pool.submit(render_interface_roots, root)
-        ignored_results = [work.pool.submit(render_ignored_result, root, mode) for mode in IGNORED_RESULT_MODES]
+        renders = render_both_modes(work.pool, root)
         for toolchain in toolchains:
             build = root / toolchain.family
             build.mkdir(parents=True)
@@ -810,21 +811,16 @@ def main() -> int:
                 partial(scaling_lane, toolchain, build),
                 partial(cpp_lane, toolchain, build),
             )
-        first, second = (render.result() for render in cold_renders)
-        if first != second:
-            raise GcTestFailure("generated root-frame C was not byte-identical across cold renders")
+        first, second = (render.result() for render in renders)
+        check_same_root_report(first, second)
         generated_root_source = root / "generated-root-frame.c"
-        generated_root_source.write_text(first[0], encoding="utf-8", newline="\n")
-        all_frames.result()
-        projects = [render.result() for render in ignored_results]
+        generated_root_source.write_text(first.root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:
             build = root / toolchain.family
             work.add(
                 partial(generated_root_frame_lane, toolchain, build, generated_root_source),
-                partial(generated_project_lane, toolchain, build, first[1]),
-                partial(leaf_getter_lane, toolchain, build, leaf_getters.result()),
-                *interface_root_checks(toolchain, build, interface_roots.result()),
-                *ignored_result_checks(toolchain, build, projects),
+                partial(generated_project_lane, toolchain, build, first.root_projects),
+                *fixture_checks(toolchain, build, [first.project, second.project], tuple(FIXTURES)),
             )
         work.finish()
     families = ", ".join(toolchain.family for toolchain in toolchains)

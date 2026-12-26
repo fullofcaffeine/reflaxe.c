@@ -74,10 +74,13 @@ enum ScoreChain {
 
 /** Entry point; prints one line only when every object kept its value. */
 class InterfaceRootFixture {
-	/** Enough small allocations to pass the collector's threshold several times. */
-	static inline final GARBAGE_COUNT = 200000;
+	/** Far more small allocations than one collection needs. Reaching it means that none happened. */
+	static inline final GARBAGE_LIMIT = 2000000;
 
-	static function main():Void {
+	/** Ask for the collection count only after this many allocations. */
+	static inline final GARBAGE_STEP = 1000;
+
+	public static function main():Void {
 		final local = boxed(1);
 		makeGarbage();
 		var total = local.score();
@@ -150,11 +153,24 @@ class InterfaceRootFixture {
 		return scored.score();
 	}
 
+	/**
+		Allocate until the collector has run.
+
+		A fixed number of allocations could end just before a collection, and the
+		caller's check would then prove nothing.
+	**/
 	static function makeGarbage():Void {
+		CollectorObserver.beginObservation();
+		var made = 0;
 		var kept = 0;
-		for (index in 0...GARBAGE_COUNT)
-			kept += cell(index).value & 1;
-		if (kept * 2 != GARBAGE_COUNT)
+		while (!CollectorObserver.pressureOccurred() && made < GARBAGE_LIMIT) {
+			for (index in 0...GARBAGE_STEP)
+				kept += cell(index).value & 1;
+			made += GARBAGE_STEP;
+		}
+		if (kept * 2 != made)
 			trace("interface-roots: wrong garbage count");
+		if (made == GARBAGE_LIMIT)
+			trace("interface-roots: no collection");
 	}
 }

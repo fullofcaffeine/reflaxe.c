@@ -184,8 +184,25 @@ test programs now share four workers, and the first failure in a fixed order is 
 one that is reported. Eight runs in turns, at a system load of 26 to 59 on 12
 processors, took 38 to 59 seconds before the change (49 on average) and 26 to 42
 seconds after it (36 on average). The commands and their processor time did not
-change, so a very busy computer can still exceed the limit. The seven compiles use
-about 31 of the 42 seconds; fewer compiles would be the next saving.
+change, so a very busy computer can still exceed the limit. The seven compiles used
+about 31 of the 42 seconds.
+
+A second change on the same day reduced the seven Haxe compiles to two, because a small
+fixture costs almost as much to compile as three. `CollectorFixtures` calls the three
+collector fixtures one after the other, and the full run compiles it once in each
+root-frame mode. The macro probe for generated root frames runs inside these same two
+compiles. They are still separate, server-disabled processes, and their two probe reports
+must still be byte-identical. Each fixture keeps its own counts and result line, so a
+failure names it; a focused option such as `--leaf-getters-only` compiles one fixture
+alone. The first compile leaves `hxc_gc_root_frames` out, so it also checks the default.
+Eight runs in turns, at a system load of 45 to 107, took 37 to 44 seconds before this
+change (39 on average) and 19 to 26 seconds after it (23 on average). The processor time
+fell from about 49 to 24 seconds.
+
+Joining programs can hide a lost proof: another fixture moves the moments of collection,
+and a check that no collection reaches still prints its result. The interface fixture
+therefore allocates at each check until the collector has run. After such a change,
+remove the roots in the joined program again.
 
 For an AI-agent loop, “focused owner passes” is the normal signal to continue
 implementation. “R1 passes” is the normal signal to create the task commit.

@@ -47,18 +47,6 @@ private final class LeafGetterOwner {
 	}
 }
 
-/** Observe real collector pressure through a narrow native test boundary. */
-@:c.include("leaf_getter_observer.h", c.IncludeKind.Local)
-private extern class LeafGetterObserver {
-	/** Record the collection count before the consuming call allocates. */
-	@:c.name("leaf_getter_begin_observation")
-	static function beginObservation():Void;
-
-	/** Require at least one pressure-triggered collection since that observation. */
-	@:c.name("leaf_getter_pressure_occurred")
-	static function pressureOccurred():Bool;
-}
-
 /**
 	Prove that omitting a getter frame preserves its caller's ownership duty.
 
@@ -74,13 +62,13 @@ class LeafGetterFixture {
 
 	/** Collect while the returned span remains live, then observe its first cell. */
 	static function consumeAfterPressure(view:ConstSpan<Int>):Int {
-		LeafGetterObserver.beginObservation();
+		CollectorObserver.beginObservation();
 		for (index in 0...100000) {
 			final temporary = makeOwner(index);
 			if (temporary.value() != index)
 				return -1;
 		}
-		if (!LeafGetterObserver.pressureOccurred())
+		if (!CollectorObserver.pressureOccurred())
 			return -2;
 		return view[0];
 	}
@@ -117,10 +105,10 @@ class LeafGetterFixture {
 	}
 
 	/** Keep the real receiver rooted while the immediate consumer allocates. */
-	static function main():Void {
+	public static function main():Void {
 		final owner = makeOwner(73);
-		LeafGetterObserver.beginObservation();
-		final keptOverTurns = keepFirst(100000).value() == 41 && LeafGetterObserver.pressureOccurred();
+		CollectorObserver.beginObservation();
+		final keptOverTurns = keepFirst(100000).value() == 41 && CollectorObserver.pressureOccurred();
 		if (keptOverTurns && owner.value() == 73 && consumeAfterPressure(owner.view()) == 73 && changeAroundPressure(owner) == 30)
 			trace("leaf-getter: OK");
 		else

@@ -53,10 +53,11 @@ class IgnoredResultFixture {
 	static function last(maker:ItemMaker):Void
 		maker.one(1);
 
-	static function main():Void {
+	public static function main():Void {
 		final maker = new ItemMaker();
 		final source:ItemSource = maker;
 		var total = 0;
+		CollectorObserver.beginObservation();
 		for (index in 0...20000) {
 			items(index);
 			item(index);
@@ -66,8 +67,9 @@ class IgnoredResultFixture {
 			apply(items, item, index);
 			total = (total + new IgnoredItem(index).value) & 0xffff;
 		}
+		final collected = CollectorObserver.pressureOccurred();
 		last(maker);
-		if (maker.calls == 60001 && total == 39664)
+		if (collected && maker.calls == 60001 && total == 39664)
 			trace("ignored-results: OK");
 		else
 			trace("ignored-results: FAILED");
