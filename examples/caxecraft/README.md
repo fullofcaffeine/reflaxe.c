@@ -82,8 +82,8 @@ continuous submersion, wading/floating/submerged states, swimming forces,
 buoyancy, breath, drowning requests, and generic equipment capabilities. Both
 focused lanes pass Eval/native parity and sanitizer checks. Evergrove's stream
 is two blocks deep with a persistent surface source and a sand bed. Holding
-Space supplies upward swim intent across fixed ticks, and Left Shift supplies
-downward swim intent. Rising into a clear one-block shore performs one
+Space supplies upward swim intent across fixed ticks, and either Shift key
+supplies downward swim intent; on dry ground the same key runs. Rising into a clear one-block shore performs one
 collision-checked swim step instead of trapping the player at the waterline.
 Sand is a normal finite Adventure block item, so
 mining a bank is lossless when inventory has room and leaves the world unchanged
@@ -149,7 +149,7 @@ the old per-level Haxe generator and fallback have been removed.
 Tideweave pickup/equipment is connected through validated content and the
 deterministic pilot protocol; its display-backed visual
 checkpoint is still pending on a runner with a usable desktop session.
-NPC/enemy controller execution, audio, and save persistence remain later work.
+NPC/enemy controller execution, music, and save persistence remain later work.
 
 After one verified engine build, a map, campaign, pack, or UI edit should stay
 in the content realm. Validate the exact current files with the production
@@ -307,6 +307,19 @@ After that verified archive and native build are cached, use:
 npm run caxecraft:play
 ```
 
+To prepare the game now and play it later, use `--build-only`. It does all the
+work of the command above, but it does not open a window:
+
+```sh
+npm run caxecraft:play -- --build-only
+
+# On a very busy computer, allow the Haxe step up to one hour.
+npm run caxecraft:play -- --build-only --haxe-timeout-seconds 3600
+```
+
+The next `npm run caxecraft:play` then starts the prepared game. If the source
+changed in the meantime, it builds the current source first.
+
 The command compiles `play.hxml` through `--custom-target c=...`, validates the
 direct-C manifest and exact selective `hxrt` plan, reuses or builds the pinned
 Raylib static library, then compiles, links, and launches the generated split C
@@ -338,6 +351,19 @@ executable prints the first detected miss and runs the normal build. A failed
 requested build exits as a failure; it never presents the previous executable
 as if it contained the edit.
 
+The slow Haxe-to-C step has its own record, called a receipt. It lists only the
+inputs that can change the generated C. A miss on the complete record therefore
+does not always need Haxe. After an edit to a launcher script or to
+`package.json`, for example, the launcher prints that it reuses the finished
+Haxe-to-C compile and repeats only the native checks.
+
+Finished compiles are also shared between the worktrees of one user, and a
+return to earlier source finds its old compile. The copies lie in the cache
+folder of the user, take at most 1 GiB, and can be deleted at any time. Set
+`CAXECRAFT_SHARED_COMPILES=off` to switch this off, or name another folder.
+[Shared Caxecraft compiles](../../docs/test-performance.md#shared-caxecraft-compiles)
+gives the exact rules.
+
 Use these explicit escape hatches when measuring or diagnosing the build:
 
 ```sh
@@ -359,7 +385,8 @@ npm run caxecraft:play -- --build-only --native-cache off
 ```
 
 An existing `HAXE_NO_SERVER=1` also bypasses executable reuse because it
-expresses a request for fresh-process evidence. Deterministic pilots, snapshot
+expresses a request for fresh-process evidence. With `--build-only`, it only
+selects how a needed compile runs. Deterministic pilots, snapshot
 checks, sanitizer runs, and compile/build-only modes retain their own explicit
 behavior and never claim an interactive unchanged-build hit.
 
@@ -407,11 +434,12 @@ compiler deadline or the launcher's server and publication rules.
 Useful non-interactive forms are:
 
 ```sh
-# Haxe -> C only; no Raylib provisioning or window
+# Haxe -> C only; no Raylib provisioning or window. This always runs Haxe.
+# A later play or --build-only uses the result if its inputs did not change.
 npm run caxecraft:play -- --compile-only
 
-# Reuse the already-generated project, produce the native executable, and do
-# not open a window. Run compile-only or normal play first after Haxe changes.
+# Prepare the current game without opening a window. This runs Haxe only when
+# no finished compile matches the current source.
 npm run caxecraft:play -- --build-only
 
 # Open the real Raylib renderer, capture the textured title, and exit automatically
@@ -438,9 +466,14 @@ npm run caxecraft:play -- \
 # and 2-warmup/12-measured-frame protocol.
 npm run benchmark:caxecraft-renderer
 
-# Prove Tideweave pickup, true submersion, sand-bank mining, and a held-rise
-# return to dry ground through the real generated native game.
+# Prove true submersion and a held-rise return to dry ground, without a suit,
+# through the real generated native game. The pilot kept its older name.
 npm run caxecraft:play -- --pilot aquatic-gear
+
+# Prove Tideweave pickup, sand mining underwater, and the return to dry ground
+# in Flooded Ruins.
+npm run caxecraft:play -- --pilot adventure-journey \
+  --piloscript pilots/flooded-ruins.piloscript
 
 # Prove real move-and-jump rendering between varied display intervals
 npm run caxecraft:play -- --pilot smooth-motion
@@ -459,20 +492,23 @@ npm run caxecraft:play -- \
   --source /absolute/path/to/raylib-6.0
 ```
 
-`--build-only` is the focused C-toolchain loop. It does not invoke Haxe: it
-loads the existing generated manifest and runtime plan, reruns all generated-C
-shape checks, validates every manifest-owned include directory and source, then
-compiles and links those artifacts. This makes a native linker or binding
-iteration cheap while failing closed on missing or malformed generated output.
-It cannot infer whether a Haxe source changed after the project was generated,
-so use `--compile-only` (or normal play) first whenever Haxe input, defines,
-compiler code, or content-generation inputs changed.
-It publishes a new unchanged-build receipt only when the prior receipt matches
-the current build request. On a mismatch, it keeps the prior receipt and names
-the changed input. The next ordinary launch then rebuilds instead of treating
-the stale generated project as current.
+`--build-only` prepares the game and is also the focused C-toolchain loop. When
+the receipt of the selected generated project matches the current source, it
+does not invoke Haxe: it loads the existing manifest and runtime plan, reruns
+all generated-C shape checks, validates every manifest-owned include directory
+and source, then compiles and links those artifacts. A native linker or binding
+iteration, or a second optimization level, therefore costs no Haxe compile.
 
-Use `WASD` to move, the mouse to look, Space to jump, and left click to use the
+When no project is published, an input changed, or a stored file is damaged,
+`--build-only` names the reason and runs Haxe first. It never links C from
+another source state. A project that an older launcher made has no receipt, so
+it is compiled one more time.
+
+Use `WASD` to move, the mouse to look, Space to jump, and either Shift key to run. In water,
+Shift dives and Space rises. A gamepad runs when its left stick is pushed far, in any direction.
+While the player really runs, a small boot stands beside the hotbar. It is absent when
+Shift is held but the player stands, is in the air, or is in water.
+Left click uses the
 selected item's primary action: remove a block normally or strike while the
 Copper Sword is selected. Right click uses the selected item's secondary
 action: it places a selected block or eats selected berries when health is not
@@ -519,9 +555,11 @@ npm run test:caxecraft-player-camera
 ```
 
 It proves both camera modes, obstruction shortening, the safe zero-look
-fallback, and the unchanged gameplay aim ray. It selects only the small array
-runtime needed by its authored-collision input; it does not select reflection
-or the general object runtime.
+fallback, and the unchanged gameplay aim ray. It also proves which level objects
+the game may leave out of a picture: only an object that lies completely outside
+it, also at the edge of the screen, and never because it is far away. It selects
+only the small array runtime needed by its authored-collision input; it does not
+select reflection or the general object runtime.
 The `smooth-motion` native pilot additionally walks and jumps through the real
 outer loop at deterministic 8, 17, and 25 ms display intervals. It requires a
 camera sample strictly between committed positions and an airborne final
@@ -627,9 +665,39 @@ fixed-step sword combat, health, defeat, revive, one visible collectible drop,
 bounded berry recovery, and clear
 full/empty feedback. It still has no finished Adventure, broader enemy roster,
 broader consumable catalog, complete editor workflow, persistence, complete
-localization, audio, cached chunk meshes, or controller support.
+localization, music, cached chunk meshes, or controller support.
 Passing this slice is integrated evidence, not a claim that the planned game
 is complete.
+
+## The game font
+
+All words on the screen use Atkinson Hyperlegible, a font made for easy reading.
+[`UiText`](src/caxecraft/app/UiText.hx) is the one owner: it loads, draws,
+measures, wraps, and releases text. New code asks it for a line (`draw`), for a
+text in a box (`drawIn`), or for a width (`width`). A direct `DrawText` call
+would show another font, so the build refuses it.
+
+The game reads the font file once and compares its bytes with the reviewed
+digest. It makes every size from these bytes, so a later change of the file has
+no effect. If the file is missing or damaged, the game writes one log line and
+uses Raylib's built-in font.
+
+Two checks protect the texts:
+
+```bash
+python3 examples/caxecraft/check_assets.py      # every shipped letter is in the font
+python3 examples/caxecraft/test/ui_text_fit.py  # every text fits its box, in both languages
+```
+
+The second check compiles a small program and uses the pinned Raylib. No hook
+starts it, so run it after a change of a text, a panel, or the font. It measures
+the menus, the play interface, and the main screen of the editor with its More
+panel and its question. It does not measure the older editor panels, such as the
+sky, Things, and the rule cards.
+
+The font files are third-party work under the SIL Open Font License 1.1. Their
+licence text is in [`assets/fonts`](assets/fonts/AtkinsonHyperlegible-OFL.txt)
+and goes into each game package.
 
 ## Localization and authored dialogue
 
@@ -646,7 +714,9 @@ Each named NPC can also have a reloadable `speaker <object-id> name <text>`
 record. The HUD resolves this text from the active map and locale. An older map
 can omit the record. In that case, the HUD derives a readable fallback from the
 object ID. The speaker ID also selects the NPC portrait, so names and portraits
-cannot use unrelated campaign lookup tables in compiled Haxe.
+cannot use unrelated campaign lookup tables in compiled Haxe. A speaker who is
+not in the level adds `portrait <character-content-id>` to the same record. See
+[`docs/caxemap-1.md`](../../docs/caxemap-1.md) for an example.
 
 That distinction matters: moving or sharing a scenario must also move the text
 that gives its characters and objectives meaning. A `.caxemap` refers to those
@@ -904,9 +974,9 @@ and executable identities; a stale cookie cannot authorize killing an
 unrelated process.
 `--haxe-server off` uses a fresh process, while `attach` borrows an explicit
 endpoint without owning its lifecycle. An exact unchanged-build hit skips Haxe
-and the native toolchain altogether, `--no-build-cache` bypasses only that hit,
-`--cold` also forces a fresh Haxe process, and `--build-only` skips Haxe for a
-reviewed generated project. See
+and the native toolchain altogether, `--no-build-cache` compiles again through
+the same server, `--cold` also forces a fresh Haxe process, and `--build-only`
+skips Haxe when a finished compile matches the current source. See
 [test performance](../../docs/test-performance.md) for the measurements. A
 future `hxc dev`/`hxc watch` command may extract this proven lifecycle from the
 Caxecraft runner; it must preserve the same cold/server byte parity and fresh
@@ -1058,9 +1128,8 @@ That command proves exact offline asset bytes and dimensions. It also proves
 atlas-cell order, VOX structure, the complete file inventory, and source records. The
 domain runner invokes the same validator before compiling.
 The playable currently packages the panorama, wordmark, HUD, base/Adventure
-item, entity, and base/Adventure terrain atlases as exact verified primary
-bytes. The remaining character, Ivvy, and cutscene-editor atlases remain
-design-only, so the
+item, entity, Adventure character, Ivvy, and base/Adventure terrain atlases as
+exact verified primary bytes. The cutscene-editor atlas remains design-only, so the
 asset gate alone is still not gameplay or visual-polish evidence. See
 [`assets/README.md`](assets/README.md) for the exact boundary.
 
@@ -1070,9 +1139,9 @@ The bounded inventory has its own sub-second renderer-independent proof:
 npm run test:caxecraft-inventory
 ```
 
-It covers the fixed nine-slot catalog, exact selection/wrap behavior, finite
-stack clamping, collect/consume, empty/full edges, and target-neutral source
-boundary under two locales. The native movement pilot then proves that the
+It covers nine slots filled with items the engine does not know, exact
+selection/wrap behavior, per-item stack limits, collect/consume, slot reuse,
+empty/full edges, and the target-neutral source boundary under two locales. The native movement pilot then proves that the
 same inventory selection reaches the real textured hotbar. The gameplay probe
 also exercises the complete lossless mining transition, and the dedicated
 full-inventory mining pilot proves its visible native-C feedback.
@@ -1117,7 +1186,9 @@ Each request still performs the byte-identical fixture, repeated-write, CRLF,
 reverse-order, exact diagnostic, and bounded-work assertions inside Haxe; a
 matching one-line trace is therefore evidence that all five requests reached
 the same checked result, not merely that they printed the same fixture size.
-The fixed-tick rule executor has its own fast command:
+The fixed-tick rule executor has its own command. The same command loads every
+campaign level and plays its rules in every possible order. It fails when a
+player who takes an item or uses a control early can no longer finish the level:
 
 ```sh
 npm run test:caxecraft-caxeflow
@@ -1142,23 +1213,21 @@ It creates a complete small map through public typed commands and proves exact
 undo/redo, bounded history and gestures, canonical in-memory reload,
 last-playable recovery, disposable test play, complete-volume projection,
 bounded Walk/Fly/Orbit camera steps, solid and empty-space ray picking, the
-optional top-down projection, direct Build capture/release rules, numbered tool
-slots, and Select/Paint/Erase/Fill translation. It also proves complete Text
+optional top-down projection, the places of all controls, tap and drag rules, numbered
+tools, and Select/Paint/Erase/Fill translation. It also proves complete Text
 round trips, invalid and stale recovery, advanced CaxeFlow data, undo/redo, and
 Test Play. The probe runs under C and a second installed locale (Spanish when
 available). The reusable editor package imports no Raylib or C target API.
 
-The title screen's Editor button opens a native Raylib/Raygui perspective
-viewport. A creator clicks the world once to enter direct Build control. Mouse
-movement then looks through a centered crosshair without a held button. Build
-starts in Walk, which follows the authored surface at player eye height. The
-Camera button or C cycles through Walk, Fly, and Orbit. Fly adds Q/E movement,
-and Orbit uses the wheel to frame the selected object or the complete world. F
-refocuses the active mode. Keys 1 through 5 select the visible tool cards. Left
-click applies the selected tool. B opens Things to Add for terrain, items,
-NPCs, enemies, and mechanisms. T opens the complete CAXEMAP Text workspace.
-Escape releases the pointer before another cancel can leave the editor. Plan
-keeps a free pointer for precise layer and object work.
+The title screen's My Worlds button opens the list of levels that this player
+made. New World starts a small flat level that can be played at once. The editor
+is a native Raylib/Raygui perspective viewport above a workbench with four large
+tools: Hand, Blocks, Dig, and Things. The mouse stays free: a click uses the tool,
+and a drag looks around. Build starts in Walk, which follows the authored surface
+at player eye height. C or the More panel changes between Walk, Fly, and Orbit.
+Keys 1 to 4 choose the tools, B opens Things, and T opens the complete CAXEMAP
+Text workspace. The [editor guide](../../docs/caxecraft-editor.md#the-editor-screen)
+lists every control and shows the approved drawing.
 
 Text edits one selected source line at a time while showing the complete
 bounded document. Apply + Format publishes valid source as one undoable change.
@@ -1173,12 +1242,13 @@ without serializing the complete draft every frame. Crossing into another
 target cell translates the tool from that cached state. Only a click runs the
 complete revision, reducer, canonical-format, and history checks.
 
-Save and Ctrl/Cmd+S validate the draft and publish the map with its campaign,
-runtime-content, and outer-package receipts. The native app shares one
-package-backed editor session between visual edits, Test Play, and Save. It
-reads reviewed assets from the executable's asset root but grants publication
-authority only below the writable content root. A failed save preserves the
-draft and its dirty state for a retry. Its deterministic generated-C graphical
+Save and Ctrl/Cmd+S write the world to the player's own folder, never to a
+shipped level. The native app shares one editor session between visual edits,
+Test Play, and Save. A failed save preserves the draft, its dirty state, and the
+last good file. `play.py --user-folder PATH` selects another folder; pilots and
+agent sessions use an empty isolated one. See
+[My Worlds](../../docs/caxecraft-editor.md#my-worlds-the-players-own-levels).
+The editor's deterministic generated-C graphical
 proof is:
 
 ```sh
@@ -1190,11 +1260,11 @@ python3 examples/caxecraft/play.py \
 
 The pilot selects the second edit layer without changing history or dirty
 state, moves the real editor camera, paints and selects one voxel, saves the
-staged package, and exercises valid and invalid Text edits. It requires visible
+world, and exercises valid and invalid Text edits. It requires visible
 Text diagnostics plus a clipped perspective frame with sky, ground depth, solid
-volume, and a selection outline. It restores the source package before the
-repeat and requires the same saved bytes, receipts, semantic report, and
-screenshots. It also starts two fresh ordinary-engine Test Play runs. This proof
+volume, and the box of the next block. It edits a copy of Evergrove in an isolated
+folder, empties that folder before the repeat, and requires the same semantic
+report and screenshots. It also starts two fresh ordinary-engine Test Play runs. This proof
 does not claim that the complete child-friendly event/cutscene tools are
 available. Its design is explained in
 [the editor semantics guide](../../docs/caxecraft-editor.md).

@@ -6,6 +6,8 @@ import caxecraft.app.StatefulObjectVisual.StatefulObjectVisualKind;
 import caxecraft.app.StatefulObjectVisual.statefulObjectVisual;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
+import caxecraft.domain.CameraSight;
+import caxecraft.domain.CameraSight.mayBeSeen;
 import caxecraft.domain.GameSession;
 import raylib.Raylib;
 import raylib.Texture2D;
@@ -19,10 +21,16 @@ import raylib.Vector3;
 	atlas cell. Keeping those owners separate lets a content edit change the
 	object, rule, or picture without adding campaign names to the game engine.
 **/
-/** Draw all active stateful objects using their current content-owned visual. */
-function drawStatefulObjects(registry:RuntimeContentRegistry, session:GameSession, level:PlayableLevelView, entityTexture:Texture2D, entityTextureReady:Bool,
-		itemTexture:Texture2D, itemTextureReady:Bool, adventureItemTexture:Texture2D, adventureItemTextureReady:Bool, terrainTexture:Texture2D,
-		terrainTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog, runtimeModels:RuntimeVoxelModelCatalog,
+/**
+	Draw the active stateful objects that can be in the picture.
+
+	An object outside the picture costs no drawing time. Its animation still runs,
+	so a mark that lights up behind the player looks right after a turn. Its model
+	is still loaded at once, so a turn never waits for a file.
+**/
+function drawStatefulObjects(sight:CameraSight, registry:RuntimeContentRegistry, session:GameSession, level:PlayableLevelView, entityTexture:Texture2D,
+		entityTextureReady:Bool, itemTexture:Texture2D, itemTextureReady:Bool, adventureItemTexture:Texture2D, adventureItemTextureReady:Bool,
+		terrainTexture:Texture2D, terrainTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog, runtimeModels:RuntimeVoxelModelCatalog,
 		modelAnimations:VoxelFrameAnimationPlayer, generationId:Int, completedTicks:Int):Void {
 	for (index in 0...level.statefulObjectCount()) {
 		final authoredId = level.statefulObjectIdAt(index);
@@ -37,6 +45,12 @@ function drawStatefulObjects(registry:RuntimeContentRegistry, session:GameSessio
 		final transform = level.statefulObjectTransformAt(index);
 		final bounds = level.statefulObjectBoundsAt(index);
 		final sample = modelAnimations.sample(authoredId.text(), state.text(), generationId, completedTicks, resolved.model);
+		if (!mayBeSeen(sight, transform.xMilli / 1000.0, transform.yMilli / 1000.0, transform.zMilli / 1000.0, bounds.widthMilli / 1000.0,
+			bounds.heightMilli / 1000.0, bounds.depthMilli / 1000.0)) {
+			if (sample != null)
+				runtimeModels.prepare(sample.path);
+			continue;
+		}
 		final modelDrawn = sample != null
 			&& runtimeModels.draw(sample.path, transform.xMilli / 1000.0, transform.yMilli / 1000.0, transform.zMilli / 1000.0, bounds.widthMilli / 1000.0,
 				bounds.heightMilli / 1000.0, bounds.depthMilli / 1000.0, transform.yawDegrees, sample.cellsPerAxis);

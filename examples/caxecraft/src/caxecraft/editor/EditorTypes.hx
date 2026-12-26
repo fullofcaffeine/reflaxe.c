@@ -241,9 +241,6 @@ enum EditorError {
 	/** A pack-driven placement tool had no validated selected recipe. */
 	MissingEditorObjectRecipe;
 
-	/** An NPC recipe needs one authored dialogue before it can become playable. */
-	MissingEditorDialogue;
-
 	/** A linked placement needs a neighboring world cell for its second object. */
 	EditorTemplateNeedsAdjacentCell;
 
@@ -269,6 +266,15 @@ enum EditorError {
 	DuplicateObject(id:ScenarioId);
 	InvalidObjectName(id:ScenarioId);
 	MissingObject(id:ScenarioId);
+
+	/** Every playable level needs one player start, so the only one can move but not go. */
+	OnlyPlayerStart(id:ScenarioId);
+
+	/** The level already has a player start, so `id` cannot become another one. */
+	SecondPlayerStart(id:ScenarioId);
+
+	/** The player has one companion, so `id` cannot become a second one. */
+	SecondCompanion(id:ScenarioId);
 
 	/** The requested whole-voxel move would place some or all of the object outside the finite world. */
 	ObjectMoveOutsideWorld(id:ScenarioId, delta:VoxelPoint);

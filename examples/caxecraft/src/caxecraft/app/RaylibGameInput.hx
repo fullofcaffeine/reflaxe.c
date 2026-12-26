@@ -5,6 +5,7 @@ import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.GamepadInput.GamepadInputSnapshot;
 import caxecraft.input.GamepadInput.gamepadInput;
 import caxecraft.input.GamepadInput.mergeGameInput;
+import caxecraft.input.KeyboardInput.shiftWish;
 import caxecraft.pilot.GameInputFrame;
 import caxecraft.pilot.GameInputFrame.GameInputFrames;
 import raylib.GamepadAxis;
@@ -28,6 +29,9 @@ typedef RaylibGameInputSample = {
 
 	/** Available device whose instructions the menus and HUD should show. */
 	final promptDevice:ControlPromptDevice;
+
+	/** True when the stick alone asked to run; the caller gives it back with the next frame. */
+	final stickRan:Bool;
 }
 
 /** Toggle developer metrics without adding that command to release input. */
@@ -41,19 +45,29 @@ function cameraTogglePressed(captured:Bool):Bool
 	return captured && Raylib.IsKeyPressed(KeyboardKey.F5);
 
 /**
+	Ask to leave a paused level that has a problem.
+
+	The gamepad uses its top button. Its bottom button already resumes the game from
+	pause, so the ordinary menu confirm would do both at once.
+**/
+function leaveLevelPressed():Bool
+	return Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsGamepadButtonPressed(0, GamepadButton.FaceUp);
+
+/**
  * Sample every supported local device exactly once for this application frame.
  *
  * Focus is supplied by the application so a lost window produces no input
  * before the existing screen transition pauses play. A connected controller
  * selects controller help even on title, campaign, and pause screens.
  */
-function sampleGameInput(captured:Bool, paused:Bool, focused:Bool, frameSeconds:Float):RaylibGameInputSample {
+function sampleGameInput(captured:Bool, paused:Bool, focused:Bool, stickRan:Bool, frameSeconds:Float):RaylibGameInputSample {
 	final keyboard = keyboardAndMouseInput(captured, paused, focused);
 	final gamepadAvailable = Raylib.IsGamepadAvailable(0);
-	final controller = gamepadInput(primaryGamepadSnapshot(gamepadAvailable, captured, paused, focused, frameSeconds));
+	final controller = gamepadInput(primaryGamepadSnapshot(gamepadAvailable, captured, paused, focused, stickRan, frameSeconds));
 	return {
 		frame: mergeGameInput(keyboard, controller),
-		promptDevice: gamepadAvailable ? ControlPromptDevice.Gamepad : ControlPromptDevice.KeyboardMouse
+		promptDevice: gamepadAvailable ? ControlPromptDevice.Gamepad : ControlPromptDevice.KeyboardMouse,
+		stickRan: controller.runHeld
 	};
 }
 
@@ -118,14 +132,15 @@ private function keyboardAndMouseInput(captured:Bool, paused:Bool, focused:Bool)
 		hotbarCycle = -1;
 	if (wheel < 0.0)
 		hotbarCycle = 1;
+	final shift = shiftWish(captured, Raylib.IsKeyDown(KeyboardKey.LeftShift), Raylib.IsKeyDown(KeyboardKey.RightShift));
 	return GameInputFrames.make(forward, right, lookYaw, lookPitch, Raylib.IsKeyPressed(KeyboardKey.Space), primaryPressed, secondaryPressed, interactPressed,
 		travelPressed, Raylib.IsKeyPressed(KeyboardKey.Escape), paused && leftPressed, Raylib.IsKeyPressed(KeyboardKey.Q), hotbarSelection, hotbarCycle,
-		Raylib.IsKeyDown(KeyboardKey.LeftShift), Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Down),
-		Raylib.IsKeyPressed(KeyboardKey.Enter), Raylib.IsKeyDown(KeyboardKey.Space));
+		shift.descend, Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Down), Raylib.IsKeyPressed(KeyboardKey.Enter),
+		Raylib.IsKeyDown(KeyboardKey.Space), shift.run);
 }
 
 /** Copy named Raylib values into the target-neutral controller snapshot. */
-private function primaryGamepadSnapshot(connected:Bool, captured:Bool, paused:Bool, focused:Bool, frameSeconds:Float):GamepadInputSnapshot {
+private function primaryGamepadSnapshot(connected:Bool, captured:Bool, paused:Bool, focused:Bool, stickRan:Bool, frameSeconds:Float):GamepadInputSnapshot {
 	final gamepad = 0;
 	if (!connected)
 		return disconnectedGamepad(captured, paused, focused, frameSeconds);
@@ -134,6 +149,7 @@ private function primaryGamepadSnapshot(connected:Bool, captured:Bool, paused:Bo
 		focused: focused,
 		captured: captured,
 		paused: paused,
+		stickRan: stickRan,
 		frameSeconds: frameSeconds,
 		leftX: Raylib.GetGamepadAxisMovement(gamepad, GamepadAxis.LeftX).toFloat(),
 		leftY: Raylib.GetGamepadAxisMovement(gamepad, GamepadAxis.LeftY).toFloat(),
@@ -160,6 +176,7 @@ private function disconnectedGamepad(captured:Bool, paused:Bool, focused:Bool, f
 		focused: focused,
 		captured: captured,
 		paused: paused,
+		stickRan: false,
 		frameSeconds: frameSeconds,
 		leftX: 0.0,
 		leftY: 0.0,

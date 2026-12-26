@@ -4,7 +4,7 @@
     "languageStandard": "c11",
     "target": "x86_64-unknown-linux-gnu"
   },
-  "declarationSha256": "cd5c5e9ba4f8fafa9467ba08533286fa1f4a3afb5ae14883c2a08ea39f614b0f",
+  "declarationSha256": "0b1faaa792b0094a25eac62011889deb084ba31d807074ec4348c3d313b032ed",
   "declarations": {
     "functions": [
       {
@@ -371,6 +371,25 @@
         "sourceLine": 790
       },
       {
+        "name": "GuiSetFont",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 795
+      },
+      {
         "name": "GuiSetState",
         "parameters": [
           {
@@ -596,7 +615,7 @@
     "clang": {
       "dumpMachine": "arm64-apple-darwin24.4.0",
       "family": "clang",
-      "version": "Apple clang version 17.0.0 (clang-1700.0.13.3)"
+      "version": "Homebrew clang version 21.1.8"
     },
     "requestedTarget": "x86_64-unknown-linux-gnu"
   },
@@ -616,7 +635,7 @@
   "schemaVersion": 2,
   "selection": {
     "counts": {
-      "functions": 24,
+      "functions": 25,
       "omittedFamilies": 3
     },
     "coverageState": "coherent-editor-shell-core",
@@ -638,7 +657,7 @@
       }
     ],
     "path": "docs/specs/raygui-core-selection.json",
-    "sha256": "ac6d17e7da5ed037889b0154f32aa940beee62548939662004f7940513f9f613"
+    "sha256": "985c8f56bfaf0944e3f95fc9acc0ce10a09596816bcf13eb0d990bd960c1936a"
   },
   "upstream": {
     "archive": {

@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 
 HAXE = ROOT / "node_modules/.bin/haxe"
@@ -175,10 +176,9 @@ def check_reports(root: Path) -> None:
     )
     runtime = results["runtime"]["data"]
     require(isinstance(runtime, dict) and runtime.get("directDecisions"), "runtime decisions are absent")
-    reasons = runtime.get("rootReasons")
+    reasons = expanded_reasons(runtime)
     require(
-        isinstance(reasons, list)
-        and reasons
+        bool(reasons)
         and reasons[0].get("source", {}).get("file") == "Main.hx",
         "stable source-to-runtime-decision link is absent",
     )

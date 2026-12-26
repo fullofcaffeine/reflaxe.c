@@ -193,6 +193,67 @@ function selfCheck():Int {
 		|| cornerEnabled(1, HorizonCorner.NorthWest)
 		|| cornerEnabled(8, HorizonCorner.NorthWest))
 		return 18;
+	// Scenery outside the map continues the ground, not the thing above it. If a
+	// tree crown at the edge became the ground, the player would see sky below a
+	// row of floating leaves (haxe_c-xge.20.42).
+	clear(cells);
+	World.replace(cells, World.coord(0, 0, 5), BlockKind.Bedrock);
+	World.replace(cells, World.coord(0, 1, 5), BlockKind.Dirt);
+	World.replace(cells, World.coord(0, 2, 5), BlockKind.Grass);
+	World.replace(cells, World.coord(0, 9, 5), BlockKind.Leaves);
+	final crownEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 5);
+	if (crownEdge.surfaceY != 2 || crownEdge.material != BlockKind.Grass)
+		return 19;
+	// The same rule selects the floor of a cave or the ground below an overhang.
+	// The column at z=6 has no lowest blocks, so its first solid run starts higher.
+	World.replace(cells, World.coord(0, 3, 6), BlockKind.Stone);
+	World.replace(cells, World.coord(0, 4, 6), BlockKind.Sand);
+	World.replace(cells, World.coord(0, 7, 6), BlockKind.Stone);
+	World.replace(cells, World.coord(0, 8, 6), BlockKind.Stone);
+	final caveEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 6);
+	if (caveEdge.surfaceY != 4 || caveEdge.material != BlockKind.Sand)
+		return 20;
+	// An empty column has no ground, so the renderer must receive no material.
+	final emptyEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 7);
+	if (emptyEdge.surfaceY != -1 || emptyEdge.material != BlockKind.Air || emptyEdge.waterTop != -1.0)
+		return 21;
+	// Shape decides, not material: a bush that stands on the grass is ground.
+	World.replace(cells, World.coord(0, 0, 8), BlockKind.Bedrock);
+	World.replace(cells, World.coord(0, 1, 8), BlockKind.Grass);
+	World.replace(cells, World.coord(0, 2, 8), BlockKind.Leaves);
+	final bushEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 8);
+	if (bushEdge.surfaceY != 2 || bushEdge.material != BlockKind.Leaves)
+		return 22;
+	// One empty block is enough to end the ground.
+	World.replace(cells, World.coord(0, 1, 9), BlockKind.Grass);
+	World.replace(cells, World.coord(0, 3, 9), BlockKind.Stone);
+	final gapEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 9);
+	if (gapEdge.surfaceY != 1 || gapEdge.material != BlockKind.Grass)
+		return 23;
+	// The ground has no fixed height, so a hill at the edge continues at its top.
+	var hillY = 0;
+	while (hillY < 10) {
+		World.replace(cells, World.coord(0, hillY, 10), BlockKind.Dirt);
+		hillY++;
+	}
+	World.replace(cells, World.coord(0, 10, 10), BlockKind.Snow);
+	final hillEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 10);
+	if (hillEdge.surfaceY != 10 || hillEdge.material != BlockKind.Snow)
+		return 24;
+	// Water continues only from the chosen ground. Water on a bridge above a gap
+	// would otherwise float outside the map.
+	World.replace(cells, World.coord(0, 2, 11), BlockKind.Grass);
+	World.replace(cells, World.coord(0, 6, 11), BlockKind.Stone);
+	writeCode(cells, World.indexOf(World.coord(0, 7, 11)), sourceCode());
+	final aqueductEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 11);
+	if (aqueductEdge.surfaceY != 2 || aqueductEdge.waterTop != -1.0)
+		return 25;
+	// Below the bridge, the river itself still continues with its full depth.
+	writeCode(cells, World.indexOf(World.coord(0, 3, 11)), sourceCode());
+	writeCode(cells, World.indexOf(World.coord(0, 4, 11)), sourceCode());
+	final riverEdge = boundaryColumn(view, World.WIDTH, HorizonEdge.West, 11);
+	if (riverEdge.surfaceY != 2 || riverEdge.waterTop != 5.0)
+		return 26;
 	return 0;
 }
 

@@ -257,7 +257,8 @@ class FocusedBuildTests(unittest.TestCase):
             self.write("generated/src/one/Part.c", "int one(void);\nint one(void) { return VALUE; }\n"),
             self.write("generated/src/two/Part.c", "int two(void);\nint two(void) { return VALUE; }\n"),
         ]
-        self.write("generated/src/hxc/main.c", "int main(void) { return 5; }\n")
+        # The generated main file uses the define too: without it, the build stops.
+        self.write("generated/src/hxc/main.c", "int main(void) { return VALUE + 3; }\n")
         self.write("generated/hxc.manifest.json", json.dumps({"build": {"libraries": []}}))
         (self.generated / "include").mkdir()
         self.support = self.write("support.c", "int three(void);\nint three(void) { return VALUE; }\n")
@@ -299,7 +300,7 @@ class FocusedBuildTests(unittest.TestCase):
                 for command, source in zip(compiles[:-1], files, strict=True):
                     self.assertEqual(command[:-1], [*flags, "-DVALUE=2", *include, "-c", str(source), "-o"])
                 self.assertEqual(compiles[-1][:-1], [
-                    *flags, *include, "-Dmain=hxc_generated_main", "-Wno-missing-prototypes",
+                    *flags, "-DVALUE=2", *include, "-Dmain=hxc_generated_main", "-Wno-missing-prototypes",
                     "-c", str(self.generated / "src/hxc/main.c"), "-o",
                 ])
                 objects = [command[-1] for command in compiles]

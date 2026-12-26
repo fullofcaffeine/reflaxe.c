@@ -5,6 +5,7 @@ import haxe.io.Bytes;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import reflaxe.c.frontend.TypedProgramInput;
 import reflaxe.c.frontend.TypedProgramInput.TypedAstDeclaration;
 import reflaxe.c.frontend.TypedProgramInput.TypedAstField;
@@ -127,10 +128,12 @@ class CStaticInitializationPlanner {
 			}
 			final visitedStaticFields:Map<String, Bool> = [];
 			if (classType.init != null) {
+				CPhaseTiming.recordBodyWalk();
 				scanExpression(node, classType.init, node.declaration.sourcePath, visitedStaticFields);
 			}
 			for (field in physicalStaticFields(node.declaration)) {
 				if (field.expression != null) {
+					CPhaseTiming.recordBodyWalk();
 					scanExpression(node, field.expression, node.declaration.sourcePath, visitedStaticFields);
 				}
 			}
@@ -138,6 +141,7 @@ class CStaticInitializationPlanner {
 	}
 
 	function scanExpression(owner:StaticInitializationTypeNode, expression:TypedExpr, sourcePath:String, visitedStaticFields:Map<String, Bool>):Void {
+		CPhaseTiming.recordNodeVisit();
 		switch expression.expr {
 			case TTypeExpr(TClassDecl(reference)):
 				addClassDependency(owner, reference, CStaticInitializationDependencyReason.TypeReference, expression.pos, sourcePath);
@@ -170,6 +174,7 @@ class CStaticInitializationPlanner {
 		if (body != null) {
 			final targetNode = nodesById.get(classPath(classType));
 			final sourcePath = targetNode == null ? moduleSourcePath(classType.module) : targetNode.declaration.sourcePath;
+			CPhaseTiming.recordBodyWalk();
 			scanExpression(owner, body, sourcePath, visitedStaticFields);
 		}
 	}
@@ -188,6 +193,7 @@ class CStaticInitializationPlanner {
 				if (body != null) {
 					final targetNode = nodesById.get(classPath(classType));
 					final sourcePath = targetNode == null ? moduleSourcePath(classType.module) : targetNode.declaration.sourcePath;
+					CPhaseTiming.recordBodyWalk();
 					scanExpression(owner, body, sourcePath, visitedStaticFields);
 				}
 			}

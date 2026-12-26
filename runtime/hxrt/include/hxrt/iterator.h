@@ -158,6 +158,17 @@ HXC_API hxc_status hxc_iterator_ref_create_array_pairs(
   hxc_iterator_ref **out_iterator
 );
 
+/**
+ * Register the Array of a new live cursor as one collector root.
+ *
+ * Collector-backed producers call this once, before they publish the cursor. The
+ * last release removes the root. On failure the cursor stays valid and unrooted.
+ */
+HXC_API hxc_status hxc_iterator_ref_root_array(
+  hxc_iterator_ref *iterator,
+  hxc_iterator_root_ops roots
+);
+
 /** Retain or release one alias to the same cursor; NULL is a successful no-op. */
 HXC_API hxc_status hxc_iterator_ref_retain(hxc_iterator_ref *iterator);
 HXC_API hxc_status hxc_iterator_ref_release(hxc_iterator_ref *iterator);

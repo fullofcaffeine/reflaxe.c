@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.content.ContentPackageModel.ContentPackageError;
 import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
 import caxecraft.content.ContentPackageModel.ContentPackageProvenance;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
@@ -7,11 +8,19 @@ import caxecraft.content.ContentPackageModel.LoadedPackageBytes;
 import caxecraft.content.ContentPackageManifest.ContentPackageManifestReadResult;
 import caxecraft.content.ContentPackageManifest.decodeContentPackageManifest;
 import caxecraft.content.ContentPackageRefresh.ContentRefreshResult;
+import caxecraft.content.ContentPackageRefresh.contentRefreshErrorText;
 import caxecraft.content.ContentPackageRefresh.planContentPackageRefresh;
+import caxecraft.content.ContentPackageRefresh.planLevelContentPackageRefresh;
 import caxecraft.content.ContentPackageSource;
 import caxecraft.content.ContentPackageStore;
 import caxecraft.content.RuntimeContentDigest.runtimeSha256Hex;
+import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.scenario.CaxeFlow.FlowAction;
+import caxecraft.scenario.LostTalk.firstLostTalk;
+import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
+import caxecraft.tools.ContentRefreshMain.unlistedMaps;
+import sys.FileSystem;
 import sys.io.File;
 
 /** Replace one creator-owned file while preserving confined source provenance. */
@@ -42,6 +51,28 @@ private final class ReplacedContentSource implements ContentPackageSource {
 	}
 }
 
+/** Return one file once, and then only an error, as a damaged disk can do. */
+private final class FailingContentSource implements ContentPackageSource {
+	final source:ContentPackageSource;
+	final path:String;
+	final error:ContentPackageError;
+	var reads:Int = 0;
+
+	/** Every read of `path` after the first one returns `error`. */
+	public function new(source:ContentPackageSource, path:String, error:ContentPackageError) {
+		this.source = source;
+		this.path = path;
+		this.error = error;
+	}
+
+	/** Pass every other path through unchanged. */
+	public function read(logicalPath:String):ContentPackageReadResult {
+		if (logicalPath == path && ++reads > 1)
+			return PackageBytesRejected(error);
+		return source.read(logicalPath);
+	}
+}
+
 /** Proves the read-only package planner and the editor-owned replacement seam. */
 final class ContentPackageRefreshProbe {
 	/** Run current, canonical-input, changed-input, and unknown-level scenarios. */
@@ -69,11 +100,47 @@ final class ContentPackageRefreshProbe {
 		for (index in 0...changed.fileCount())
 			require(changed.fileAt(index).changed(), 'planned dependency did not change: ${changed.fileAt(index).logicalPath}');
 
+		// The author of a level reads the repair, not only a line number.
+		final wrongSpeaker = Bytes.ofString(StringTools.replace(canonical.toString(), "\nend-map",
+			"\nspeaker voice.friend name literal \"Far Friend\" portrait caxecraft:stranger\nend-map"));
+		switch planContentPackageRefresh(store, "caxecraft.package.json", levelPath, wrongSpeaker) {
+			case ContentRefreshRejected(LevelRejected(path, detail)):
+				require(path == levelPath && detail.indexOf("Speaker voice.friend: the pack has no character caxecraft:stranger.") == 0,
+					'a wrong speaker did not name its repair: $detail');
+			case _:
+				throw new haxe.Exception("a speaker with an unknown portrait produced a plausible refresh plan");
+		}
+
+		// The player is already leaving when a rule on the exit runs, so a shipped level may not talk there.
+		final lateTalk = Bytes.ofString(StringTools.replace(canonical.toString(), "rule rule.broken-bridge",
+			"rule rule.aaa-late priority 100 repeat\n  when campaign-exit-requested evergrove-west\n  if (always)\n  do dialogue dialogue.nia.again\nend rule\nrule rule.broken-bridge"));
+		switch planContentPackageRefresh(store, "caxecraft.package.json", levelPath, lateTalk) {
+			case ContentRefreshRejected(LevelRejected(_, detail)):
+				require(detail.indexOf("Rule rule.aaa-late shows the talk dialogue.nia.again when the player is already leaving.") == 0,
+					'a lost talk did not name its repair: $detail');
+			case _:
+				throw new haxe.Exception("a shipped level may talk after its exit");
+		}
+		lostTalkIsFoundBehindOtherActions();
+		require(ready(planLevelContentPackageRefresh(store, "caxecraft.package.json", levelPath, lateTalk)).hasChanges(),
+			"the editor could not save a level that talks after its exit");
+
 		final contentPath = "packs/caxecraft/base/content.json";
 		final contentBytes = File.getBytes(contentPath);
 		final changedContent = Bytes.ofString("\n" + contentBytes.toString());
-		final contentPlan = ready(planContentPackageRefresh(new ReplacedContentSource(store, contentPath, changedContent), "caxecraft.package.json", null,
-			null));
+		// "New world" starts from a package map outside the campaign. This complete refresh
+		// must also renew its receipt; one plan serves both edits, because each parses every map.
+		final starterPath = "scenarios/starters/meadow.caxemap";
+		final starterText = File.getContent(starterPath);
+		require(starterText.indexOf('title literal "Meadow"') >= 0, "the starter map lost the title that this case edits");
+		final changedStarter = Bytes.ofString(StringTools.replace(starterText, 'title literal "Meadow"', 'title literal "Meadow Preview"'));
+		final contentPlan = ready(planContentPackageRefresh(new ReplacedContentSource(new ReplacedContentSource(store, starterPath, changedStarter),
+			contentPath, changedContent), "caxecraft.package.json",
+			null, null));
+		require(file(contentPlan, starterPath).next.compare(changedStarter) == 0
+			&& file(contentPlan, "caxecraft.package.json").next.toString().indexOf(runtimeSha256Hex(changedStarter)) >= 0,
+			"an edited map outside the campaign kept its old receipt");
+		require(!file(contentPlan, "campaigns/first-adventure/campaign.json").changed(), "the campaign changed for a map that it does not own");
 		final runtimeReceipt = file(contentPlan, "packs/caxecraft/base/runtime-content.json");
 		final outerPackage = file(contentPlan, "caxecraft.package.json");
 		final expectedHash = runtimeSha256Hex(changedContent);
@@ -96,7 +163,7 @@ final class ContentPackageRefreshProbe {
 		final uiPath = "locales/ui.json";
 		final uiBytes = File.getBytes(uiPath);
 		final changedUi = Bytes.ofString(StringTools.replace(uiBytes.toString(), "E TALK", "E INTERACT"));
-		final uiPlan = ready(planContentPackageRefresh(new ReplacedContentSource(store, uiPath, changedUi), "caxecraft.package.json", null, null));
+		final uiPlan = ready(planContentPackageRefresh(new ReplacedContentSource(store, uiPath, changedUi), "caxecraft.package.json", levelPath, null));
 		final uiPackage = file(uiPlan, "caxecraft.package.json");
 		final expectedUiHash = runtimeSha256Hex(changedUi);
 		final nextUiManifest = switch decodeContentPackageManifest(uiPackage.next) {
@@ -114,7 +181,10 @@ final class ContentPackageRefreshProbe {
 		final assetPath = "assets/manifest.json";
 		final assetBytes = File.getBytes(assetPath);
 		final changedAssets = Bytes.ofString("\n" + assetBytes.toString());
-		final assetPlan = ready(planContentPackageRefresh(new ReplacedContentSource(store, assetPath, changedAssets), "caxecraft.package.json", null, null));
+		// The same plan proves that a package without a sound sheet is complete.
+		final silent = new FailingContentSource(store, "assets/sounds/cues.json", EntryMissing);
+		final assetPlan = ready(planContentPackageRefresh(new ReplacedContentSource(silent, assetPath, changedAssets), "caxecraft.package.json", levelPath,
+			null));
 		final assetRuntime = file(assetPlan, "packs/caxecraft/base/runtime-content.json");
 		final assetPackage = file(assetPlan, "caxecraft.package.json");
 		final expectedAssetHash = runtimeSha256Hex(changedAssets);
@@ -148,8 +218,149 @@ final class ContentPackageRefreshProbe {
 			case ContentRefreshRejected(error):
 				throw new haxe.Exception('an unknown level produced the wrong error: ${Std.string(error)}');
 		}
-		Sys.println("content-package-refresh: current package, map, base-pack, UI, and asset receipt cascades, canonical editor bytes, and unknown-level rejection passed");
+		unlistedMapsAreNamed(store);
+		refusedFilesStopTheRefresh(store);
+		Sys.println("content-package-refresh: current package, map, starter-map, unlisted-map, base-pack, UI, and asset receipt cascades, canonical editor bytes, and unknown-level rejection passed");
 	}
+
+	/** An author may hide the talk in a sequence, behind a timer, or in one of several choices. */
+	static function lostTalkIsFoundBehindOtherActions():Void {
+		final talk = new ScenarioId("dialogue.late");
+		final outer = new ScenarioId("sequence.outer");
+		final inner = new ScenarioId("sequence.inner");
+		final silent = RequestCampaignExit(new ScenarioId("exit.other"));
+		final cases:Array<{name:String, action:FlowAction}> = [
+			{name: "a called sequence", action: CallSequence(outer, [])},
+			{name: "a scheduled sequence", action: Schedule(new ScenarioId("timer.late"), 5, outer, [])},
+			{
+				name: "the second seeded choice",
+				action: ChooseSeeded(new ScenarioId("counter.seed"), [{weight: 1, actions: [silent]}, {weight: 1, actions: [ShowDialogue(talk)]}])
+			}
+		];
+		for (value in cases) {
+			final lost = firstLostTalk({
+				variables: [],
+				sequences: [
+					// The two sequences call each other, so the search must also end.
+					{id: outer, parameters: [], actions: [CallSequence(inner, [])]},
+					{id: inner, parameters: [], actions: [CallSequence(outer, []), ShowDialogue(talk)]}
+				],
+				rules: [
+					{
+						id: new ScenarioId("rule.late"),
+						priority: 0,
+						repeat: Once,
+						event: CampaignExitRequested(new ScenarioId("exit.road")),
+						predicate: Always,
+						actions: [silent, value.action]
+					}
+				]
+			});
+			require(lost != null && lost.dialogue == talk && lost.rule.text() == "rule.late", 'a lost talk in ${value.name} was not found');
+		}
+	}
+
+	/** A new map needs an entry in the package by hand, so an omission must name the map. */
+	static function unlistedMapsAreNamed(store:ContentPackageSource):Void {
+		// The campaign names this map, but the package lost its entry.
+		final missing = "scenarios/first-adventure/ashfall.caxemap";
+		final packageText = File.getContent("caxecraft.package.json");
+		final shorter = ~/    \{[^{}]*"scenarios\/first-adventure\/ashfall\.caxemap"[^{}]*\},\n/.replace(packageText, "");
+		require(shorter.length < packageText.length, "the entry of the campaign map was not removed");
+		final detail = refusal(new ReplacedContentSource(store, "caxecraft.package.json", Bytes.ofString(shorter)));
+		require(detail == 'the package does not list $missing; a new map needs an entry in the package manifest',
+			'a campaign map without an entry was not named: $detail');
+
+		// Only the folder on disk shows a map that nothing names yet.
+		final manifest = switch decodeContentPackageManifest(Bytes.ofString(packageText)) {
+			case ContentPackageManifestRejected(diagnostic): throw new haxe.Exception('package did not decode: ${Std.string(diagnostic)}');
+			case ContentPackageManifestReady(value): value;
+		};
+		require(unlistedMaps(".", manifest).length == 0, "the shipped package has an unlisted map: " + unlistedMaps(".", manifest).join(" "));
+		final parent = Sys.getEnv("CAXECRAFT_PROBE_TMP");
+		final name = '.hxc-unlisted-maps-${Std.int(Sys.time() * 1000)}-${Std.random(1000000)}';
+		final root = parent == null || parent == "" ? name : haxe.io.Path.join([parent, name]);
+		final folders = [root, '$root/scenarios', '$root/scenarios/first-playable', '$root/scenarios/new'];
+		final files = [
+			'$root/scenarios/first-playable/map.caxemap',
+			'$root/scenarios/new/README.md',
+			'$root/scenarios/new/extra.caxemap'
+		];
+		for (folder in folders)
+			FileSystem.createDirectory(folder);
+		for (path in files)
+			File.saveContent(path, "");
+		final found = unlistedMaps(root, manifest).join(" ");
+		for (path in files)
+			FileSystem.deleteFile(path);
+		folders.reverse();
+		for (folder in folders)
+			FileSystem.deleteDirectory(folder);
+		require(found == "scenarios/new/extra.caxemap", 'wrong unlisted maps: $found');
+	}
+
+	/**
+	 * Every file that the game would refuse must also stop the refresh.
+	 *
+	 * Before, the plan ignored a refused UI catalog, asset list, or sound sheet. The
+	 * check then said "current" for a package that the game could not use.
+	 */
+	static function refusedFilesStopTheRefresh(store:ContentPackageSource):Void {
+		final failures:Array<String> = [];
+		for (path in ["locales/ui.json", "assets/manifest.json"]) {
+			final detail = refusal(new ReplacedContentSource(store, path, Bytes.ofString('{"broken":1}')));
+			if (detail == null || detail.indexOf(path) < 0)
+				failures.push('$path: ${detail == null ? "accepted" : detail}');
+		}
+		// Asset bytes have receipts in the asset list and in the package, so both must agree with the broken sheet.
+		final sheetPath = "assets/sounds/cues.json";
+		final brokenSheet = Bytes.ofString('{"broken":1}');
+		final oldHash = runtimeSha256Hex(File.getBytes(sheetPath));
+		final newHash = runtimeSha256Hex(brokenSheet);
+		final oldLength = File.getBytes(sheetPath).length;
+		final assets = StringTools.replace(File.getContent("assets/manifest.json"), oldHash, newHash);
+		final packageText = StringTools.replace(StringTools.replace(File.getContent("caxecraft.package.json"), oldHash, newHash), '"byteLength": $oldLength',
+			'"byteLength": ${brokenSheet.length}');
+		final sheetSource = new ReplacedContentSource(new ReplacedContentSource(new ReplacedContentSource(store, sheetPath, brokenSheet),
+			"assets/manifest.json", Bytes.ofString(assets)),
+			"caxecraft.package.json", Bytes.ofString(packageText));
+		final sheetDetail = refusal(sheetSource);
+		if (sheetDetail == null || sheetDetail.indexOf(sheetPath) < 0)
+			failures.push('$sheetPath: ${sheetDetail == null ? "accepted" : sheetDetail}');
+		// A broken map outside the campaign would let "New world" fail later.
+		final starterPath = "scenarios/starters/meadow.caxemap";
+		final brokenStarter = new ReplacedContentSource(store, starterPath, Bytes.ofString(File.getContent(starterPath) + "broken\n"));
+		final starterDetail = refusal(brokenStarter, starterPath);
+		if (starterDetail == null || starterDetail.indexOf('$starterPath is invalid') != 0)
+			failures.push('$starterPath: ${starterDetail == null ? "accepted" : starterDetail}');
+		// Only an absent sheet means a package without sounds. Another read error is damage.
+		final unreadable = refusal(new FailingContentSource(store, sheetPath, ReadFailed));
+		if (unreadable != '$sheetPath could not be read: the read failed')
+			failures.push('unreadable $sheetPath: ${unreadable == null ? "accepted" : unreadable}');
+		// Two branches together can pass a limit. The message must name the count and the limit.
+		final manyTexts = StringTools.replace(File.getContent("locales/ui.json"), '\n  ],\n  "templates"', ',' + [
+			for (index in 0...RuntimeUiCatalog.MAXIMUM_MESSAGES)
+				'{"id":"zz_${1000 + index}","text":{"en":"X","es-MX":"Y"}}'
+		].join(",") + '\n  ],\n  "templates"');
+		final tooMany = refusal(new ReplacedContentSource(store, "locales/ui.json", Bytes.ofString(manyTexts)));
+		if (tooMany == null || tooMany.indexOf('entries, but must have 1 to ${RuntimeUiCatalog.MAXIMUM_MESSAGES}') < 0)
+			failures.push('too many messages: ${tooMany == null ? "accepted" : tooMany}');
+		// A map mistake stays the first message, because its author can repair it.
+		final levelPath = "scenarios/first-playable/map.caxemap";
+		final twoMistakes = new ReplacedContentSource(new ReplacedContentSource(store, "locales/ui.json", Bytes.ofString("{")), levelPath,
+			Bytes.ofString("broken"));
+		final first = refusal(twoMistakes);
+		if (first == null || first.indexOf(levelPath) < 0)
+			failures.push('two mistakes: ${first == null ? "accepted" : first}');
+		require(failures.length == 0, "refused files did not stop the refresh: " + failures.join("; "));
+	}
+
+	/** Return the printable refusal, or null when a plan was produced. One map is enough, and faster. */
+	static function refusal(source:ContentPackageSource, levelPath:String = "scenarios/first-playable/map.caxemap"):Null<String>
+		return switch planContentPackageRefresh(source, "caxecraft.package.json", levelPath, null) {
+			case ContentRefreshReady(_): null;
+			case ContentRefreshRejected(error): contentRefreshErrorText(error);
+		};
 
 	/** Unwrap one expected complete plan. */
 	static function ready(result:ContentRefreshResult):caxecraft.content.ContentPackageRefresh.ContentRefreshPlan

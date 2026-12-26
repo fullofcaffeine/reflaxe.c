@@ -7,6 +7,7 @@ import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CProfile;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ast.CAST.CIdentifier;
@@ -766,6 +767,7 @@ class CBodyDispatchCatalog {
 			return;
 		final visited:Map<String, Bool> = [];
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TNew(reference, _, _):
 					final path = reference.toString();
@@ -779,8 +781,10 @@ class CBodyDispatchCatalog {
 		}
 		for (declaration in program.declarations)
 			for (field in declaration.fields)
-				if (field.expression != null)
+				if (field.expression != null) {
+					CPhaseTiming.recordBodyWalk();
 					visit(field.expression);
+				}
 	}
 
 	static function replacesPrivateMethod(classReference:Ref<ClassType>, name:String):Bool {

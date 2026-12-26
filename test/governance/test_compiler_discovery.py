@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.test.bounded_process import native_tool_timeout
 from scripts.test.compiler_discovery import sanitizer_execution_environment
 
 FLAGS = ("-fsanitize=address,undefined",)
@@ -61,7 +62,7 @@ class SanitizerEnvironmentTests(unittest.TestCase):
             (directory / "package.json").write_text(json.dumps({"private": True, "scripts": {"verify": command}}))
             environment = dict(os.environ)
             environment.pop("DYLD_LIBRARY_PATH", None)
-            result = subprocess.run([npm, "--silent", "run", "verify"], cwd=directory, env=environment, capture_output=True, text=True, timeout=90)
+            result = subprocess.run([npm, "--silent", "run", "verify"], cwd=directory, env=environment, capture_output=True, text=True, timeout=native_tool_timeout("npm sanitizer transport", 90))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             report = json.loads(result.stdout)
             self.assertEqual(report["validExit"], 0)
@@ -77,13 +78,13 @@ def native_child():
     source = Path("probe.c")
     source.write_text("#include <stdlib.h>\nint main(int argc, char **argv) { (void)argv; volatile int index = argc > 1; int *p = malloc(sizeof(int)); if (!p) return 2; p[index] = 7; free(p); return 0; }\n")
     executable = Path("probe").resolve()
-    compiled = subprocess.run([compiler, "-O0", *FLAGS, str(source), "-o", str(executable)], capture_output=True, text=True, timeout=30)
+    compiled = subprocess.run([compiler, "-O0", *FLAGS, str(source), "-o", str(executable)], capture_output=True, text=True, timeout=native_tool_timeout("sanitizer compile", 30))
     assert compiled.returncode == 0 and not compiled.stdout and not compiled.stderr, compiled
     environment = sanitizer_execution_environment(compiler, "clang", FLAGS)
     environment["ASAN_OPTIONS"] = "detect_leaks=0"
-    valid = subprocess.run([str(executable)], env=environment, capture_output=True, text=True, timeout=10)
+    valid = subprocess.run([str(executable)], env=environment, capture_output=True, text=True, timeout=native_tool_timeout("sanitizer program", 10))
     assert valid.returncode == 0 and not valid.stdout and not valid.stderr, valid
-    invalid = subprocess.run([str(executable), "overflow"], env=environment, capture_output=True, text=True, timeout=10)
+    invalid = subprocess.run([str(executable), "overflow"], env=environment, capture_output=True, text=True, timeout=native_tool_timeout("sanitizer program", 10))
     assert invalid.returncode != 0 and "AddressSanitizer: heap-buffer-overflow" in invalid.stderr, invalid
     runtime = Path(environment["DYLD_LIBRARY_PATH"].split(":")[0]) / "libclang_rt.asan_osx_dynamic.dylib"
     print(json.dumps({"compiler": compiler, "compilerSha256": hashlib.sha256(Path(compiler).read_bytes()).hexdigest(), "runtime": str(runtime), "runtimeSha256": hashlib.sha256(runtime.read_bytes()).hexdigest(), "validExit": valid.returncode, "invalidExit": invalid.returncode, "addressViolationDetected": True, "transport": "npm -> shell -> Python -> native"}))

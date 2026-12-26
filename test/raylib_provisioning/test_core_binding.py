@@ -30,6 +30,7 @@ from scripts.raylib.core_binding import (
     load_selection,
     owned_tag_id,
     render_files,
+    render_raylib,
     require_selected_node,
     selection_sha256,
     type_fact,
@@ -63,7 +64,7 @@ class RaylibCoreBindingTests(unittest.TestCase):
         first = render_files(lock)
         second = render_files(lock)
         self.assertEqual(first, second)
-        self.assertEqual(len(first), 20)
+        self.assertEqual(len(first), 21)
         check_rendered(RAW_ROOT, first)
 
     def test_raw_layer_has_no_unsafe_or_target_foreign_shortcut(self) -> None:
@@ -109,7 +110,7 @@ class RaylibCoreBindingTests(unittest.TestCase):
     def test_resource_contracts_keep_ownership_visible(self) -> None:
         lock = load_lock()
         contracts = lock["selection"]["resourceContracts"]
-        self.assertEqual(len(contracts), 2)
+        self.assertEqual(len(contracts), 3)
         texture = contracts[0]
         self.assertEqual(texture["resource"], "Texture2D")
         self.assertEqual(texture["load"], "LoadTexture")
@@ -126,6 +127,12 @@ class RaylibCoreBindingTests(unittest.TestCase):
         self.assertEqual(model["validate"], "IsModelValid")
         self.assertEqual(model["borrow"], ["DrawModelEx"])
         self.assertEqual(model["unload"], "UnloadModel")
+        font = contracts[2]
+        self.assertEqual(font["resource"], "Font")
+        self.assertEqual(font["load"], "LoadFontFromMemory")
+        self.assertEqual(font["validate"], "IsFontValid")
+        self.assertEqual(font["borrow"], ["DrawTextEx", "GetGlyphIndex", "MeasureTextEx"])
+        self.assertEqual(font["unload"], "UnloadFont")
         rendered = render_files(lock)["Raylib.hx"]
         self.assertIn("Returns one caller-owned `Texture2D`", rendered)
         self.assertIn("Call `UnloadTexture` exactly once", rendered)
@@ -150,6 +157,28 @@ class RaylibCoreBindingTests(unittest.TestCase):
         rendered = render_files(lock)["Model.hx"]
         self.assertIn("extern class Model {}", rendered)
         self.assertNotIn("c.Ptr", rendered)
+
+    def test_font_is_header_complete_and_borrows_its_bytes_and_characters(self) -> None:
+        lock = load_lock()
+        rendered = render_files(lock)
+        self.assertIn("extern class Font {}", rendered["Font.hx"])
+        self.assertIn(
+            "public static function LoadFontFromMemory(fileType:c.CString, fileData:c.Ref<c.UInt8>, "
+            "dataSize:c.Int32, fontSize:c.Int32, "
+            "codepoints:c.Ref<c.Int32>, codepointCount:c.Int32):Font",
+            # The line break belongs to the formatter's rule, not to this contract.
+            " ".join(rendered["Raylib.hx"].split()),
+        )
+
+    def test_array_parameter_needs_a_reviewed_borrow(self) -> None:
+        contracts = load_lock()["selection"]["resourceContracts"]
+        for reviewed in ("fileData", "codepoints"):
+            functions = copy.deepcopy(load_lock()["declarations"]["functions"])
+            load = next(function for function in functions if function["name"] == "LoadFontFromMemory")
+            parameter = next(item for item in load["parameters"] if item["name"] == reviewed)
+            parameter["name"] = "unreviewed"
+            with self.assertRaisesRegex(BindingFailure, "no reviewed call-scoped borrow"):
+                render_raylib(functions, contracts)
 
     def test_lock_rejects_stale_selection_hash(self) -> None:
         lock = copy.deepcopy(load_lock())

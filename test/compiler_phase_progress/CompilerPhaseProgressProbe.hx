@@ -30,7 +30,28 @@ class CompilerPhaseProgressProbe {
 		CPhaseTiming.beginRequest();
 		CPhaseTiming.start(CPTargetPipeline);
 		CPhaseTiming.abortRequest("expected-failure");
+		countWalks();
 		return macro null;
+	}
+
+	/**
+		Count one walk with three nodes, of which two belong to a nested span.
+
+		`run.py` compiles this probe twice. Only the profiling define may count,
+		so an ordinary build must keep both totals at zero.
+	**/
+	static function countWalks():Void {
+		CPhaseTiming.beginRequest();
+		final target = CPhaseTiming.start(CPTargetPipeline);
+		CPhaseTiming.recordBodyWalk();
+		CPhaseTiming.recordNodeVisit();
+		final preparation = CPhaseTiming.startDetail(CDTHxcIRFunctionPreparation);
+		CPhaseTiming.recordNodeVisit();
+		CPhaseTiming.recordNodeVisit();
+		CPhaseTiming.stopDetail(preparation);
+		CPhaseTiming.stop(target);
+		CPhaseTiming.finishRequest();
+		Sys.println('HXC_WALK_TOTALS\t${CPhaseTiming.typedBodyWalks}\t${CPhaseTiming.typedNodeVisits}');
 	}
 }
 #end

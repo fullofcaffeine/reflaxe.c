@@ -33,26 +33,27 @@ final class RuntimePilotScriptProbe {
 	/** Check parsing, bounds, generic observations, and located rejection. */
 	static function runChecks():Int {
 		checkAgentWorldObservations();
-		final source = Bytes.ofString("PILOSCRIPT 1\n" + "name synthetic-journey\n" + "frames 8\n" + "action 0 menu-next\n" + "action 1 menu-confirm\n"
+		final source = Bytes.ofString("PILOSCRIPT 1\n" + "name synthetic-journey\n" + "frames 9\n" + "action 0 menu-next\n" + "action 1 menu-confirm\n"
 			+ "hold 2 4 forward\n" + "checkpoint 1 capture title-selection\n" + "expect 1 screen campaign\n" + "expect 1 level synthetic-level\n"
 			+ "expect 1 objective objective.synthetic\n" + "expect 1 dialogue dialogue.synthetic\n" + "expect 1 journal journal.synthetic\n"
 			+ "expect 1 generation 2\n" + "expect 1 publications 1\n" + "action 5 forward-descend\n" + "expect 5 medium submerged\n"
 			+ "expect 5 equipment synthetic-gear\n" + "expect 5 lanterns 2\n" + "expect 5 sand 1\n" + "expect 5 position 4,3,2\n"
-			+ "expect 5 object-state synthetic.gate=synthetic:open\n" + "action 6 toggle-camera\n" + "end\n");
+			+ "expect 5 object-state synthetic.gate=synthetic:open\n" + "action 6 toggle-camera\n" + "action 7 change-language\n" + "end\n");
 		final script = switch RuntimePilotScript.read(source, "synthetic.piloscript") {
 			case RuntimePilotReady(value): value;
 			case RuntimePilotRejected(diagnostic):
 				throw 'valid synthetic Piloscript was rejected at ${diagnostic.line}: ${diagnostic.message}';
 		};
 		require(script.stableName() == "synthetic-journey", "the stable script name changed");
-		require(script.frameLimit() == 8, "the frame limit changed");
+		require(script.frameLimit() == 9, "the frame limit changed");
 		require(script.actionAt(0) == PilotAction.MenuNext, "the first action changed");
 		require(script.actionAt(1) == PilotAction.MenuConfirm, "the second action changed");
 		require(script.actionAt(2) == PilotAction.Forward && script.actionAt(4) == PilotAction.Forward, "the held action range changed");
 		require(script.actionAt(5) == PilotAction.ForwardDescend, "the downward-swim action changed");
+		require(PilotScript.changeLanguagePressed(script.actionAt(7)), "the language action changed");
 		require(script.actionAt(6) == PilotAction.ToggleCamera
 			&& PilotScript.cameraTogglePressed(script.actionAt(6)), "the camera-toggle action changed");
-		require(script.actionAt(7) == PilotAction.Quit && script.actionAt(9) == PilotAction.Quit, "the bounded quit rule changed");
+		require(script.actionAt(8) == PilotAction.Quit && script.actionAt(9) == PilotAction.Quit, "the bounded quit rule changed");
 		final checkpoint = script.checkpointAt(1);
 		require(checkpoint != null && checkpoint.label == "title-selection", "the capture checkpoint changed");
 		require(script.expectationCountAt(1) == 7, "the expectation count changed");
@@ -129,6 +130,22 @@ final class RuntimePilotScriptProbe {
 				throw 'explicit quit was rejected at ${diagnostic.line}: ${diagnostic.message}';
 		};
 		require(explicitQuit.actionAt(0) == PilotAction.Quit, "the explicit live-session quit action changed");
+		final runner = switch RuntimePilotScript.read(Bytes.ofString("PILOSCRIPT 1\nname runner\nframes 5\nhold 0 1 forward-run\naction 2 forward\naction 3 run\nend\n"),
+			"runner.piloscript") {
+			case RuntimePilotReady(value): value;
+			case RuntimePilotRejected(diagnostic):
+				throw 'the run action was rejected at ${diagnostic.line}: ${diagnostic.message}';
+		};
+		final run = runner.actionAt(1);
+		require(run == PilotAction.ForwardRun && PilotScript.runHeld(run) && PilotScript.moveForward(run) == 1.0, "the run action changed");
+		require(!PilotScript.descendHeld(run) && !PilotScript.jumpPressed(run), "the run action asks for something else, too");
+		require(!PilotScript.runHeld(runner.actionAt(2)) && !PilotScript.runHeld(PilotAction.ForwardDescend), "an older action runs now");
+		final waiting = runner.actionAt(3);
+		require(PilotScript.runHeld(waiting)
+			&& !PilotScript.descendHeld(waiting)
+			&& PilotScript.moveForward(waiting) == 0.0
+			&& PilotScript.moveRight(waiting) == 0.0,
+			"the held run key alone changed");
 		require(explicitQuit.inspectionRadius() == 5, "the bounded live-session inspection radius changed");
 		return 0;
 	}

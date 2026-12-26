@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reflaxe.c.dev/schemas/raylib-audio-selection.schema.json",
+  "title": "Curated raylib 6.0 short-effect audio selection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "records",
+    "headerCompleteRecords",
+    "functions",
+    "resourceContracts",
+    "canonicalAbi",
+    "omissions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "records": {
+      "const": [
+        "Sound"
+      ]
+    },
+    "headerCompleteRecords": {
+      "const": [
+        "Sound"
+      ]
+    },
+    "functions": {
+      "const": [
+        "CloseAudioDevice",
+        "InitAudioDevice",
+        "IsAudioDeviceReady",
+        "IsSoundPlaying",
+        "IsSoundValid",
+        "LoadSound",
+        "PlaySound",
+        "SetMasterVolume",
+        "SetSoundPitch",
+        "SetSoundVolume",
+        "UnloadSound"
+      ]
+    },
+    "resourceContracts": {
+      "$ref": "raylib-core-selection.schema.json#/properties/resourceContracts"
+    },
+    "canonicalAbi": {
+      "$ref": "raylib-core-selection.schema.json#/properties/canonicalAbi"
+    },
+    "omissions": {
+      "$ref": "raylib-core-selection.schema.json#/properties/omissions"
+    }
+  }
+}

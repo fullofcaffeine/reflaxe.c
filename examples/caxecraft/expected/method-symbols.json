@@ -75,9 +75,15 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.input(f64, f64, bool)",
+      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.input(f64, f64, bool, bool)",
       "readableSymbol": "caxecraft.domain.CharacterPhysics.input",
       "cName": "hxc_caxecraft_domain_CharacterPhysics_input",
+      "kind": "method"
+    },
+    {
+      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.levelSpeed(instance:instance.closed-record.e096fe3dbe05d1c9c3f2116889cae7ff854f387b562648a36fb62ef8dc1c1001, instance:instance.closed-record.97707cf2b07256acc2b5d34769821b1466275a2be6bd7265a662bd9eed308d6a)",
+      "readableSymbol": "caxecraft.domain.CharacterPhysics.levelSpeed",
+      "cName": "hxc_caxecraft_domain_CharacterPhysics_levelSpeed",
       "kind": "method"
     },
     {
@@ -105,7 +111,7 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.step(span:const<u8>, instance:instance.closed-record.e096fe3dbe05d1c9c3f2116889cae7ff854f387b562648a36fb62ef8dc1c1001, instance:instance.closed-record.bc04a64b56baa2f3e6cd72087421c3aca30316ecd3e8002f46391dbd97835c09)",
+      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.step(span:const<u8>, instance:instance.closed-record.e096fe3dbe05d1c9c3f2116889cae7ff854f387b562648a36fb62ef8dc1c1001, instance:instance.closed-record.97707cf2b07256acc2b5d34769821b1466275a2be6bd7265a662bd9eed308d6a)",
       "readableSymbol": "caxecraft.domain.CharacterPhysics.step",
       "cName": "hxc_caxecraft_domain_CharacterPhysics_step",
       "kind": "method"

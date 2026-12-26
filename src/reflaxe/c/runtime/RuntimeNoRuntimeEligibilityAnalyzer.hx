@@ -1,6 +1,7 @@
 package reflaxe.c.runtime;
 
 import reflaxe.c.CDiagnostic.CDiagnosticId;
+import reflaxe.c.ir.HxcSourceSpan;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeNoRuntimeEvidence;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeNoRuntimeProofRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeNoRuntimeScope;
@@ -9,6 +10,7 @@ import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePlanningPurpose;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePolicyBlockerRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementReason;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeSourceSpanRecord;
+import reflaxe.c.runtime.RuntimeReasonIdentity.canonicalPlaces;
 
 /** Produces the positive whole-program proof or every source-rooted blocker. */
 class RuntimeNoRuntimeEligibilityAnalyzer {
@@ -70,7 +72,8 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 			}
 		}
 		featureIds.sort(RuntimeFeatureRegistry.compareUtf8);
-		return new RuntimeFeatureError(CDiagnosticId.RuntimePolicyViolation, blockerMessage(blockers), featureIds, blockers, reasons[0].source);
+		return new RuntimeFeatureError(CDiagnosticId.RuntimePolicyViolation, blockerMessage(blockers), featureIds, blockers,
+			canonicalPlaces([for (reason in reasons) for (place in reason.places) place]));
 	}
 
 	public static function validateProof(proof:RuntimeNoRuntimeProofRecord, purpose:RuntimePlanningPurpose, directDecisions:Array<String>,
@@ -129,7 +132,7 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 			operationId: reason.operationId,
 			kind: reason.kind,
 			surface: reason.surface,
-			source: sourceRecord(reason),
+			sources: reason.places.map(sourceRecord),
 			alternative: reason.alternative,
 			dependencyChains: dependencyChains(reason.featureId.text())
 		};
@@ -152,11 +155,11 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 		return result;
 	}
 
-	static function sourceRecord(reason:RuntimeRequirementReason):RuntimeSourceSpanRecord {
+	static function sourceRecord(place:HxcSourceSpan):RuntimeSourceSpanRecord {
 		return {
-			file: reason.source.file,
-			start: {line: reason.source.startLine, column: reason.source.startColumn},
-			end: {line: reason.source.endLine, column: reason.source.endColumn}
+			file: place.file,
+			start: {line: place.startLine, column: place.startColumn},
+			end: {line: place.endLine, column: place.endColumn}
 		};
 	}
 
@@ -165,10 +168,11 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 			'runtime policy `none` found ${blockers.length} deduplicated runtime blocker(s):'
 		];
 		for (blocker in blockers) {
-			final source = '${blocker.source.file}:${blocker.source.start.line}:${blocker.source.start.column}-${blocker.source.end.line}:${blocker.source.end.column}';
+			final sources = blocker.sources.map(source -> '${source.file}:${source.start.line}:${source.start.column}-${source.end.line}:${source.end.column}')
+				.join(", ");
 			final chains = blocker.dependencyChains.map(chain -> chain.join(" -> ")).join("; ");
 			final alternative = blocker.alternative == null ? "none available" : blocker.alternative;
-			lines.push('- ${blocker.id} kind=${blocker.kind} operation=${blocker.operationId} surface=`${blocker.surface}` source=$source feature=${blocker.featureId} dependency-chains=[$chains] alternative=`$alternative`');
+			lines.push('- ${blocker.id} kind=${blocker.kind} operation=${blocker.operationId} surface=`${blocker.surface}` source=$sources feature=${blocker.featureId} dependency-chains=[$chains] alternative=`$alternative`');
 		}
 		return lines.join("\n");
 	}

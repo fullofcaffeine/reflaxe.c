@@ -37,6 +37,9 @@ enum ContentPackageZipExportError {
 	AssetClosureRejected(error:ContentPackageAssetClosureError);
 	ArchiveEntryCountExceeded(maximum:Int);
 	ArchiveByteBudgetExceeded(maximum:Int);
+
+	/** The files are longer together than the package reader accepts. */
+	PayloadByteBudgetExceeded(maximum:Int);
 }
 
 /** Export either yields one complete owned ZIP or one closed rejection. */
@@ -114,6 +117,11 @@ function exportContentPackageZip(source:ContentPackageSource, manifestPath:Strin
 	if (plannedBytes > ContentPackageZipSource.MAXIMUM_ARCHIVE_BYTES - manifestContribution)
 		return PackageZipExportRejected(ArchiveByteBudgetExceeded(ContentPackageZipSource.MAXIMUM_ARCHIVE_BYTES));
 	plannedBytes += manifestContribution;
+	// The reader has a second, smaller limit for the sum of all files. Without the same
+	// check here, a package could export and then not open. The manifest counts too.
+	var plannedPayload = manifestBytes.length;
+	if (plannedPayload > ContentPackageZipSource.MAXIMUM_PAYLOAD_BYTES)
+		return PackageZipExportRejected(PayloadByteBudgetExceeded(ContentPackageZipSource.MAXIMUM_PAYLOAD_BYTES));
 	for (index in 0...manifest.entryCount()) {
 		final declared = manifest.entryAt(index);
 		final nameBytes = Bytes.ofString(declared.logicalPath.text()).length;
@@ -121,6 +129,9 @@ function exportContentPackageZip(source:ContentPackageSource, manifestPath:Strin
 		if (plannedBytes > ContentPackageZipSource.MAXIMUM_ARCHIVE_BYTES - contribution)
 			return PackageZipExportRejected(ArchiveByteBudgetExceeded(ContentPackageZipSource.MAXIMUM_ARCHIVE_BYTES));
 		plannedBytes += contribution;
+		if (plannedPayload > ContentPackageZipSource.MAXIMUM_PAYLOAD_BYTES - declared.byteLength)
+			return PackageZipExportRejected(PayloadByteBudgetExceeded(ContentPackageZipSource.MAXIMUM_PAYLOAD_BYTES));
+		plannedPayload += declared.byteLength;
 	}
 
 	// The inventory is tiny compared with the selected PNGs. Prove their complete

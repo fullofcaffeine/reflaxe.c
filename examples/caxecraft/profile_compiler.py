@@ -52,7 +52,7 @@ from run import (  # noqa: E402
 PHASE_PREFIX = "HXC_PHASE_TIMING\t"
 DETAIL_PREFIX = "HXC_DETAIL_TIMING\t"
 PROFILE_PREFIX = "HXC_PROFILE\t"
-PROFILE_SCHEMA_VERSION = 11
+PROFILE_SCHEMA_VERSION = 12
 PINNED_HAXE_SOURCE_REVISION = "2c1e544e0a2c7524ef4c8e103f1b0580362ea538"
 PROFILE_WORKLOADS = (
     "runtime-free",
@@ -84,6 +84,22 @@ PHASES = (
     "output ownership",
 )
 DETAIL_PHASES = (
+    "analysis static initialization",
+    "analysis dispatch catalog",
+    "analysis reachable input indexing",
+    "analysis reachable graph traversal",
+    "analysis reachable graph finalization",
+    "HxcIR preparation throw analysis",
+    "HxcIR preparation string-creation scan",
+    "HxcIR preparation record-borrow planning",
+    "HxcIR preparation function signatures",
+    "HxcIR preparation dispatch tables",
+    "HxcIR preparation constructors and initializers",
+    "HxcIR preparation borrow refinement",
+    "HxcIR preparation function-literal discovery",
+    "HxcIR preparation enum-adapter discovery",
+    "HxcIR preparation field-replacement discovery",
+    "HxcIR preparation builder construction",
     "HxcIR function preparation",
     "HxcIR representation planning",
     "HxcIR representation dynamic discovery",
@@ -552,6 +568,9 @@ class CompilerProfileSpan:
     inclusive_cpu_us: float
     exclusive_cpu_us: float
     allocated_bytes_delta: float | None
+    # Walks over whole typed bodies and visited nodes, nested spans included.
+    typed_body_walks_delta: int
+    typed_node_visits_delta: int
     resident_bytes_at_end: float | None
 
     def to_json(self) -> dict[str, object]:
@@ -609,6 +628,8 @@ class CompilerProfileSpan:
             "inclusiveCpuMs": round(self.inclusive_cpu_us / 1000.0, 3),
             "exclusiveCpuMs": round(self.exclusive_cpu_us / 1000.0, 3),
             "allocatedBytesDelta": self.allocated_bytes_delta,
+            "typedBodyWalksDelta": self.typed_body_walks_delta,
+            "typedNodeVisitsDelta": self.typed_node_visits_delta,
             "residentBytesAtEnd": self.resident_bytes_at_end,
         }
 
@@ -678,6 +699,8 @@ SPAN_FIELDS = frozenset(
         "inclusiveCpuMicroseconds",
         "exclusiveCpuMicroseconds",
         "allocatedBytesDelta",
+        "typedBodyWalksDelta",
+        "typedNodeVisitsDelta",
         "residentBytesAtEnd",
     }
 )
@@ -1475,6 +1498,12 @@ def parse_profile_records(
                 or 0.0,
                 allocated_bytes_delta=profile_number(
                     record, "allocatedBytesDelta", optional=True
+                ),
+                typed_body_walks_delta=profile_integer(
+                    record, "typedBodyWalksDelta", minimum=0
+                ),
+                typed_node_visits_delta=profile_integer(
+                    record, "typedNodeVisitsDelta", minimum=0
                 ),
                 resident_bytes_at_end=profile_number(
                     record, "residentBytesAtEnd", optional=True

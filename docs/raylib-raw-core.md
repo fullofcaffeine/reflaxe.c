@@ -6,11 +6,11 @@ facade and it is not a claim that the complete upstream header is supported.
 The first lock deliberately selects the coherent dependency closure needed by
 Caxecraft:
 
-- 9 by-value records plus the direct `Camera`/`Camera3D` and
+- 11 by-value records plus the direct `Camera`/`Camera3D` and
   `Texture2D`/`Texture` typedef aliases;
 - 7 integer enum domains containing 167 constants; and
-- 67 window, timing, input, camera, collision, primitive drawing, texture,
-  HUD, and screenshot functions.
+- 78 window, timing, input, camera, collision, primitive drawing, texture,
+  font, HUD, and screenshot functions.
 
 The machine authorities are:
 
@@ -47,6 +47,32 @@ not expose matrices, shaders, buffers, framebuffers, or general graphics-state
 control. Caxecraft owns when that narrow region is used; RaylibHx does not hide
 a voxel engine in the binding.
 
+### A separate, optional audio slice
+
+Sound effects are part of `raylib.h`, but not every Raylib library contains
+them: the library for rendering without a window has no audio code. The audio
+surface is therefore a separate selection and not a larger core:
+
+- [`raylib-audio-selection.json`](specs/raylib-audio-selection.json) admits the
+  `Sound` value and 11 functions: open, check, and close the device; set its
+  volume; load, check, play, and unload a sound; ask if it still plays; and set
+  its volume and pitch;
+- [`raylib-audio-binding-lock.json`](specs/raylib-audio-binding-lock.json)
+  records the Clang facts for them; and
+- `raylib.raw.RaylibAudio`, `raylib.raw.Sound`, and `native/audio_abi_probe.c`
+  are generated from that lock.
+
+Import `RaylibAudio` only in code that a desktop build selects. A program that
+does not call it keeps the same generated C and links with either library.
+
+`Sound` hides its native fields, because they include pointers that the mixer
+thread uses. The ownership rule has one more step than for a texture. A valid
+load has one owner, and a copied value is only an alias. `PlaySound` returns at
+once while the mixer thread continues to read the sample data, so the owner must
+live until the sound ends or is unloaded. Unload every valid sound exactly once,
+then close the device. When the device never became ready, call nothing else.
+There is no semantic owner type yet, for the same reason as for textures.
+
 The selection digest treats its repository-owned JSON as UTF-8 text and
 normalizes LF, CRLF, and legacy CR separators to LF before hashing. This makes
 the same closed selection portable across Git checkout policies without
@@ -78,7 +104,17 @@ python3 scripts/raylib/rlgl_binding.py verify \
   --clang clang
 
 python3 scripts/raylib/rlgl_binding.py render --check
+
+python3 scripts/raylib/audio_binding.py verify \
+  --source-root /explicit/raylib-6.0-source \
+  --clang clang
+
+python3 scripts/raylib/audio_binding.py render --check
 ```
+
+The generator must break a long line exactly as the Haxe formatter does, because
+the commit hook also formats generated files. `npm run format:haxe:check` proves
+this: it generates the raw files, formats a copy, and compares the bytes.
 
 To intentionally create a replacement lock for review, write it outside the
 checkout first and compare it before updating snapshots:
@@ -157,6 +193,25 @@ checks every load, and unloads six admitted image owners in reverse order.
 The higher-level facade deliberately does not expose an owning `LoadTexture`
 helper yet because haxe.c cannot prove cleanup on every return or failure edge.
 
+### A font is the second owned resource
+
+A `Font` is a small struct that points to letter pictures and letter positions.
+Raylib owns that memory, so the same rules apply:
+
+1. `LoadFontFromMemory` turns the bytes of a font file into one owned handle for
+   one pixel height. It borrows the bytes and the list of characters only for the
+   call;
+2. `IsFontValid` tells whether the handle holds a font. It also accepts the
+   built-in font, which Raylib returns for bytes that it cannot read. A program
+   can ask `GetGlyphIndex` for a character that only its own font has;
+3. `DrawTextEx` and `MeasureTextEx` borrow the handle; and
+4. `UnloadFont` releases it exactly once, before `CloseWindow`.
+
+`GetFontDefault` returns Raylib's built-in font as a borrowed handle.
+`UnloadFont` ignores that one. Raylib trusts the bytes of a font file, so a
+program must check exactly the bytes that it passes on. Caxecraft compares their
+SHA-256 digest and keeps all these calls in one owner, `caxecraft.app.UiText`.
+
 `raylib.raw.Raylib` owns the header and platform-specific logical link facts.
 Selecting a platform/configuration define changes only the neutral build plan;
 it must not change the generated call semantics or select `hxrt`. The reviewed
@@ -180,14 +235,15 @@ Native integration additionally:
 1. provisions the exact raylib source and library;
 2. re-extracts the selected declarations with Clang;
 3. compiles the generated Haxe consumer through the production C target;
-4. compiles and links the independent strict C11 core/`rlgl` ABI probes and a
+4. compiles and links the independent strict C11 core/`rlgl`/audio ABI probes and a
    handwritten C++17 gamepad consumer; and
 5. in the memory/software lane, runs all three native consumers plus the
    generated executable and checks exact output.
 
 The probe asserts C `bool`, `float`, and `int` assumptions; every selected
-record size, alignment, and field offset; both aliases; all 167 constant
-values; and typed function-pointer compatibility for all 67 functions. This is
+record size and alignment; every bound field offset (`Font` and `Model` bind no
+fields, so their fields are not checked); both aliases; all 167 constant
+values; and typed function-pointer compatibility for all 78 functions. This is
 ABI evidence for the selected target/configuration lanes, not a promise for an
 unprobed platform.
 
@@ -195,6 +251,11 @@ The separate generated `rlgl` slice contains ten functions. Eight own one
 texture-bound quad batch and explicit current-frame flush. The remaining two
 disable and restore depth writes around a sorted transparent pass. Depth
 testing stays enabled, so already-drawn solid terrain can still hide water.
+
+The generated audio probe checks the size and alignment of `Sound` and the
+type of all 11 audio functions. It takes their addresses and never opens a
+device. [Raylib 6.0 provisioning](raylib-provisioning.md#audio-is-a-desktop-fact)
+explains how the runner executes the audio path without sound.
 
 ## Deliberate omissions
 

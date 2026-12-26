@@ -102,15 +102,16 @@ final class CaxecraftTextures {
 	 * test. The sprite does not write depth because Raylib's default shader blends
 	 * transparent pixels instead of discarding them. Letting those invisible
 	 * pixels write depth would make the complete rectangular billboard hide later
-	 * world draws.
+	 * world draws. A mirrored cell reads its columns from right to left.
 	 */
 	public static inline function drawAtlasBillboard(camera:Camera3D, texture:Texture2D, column:Int, row:Int, columns:Int, rows:Int, position:Vector3,
-			width:Float, height:Float, tint:Color):Void {
+			width:Float, height:Float, tint:Color, mirrored:Bool = false):Void {
 		final sourceWidth = texture.width / columns;
 		final sourceHeight = texture.height / rows;
+		final left = (mirrored ? column + 1 : column) * sourceWidth;
 		Rlgl.BeginTransparentDraw();
-		RawRaylib.DrawBillboardRec(camera, texture, Rectangle.fromFloat(column * sourceWidth, row * sourceHeight, sourceWidth, sourceHeight), position,
-			Vector2.fromFloat(width, height), tint);
+		RawRaylib.DrawBillboardRec(camera, texture, Rectangle.fromFloat(left, row * sourceHeight, mirrored ? -sourceWidth : sourceWidth, sourceHeight),
+			position, Vector2.fromFloat(width, height), tint);
 		Rlgl.EndTransparentDraw();
 	}
 

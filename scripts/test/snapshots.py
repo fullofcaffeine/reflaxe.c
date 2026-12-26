@@ -355,6 +355,17 @@ def raylib_provisioning_artifacts() -> list[Artifact]:
             probe_first,
         )
     )
+    audio = load_module("raylib_audio_binding", "scripts/raylib/audio_binding.py")
+    audio_lock = audio.load_lock()
+    audio_files = audio.render_files(audio_lock)
+    audio_probe = audio.render_abi_probe(audio_lock)
+    if audio_files != audio.render_files(audio_lock) or audio_probe != audio.render_abi_probe(audio_lock):
+        raise SnapshotFailure("two raylib audio binding renders were not byte-identical")
+    for relative, value in audio_files.items():
+        artifacts.append(Artifact(Path("src/raylib/raw") / relative, "text", value))
+    artifacts.append(
+        Artifact(Path("test/raylib_provisioning/native/audio_abi_probe.c"), "c", audio_probe)
+    )
     rlgl = load_module("raylib_rlgl_binding", "scripts/raylib/rlgl_binding.py")
     rlgl_lock = rlgl.load_lock()
     rlgl_raw_first = rlgl.render_raw(rlgl_lock)

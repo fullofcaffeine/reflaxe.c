@@ -774,7 +774,7 @@ struct hxc_caxecraft_localization_RuntimeUiCatalogResult hxc_caxecraft_localizat
   struct hxc_caxecraft_content_ContentJsonNode *hxc_l_messageNode = hxc_l_tmp_instance_call_result_n161;
   struct hxc_caxecraft_content_RuntimeSchemaReader *hxc_l_tmp_load_result_n162 = hxc_l_reader;
   hxc_l_gc_roots[27] = (const void *)hxc_l_messageNode;
-  struct hxc_array_ref *hxc_l_tmp_instance_call_result_n164 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_tmp_load_result_n162, hxc_l_messageNode, (hxc_string){ (const uint8_t *)"messages", 8, true, NULL }, 1, 128);
+  struct hxc_array_ref *hxc_l_tmp_instance_call_result_n164 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_tmp_load_result_n162, hxc_l_messageNode, (hxc_string){ (const uint8_t *)"messages", 8, true, NULL }, 1, 192);
   hxc_l_gc_roots[28] = (const void *)hxc_l_tmp_instance_call_result_n164;
   struct hxc_array_ref *hxc_l_messageValues = hxc_l_tmp_instance_call_result_n164;
   hxc_l_gc_roots[29] = (const void *)hxc_l_messageValues;
@@ -1763,7 +1763,7 @@ struct hxc_array_ref *hxc_caxecraft_localization_RuntimeUiCatalog_readTemplates(
   {
     abort();
   }
-  struct hxc_array_ref *hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_reader, hxc_l_node, (hxc_string){ (const uint8_t *)"templates", 9, true, NULL }, 1, 256);
+  struct hxc_array_ref *hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_content_RuntimeSchemaReader_array(hxc_l_reader, hxc_l_node, (hxc_string){ (const uint8_t *)"templates", 9, true, NULL }, 1, 384);
   hxc_l_gc_roots[1] = (const void *)hxc_l_tmp_instance_call_result_n0;
   struct hxc_array_ref *hxc_l_values = hxc_l_tmp_instance_call_result_n0;
   hxc_l_gc_roots[2] = (const void *)hxc_l_values;

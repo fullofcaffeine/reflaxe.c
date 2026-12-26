@@ -4,20 +4,12 @@
       "dependencies": [],
       "id": "runtime-base",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4",
-        "runtime.string-literal.static-value.10",
-        "runtime.string-literal.static-value.11",
-        "runtime.string-literal.static-value.12",
-        "runtime.string-literal.static-value.13",
-        "runtime.string-literal.static-value.5",
-        "runtime.string-literal.static-value.6",
-        "runtime.string-literal.static-value.7",
-        "runtime.string-literal.static-value.8",
-        "runtime.string-literal.static-value.9"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d",
+        "runtime.string-literal.static-value.h07074171d65d84be",
+        "runtime.string-literal.static-value.h0a78224805e1023b",
+        "runtime.string-literal.static-value.h3900c46ddf01f600",
+        "runtime.string-literal.static-value.h5acb4b2f66379da0"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -34,11 +26,8 @@
       ],
       "id": "status",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -55,20 +44,12 @@
       ],
       "id": "string-literal",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4",
-        "runtime.string-literal.static-value.10",
-        "runtime.string-literal.static-value.11",
-        "runtime.string-literal.static-value.12",
-        "runtime.string-literal.static-value.13",
-        "runtime.string-literal.static-value.5",
-        "runtime.string-literal.static-value.6",
-        "runtime.string-literal.static-value.7",
-        "runtime.string-literal.static-value.8",
-        "runtime.string-literal.static-value.9"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d",
+        "runtime.string-literal.static-value.h07074171d65d84be",
+        "runtime.string-literal.static-value.h0a78224805e1023b",
+        "runtime.string-literal.static-value.h3900c46ddf01f600",
+        "runtime.string-literal.static-value.h5acb4b2f66379da0"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -86,11 +67,8 @@
       ],
       "id": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d"
       ],
       "availability": "compiler-selectable",
       "symbols": [
@@ -103,6 +81,18 @@
       "libraries": [],
       "defines": [],
       "root": true
+    }
+  ],
+  "reasonOwners": [
+    {
+      "file": "Main.hx",
+      "id": "Main.main",
+      "line": 2
+    },
+    {
+      "file": "Main.hx",
+      "id": "Main.selectLabel",
+      "line": 21
     }
   ],
   "directDecisions": [
@@ -121,53 +111,36 @@
     {
       "featureId": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d"
       ],
       "dependencyId": "status"
     },
     {
       "featureId": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d"
       ],
       "dependencyId": "string-literal"
     },
     {
       "featureId": "status",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d"
       ],
       "dependencyId": "runtime-base"
     },
     {
       "featureId": "string-literal",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4",
-        "runtime.string-literal.static-value.10",
-        "runtime.string-literal.static-value.11",
-        "runtime.string-literal.static-value.12",
-        "runtime.string-literal.static-value.13",
-        "runtime.string-literal.static-value.5",
-        "runtime.string-literal.static-value.6",
-        "runtime.string-literal.static-value.7",
-        "runtime.string-literal.static-value.8",
-        "runtime.string-literal.static-value.9"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.io.trace-literal.he0c4ef838af1980d",
+        "runtime.string-literal.static-value.h07074171d65d84be",
+        "runtime.string-literal.static-value.h0a78224805e1023b",
+        "runtime.string-literal.static-value.h3900c46ddf01f600",
+        "runtime.string-literal.static-value.h5acb4b2f66379da0"
       ],
       "dependencyId": "runtime-base"
     }
@@ -213,7 +186,7 @@
     }
   ],
   "status": "analyzed-runtime-features",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "diagnosticProvenance": "direct-define:hxc_runtime_diagnostics",
   "symbols": [
     "hxc_io_println"
@@ -230,275 +203,89 @@
   "libraries": [],
   "rootReasons": [
     {
+      "places": [
+        "+2:4..+2:24",
+        "+4:4..+4:45",
+        "+5:3..+5:20",
+        "+6:3..+6:33"
+      ],
       "featureId": "io",
       "alternative": null,
-      "id": "runtime.io.sys-println-literal.0",
+      "id": "runtime.io.sys-println-literal.h56978745af5fea44",
       "operationId": "sys-println-literal",
+      "owner": "Main.main",
       "kind": "hosted-output",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 4,
-          "column": 24
-        },
-        "start": {
-          "line": 4,
-          "column": 4
-        }
-      }
+      "surface": "Sys.println(String literal)"
     },
     {
+      "places": [
+        "+7:3..+7:8"
+      ],
       "featureId": "io",
       "alternative": null,
-      "id": "runtime.io.sys-println-literal.1",
-      "operationId": "sys-println-literal",
-      "kind": "hosted-output",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 6,
-          "column": 45
-        },
-        "start": {
-          "line": 6,
-          "column": 4
-        }
-      }
-    },
-    {
-      "featureId": "io",
-      "alternative": null,
-      "id": "runtime.io.sys-println-literal.2",
-      "operationId": "sys-println-literal",
-      "kind": "hosted-output",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 7,
-          "column": 20
-        },
-        "start": {
-          "line": 7,
-          "column": 3
-        }
-      }
-    },
-    {
-      "featureId": "io",
-      "alternative": null,
-      "id": "runtime.io.sys-println-literal.3",
-      "operationId": "sys-println-literal",
-      "kind": "hosted-output",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 8,
-          "column": 33
-        },
-        "start": {
-          "line": 8,
-          "column": 3
-        }
-      }
-    },
-    {
-      "featureId": "io",
-      "alternative": null,
-      "id": "runtime.io.trace-literal.4",
+      "id": "runtime.io.trace-literal.he0c4ef838af1980d",
       "operationId": "trace-literal",
+      "owner": "Main.main",
       "kind": "hosted-output",
-      "surface": "trace(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 9,
-          "column": 8
-        },
-        "start": {
-          "line": 9,
-          "column": 3
-        }
-      }
+      "surface": "trace(String literal)"
     },
     {
+      "places": [
+        "+2:4..+2:24",
+        "+4:4..+4:45",
+        "+5:3..+5:20",
+        "+6:3..+6:33"
+      ],
       "featureId": "string-literal",
       "alternative": null,
-      "id": "runtime.string-literal.static-value.10",
+      "id": "runtime.string-literal.static-value.h07074171d65d84be",
       "operationId": "static-value",
+      "owner": "Main.main",
       "kind": "direct-string-value",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 6,
-          "column": 45
-        },
-        "start": {
-          "line": 6,
-          "column": 4
-        }
-      }
+      "surface": "Sys.println(String literal)"
     },
     {
+      "places": [
+        "+1:30..+1:37",
+        "+1:40..+1:50"
+      ],
       "featureId": "string-literal",
       "alternative": null,
-      "id": "runtime.string-literal.static-value.11",
+      "id": "runtime.string-literal.static-value.h0a78224805e1023b",
       "operationId": "static-value",
+      "owner": "Main.selectLabel",
       "kind": "direct-string-value",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 7,
-          "column": 20
-        },
-        "start": {
-          "line": 7,
-          "column": 3
-        }
-      }
+      "surface": "static-haxe-string-view:String"
     },
     {
+      "places": [
+        "+7:3..+7:8"
+      ],
       "featureId": "string-literal",
       "alternative": null,
-      "id": "runtime.string-literal.static-value.12",
+      "id": "runtime.string-literal.static-value.h3900c46ddf01f600",
       "operationId": "static-value",
+      "owner": "Main.main",
       "kind": "direct-string-value",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 8,
-          "column": 33
-        },
-        "start": {
-          "line": 8,
-          "column": 3
-        }
-      }
+      "surface": "trace(String literal)"
     },
     {
+      "places": [
+        "+1:28..+1:35",
+        "+1:61..+1:71"
+      ],
       "featureId": "string-literal",
       "alternative": null,
-      "id": "runtime.string-literal.static-value.13",
+      "id": "runtime.string-literal.static-value.h5acb4b2f66379da0",
       "operationId": "static-value",
+      "owner": "Main.main",
       "kind": "direct-string-value",
-      "surface": "trace(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 9,
-          "column": 8
-        },
-        "start": {
-          "line": 9,
-          "column": 3
-        }
-      }
-    },
-    {
-      "featureId": "string-literal",
-      "alternative": null,
-      "id": "runtime.string-literal.static-value.5",
-      "operationId": "static-value",
-      "kind": "direct-string-value",
-      "surface": "static-haxe-string-view:String",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 22,
-          "column": 37
-        },
-        "start": {
-          "line": 22,
-          "column": 30
-        }
-      }
-    },
-    {
-      "featureId": "string-literal",
-      "alternative": null,
-      "id": "runtime.string-literal.static-value.6",
-      "operationId": "static-value",
-      "kind": "direct-string-value",
-      "surface": "static-haxe-string-view:String",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 22,
-          "column": 50
-        },
-        "start": {
-          "line": 22,
-          "column": 40
-        }
-      }
-    },
-    {
-      "featureId": "string-literal",
-      "alternative": null,
-      "id": "runtime.string-literal.static-value.7",
-      "operationId": "static-value",
-      "kind": "direct-string-value",
-      "surface": "static-haxe-string-view:String",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 3,
-          "column": 35
-        },
-        "start": {
-          "line": 3,
-          "column": 28
-        }
-      }
-    },
-    {
-      "featureId": "string-literal",
-      "alternative": null,
-      "id": "runtime.string-literal.static-value.8",
-      "operationId": "static-value",
-      "kind": "direct-string-value",
-      "surface": "static-haxe-string-view:String",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 3,
-          "column": 71
-        },
-        "start": {
-          "line": 3,
-          "column": 61
-        }
-      }
-    },
-    {
-      "featureId": "string-literal",
-      "alternative": null,
-      "id": "runtime.string-literal.static-value.9",
-      "operationId": "static-value",
-      "kind": "direct-string-value",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 4,
-          "column": 24
-        },
-        "start": {
-          "line": 4,
-          "column": 4
-        }
-      }
+      "surface": "static-haxe-string-view:String"
     }
   ],
   "requestedPolicy": "auto",
   "defines": [],
   "planPurpose": "compiler-program",
-  "algorithm": "hxc-runtime-plan-v2",
+  "algorithm": "hxc-runtime-plan-v3",
   "policyProvenance": "profile-preset:portable"
 }

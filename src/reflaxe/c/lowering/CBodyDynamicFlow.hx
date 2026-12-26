@@ -4,6 +4,7 @@ package reflaxe.c.lowering;
 import haxe.macro.Context;
 import haxe.macro.Type;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 
 /** One value that can reach a read; `value` is `null` when it comes from elsewhere. */
 typedef CBodyDynamicDefinition = {
@@ -82,7 +83,9 @@ class CBodyDynamicFlow {
 	public function new(body:TypedExpr, isDynamic:Type->Bool, coversEveryValue:(subject:TypedExpr, cases:Array<CBodyDynamicSwitchArm>) -> Bool) {
 		this.isDynamic = isDynamic;
 		this.coversEveryValue = coversEveryValue;
+		CPhaseTiming.recordBodyWalk();
 		collectClosureUses(body);
+		CPhaseTiming.recordBodyWalk();
 		visit(body, new FlowState());
 	}
 
@@ -109,6 +112,7 @@ class CBodyDynamicFlow {
 		final declaredDepths:Map<Int, Int> = [];
 		final captured:Map<Int, Bool> = [];
 		function collect(expression:TypedExpr, depth:Int):Void {
+			CPhaseTiming.recordNodeVisit();
 			var childDepth = depth;
 			switch expression.expr {
 				case TVar(variable, value) if (isDynamic(variable.t)):
@@ -164,6 +168,7 @@ class CBodyDynamicFlow {
 	function visit(expression:Null<TypedExpr>, before:Null<FlowState>):Null<FlowState> {
 		if (expression == null || before == null)
 			return before;
+		CPhaseTiming.recordNodeVisit();
 		return switch expression.expr {
 			case TLocal(variable):
 				if (isDynamic(variable.t))
@@ -305,6 +310,7 @@ class CBodyDynamicFlow {
 	function withAllWrites(body:TypedExpr, before:FlowState):FlowState {
 		final result = before.copy();
 		function collect(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TBinop(OpAssign, left, right):
 					final variable = assignedLocal(left);

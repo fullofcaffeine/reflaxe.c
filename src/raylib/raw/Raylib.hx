@@ -84,6 +84,11 @@ extern class Raylib {
 	public static function DrawText(text:c.CString, posX:c.Int32, posY:c.Int32, fontSize:c.Int32, color:Color):Void;
 
 	/**
+	 * Borrows `Font` only while this call executes.
+	 */
+	public static function DrawTextEx(font:Font, text:c.CString, position:Vector2, fontSize:c.Float32, spacing:c.Float32, tint:Color):Void;
+
+	/**
 	 * Borrows `Texture2D` only while this call executes.
 	 */
 	public static function DrawTexturePro(texture:Texture2D, source:Rectangle, dest:Rectangle, origin:Vector2, rotation:c.Float32, tint:Color):Void;
@@ -102,9 +107,16 @@ extern class Raylib {
 
 	public static function GetFPS():c.Int32;
 
+	public static function GetFontDefault():Font;
+
 	public static function GetFrameTime():c.Float32;
 
 	public static function GetGamepadAxisMovement(gamepad:c.Int32, axis:c.Int32):c.Float32;
+
+	/**
+	 * Borrows `Font` only while this call executes.
+	 */
+	public static function GetGlyphIndex(font:Font, codepoint:c.Int32):c.Int32;
 
 	public static function GetMouseDelta():Vector2;
 
@@ -127,6 +139,11 @@ extern class Raylib {
 	public static function InitWindow(width:c.Int32, height:c.Int32, title:c.CString):Void;
 
 	public static function IsCursorHidden():Bool;
+
+	/**
+	 * Borrows `Font` for this call and does not change ownership.
+	 */
+	public static function IsFontValid(font:Font):Bool;
 
 	public static function IsGamepadAvailable(gamepad:c.Int32):Bool;
 
@@ -163,6 +180,14 @@ extern class Raylib {
 	public static function IsWindowResized():Bool;
 
 	/**
+	 * Returns one caller-owned `Font` when valid.
+	 * LoadFontFromMemory returns Raylib's own built-in font when it cannot parse the bytes, and IsFontValid accepts that font; callers also ask GetGlyphIndex for a character that only their font has. Raylib trusts the bytes, so callers verify exactly these bytes first. UnloadFont ignores the built-in font.
+	 * Call `UnloadFont` exactly once before closing the graphics device.
+	 */
+	public static function LoadFontFromMemory(fileType:c.CString, fileData:c.Ref<c.UInt8>, dataSize:c.Int32, fontSize:c.Int32, codepoints:c.Ref<c.Int32>,
+		codepointCount:c.Int32):Font;
+
+	/**
 	 * Returns one caller-owned `Model` when valid.
 	 * LoadModel may return an invalid value; callers check IsModelValid before drawing and do not unload a value that never became valid.
 	 * Call `UnloadModel` exactly once before closing the graphics device.
@@ -175,6 +200,11 @@ extern class Raylib {
 	 * Call `UnloadTexture` exactly once before closing the graphics device.
 	 */
 	public static function LoadTexture(fileName:c.CStringRef):Texture2D;
+
+	/**
+	 * Borrows `Font` only while this call executes.
+	 */
+	public static function MeasureTextEx(font:Font, text:c.CString, fontSize:c.Float32, spacing:c.Float32):Vector2;
 
 	public static function SetConfigFlags(flags:c.UInt32):Void;
 
@@ -189,6 +219,12 @@ extern class Raylib {
 	public static function SetWindowSize(width:c.Int32, height:c.Int32):Void;
 
 	public static function TakeScreenshot(fileName:c.CString):Void;
+
+	/**
+	 * Releases the one native resource owned by `Font`.
+	 * Treat every copied value as an alias; do not use or unload any alias afterward.
+	 */
+	public static function UnloadFont(font:Font):Void;
 
 	/**
 	 * Releases the one native resource owned by `Model`.

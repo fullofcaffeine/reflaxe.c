@@ -4329,6 +4329,8 @@ class CBodyEmitter {
 						addUnique(headers, "hxrt/string_float.h");
 					case IRIOCall({dispatch: IRCDRuntime("array-join", "join")}):
 						addUnique(headers, "hxrt/array_join.h");
+					case IRIOCall({dispatch: IRCDRuntime("gc-iterator", _)}):
+						addUnique(headers, "hxrt/gc_iterator.h");
 					case IRIOCall({dispatch: IRCDRuntime("bytes-string", "get-string-utf8" | "to-hex")}):
 						addUnique(headers, "hxrt/bytes_string.h");
 					case IRIOBinary("haxe.string.equal" | "haxe.string.equal.left-non-null" | "haxe.string.equal.right-non-null" | "haxe.string.equal.non-null" | "haxe.string.not-equal" | "haxe.string.not-equal.left-non-null" | "haxe.string.not-equal.right-non-null" | "haxe.string.not-equal.non-null",
@@ -7606,7 +7608,7 @@ class CBodyEmitter {
 			case IRCDRuntime("object-map", _) | IRCDRuntime("enum-value-map", _) | IRCDRuntime("gc-string-map", _):
 				emitTypedMapCall(statements, values, referencedValues, instruction, call, temporaryNames, lineDirectives, boundsAbortName, fn);
 				return false;
-			case IRCDRuntime("iterator", _):
+			case IRCDRuntime("iterator", _) | IRCDRuntime("gc-iterator", _):
 				emitIteratorCall(statements, values, referencedValues, instruction, call, temporaryNames, lineDirectives, boundsAbortName, fn);
 				return false;
 			case IRCDRuntime("bytes", _):
@@ -8113,8 +8115,15 @@ class CBodyEmitter {
 	/** Emit validator-approved shared-cursor Iterator operations. */
 	function emitIteratorCall(statements:Array<CStmt>, values:Map<String, CExpr>, referencedValues:Map<String, Bool>, instruction:HxcIRInstruction,
 			call:HxcIRCall, temporaryNames:Map<String, CIdentifier>, lineDirectives:Bool, boundsAbortName:Null<CIdentifier>, fn:HxcIRFunction):Void {
+		var collectorArguments:Array<CExpr> = [];
 		final operation = switch call.dispatch {
 			case IRCDRuntime("iterator", value): value;
+			case IRCDRuntime("gc-iterator", value):
+				final program = managedProgram;
+				if (program == null)
+					return fail(("collector-owned Array cursor `" + instruction.id + "` has no executable collector context"));
+				collectorArguments = [EUnary(AddressOf, EIdentifier(program.collector))];
+				value;
 			case _: return fail(("Iterator emitter received a non-Iterator call in `" + fn.id + "`"));
 		};
 		final result = requireResult(instruction, fn.id);
@@ -8137,10 +8146,11 @@ class CBodyEmitter {
 		}));
 		switch operation {
 			case "create-array-values":
-				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNIteratorCreateArrayValues)), [
+				final create = collectorArguments.length == 0 ? CBRNIteratorCreateArrayValues : CBRNGcIteratorCreateArrayValues;
+				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(create)), collectorArguments.concat([
 					requireValue(values, call.arguments[0], fn.id),
 					EUnary(AddressOf, EIdentifier(temporary))
-				]), boundsAbortName, instruction.id, fn.id);
+				])), boundsAbortName, instruction.id, fn.id);
 			case "create-array-key-values":
 				final iteratorElement = switch result.type {
 					case IRTInstance(iteratorId): iteratorElementTypes.get(iteratorId);
@@ -8151,14 +8161,15 @@ class CBodyEmitter {
 					case _: return fail(("Array keyValueIterator `" + instruction.id + "` lost its pair aggregate"));
 				};
 				final pairType = new CType(TStruct(requireAggregateTag(pairId)));
-				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNIteratorCreateArrayPairs)), [
+				final create = collectorArguments.length == 0 ? CBRNIteratorCreateArrayPairs : CBRNGcIteratorCreateArrayPairs;
+				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(create)), collectorArguments.concat([
 					requireValue(values, call.arguments[0], fn.id),
 					ESizeOfType(pairType, DName(null)),
 					EAlignOfType(pairType, DName(null)),
 					EOffsetOf(pairType, DName(null), requireAggregateFieldName(pairId, "key", instruction.id, fn.id)),
 					EOffsetOf(pairType, DName(null), requireAggregateFieldName(pairId, "value", instruction.id, fn.id)),
 					EUnary(AddressOf, EIdentifier(temporary))
-				]), boundsAbortName, instruction.id, fn.id);
+				])), boundsAbortName, instruction.id, fn.id);
 			case "has-next":
 				emitStatusAbort(statements, ECall(EIdentifier(CBodyRuntimeNames.identifier(CBRNIteratorHasNext)), [
 					requireValue(values, call.arguments[0], fn.id),

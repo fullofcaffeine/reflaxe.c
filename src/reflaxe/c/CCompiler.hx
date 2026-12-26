@@ -168,7 +168,9 @@ class CCompiler {
 			final analysisTimer = CPhaseTiming.start(CPWholeProgramAnalysis);
 			final entryFunctionId = CBodyLowering.functionId(input.declarationPath, input.fieldName);
 			CPhaseTiming.startProgressDetail("static initialization analysis");
+			final staticInitializationTimer = CPhaseTiming.startDetail(CDTAnalysisStaticInitialization);
 			final staticInitialization = new CStaticInitializationPlanner().plan(program, entryFunctionId);
+			CPhaseTiming.stopDetail(staticInitializationTimer);
 			CPhaseTiming.stopProgressDetail("static initialization analysis");
 			context.setStaticInitialization(staticInitialization.snapshot);
 			CPhaseTiming.startProgressDetail("reachable function graph analysis");
@@ -564,7 +566,11 @@ class CCompiler {
 		final reconciliationTimer = CPhaseTiming.startDetail(CDTRuntimeRequirementReconciliation);
 		final candidates:Array<RuntimeRequirementCandidate> = [];
 		for (requirement in runtimeRequirements) {
-			candidates.push(new RuntimeRequirementCandidate(RuntimeFeatureId.parse(requirement.featureId), requirement.operationId, requirement.kind,
+			final owner = requirement.owner;
+			if (owner == null)
+				throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError,
+					'runtime requirement `${requirement.surface}` has no owning Haxe declaration', [requirement.featureId]);
+			candidates.push(new RuntimeRequirementCandidate(owner, RuntimeFeatureId.parse(requirement.featureId), requirement.operationId, requirement.kind,
 				requirement.surface, requirement.source));
 		}
 		final analysis = new RuntimeRequirementAnalyzer().analyze(program, candidates);
@@ -586,19 +592,22 @@ class CCompiler {
 		return false;
 	}
 
+	/**
+		Find the source line for a runtime failure.
+
+		The error lists its places in source order. A field of a stored type is such
+		a place, but it has no compiler position, so the first place that has one is
+		used. The entry function is only the last choice.
+	**/
 	static function runtimeErrorPosition(error:RuntimeFeatureError, requirements:Array<CBodyRuntimeRequirement>, fallback:Position):Position {
-		final source = error.primarySource;
-		if (source != null) {
-			for (requirement in requirements) {
-				if (requirement.source.file == source.file
-					&& requirement.source.startLine == source.startLine
-					&& requirement.source.startColumn == source.startColumn
-					&& requirement.source.endLine == source.endLine
-					&& requirement.source.endColumn == source.endColumn) {
-					if (requirement.position != null)
-						return requirement.position;
-				}
-			}
+		final positions:Map<String, Position> = [];
+		for (requirement in requirements)
+			if (requirement.position != null)
+				positions.set(requirement.source.display(), requirement.position);
+		for (source in error.sources) {
+			final position = positions.get(source.display());
+			if (position != null)
+				return position;
 		}
 		return fallback;
 	}

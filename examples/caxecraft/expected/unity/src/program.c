@@ -76,7 +76,11 @@ _Static_assert(offsetof(struct hxc_caxecraft_domain_StepInput, hxc_moveZ) >= off
 
 _Static_assert(_Alignof(struct hxc_caxecraft_domain_StepInput) >= _Alignof(double), "closed record hxc_caxecraft_domain_StepInput alignment admits field 2");
 
-_Static_assert(sizeof(struct hxc_caxecraft_domain_StepInput) >= offsetof(struct hxc_caxecraft_domain_StepInput, hxc_moveZ) + sizeof(double), "closed record hxc_caxecraft_domain_StepInput size contains its final field");
+_Static_assert(offsetof(struct hxc_caxecraft_domain_StepInput, hxc_run) >= offsetof(struct hxc_caxecraft_domain_StepInput, hxc_moveZ) + sizeof(double), "closed record hxc_caxecraft_domain_StepInput field 3 follows the prior field without overlap");
+
+_Static_assert(_Alignof(struct hxc_caxecraft_domain_StepInput) >= _Alignof(bool), "closed record hxc_caxecraft_domain_StepInput alignment admits field 3");
+
+_Static_assert(sizeof(struct hxc_caxecraft_domain_StepInput) >= offsetof(struct hxc_caxecraft_domain_StepInput, hxc_run) + sizeof(bool), "closed record hxc_caxecraft_domain_StepInput size contains its final field");
 
 _Static_assert(offsetof(struct hxc_caxecraft_domain_AxisMove, hxc_blocked) == 0, "closed record hxc_caxecraft_domain_AxisMove first field begins at offset zero");
 
@@ -157,11 +161,11 @@ int32_t hxc_caxecraft_domain_CaxecraftTrace_collisionTrace(void)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n0 = hxc_caxecraft_domain_CharacterPhysics_body(5.5, 1.0, 5.5);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_state = hxc_l_tmp_call_result_n0;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n1 = hxc_l_state;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n2 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 0.5, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n2 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 0.5, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n3 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n1, hxc_l_tmp_call_result_n2);
   hxc_l_state = hxc_l_tmp_call_result_n3;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n4 = hxc_l_state;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n5 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n5 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n6 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n4, hxc_l_tmp_call_result_n5);
   hxc_l_state = hxc_l_tmp_call_result_n6;
   int32_t hxc_l_hash = hxc_f64_to_i32_saturating(hxc_l_state.hxc_x * 1000.0);
@@ -291,7 +295,7 @@ int32_t hxc_caxecraft_domain_CaxecraftTrace_propertyTrace(int32_t hxc_l_seed)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n15 = hxc_l_state;
   double hxc_l_tmp_load_result_n16 = hxc_l_moveX;
   double hxc_l_tmp_load_result_n17 = hxc_l_moveZ;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n19 = hxc_caxecraft_domain_CharacterPhysics_input(hxc_l_tmp_load_result_n16, hxc_l_tmp_load_result_n17, hxc_l_jump);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n19 = hxc_caxecraft_domain_CharacterPhysics_input(hxc_l_tmp_load_result_n16, hxc_l_tmp_load_result_n17, hxc_l_jump, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n20 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n6, hxc_l_tmp_load_result_n15, hxc_l_tmp_call_result_n19);
   hxc_l_state = hxc_l_tmp_call_result_n20;
   int32_t hxc_l_tmp_call_result_n21 = hxc_caxecraft_domain_World_stateHash(hxc_l_cells, hxc_l_tmp_length_n2);
@@ -1307,9 +1311,30 @@ int32_t hxc_caxecraft_domain_CharacterPhysics_floorToInt(double hxc_l_value)
   return hxc_i32_subtract_wrapping(hxc_l_truncated, 1);
 }
 
-struct hxc_caxecraft_domain_StepInput hxc_caxecraft_domain_CharacterPhysics_input(double hxc_l_moveX, double hxc_l_moveZ, bool hxc_l_jump)
+struct hxc_caxecraft_domain_StepInput hxc_caxecraft_domain_CharacterPhysics_input(double hxc_l_moveX, double hxc_l_moveZ, bool hxc_l_jump, bool hxc_l_run)
 {
-  return (struct hxc_caxecraft_domain_StepInput){ .hxc_jump = hxc_l_jump, .hxc_moveX = hxc_l_moveX, .hxc_moveZ = hxc_l_moveZ };
+  return (struct hxc_caxecraft_domain_StepInput){ .hxc_jump = hxc_l_jump, .hxc_moveX = hxc_l_moveX, .hxc_moveZ = hxc_l_moveZ, .hxc_run = hxc_l_run };
+}
+
+double hxc_caxecraft_domain_CharacterPhysics_levelSpeed(struct hxc_caxecraft_domain_CharacterBody hxc_l_state, struct hxc_caxecraft_domain_StepInput hxc_l_command)
+{
+  bool hxc_l_tmp_record_field_project_n0 = hxc_l_command.hxc_run;
+  bool hxc_l_tmp_short_circuit_result_n2 = hxc_l_tmp_record_field_project_n0;
+  if (hxc_l_tmp_record_field_project_n0)
+  {
+    hxc_l_tmp_short_circuit_result_n2 = hxc_l_state.hxc_grounded;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n2 = hxc_l_tmp_short_circuit_result_n2;
+  bool hxc_l_tmp_short_circuit_result_n3 = hxc_l_tmp_short_circuit_load_result_n2;
+  if (hxc_l_tmp_short_circuit_load_result_n2)
+  {
+    hxc_l_tmp_short_circuit_result_n3 = !hxc_l_command.hxc_jump;
+  }
+  if (!hxc_l_tmp_short_circuit_result_n3)
+  {
+    return 4.0;
+  }
+  return 5.6;
 }
 
 struct hxc_caxecraft_domain_AxisMove hxc_caxecraft_domain_CharacterPhysics_moveAxis(const uint8_t *hxc_l_cells, size_t hxc_l_length, double hxc_l_x, double hxc_l_y, double hxc_l_z, double hxc_l_delta, int32_t hxc_l_axis)
@@ -1564,30 +1589,32 @@ struct hxc_caxecraft_domain_CharacterBody hxc_caxecraft_domain_CharacterPhysics_
     struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n4 = hxc_caxecraft_domain_CharacterPhysics_recoverSpawn(hxc_l_cells, hxc_l_length, hxc_l_original);
     hxc_l_state = hxc_l_tmp_call_result_n4;
   }
-  double hxc_l_velocityX = hxc_l_command.hxc_moveX * 4.0;
-  double hxc_l_velocityZ = hxc_l_command.hxc_moveZ * 4.0;
-  bool hxc_l_tmp_record_field_project_n7 = hxc_l_command.hxc_jump;
-  bool hxc_l_tmp_short_circuit_result_n8 = hxc_l_tmp_record_field_project_n7;
-  if (hxc_l_tmp_record_field_project_n7)
+  double hxc_l_tmp_call_result_n6 = hxc_caxecraft_domain_CharacterPhysics_levelSpeed(hxc_l_state, hxc_l_command);
+  double hxc_l_speed = hxc_l_tmp_call_result_n6;
+  double hxc_l_velocityX = hxc_l_command.hxc_moveX * hxc_l_speed;
+  double hxc_l_velocityZ = hxc_l_command.hxc_moveZ * hxc_l_speed;
+  bool hxc_l_tmp_record_field_project_n11 = hxc_l_command.hxc_jump;
+  bool hxc_l_tmp_short_circuit_result_n9 = hxc_l_tmp_record_field_project_n11;
+  if (hxc_l_tmp_record_field_project_n11)
   {
-    hxc_l_tmp_short_circuit_result_n8 = hxc_l_state.hxc_grounded;
+    hxc_l_tmp_short_circuit_result_n9 = hxc_l_state.hxc_grounded;
   }
-  bool hxc_l_tmp_short_circuit_load_result_n9 = hxc_l_tmp_short_circuit_result_n8;
-  double hxc_l_tmp_conditional_result_n9 = 0.0;
-  if (hxc_l_tmp_short_circuit_load_result_n9)
+  bool hxc_l_tmp_short_circuit_load_result_n13 = hxc_l_tmp_short_circuit_result_n9;
+  double hxc_l_tmp_conditional_result_n10 = 0.0;
+  if (hxc_l_tmp_short_circuit_load_result_n13)
   {
-    hxc_l_tmp_conditional_result_n9 = 6.5;
+    hxc_l_tmp_conditional_result_n10 = 6.5;
   }
   else
   {
-    hxc_l_tmp_conditional_result_n9 = hxc_l_state.hxc_velocityY + -0.9;
+    hxc_l_tmp_conditional_result_n10 = hxc_l_state.hxc_velocityY + -0.9;
   }
-  double hxc_l_velocityY = hxc_l_tmp_conditional_result_n9;
-  struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n12 = hxc_l_state;
-  double hxc_l_tmp_load_result_n13 = hxc_l_velocityX;
-  double hxc_l_tmp_load_result_n14 = hxc_l_velocityY;
-  struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n16 = hxc_caxecraft_domain_CharacterPhysics_resolveVelocity(hxc_l_cells, hxc_l_length, hxc_l_tmp_load_result_n12, hxc_l_tmp_load_result_n13, hxc_l_tmp_load_result_n14, hxc_l_velocityZ);
-  return hxc_l_tmp_call_result_n16;
+  double hxc_l_velocityY = hxc_l_tmp_conditional_result_n10;
+  struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n16 = hxc_l_state;
+  double hxc_l_tmp_load_result_n17 = hxc_l_velocityX;
+  double hxc_l_tmp_load_result_n18 = hxc_l_velocityY;
+  struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n20 = hxc_caxecraft_domain_CharacterPhysics_resolveVelocity(hxc_l_cells, hxc_l_length, hxc_l_tmp_load_result_n16, hxc_l_tmp_load_result_n17, hxc_l_tmp_load_result_n18, hxc_l_velocityZ);
+  return hxc_l_tmp_call_result_n20;
 }
 
 enum hxc_caxecraft_domain_BlockKind hxc_caxecraft_domain_WorldRead_query(const uint8_t *hxc_l_view, size_t hxc_l_length, struct hxc_caxecraft_domain_BlockCoord hxc_l_coord)
@@ -2066,7 +2093,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
     return 39;
   }
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n152 = hxc_l_player;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n153 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n153 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n154 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n152, hxc_l_tmp_call_result_n153);
   hxc_l_player = hxc_l_tmp_call_result_n154;
   bool hxc_l_tmp_record_field_load_result_n155 = hxc_l_player.hxc_grounded;
@@ -2088,7 +2115,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
     return 30;
   }
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n162 = hxc_l_player;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n163 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n163 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n164 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n162, hxc_l_tmp_call_result_n163);
   hxc_l_player = hxc_l_tmp_call_result_n164;
   bool hxc_l_tmp_record_field_load_result_n165 = hxc_l_player.hxc_grounded;
@@ -2114,7 +2141,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n174 = hxc_caxecraft_domain_CharacterPhysics_body(5.7, 1.0, 5.2);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_slider = hxc_l_tmp_call_result_n174;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n175 = hxc_l_slider;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n176 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 1.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n176 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 1.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n177 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n175, hxc_l_tmp_call_result_n176);
   hxc_l_slider = hxc_l_tmp_call_result_n177;
   bool hxc_l_tmp_call_result_n179 = hxc_caxecraft_qa_DomainProbe_near(hxc_l_slider.hxc_x, 5.7);
@@ -2147,7 +2174,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n191 = hxc_caxecraft_domain_CharacterPhysics_body(5.7, 1.0, 5.7);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_corner = hxc_l_tmp_call_result_n191;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n192 = hxc_l_corner;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n193 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 1.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n193 = hxc_caxecraft_domain_CharacterPhysics_input(1.0, 1.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n194 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n192, hxc_l_tmp_call_result_n193);
   hxc_l_corner = hxc_l_tmp_call_result_n194;
   bool hxc_l_tmp_call_result_n196 = hxc_caxecraft_qa_DomainProbe_near(hxc_l_corner.hxc_x, 5.7);
@@ -2180,11 +2207,11 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n208 = hxc_caxecraft_domain_CharacterPhysics_body(4.5, 1.0, 4.5);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_ceiling = hxc_l_tmp_call_result_n208;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n209 = hxc_l_ceiling;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n210 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n210 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n211 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n209, hxc_l_tmp_call_result_n210);
   hxc_l_ceiling = hxc_l_tmp_call_result_n211;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n212 = hxc_l_ceiling;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n213 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n213 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, true, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n214 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n212, hxc_l_tmp_call_result_n213);
   hxc_l_ceiling = hxc_l_tmp_call_result_n214;
   int32_t hxc_l_ceilingTicks = 0;
@@ -2195,7 +2222,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
       break;
     }
     struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n216 = hxc_l_ceiling;
-    struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n217 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false);
+    struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n217 = hxc_caxecraft_domain_CharacterPhysics_input(0.0, 0.0, false, false);
     struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n218 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n216, hxc_l_tmp_call_result_n217);
     hxc_l_ceiling = hxc_l_tmp_call_result_n218;
     hxc_l_ceilingTicks = hxc_i32_add_wrapping(hxc_l_ceilingTicks, 1);
@@ -2221,7 +2248,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n227 = hxc_caxecraft_domain_CharacterPhysics_body(0.31, 1.0, 0.31);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_boundary = hxc_l_tmp_call_result_n227;
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n228 = hxc_l_boundary;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n229 = hxc_caxecraft_domain_CharacterPhysics_input(-1.0, -1.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n229 = hxc_caxecraft_domain_CharacterPhysics_input(-1.0, -1.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n230 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n228, hxc_l_tmp_call_result_n229);
   hxc_l_boundary = hxc_l_tmp_call_result_n230;
   double hxc_l_tmp_record_field_load_result_n231 = hxc_l_boundary.hxc_x;
@@ -2241,7 +2268,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n237 = hxc_caxecraft_domain_World_coord(11, 2, 10);
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n237, hxc_caxecraft_domain_BlockKind_Stone);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_load_result_n239 = hxc_l_tunnel;
-  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n240 = hxc_caxecraft_domain_CharacterPhysics_input(20.0, 0.0, false);
+  struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n240 = hxc_caxecraft_domain_CharacterPhysics_input(20.0, 0.0, false, false);
   struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n241 = hxc_caxecraft_domain_CharacterPhysics_step(hxc_l_view, hxc_l_tmp_length_n2, hxc_l_tmp_load_result_n239, hxc_l_tmp_call_result_n240);
   hxc_l_tunnel = hxc_l_tmp_call_result_n241;
   if (!(hxc_l_tunnel.hxc_x > 10.701))

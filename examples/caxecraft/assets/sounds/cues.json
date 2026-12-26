@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "masterVolumePercent": 50,
+  "maximumVoices": 6,
+  "cues": [
+    {
+      "id": "goal",
+      "visibleSign": "A short sign says that the goal is reached.",
+      "file": "sounds/goal.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 1000,
+      "maximumVoices": 1,
+      "recipe": {
+        "milliseconds": 900,
+        "startHertz": 523,
+        "endHertz": 784,
+        "tone": 256,
+        "noise": 0,
+        "brightness": 256,
+        "attackMilliseconds": 10,
+        "peak": 12000
+      }
+    },
+    {
+      "id": "mark-lights",
+      "visibleSign": "The stone mark lights up in front and behind.",
+      "file": "sounds/mark-lights.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 200,
+      "maximumVoices": 1,
+      "recipe": {
+        "milliseconds": 300,
+        "startHertz": 440,
+        "endHertz": 660,
+        "tone": 256,
+        "noise": 0,
+        "brightness": 256,
+        "attackMilliseconds": 10,
+        "peak": 9000
+      }
+    },
+    {
+      "id": "marks-go-out",
+      "visibleSign": "All stone marks go dark, and a short text says so.",
+      "file": "sounds/marks-go-out.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 200,
+      "maximumVoices": 1,
+      "recipe": {
+        "milliseconds": 360,
+        "startHertz": 420,
+        "endHertz": 280,
+        "tone": 256,
+        "noise": 0,
+        "brightness": 256,
+        "attackMilliseconds": 12,
+        "peak": 9000
+      }
+    },
+    {
+      "id": "menu",
+      "visibleSign": "The highlight moves, or the screen changes.",
+      "file": "sounds/menu.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 60,
+      "maximumVoices": 2,
+      "recipe": {
+        "milliseconds": 70,
+        "startHertz": 520,
+        "endHertz": 520,
+        "tone": 256,
+        "noise": 0,
+        "brightness": 256,
+        "attackMilliseconds": 6,
+        "peak": 8000
+      }
+    },
+    {
+      "id": "mine",
+      "visibleSign": "The block goes away, and its item appears in the hotbar.",
+      "file": "sounds/mine.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 80,
+      "maximumVoices": 2,
+      "recipe": {
+        "milliseconds": 140,
+        "startHertz": 260,
+        "endHertz": 150,
+        "tone": 120,
+        "noise": 190,
+        "brightness": 90,
+        "attackMilliseconds": 5,
+        "peak": 12000
+      }
+    },
+    {
+      "id": "pick-up",
+      "visibleSign": "The item goes away in the world and appears in the hotbar or as worn equipment.",
+      "file": "sounds/pick-up.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 120,
+      "maximumVoices": 2,
+      "recipe": {
+        "milliseconds": 220,
+        "startHertz": 620,
+        "endHertz": 930,
+        "tone": 256,
+        "noise": 0,
+        "brightness": 256,
+        "attackMilliseconds": 8,
+        "peak": 11000
+      }
+    },
+    {
+      "id": "place",
+      "visibleSign": "The block appears.",
+      "file": "sounds/place.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 80,
+      "maximumVoices": 2,
+      "recipe": {
+        "milliseconds": 120,
+        "startHertz": 320,
+        "endHertz": 190,
+        "tone": 200,
+        "noise": 90,
+        "brightness": 60,
+        "attackMilliseconds": 7,
+        "peak": 12000
+      }
+    },
+    {
+      "id": "vault-gate-opens",
+      "visibleSign": "The gate is gone, the wave sign lights up, and a short text says so.",
+      "file": "sounds/vault-gate-opens.wav",
+      "volumePercent": 100,
+      "repeatMilliseconds": 200,
+      "maximumVoices": 1,
+      "recipe": {
+        "milliseconds": 800,
+        "startHertz": 240,
+        "endHertz": 320,
+        "tone": 170,
+        "noise": 110,
+        "brightness": 60,
+        "attackMilliseconds": 30,
+        "peak": 9000
+      }
+    }
+  ],
+  "effects": [
+    {
+      "effect": "caxecraft:berry-pickup",
+      "cue": "pick-up"
+    },
+    {
+      "effect": "caxecraft:mark-lights",
+      "cue": "mark-lights"
+    },
+    {
+      "effect": "caxecraft:marks-go-out",
+      "cue": "marks-go-out"
+    },
+    {
+      "effect": "caxecraft:vault-gate-opens",
+      "cue": "vault-gate-opens"
+    }
+  ]
+}

@@ -27,6 +27,7 @@ enum abstract GameplayMessage(Int) {
 	var ReturnPrompt = 14;
 	var EnemyHitWarning = 15;
 	var EnemyVulnerable = 16;
+	var ItemOnGround = 17;
 }
 
 /** Return the locale-independent CAXEMAP key for one gameplay notice. */
@@ -48,5 +49,6 @@ function gameplayMessageId(message:GameplayMessage):MessageId {
 		case ReturnPrompt: "return_prompt";
 		case EnemyHitWarning: "enemy_hit_warning";
 		case EnemyVulnerable: "enemy_vulnerable";
+		case ItemOnGround: "item_on_ground";
 	});
 }

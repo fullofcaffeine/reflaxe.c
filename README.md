@@ -22,7 +22,7 @@
 </p>
 
 <p align="center"><em>
-  Caxecraft, the voxel game of this project, in our development version. Its rules, world, and app are written in Haxe,<br>
+  Caxecraft, the voxel game in this repository. Its rules, world, and app are written in Haxe,<br>
   compiled to C11 by reflaxe.c, and drawn with Raylib.
 </em></p>
 
@@ -159,10 +159,6 @@ A compiler can pass small tests and still fail on a real program. So this
 repository also contains a real one: [Caxecraft](examples/caxecraft/), a small
 voxel adventure with its own story, puzzles, and level editor. When the game
 finds a gap in the compiler, we fix the compiler, not the game.
-
-The pictures show our development version. Its new story opening arrives in this
-repository in the next small pull requests, so your first level can still look
-different.
 
 <table>
   <tr>

@@ -770,8 +770,8 @@ def validate_project(root: Path, *, profile: str, build: str) -> dict[str, objec
         initialization_plan.get("schemaVersion") != 1
         or initialization_plan.get("strategy") != "eager-haxe-type-order"
         or initialization_plan.get("runtimeFeatures") != []
-        or runtime_plan.get("schemaVersion") != 2
-        or runtime_plan.get("algorithm") != "hxc-runtime-plan-v2"
+        or runtime_plan.get("schemaVersion") != 3
+        or runtime_plan.get("algorithm") != "hxc-runtime-plan-v3"
         or runtime_plan.get("profile") != profile
         or runtime_plan.get("resolvedPolicy") != "none"
         or runtime_plan.get("status") != "analyzed-runtime-free"

@@ -1,7 +1,47 @@
 package caxecraft.qa;
 
+import caxecraft.app.ConversationFlow.conversationSpeakerLabel;
+import caxecraft.app.EditorLayout.EditorLayout;
+import caxecraft.app.EditorLayout.EditorOpenPanel;
+import caxecraft.app.EditorLayout.EditorPanelFacts;
+import caxecraft.app.EditorLayout.EditorWorldCover;
+import caxecraft.app.EditorLayout.editorBlockStrip;
+import caxecraft.app.EditorLayout.editorConnectEnd;
+import caxecraft.app.EditorLayout.editorDetailsArea;
+import caxecraft.app.EditorLayout.editorDetailsRows;
+import caxecraft.app.EditorLayout.editorFirstRuleEnd;
+import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorLeaveLayout;
+import caxecraft.app.EditorLayout.editorMainArea;
+import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorLayout.editorMorePanel;
+import caxecraft.app.EditorLayout.editorOpenPanel;
+import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.EditorPicture;
+import caxecraft.app.EditorLayout.worldOwnsPoint;
+import caxecraft.app.EditorPalette.editorContrast;
+import caxecraft.app.EditorPalette.editorTextPairs;
+import caxecraft.app.EditorPointer;
+import caxecraft.app.EditorPointer.EditorGesture;
+import caxecraft.app.EditorPointer.EditorPointerKind;
+import caxecraft.app.EditorPointer.cancelEditorPointer;
+import caxecraft.app.EditorPointer.initialEditorPointer;
+import caxecraft.app.EditorPointer.nativeWidgetsMayPress;
+import caxecraft.app.EditorPointer.nextEditorPointer;
+import caxecraft.app.EditorPointer.restEditorPointer;
+import caxecraft.app.EditorPointer.tappedIn;
+import caxecraft.app.HudLayout.HudRectangle;
+import caxecraft.localization.EditorScreenMessage;
+import caxecraft.localization.EditorScreenMessage.EditorHelpDevice;
+import caxecraft.localization.EditorScreenMessage.EditorHelpTopic;
+import caxecraft.localization.EditorScreenMessage.editorHelpMessage;
+import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
+import caxecraft.localization.EditorScreenMessage.nextEditorHelpDevice;
+import caxecraft.content.ContentPackageStore;
+import caxecraft.qa.KeyDoorProbe.checkKeyDoor;
+import caxecraft.qa.LevelProblemProbe.checkStoppedTestPlay;
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.editor.EditorActionPalette.availableScenarioActions;
-import caxecraft.editor.EditorBuildControls.EditorBuildPointerState;
 import caxecraft.editor.EditorBuildControls.EditorBuildPrompt;
 import caxecraft.editor.EditorBuildControls.EditorBuildPromptInput;
 import caxecraft.editor.EditorBuildControls.EditorBuildObjectAction;
@@ -11,17 +51,10 @@ import caxecraft.editor.EditorBuildControls.EditorBuildTerrainAction;
 import caxecraft.editor.EditorBuildControls.EditorBuildHotbarAction;
 import caxecraft.editor.EditorBuildControls.EditorObjectShortcutAction;
 import caxecraft.editor.EditorBuildControls.buildHotbarAction;
-import caxecraft.editor.EditorBuildControls.buildHotbarLayout;
-import caxecraft.editor.EditorBuildControls.buildHotbarSlotAt;
 import caxecraft.editor.EditorBuildControls.cycleBuildHotbarTool;
 import caxecraft.editor.EditorBuildControls.cycleBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.buildPrompt;
-import caxecraft.editor.EditorBuildControls.moveBuildFocus;
-import caxecraft.editor.EditorBuildControls.nextPointerState;
 import caxecraft.editor.EditorBuildControls.nextObjectGrab;
-import caxecraft.editor.EditorBuildControls.immersiveWorkspaceActive;
-import caxecraft.editor.EditorBuildControls.normalizeBuildFocus;
-import caxecraft.editor.EditorBuildControls.normalizeBuildTool;
 import caxecraft.editor.EditorBuildControls.normalizeBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.objectAction;
 import caxecraft.editor.EditorBuildControls.objectGrabActive;
@@ -29,20 +62,25 @@ import caxecraft.editor.EditorBuildControls.objectGrabCandidate;
 import caxecraft.editor.EditorBuildControls.objectPlacementDelta;
 import caxecraft.editor.EditorBuildControls.objectShortcutAction;
 import caxecraft.editor.EditorBuildControls.pickBuildPaletteCode;
-import caxecraft.editor.EditorBuildControls.pointerStateAfterAssetChoice;
 import caxecraft.editor.EditorBuildControls.terrainAction;
 import caxecraft.editor.EditorBuildControls.toolForBuildHotbarSlot;
 import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
 import caxecraft.editor.EditorFocus.EditorFocusMove;
 import caxecraft.editor.EditorFocus.EditorFocusTarget;
 import caxecraft.editor.EditorFocus.initialFocus;
+import caxecraft.editor.EditorFocus.leaveFocusOrder;
+import caxecraft.editor.EditorFocus.mainFocusOrder;
+import caxecraft.editor.EditorFocus.moreFocusOrder;
 import caxecraft.editor.EditorFocus.moveFocus;
+import caxecraft.editor.EditorFocus.ringControl;
+import caxecraft.editor.EditorFocus.visibleControl;
 import caxecraft.editor.EditorFlowProjection.EditorZoneRuleProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowCard;
 import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
 import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
+import caxecraft.editor.EditorFlowProjection.flowCardCount;
 import caxecraft.editor.EditorFlowProjection.projectFlowRules;
 import caxecraft.editor.EditorFlowProjection.projectFlowTrace;
 import caxecraft.editor.EditorFlowProjection.projectTriggerOverlaps;
@@ -88,8 +126,11 @@ import caxecraft.editor.EditorPolicy.defaults as defaultEditorSettings;
 import caxecraft.editor.EditorPlacement.checkpointCommand;
 import caxecraft.editor.EditorPlacement.checkpointTemplate;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObject;
+import caxecraft.editor.EditorCharacterTalk.characterTalk;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.EditorDeletedObjectUse;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.deletedObjectUse;
 import caxecraft.editor.EditorPlacement.EditorObjectTemplateResult;
 import caxecraft.editor.EditorPlacement.objectRecipeTemplate;
 import caxecraft.editor.EditorPlacement.triggerZoneCommand;
@@ -199,6 +240,7 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LogicalPath;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
+import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.Scenario.ScenarioMode;
 import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
@@ -220,6 +262,7 @@ import caxecraft.scenario.ScenarioMessages.ScenarioMessage;
 import caxecraft.scenario.ScenarioMessages.resolveScenarioMessage;
 import caxecraft.scenario.ScenarioParser;
 import caxecraft.scenario.ScenarioStory.ObjectiveState;
+import caxecraft.scenario.ScenarioStory.ScenarioSpeakerName;
 import caxecraft.scenario.ScenarioTag;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioValidator;
@@ -254,10 +297,12 @@ final class EditorProbe {
 
 	static function main():Void {
 		checkActionPalette();
+		checkContentDefinedKeyDoor();
 		final protocolChecks = checkRevisionedProtocol() + checkTitleProtocol();
 		final focusChecks = checkFocusNavigation();
 		final navigationChecks = checkNavigationInput();
 		final buildControlChecks = checkBuildControls();
+		final screenChecks = checkEditorScreen();
 		final viewportChecks = checkViewport();
 		final worldViewportChecks = checkWorldViewport();
 		final runtimeTerrainChecks = checkRuntimeTerrainProjection() + checkTerrainHistoryFootprints();
@@ -272,11 +317,22 @@ final class EditorProbe {
 		checkObjectMovement();
 		checkObjectRotation();
 		checkObjectRename();
+		checkUnseenSpeakerEditing();
+		checkNamedObjectDelete();
+		checkCharacterTalk();
+		checkSharedTalk();
+		checkTranslatedTalkCopy();
+		checkSpeakerLabels();
+		checkOnePlayerStart();
+		checkOneCompanion();
+		checkTwoCompanions();
+		checkTwoPlayerStarts();
 		checkTriggerResize();
 		checkCheckpointPlacement();
 		checkTriggerPlacement();
 		checkCatalogObjectPlacement();
 		checkObjectDuplication();
+		checkEditedRuleKeepsItsPlace();
 		final session = open(defaultEditorSettings());
 		var commandChecks = 0;
 		commandChecks += roundTrip(session, SetTitle(Literal("Ivvy's workshop")), DocumentMetadata);
@@ -352,7 +408,7 @@ final class EditorProbe {
 
 		final finalBytes = expectValid(session, "final recovered scenario");
 		final trace = hash(finalBytes) ^ (commandChecks * 65537) ^ (protocolChecks * 8191) ^ (focusChecks * 2053) ^ (navigationChecks * 1031) ^ (buildControlChecks * 521) ^ (viewportChecks * 4099) ^ (worldViewportChecks * 257) ^ (runtimeTerrainChecks * 67) ^ (activeLevelChecks * 131) ^ (textChecks * 97) ^ session.historyEntries();
-		Sys.println('caxemap-editor: $commandChecks command round trips, $protocolChecks protocol checks, $focusChecks focus checks, $navigationChecks navigation checks, $buildControlChecks Build-control checks, $viewportChecks 2D checks, $worldViewportChecks 3D checks, $runtimeTerrainChecks runtime-terrain checks, $activeLevelChecks active-level checks, $textChecks advanced-text checks, ${finalBytes.length} canonical bytes; bounded history/test-play/recovery; trace=$trace');
+		Sys.println('caxemap-editor: $commandChecks command round trips, $protocolChecks protocol checks, $focusChecks focus checks, $navigationChecks navigation checks, $buildControlChecks Build-control checks, $screenChecks screen checks, $viewportChecks 2D checks, $worldViewportChecks 3D checks, $runtimeTerrainChecks runtime-terrain checks, $activeLevelChecks active-level checks, $textChecks advanced-text checks, ${finalBytes.length} canonical bytes; bounded history/test-play/recovery; trace=$trace');
 	}
 
 	/**
@@ -1025,30 +1081,27 @@ final class EditorProbe {
 		}
 		roundTrip(session, itemCommand, Placement);
 
-		expectApplied(session.apply(PutDialogue({
-			id: DIALOGUE,
-			lines: [{speaker: null, text: Message(DIALOGUE_MESSAGE)}]
-		})), Dialogue, "prepare browser NPC dialogue");
 		final npcRecipe = new EditorObjectRecipe("npc", "NPC", "PNJ", EditorNpc(content("caxecraft:ivvy")));
-		switch objectRecipeTemplate(npcRecipe, point, templateContext(session.draftSnapshot().id, worldSize, [], [], [])) {
-			case ObjectTemplateRejected(MissingEditorDialogue):
-			case _:
-				throw "NPC browser recipe invented a missing dialogue reference";
-		}
 		final occupiedRule = id("editor.rule.npc.n1");
 		final readyNpcTemplate = switch objectRecipeTemplate(npcRecipe, point,
-			templateContext(session.draftSnapshot().id, worldSize, session.draftSnapshot().objects, [DIALOGUE], [occupiedRule])) {
-			case ObjectTemplateRejected(error): throw 'NPC browser rejected an authored dialogue: $error';
+			templateContext(session.draftSnapshot().id, worldSize, session.draftSnapshot().objects, [id("editor.dialogue.npc.n2")], [occupiedRule])) {
+			case ObjectTemplateRejected(error): throw 'NPC browser rejected a new character: $error';
 			case ObjectTemplateReady(value): value;
 		};
 		switch readyNpcTemplate.commands {
-			case [PutObject({id: objectId, placement: Npc(npcType, dialogueId, _)}), PutRule(rule)]:
-				require(readyNpcTemplate.objectId.text() == "editor.npc.n2"
+			case [
+				PutObject({id: objectId, placement: Npc(npcType, dialogueId, _)}),
+				PutDialogue({id: words, lines: [{speaker: speaker, text: Literal(sentence)}]}),
+				PutRule(rule)
+			]:
+				require(readyNpcTemplate.objectId.text() == "editor.npc.n3"
 					&& objectId.text() == readyNpcTemplate.objectId.text()
 					&& npcType.text() == "caxecraft:ivvy"
-					&& dialogueId.text() == DIALOGUE.text(),
+					&& dialogueId.text() == "editor.dialogue.npc.n3"
+					&& words.text() == dialogueId.text(),
 					"NPC dialogue template changed its collision-free object or content references");
-				require(rule.id.text() == "editor.rule.npc.n2" && rule.repeat == Repeat && rule.priority == 0,
+				require(speaker != null && speaker.text() == objectId.text() && sentence == "Hello!", "a new character does not say its first sentence");
+				require(rule.id.text() == "editor.rule.npc.n3" && rule.repeat == Repeat && rule.priority == 0,
 					"NPC dialogue template changed its collision-free rule identity or policy");
 				switch rule.event {
 					case Interact(interacted): require(interacted.text() == objectId.text(), "NPC dialogue rule targeted the wrong object");
@@ -1060,7 +1113,7 @@ final class EditorProbe {
 				}
 				switch rule.actions {
 					case [ShowDialogue(dialogue)]:
-						require(dialogue.text() == DIALOGUE.text(), "NPC dialogue template emitted the wrong DO card");
+						require(dialogue.text() == words.text(), "NPC dialogue template emitted the wrong DO card");
 					case _: throw "NPC dialogue template emitted the wrong DO card count";
 				}
 			case _:
@@ -1069,7 +1122,8 @@ final class EditorProbe {
 		final beforeNpcHistory = session.historyEntries();
 		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(readyNpcTemplate.commands)}) {
 			case MutationApplied(families, _, _, _, undoDepth, redoDepth):
-				require(families.length == 2 && families[0] == Placement && families[1] == Rule && undoDepth == beforeNpcHistory + 1 && redoDepth == 0,
+				require(families.length == 3 && families[0] == Placement && families[1] == Dialogue && families[2] == Rule
+					&& undoDepth == beforeNpcHistory + 1 && redoDepth == 0,
 					"NPC dialogue template did not commit as one reversible transaction");
 			case other:
 				throw 'NPC dialogue template commit failed: $other';
@@ -1305,7 +1359,7 @@ final class EditorProbe {
 		});
 		switch npcTick.presentation {
 			case [DialogueRequested(dialogue)]:
-				require(dialogue.text() == DIALOGUE.text(), "NPC interaction requested the wrong dialogue in Test Play");
+				require(dialogue.text() == "editor.dialogue.npc.n3", "NPC interaction requested the wrong dialogue in Test Play");
 			case _:
 				throw "NPC interaction did not request one dialogue in Test Play";
 		}
@@ -1354,7 +1408,8 @@ final class EditorProbe {
 			worldSize: worldSize,
 			objects: objects,
 			dialogueIds: dialogueIds,
-			ruleIds: ruleIds
+			ruleIds: ruleIds,
+			firstSentence: "Hello!"
 		};
 
 	/** Build the viewport's named draft facts with the focused probe palette. */
@@ -1368,6 +1423,7 @@ final class EditorProbe {
 			objects: objects,
 			ruleIds: ruleIds,
 			dialogueIds: dialogueIds,
+			firstSentence: "Hello!",
 			recipe: recipe
 		};
 
@@ -1416,9 +1472,9 @@ final class EditorProbe {
 		roundTrip(session, checkpointCopy.command, Placement);
 
 		final triggerId = id("duplicate.trigger");
-		final triggerPlan = duplicateObjectWithConnectedRules(triggerId, [
+		final triggerPlan = duplicateObjectWithConnectedRules(triggerId, withRules(withObjects(baseScenario(), [
 			{id: triggerId, tags: [], placement: TriggerZone({origin: {x: 0, y: 0, z: 0}, size: {width: 2, height: 2, depth: 2}})}
-		], [
+		]), [
 			{
 				id: id("rule.trigger-enter"),
 				priority: 1,
@@ -1435,7 +1491,7 @@ final class EditorProbe {
 				predicate: Always,
 				actions: []
 			}
-		]);
+		]));
 		if (triggerPlan == null)
 			throw "normal trigger duplication lost its source";
 		require(triggerPlan.commands.length == 2, "normal trigger duplication omitted connected behavior or copied an unrelated rule");
@@ -1466,7 +1522,7 @@ final class EditorProbe {
 			predicate: Always,
 			actions: []
 		})), Rule, "prepare connected trigger behavior");
-		final lifecycleCopy = duplicateObjectWithConnectedRules(lifecycleTrigger, lifecycle.draftSnapshot().objects, lifecycle.draftSnapshot().flow.rules);
+		final lifecycleCopy = duplicateObjectWithConnectedRules(lifecycleTrigger, lifecycle.draftSnapshot());
 		if (lifecycleCopy == null)
 			throw "trigger lifecycle copy lost its source";
 		switch lifecycle.mutate({baseRevision: lifecycle.revision(), mutation: ApplyBatch(lifecycleCopy.commands)}) {
@@ -1474,7 +1530,7 @@ final class EditorProbe {
 			case other:
 				throw 'trigger lifecycle copy failed: $other';
 		}
-		final deletePlan = deleteObjectWithConnectedRules(lifecycleCopy.id, lifecycle.draftSnapshot().flow.rules);
+		final deletePlan = deleteObjectWithConnectedRules(lifecycleCopy.id, lifecycle.draftSnapshot());
 		require(deletePlan.commands.length == 2, "trigger deletion did not include its copied rule");
 		switch lifecycle.mutate({baseRevision: lifecycle.revision(), mutation: ApplyBatch(deletePlan.commands)}) {
 			case MutationApplied(families, changes, _, _, _, _):
@@ -1491,6 +1547,56 @@ final class EditorProbe {
 				throw "trigger deletion returned the wrong validation observation";
 		}
 	}
+
+	/**
+		An edited rule stays at its place among the rule cards of a thing.
+
+		Without this, the next rule comes under the mouse, and a second quick click
+		changes the wrong one.
+	**/
+	static function checkEditedRuleKeepsItsPlace():Void {
+		final session = open(defaultEditorSettings());
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place a thing for its rules");
+		for (name in ["rule.first", "rule.middle", "rule.last"])
+			expectApplied(session.apply(PutRule(placeRule(name, 0))), Rule, 'add $name');
+		final order = "rule.first rule.middle rule.last";
+		require(shownRules(session) == order, "a new rule does not go to the end of the list");
+		for (name in ["rule.first", "rule.middle", "rule.last"]) {
+			for (priority in [1, 2]) {
+				expectApplied(session.apply(PutRule(placeRule(name, priority))), Rule, 'edit $name');
+				require(shownRules(session) == order, 'an edit moved $name in the list');
+			}
+			expectHistory(session.undo(), Rule, 'undo the edit of $name');
+			require(shownRules(session) == order, 'Undo moved $name in the list');
+			expectHistory(session.redo(), Rule, 'redo the edit of $name');
+			require(shownRules(session) == order, 'Redo moved $name in the list');
+		}
+		for (rule in session.draftSnapshot().flow.rules)
+			require(rule.priority == 2, 'the edit of ${rule.id.text()} was lost');
+	}
+
+	/** One rule of the thing that several rules name. */
+	static function placeRule(name:String, priority:Int):FlowRule
+		return {
+			id: id(name),
+			priority: priority,
+			repeat: Repeat,
+			event: Interact(CHECKPOINT),
+			predicate: Always,
+			actions: [SetCheckpoint(CHECKPOINT)]
+		};
+
+	/**
+		Name the rules in the order of their cards in the editor.
+
+		`draftSnapshot` would not do. It reads the saved bytes, which are sorted by ID.
+	**/
+	static function shownRules(session:EditorSession):String
+		return switch session.query(InspectPresentationDetails) {
+			case PresentationDetailsObserved(_, details): [for (rule in details.flowRules) rule.ruleId.text()].join(" ");
+			case _: throw "the rule cards returned the wrong observation";
+		};
 
 	/** Preserve an optional environment through the editor's text-byte boundary. */
 	static function checkEnvironmentTextRoundTrip():Void {
@@ -1989,6 +2095,26 @@ final class EditorProbe {
 		return 13;
 	}
 
+	/**
+		Play the content-defined key, the door, and full-hotbar gifts through real Test Play.
+
+		This lane runs under Eval only. haxe.c does not yet compile a function that
+		returns `Null<Bytes>`, which `KeyDoorProbe` uses while it extends the pack.
+	**/
+	static function checkContentDefinedKeyDoor():Void {
+		final store = switch ContentPackageStore.open(".", "caxecraft-key-door", ContentPackageStore.MAXIMUM_PACKAGE_BYTES) {
+			case PackageStoreOpened(value): value;
+			case PackageStoreRejected(_): throw "key and door fixture package is unavailable";
+		};
+		final failure = checkKeyDoor(store);
+		if (failure != 0)
+			throw "content-defined key and door failed at step " + failure;
+		final stoppedFailure = checkStoppedTestPlay(store);
+		if (stoppedFailure != 0)
+			throw "Test Play with a faulty rule failed at step " + stoppedFailure;
+		new GiftOverflowProbe(store).run();
+	}
+
 	static function checkActionPalette():Void {
 		final descriptors = availableScenarioActions();
 		final expected = [
@@ -2036,76 +2162,36 @@ final class EditorProbe {
 	 * closed order remains the shared accessibility contract.
 	 */
 	static function checkFocusNavigation():Int {
-		final forward:Array<EditorFocusTarget> = [
-			EditorFocusTarget.Save,
-			EditorFocusTarget.WorldName,
-			EditorFocusTarget.Undo,
-			EditorFocusTarget.Redo,
-			EditorFocusTarget.Build,
-			EditorFocusTarget.Plan,
-			EditorFocusTarget.Text,
-			EditorFocusTarget.Advanced,
-			EditorFocusTarget.CameraMode,
-			EditorFocusTarget.PreviousLayer,
-			EditorFocusTarget.NextLayer,
-			EditorFocusTarget.Environment,
-			EditorFocusTarget.Play,
-			EditorFocusTarget.SelectTool,
-			EditorFocusTarget.GroundTool,
-			EditorFocusTarget.EraseTool,
-			EditorFocusTarget.CheckpointTool,
-			EditorFocusTarget.CatalogObjectTool,
-			EditorFocusTarget.TriggerZoneTool,
-			EditorFocusTarget.MoreDetails,
-			EditorFocusTarget.WorldList,
-			EditorFocusTarget.Back
-		];
-		final backward:Array<EditorFocusTarget> = [
-			EditorFocusTarget.WorldList,
-			EditorFocusTarget.MoreDetails,
-			EditorFocusTarget.TriggerZoneTool,
-			EditorFocusTarget.CatalogObjectTool,
-			EditorFocusTarget.CheckpointTool,
-			EditorFocusTarget.EraseTool,
-			EditorFocusTarget.GroundTool,
-			EditorFocusTarget.SelectTool,
-			EditorFocusTarget.Play,
-			EditorFocusTarget.Environment,
-			EditorFocusTarget.NextLayer,
-			EditorFocusTarget.PreviousLayer,
-			EditorFocusTarget.CameraMode,
-			EditorFocusTarget.Advanced,
-			EditorFocusTarget.Text,
-			EditorFocusTarget.Plan,
-			EditorFocusTarget.Build,
-			EditorFocusTarget.Redo,
-			EditorFocusTarget.Undo,
-			EditorFocusTarget.WorldName,
-			EditorFocusTarget.Save,
-			EditorFocusTarget.Back
-		];
 		var checks = 1;
-		var focus = initialFocus();
-		require(focus == EditorFocusTarget.Back, "editor focus did not start on the visible Back action");
-		for (expected in forward) {
-			focus = moveFocus(focus, EditorFocusMove.Forward);
-			require(focus == expected, "forward editor focus order drifted");
-			checks++;
+		require(initialFocus() == EditorFocusTarget.Back, "editor focus did not start on the visible Worlds action");
+		for (order in [mainFocusOrder(), moreFocusOrder(), leaveFocusOrder()]) {
+			var focus = order[0];
+			for (index in 0...order.length) {
+				require(focus == order[index], "forward editor focus skipped a control");
+				focus = moveFocus(focus, EditorFocusMove.Forward, true);
+				checks++;
+			}
+			require(focus == order[0], "forward editor focus did not wrap inside its panel");
+			for (index in 0...order.length) {
+				focus = moveFocus(focus, EditorFocusMove.Backward, true);
+				require(focus == order[order.length - 1 - index], "backward editor focus skipped a control");
+				checks++;
+			}
 		}
-		for (expected in backward) {
-			focus = moveFocus(focus, EditorFocusMove.Backward);
-			require(focus == expected, "backward editor focus order drifted");
-			checks++;
+		require(moveFocus(EditorFocusTarget.More, EditorFocusMove.Forward) == EditorFocusTarget.Back
+			&& moveFocus(EditorFocusTarget.Back, EditorFocusMove.Backward) == EditorFocusTarget.More,
+			"editor focus reached the hidden row of blocks");
+		checks++;
+		final leaveOrder = [
+			EditorFocusTarget.KeepEditing,
+			EditorFocusTarget.SaveAndLeave,
+			EditorFocusTarget.LeaveWithoutSaving
+		];
+		for (index in 0...3) {
+			require(moveFocus(leaveOrder[index], EditorFocusMove.Forward) == leaveOrder[(index + 1) % 3], "forward leave-prompt order drifted");
+			require(moveFocus(leaveOrder[(index + 1) % 3], EditorFocusMove.Backward) == leaveOrder[index], "backward leave-prompt order drifted");
+			checks += 2;
 		}
-		require(moveFocus(EditorFocusTarget.KeepEditing, EditorFocusMove.Forward) == EditorFocusTarget.LeaveWithoutSaving,
-			"leave prompt did not reach its destructive choice");
-		require(moveFocus(EditorFocusTarget.LeaveWithoutSaving, EditorFocusMove.Forward) == EditorFocusTarget.KeepEditing,
-			"leave prompt did not wrap to its safe choice");
-		require(moveFocus(EditorFocusTarget.KeepEditing, EditorFocusMove.Backward) == EditorFocusTarget.LeaveWithoutSaving,
-			"reverse leave-prompt focus did not reach its destructive choice");
-		require(moveFocus(EditorFocusTarget.LeaveWithoutSaving, EditorFocusMove.Backward) == EditorFocusTarget.KeepEditing,
-			"reverse leave-prompt focus did not wrap to its safe choice");
-		checks += 4;
 		return checks;
 	}
 
@@ -2163,7 +2249,513 @@ final class EditorProbe {
 		return checks;
 	}
 
-	/** Prove that direct Build capture and hotbar input stay finite and explicit. */
+	/**
+	 * Prove that no control of the editor screen covers another one or is too small.
+	 *
+	 * Why: at 800x450 the old top row lay on top of itself, and nothing noticed.
+	 * The sizes are the two reference windows and three planned touch screens. A
+	 * touch screen names its pixels for each millimetre, and a finger needs nine
+	 * millimetres. The same rectangles serve the drawing code and the pointer.
+	 */
+	static function checkEditorScreen():Int {
+		var checks = 0;
+		final windows = [
+			{width: 800, height: 450, millimetre: 0.0},
+			{width: 1280, height: 720, millimetre: 0.0},
+			{width: 1040, height: 480, millimetre: 6.7},
+			{width: 1560, height: 720, millimetre: 10.0},
+			{width: 1400, height: 876, millimetre: 5.3}
+		];
+		for (window in windows) {
+			final place = '${window.width}x${window.height}';
+			final screen:HudRectangle = {
+				x: 0,
+				y: 0,
+				width: window.width,
+				height: window.height
+			};
+			final smallest = window.millimetre == 0.0 ? 36 : Math.ceil(window.millimetre * 9);
+			final layout = editorLayout(window.width, window.height, window.millimetre);
+			final main:Array<HudRectangle> = [layout.ivvy];
+			for (target in mainFocusOrder()) {
+				final control = editorMainArea(layout, target);
+				require(control != null
+					&& editorMoreArea(target, window.width, window.height) == null, '$place: a control has no place or two places');
+				if (control != null) {
+					main.push(control);
+					require(control.width >= smallest && control.height >= smallest, '$place: control $target is too small');
+					require(!worldOwnsPoint(layout, middleX(control), middleY(control), cover(true, false)),
+						'$place: a tap on control $target reached the world');
+				}
+			}
+			// Mouse and keys read the same list, so a drawn button outside it would be dead.
+			for (button in [
+				layout.back,
+				layout.save,
+				layout.name,
+				layout.play,
+				layout.undo,
+				layout.redo,
+				layout.hand,
+				layout.blocks,
+				layout.dig,
+				layout.things,
+				layout.more,
+				layout.strip
+			])
+				require(Lambda.exists(main, area -> area.x == button.x && area.y == button.y), '$place: a drawn button has no action');
+			checks += expectApart(main, screen, '$place main screen');
+			// The details can be open together with everything else on the main screen.
+			checks += expectApart(main.concat([editorDetailsArea(layout, true)]), screen, '$place main screen with details');
+			final withoutStrip = main.filter(area -> area.x != layout.strip.x || area.y != layout.strip.y);
+			checks += expectApart(withoutStrip.concat([editorDetailsArea(layout, false)]), screen, '$place main screen with tall details');
+			if (window.millimetre == 0.0)
+				checks += checkDetailsRows(layout, place);
+			checks += checkWorldCover(layout, place);
+			for (count in [1, 9, 24]) {
+				final strip = editorBlockStrip(layout, count, count - 1);
+				final squares = strip.slots.copy();
+				if (strip.previous != null)
+					squares.push(strip.previous);
+				if (strip.next != null)
+					squares.push(strip.next);
+				require(strip.first <= count - 1
+					&& strip.first + strip.slots.length == count, '$place: the row of $count blocks hides the chosen block');
+				checks += expectApart(squares, layout.strip, '$place row of $count blocks');
+				require(strip.label.x + strip.label.width <= squares[0].x
+					&& strip.label.width > 0, '$place: the name of the block lies on a block');
+			}
+			final panel = editorMorePanel(window.width, window.height, window.millimetre);
+			final entries:Array<HudRectangle> = [];
+			for (target in moreFocusOrder()) {
+				final control = editorMoreArea(target, window.width, window.height, window.millimetre);
+				require(control != null && editorMainArea(layout, target) == null, '$place: a More control has no place or two places');
+				if (control != null) {
+					entries.push(control);
+					require(control.height >= smallest, '$place: More control $target is too small');
+				}
+			}
+			checks += expectApart(entries, panel, '$place More panel') + expectApart([panel], screen, '$place More panel');
+			for (answers in [2, 3]) {
+				final leave = editorLeaveLayout(window.width, window.height, answers, window.millimetre);
+				final buttons = answers == 3 ? [leave.ivvy, leave.keep, leave.saveAndLeave, leave.leave] : [leave.ivvy, leave.keep, leave.leave];
+				checks += expectApart(buttons, leave.panel, '$place question') + expectApart([leave.panel], screen, '$place question');
+			}
+			final sentence = layout.sentence;
+			require(sentence.x > layout.ivvy.x + layout.ivvy.width
+				&& sentence.x + sentence.width < layout.details.x
+				&& sentence.y > layout.play.y + layout.play.height
+				&& sentence.y + sentence.height < layout.strip.y,
+				'$place: the sentence of Ivvy lies on a control');
+			require(layout.details.y + layout.details.height <= layout.bench.y
+				&& layout.details.height >= 150, '$place: the details have no room');
+			require(worldOwnsPoint(layout, Std.int(window.width / 2), layout.strip.y + 5, cover(false, false))
+				&& !worldOwnsPoint(layout, middleX(layout.details), middleY(layout.details), cover(false, true))
+				&& !worldOwnsPoint(layout, 2, layout.bench.y + 2, cover(false, false)),
+				'$place: the world and the panels disagree about a tap');
+			checks += 3;
+		}
+		for (pair in editorTextPairs()) {
+			final contrast = editorContrast(pair.text, pair.surface);
+			require(contrast >= 4.5, 'text ${StringTools.hex(pair.text.rgb(), 6)} on ${StringTools.hex(pair.surface.rgb(), 6)} has contrast $contrast');
+			checks++;
+		}
+		return checks + checkRing() + checkOpenPanel() + checkEditorPointer() + checkSlowPress() + checkPanelRest() + checkMovedButtons()
+			+ checkNativeWidgets() + checkTapLimit() + checkEditorHelp() + checkHelpDevice();
+	}
+
+	/** Describe a world without any panel. */
+	static function cover(stripShown:Bool, detailsShown:Bool, panel:EditorOpenPanel = EditorOpenPanel.NoPanel, ?bubble:HudRectangle):EditorWorldCover
+		return {
+			panel: panel,
+			stripShown: stripShown,
+			detailsShown: detailsShown,
+			bubble: bubble
+		};
+
+	/** Prove that every row of the details ends on their plate, also for the longest kind of thing. */
+	static function checkDetailsRows(layout:EditorLayout, place:String):Int {
+		for (turns in [false, true])
+			for (resizes in [false, true]) {
+				final rows = editorDetailsRows(layout, turns, resizes);
+				final used = [rows.name, rows.place, rows.move];
+				if (turns)
+					used.push(rows.turn);
+				if (resizes)
+					used.push(rows.resize);
+				used.push(rows.actions);
+				used.push(rows.after);
+				for (index in 1...used.length)
+					require(used[index] - used[index - 1] >= (index == 2 ? 22 : 28), '$place: rows of the details lie on each other');
+				require(rows.after <= editorDetailsArea(layout, true).height, '$place: a button leaves the details');
+			}
+		// Only the large window has room for a rule. The small one ends after Connect.
+		final room = editorDetailsArea(layout, false).height - 12;
+		final zone = editorDetailsRows(layout, false, true);
+		if (layout.compact)
+			require(editorConnectEnd(zone) - 4 < room, '$place: the button Connect leaves the details');
+		else
+			require(editorFirstRuleEnd(zone, 3) < room, '$place: WHEN, IF, or DO of a rule leaves the details');
+		return 5;
+	}
+
+	/** Prove that nothing visible above the world lets a click through to a block. */
+	static function checkWorldCover(layout:EditorLayout, place:String):Int {
+		final x = middleX(layout.world);
+		final y = layout.strip.y - 20;
+		require(worldOwnsPoint(layout, x, y, cover(false, false)), '$place: the free world takes no tap');
+		for (panel in [
+			EditorOpenPanel.LeaveQuestion,
+			EditorOpenPanel.TextPanel,
+			EditorOpenPanel.AssetPanel,
+			EditorOpenPanel.EnvironmentPanel,
+			EditorOpenPanel.FlowCardPanel,
+			EditorOpenPanel.FlowDocumentPanel,
+			EditorOpenPanel.FlowDefinitionPanel,
+			EditorOpenPanel.MorePanel
+		])
+			require(!worldOwnsPoint(layout, x, y, cover(false, false, panel)), '$place: a click went through open panel $panel');
+		require(!worldOwnsPoint(layout, middleX(layout.ivvy), middleY(layout.ivvy), cover(false, false)), '$place: a click on Ivvy reached a block');
+		final bubble:HudRectangle = {
+			x: layout.sentence.x - 10,
+			y: layout.sentence.y - 7,
+			width: 120,
+			height: 40
+		};
+		final inBubble = bubble.x + 60;
+		require(!worldOwnsPoint(layout, inBubble, bubble.y + 20, cover(false, false, EditorOpenPanel.NoPanel, bubble)),
+			'$place: a click on the sentence reached a block');
+		require(worldOwnsPoint(layout, bubble.x + 125, bubble.y + 20, cover(false, false, EditorOpenPanel.NoPanel, bubble)),
+			'$place: the free place beside the sentence takes no tap');
+		return 11;
+	}
+
+	/** Prove that the ring never marks a control that Enter does not press. */
+	static function checkRing():Int {
+		final trigger = EditorFocusTarget.TriggerZoneTool;
+		require(ringControl(trigger, true, false) == trigger, "the ring left the open More panel");
+		require(ringControl(trigger, false, true) == null, "the ring marks More although Enter places a trigger");
+		require(visibleControl(trigger, false) == EditorFocusTarget.More, "the next move does not start at More");
+		require(ringControl(EditorFocusTarget.Environment, false, false) == EditorFocusTarget.More, "More lost its ring after a choice");
+		require(ringControl(EditorFocusTarget.GroundTool, false, true) == EditorFocusTarget.GroundTool, "the chosen tool lost its ring");
+		return 5;
+	}
+
+	/** Prove that the question always comes to the front, whatever else is open. */
+	static function checkOpenPanel():Int {
+		for (open in 0...128) {
+			final facts = (question:Bool) -> ({
+				question: question,
+				text: open & 1 != 0,
+				assets: open & 2 != 0,
+				environment: open & 4 != 0,
+				flowCards: open & 8 != 0,
+				flowDocuments: open & 16 != 0,
+				flowDefinitions: open & 32 != 0,
+				more: open & 64 != 0
+			} : EditorPanelFacts);
+			require(editorOpenPanel(facts(true)) == EditorOpenPanel.LeaveQuestion, 'open panels $open hide the question about unsaved work');
+			require((editorOpenPanel(facts(false)) == EditorOpenPanel.NoPanel) == (open == 0), 'open panels $open leave the world free');
+		}
+		return 256;
+	}
+
+	/** Prove that a slow press is a tap wherever a long press has no meaning. */
+	static function checkSlowPress():Int {
+		final button:HudRectangle = {
+			x: 100,
+			y: 100,
+			width: 50,
+			height: 40
+		};
+		var pointer = pointerAfter(initialEditorPointer(), 110, 110, true, false, 0.01, false, 8, false);
+		for (step in 0...20) {
+			pointer = pointerAfter(pointer, 110, 110, true, false, 0.1, false, 8, false);
+			require(pointer.gesture == EditorGesture.NoGesture, "a slow press on a button became a long press");
+		}
+		pointer = pointerAfter(pointer, 110, 110, false, false, 0.01, false, 8, false);
+		require(pointer.gesture == EditorGesture.Tap && tappedIn(pointer, button), "a slow press on a button did nothing");
+		return 2;
+	}
+
+	/** Prove that the second half of a double click does nothing after a panel opened or closed. */
+	static function checkPanelRest():Int {
+		final all:HudRectangle = {
+			x: 0,
+			y: 0,
+			width: 800,
+			height: 450
+		};
+		// The first click ends, a panel changes, and the second click follows at once.
+		var pointer = pointerAfter(pointerAfter(initialEditorPointer(), 110, 110, true), 110, 110, false);
+		require(pointer.gesture == EditorGesture.Tap, "the first click did nothing");
+		pointer = pointerAfter(restEditorPointer(pointer), 110, 110, false, false, 0.1);
+		require(nativeWidgetsMayPress(pointer, all), "the rest also stops the letters of a text field");
+		pointer = pointerAfter(pointer, 110, 110, true);
+		require(!pointer.pressed && !nativeWidgetsMayPress(pointer, all), "the second press of a double click reached the new panel");
+		for (step in 0...8) {
+			pointer = pointerAfter(pointer, 110, 110, true, false, 0.1);
+			require(pointer.gesture == EditorGesture.NoGesture && !nativeWidgetsMayPress(pointer, all), "an ignored press woke up");
+		}
+		pointer = pointerAfter(pointer, 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture && !nativeWidgetsMayPress(pointer, all),
+			"the second half of a double click worked in the new panel");
+		// The next press comes later and works again.
+		pointer = pointerAfter(pointer, 110, 110, false);
+		require(nativeWidgetsMayPress(pointer, all), "the panel stayed closed for the mouse");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 110, 110, false);
+		require(pointer.gesture == EditorGesture.Tap && nativeWidgetsMayPress(pointer, all), "a click after the rest was lost");
+		// One slow frame while a panel loads must not use up the whole rest.
+		pointer = pointerAfter(restEditorPointer(pointer), 110, 110, false, false, 2.0);
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "a slow frame ended the rest");
+		// A new screen starts in the same way, also when the button is already down.
+		pointer = pointerAfter(restEditorPointer(initialEditorPointer()), 110, 110, true);
+		pointer = pointerAfter(pointer, 110, 110, false);
+		require(pointer.released && pointer.ignored, "a double click works in the screen that just opened");
+		return 9;
+	}
+
+	/** Prove that a click never works on a button that came under the pointer during that click. */
+	static function checkMovedButtons():Int {
+		final details = editorLayout(1280, 720).details;
+		final x = details.x + 20;
+		final y = details.y + 200;
+		final list = picture(NoPanel, true, -1, -1);
+		final chosen = picture(NoPanel, true, 3, 6);
+		require(editorPictureChanged(list, chosen), "a choice from the list is not a new picture");
+		require(editorPictureChanged(chosen, picture(NoPanel, true, 3, 5)), "a removed card is not a new picture");
+		require(editorPictureChanged(chosen, {
+			panel: NoPanel,
+			detailsShown: true,
+			chosen: 3,
+			placeChosen: true,
+			cards: 6
+		}), "the rows of a chosen place are not a new picture");
+		require(editorPictureChanged(chosen, picture(MorePanel, true, 3, 6))
+			&& editorPictureChanged(chosen, picture(NoPanel, false, 3, 6)),
+			"a panel or the end of the details is not a new picture");
+		require(!editorPictureChanged(chosen, chosen), "an equal picture stops quick clicks on the same button");
+		require(!editorPictureChanged(picture(NoPanel, false, 3, 6), picture(NoPanel, false, 5, 9)), "hidden details stop the pointer");
+		// The press chooses a name. The next frame shows the buttons of that thing below the mouse.
+		var pointer = pointerAfter(initialEditorPointer(), x, y, true);
+		require(nativeWidgetsMayPress(pointer, details), "the press on a name was lost");
+		require(nativeWidgetsMayPress(pointerAfter(pointer, x, y, false), details), "without a new picture the release belongs to the details");
+		if (editorPictureChanged(list, chosen))
+			pointer = restEditorPointer(pointer);
+		pointer = pointerAfter(pointer, x, y, false);
+		require(pointer.released
+			&& !nativeWidgetsMayPress(pointer, details), "the release of a click on a name pressed a button of the thing");
+		pointer = pointerAfter(pointerAfter(pointer, x, y, true), x, y, false);
+		require(!nativeWidgetsMayPress(pointer, details), "a double click on a name pressed a button of the thing");
+		checkCardCount();
+		return 15;
+	}
+
+	/** Prove which edits of a rule change the number of cards, also with more cards than fit. */
+	static function checkCardCount():Void {
+		final zone = id("zone.cards");
+		function rule(ruleId:ScenarioId, priority:Int, repeat:FlowRepeatPolicy, actions:Int):FlowRule
+			return {
+				id: ruleId,
+				priority: priority,
+				repeat: repeat,
+				event: EnterZone(zone),
+				predicate: Always,
+				actions: [for (_ in 0...actions) SetObjective(OBJECTIVE, Active)]
+			};
+		final count = (rules:Array<FlowRule>) -> flowCardCount(zone, true, projectFlowRules(rules), []);
+		final long = count([rule(id("rule.cards"), 1, Once, 9)]);
+		require(count([rule(id("rule.cards"), 2, Repeat, 9)]) == long, "another priority or repeat changes the number of cards");
+		require(count([rule(id("rule.cards"), 1, Once, 8)]) == long - 1, "a removed card does not change the number of cards");
+		require(count([rule(id("rule.cards"), 1, Once, 9), rule(id("rule.more"), 1, Once, 1)]) > long, "a new rule does not change the number of cards");
+		require(flowCardCount(id("zone.other"), true, projectFlowRules([rule(id("rule.cards"), 1, Once, 9)]), []) == 0, "a thing without rules has cards");
+		final overlaps = [{first: id("zone.other"), second: zone}];
+		require(flowCardCount(zone, true, [], overlaps) == 1 && flowCardCount(zone, false, [], overlaps) == 0,
+			"an overlap is not counted for exactly the zones");
+	}
+
+	/** Describe one frame for the check of moved buttons. */
+	static function picture(panel:EditorOpenPanel, detailsShown:Bool, chosen:Int, cards:Int):EditorPicture
+		return {
+			panel: panel,
+			detailsShown: detailsShown,
+			chosen: chosen,
+			placeChosen: false,
+			cards: cards
+		};
+
+	/** Prove that a press that began in the world never works on a button of raygui. */
+	static function checkNativeWidgets():Int {
+		final details:HudRectangle = {
+			x: 500,
+			y: 60,
+			width: 270,
+			height: 200
+		};
+		var pointer = pointerAfter(initialEditorPointer(), 300, 100, true);
+		require(nativeWidgetsMayPress(pointer, details), "a press in the world does not end the typing of a name");
+		pointer = pointerAfter(pointer, 520, 100, true);
+		require(!nativeWidgetsMayPress(pointer, details), "a look around marks a button of the details");
+		pointer = pointerAfter(pointer, 520, 100, false);
+		require(!nativeWidgetsMayPress(pointer, details), "a look around pressed a button of the details at its end");
+		pointer = pointerAfter(pointer, 520, 100, false);
+		require(nativeWidgetsMayPress(pointer, details), "the details stayed closed after a look around");
+		// A press in the details may slide there, because their list has a scroll bar.
+		pointer = pointerAfter(pointerAfter(pointer, 760, 100, true), 760, 180, true);
+		require(nativeWidgetsMayPress(pointer, details) && nativeWidgetsMayPress(pointerAfter(pointer, 760, 180, false), details),
+			"the scroll bar of the details lost the mouse");
+		// The two frames of a very quick click also count.
+		pointer = pointerAfter(pointerAfter(initialEditorPointer(), 300, 100, true), 520, 100, false);
+		require(!nativeWidgetsMayPress(pointer, details), "a quick slide pressed a button of the details");
+		return 6;
+	}
+
+	/** Prove that a tap works at its release and that a slide or a second finger takes it back. */
+	static function checkEditorPointer():Int {
+		final button:HudRectangle = {
+			x: 100,
+			y: 100,
+			width: 50,
+			height: 40
+		};
+		var pointer = pointerAfter(initialEditorPointer(), 110, 110, true);
+		require(pointer.pressed
+			&& pointer.gesture == EditorGesture.NoGesture
+			&& !tappedIn(pointer, button), "a press already did its work");
+		pointer = pointerAfter(pointer, 113, 108, false);
+		require(pointer.gesture == EditorGesture.Tap && tappedIn(pointer, button), "a small tremble lost a tap");
+		pointer = pointerAfter(pointer, 113, 108, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "one tap was reported twice");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 140, 110, true);
+		require(pointer.slid && pointer.moveX == 30, "a slide was not noticed");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "a slide that came back still did its work");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, false, true), 110, 110, false);
+		require(pointer.gesture == EditorGesture.SecondTap, "the second mouse button was lost");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 110, 110, true, false, 0.6);
+		require(pointer.gesture == EditorGesture.LongPress, "a long press was not reported");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true, false, 0.6), 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "a long press was reported again or also worked as a tap");
+		pointer = pointerAfter(pointerAfter(pointer, 110, 110, true), 110, 110, true, false, 0.01, true);
+		pointer = pointerAfter(pointer, 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "a second finger did not take the tap back");
+		pointer = pointerAfter(cancelEditorPointer(pointerAfter(pointer, 110, 110, true)), 110, 110, false);
+		require(pointer.gesture == EditorGesture.NoGesture, "a press went through a panel that opened");
+		return 10;
+	}
+
+	/** Prove for each window that a shake up to the limit is a tap and one pixel more is a drag. */
+	static function checkTapLimit():Int {
+		final windows = [
+			{layout: editorLayout(800, 450), limit: 8},
+			{layout: editorLayout(1280, 720), limit: 12},
+			{layout: editorLayout(1560, 720, 10.0), limit: 15}
+		];
+		for (window in windows) {
+			require(window.layout.slack == window.limit, "the limit between a tap and a drag changed");
+			for (vertical in [false, true])
+				for (extra in [0, 1]) {
+					final shake = window.limit + extra;
+					var pointer = pointerAfter(initialEditorPointer(), 300, 200, true, false, 0.01, false, window.layout.slack);
+					pointer = pointerAfter(pointer, vertical ? 300 : 300 + shake, vertical ? 200 + shake : 200, true, false, 0.01, false, window.layout.slack);
+					pointer = pointerAfter(pointer, 300, 200, false, false, 0.01, false, window.layout.slack);
+					require((pointer.gesture == EditorGesture.Tap) == (extra == 0), 'a shake of $shake pixels was read wrongly');
+				}
+		}
+		return windows.length * 4;
+	}
+
+	/** Prove that each device gets its own sentence and that keys name their key. */
+	static function checkEditorHelp():Int {
+		var checks = 0;
+		for (topic in [
+			EditorHelpTopic.ChooseThing,
+			EditorHelpTopic.PutBlock,
+			EditorHelpTopic.DigBlock,
+			EditorHelpTopic.PutThing,
+			EditorHelpTopic.MoveThing
+		]) {
+			final mouse = editorHelpMessage(topic, EditorHelpDevice.MouseHelp, false);
+			final keys = editorHelpMessage(topic, EditorHelpDevice.KeyboardHelp, true);
+			require(mouse != keys
+				&& editorScreenArgumentCount(keys) == editorScreenArgumentCount(mouse) + 1, "a key sentence does not name its key");
+			require(editorHelpMessage(topic, EditorHelpDevice.PadHelp, false) == EditorScreenMessage.SayChooseKey,
+				"the sentence hides that the key presses another button");
+			checks += 2;
+		}
+		return checks;
+	}
+
+	/** Prove that the sentences follow the last used device, in every direction. */
+	static function checkHelpDevice():Int {
+		final devices = [
+			EditorHelpDevice.MouseHelp,
+			EditorHelpDevice.KeyboardHelp,
+			EditorHelpDevice.PadHelp
+		];
+		for (before in devices) {
+			require(helpAfter(before, "mouse") == EditorHelpDevice.MouseHelp, "the mouse sentences did not come back");
+			require(helpAfter(before, "focus key") == EditorHelpDevice.KeyboardHelp, "the key sentences did not come back");
+			require(helpAfter(before, "pad") == EditorHelpDevice.PadHelp, "the gamepad sentences did not come");
+			require(helpAfter(before, "nothing") == before, "the sentences changed without any input");
+		}
+		require(helpAfter(EditorHelpDevice.PadHelp, "walk key") == EditorHelpDevice.KeyboardHelp, "a walk key kept the gamepad sentences");
+		require(helpAfter(EditorHelpDevice.MouseHelp, "walk key") == EditorHelpDevice.MouseHelp, "a walk key took the tool away from the mouse");
+		return devices.length * 4 + 2;
+	}
+
+	/** Use one kind of input for one frame. */
+	static function helpAfter(before:EditorHelpDevice, input:String):EditorHelpDevice
+		return nextEditorHelpDevice(before, {
+			mouse: input == "mouse",
+			focusKey: input == "focus key",
+			anyKey: input == "focus key" || input == "walk key",
+			pad: input == "pad"
+		});
+
+	/** Add one frame of made-up mouse input. */
+	static function pointerAfter(before:EditorPointer, x:Int, y:Int, down:Bool, second:Bool = false, seconds:Float = 0.01, otherFinger:Bool = false,
+			slack:Int = 8, longPressWorks:Bool = true):EditorPointer
+		return nextEditorPointer(before, {
+			kind: EditorPointerKind.MousePointer,
+			x: x,
+			y: y,
+			down: down,
+			secondDown: second,
+			otherFinger: otherFinger,
+			longPressWorks: longPressWorks,
+			seconds: seconds
+		}, slack);
+
+	/** Check that all rectangles lie inside one area and that none covers another. */
+	static function expectApart(areas:Array<HudRectangle>, outer:HudRectangle, name:String):Int {
+		for (index in 0...areas.length) {
+			final one = areas[index];
+			require(one.width > 0
+				&& one.height > 0
+				&& one.x >= outer.x
+				&& one.y >= outer.y
+				&& one.x + one.width <= outer.x + outer.width
+				&& one.y + one.height <= outer.y + outer.height,
+				'$name: rectangle $index leaves its area');
+			for (other in index + 1...areas.length)
+				require(one.x + one.width <= areas[other].x
+					|| areas[other].x + areas[other].width <= one.x
+					|| one.y + one.height <= areas[other].y
+					|| areas[other].y + areas[other].height <= one.y,
+					'$name: rectangles $index and $other overlap');
+		}
+		return areas.length;
+	}
+
+	static function middleX(area:HudRectangle):Int
+		return area.x + Std.int(area.width / 2);
+
+	static function middleY(area:HudRectangle):Int
+		return area.y + Std.int(area.height / 2);
+
+	/** Prove that the number keys, taps, and object keys stay finite and explicit. */
 	static function checkBuildControls():Int {
 		var checks = 0;
 		checks += expectBuildPrompt(buildPrompt(buildPromptInput(PaintTool, true, true, true)), TerrainBuildPrompt(true, true),
@@ -2184,36 +2776,9 @@ final class EditorProbe {
 			"held object did not replace the Select prompt with placement");
 		checks += expectBuildPrompt(buildPrompt(buildPromptInput(SelectTool, true, true, false, true, true, false)), MoveBuildPrompt(false),
 			"held object advertised a blocked placement");
-		var pointer = EditorBuildPointerState.Released;
-		pointer = nextPointerState(pointer, true, true, true, false);
-		require(pointer == EditorBuildPointerState.Captured, "a focused Build click did not capture the pointer");
-		checks++;
-		pointer = nextPointerState(pointer, true, true, false, false);
-		require(pointer == EditorBuildPointerState.Captured, "steady Build input released the pointer");
-		checks++;
-		pointer = nextPointerState(pointer, true, true, false, true);
-		require(pointer == EditorBuildPointerState.Released, "cancel did not release Build before leaving the editor");
-		checks++;
-		pointer = nextPointerState(EditorBuildPointerState.Captured, false, true, false, false);
-		require(pointer == EditorBuildPointerState.Released, "Plan retained first-person pointer capture");
-		checks++;
-		pointer = nextPointerState(EditorBuildPointerState.Captured, true, false, false, false);
-		require(pointer == EditorBuildPointerState.Released, "window focus loss retained first-person pointer capture");
-		checks++;
-		require(immersiveWorkspaceActive(true, true), "captured Build retained the desktop editor controls");
-		checks++;
-		require(!immersiveWorkspaceActive(true, false), "released Build hid the desktop editor controls");
-		checks++;
-		require(!immersiveWorkspaceActive(false, true), "Plan admitted the immersive Build workspace");
-		checks++;
-		require(pointerStateAfterAssetChoice(true) == EditorBuildPointerState.Captured, "a valid Build asset choice did not restore direct world control");
-		checks++;
-		require(pointerStateAfterAssetChoice(false) == EditorBuildPointerState.Released, "a Plan asset choice captured the desktop pointer");
-		checks++;
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: true,
 			buildActive: false,
-			pointerCaptured: false,
 			selectToolActive: false,
 			objectSelected: true,
 			objectHeld: false,
@@ -2223,27 +2788,24 @@ final class EditorProbe {
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: true,
 			buildActive: true,
-			pointerCaptured: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectHeld: false,
 			duplicatePressed: false,
 			deletePressed: true
-		}), DeleteSelectedObject, "captured Build Select rejected the delete shortcut");
+		}), DeleteSelectedObject, "the Hand rejected the delete shortcut");
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: true,
 			buildActive: true,
-			pointerCaptured: false,
-			selectToolActive: true,
+			selectToolActive: false,
 			objectSelected: true,
 			objectHeld: false,
 			duplicatePressed: true,
 			deletePressed: false
-		}), NoObjectShortcut, "released Build changed an object");
+		}), NoObjectShortcut, "Build changed an object without the Hand");
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: true,
 			buildActive: true,
-			pointerCaptured: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectHeld: true,
@@ -2253,7 +2815,6 @@ final class EditorProbe {
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: false,
 			buildActive: false,
-			pointerCaptured: false,
 			selectToolActive: true,
 			objectSelected: true,
 			objectHeld: false,
@@ -2263,7 +2824,6 @@ final class EditorProbe {
 		checks += expectObjectShortcut(objectShortcutAction({
 			inputAvailable: true,
 			buildActive: false,
-			pointerCaptured: false,
 			selectToolActive: true,
 			objectSelected: true,
 			objectHeld: false,
@@ -2314,7 +2874,7 @@ final class EditorProbe {
 			"Build placement used a visual center instead of the authored object origin");
 		checks++;
 		checks += expectObjectNudge(objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2327,7 +2887,7 @@ final class EditorProbe {
 			lookZ: -0.9
 		}), 0, -1, "Build Up did not move the selected object away from the camera");
 		checks += expectObjectNudge(objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2340,7 +2900,7 @@ final class EditorProbe {
 			lookZ: -0.9
 		}), 1, 0, "Build Right did not move across the camera view");
 		checks += expectObjectNudge(objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2353,7 +2913,7 @@ final class EditorProbe {
 			lookZ: -0.9
 		}), 0, 1, "Build Down did not move the selected object toward the camera");
 		checks += expectObjectNudge(objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2366,7 +2926,7 @@ final class EditorProbe {
 			lookZ: -0.9
 		}), -1, 0, "Build Left did not move across the camera view");
 		checks += expectObjectNudge(objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2380,7 +2940,7 @@ final class EditorProbe {
 		}), 1, 0,
 			"Build did not snap movement to the dominant camera axis or keep one-action priority");
 		switch objectAction({
-			pointerCaptured: true,
+			worldHasKeys: true,
 			selectToolActive: true,
 			objectSelected: true,
 			objectCanTurn: true,
@@ -2399,7 +2959,7 @@ final class EditorProbe {
 		checks++;
 		final inactiveObjectInputs:Array<EditorBuildObjectInput> = [
 			{
-				pointerCaptured: false,
+				worldHasKeys: false,
 				selectToolActive: true,
 				objectSelected: true,
 				objectCanTurn: true,
@@ -2412,7 +2972,7 @@ final class EditorProbe {
 				lookZ: -1.0
 			},
 			{
-				pointerCaptured: true,
+				worldHasKeys: true,
 				selectToolActive: false,
 				objectSelected: true,
 				objectCanTurn: true,
@@ -2425,7 +2985,7 @@ final class EditorProbe {
 				lookZ: -1.0
 			},
 			{
-				pointerCaptured: true,
+				worldHasKeys: true,
 				selectToolActive: true,
 				objectSelected: false,
 				objectCanTurn: false,
@@ -2438,7 +2998,7 @@ final class EditorProbe {
 				lookZ: -1.0
 			},
 			{
-				pointerCaptured: true,
+				worldHasKeys: true,
 				selectToolActive: true,
 				objectSelected: true,
 				objectCanTurn: false,
@@ -2451,7 +3011,7 @@ final class EditorProbe {
 				lookZ: -1.0
 			},
 			{
-				pointerCaptured: true,
+				worldHasKeys: true,
 				selectToolActive: true,
 				objectSelected: true,
 				objectCanTurn: true,
@@ -2468,7 +3028,7 @@ final class EditorProbe {
 			switch objectAction(input) {
 				case NoObjectAction:
 				case NudgeSelectedObject(_) | TurnSelectedObject(_):
-					require(false, "Build edited an object without an eligible captured Select gesture");
+					require(false, "Build edited an object although the Hand did not own the keys");
 			}
 			checks++;
 		}
@@ -2478,69 +3038,29 @@ final class EditorProbe {
 			distance: 4.0,
 			solid: true
 		};
-		switch terrainAction(true, false, solidHit) {
-			case RemoveTerrain(point):
-				require(point.x == 3 && point.y == 2 && point.z == 1, "Build primary action did not remove the solid target");
-			case NoTerrainAction | PlaceTerrain(_):
-				require(false, "Build primary action did not resolve to terrain removal");
-		}
-		checks++;
-		switch terrainAction(false, true, solidHit) {
-			case PlaceTerrain(point):
-				require(point.x == 3 && point.y == 3 && point.z == 1, "Build secondary action did not use the adjacent empty cell");
-			case NoTerrainAction | RemoveTerrain(_):
-				require(false, "Build secondary action did not resolve to terrain placement");
-		}
-		checks++;
-		switch terrainAction(true, true, solidHit) {
-			case RemoveTerrain(_):
-			case NoTerrainAction | PlaceTerrain(_):
-				require(false, "Build did not give primary removal deterministic priority");
-		}
-		checks++;
 		final emptyHit:EditorWorldHit = {
 			point: {x: 2, y: 0, z: 2},
 			placement: {x: 2, y: 0, z: 2},
 			distance: 3.0,
 			solid: false
 		};
-		switch terrainAction(true, false, emptyHit) {
-			case NoTerrainAction:
-			case RemoveTerrain(_) | PlaceTerrain(_):
-				require(false, "Build primary action tried to remove an empty cell");
-		}
-		checks++;
-		switch terrainAction(false, true, emptyHit) {
-			case PlaceTerrain(point):
-				require(point.x == 2 && point.y == 0 && point.z == 2, "Build could not place in an empty world");
-			case NoTerrainAction | RemoveTerrain(_):
-				require(false, "Build rejected the empty-floor placement target");
-		}
-		checks++;
 		final blockedHit:EditorWorldHit = {
 			point: {x: 0, y: 1, z: 0},
 			placement: null,
 			distance: 0.0,
 			solid: true
 		};
-		switch terrainAction(false, true, blockedHit) {
-			case NoTerrainAction:
-			case RemoveTerrain(_) | PlaceTerrain(_):
-				require(false, "Build placed outside the finite world");
-		}
-		checks++;
-		switch terrainAction(false, false, solidHit) {
-			case NoTerrainAction:
-			case RemoveTerrain(_) | PlaceTerrain(_):
-				require(false, "Build edited terrain without a mouse-button edge");
-		}
-		checks++;
-		switch terrainAction(true, true, null) {
-			case NoTerrainAction:
-			case RemoveTerrain(_) | PlaceTerrain(_):
-				require(false, "Build edited terrain without a world target");
-		}
-		checks++;
+		checks += expectTerrain(terrainAction(PaintTool, true, false, solidHit), PlaceTerrain({x: 3, y: 3, z: 1}), "a tap with Blocks did not put a block");
+		checks += expectTerrain(terrainAction(PaintTool, false, true, solidHit), RemoveTerrain({x: 3, y: 2, z: 1}),
+			"the second mouse button did not dig while Blocks was chosen");
+		checks += expectTerrain(terrainAction(EraseTool, true, false, solidHit), RemoveTerrain({x: 3, y: 2, z: 1}), "a tap with Dig did not dig");
+		checks += expectTerrain(terrainAction(EraseTool, false, true, solidHit), NoTerrainAction, "Dig gave the second mouse button its own work");
+		checks += expectTerrain(terrainAction(EraseTool, true, false, emptyHit), NoTerrainAction, "Dig tried to remove an empty cell");
+		checks += expectTerrain(terrainAction(PaintTool, true, false, emptyHit), PlaceTerrain({x: 2, y: 0, z: 2}), "Blocks rejected the empty floor");
+		checks += expectTerrain(terrainAction(PaintTool, true, false, blockedHit), NoTerrainAction, "Blocks placed outside the finite world");
+		checks += expectTerrain(terrainAction(PaintTool, false, false, solidHit), NoTerrainAction, "terrain changed without a finished tap");
+		checks += expectTerrain(terrainAction(PaintTool, true, false, null), NoTerrainAction, "terrain changed without a world target");
+		checks += expectTerrain(terrainAction(SelectTool, true, true, solidHit), NoTerrainAction, "the Hand changed terrain");
 		require(!usesDirectTerrainControls(SelectTool)
 			&& usesDirectTerrainControls(PaintTool)
 			&& usesDirectTerrainControls(EraseTool)
@@ -2578,12 +3098,11 @@ final class EditorProbe {
 		checks++;
 		require(toolForBuildHotbarSlot(1) == SelectTool
 			&& toolForBuildHotbarSlot(2) == PaintTool
-			&& toolForBuildHotbarSlot(3) == CheckpointTool
+			&& toolForBuildHotbarSlot(3) == EraseTool
 			&& toolForBuildHotbarSlot(4) == CatalogObjectTool
-			&& toolForBuildHotbarSlot(5) == TriggerZoneTool
 			&& toolForBuildHotbarSlot(0) == null
-			&& toolForBuildHotbarSlot(6) == null,
-			"Build hotbar slots drifted from the five visible creation cards");
+			&& toolForBuildHotbarSlot(5) == null,
+			"the number keys drifted from the four visible tools");
 		checks++;
 		switch buildHotbarAction(4) {
 			case OpenBuildAssetBrowser:
@@ -2597,34 +3116,30 @@ final class EditorProbe {
 		}
 		require(buildHotbarAction(0) == NoBuildHotbarAction, "an invisible Build slot accepted direct input");
 		checks += 3;
-		final hotbar = buildHotbarLayout(1280, 720, 16);
-		require(buildHotbarSlotAt(hotbar, hotbar.left + 1, hotbar.top + 1) == 1
-			&& buildHotbarSlotAt(hotbar, hotbar.left + (hotbar.slotWidth + hotbar.gap) * 3 + 1, hotbar.top + 1) == 4
-			&& buildHotbarSlotAt(hotbar, hotbar.left + hotbar.slotWidth, hotbar.top + 1) == 0
-			&& buildHotbarSlotAt(hotbar, hotbar.left + 1, hotbar.top - 1) == 0,
-			"released-pointer Build hotbar hit testing drifted from the visible cards");
-		checks++;
-		require(cycleBuildHotbarTool(SelectTool, -1) == TriggerZoneTool
-			&& cycleBuildHotbarTool(TriggerZoneTool, 1) == SelectTool
-			&& cycleBuildHotbarTool(PaintTool, 1) == CheckpointTool
-			&& cycleBuildHotbarTool(CheckpointTool, -1) == PaintTool
-			&& cycleBuildHotbarTool(FillTool, 1) == CheckpointTool
-			&& cycleBuildHotbarTool(CatalogObjectTool, 0) == CatalogObjectTool,
-			"Build mouse-wheel selection did not cycle through the visible hotbar");
-		checks++;
-		require(normalizeBuildTool(EraseTool) == PaintTool
-			&& normalizeBuildTool(SelectTool) == SelectTool, "Build retained Plan's hidden Erase mode");
-		checks++;
-		require(normalizeBuildFocus(EditorFocusTarget.EraseTool) == EditorFocusTarget.GroundTool
-			&& normalizeBuildFocus(EditorFocusTarget.CheckpointTool) == EditorFocusTarget.CheckpointTool,
-			"Build retained focus on Plan's hidden Erase card");
-		checks++;
-		require(moveBuildFocus(EditorFocusTarget.GroundTool, EditorFocusMove.Forward) == EditorFocusTarget.CheckpointTool
-			&& moveBuildFocus(EditorFocusTarget.CheckpointTool, EditorFocusMove.Backward) == EditorFocusTarget.GroundTool,
-			"Build focus navigation visited Plan's hidden Erase card");
+		require(cycleBuildHotbarTool(SelectTool, -1) == CatalogObjectTool
+			&& cycleBuildHotbarTool(CatalogObjectTool, 1) == SelectTool
+			&& cycleBuildHotbarTool(PaintTool, 1) == EraseTool
+			&& cycleBuildHotbarTool(TriggerZoneTool, -1) == EraseTool
+			&& cycleBuildHotbarTool(FillTool, 1) == EraseTool
+			&& cycleBuildHotbarTool(CheckpointTool, 0) == CheckpointTool,
+			"the mouse wheel did not cycle through the visible tools");
 		checks++;
 		return checks;
 	}
+
+	/** Compare one terrain edit with the expected edit, including its cell. */
+	static function expectTerrain(actual:EditorBuildTerrainAction, expected:EditorBuildTerrainAction, message:String):Int {
+		require(terrainText(actual) == terrainText(expected), message);
+		return 1;
+	}
+
+	/** Write one terrain edit as text, so that a comparison includes the cell. */
+	static function terrainText(action:EditorBuildTerrainAction):String
+		return switch action {
+			case NoTerrainAction: "none";
+			case RemoveTerrain(point): 'dig ${point.x},${point.y},${point.z}';
+			case PlaceTerrain(point): 'put ${point.x},${point.y},${point.z}';
+		};
 
 	/** Build one complete prompt input while keeping each test case readable. */
 	static function buildPromptInput(tool:EditorTool, targetAvailable:Bool, targetSolid:Bool, placementAvailable:Bool, objectTarget:Bool = false,
@@ -3283,13 +3798,14 @@ final class EditorProbe {
 		}
 		final npcRecipe = new EditorObjectRecipe("npc", "NPC", "PNJ", EditorNpc(content("caxecraft:ivvy")));
 		switch commandForTool(CatalogObjectTool, point, viewportToolContext(worldSize, null, [], [], [], npcRecipe)) {
-			case ToolCommandRejected(MissingEditorDialogue):
+			case ToolBatchReady(commands, selectedObject):
+				require(commands.length == 3 && selectedObject.text() == "editor.npc.n1", "a level without words refuses a new character");
 			case _:
-				throw "catalog tool did not reject an NPC template without authored dialogue";
+				throw "a level without words refuses a new character";
 		}
 		switch commandForTool(CatalogObjectTool, point, viewportToolContext(worldSize, null, [], [id("editor.rule.npc.n1")], [DIALOGUE], npcRecipe)) {
 			case ToolBatchReady(commands, selectedObject):
-				require(commands.length == 2 && selectedObject.text() == "editor.npc.n2",
+				require(commands.length == 3 && selectedObject.text() == "editor.npc.n2",
 					"catalog tool did not expose the NPC dialogue template as one selectable batch");
 			case _:
 				throw "catalog tool did not route NPC placement through its dialogue template";
@@ -4607,6 +5123,640 @@ final class EditorProbe {
 		require(session.canonicalDraft().compare(after) == 0, "object rename redo did not restore exact bytes");
 	}
 
+	/**
+		A speaker without an object survives every ordinary edit of its level.
+
+		Its record belongs to the story, so an edit of a placed object must not drop
+		it. An object cannot take the ID of such a speaker, because a later rename of
+		that object would then rename the speaker as well.
+	**/
+	static function checkUnseenSpeakerEditing():Void {
+		final voice = id("voice.friend");
+		final portrait = content("caxecraft:ivvy");
+		final session = switch EditorSession.open(withUnseenSpeaker(baseScenario(), voice, portrait), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'unseen speaker did not open: $error';
+		};
+		final record = 'speaker voice.friend name literal "Far Friend" portrait caxecraft:ivvy\n';
+		expectApplied(session.apply(SetTitle(Literal("Voices"))), DocumentMetadata, "edit beside an unseen speaker");
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place an object beside an unseen speaker");
+		final duplicate = duplicateObject(CHECKPOINT, session.draftSnapshot().objects);
+		require(duplicate != null, "object beside an unseen speaker did not duplicate");
+		if (duplicate != null)
+			expectApplied(session.apply(duplicate.command), Placement, "duplicate an object beside an unseen speaker");
+		expectApplied(session.apply(RenameObject(PLAYER, id("player.renamed"))), Placement, "rename an object beside an unseen speaker");
+		final saved = expectValid(session, "level with an unseen speaker");
+		require(saved.toString().indexOf(record) >= 0, "an ordinary edit lost the unseen speaker or its portrait");
+		expectCodecRoundTrip(saved);
+		expectRejected(session.apply(RenameObject(CHECKPOINT, voice)), error -> switch error {
+			case DuplicateObject(taken): taken.text() == voice.text();
+			case _: false;
+		}, "reject the name of an unseen speaker");
+		require(session.canonicalDraft().compare(saved) == 0, "rejected speaker name changed canonical bytes");
+		checkReplacedSpeaker();
+	}
+
+	/**
+		A named character can leave its level and return under the same ID.
+
+		Its name record goes with it, and the diagnostic asks for the speaker of the talk
+		that is left. The new object must be able to take the old ID.
+	**/
+	static function checkReplacedSpeaker():Void {
+		final session = switch EditorSession.open(withUnseenSpeaker(baseScenario(), IVVY, null), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'named speaker did not open: $error';
+		};
+		final dialogue = id("dialogue.unseen");
+		final replacement = id("npc.replacement");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
+			"place a named speaker");
+		expectApplied(session.apply(RemoveObject(IVVY)), Placement, "remove a named speaker");
+		requireValidationFailure(session, "talk without its character");
+		expectApplied(session.apply(PutObject({id: replacement, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
+			"place a replacement speaker");
+		expectApplied(session.apply(RenameObject(replacement, IVVY)), Placement, "give the replacement the ID of the removed speaker");
+		expectCodecRoundTrip(expectValid(session, "level with a replaced speaker"));
+	}
+
+	/**
+		A deleted object takes its name record with it, in one step of the history.
+
+		The record of a voice without an object stays. A talk or a rule that still uses
+		the deleted object is named at once, so that a creator need not find it at Save.
+	**/
+	static function checkNamedObjectDelete():Void {
+		final sign = id("vault.sign");
+		final voice = id("voice.friend");
+		final mechanism = StatefulObject(content("caxecraft:mechanism"), content("caxecraft:idle"), transform(0, 0, 0));
+		final base = withUnseenSpeaker(baseScenario(), voice, content("caxecraft:ivvy"));
+		final session = switch EditorSession.open(withSpeakerNames(base, [
+			{speaker: IVVY, name: Literal("Ivvy"), portrait: null},
+			{speaker: sign, name: Literal("Flame"), portrait: null},
+			base.story.speakerNames[0]
+		]), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level with named objects did not open: $error';
+		};
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Npc(NPC, id("dialogue.unseen"), transform(500, 0, 500))})), Placement,
+			"place a named character");
+		expectApplied(session.apply(PutObject({id: sign, tags: [], placement: mechanism})), Placement, "place a named mechanism");
+		for (named in [IVVY, sign]) {
+			final before = expectValid(session, "level with named objects");
+			require(before.toString().indexOf('speaker ${named.text()} ') >= 0, "the named object has no name record");
+			require(deleteForUse(session, named).match(DeletedObjectUnused), 'the unused ${named.text()} counts as used');
+			final after = expectValid(session, 'level after the delete of ${named.text()}').toString();
+			require(after.indexOf(named.text()) < 0, 'the delete left a record of ${named.text()}');
+			final other = named.text() == sign.text() ? IVVY : sign;
+			require(after.indexOf('speaker ${other.text()} ') >= 0, "the delete took the name of another object");
+			require(after.indexOf("speaker voice.friend ") >= 0, "the delete took the name of a voice without an object");
+			expectHistory(session.undo(), Transaction, "undo the delete of a named object");
+			require(session.canonicalDraft().compare(before) == 0, "one Undo did not bring back the object and its name");
+		}
+		// A thing can wrongly have the ID of a voice. Its delete repairs the level.
+		expectApplied(session.apply(PutObject({id: voice, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place a thing with the ID of a voice");
+		requireValidationFailure(session, "thing with the ID of a voice");
+		require(deleteForUse(session, voice).match(DeletedObjectUnused), "a voice without its wrong object counts as deleted");
+		require(expectValid(session, "level with only the voice").toString().indexOf("speaker voice.friend ") >= 0,
+			"the delete of the wrong object took the voice");
+		expectApplied(session.apply(PutRule({
+			id: id("rule.sign"),
+			priority: 1,
+			repeat: Repeat,
+			event: LevelEntered(id("level.start")),
+			predicate: Always,
+			actions: [SetObjectState(sign, content("caxecraft:idle"))]
+		})), Rule, "use the mechanism in a rule");
+		require(deleteForUse(session, sign).match(DeletedObjectInRule), "the delete hides that a rule still uses the mechanism");
+		expectHistory(session.undo(), Transaction, "undo the delete of a used mechanism");
+		// A condition can be the only place that names a thing, also deep inside other conditions.
+		for (used in [
+			{label: "near this thing", predicate: NearObject(PLAYER, sign, 2)},
+			{label: "this thing is near", predicate: NearObject(sign, PLAYER, 2)},
+			{label: "state of this thing", predicate: ObjectStateIs(sign, content("caxecraft:idle"))},
+			{label: "bag of this thing", predicate: InventoryHas(sign, content("caxecraft:lantern"), NotEqual, 0)},
+			{label: "nested condition", predicate: All([Always, Not(AnyOf([NearObject(PLAYER, sign, 2)]))])}
+		]) {
+			expectApplied(session.apply(PutRule({
+				id: id("rule.sign"),
+				priority: 1,
+				repeat: Repeat,
+				event: LevelEntered(id("level.start")),
+				predicate: used.predicate,
+				actions: [SetObjective(OBJECTIVE, Active)]
+			})), Rule, 'use the mechanism in a condition: ${used.label}');
+			require(deleteForUse(session, sign).match(DeletedObjectInRule), 'the delete hides a condition: ${used.label}');
+			expectHistory(session.undo(), Transaction, 'undo the delete of a mechanism in a condition: ${used.label}');
+		}
+		expectApplied(session.apply(PutDialogue({id: id("dialogue.ivvy"), lines: [{speaker: IVVY, text: Literal("Hello!")}]})), Dialogue,
+			"let the character speak");
+		require(deleteForUse(session, IVVY).match(DeletedObjectInTalk), "the delete hides that a talk still uses the character");
+	}
+
+	/** Open the small translated level that has a player start and no words. */
+	static function openTalkLevel():EditorSession
+		return switch EditorSession.open(baseScenario(), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level for a talk did not open: $error';
+		};
+
+	/** Apply several commands as the editor screen does, in one step of the history. */
+	static function applyPlan(session:EditorSession, commands:Array<EditorCommand>, label:String):Void
+		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+			case other:
+				throw '$label failed: $other';
+		}
+
+	/** Place one character as the Things list does, and return its ID. */
+	static function placeCharacter(session:EditorSession, sentence:String):ScenarioId {
+		final draft = session.draftSnapshot();
+		final recipe = new EditorObjectRecipe("npc-nia", "NIA", "NIA", EditorNpc(NPC));
+		return switch objectRecipeTemplate(recipe, {x: 0, y: 0, z: 0}, {
+			scenarioId: draft.id,
+			worldSize: draft.world.size,
+			objects: draft.objects,
+			dialogueIds: [for (dialogue in draft.story.dialogues) dialogue.id],
+			ruleIds: [for (rule in draft.flow.rules) rule.id],
+			firstSentence: sentence
+		}) {
+			case ObjectTemplateReady(template):
+				applyPlan(session, template.commands, "place a character");
+				template.objectId;
+			case ObjectTemplateRejected(error):
+				throw 'a new character was refused: $error';
+		};
+	}
+
+	/** Copy one thing as the editor screen does, and return the ID of the copy. */
+	static function copyThing(session:EditorSession, source:ScenarioId):ScenarioId {
+		final plan = duplicateObjectWithConnectedRules(source, session.draftSnapshot());
+		if (plan == null)
+			throw 'the copy of ${source.text()} has no plan';
+		applyPlan(session, plan.commands, 'copy ${source.text()}');
+		return plan.id;
+	}
+
+	/** Return the words that a character shows when the player talks to it. */
+	static function wordsOf(session:EditorSession, character:ScenarioId):ScenarioDialogue {
+		final talk = characterTalk(character, session.draftSnapshot());
+		if (talk == null || talk.rules.length == 0)
+			throw '${character.text()} does not speak';
+		return talk.dialogue;
+	}
+
+	/**
+		A new character brings its own words, also into a level without any words.
+
+		A child sees one thing. So one Undo takes the character, its words, and its rule,
+		and one Redo brings the same ones back.
+	**/
+	static function checkCharacterTalk():Void {
+		final session = openTalkLevel();
+		require(session.draftSnapshot().story.dialogues.length == 0, "the level already has words");
+		final empty = expectValid(session, "level without words");
+		final first = placeCharacter(session, "¡Hola!");
+		final placed = expectValid(session, "level with a new character");
+		expectCodecRoundTrip(placed);
+		final words = wordsOf(session, first);
+		require(words.lines.length == 1
+			&& words.lines[0].text.match(Literal("¡Hola!")), "a new character does not say its first sentence");
+		expectHistory(session.undo(), Transaction, "undo a new character");
+		require(session.canonicalDraft().compare(empty) == 0, "one Undo did not take the character, its words, and its rule");
+		expectHistory(session.redo(), Transaction, "redo a new character");
+		require(session.canonicalDraft().compare(placed) == 0, "one Redo did not bring the same character back");
+
+		final second = placeCharacter(session, "Hello!");
+		require(wordsOf(session, second).id.text() != words.id.text(), "two new characters share their words");
+		final copy = copyThing(session, first);
+		final beforeEdit = expectValid(session, "level with a copied character");
+		expectCodecRoundTrip(beforeEdit);
+		final copied = wordsOf(session, copy);
+		final speaker = copied.lines[0].speaker;
+		require(copied.id.text() != words.id.text()
+			&& speaker != null
+			&& speaker.text() == copy.text()
+			&& copied.lines[0].text.match(Literal("¡Hola!")),
+			"a copy does not say the same words itself");
+		expectApplied(session.apply(PutDialogue({id: copied.id, lines: [{speaker: copy, text: Literal("Bye!")}]})), Dialogue, "give the copy new words");
+		require(wordsOf(session, first).lines[0].text.match(Literal("¡Hola!")), "new words for the copy changed the first character");
+		expectApplied(session.apply(PutDialogue({id: words.id, lines: [{speaker: first, text: Literal("Look!")}]})), Dialogue,
+			"give the first character new words");
+		require(wordsOf(session, copy).lines[0].text.match(Literal("Bye!")), "new words for the first character changed the copy");
+
+		final secondCopy = copyThing(session, first);
+		final copyOfCopy = copyThing(session, copy);
+		final all = expectValid(session, "level with copies of copies");
+		require(deleteForUse(session, copy).match(DeletedObjectUnused), "a character with its own words counts as used");
+		final left = expectValid(session, "level without the first copy");
+		require(countText(left.toString(), copy.text() + " ") == 0, "the delete left a record of the character");
+		require(copyThing(session, first).text() == copy.text(), "a copy does not take the free number again");
+		expectValid(session, "level with a new copy after a delete");
+		expectHistory(session.undo(), Transaction, "undo the new copy");
+		expectHistory(session.undo(), Transaction, "undo the delete of the character");
+		require(session.canonicalDraft().compare(all) == 0, "one Undo did not bring back the character with its words");
+		for (character in [first, second, copy, secondCopy, copyOfCopy]) {
+			require(deleteForUse(session, character).match(DeletedObjectUnused), 'the unused ${character.text()} counts as used');
+			expectValid(session, 'level after the delete of ${character.text()}');
+		}
+		require(session.canonicalDraft().compare(empty) == 0, "the deleted characters left words or rules behind");
+	}
+
+	/** Words or a rule that something else uses stay, and the editor names the open use. */
+	static function checkSharedTalk():Void {
+		final session = openTalkLevel();
+		final first = placeCharacter(session, "Hello!");
+		final words = wordsOf(session, first);
+		// Levels from before can let two characters say the same words.
+		final other = id("friend.two");
+		applyPlan(session, [
+			PutObject({id: other, tags: [], placement: Npc(NPC, words.id, transform(500, 0, 500))}),
+			PutRule({
+				id: id("rule.friend-two"),
+				priority: 0,
+				repeat: Repeat,
+				event: Interact(other),
+				predicate: Always,
+				actions: [ShowDialogue(words.id)]
+			})
+		], "let another character share the words");
+		expectValid(session, "level with shared words");
+		require(deleteForUse(session, other).match(DeletedObjectUnused), "the rule of the second character stayed");
+		require(wordsOf(session, first).id.text() == words.id.text(), "the delete took words that another character uses");
+		expectValid(session, "level after the delete of the second character");
+		expectHistory(session.undo(), Transaction, "undo the delete of the second character");
+		require(deleteForUse(session, first).match(DeletedObjectInTalk), "the delete hides that shared words still name the character");
+		require(wordsOf(session, other).id.text() == words.id.text(), "the delete took shared words");
+		expectHistory(session.undo(), Transaction, "undo the delete of the first character");
+		expectHistory(session.undo(), Transaction, "undo the second character");
+
+		// A sequence and a weighted choice are uses too.
+		for (use in [
+			{
+				command: PutFlowSequence({id: id("sequence.words"), parameters: [], actions: [ShowDialogue(words.id)]}),
+				label: "a sequence"
+			},
+			{
+				command: PutRule({
+					id: id("rule.words"),
+					priority: 0,
+					repeat: Repeat,
+					event: LevelEntered(id("editor.qa")),
+					predicate: Always,
+					actions: [
+						ChooseSeeded(id("var.seed"), [
+							{
+								weight: 1,
+								actions: [ShowDialogue(words.id)]
+							}
+						])
+					]
+				}),
+				label: "a weighted choice"
+			}
+		]) {
+			expectApplied(session.apply(use.command), Rule, 'use the words in ${use.label}');
+			final talk = characterTalk(first, session.draftSnapshot());
+			require(talk != null && talk.shared, 'the words count as unused with ${use.label}');
+			expectHistory(session.undo(), Rule, 'undo ${use.label}');
+		}
+
+		// The rule of the source can wait for a goal. The copy must speak at once, and only once.
+		expectApplied(session.apply(PutRule({
+			id: session.draftSnapshot().flow.rules[0].id,
+			priority: 0,
+			repeat: Once,
+			event: Interact(first),
+			predicate: Not(Always),
+			actions: [ShowDialogue(words.id)]
+		})), Rule, "let the character wait");
+		final speaking = characterTalk(copyThing(session, first), session.draftSnapshot());
+		require(speaking != null
+			&& speaking.rules.length == 1
+			&& speaking.rules[0].predicate.match(Always)
+			&& speaking.rules[0].repeat == Repeat,
+			"a copy of a waiting character is silent");
+		expectHistory(session.undo(), Transaction, "undo the speaking copy");
+		expectHistory(session.undo(), Rule, "undo the waiting rule");
+
+		// A rule that does more than speak stays. The creator decides what happens to it.
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "place a checkpoint");
+		final ruleId = session.draftSnapshot().flow.rules[0].id;
+		final longer = PutRule({
+			id: ruleId,
+			priority: 0,
+			repeat: Repeat,
+			event: Interact(first),
+			predicate: Always,
+			actions: [ShowDialogue(words.id), SetCheckpoint(CHECKPOINT)]
+		});
+		expectApplied(session.apply(longer), Rule, "let the rule do more");
+		final copy = copyThing(session, first);
+		expectValid(session, "level with a copy of a character whose rule does more");
+		final copied = wordsOf(session, copy);
+		require(copied.id.text() != words.id.text(), "the copy shares the words of a longer rule");
+		require(!deleteForUse(session, first).match(DeletedObjectUnused), "the delete hides a rule that does more");
+		require(hasRule(session, ruleId), "the delete took a rule that does more than speak");
+	}
+
+	/** True when the rule is still in the level. */
+	static function hasRule(session:EditorSession, rule:ScenarioId):Bool {
+		for (value in session.draftSnapshot().flow.rules)
+			if (value.id.text() == rule.text())
+				return true;
+		return false;
+	}
+
+	/** A copy in a translated level gets its own text in every language. */
+	static function checkTranslatedTalkCopy():Void {
+		final session = openTalkLevel();
+		final first = placeCharacter(session, "Hello!");
+		final words = wordsOf(session, first);
+		expectApplied(session.apply(PutDialogue({
+			id: words.id,
+			lines: [
+				{speaker: first, text: Message(DIALOGUE_MESSAGE)},
+				{speaker: null, text: Literal("...")},
+				{speaker: first, text: Message(DIALOGUE_MESSAGE)}
+			]
+		})), Dialogue, "use a translated text");
+		final copy = copyThing(session, first);
+		expectCodecRoundTrip(expectValid(session, "translated level with a copied character"));
+		final lines = wordsOf(session, copy).lines;
+		final copied = switch [lines[0].text, lines[2].text] {
+			case [Message(one), Message(two)] if (one.text() == two.text() && one.text() != DIALOGUE_MESSAGE.text()): one;
+			case _: throw "a copy does not have its own translated text";
+		};
+		require(lines[1].speaker == null && lines[1].text.match(Literal("...")), "the copy changed a line of the teller");
+		require(translated(session, copied, EN) == "Hello, Haxirio."
+			&& translated(session, copied, ES_MX) == "Hola, Haxirio.", "the copy lost a language");
+		expectApplied(session.apply(PutMessage(ES_MX, message(copied, "Adiós."))), Localization, "translate the copy again");
+		require(translated(session, DIALOGUE_MESSAGE, ES_MX) == "Hola, Haxirio.", "new words for the copy changed the first character");
+		expectValid(session, "translated level with other words for the copy");
+	}
+
+	/** Read one text of the level in exactly one language. */
+	static function translated(session:EditorSession, key:MessageId, locale:LocaleId):String {
+		switch session.draftSnapshot().messages {
+			case EmbeddedMessageCatalog(catalog):
+				for (language in catalog.locales)
+					if (language.id.text() == locale.text())
+						for (entry in language.messages)
+							if (entry.id.text() == key.text())
+								return entry.text;
+			case NoMessageCatalog:
+		}
+		return "";
+	}
+
+	/** A child never reads the number that the editor adds to an ID. */
+	static function checkSpeakerLabels():Void
+		for (label in [
+			{id: "editor.npc-nia.n1", text: "NIA"},
+			{id: "editor.npc-nia.n12.copy.n2.copy.n1", text: "NIA"},
+			{id: "ivvy", text: "IVVY"},
+			{id: "village.old-baker", text: "OLD BAKER"},
+			{id: "village.npc-baker", text: "NPC BAKER"},
+			{id: "gate.north", text: "NORTH"},
+			{id: "n1", text: "N1"}
+		])
+			require(conversationSpeakerLabel(id(label.id)) == label.text, 'the speaker ${label.id} has the wrong label');
+
+	/** Count how often one text occurs. */
+	static function countText(source:String, part:String):Int
+		return source.split(part).length - 1;
+
+	/**
+		A level keeps exactly one player start, but the start can move.
+
+		Without a start, or with two, the level is not playable. So the delete of the only
+		one, a copy, and the change of another thing into a start are all refused.
+	**/
+	static function checkOnePlayerStart():Void {
+		final session = switch EditorSession.open(baseScenario(), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level for the player start did not open: $error';
+		};
+		expectApplied(session.apply(ResizeWorld({width: 4, height: 2, depth: 4})), WorldShape, "make room to move");
+		final before = expectValid(session, "level with one player start");
+		final revision = session.revision();
+		final plan = deleteObjectWithConnectedRules(PLAYER, session.draftSnapshot());
+		require(session.mutate({baseRevision: revision, mutation: ApplyBatch(plan.commands)}).match(MutationRejected(OnlyPlayerStart(_), _)),
+			"the only player start was deleted");
+		require(session.revision() == revision && expectValid(session, "level after the refused delete").compare(before) == 0,
+			"the refused delete changed the level");
+		expectApplied(session.apply(MoveObjectBy(PLAYER, {x: 1, y: 0, z: 0})), Placement, "move the player start");
+		require(expectValid(session, "level with a moved player start").compare(before) != 0, "the player start did not move");
+		// Every caller that makes a new start uses the same command as the copy.
+		final draft = session.draftSnapshot();
+		final copy = duplicateObjectWithConnectedRules(PLAYER, draft);
+		require(copy != null, "the copy of the player start has no plan");
+		final moved = session.canonicalDraft();
+		require(session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(copy.commands)}).match(MutationRejected(SecondPlayerStart(_), _)),
+			"the copy made a second player start");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "place another thing");
+		final second:ScenarioObject = {id: IVVY, tags: [], placement: PlayerSpawn(transform(500, 0, 500))};
+		expectRejected(session.apply(PutObject(second)), error -> error.match(SecondPlayerStart(_)), "another thing became a second player start");
+		expectHistory(session.undo(), Placement, "undo the other thing");
+		require(session.canonicalDraft().compare(moved) == 0, "a refused second start changed the level");
+		final same:ScenarioObject = {id: PLAYER, tags: [], placement: PlayerSpawn(transform(500, 0, 500))};
+		expectApplied(session.apply(PutObject(same)), Placement, "put the same player start in another place");
+	}
+
+	/** A level that already has two player starts can be repaired: either one can go. */
+	static function checkTwoPlayerStarts():Void {
+		final base = baseScenario();
+		final second = id("player.second");
+		for (removed in [PLAYER, second]) {
+			final session = switch EditorSession.open(withObjects(base,
+				base.objects.concat([{id: second, tags: [], placement: PlayerSpawn(transform(500, 0, 500))}])), new Registry(),
+				defaultEditorSettings()) {
+				case EditorOpened(value): value;
+				case EditorOpenRejected(error): throw 'level with two player starts did not open: $error';
+			};
+			requireValidationFailure(session, "a level with two player starts is valid");
+			final changed:ScenarioObject = {
+				id: second,
+				tags: [],
+				placement: PlayerSpawn({
+					xMilli: 500,
+					yMilli: 0,
+					zMilli: 500,
+					yawDegrees: 90
+				})
+			};
+			expectApplied(session.apply(PutObject(changed)), Placement, "change one of two player starts");
+			require(deleteForUse(session, removed).match(DeletedObjectUnused), 'the delete of ${removed.text()} failed');
+			expectValid(session, "level after the delete of one of two player starts");
+		}
+	}
+
+	/** Make one friend that travels with the player. */
+	static function companionAt(name:String, xMilli:Int):ScenarioObject
+		return {id: id(name), tags: [], placement: Entity(content("caxecraft:companion"), transform(xMilli, 0, 500))};
+
+	/** Open the base level with more things in it. */
+	static function openWith(more:Array<ScenarioObject>):EditorSession {
+		final base = baseScenario();
+		return switch EditorSession.open(withObjects(base, base.objects.concat(more)), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level with more things did not open: $error';
+		};
+	}
+
+	/**
+		A level has one companion at most, and it can move, go, and come back.
+
+		A level with two cannot be saved. So a copy, a new one from Things, and the change
+		of another thing into one are all refused, and nothing in the level changes.
+	**/
+	static function checkOneCompanion():Void {
+		final friend = companionAt("friend", 500);
+		final session = openWith([]);
+		expectApplied(session.apply(PutObject(friend)), Placement, "place the first companion");
+		final before = expectValid(session, "level with one companion");
+		final revision = session.revision();
+		final copy = duplicateObjectWithConnectedRules(friend.id, session.draftSnapshot());
+		require(copy != null, "the copy of the companion has no plan");
+		require(session.mutate({baseRevision: revision, mutation: ApplyBatch(copy.commands)}).match(MutationRejected(SecondCompanion(_), _)),
+			"the copy made a second companion");
+		expectRejected(session.apply(PutObject(companionAt("friend.second", 1500))), error -> error.match(SecondCompanion(_)), "a second companion was placed");
+		require(session.revision() == revision && expectValid(session, "level after the refused companions").compare(before) == 0,
+			"a refused companion changed the level");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Entity(content("caxecraft:entity"), transform(500, 0, 500))})), Placement,
+			"an enemy is not a companion");
+		expectRejected(session.apply(PutObject(companionAt(IVVY.text(), 500))), error -> error.match(SecondCompanion(_)),
+			"another thing became a second companion");
+		expectHistory(session.undo(), Placement, "undo the enemy");
+		expectApplied(session.apply(PutObject(companionAt("friend", 1500))), Placement, "move the companion");
+		require(deleteForUse(session, friend.id).match(DeletedObjectUnused), "the companion could not be removed");
+		expectApplied(session.apply(PutObject(friend)), Placement, "place a companion again");
+		require(expectValid(session, "level with the companion again").compare(before) == 0, "the companion did not come back");
+	}
+
+	/** A level that already has two companions can be repaired: either one can go. */
+	static function checkTwoCompanions():Void {
+		for (removed in ["friend", "friend.second"]) {
+			final session = openWith([companionAt("friend", 500), companionAt("friend.second", 1500)]);
+			requireValidationFailure(session, "a level with two companions is valid");
+			expectApplied(session.apply(PutObject(companionAt("friend.second", 500))), Placement, "change one of two companions");
+			expectRejected(session.apply(PutObject(companionAt("friend.third", 500))), error -> error.match(SecondCompanion(_)),
+				"a third companion was placed");
+			require(deleteForUse(session, id(removed)).match(DeletedObjectUnused), 'the delete of $removed failed');
+			expectValid(session, "level after the delete of one of two companions");
+		}
+	}
+
+	/** Delete one object as the editor screen does, and return what still uses it. */
+	static function deleteForUse(session:EditorSession, object:ScenarioId):EditorDeletedObjectUse {
+		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot());
+		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(plan.commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+			case other:
+				throw 'delete of ${object.text()} failed: $other';
+		}
+		return switch session.query(InspectValidation) {
+			case ValidationObserved(_, validation): deletedObjectUse(object, validation);
+			case _: throw "the delete returned the wrong observation";
+		};
+	}
+
+	/** Copy one document with other speaker names. */
+	static function withSpeakerNames(source:Scenario, names:Array<ScenarioSpeakerName>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: {
+				speakerNames: names,
+				dialogues: source.story.dialogues,
+				journal: source.story.journal,
+				objectives: source.story.objectives,
+				routes: source.story.routes
+			},
+			flow: source.flow,
+			extensions: source.extensions
+		};
+
+	/** Copy one document with other rules. */
+	static function withRules(source:Scenario, rules:Array<FlowRule>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: source.story,
+			flow: {
+				variables: source.flow.variables,
+				sequences: source.flow.sequences,
+				rules: rules
+			},
+			extensions: source.extensions
+		};
+
+	/** Copy one document with other objects. */
+	static function withObjects(source:Scenario, objects:Array<ScenarioObject>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: objects,
+			story: source.story,
+			flow: source.flow,
+			extensions: source.extensions
+		};
+
+	/** Copy one document and let a named `speaker` say a line; a portrait makes it a voice. */
+	static function withUnseenSpeaker(source:Scenario, speaker:ScenarioId, portrait:Null<ContentId>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: {
+				speakerNames: [{speaker: speaker, name: Literal("Far Friend"), portrait: portrait}],
+				dialogues: [
+					{id: id("dialogue.unseen"), lines: [{speaker: speaker, text: Literal("Can you hear me?")}]}
+				],
+				journal: source.story.journal,
+				objectives: source.story.objectives,
+				routes: source.story.routes
+			},
+			flow: source.flow,
+			extensions: source.extensions
+		};
+
 	/** Unwrap one expected side-effect-free authoring result for compact checks. */
 	static function authoredRule(result:EditorFlowAuthoringResult, label:String):caxecraft.scenario.CaxeFlow.FlowRule
 		return switch result {
@@ -4634,7 +5784,8 @@ final class EditorProbe {
 	}
 
 	static function checkInvalidRecovery(session:EditorSession, lastValid:Bytes):Void {
-		expectApplied(session.apply(RemoveObject(PLAYER)), Placement, "remove required spawn");
+		// The start cannot be removed, so another kind of thing takes its place.
+		expectApplied(session.apply(PutObject({id: PLAYER, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "replace required spawn");
 		final diagnostics = switch session.validate() {
 			case ValidationFailed(values): values;
 			case _: throw "draft without a player spawn unexpectedly validated";
@@ -5044,7 +6195,7 @@ final class EditorProbe {
 	static function expectValid(session:EditorSession, label:String):Bytes {
 		return switch session.validate() {
 			case ValidationPassed(bytes): bytes;
-			case ValidationFailed(diagnostics): throw '$label failed with ${diagnostics.length} semantic diagnostics';
+			case ValidationFailed(diagnostics): throw '$label failed with ${diagnostics.length} semantic diagnostics: ${[for (d in diagnostics) scenarioDiagnosticMessage(d)]}';
 			case ValidationBlocked(_): throw '$label could not be represented';
 		}
 	}
@@ -5286,7 +6437,10 @@ private final class Registry implements ScenarioContentRegistry {
 		return -1;
 
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:entity";
+		return id.text() == "caxecraft:entity" || isCompanion(id);
+
+	public function isCompanion(id:ContentId):Bool
+		return id.text() == "caxecraft:companion";
 
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";
@@ -5311,4 +6465,13 @@ private final class Registry implements ScenarioContentRegistry {
 
 	public function maximumItemQuantity(id:ContentId):Int
 		return 64;
+
+	/** Every fixture item is only carried; focused rules read no other use. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return hasItem(id) ? {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: NoItemUse,
+			placedBlock: Air
+		} : null;
 }

@@ -31,6 +31,7 @@ CASE = Path(__file__).resolve().parent
 ROOT = CASE.parents[1]
 sys.path.insert(0, str(CASE))
 
+from play import AGENT_OBSERVATION_SCHEMA_VERSION  # noqa: E402
 from run import (  # noqa: E402
     CaxecraftFailure,
     haxe_compilation_server,
@@ -388,12 +389,14 @@ def read_response(
             response = json.loads(text[len(RESPONSE_PREFIX) :])
         except json.JSONDecodeError as error:
             raise EvalAssistedProfileFailure("native agent session emitted invalid JSON") from error
-        if not isinstance(response, dict) or response.get("schemaVersion") != 1:
+        if not isinstance(response, dict):
             raise EvalAssistedProfileFailure("native agent session emitted an unknown schema")
         if response.get("type") == "error":
             raise EvalAssistedProfileFailure(
                 f"native agent session rejected a profile request: {response.get('message')}"
             )
+        if response.get("schemaVersion") != AGENT_OBSERVATION_SCHEMA_VERSION:
+            raise EvalAssistedProfileFailure("native agent session emitted an unknown schema")
         return response
 
 

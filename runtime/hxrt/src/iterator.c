@@ -98,11 +98,12 @@ static bool hxc_iterator_is_valid(const hxc_iterator_ref *iterator) {
     || iterator->release_anchor != NULL
     || iterator->storage.memory != NULL
     || iterator->storage.size != 0u
-    || iterator->root_slots.memory != NULL
+    || (iterator->root_registration != NULL)
+      != (iterator->root_slots.memory != NULL)
+    || (iterator->root_registration != NULL)
+      != (iterator->roots.unregister_roots != NULL)
     || iterator->root_offsets.memory != NULL
-    || iterator->root_registration != NULL
-    || iterator->roots.register_roots != NULL
-    || iterator->roots.unregister_roots != NULL) {
+    || iterator->roots.register_roots != NULL) {
     return false;
   }
   if (iterator->kind == HXC_ITERATOR_ARRAY_VALUES) {
@@ -518,6 +519,52 @@ hxc_status hxc_iterator_ref_create_array_pairs(
   );
 }
 
+hxc_status hxc_iterator_ref_root_array(
+  hxc_iterator_ref *iterator,
+  hxc_iterator_root_ops roots
+) {
+  const void **slot;
+  hxc_status status;
+  if (!hxc_iterator_is_valid(iterator)
+    || iterator->kind == HXC_ITERATOR_SNAPSHOT
+    || iterator->root_registration != NULL
+    || !hxc_iterator_root_ops_is_valid(&roots)
+    || roots.register_roots == NULL) {
+    return HXC_STATUS_INVALID_ARGUMENT;
+  }
+  status = hxc_allocation_allocate(
+    &iterator->allocator,
+    1u,
+    sizeof(void *),
+    HXC_ALIGNOF(void *),
+    &iterator->root_slots
+  );
+  if (status != HXC_STATUS_OK) {
+    return status;
+  }
+  slot = iterator->root_slots.memory;
+  *slot = iterator->array;
+  status = roots.register_roots(
+    roots.context,
+    slot,
+    1u,
+    &iterator->root_registration
+  );
+  if (status == HXC_STATUS_OK && iterator->root_registration == NULL) {
+    status = HXC_STATUS_INTERNAL_ERROR;
+  }
+  if (status != HXC_STATUS_OK) {
+    if (iterator->root_registration != NULL) {
+      (void)roots.unregister_roots(iterator->root_registration);
+      iterator->root_registration = NULL;
+    }
+    (void)hxc_allocation_dispose(&iterator->root_slots);
+    return status;
+  }
+  iterator->roots.unregister_roots = roots.unregister_roots;
+  return HXC_STATUS_OK;
+}
+
 hxc_status hxc_iterator_ref_retain(hxc_iterator_ref *iterator) {
   if (iterator == NULL) {
     return HXC_STATUS_OK;
@@ -547,6 +594,15 @@ hxc_status hxc_iterator_ref_release(hxc_iterator_ref *iterator) {
     status = hxc_array_ref_release(iterator->array);
     if (status != HXC_STATUS_OK) {
       return status;
+    }
+    if (iterator->root_registration != NULL) {
+      status = iterator->roots.unregister_roots(iterator->root_registration);
+      if (status == HXC_STATUS_OK) {
+        status = hxc_allocation_dispose(&iterator->root_slots);
+      }
+      if (status != HXC_STATUS_OK) {
+        return status;
+      }
     }
     return hxc_free(
       &allocator,

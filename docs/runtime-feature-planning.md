@@ -99,7 +99,7 @@ executable evidence. It records internal ABI version 0.20.0, same-major
 generated-code compatibility, the exact application-export exclusion for
 runtime-owned types, every artifact digest, one digest over the sorted source
 set, and the strict C11/C++17 header build baselines. The runtime plan remains
-internal schema 2 (`hxc-runtime-plan-v2`), with a nested schema-1
+internal schema 3 (`hxc-runtime-plan-v3`), with a nested schema-1
 `hxc-no-runtime-eligibility-v1` proof for empty plans.
 
 Every nonempty closure includes `runtime-base`, so every selected public runtime
@@ -114,10 +114,10 @@ output contains neither the version macro nor the assertion.
 A semantic analyzer requests a feature with a `RuntimeRequirementReason` that
 contains:
 
-- a stable reason ID and feature ID;
+- a stable reason ID, owning Haxe declaration, and feature ID;
 - the exact reachable runtime operation ID;
 - the semantic reason kind and consumed typed surface;
-- a normalized repository-relative Haxe source span;
+- every normalized repository-relative Haxe source span with this meaning;
 - an optional typed alternative that can avoid the fallback without changing
   semantics.
 
@@ -172,6 +172,54 @@ runtime blocker. As later semantic lowerings admit new runtime intent, they must
 add the matching typed candidate; an unexplained intent is `HXC9000`, never a
 silent feature selection or a guessed fallback.
 
+### Stable reason names
+
+The committed plan is reviewed as a text difference. An edit must therefore
+change only the records that it concerns. Three rules do this:
+
+- **The ID names the meaning.** Its form is
+  `runtime.<feature>.<operation>.h<16 hex digits>`. The digits are the first 64
+  bits of an MD5 digest of the owner, feature, operation, kind, surface, and
+  alternative. No counter, file path, or line number is a part of it. The digest
+  only makes a short name; content hashes and provenance use SHA-256. For 25,000
+  reasons the chance of a collision is about 2 in 10^11, and a collision stops
+  the build with `HXC9000`. The digest and its length are a part of schema 3:
+  a change of either one renames every reason and needs a new schema version.
+- **Equal reasons are one record.** One record lists every place with the same
+  meaning in `places`. One more equal operation adds one place, not a new ID.
+- **Lines count from the owner.** `reasonOwners` stores the file and the first line
+  of each owner once. The place `+3:12..+3:40` starts three lines below that
+  line, at column 12. A comment above a function changes one number in
+  `reasonOwners` and no reason. A place in another file is written in full, for
+  example `game/Map.hx:30:2..30:9`.
+
+The **owner** is the Haxe declaration that the compiler lowers, not a generated
+C function. All copies of a generic function have one owner. A local function
+and a callback adapter use the declaration that they come from. Inlined code has
+the position of its call, so it belongs to the calling function. `Array` and the
+other library representations that the program shares are their own owners and
+have no file or line: a new module that uses them must not take over the reason.
+
+Records with equal fields are one C type, whatever typedefs name them. The owner
+of such a type is its shape: `record(code,text).hd8b540845c01d57d` shows up to
+four field names and the first 16 digits of the shape digest. Its file and line
+are those of the first typedef that the compiler sees. A new typedef with the
+same fields can thus change the file and line in `reasonOwners` and the places of
+these reasons, but no ID.
+
+The compiler makes a small record for a callback and one for the variables that a
+closure uses. These can be owners too, for example `shop.Owners.StackClosure` and
+`shop.Owners.callback.LambdaEnvironment`. Several closures of one module or
+function can share such a name.
+
+A renamed declaration gets new IDs, because its identity changed. Line numbers
+are the ones that the compiler reports; this form does not correct them.
+`scripts/test/runtime_plan.py` gives back absolute positions for tests.
+
+`HXC2000` messages and source warnings always show real line numbers. An error
+of the policy `none` lists every place and points to the first one that Haxe can
+show. A stored field, for example, has no such position.
+
 ## Policy and manual constraints
 
 The planner applies the resolved profile, environment, runtime policy, and
@@ -182,7 +230,7 @@ diagnostic mode without changing their recorded provenance:
   allowlist;
 - `none` rejects every semantic root and requires the positive empty-plan proof.
   One deterministic `HXC2000` lists every deduplicated blocker by stable reason
-  ID, operation, kind, consumed surface, normalized source span, all root-to-leaf
+  ID, operation, kind, consumed surface, normalized source spans, all root-to-leaf
   dependency chains, and a semantics-preserving alternative when one exists.
 
 Manual feature controls are constraints over compiler-inferred semantics, not

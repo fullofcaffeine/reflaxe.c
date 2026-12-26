@@ -197,6 +197,12 @@ class LocalGateEvidenceTests(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "getpriority") and shutil.which("nice"), "requires POSIX priority observation")
     def test_background_owner_real_child_leaves_parent_priority_unchanged(self) -> None:
+        """Observe a real low-priority child without macOS background scheduling.
+
+        A busy Mac can leave a child under the real `taskpolicy -b` without CPU
+        time for many minutes. A stand-in records how the runner calls that tool
+        and then starts the same command, so `nice` and the child stay real.
+        """
         parent_priority = os.getpriority(os.PRIO_PROCESS, 0)
         tools = self.temporary_root / "priority-tools"
         tools.mkdir()
@@ -205,14 +211,23 @@ class LocalGateEvidenceTests(unittest.TestCase):
         npm.write_text("#!" + sys.executable + "\nimport json,os,sys\nfrom pathlib import Path\n"
                        "Path(os.environ['PRIORITY_REPORT']).write_text(json.dumps({'nice':os.getpriority(os.PRIO_PROCESS,0),'argv':sys.argv[1:]}))\n")
         npm.chmod(0o755)
-        environment = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"], "PRIORITY_REPORT": str(report)}
+        policy_report = self.temporary_root / "taskpolicy-option"
+        taskpolicy = tools / "taskpolicy"
+        taskpolicy.write_text('#!/bin/sh\nprintf %s "$1" > "$TASKPOLICY_REPORT"\nshift\nexec "$@"\n')
+        taskpolicy.chmod(0o755)
+        environment = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
+                       "PRIORITY_REPORT": str(report), "TASKPOLICY_REPORT": str(policy_report)}
         with mock.patch.object(self.runner, "ROOT", self.temporary_root):
             result, _ = self.runner.execute_package_owner(self.script, environment, background_owner=True)
         self.assertEqual(result, 0)
         observed = json.loads(report.read_text())
-        self.assertGreaterEqual(observed["nice"], 10)
+        # `nice` adds to the parent's value; 19 is the highest value on Linux.
+        self.assertGreaterEqual(observed["nice"], min(parent_priority + 10, 19))
         self.assertEqual(observed["argv"], ["run", self.script])
         self.assertEqual(os.getpriority(os.PRIO_PROCESS, 0), parent_priority)
+        if sys.platform == "darwin":
+            self.assertTrue(policy_report.exists(), "the runner did not start taskpolicy")
+            self.assertEqual(policy_report.read_text(), "-b")
 
     def test_every_input_family_invalidates_reuse(self) -> None:
         baseline = self.inputs()
@@ -404,6 +419,15 @@ class LocalGateEvidenceTests(unittest.TestCase):
         environment["SHLVL"] = "1"
         # CI starts without OLDPWD; bash adds it when the hook changes cwd.
         environment.pop("OLDPWD", None)
+        # GIT_EDITOR is a real difference that this test accepts for now. Git
+        # replaces the caller's editor with ":" for `commit -m`, and the runner
+        # removes only that value. With another editor in the caller's shell, a
+        # direct receipt does not match the hook. haxe_c-wlap.51 owns that gap.
+        environment.pop("GIT_EDITOR", None)
+        # When the outer commit hook runs this suite, it exports its local time
+        # factor. The hook started below derives this variable again and removes
+        # it, because no factor is set here; the direct run would keep it.
+        environment.pop("HXC_LOCAL_TIMEOUT_SCALE", None)
         environment["_"] = "/fixture/previous-command"
         environment["PWD"] = str(repository)
 
@@ -471,6 +495,7 @@ class LocalGateEvidenceTests(unittest.TestCase):
         )
         (repository / "package.json").write_text(json.dumps({"scripts": {
             "test:governance": "node -e ''",
+            "test:hello": "node -e ''",
             "test:local-gate": f"{shlex.quote(sys.executable)} probe.py",
         }}), encoding="utf-8")
         (repository / "probe.py").write_text(

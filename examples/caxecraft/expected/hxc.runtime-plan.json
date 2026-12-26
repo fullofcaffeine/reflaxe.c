@@ -1,5 +1,6 @@
 {
   "selectedFeatures": [],
+  "reasonOwners": [],
   "directDecisions": [
     "bounded-haxe-enum-values",
     "closed-anonymous-value-records",
@@ -31,11 +32,11 @@
     ],
     "reachability": {
       "typeInstances": 6,
-      "functions": 45,
-      "blocks": 472,
+      "functions": 46,
+      "blocks": 479,
       "modules": 13,
       "runtimeIntents": 0,
-      "instructions": 2286,
+      "instructions": 2313,
       "cleanupActions": 0
     },
     "programLocalHelpers": [
@@ -68,7 +69,7 @@
   "features": [],
   "artifactDetails": [],
   "status": "analyzed-runtime-free",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "diagnosticProvenance": "direct-define:hxc_runtime_diagnostics",
   "symbols": [],
   "diagnosticMode": "off",
@@ -79,6 +80,6 @@
   "requestedPolicy": "none",
   "defines": [],
   "planPurpose": "compiler-program",
-  "algorithm": "hxc-runtime-plan-v2",
+  "algorithm": "hxc-runtime-plan-v3",
   "policyProvenance": "direct-define:hxc_runtime"
 }

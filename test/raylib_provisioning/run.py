@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
@@ -24,6 +25,10 @@ SUPPORT_INCLUDE = SUITE / "support/include"
 ABI_PROBE = SUITE / "native/core_abi_probe.c"
 CPP_CONSUMER = SUITE / "native/core_consumer.cpp"
 RLGL_ABI_PROBE = SUITE / "native/rlgl_abi_probe.c"
+AUDIO_ABI_PROBE = SUITE / "native/audio_abi_probe.c"
+AUDIO_FIXTURE = SUITE / "fixtures/audio"
+AUDIO_ADAPTER_FIXTURE = SUITE / "fixtures/audio_adapter"
+AUDIO_CALL_OBSERVER = SUITE / "native/audio_call_observer.c"
 MEMORY_CLOCK_PROBE = SUITE / "native/memory_clock_probe.c"
 EXPECTED = SUITE / "expected"
 if str(ROOT) not in sys.path:
@@ -55,7 +60,12 @@ from scripts.raylib.core_binding import (  # noqa: E402
     header_path as core_header_path,
     load_lock as load_core_lock,
     load_selection as load_core_selection,
+    verification_projection as core_verification_projection,
     parse_clang_ast as parse_core_clang_ast,
+)
+from scripts.raylib.audio_binding import (  # noqa: E402
+    extract_lock as extract_audio_lock,
+    load_lock as load_audio_lock,
 )
 from scripts.raylib.rlgl_binding import (  # noqa: E402
     extract_lock as extract_rlgl_lock,
@@ -124,6 +134,50 @@ CLANG_CL_RUNTIME_FLAG = "/MD"
 EXPECTED_HEADLESS_STDOUT = "INFO: RLSW: Software renderer initialized successfully\n"
 EXPECTED_ABI_STDOUT = "raylib-core-abi: OK\n"
 EXPECTED_RLGL_ABI_STDOUT = "raylib-rlgl-abi: OK\n"
+EXPECTED_AUDIO_ABI_STDOUT = "raylib-audio-abi: OK\n"
+# The generated audio program must report these facts, in this order.
+EXPECTED_AUDIO_LINES = (
+    "audio: missing file rejected",
+    "audio: loaded and quiet",
+    "audio: playing",
+    "audio: closed",
+)
+# Caxecraft's adapter must give this report. Only two files have the right form;
+# the observer turns the first of them into an invalid sound that owns a buffer.
+EXPECTED_ADAPTER_LINES = (
+    "call: open device",
+    "adapter: open",
+    "adapter: refused missing",
+    "adapter: refused slow-rate",
+    "adapter: refused empty",
+    "call: load assets/sounds/refused.wav",
+    "call: unload buffer",
+    "adapter: refused refused",
+    "call: load assets/sounds/good.wav",
+    "call: sound volume 0.80",
+    "adapter: loaded good",
+    "call: master volume 0.50",
+    "call: play",
+    "call: unload buffer",
+    "call: close device",
+)
+OBSERVED_AUDIO_CALLS = (
+    "InitAudioDevice", "CloseAudioDevice", "SetMasterVolume", "LoadSound",
+    "UnloadSound", "PlaySound", "SetSoundVolume",
+)
+# These flags compile Raylib's own audio code with only miniaudio's null device.
+# That device runs the real mixer thread and discards every sample, so a test can
+# execute the complete audio path and no speaker makes a sound.
+SILENT_AUDIO_FLAGS = (
+    "-std=gnu99",
+    "-O1",
+    "-DEXTERNAL_CONFIG_FLAGS",
+    "-DSUPPORT_MODULE_RAUDIO=1",
+    "-DSUPPORT_FILEFORMAT_WAV=1",
+    "-DSUPPORT_TRACELOG=1",
+    "-DMA_ENABLE_ONLY_SPECIFIC_BACKENDS",
+    "-DMA_ENABLE_NULL",
+)
 EXPECTED_MEMORY_CLOCK_STDOUT = (
     EXPECTED_HEADLESS_STDOUT + "raylib-memory-clock: OK\n"
 )
@@ -353,7 +407,7 @@ def validate_build_plan(
 
 def validate_runtime_free(project: RenderedProject) -> None:
     plan = project.runtime_plan
-    if plan.get("schemaVersion") != 2:
+    if plan.get("schemaVersion") != 3:
         raise RaylibTestFailure("raylib smoke runtime plan must use schemaVersion 2")
     if plan.get("selectedFeatures") != [] or plan.get("artifacts") != []:
         raise RaylibTestFailure("direct raylib smoke unexpectedly selected hxrt")
@@ -733,8 +787,14 @@ def gcc_like_link_arguments(
     libraries: Sequence[str],
     frameworks: Sequence[str],
     executable: Path,
+    extra_objects: Sequence[Path] = (),
 ) -> list[str]:
-    arguments = [compiler, str(object_file), str(library_file)]
+    arguments = [
+        compiler,
+        str(object_file),
+        *(str(path) for path in extra_objects),
+        str(library_file),
+    ]
     for library in libraries:
         if library == "raylib":
             continue
@@ -764,6 +824,282 @@ def clang_cl_link_arguments(
             arguments.append(f"{library}.lib")
     arguments.append(f"/Fe{executable}")
     return arguments
+
+
+def audio_evidence(
+    args: argparse.Namespace,
+    source_build: SourceBuild,
+    *,
+    lock: Mapping[str, object],
+    family: object,
+    clang: str,
+    work_root: Path,
+    replacements: Mapping[str, str],
+) -> dict[str, object]:
+    """Check the audio slice against the real header and library, always silent.
+
+    The desktop library contains Raylib's audio module, so that lane links the
+    probe and the generated Haxe program with the shipped library and never runs
+    them. The memory library contains no audio. That lane adds one object built
+    from the same pinned ``raudio.c`` with only the null device, and runs both.
+
+    ``clang-cl`` compiles the probe in both lanes and links it in the desktop
+    lane. It does not build the generated program or the silent object.
+    """
+
+    audio_lock = load_audio_lock()
+    current = extract_audio_lock(source_build.source_root, clang)
+    if core_verification_projection(current) != core_verification_projection(audio_lock):
+        raise RaylibTestFailure(
+            "pinned raylib audio declarations differ from the checked audio binding lock"
+        )
+    libraries, frameworks = link_facts(lock, args.platform, args.configuration)
+    contains_audio = args.configuration == "desktop"
+    work_root.mkdir(parents=True)
+
+    def step(arguments: Sequence[str], label: str, timeout: int = 120) -> CommandResult:
+        return run_command(
+            arguments, cwd=work_root, replacements=replacements, timeout=timeout, label=label
+        )
+
+    commands: dict[str, object] = {}
+    probe_source = work_root / "audio_abi_probe.c"
+    probe_source.write_bytes(AUDIO_ABI_PROBE.read_bytes())
+    compile_probe = (
+        clang_cl_abi_compile_arguments
+        if family == "clang-cl"
+        else gcc_like_abi_compile_arguments
+    )
+    probe_arguments, probe_object = compile_probe(
+        args.cc, probe_source, source_build.include_directory, work_root
+    )
+    commands["probeCompile"] = step(
+        probe_arguments, "strict raylib audio ABI probe compile"
+    ).evidence
+    evidence: dict[str, object] = {
+        "declarationSha256": audio_lock["declarationSha256"],
+        "selectedCounts": audio_lock["selection"]["counts"],
+        "libraryContainsAudio": contains_audio,
+        "generatedHaxeLinked": False,
+        "executedWithNullDevice": False,
+        "commands": commands,
+    }
+    if family == "clang-cl":
+        if contains_audio:
+            commands["probeLink"] = step(
+                clang_cl_link_arguments(
+                    args.cc,
+                    probe_object,
+                    source_build.library_file,
+                    libraries,
+                    work_root / "raylib-audio-abi.exe",
+                ),
+                "raylib audio ABI probe link",
+            ).evidence
+        return evidence
+
+    generated_root = work_root / "generated"
+    commands["haxe"] = run_command(
+        haxe_command(
+            generated_root,
+            platform_name=args.platform,
+            configuration=args.configuration,
+            system=False,
+            fixture=AUDIO_FIXTURE,
+        ),
+        cwd=ROOT,
+        replacements=replacements,
+        timeout=90,
+        label="generated Haxe raylib audio program",
+        environment=haxe_environment(),
+    ).evidence
+    generated_objects: list[Path] = []
+    for source in sorted(generated_root.rglob("*.c")):
+        output = work_root / f"generated-{source.stem}.o"
+        step(
+            [
+                args.cc,
+                "-std=c11",
+                *STRICT_C_FLAGS,
+                "-I",
+                str(generated_root / "include"),
+                "-I",
+                str(generated_root / "runtime/include"),
+                "-I",
+                str(source_build.include_directory),
+                "-c",
+                str(source),
+                "-o",
+                str(output),
+            ],
+            f"strict generated audio C compile ({source.name})",
+        )
+        generated_objects.append(output)
+
+    silent_objects: list[Path] = []
+    if not contains_audio:
+        silent_object = work_root / "raudio-null-device.o"
+        commands["silentAudioCompile"] = step(
+            [
+                args.cc,
+                *SILENT_AUDIO_FLAGS,
+                "-I",
+                str(source_build.include_directory),
+                "-c",
+                str(source_build.include_directory / "raudio.c"),
+                "-o",
+                str(silent_object),
+            ],
+            "raylib audio with only the null device",
+            timeout=300,
+        ).evidence
+        silent_objects.append(silent_object)
+
+    executables = {
+        "probe": (probe_object, silent_objects),
+        "generated": (generated_objects[0], [*generated_objects[1:], *silent_objects]),
+    }
+    for name, (first, extra) in executables.items():
+        commands[f"{name}Link"] = step(
+            gcc_like_link_arguments(
+                args.cc,
+                first,
+                source_build.library_file,
+                [*libraries, *(("pthread", "dl") if silent_objects and args.platform == "linux" else ())],
+                frameworks,
+                work_root / f"raylib-audio-{name}",
+                extra,
+            ),
+            f"raylib audio {name} link",
+        ).evidence
+    evidence["generatedHaxeLinked"] = True
+    if not args.run:
+        return evidence
+
+    # Two tenths of a second of quiet square wave, long enough that the sound is
+    # still active when the program asks about it on a loaded computer.
+    write_test_tone(work_root / "tone.wav")
+    probe_run = step([str(work_root / "raylib-audio-probe")], "raylib audio ABI probe run", timeout=30)
+    if probe_run.process.stdout.decode("utf-8", errors="replace") != EXPECTED_AUDIO_ABI_STDOUT:
+        raise RaylibTestFailure("raylib audio ABI probe output drifted")
+    program_run = step([str(work_root / "raylib-audio-generated")], "silent raylib audio run", timeout=30)
+    output = program_run.process.stdout.decode("utf-8", errors="replace")
+    lines = tuple(line for line in output.splitlines() if line.startswith("audio: "))
+    if lines != EXPECTED_AUDIO_LINES or "miniaudio | Null" not in output:
+        raise RaylibTestFailure(f"silent raylib audio output drifted:\n{output}")
+    commands["run"] = program_run.evidence
+    evidence["executedWithNullDevice"] = True
+    evidence["reportedLines"] = list(lines)
+    return evidence
+
+
+def write_test_tone(path: Path, *, rate: int = 22_050, frames: int = 4_410) -> None:
+    """Write a quiet square wave; the arguments make a file that the game must refuse."""
+
+    with wave.open(str(path), "wb") as tone:
+        tone.setnchannels(1)
+        tone.setsampwidth(2)
+        tone.setframerate(rate)
+        tone.writeframes(b"".join(
+            (400 if frame % 50 < 25 else -400).to_bytes(2, "little", signed=True) for frame in range(frames)
+        ))
+
+
+def sound_adapter_can_run(*, run: bool, configuration: str, platform_name: str) -> bool:
+    """Say whether this lane can build and run the game's own sound adapter.
+
+    The adapter reads its sound files through the game's package reader, and that
+    reader exists only for POSIX systems. On Windows it is not built yet
+    (haxe_c-xge.20.4.3), so the report there says that the adapter was not run.
+    """
+
+    return run and configuration == "memory-software" and platform_name in ("linux", "macos")
+
+
+def audio_adapter_evidence(
+    args: argparse.Namespace,
+    source_build: SourceBuild,
+    *,
+    lock: Mapping[str, object],
+    work_root: Path,
+    replacements: Mapping[str, str],
+) -> dict[str, object]:
+    """Run Caxecraft's real sound adapter with the null device and compare its calls."""
+
+    libraries, frameworks = link_facts(lock, args.platform, args.configuration)
+    work_root.mkdir(parents=True)
+    generated_root = work_root / "generated"
+    commands: dict[str, object] = {}
+
+    def step(arguments: Sequence[str], label: str, timeout: int = 300) -> CommandResult:
+        return run_command(
+            arguments, cwd=work_root, replacements=replacements, timeout=timeout, label=label
+        )
+
+    # The game reads its package through POSIX calls; the two systems name one field differently.
+    posix_defines = ["caxecraft_posix_hosted"]
+    if args.platform == "macos":
+        posix_defines.append("caxecraft_posix_darwin")
+    commands["haxe"] = run_command(
+        [*haxe_command(
+            generated_root,
+            platform_name=args.platform,
+            configuration=args.configuration,
+            system=False,
+            fixture=AUDIO_ADAPTER_FIXTURE,
+        ), *(argument for define in posix_defines for argument in ("-D", define))],
+        cwd=ROOT,
+        replacements=replacements,
+        timeout=180,
+        label="generated Caxecraft sound adapter",
+        environment=haxe_environment(),
+    ).evidence
+    includes = [
+        argument
+        for root in (generated_root / "include", generated_root / "runtime/include", source_build.include_directory)
+        for argument in ("-I", str(root))
+    ]
+    objects: list[Path] = []
+    renames = [f"-D{name}=observed_{name}" for name in OBSERVED_AUDIO_CALLS]
+    for source in [*sorted(generated_root.rglob("*.c")), AUDIO_CALL_OBSERVER]:
+        output = work_root / f"adapter-{source.stem}.o"
+        step(
+            [args.cc, "-std=c11", *STRICT_C_FLAGS, "-D_POSIX_C_SOURCE=200809L", "-D_DARWIN_C_SOURCE=1",
+             *(() if source == AUDIO_CALL_OBSERVER else renames),
+             *includes, "-c", str(source), "-o", str(output)],
+            f"strict sound adapter C compile ({source.name})",
+        )
+        objects.append(output)
+    silent_object = work_root / "raudio-null-device.o"
+    step(
+        [args.cc, *SILENT_AUDIO_FLAGS,
+         "-I", str(source_build.include_directory), "-c", str(source_build.include_directory / "raudio.c"),
+         "-o", str(silent_object)],
+        "raylib audio with only the null device",
+    )
+    executable = work_root / "caxecraft-sound-adapter"
+    commands["link"] = step(
+        gcc_like_link_arguments(
+            args.cc, objects[0], source_build.library_file,
+            [*libraries, *(("pthread", "dl") if args.platform == "linux" else ())],
+            frameworks, executable, [*objects[1:], silent_object],
+        ),
+        "sound adapter link",
+    ).evidence
+    sounds = work_root / "assets/sounds"
+    sounds.mkdir(parents=True)
+    write_test_tone(sounds / "good.wav")
+    write_test_tone(sounds / "refused.wav")
+    write_test_tone(sounds / "empty.wav", frames=0)
+    # With this rate, Raylib writes outside of its buffer when it gets the file.
+    write_test_tone(sounds / "slow-rate.wav", rate=1, frames=11_185)
+    program_run = step([str(executable)], "silent sound adapter run", timeout=30)
+    output = program_run.process.stdout.decode("utf-8", errors="replace")
+    lines = tuple(line for line in output.splitlines() if line.startswith(("adapter: ", "call: ")))
+    if lines != EXPECTED_ADAPTER_LINES or "miniaudio | Null" not in output:
+        raise RaylibTestFailure(f"Caxecraft sound adapter calls drifted:\n{output}")
+    commands["run"] = program_run.evidence
+    return {"executedWithNullDevice": True, "reportedLines": list(lines), "commands": commands}
 
 
 def integration_report(args: argparse.Namespace) -> dict[str, object]:
@@ -824,7 +1160,7 @@ def integration_report(args: argparse.Namespace) -> dict[str, object]:
             "${RAYLIB_SOURCE}": source_build.source_root,
             "${RAYLIB_BUILD}": source_build.build_root,
             "${GENERATED_ROOT}": generated_root,
-            "${FIXTURE_ROOT}": FIXTURE,
+            "${FIXTURE_ROOT}": FIXTURE.parent,
             "${SUPPORT_INCLUDE}": SUPPORT_INCLUDE,
             "${NATIVE_ROOT}": native_root,
             "${C_COMPILER}": args.cc,
@@ -1269,6 +1605,22 @@ def integration_report(args: argparse.Namespace) -> dict[str, object]:
                 "sizeBytes": clock_executable.stat().st_size,
             },
         }
+    audio_report = audio_evidence(
+        args,
+        source_build,
+        lock=lock,
+        family=family,
+        clang=clang,
+        work_root=native_root / "audio",
+        replacements=replacements,
+    )
+    adapter_report: dict[str, object] = {"executedWithNullDevice": False}
+    if sound_adapter_can_run(
+        run=args.run, configuration=args.configuration, platform_name=args.platform
+    ):
+        adapter_report = audio_adapter_evidence(
+            args, source_build, lock=lock, work_root=native_root / "audio-adapter", replacements=replacements
+        )
     run_evidence: dict[str, object] = {"exercised": False}
     if args.run:
         if args.configuration != "memory-software":
@@ -1395,6 +1747,8 @@ def integration_report(args: argparse.Namespace) -> dict[str, object]:
             },
         },
         "memoryClockProbe": clock_probe_report,
+        "audio": audio_report,
+        "audioAdapter": adapter_report,
         "claims": {
             "cacheAuthorityExplicit": True,
             "networkAfterProvision": False,
@@ -1402,6 +1756,9 @@ def integration_report(args: argparse.Namespace) -> dict[str, object]:
             "coreAbiVerified": True,
             "cppConsumerVerified": True,
             "rlglAbiVerified": True,
+            "audioAbiVerified": True,
+            "audioExecutedSilently": audio_report["executedWithNullDevice"],
+            "audioAdapterVerified": adapter_report["executedWithNullDevice"],
             "memoryClockVerified": bool(
                 args.run and args.configuration == "memory-software"
             ),
@@ -1494,7 +1851,7 @@ def main(argv: Iterable[str] = ()) -> int:
             if args.print_report:
                 print(canonical_json(report), end="")
             print(
-                "raylib-provisioning: OK: raw core/rlgl declarations and ABI probes verified; "
+                "raylib-provisioning: OK: raw core/rlgl/audio declarations and ABI probes verified; "
                 "generated Haxe compiled and linked against "
                 f"raylib 6.0 ({args.platform}/{args.configuration}); executed={str(args.run).lower()}"
             )
@@ -1527,7 +1884,7 @@ def main(argv: Iterable[str] = ()) -> int:
         validate_expected(values)
         print(
             "raylib-provisioning: OK: provisioning/raw locks, fail-closed authorities, "
-            "deterministic raw and semantic Haxe/C, five neutral plans, core/rlgl ABI "
+            "deterministic raw and semantic Haxe/C, five neutral plans, core/rlgl/audio ABI "
             "fixtures, and zero-hxrt evidence"
         )
         return 0

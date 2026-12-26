@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    "Sound"
+  ],
+  "headerCompleteRecords": [
+    "Sound"
+  ],
+  "functions": [
+    "CloseAudioDevice",
+    "InitAudioDevice",
+    "IsAudioDeviceReady",
+    "IsSoundPlaying",
+    "IsSoundValid",
+    "LoadSound",
+    "PlaySound",
+    "SetMasterVolume",
+    "SetSoundPitch",
+    "SetSoundVolume",
+    "UnloadSound"
+  ],
+  "resourceContracts": [
+    {
+      "resource": "Sound",
+      "load": "LoadSound",
+      "validate": "IsSoundValid",
+      "borrow": [
+        "IsSoundPlaying",
+        "PlaySound",
+        "SetSoundPitch",
+        "SetSoundVolume"
+      ],
+      "unload": "UnloadSound",
+      "ownership": "A successful load creates one caller-owned sample buffer inside the open audio device; copying the value aliases that same buffer and never creates another owner.",
+      "thread": "All calls run on the main thread while the audio device is open. The device's own mixer thread reads the sample buffer until the sound ends or is unloaded.",
+      "failure": "LoadSound trusts the file header: a wrong sample rate can make it write outside of its buffer, so callers check the complete header first. It returns an invalid value for a missing file or when no audio device is open. An invalid value can still own a buffer, for example for a file without samples; callers do not play it but unload it, and unloading a value without a buffer does nothing.",
+      "semanticStatus": "raw-only-until-explicit-cleanup-edges"
+    }
+  ],
+  "canonicalAbi": {
+    "target": "x86_64-unknown-linux-gnu",
+    "languageStandard": "c11",
+    "defines": [
+      "RAYLIB_NO_DEPRECATED"
+    ],
+    "records": {
+      "Sound": {
+        "size": 40,
+        "alignment": 8,
+        "offsets": {}
+      }
+    }
+  },
+  "omissions": [
+    {
+      "family": "streamed-music",
+      "reason": "Music streams need one update call for each frame and a loop policy; the first Caxecraft sounds are short effects that load completely.",
+      "owner": "haxe_c-bf3"
+    },
+    {
+      "family": "remaining-audio-api",
+      "reason": "Waves, sound aliases, raw streams, sample pointers, stream callbacks, processors, pan, pause, and export stay out until a reviewed game need gives each one an owner and a lifetime.",
+      "owner": "haxe_c-xge.10"
+    }
+  ]
+}

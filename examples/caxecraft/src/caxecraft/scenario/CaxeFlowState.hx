@@ -1,5 +1,8 @@
 package caxecraft.scenario;
 
+import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPosition;
@@ -72,14 +75,27 @@ final class CaxeFlowState {
 	final registry:ScenarioContentRegistry;
 	final variables:Array<RuntimeVariable> = [];
 	final objects:Array<RuntimeObject> = [];
+
+	/** Items held by authored objects other than the hotbar owner. */
 	final inventory:Array<RuntimeInventoryStack> = [];
+
+	/** Player whose items are the visible hotbar, or null without a player. */
+	final hotbarOwner:Null<ScenarioId>;
+
+	/** Hotbar lent for one tick; the game session owns it between ticks. */
+	var hotbar:InventoryState = Inventory.empty();
+
+	/** Gifts of this tick that did not fit; the session puts them on the ground. */
+	var hotbarOverflow:Array<InventoryStack> = [];
+
 	final objectives:Array<RuntimeObjective> = [];
 	final journal:Array<ScenarioId> = [];
 	var checkpoint:Null<ScenarioId>;
 
-	public function new(scenario:Scenario, registry:ScenarioContentRegistry) {
+	public function new(scenario:Scenario, registry:ScenarioContentRegistry, hotbarOwner:Null<ScenarioId>) {
 		this.scenario = scenario;
 		this.registry = registry;
+		this.hotbarOwner = hotbarOwner;
 		for (variable in scenario.flow.variables)
 			switch variable.scope {
 				case Local(_):
@@ -152,12 +168,75 @@ final class CaxeFlowState {
 		return true;
 	}
 
+	/** Replace the lent hotbar before rules observe the next tick. */
+	public function adoptHotbar(value:InventoryState):Void {
+		hotbar = value;
+		hotbarOverflow = [];
+	}
+
+	/** Return what this tick gave but the hotbar could not hold, in give order. */
+	public inline function currentHotbarOverflow():Array<InventoryStack>
+		return hotbarOverflow;
+
+	/** Return the hotbar with every give and take of this tick applied. */
+	public inline function currentHotbar():InventoryState
+		return hotbar;
+
+	/**
+		Count one item held by one authored object.
+
+		The hotbar owner reads the visible hotbar. Every other object, such as a
+		chest or a guide, reads its own authored stacks.
+	**/
 	public function inventoryQuantity(owner:ScenarioId, itemType:ContentId):Int {
+		if (ownsHotbar(owner))
+			return Inventory.countItem(hotbar, itemType);
 		final entry = findInventory(owner, itemType);
 		return entry == null ? 0 : entry.quantity;
 	}
 
+	/**
+		Deliver one gift, or return false without changing anything.
+
+		A gift is valid when the item and the owner exist and the quantity is from
+		one to the item's stack limit. A valid gift always succeeds. The hotbar takes
+		the part that fits, and the rest becomes `currentHotbarOverflow`. Every other
+		owner, such as a chest, is filled to the stack limit, and the rest is not
+		created.
+	**/
+	public function giveItem(owner:ScenarioId, itemType:ContentId, quantity:Int):Bool {
+		final maximum = registry.maximumItemQuantity(itemType);
+		if (quantity <= 0 || quantity > maximum)
+			return false;
+		if (ownsHotbar(owner)) {
+			final item = registry.itemDefinition(itemType);
+			if (item == null)
+				return false;
+			final accepted = Inventory.acceptedAmount(hotbar, item, quantity);
+			hotbar = Inventory.collectItem(hotbar, item, accepted);
+			if (accepted < quantity)
+				hotbarOverflow.push({item: item, quantity: quantity - accepted});
+			return true;
+		}
+		final current = inventoryQuantity(owner, itemType);
+		return setInventory(owner, itemType, quantity > maximum - current ? maximum : current + quantity);
+	}
+
+	/**
+		Set one held quantity, or return false without changing anything.
+
+		A false result means an unknown item or owner, a quantity outside the item's
+		stack limit, or a hotbar with no free slot for a new item.
+	**/
 	public function setInventory(owner:ScenarioId, itemType:ContentId, quantity:Int):Bool {
+		if (ownsHotbar(owner)) {
+			final item = registry.itemDefinition(itemType);
+			final replacement = item == null ? null : Inventory.withQuantity(hotbar, item, quantity);
+			if (replacement == null)
+				return false;
+			hotbar = replacement;
+			return true;
+		}
 		final maximum = registry.maximumItemQuantity(itemType);
 		if (findScenarioObject(owner) == null || maximum <= 0 || quantity < 0 || quantity > maximum)
 			return false;
@@ -309,6 +388,12 @@ final class CaxeFlowState {
 		return dx * dx + dy * dy + dz * dz <= maximum * maximum;
 	}
 
+	/** True for the one player whose items live in the hotbar. */
+	function ownsHotbar(id:ScenarioId):Bool {
+		final owner = hotbarOwner;
+		return owner != null && sameScenarioId(owner, id);
+	}
+
 	function findVariable(id:ScenarioId):Null<RuntimeVariable> {
 		for (entry in variables)
 			if (sameScenarioId(entry.id, id))
@@ -374,7 +459,8 @@ final class CaxeFlowState {
 		for (index in 0...snapshot.inventory.length) {
 			final entry = snapshot.inventory[index];
 			final maximum = registry.maximumItemQuantity(entry.itemType);
-			if (maximum <= 0 || entry.quantity < 0 || entry.quantity > maximum || findScenarioObject(entry.owner) == null)
+			// The hotbar is saved by its session owner. A second copy here could disagree.
+			if (maximum <= 0 || entry.quantity < 0 || entry.quantity > maximum || ownsHotbar(entry.owner) || findScenarioObject(entry.owner) == null)
 				return false;
 			for (earlier in 0...index)
 				if (sameScenarioId(snapshot.inventory[earlier].owner, entry.owner)

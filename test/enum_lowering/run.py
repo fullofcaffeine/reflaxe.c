@@ -1043,7 +1043,7 @@ def validate_production(root: Path, *, layout: str, profile: str, policy: str) -
     if (
         manifest.get("compilationStatus") != "lowered-direct-value-executable"
         or manifest.get("configuration", {}).get("profile") != profile
-        or runtime_plan.get("schemaVersion") != 2
+        or runtime_plan.get("schemaVersion") != 3
         or runtime_plan.get("status") != "analyzed-runtime-features"
         or runtime_plan.get("profile") != profile
         or runtime_plan.get("resolvedPolicy") != policy

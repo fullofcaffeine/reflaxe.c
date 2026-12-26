@@ -115,6 +115,25 @@ npm run caxecraft:content -- --pilot adventure-journey --raylib-configuration me
 npm run caxecraft:content
 ```
 
+Both commands print how many messages, templates, JSON values, and bytes the
+text catalog `locales/ui.json` uses, with the limit of each. They warn from 90
+percent on. They stop when the game would refuse the catalog, the content pack,
+the campaign, a map, the asset list, or the sound sheet. This includes maps
+outside the campaign, for example the starter map of a new world. The check
+compares the size and hash of sounds, models, images, and fonts, but it does not
+decode them: a damaged file with a matching receipt still passes. Run the check
+after each merge: two branches can each stay below a limit and pass it together.
+
+The check also looks for texts that nothing uses (`npm run
+caxecraft:texts:check`). It searches the Haxe sources and the content files, and
+it knows template IDs that the game builds from parts. A comment is not a use.
+It only reports such a text, because a search can miss a use. It fails when a
+name in `UiTypes.hx` has no text.
+
+A new map needs its own entry in `caxecraft.package.json`; no command adds it. Both
+commands stop when the campaign names a map without an entry. They print a hint
+when a map file lies beside the listed maps and has none.
+
 The refresh command processes the complete package by default. During one-map
 work, pass its package-relative path:
 
@@ -154,8 +173,8 @@ loads pass Eval, generated native C, and sanitizers.
 Inventory setup, dialogue progression, rewards, HUD copy, and rule composition
 still contain temporary Haxe wiring. `haxe_c-xge.20.4` owns that remaining
 coupling. The first campaign loads its manifest from the confined staged root.
-It starts in Evergrove. After the player talks to Nia, an authored west-gate
-zone requests the transition to Western Falls. The destination is prepared
+It starts in Evergrove. After the player asks the forge for a bridge, an authored
+west-road zone requests the transition to Western Falls. The destination is prepared
 privately. It replaces the active level only after all checks pass. Return
 travel, save persistence, arbitrary campaign discovery, and arbitrary pack
 discovery remain separate work.
@@ -174,6 +193,26 @@ discovery remain separate work.
 | asset selection and provenance | `assets/manifest.json` | this lock selects reviewed visual IDs and records where their bytes came from |
 | complete package transport | `caxecraft.package.json` | this manifest receipts every semantic file and selected asset that must travel together |
 | automated player input and assertions | Piloscript/native pilot | tests exercise content; they are not content |
+
+### Add or change a companion
+
+A companion is a friend who follows the player. The engine owns the behavior. The
+content pack owns the name, the pictures, and the words. To make one:
+
+1. Add an entry to `companions` in the content pack. Give it an `id`, an
+   `interactionRadiusMilli`, a `sizeMilli`, and all six `poses`: `sit`,
+   `walk-toward`, `walk-away`, `walk-right`, `hop`, and `purr`. The game mirrors
+   `walk-right` for the other direction.
+2. For each pose, `emptyBelowMilli` is the empty part of the cell below the feet,
+   in thousandths of the cell. A correct value puts the feet on the ground.
+3. Add five texts to `locales/ui.json` in every language. For the content ID
+   `caxecraft:ivvy`, the keys start with `companion.caxecraft.ivvy.` and end with
+   `ask-follow`, `ask-stay`, `answer-follow`, `answer-stay`, and `purr`.
+4. Place it in a level with `placement entity <id> <transform>`, or select it
+   among the characters in the editor. A level can have one companion.
+
+A companion cannot be hurt, cannot be lost, and starts no trigger. Do not use it
+as a condition of a story.
 
 ## Which checks belong to content and which belong to the foundation
 
@@ -226,10 +265,29 @@ The exact IDs must exist with the right kinds in the validated scenario and
 content registry. Unknown actions, missing objects, wrong item kinds, and
 invalid quantities fail before the scenario becomes live.
 
+Because the gift goes to the player spawn, it appears in the visible hotbar. The
+same is true for `take-item`, and `inventory-has` counts what the hotbar holds.
+A key therefore needs only content: add an item with `"useProfile": "none"` and
+an icon to the pack, place it or give it in a map, and check for it in a rule:
+
+```text
+rule open-vault priority 10 repeat
+  when interact lock.vault
+  if (inventory-has player.start caxecraft:amber-key greater-or-equal 1)
+  do take-item player.start caxecraft:amber-key 1
+  do set-object-state door.vault caxecraft:open
+end rule
+```
+
+`caxecraft:amber-key` is an example, not an item in the shipped pack.
+`test/fixtures/caxemap/runtime-key-door.caxemap` plays this rule in editor Test
+Play with a pack that defines the key. An item can select only the mechanics
+that the engine already has; a new kind of *use* still needs Haxe.
+
 Starting inventory is authored setup too. The completed loader will establish
 it through the same validated CaxeFlow action path when a campaign/level session
-starts. It must not remain in `Inventory.starter()` or be reconstructed by the
-application loop. The entry-trigger spelling and campaign ownership are still
+starts. Today the list is still Haxe, in `StarterKit.hx`. It must not remain there or be
+reconstructed by the application loop. The entry-trigger spelling and campaign ownership are still
 being implemented, so this guide does not invent syntax for them.
 
 `PilotScript` has different authority. It says “press interact on this frame,
@@ -295,6 +353,8 @@ belong to foundation development, not every map edit:
 ```sh
 # Parse, validate, execute, and round-trip the scenario/CaxeFlow model.
 npm run test:caxecraft-scenario-model
+# This also plays the rules of every campaign level in every order, and fails
+# when some order leaves the player with no way to finish.
 npm run test:caxecraft-caxeflow
 
 # Check editor commands, history, and disposable test play.

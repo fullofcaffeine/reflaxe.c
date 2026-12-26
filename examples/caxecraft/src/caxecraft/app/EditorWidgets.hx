@@ -1,0 +1,218 @@
+package caxecraft.app;
+
+#if c
+import caxecraft.app.EditorLayout.EditorLayout;
+import caxecraft.app.EditorLayout.editorButtonText;
+import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
+import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.HudLayout.HudRectangle;
+import raylib.Color;
+import raylib.Raylib;
+
+/**
+ * Draws the wooden parts of the editor screen: buttons, tools, panels, and Ivvy's bubble.
+ *
+ * Why: the old screen used the grey boxes of a developer tool. A child needs large
+ * buttons with a picture and one word, and a clear mark on the chosen one.
+ *
+ * How: these are stateless functions. `EditorLayout` says where a part is,
+ * `EditorPalette` says which colors belong together, and `EditorPointer` says what
+ * was pressed. Nothing here changes the world, so a drawing cannot start an action.
+ */
+/** Pictures of the sheet `editor-icons`, counted from the left and then from the top. */
+enum abstract EditorIcon(Int) {
+	var DoorIcon = 0;
+	var SaveIcon = 1;
+	var PencilIcon = 2;
+	var PlayIcon = 3;
+	var UndoIcon = 4;
+	var RedoIcon = 5;
+	var HandIcon = 6;
+	var MoreIcon = 7;
+
+	/** Read the place of this picture in the sheet. */
+	public inline function cell():Int
+		return this;
+}
+
+/** Turn a tested color into the native value that Raylib draws. */
+function editorColor(value:EditorColor):Color {
+	final rgb = value.rgb();
+	return Color.rgbaClamped((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
+}
+
+/** Draw one raised plate with a dark outline, a bright upper edge, and a shadow. */
+function drawEditorPlate(area:HudRectangle, face:EditorColor, edge:EditorColor):Void {
+	Raylib.DrawRectangle(area.x + 3, area.y + 3, area.width, area.height, Color.rgba(0, 0, 0, 110));
+	Raylib.DrawRectangle(area.x, area.y, area.width, area.height, editorColor(edge));
+	Raylib.DrawRectangle(area.x + 3, area.y + 3, area.width - 6, area.height - 7, editorColor(face));
+	Raylib.DrawRectangle(area.x + 3, area.y + 3, area.width - 6, 2, Color.rgba(255, 255, 255, 120));
+}
+
+/** Mark the control that Enter presses: black, white, black, so that it shows on every color. */
+function drawEditorFocus(area:HudRectangle):Void {
+	for (ring in 1...6) {
+		final color = ring == 1 || ring == 5 ? Color.rgba(10, 14, 20) : Color.rgba(255, 255, 255);
+		Raylib.DrawRectangleLines(area.x - ring, area.y - ring, area.width + ring * 2, area.height + ring * 2, color);
+	}
+}
+
+/** Draw one picture of the sheet, or nothing when the sheet is missing. The word still names the control. */
+function drawEditorIcon(resources:EditorRenderResources, icon:EditorIcon, x:Int, y:Int, size:Int):Void {
+	resources.runtimeTextures.drawCell("editor-icons", icon.cell(), x, y, size, size);
+}
+
+/** Draw a button with a picture before its word. */
+function drawEditorButton(ui:UiText, resources:EditorRenderResources, area:HudRectangle, icon:EditorIcon, text:String, size:Int, face:EditorColor,
+		focused:Bool):Void {
+	drawEditorPlate(area, face, face == EditorColor.Leaf ? EditorColor.DarkLeaf : EditorColor.Copper);
+	final room = editorButtonText(area, size, true);
+	final iconSize = room.x - area.x - 16;
+	final shown = shortEditorText(ui, text, size, room.width);
+	final left = area.x + Std.int((area.width - iconSize - 8 - ui.width(shown, size)) / 2);
+	drawEditorIcon(resources, icon, left, area.y + Std.int((area.height - iconSize) / 2) - 1, iconSize);
+	ui.draw(shown, left + iconSize + 8, room.y, size, editorColor(EditorColor.Ink));
+	if (focused)
+		drawEditorFocus(area);
+}
+
+/** Draw a button that has only a word. */
+function drawEditorTextButton(ui:UiText, area:HudRectangle, text:String, size:Int, chosen:Bool, focused:Bool):Void {
+	drawEditorPlate(area, chosen ? EditorColor.Sun : EditorColor.Cream, EditorColor.Copper);
+	final room = editorButtonText(area, size, false);
+	ui.drawCentered(shortEditorText(ui, text, size, room.width), area.x + Std.int(area.width / 2), room.y, size, editorColor(EditorColor.Ink));
+	if (focused)
+		drawEditorFocus(area);
+}
+
+/**
+ * Draw one large tool without its picture, and return the place for the picture.
+ *
+ * The chosen tool is yellow, higher, and has a thick line below its word. A child
+ * who cannot tell the colors apart still sees which one is chosen.
+ */
+function drawEditorTool(ui:UiText, area:HudRectangle, number:String, text:String, size:Int, chosen:Bool, focused:Bool):HudRectangle {
+	final rise = chosen ? 6 : 0;
+	final plate:HudRectangle = {
+		x: area.x,
+		y: area.y - rise,
+		width: area.width,
+		height: area.height + rise
+	};
+	drawEditorPlate(plate, chosen ? EditorColor.Sun : EditorColor.Cream, EditorColor.Copper);
+	final ink = editorColor(EditorColor.Ink);
+	final textTop = area.y + area.height - size - 10;
+	ui.drawCentered(text, area.x + Std.int(area.width / 2), textTop, size, ink);
+	if (number.length > 0)
+		ui.draw(number, area.x + 9, plate.y + 6, 16, ink);
+	if (chosen)
+		Raylib.DrawRectangle(area.x + 8, area.y + area.height - 8, area.width - 16, 3, ink);
+	if (focused)
+		drawEditorFocus(plate);
+	final side = textTop - plate.y - 8;
+	return {
+		x: area.x + Std.int((area.width - side) / 2),
+		y: plate.y + 6,
+		width: side,
+		height: side
+	};
+}
+
+/**
+ * Cover one area with dark oak planks. Without the picture, a plain brown stays.
+ *
+ * The planks stretch a little, so that whole tiles fill the area exactly and nothing
+ * has to be cut off at the edge.
+ */
+function drawEditorWood(resources:EditorRenderResources, area:HudRectangle):Void {
+	Raylib.DrawRectangle(area.x, area.y, area.width, area.height, editorColor(EditorColor.Bark));
+	if (!resources.terrainTextureReady)
+		return;
+	final tile = 64;
+	final columns = Std.int((area.width + tile / 2) / tile);
+	final rows = Std.int((area.height + tile / 2) / tile);
+	for (row in 0...rows) {
+		final top = Std.int(area.height * row / rows);
+		final height = Std.int(area.height * (row + 1) / rows) - top;
+		for (column in 0...columns) {
+			final left = Std.int(area.width * column / columns);
+			final width = Std.int(area.width * (column + 1) / columns) - left;
+			CaxecraftTextures.drawAtlasCell(resources.terrainTexture, 1, 2, 4, 4, area.x + left, area.y + top, width, height, Color.rgba(150, 128, 112));
+		}
+	}
+}
+
+/** Draw the workbench below the world with its copper edge. */
+function drawEditorBench(resources:EditorRenderResources, layout:EditorLayout):Void {
+	drawEditorWood(resources, layout.bench);
+	Raylib.DrawRectangle(layout.bench.x, layout.bench.y, layout.bench.width, 6, editorColor(EditorColor.DarkBark));
+	Raylib.DrawRectangle(layout.bench.x, layout.bench.y + 2, layout.bench.width, 2, editorColor(EditorColor.Copper));
+}
+
+/** Darken the screen and draw a wooden panel with gold corners. */
+function drawEditorPanel(resources:EditorRenderResources, screenWidth:Int, screenHeight:Int, area:HudRectangle):Void {
+	Raylib.DrawRectangle(0, 0, screenWidth, screenHeight, Color.rgba(4, 10, 14, 150));
+	Raylib.DrawRectangle(area.x - 5, area.y - 5, area.width + 10, area.height + 10, editorColor(EditorColor.DarkBark));
+	Raylib.DrawRectangle(area.x - 2, area.y - 2, area.width + 4, area.height + 4, editorColor(EditorColor.Copper));
+	drawEditorWood(resources, area);
+	for (corner in 0...4) {
+		final x = corner % 2 == 0 ? area.x - 6 : area.x + area.width - 4;
+		final y = corner < 2 ? area.y - 6 : area.y + area.height - 4;
+		Raylib.DrawRectangle(x, y, 10, 10, editorColor(EditorColor.DarkBark));
+		Raylib.DrawRectangle(x + 2, y + 2, 6, 6, editorColor(EditorColor.Sun));
+	}
+}
+
+/** Draw a plain dark plate for light letters. */
+function drawEditorDarkPlate(area:HudRectangle, face:EditorColor):Void {
+	Raylib.DrawRectangle(area.x, area.y, area.width, area.height, editorColor(EditorColor.DarkBark));
+	Raylib.DrawRectangle(area.x + 3, area.y + 3, area.width - 6, area.height - 6, editorColor(face));
+}
+
+/**
+ * Draw Ivvy and her sentence, and return the place of the bubble.
+ *
+ * The bubble is only as large as the words need. The screen keeps its place, so that
+ * a click on the words does not work on a block behind them.
+ */
+function drawEditorSentence(ui:UiText, resources:EditorRenderResources, layout:EditorLayout, text:String, alarm:Bool):HudRectangle {
+	// She waves with good news and help, and sits still when something needs care.
+	resources.runtimeTextures.drawCell("ivvy", alarm ? 0 : 15, layout.ivvy.x, layout.ivvy.y, layout.ivvy.width, layout.ivvy.height);
+	final room = layout.sentence;
+	final lines = ui.wrap(text, room.size, room.width);
+	var widest = 0;
+	for (line in lines) {
+		final width = ui.width(line, room.size);
+		if (width > widest)
+			widest = width;
+	}
+	final bubble:HudRectangle = {
+		x: room.x - 10,
+		y: room.y - 7,
+		width: (widest < room.width ? widest : room.width) + 20,
+		height: lines.length * room.lineHeight + 10
+	};
+	final ink = editorColor(EditorColor.Ink);
+	Raylib.DrawRectangle(bubble.x - 6, bubble.y + 12, 8, 8, ink);
+	Raylib.DrawRectangle(bubble.x, bubble.y, bubble.width, bubble.height, ink);
+	Raylib.DrawRectangle(bubble.x - 4, bubble.y + 14, 8, 4, editorColor(EditorColor.Cream));
+	Raylib.DrawRectangle(bubble.x + 2, bubble.y + 2, bubble.width - 4, bubble.height - 4, editorColor(EditorColor.Cream));
+	ui.drawIn(text, room, editorColor(alarm ? EditorColor.Alarm : EditorColor.Ink));
+	return bubble;
+}
+
+/**
+ * Shorten a text to one line of a given width.
+ *
+ * Only names that a player wrote may need this. The fit test proves that every
+ * fixed word of the screen has enough room.
+ */
+function shortEditorText(ui:UiText, text:String, size:Int, width:Int):String {
+	if (ui.width(text, size) <= width)
+		return text;
+	var length = text.length - 1;
+	while (length > 0 && ui.width(text.substr(0, length) + "…", size) > width)
+		length--;
+	return text.substr(0, length) + "…";
+}
+#end

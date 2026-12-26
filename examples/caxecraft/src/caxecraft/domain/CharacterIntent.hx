@@ -21,4 +21,12 @@ typedef CharacterIntent = {
 
 	/** Descend while swimming; dry-land movement ignores this field. */
 	final descend:Bool;
+
+	/**
+		Run while standing on dry ground; water and the air ignore this field.
+
+		The keyboard holds one key for this and for `descend`. They stay two fields
+		because they are two wishes: a gamepad gives each its own control.
+	**/
+	final run:Bool;
 }

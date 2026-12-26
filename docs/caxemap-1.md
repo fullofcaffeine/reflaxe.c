@@ -95,6 +95,10 @@ The first record is exactly:
 CAXEMAP 1
 ```
 
+Version 1 can gain optional records and optional parts of a record. An older
+build rejects a map that uses them, names the line, and never reads that map with
+a wrong meaning.
+
 The remaining top-level records appear in this canonical order:
 
 1. required features, sorted by content ID;
@@ -107,7 +111,7 @@ The remaining top-level records appear in this canonical order:
 7. chunks sorted by origin `z`, then `y`, then `x`, then ID;
 8. fluids sorted by ID;
 9. objects sorted by ID;
-10. speaker names sorted by speaker object ID;
+10. speaker names sorted by speaker ID;
 11. dialogues, journal entries, objectives, and routes, each sorted by ID;
 12. variables sorted by scope (`map`, `player`, `quest`, then `local` by owning
    sequence ID) and then variable ID;
@@ -192,6 +196,13 @@ The records have these meanings:
 
 The renderer derives terrain material and starting height from each selected
 edge. Therefore, a river can continue into the distance without a second map.
+The scenery continues the ground of each edge column: the first unbroken run of
+solid blocks, counted from the bottom. A tree crown or a roof that hangs over
+the edge does not change it when there is ground below it. A bush or trunk that
+stands on the edge does. A tunnel or cave under the edge lowers the scenery to
+its floor, not to the hill above it. Water continues only when it stands on this
+ground, so water on a bridge above a gap stops at the edge, and a waterfall
+continues as a flat sheet at its top height.
 The level author still controls which edges use this effect.
 
 World dimensions are positive and no larger than 128 by 64
@@ -223,10 +234,13 @@ fluid <id> <fluid-content-id> volume <x> <y> <z> <width> <height> <depth>
 A `source` continually feeds the bounded fluid simulation. A `volume` fills
 the half-open box once when the level starts; its cells may then flow or drain.
 This distinction prevents every cell in an authored lake from becoming an
-infinite source. Fluid IDs are unique, the content ID must resolve to a fluid
-in the selected pack, and every point or positive-sized box must fit inside the
-world. Version 1 admits at most 4,096 fluid records. A CAXEMAP stores the
-designed starting water; a player save stores later cell and flow-queue state.
+infinite source. A pool that must stay full, such as one that a player dives in,
+needs sources on its whole top layer: water two cells away from a source is
+already shallower. Look at the pool again after ten seconds of play. Fluid IDs are
+unique, the content ID must resolve to a fluid in the selected pack, and every
+point or positive-sized box must fit inside the world. Version 1 admits at most 4,096 fluid records. A CAXEMAP
+stores the designed starting water; a player save stores later cell and flow-queue
+state.
 
 ## Object records
 
@@ -268,6 +282,12 @@ half-open: the origin is included and origin plus size is excluded. Validation
 resolves every content ID through the compile-time registry and rejects
 overlaps or locations disallowed by the registered placement kind.
 
+An `entity` can also be a companion, when the content pack lists its content ID in
+`companions`. The companion waits at its position until the player asks it to
+follow. A level can have at most one companion, and validation rejects a second
+one. An `entity-defeated` rule cannot name a companion, because nothing can defeat
+it. After the first request, a player keeps the same companion in every next level.
+
 A campaign can also use a trigger zone as a level doorway. Campaign manifest
 schema 2 names the source zone with `sourceAnchor`. It names the destination
 zone with `destinationEntrance`. Both zones must be near opposite map edges.
@@ -284,16 +304,18 @@ connections between levels.
 
 Text is either `message <message-id>` or `literal "<user text>"`. Built-in
 English and Spanish content uses message IDs. A speaker-name record gives one
-NPC a player-facing name. The record uses the same object ID as dialogue lines.
-An old map can omit the record. The game then shows a readable name from the
-object ID.
+speaker a player-facing name. The record uses the same ID as dialogue lines.
+An old map can omit the record for a placed object. The game then shows a
+readable name from the object ID.
 
 ```text
-speaker <speaker-object-id> name <text>
+speaker <npc-object-id> name <text>
+speaker <stateful-object-id> name <text>
+speaker <speaker-id> name <text> portrait <character-content-id>
 
 dialogue <id>
   line narrator message <message-id>
-  line speaker <speaker-object-id> literal "<user text>"
+  line speaker <speaker-id> literal "<user text>"
 end dialogue
 
 journal <id> title <text>
@@ -309,16 +331,48 @@ route <id> title <text>
 end route
 ```
 
-`narrator` means that no world object is speaking. A dialogue speaker uses the
-explicit `line speaker <object-id>` form. Thus, an object can use `narrator` as
+`narrator` means that nobody is speaking. A dialogue speaker uses the
+explicit `line speaker <speaker-id>` form. Thus, an object can use `narrator` as
 its ID without ambiguity.
 
 Dialogue line and route objective order is semantic. All referenced speakers,
-dialogues, and objectives must exist. A speaker-name record must refer to an
-NPC object, and one NPC can have one name record. The reader accepts the early
-`line <speaker-object-id> <text>` spelling and the canonical writer makes it
-explicit as `line speaker <speaker-object-id> <text>`. Version 1 admits at most
-1,024 dialogues, 128 lines per dialogue, 512 objectives, and 64 routes.
+dialogues, and objectives must exist. A speaker-name record without `portrait`
+must refer to an NPC or a stateful object, and one speaker can have one name
+record. The error message for a wrong speaker names that speaker and tells how to repair it. The
+reader accepts the early `line <speaker-id> <text>` spelling and the canonical
+writer makes it explicit as `line speaker <speaker-id> <text>`. Version 1 admits
+at most 1,024 dialogues, 128 lines per dialogue, 512 objectives, and 64 routes.
+
+### A name for an object that the player can use
+
+A stateful object, such as a mark or a lever, can have the same kind of record:
+
+```text
+speaker vault.glyph-river name message name_mark_river
+```
+
+The prompt then shows the name after the `object_use` text, for example
+`E  USE: RIVER MARK`. Without a record the prompt stays `E  USE`. Use the word
+that the characters say, so that a player who reads "RIVER" finds "RIVER MARK".
+
+### A speaker who is not in the level
+
+A speaker can be somewhere else, for example a friend on a radio. Add
+`portrait` and the content ID of a character to the speaker record. No object
+is necessary:
+
+```text
+speaker voice.friend name message speaker.friend.name portrait caxecraft:nia
+
+dialogue dialogue.radio
+  line speaker voice.friend literal "Can you hear me?"
+end dialogue
+```
+
+The conversation shows the authored name and the picture of that character. The
+character can be an NPC or an enemy of the content pack. The speaker is only a
+voice: the player cannot meet it, and CaxeFlow cannot use its ID as an object.
+Thus its ID must be different from every object ID in the level.
 
 ## CaxeFlow variables and values
 
@@ -410,6 +464,13 @@ grammar and nesting is limited to 16:
 (event-swept <true|false>)
 ```
 
+`inventory-has` counts one item held by `<owner-id>`. For the player spawn, the
+count comes from the visible hotbar, so it includes starting items, mined
+blocks, and collected pickups. A swimming suit is different: the player wears it
+at once and it never enters the hotbar, so `inventory-has` stays false for a
+collected suit. Items on the ground do not count. For any other object, such as a chest, it comes
+from stacks that only `give-item` and `take-item` change.
+
 Comparisons are `equal`, `not-equal`, `less`, `less-or-equal`, `greater`, and
 `greater-or-equal`.
 
@@ -436,6 +497,45 @@ schedule <timer-id> <positive-ticks> <sequence-id> [<argument> ...]
 call <sequence-id> [<argument> ...]
 choose <seed-variable-id> <choice-count>
 ```
+
+`campaign-exit` asks the campaign for the next level. A rule may speak and leave
+together: when the same tick shows a `dialogue`, the player reads or skips the
+whole talk first, and then the next level opens. A talk that starts later does not
+hold the player. The old goal stays on the screen
+until then. An exit without a talk opens at once. When one tick shows several talks,
+the player reads them one after the other. Eight can wait; more are not shown.
+
+If the next level cannot load, the player stays here and can walk back to the same
+place to ask again. The rule itself does not run again, so a `once` rule is safe
+and its other actions happen only once.
+
+Do not show a `dialogue` in a rule on `campaign-exit-requested`. The player is
+already leaving, also when the exit rule itself speaks, so nobody reads it. Such a
+level still opens and plays. The editor gives a hint, and
+`caxecraft:content:refresh` refuses it in a shipped level. A talk that `schedule`
+starts some ticks after the exit is lost too, and no check reports it.
+
+For the player spawn, `give-item` and `take-item` change the visible hotbar in
+the same tick. The hotbar has nine slots. A new item uses a free slot, or the
+slot of an item whose count is zero. `take-item` removes at most what the owner
+holds.
+
+A gift for the player is never thrown away while the game runs. The hotbar takes
+the part that fits, and the rest drops below the player as a pickup. It falls to
+the first solid terrain or solid object, such as a boulder or a closed door. When
+that support opens, moves away, or is mined, the gift falls again. It does not
+move out of the way: a door that closes, or a block placed, can cover it until the
+player leaves the level. The player can collect it after a slot or stack has room. The later
+actions of the rule still run, and one of them may be `campaign-exit`. A gift that
+is still on the ground goes with the player and lands where the player enters the
+next level. An enemy's drop stays behind and is gone.
+
+Any other owner, such as a chest, holds at most one full stack of each item. A
+gift above that limit fills the stack, and the extra items are not created.
+
+One `give-item` can give at most one full stack, which is the item's `maxStack`
+in the content pack. A larger quantity, a quantity below one, or an unknown item
+is invalid content. The validator rejects it before the level starts.
 
 The action vocabulary has one typed catalog in
 [`CaxeFlowActionRegistry.hx`](../examples/caxecraft/src/caxecraft/scenario/CaxeFlowActionRegistry.hx).
@@ -586,6 +686,10 @@ that stopped, the number of attempted work items, the completed rule/action
 prefix, and the retained presentation/trace prefix. Its disposition explicitly
 says that the terminal fault retained that prefix, so the game can fail visibly
 without mistaking an unknown suffix for completed work.
+
+In the game, a terminal fault stops only the rules of that level. The game stays
+open. In Adventure, starting the level again gives fresh rules. See
+[the session contract](caxecraft-architecture.md) for what still works.
 
 For example, if rule A sets `quest.bridge` and rule B tests that value in the
 same tick, B tests the old value. The change queues `StateChanged` for the next

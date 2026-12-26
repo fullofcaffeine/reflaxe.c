@@ -23,8 +23,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
+if str(CASE) not in sys.path:
+    sys.path.insert(0, str(CASE))
+
+import reason_identity  # noqa: E402
+
 HXML = CASE / "runtime_feature_graph.hxml"
 CATALOG_EXPECTED = ROOT / "runtime/hxrt/features.json"
 PLANS_EXPECTED = CASE / "expected/runtime-feature-plans.json"
@@ -201,6 +207,7 @@ def validate_catalog(catalog: dict[str, object]) -> None:
         "enum-value-map",
         "exception",
         "gc",
+        "gc-iterator",
         "gc-string-map",
         "int-map",
         "io",
@@ -268,6 +275,7 @@ def validate_catalog(catalog: dict[str, object]) -> None:
         "iterator",
         "string-map",
         "typed-map",
+        "gc-iterator",
         "gc-string-map",
         "object-map",
         "enum-value-map",
@@ -302,6 +310,7 @@ def validate_catalog(catalog: dict[str, object]) -> None:
         "iterator": ["alloc", "array"],
         "string-map": ["alloc", "iterator", "string", "string-literal"],
         "typed-map": ["gc", "iterator"],
+        "gc-iterator": ["gc", "iterator"],
         "gc-string-map": ["string", "typed-map"],
         "object-map": ["typed-map"],
         "enum-value-map": ["typed-map"],
@@ -333,6 +342,7 @@ def validate_catalog(catalog: dict[str, object]) -> None:
         "iterator": "compiler-selectable",
         "string-map": "compiler-selectable",
         "typed-map": "compiler-selectable",
+        "gc-iterator": "compiler-selectable",
         "gc-string-map": "compiler-selectable",
         "object-map": "compiler-selectable",
         "enum-value-map": "compiler-selectable",
@@ -497,7 +507,7 @@ def validate_catalog(catalog: dict[str, object]) -> None:
 
 def validate_selected_reasons(plan: dict[str, object], label: str) -> None:
     root_ids: set[str] = set()
-    for value in records(plan.get("rootReasons"), f"{label} rootReasons"):
+    for value in expanded_reasons(plan):
         reason = record(value, f"{label} root reason")
         reason_id = reason.get("id")
         operation_id = reason.get("operationId")
@@ -569,8 +579,8 @@ def validate_no_runtime_proof(plan: dict[str, object], label: str) -> None:
 def validate_plans(plans: dict[str, object]) -> None:
     empty = record(plans.get("empty"), "empty plan")
     if (
-        empty.get("schemaVersion") != 2
-        or empty.get("algorithm") != "hxc-runtime-plan-v2"
+        empty.get("schemaVersion") != 3
+        or empty.get("algorithm") != "hxc-runtime-plan-v3"
         or empty.get("status") != "analyzed-runtime-free"
         or empty.get("planPurpose") != "compiler-program"
         or empty.get("features") != []
@@ -877,7 +887,7 @@ def validate_plans(plans: dict[str, object]) -> None:
     ] or blockers[1].get("dependencyChains") != [["alloc", "status", "runtime-base"]]:
         raise RuntimeFeatureFailure("runtime-none blockers lost dependency-chain provenance")
     for blocker in blockers:
-        source = record(blocker.get("source"), "runtime-none blocker source")
+        source = record(records(blocker.get("sources"), "runtime-none blocker sources")[0], "runtime-none blocker source")
         if (
             blocker.get("operationId") != "fixture-runtime-operation"
             or blocker.get("kind") != "fixture-semantic-gap"
@@ -1024,8 +1034,8 @@ def selected_artifacts_from_snapshot(
         else None
     )
     if (
-        plan.get("schemaVersion") != 2
-        or plan.get("algorithm") != "hxc-runtime-plan-v2"
+        plan.get("schemaVersion") != 3
+        or plan.get("algorithm") != "hxc-runtime-plan-v3"
         or plan.get("status") != expected_status
         or plan.get("noRuntimeProof") is not None
     ):
@@ -1336,6 +1346,7 @@ def main(argv: Iterable[str] = ()) -> int:
             package = rendered.package
             semantic_snapshot(CATALOG_EXPECTED, catalog, "runtime feature catalog")
             semantic_snapshot(PLANS_EXPECTED, plans, "runtime feature plans")
+            reason_identity.verify(development_tool("haxe"), ROOT)
         validate_catalog(catalog)
         validate_plans(plans)
         if args.native_only:
@@ -1343,7 +1354,7 @@ def main(argv: Iterable[str] = ()) -> int:
         validate_package(package, plans)
         toolchains = selected_toolchains(args.toolchain)
         run_native(package, toolchains)
-    except (OSError, UnicodeError, ValueError, RuntimeFeatureFailure, subprocess.TimeoutExpired) as error:
+    except (OSError, UnicodeError, ValueError, RuntimeFeatureFailure, subprocess.TimeoutExpired, reason_identity.ReasonIdentityFailure) as error:
         print(f"runtime-feature-graph: ERROR: {error}", file=sys.stderr)
         return 1
     families = ", ".join(toolchain.family for toolchain in toolchains)

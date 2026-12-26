@@ -2,6 +2,8 @@ package caxecraft.content;
 
 import caxecraft.content.ActorContentResolver.ActorContentKind;
 import caxecraft.content.ActorContentResolver.ActorContentResolution;
+import caxecraft.content.CompanionSprite.CompanionPose;
+import caxecraft.content.CompanionSprite.CompanionSprite;
 import caxecraft.content.ContentJson.ContentJsonField;
 import caxecraft.content.ContentJson.ContentJsonNode;
 import caxecraft.content.ContentJson.ContentJsonValue;
@@ -25,8 +27,14 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaReader;
 import caxecraft.content.RuntimeAssetInventory.RuntimeAssetFacts;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.ActorControllerProfile.WanderChaseMeleeProfile;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
+import caxecraft.domain.BlockKind;
+import caxecraft.domain.Companion.CompanionProfile;
+import caxecraft.domain.World;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioContentRegistry;
 import haxe.io.Bytes;
@@ -46,17 +54,6 @@ enum RuntimeContentPackResult {
 
 	/** No partial registry escaped the failed candidate. */
 	RuntimeContentPackRejected(diagnostic:RuntimeSchemaDiagnostic);
-}
-
-/** Closed item actions implemented by the current game engine. */
-enum RuntimeItemUseProfile {
-	ConsumeOneHeart;
-	EquipAquatic;
-	HaxeforgeTool;
-	LightSource;
-	MeleeSword;
-	NoItemUse;
-	PlaceBlock;
 }
 
 /** Reviewed visual asset/cell pair with its manifest-ordered cell index. */
@@ -152,6 +149,7 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	final aquaticProfiles:Array<RuntimeAquaticDefinition>;
 	final items:Array<RuntimeItemDefinition>;
 	final npcs:Array<RuntimeNpcDefinition>;
+	final companions:Array<RuntimeCompanionDefinition>;
 	final enemies:Array<RuntimeEnemyDefinition>;
 	final drops:Array<RuntimeDropDefinition>;
 	final effects:Array<RuntimeEffectDefinition>;
@@ -163,8 +161,9 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	public function new(packId:String, packVersion:Int, logicalPath:String, assetManifestId:String, airBlock:String, defaultAquaticProfileId:String,
 			features:Array<RuntimeLocatedId>, blocks:Array<RuntimeBlockDefinition>, fluids:Array<RuntimeFluidDefinition>,
 			aquaticProfiles:Array<RuntimeAquaticDefinition>, items:Array<RuntimeItemDefinition>, npcs:Array<RuntimeNpcDefinition>,
-			enemies:Array<RuntimeEnemyDefinition>, drops:Array<RuntimeDropDefinition>, effects:Array<RuntimeEffectDefinition>,
-			editorObjects:Array<RuntimeEditorObjectDefinition>, statefulObjects:Array<RuntimeStatefulObjectDefinition>, states:Array<RuntimeLocatedId>) {
+			companions:Array<RuntimeCompanionDefinition>, enemies:Array<RuntimeEnemyDefinition>, drops:Array<RuntimeDropDefinition>,
+			effects:Array<RuntimeEffectDefinition>, editorObjects:Array<RuntimeEditorObjectDefinition>,
+			statefulObjects:Array<RuntimeStatefulObjectDefinition>, states:Array<RuntimeLocatedId>) {
 		this.packIdValue = packId;
 		this.packVersionValue = packVersion;
 		this.logicalPathValue = logicalPath;
@@ -177,6 +176,7 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		this.aquaticProfiles = aquaticProfiles;
 		this.items = items;
 		this.npcs = npcs;
+		this.companions = companions;
 		this.enemies = enemies;
 		this.drops = drops;
 		this.effects = effects;
@@ -214,21 +214,31 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return new ContentId(airBlock);
 
 	/**
-	 * Return a useful admitted block for a new editor brush.
+	 * Return the blocks that a creator can put, in the order of the editor's row.
 	 *
-	 * The current schema does not yet name a preferred editor brush. Choosing
-	 * the first canonical collectable block avoids surprising creators with an
-	 * immutable material. A pack without one falls back to its first non-air
-	 * block. A future schema field can replace this bounded policy.
+	 * The list `blocks` stays sorted by ID, because every list of the pack is. The
+	 * order for creators is a separate fact: the field `editorOrder` of each block.
+	 * Worlds name their blocks by ID, so a new order never changes a saved world.
 	 */
+	public function editorBlockIds():Array<ContentId> {
+		final result:Array<ContentId> = [];
+		var last = 0;
+		while (true) {
+			var next:Null<RuntimeBlockDefinition> = null;
+			for (block in blocks)
+				if (block.editorOrder > last && (next == null || block.editorOrder < next.editorOrder))
+					next = block;
+			if (next == null)
+				return result;
+			result.push(new ContentId(next.id));
+			last = next.editorOrder;
+		}
+	}
+
+	/** Return the block that a new editor brush holds: the first one of the row, or air. */
 	public function defaultEditorBlockId():ContentId {
-		for (block in blocks)
-			if (block.id != airBlock && block.collectable)
-				return new ContentId(block.id);
-		for (block in blocks)
-			if (block.id != airBlock)
-				return new ContentId(block.id);
-		return new ContentId(airBlock);
+		final row = editorBlockIds();
+		return row.length == 0 ? new ContentId(airBlock) : row[0];
 	}
 
 	/** Number of admitted item definitions and valid item storage codes. */
@@ -246,6 +256,14 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	/** Return one admitted NPC identity without exposing registry storage. */
 	public function npcIdAt(index:Int):Null<ContentId>
 		return index < 0 || index >= npcs.length ? null : new ContentId(npcs[index].id);
+
+	/** Number of admitted companion definitions available to authoring projections. */
+	public inline function companionCount():Int
+		return companions.length;
+
+	/** Return one admitted companion identity without exposing registry storage. */
+	public function companionIdAt(index:Int):Null<ContentId>
+		return index < 0 || index >= companions.length ? null : new ContentId(companions[index].id);
 
 	/** Number of admitted enemy definitions available to authoring projections. */
 	public inline function enemyCount():Int
@@ -377,11 +395,14 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return code < 0 ? UnknownItemContent : ItemContentResolved(ItemStorageCode.fromValidated(code));
 	}
 
-	/** Resolve one NPC or enemy visual from the same validated pack definition. */
+	/** Resolve one NPC, companion, or enemy visual from the same validated pack definition. */
 	public function resolveActorPresentation(id:ContentId):ActorPresentationResolution {
 		final npc = findNpc(id.text());
 		if (npc != null)
 			return ActorPresentationResolved(npc.presentation.asset, npc.presentation.cellIndex);
+		final companion = findCompanion(id);
+		if (companion != null)
+			return ActorPresentationResolved(companion.poses.sit.presentation.asset, companion.poses.sit.presentation.cellIndex);
 		final enemy = findEnemy(id.text());
 		return enemy == null ? UnknownActorPresentation : ActorPresentationResolved(enemy.presentation.asset, enemy.presentation.cellIndex);
 	}
@@ -391,7 +412,7 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return code >= 0 && code < items.length;
 
 	/** Return the selected item's closed action after validating its code. */
-	public function itemUseProfile(code:Int):RuntimeItemUseProfile
+	public function itemUseProfile(code:Int):ItemUse
 		return isValidItemStorageCode(code) ? items[code].useProfile : NoItemUse;
 
 	/** Return the selected item's stable content ID, or an empty value for an invalid code. */
@@ -408,29 +429,50 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		};
 	}
 
+	/**
+		Return the gameplay facts of one pack-local item, or null for a bad code.
+
+		This is the only conversion from pack data to an inventory item. Because it
+		reads no item name, an item added to the pack works without a Haxe change.
+	**/
+	public function itemDefinitionAt(code:Int):Null<ItemDefinition> {
+		if (!isValidItemStorageCode(code))
+			return null;
+		final item = items[code];
+		final placedCode = itemPlacementBlockStorageCode(code);
+		return {
+			id: new ContentId(item.id),
+			maximumStack: item.maximumStack,
+			use: item.useProfile,
+			placedBlock: placedCode < 0 ? BlockKind.Air : World.kindFromCode(placedCode)
+		};
+	}
+
+	/** Return the gameplay facts of one item ID, or null when it is unknown. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return itemDefinitionAt(itemStorageCode(id));
+
+	/** Return the item that mining one terrain material yields, or null. */
+	public function itemDroppedByBlock(kind:BlockKind):Null<ItemDefinition> {
+		final block = blockContentIdForStorageCode(World.kindCode(kind));
+		return block == null ? null : itemDefinitionAt(blockDropItemStorageCode(block));
+	}
+
 	/** Return the selected item's reviewed icon, or null for an invalid code. */
 	public function itemPresentation(code:Int):Null<RuntimePresentation>
 		return isValidItemStorageCode(code) ? items[code].presentation : null;
 
-	/** True when the selected item supplies an aquatic-profile override. */
-	public function itemProvidesAquaticProfile(code:Int):Bool
-		return isValidItemStorageCode(code) && switch items[code].aquaticProfile {
-			case NoRuntimeReference: false;
-			case RuntimeReferenceReady(_): true;
+	/** Return what one item does when worn in water, or null when it is no suit. */
+	public function itemAquaticEquipment(code:Int):Null<AquaticEquipment> {
+		if (!isValidItemStorageCode(code))
+			return null;
+		final item = items[code];
+		return switch item.aquaticProfile {
+			case NoRuntimeReference: null;
+			case RuntimeReferenceReady(reference):
+				final definition = findAquatic(reference.id);
+				definition == null ? null : {item: new ContentId(item.id), profile: definition.profile()};
 		};
-
-	/** Return an item's aquatic profile, falling back only for an invalid caller code. */
-	public function itemAquaticProfile(code:Int):AquaticProfile {
-		if (isValidItemStorageCode(code)) {
-			switch items[code].aquaticProfile {
-				case RuntimeReferenceReady(reference):
-					final definition = findAquatic(reference.id);
-					if (definition != null)
-						return definition.profile();
-				case NoRuntimeReference:
-			}
-		}
-		return defaultAquaticProfile();
 	}
 
 	/** Return the schema-validated default movement/survival profile. */
@@ -439,9 +481,48 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return definition == null ? createAquaticProfile(1, 1, 0.0, 0.0, 0.0, 0.0, 0.0, 1, false, false) : definition.profile();
 	}
 
-	/** True when the pack owns one enemy ID used by CAXEMAP `Entity`. */
+	/** True when the pack owns one enemy or companion ID used by CAXEMAP `Entity`. */
 	public function hasEntity(id:ContentId):Bool
-		return findEnemy(id.text()) != null;
+		return findEnemy(id.text()) != null || isCompanion(id);
+
+	/** True when the pack defines this ID as a companion. */
+	public function isCompanion(id:ContentId):Bool
+		return findCompanion(id) != null;
+
+	/** Return how one companion behaves, or null for every other ID. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile> {
+		final companion = findCompanion(id);
+		return companion == null ? null : {type: id, reach: companion.interactionRadiusMilli / 1000.0};
+	}
+
+	/** Return the picture of one companion in one pose, or null for an unknown ID. */
+	public function companionSprite(id:ContentId, pose:CompanionPose):Null<CompanionSprite> {
+		final companion = findCompanion(id);
+		if (companion == null)
+			return null;
+		final picture = switch pose {
+			case SittingPose: companion.poses.sit;
+			case WalkingTowardPose: companion.poses.toward;
+			case WalkingAwayPose: companion.poses.away;
+			case WalkingRightPose: companion.poses.right;
+			case HoppingPose: companion.poses.hop;
+			case PurringPose: companion.poses.purr;
+		};
+		return {
+			asset: picture.presentation.asset,
+			cellIndex: picture.presentation.cellIndex,
+			size: companion.sizeMilli / 1000.0,
+			emptyBelow: picture.emptyBelowMilli / 1000.0
+		};
+	}
+
+	/** Find one companion definition by ID. */
+	function findCompanion(id:ContentId):Null<RuntimeCompanionDefinition> {
+		for (companion in companions)
+			if (companion.id == id.text())
+				return companion;
+		return null;
+	}
 
 	/** True when the pack owns one NPC ID. */
 	public function hasNpc(id:ContentId):Bool
@@ -577,10 +658,18 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return 0;
 	}
 
+	/** Return the item that one pack drop entry names, or null for an unknown drop. */
+	public function dropItemById(id:ContentId):Null<ItemDefinition> {
+		for (drop in drops)
+			if (drop.id == id.text())
+				return itemDefinition(new ContentId(drop.item.id));
+		return null;
+	}
+
 	/**
 	 * Fold independent reviewed facts into the tracer's manually expected scalar.
 	 *
-	 * This is not a hash oracle. The test owns the literal 132089 and checks
+	 * This is not a hash oracle. The test owns the literal 132889 and checks
 	 * individual lookups too; this compact value makes Eval/native comparison
 	 * inexpensive for the complete real package path.
 	 */
@@ -698,6 +787,7 @@ final class RuntimeContentPack {
 			"aquaticProfiles",
 			"items",
 			"npcs",
+			"companions",
 			"enemies",
 			"drops",
 			"effects",
@@ -762,6 +852,9 @@ final class RuntimeContentPack {
 		final npcs = readNpcs(reader, reader.field(fields, "npcs"), assets);
 		if (npcs == null)
 			return rejected(reader);
+		final companions = readCompanions(reader, reader.field(fields, "companions"), assets);
+		if (companions == null)
+			return rejected(reader);
 		final enemies = readEnemies(reader, reader.field(fields, "enemies"), assets);
 		if (enemies == null)
 			return rejected(reader);
@@ -798,11 +891,11 @@ final class RuntimeContentPack {
 		}
 		final airReference = new RuntimeReference(air, airNode.line, airNode.column);
 		final defaultAquaticReference = new RuntimeReference(defaultAquatic, defaultAquaticNode.line, defaultAquaticNode.column);
-		if (!validatePack(reader, airReference, defaultAquaticReference, features, blocks, fluids, aquaticProfiles, items, npcs, enemies, drops, effects,
-			editorObjects, statefulObjects, states))
+		if (!validatePack(reader, airReference, defaultAquaticReference, features, blocks, fluids, aquaticProfiles, items, npcs, companions, enemies, drops,
+			effects, editorObjects, statefulObjects, states))
 			return rejected(reader);
 		return RuntimeContentPackReady(new RuntimeContentRegistry(packId, packVersion, logicalPath, manifestId, air, defaultAquatic, features, blocks, fluids,
-			aquaticProfiles, items, npcs, enemies, drops, effects, editorObjects, statefulObjects, states));
+			aquaticProfiles, items, npcs, companions, enemies, drops, effects, editorObjects, statefulObjects, states));
 	}
 
 	/** Parse ordered, bilingual object recipes without granting gameplay authority. */
@@ -987,12 +1080,21 @@ final class RuntimeContentPack {
 		final result:Array<RuntimeBlockDefinition> = [];
 		for (index in 0...values.length) {
 			final path = "blocks[" + index + "]";
-			final fields = reader.object(values[index], path, ["id", "storageCode", "collision", "edit", "dropItem", "renderProfile"]);
+			final fields = reader.object(values[index], path, [
+				"id",
+				"storageCode",
+				"editorOrder",
+				"collision",
+				"edit",
+				"dropItem",
+				"renderProfile"
+			]);
 			if (fields == null)
 				return null;
 			final idNode = reader.field(fields, "id");
 			final id = readContentId(reader, idNode, path + ".id");
 			final storage = reader.integer(reader.field(fields, "storageCode"), path + ".storageCode", 0, 255);
+			final editorOrder = reader.integer(reader.field(fields, "editorOrder"), path + ".editorOrder", 0, 255);
 			final collision = readClosed(reader, reader.field(fields, "collision"), path + ".collision", ["passable", "solid"]);
 			final edit = readClosed(reader, reader.field(fields, "edit"), path + ".edit", ["collectable", "immutable"]);
 			final dropItem = reader.nullableContentId(reader.field(fields, "dropItem"), path + ".dropItem");
@@ -1008,13 +1110,14 @@ final class RuntimeContentPack {
 				"slate-stone",
 				"snow-field"
 			]);
-			if (reader.failure != null || id == null || storage == null || collision == null || edit == null || dropItem == null || renderProfile == null)
+			if (reader.failure != null || id == null || storage == null || editorOrder == null || collision == null || edit == null || dropItem == null
+				|| renderProfile == null)
 				return null;
 			if ((edit == "collectable") != (dropItem.value != null)) {
 				reader.reject(values[index], SchemaInvalidInvariant(path + ".dropItem"));
 				return null;
 			}
-			result.push(new RuntimeBlockDefinition(id, idNode.line, idNode.column, storage, collision == "passable", edit == "collectable",
+			result.push(new RuntimeBlockDefinition(id, idNode.line, idNode.column, storage, editorOrder, collision == "passable", edit == "collectable",
 				optionalReference(dropItem), renderProfile));
 		}
 		return validateBlockOrder(reader, "blocks", result) ? result : null;
@@ -1156,6 +1259,60 @@ final class RuntimeContentPack {
 			result.push(new RuntimeNpcDefinition(id, idNode.line, idNode.column, health, radius, presentation));
 		}
 		return validateNpcOrder(reader, "npcs", result) ? result : null;
+	}
+
+	/** Parse companions with one picture for each pose that the engine can show. */
+	static function readCompanions(reader:RuntimeSchemaReader, node:ContentJsonNode, assets:RuntimeAssetInventory):Null<Array<RuntimeCompanionDefinition>> {
+		final values = reader.array(node, "companions", 0, 16);
+		if (values == null)
+			return null;
+		final result:Array<RuntimeCompanionDefinition> = [];
+		for (index in 0...values.length) {
+			final path = "companions[" + index + "]";
+			final fields = reader.object(values[index], path, ["id", "interactionRadiusMilli", "sizeMilli", "poses"]);
+			if (fields == null)
+				return null;
+			final idNode = reader.field(fields, "id");
+			final id = readContentId(reader, idNode, path + ".id");
+			final radius = reader.integer(reader.field(fields, "interactionRadiusMilli"), path + ".interactionRadiusMilli", 250, 32000);
+			final size = reader.integer(reader.field(fields, "sizeMilli"), path + ".sizeMilli", 100, 4000);
+			final posePath = path + ".poses";
+			final poses = reader.object(reader.field(fields, "poses"), posePath, ["sit", "walk-toward", "walk-away", "walk-right", "hop", "purr"]);
+			if (id == null || radius == null || size == null || poses == null)
+				return null;
+			final sit = readCompanionPose(reader, reader.field(poses, "sit"), posePath + ".sit", assets);
+			final toward = readCompanionPose(reader, reader.field(poses, "walk-toward"), posePath + ".walk-toward", assets);
+			final away = readCompanionPose(reader, reader.field(poses, "walk-away"), posePath + ".walk-away", assets);
+			final right = readCompanionPose(reader, reader.field(poses, "walk-right"), posePath + ".walk-right", assets);
+			final hop = readCompanionPose(reader, reader.field(poses, "hop"), posePath + ".hop", assets);
+			final purr = readCompanionPose(reader, reader.field(poses, "purr"), posePath + ".purr", assets);
+			if (sit == null || toward == null || away == null || right == null || hop == null || purr == null)
+				return null;
+			result.push(new RuntimeCompanionDefinition(id, idNode.line, idNode.column, radius, size, {
+				sit: sit,
+				toward: toward,
+				away: away,
+				right: right,
+				hop: hop,
+				purr: purr
+			}));
+		}
+		for (index in 1...result.length)
+			if (!validatePair(reader, "companions", result[index - 1], result[index]))
+				return null;
+		return result;
+	}
+
+	/** Parse one pose: its cell, and the empty part below the feet in thousandths of the cell. */
+	static function readCompanionPose(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String, assets:RuntimeAssetInventory):Null<RuntimeCompanionPose> {
+		final fields = reader.object(node, path, ["presentation", "emptyBelowMilli"]);
+		if (fields == null)
+			return null;
+		final presentation = readActorPresentation(reader, reader.field(fields, "presentation"), path + ".presentation", assets);
+		final emptyBelow = reader.integer(reader.field(fields, "emptyBelowMilli"), path + ".emptyBelowMilli", 0, 900);
+		if (presentation == null || emptyBelow == null)
+			return null;
+		return new RuntimeCompanionPose(presentation, emptyBelow);
 	}
 
 	/** Parse all current wander/chase/melee enemy definitions. */
@@ -1429,7 +1586,7 @@ final class RuntimeContentPack {
 	}
 
 	/** Convert a validated item profile spelling into a closed runtime choice. */
-	static function itemUse(value:String):RuntimeItemUseProfile {
+	static function itemUse(value:String):ItemUse {
 		if (value == "consume-one-heart")
 			return ConsumeOneHeart;
 		if (value == "equip-aquatic")
@@ -1567,8 +1724,9 @@ final class RuntimeContentPack {
 	static function validatePack(reader:RuntimeSchemaReader, airReference:RuntimeReference, defaultAquaticReference:RuntimeReference,
 			features:Array<RuntimeLocatedId>, blocks:Array<RuntimeBlockDefinition>, fluids:Array<RuntimeFluidDefinition>,
 			aquatic:Array<RuntimeAquaticDefinition>, items:Array<RuntimeItemDefinition>, npcs:Array<RuntimeNpcDefinition>,
-			enemies:Array<RuntimeEnemyDefinition>, drops:Array<RuntimeDropDefinition>, effects:Array<RuntimeEffectDefinition>,
-			editorObjects:Array<RuntimeEditorObjectDefinition>, statefulObjects:Array<RuntimeStatefulObjectDefinition>, states:Array<RuntimeLocatedId>):Bool {
+			companions:Array<RuntimeCompanionDefinition>, enemies:Array<RuntimeEnemyDefinition>, drops:Array<RuntimeDropDefinition>,
+			effects:Array<RuntimeEffectDefinition>, editorObjects:Array<RuntimeEditorObjectDefinition>,
+			statefulObjects:Array<RuntimeStatefulObjectDefinition>, states:Array<RuntimeLocatedId>):Bool {
 		final kinds:Array<RuntimeKindId> = [];
 		for (entry in features)
 			if (!addKind(reader, kinds, entry, "feature"))
@@ -1587,6 +1745,9 @@ final class RuntimeContentPack {
 				return false;
 		for (entry in npcs)
 			if (!addKind(reader, kinds, entry, "npc"))
+				return false;
+		for (entry in companions)
+			if (!addKind(reader, kinds, entry, "companion"))
 				return false;
 		for (entry in enemies)
 			if (!addKind(reader, kinds, entry, "enemy"))
@@ -1624,6 +1785,17 @@ final class RuntimeContentPack {
 		if (air.storageCode != 0 || !air.passable || air.renderProfile != "air" || passable != 1) {
 			reader.rejectAt(air.line, air.column, SchemaInvalidInvariant("airBlock"));
 			return false;
+		}
+		for (block in blocks) {
+			// Only air has no place, and two blocks never share one.
+			var placeFree = (block.editorOrder == 0) == (block.id == air.id);
+			for (other in blocks)
+				if (block != other && block.editorOrder == other.editorOrder)
+					placeFree = false;
+			if (!placeFree) {
+				reader.rejectAt(block.line, block.column, SchemaInvalidInvariant("block.editorOrder"));
+				return false;
+			}
 		}
 		if (kindOf(kinds, defaultAquaticReference.id) != "aquatic profile") {
 			return rejectReference(reader, defaultAquaticReference, "defaultAquaticProfile", "aquatic profile", kinds);
@@ -1951,6 +2123,9 @@ private final class RuntimeBlockDefinition extends RuntimeLocatedId {
 	/** Compact terrain byte stored in level cells. */
 	public final storageCode:Int;
 
+	/** Place in the editor's row of blocks, from 1. Air has 0, because nobody paints it. */
+	public final editorOrder:Int;
+
 	/** Whether actors may move through this terrain. */
 	public final passable:Bool;
 
@@ -1964,10 +2139,11 @@ private final class RuntimeBlockDefinition extends RuntimeLocatedId {
 	public final renderProfile:String;
 
 	/** Construct one fully validated terrain definition. */
-	public function new(id:String, line:Int, column:Int, storageCode:Int, passable:Bool, collectable:Bool, dropItem:RuntimeOptionalReference,
+	public function new(id:String, line:Int, column:Int, storageCode:Int, editorOrder:Int, passable:Bool, collectable:Bool, dropItem:RuntimeOptionalReference,
 			renderProfile:String) {
 		super(id, line, column);
 		this.storageCode = storageCode;
+		this.editorOrder = editorOrder;
 		this.passable = passable;
 		this.collectable = collectable;
 		this.dropItem = dropItem;
@@ -2049,7 +2225,7 @@ private final class RuntimeItemDefinition extends RuntimeLocatedId {
 	public final maximumStack:Int;
 
 	/** Closed gameplay action performed when the item is used. */
-	public final useProfile:RuntimeItemUseProfile;
+	public final useProfile:ItemUse;
 
 	/** Optional terrain created by the place-block action. */
 	public final placementBlock:RuntimeOptionalReference;
@@ -2061,7 +2237,7 @@ private final class RuntimeItemDefinition extends RuntimeLocatedId {
 	public final presentation:RuntimePresentation;
 
 	/** Construct one fully validated item definition. */
-	public function new(id:String, line:Int, column:Int, maximumStack:Int, useProfile:RuntimeItemUseProfile, placementBlock:RuntimeOptionalReference,
+	public function new(id:String, line:Int, column:Int, maximumStack:Int, useProfile:ItemUse, placementBlock:RuntimeOptionalReference,
 			aquaticProfile:RuntimeOptionalReference, presentation:RuntimePresentation) {
 		super(id, line, column);
 		this.maximumStack = maximumStack;
@@ -2089,6 +2265,51 @@ private final class RuntimeNpcDefinition extends RuntimeLocatedId {
 		this.maximumHealth = maximumHealth;
 		this.interactionRadiusMilli = interactionRadiusMilli;
 		this.presentation = presentation;
+	}
+}
+
+/** One companion picture and the empty part of its cell below the feet. */
+private final class RuntimeCompanionPose {
+	/** Reviewed atlas cell. */
+	public final presentation:RuntimePresentation;
+
+	/** Empty part below the feet, stored as integer thousandths of the cell height. */
+	public final emptyBelowMilli:Int;
+
+	/** Construct one fully validated pose. */
+	public function new(presentation:RuntimePresentation, emptyBelowMilli:Int) {
+		this.presentation = presentation;
+		this.emptyBelowMilli = emptyBelowMilli;
+	}
+}
+
+/** One picture for every `CompanionPose`, so no pose can be missing after loading. */
+private typedef RuntimeCompanionPoses = {
+	final sit:RuntimeCompanionPose;
+	final toward:RuntimeCompanionPose;
+	final away:RuntimeCompanionPose;
+	final right:RuntimeCompanionPose;
+	final hop:RuntimeCompanionPose;
+	final purr:RuntimeCompanionPose;
+}
+
+/** Immutable reach and pictures of one companion. It has no health, because nothing can hurt it. */
+private final class RuntimeCompanionDefinition extends RuntimeLocatedId {
+	/** Longest distance for a request, stored as integer thousandths. */
+	public final interactionRadiusMilli:Int;
+
+	/** Width and height of one drawn cell, stored as integer thousandths. */
+	public final sizeMilli:Int;
+
+	/** Reviewed picture for each pose. */
+	public final poses:RuntimeCompanionPoses;
+
+	/** Construct one fully validated companion definition. */
+	public function new(id:String, line:Int, column:Int, interactionRadiusMilli:Int, sizeMilli:Int, poses:RuntimeCompanionPoses) {
+		super(id, line, column);
+		this.interactionRadiusMilli = interactionRadiusMilli;
+		this.sizeMilli = sizeMilli;
+		this.poses = poses;
 	}
 }
 

@@ -195,6 +195,7 @@ def pinned_haxe_environment(
     environment = os.environ.copy()
     environment["LC_ALL"] = locale
     environment.pop("HAXE_NO_SERVER", None)
+    environment.pop("SCOPE_DIR", None)
     environment.update(
         {
             "HAXE_STD_PATH": str(installation.standard_library),
@@ -249,6 +250,9 @@ def resolve_haxe_arguments(
     environment = os.environ.copy()
     environment["LC_ALL"] = locale
     environment["HAXE_NO_SERVER"] = "1"
+    # HaxeShim prefers this variable to the folder of .haxerc. A value from the
+    # caller's shell would make it read the libraries of another checkout.
+    environment.pop("SCOPE_DIR", None)
     result = subprocess.run(
         [
             _development_tool("haxe"),

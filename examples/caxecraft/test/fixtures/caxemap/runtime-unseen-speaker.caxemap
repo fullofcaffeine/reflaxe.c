@@ -1,0 +1,54 @@
+CAXEMAP 1
+feature required caxecraft:core
+map qa.runtime-unseen-speaker
+asset-pack packs/caxecraft/base
+default-locale en
+locale en
+  message dialogue.guide.reply "I can hear you!"
+  message dialogue.guide.voice "Can you hear me?"
+  message objective.listen.body "Talk to the guide."
+  message objective.listen.title "Listen"
+  message scenario.title "Unseen speaker probe"
+  message speaker.enemy.name "Far Growler"
+  message speaker.guide.name "Test Guide"
+  message speaker.voice.name "Far Friend"
+end locale
+locale es-mx
+  message dialogue.guide.reply "¡Te escucho!"
+  message dialogue.guide.voice "¿Me escuchas?"
+  message objective.listen.body "Habla con la guía."
+  message objective.listen.title "Escucha"
+  message scenario.title "Prueba de voz lejana"
+  message speaker.enemy.name "Gruñón Lejano"
+  message speaker.guide.name "Guía de prueba"
+  message speaker.voice.name "Amigo Lejano"
+end locale
+title message scenario.title
+mode adventure
+world 32 16 32
+palette 0 caxecraft:air
+palette 1 caxecraft:bedrock
+chunk world.base 0 0 0 32 16 32
+  run 1 32
+  run 0 16352
+end chunk
+fluid water.fixture caxecraft:water volume 30 1 30 1 1 1
+object guide.nia
+  tag friend
+  placement npc caxecraft:nia dialogue.guide 2500 1000 3500 270
+end object
+object player.start
+  tag player
+  placement player-spawn 1500 1000 1500 0
+end object
+speaker guide.nia name message speaker.guide.name
+speaker voice.enemy name message speaker.enemy.name portrait caxecraft:mossling
+speaker voice.friend name message speaker.voice.name portrait caxecraft:nia
+dialogue dialogue.guide
+  line speaker voice.friend message dialogue.guide.voice
+  line speaker guide.nia message dialogue.guide.reply
+end dialogue
+objective objective.listen active title message objective.listen.title
+  body message objective.listen.body
+end objective
+end-map

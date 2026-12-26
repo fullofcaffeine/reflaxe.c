@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.app.CampaignMenu.campaignMenuLayout;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.InteractionPrompt.InteractionTargetKind;
 import caxecraft.app.InteractionPrompt.interactionPrompt;
@@ -24,8 +25,8 @@ import caxecraft.app.HudLayout.hudLayout;
 import caxecraft.app.HudLayout.hudModalLayout;
 import caxecraft.app.HudLayout.hudRectanglesOverlap;
 import caxecraft.app.HudLayout.hudReplacementState;
-import caxecraft.app.HudLayout.hudWrappedCharacterLimit;
-import caxecraft.app.HudLayout.hudWrappedLineLimit;
+import caxecraft.app.HudLayout.hudDialogueText;
+import caxecraft.app.HudLayout.hudTextLineLimit;
 import caxecraft.app.StatefulObjectVisual.StatefulObjectVisualKind;
 import caxecraft.app.StatefulObjectVisual.statefulObjectVisual;
 import caxecraft.domain.CharacterBody;
@@ -33,6 +34,8 @@ import caxecraft.gameplay.Inventory;
 import caxecraft.input.GamepadInput.GamepadInputSnapshot;
 import caxecraft.input.GamepadInput.gamepadInput;
 import caxecraft.input.GamepadInput.mergeGameInput;
+import caxecraft.input.KeyboardInput.shiftWish;
+import caxecraft.input.MoveDirection.worldDirection;
 import caxecraft.pilot.GameInputFrame.GameInputFrames;
 
 /**
@@ -169,6 +172,8 @@ function selfCheck():Int {
 			return 29;
 		case ConversationCloses:
 	};
+	if (!heldKeyKeepsTalkOpen())
+		return 240;
 	var failure = hudViewportFailure(800, 450, true);
 	if (failure != 0)
 		return 30 + failure;
@@ -202,9 +207,7 @@ function selfCheck():Int {
 		|| hudReplacementState(true, true, true) != HudReplacementState.DefeatedHud)
 		return 210;
 	final compactConversation = hudModalLayout(800, 450, false).conversationText;
-	final characterLimit = hudWrappedCharacterLimit(compactConversation, 18);
-	final lineLimit = hudWrappedLineLimit(compactConversation, 25);
-	if (characterLimit < 50 || lineLimit < 4)
+	if (compactConversation.width < 450 || hudTextLineLimit(hudDialogueText(hudModalLayout(800, 450, false), false)) < 4)
 		return 211;
 	if (hudBreathGlyph(0, 1) != HudBreathGlyph.FilledBreath
 		|| hudBreathGlyph(1, 1) != HudBreathGlyph.DepletedBreath
@@ -216,11 +219,30 @@ function selfCheck():Int {
 	return 0;
 }
 
+/** A key held since before the talk skips nothing. After a release the same hold skips. */
+function heldKeyKeepsTalkOpen():Bool {
+	var conversation = beginConversation();
+	for (_ in 0...100)
+		conversation = switch advanceConversation(conversation, 40, 2, 50, false, true) {
+			case ConversationContinues(next): next;
+			case ConversationCloses: return false;
+		};
+	conversation = switch advanceConversation(conversation, 40, 2, 50, false, false) {
+		case ConversationContinues(next): next;
+		case ConversationCloses: return false;
+	};
+	return switch advanceConversation(conversation, 40, 2, 600, false, true) {
+		case ConversationContinues(_): false;
+		case ConversationCloses: true;
+	};
+}
+
 /** Return zero, or the first broken device-neutral gamepad mapping rule. */
 function gamepadInputFailure():Int {
 	final active = activeGamepadSnapshot();
 	final frame = gamepadInput(active);
-	if (!near(frame.moveForward, 1.0) || !near(frame.moveRight, 0.5))
+	// This push goes beyond the rim. It keeps its direction and gets the length one.
+	if (!near(frame.moveForward, 0.8574929257) || !near(frame.moveRight, 0.5144957554))
 		return 1;
 	if (!near(frame.lookYaw, -0.22) || !near(frame.lookPitch, 0.11))
 		return 2;
@@ -253,11 +275,17 @@ function gamepadInputFailure():Int {
 	final unfocused = gamepadInput(withContext(active, false, true, false));
 	if (!GameInputFrames.same(unfocused, GameInputFrames.idle()))
 		return 9;
+	final runFailure = runInputFailure(active);
+	if (runFailure != 0)
+		return 20 + runFailure;
+	final moveFailure = moveDirectionFailure(active);
+	if (moveFailure != 0)
+		return 40 + moveFailure;
 
 	final keyboard = GameInputFrames.make(-0.75, -0.75, 0.02, -0.03, false, false, false, false, false, false, false, false, 4, -1);
 	final merged = mergeGameInput(keyboard, frame);
-	if (!near(merged.moveForward, 0.25)
-		|| !near(merged.moveRight, -0.25)
+	if (!near(merged.moveForward, 0.1074929257)
+		|| !near(merged.moveRight, -0.2355042446)
 		|| merged.hotbarSelection != 4
 		|| merged.hotbarCycle != 0)
 		return 10;
@@ -294,6 +322,175 @@ function gamepadInputFailure():Int {
 	return 0;
 }
 
+/**
+	Return zero, or the first broken rule for the held run intent.
+
+	The stick itself asks to run when it is pushed to its rim. Pause, a dialogue that
+	releases the pointer, and a lost window all send no run intent, and nothing keeps
+	an older one, so a player never goes on running by himself.
+**/
+function runInputFailure(active:GamepadInputSnapshot):Int {
+	if (!gamepadInput(active).runHeld)
+		return 1;
+	if (gamepadInput(withLeftStick(active, 0.0, -0.80)).runHeld || gamepadInput(withLeftStick(active, 0.0, 0.0)).runHeld)
+		return 2;
+	// A round stick reaches about 0.7 on both axes when it is pushed to a corner.
+	if (!gamepadInput(withLeftStick(active, 0.70, -0.70)).runHeld || !gamepadInput(withLeftStick(active, -0.93, 0.0)).runHeld)
+		return 3;
+	if (gamepadInput(withContext(active, true, false, true)).runHeld
+		|| gamepadInput(withContext(active, true, false, false)).runHeld
+		|| gamepadInput(withContext(active, false, true, false)).runHeld)
+		return 4;
+	final shift = GameInputFrames.make(1.0, 0.0, 0.0, 0.0, false, false, false, false, false, false, false, false, -1, 0, true, false, false, false, true);
+	if (!shift.runHeld || !shift.descendHeld || GameInputFrames.same(shift, GameInputFrames.move(1.0, 0.0, 0.0, 0.0, false)))
+		return 5;
+	if (!mergeGameInput(shift, GameInputFrames.idle()).runHeld
+		|| !mergeGameInput(GameInputFrames.idle(), shift).runHeld
+		|| mergeGameInput(GameInputFrames.idle(), GameInputFrames.idle()).runHeld)
+		return 6;
+
+	// Both Shift keys ask for the same. A key that is held in a menu never starts a run.
+	final left = shiftWish(true, true, false);
+	final other = shiftWish(true, false, true);
+	if (!left.run || !left.descend || !other.run || !other.descend || !shiftWish(true, true, true).run)
+		return 7;
+	final released = shiftWish(true, false, false);
+	if (released.run || released.descend || shiftWish(false, true, true).run)
+		return 8;
+
+	// A worn stick that ends at 0.89 can run. A thumb that trembles around the start of
+	// the run does not switch it on and off, but a clear step back ends it.
+	if (!gamepadInput(withLeftStick(active, 0.0, -0.89)).runHeld)
+		return 9;
+	var ran = false;
+	for (tremble in [0.86, 0.84, 0.86, 0.80, 0.83, 0.77]) {
+		ran = gamepadInput(withRunBefore(withLeftStick(active, 0.0, -tremble), ran)).runHeld;
+		if (!ran)
+			return 10;
+	}
+	if (gamepadInput(withRunBefore(withLeftStick(active, 0.0, -0.74), true)).runHeld
+		|| gamepadInput(withRunBefore(withContext(active, true, false, true), true)).runHeld
+		|| gamepadInput(withRunBefore(withContext(active, false, true, false), true)).runHeld)
+		return 11;
+	return 0;
+}
+
+/**
+	Return zero, or the first broken rule for the length of a movement wish.
+
+	The pushes stand 0, 10, 12, 30, 45, and 90 degrees from straight ahead. Their numbers
+	are written out because this test also runs as generated C, and haxe.c cannot lower
+	`Math.sin` yet.
+**/
+function moveDirectionFailure(active:GamepadInputSnapshot):Int {
+	final ahead = pushFailure(active, 0.0, 1.0);
+	if (ahead != 0)
+		return ahead;
+	final tenDegrees = pushFailure(active, 0.17364817766693033, 0.984807753012208);
+	if (tenDegrees != 0)
+		return tenDegrees;
+	final twelveDegrees = pushFailure(active, 0.20791169081775934, 0.9781476007338057);
+	if (twelveDegrees != 0)
+		return twelveDegrees;
+	final thirtyDegrees = pushFailure(active, 0.5, 0.8660254037844387);
+	if (thirtyDegrees != 0)
+		return thirtyDegrees;
+	final corner = pushFailure(active, 0.7071067811865476, 0.7071067811865476);
+	if (corner != 0)
+		return corner;
+	return pushFailure(active, 1.0, 0.0);
+}
+
+/**
+	Check one direction with the length one.
+
+	The test follows a push from the stick to the direction in the world, because the old
+	fault needed both halves: a push of 12 degrees beside an axis ran slower than a walk.
+	The same direction then serves as the look direction of a keyboard player.
+**/
+private function pushFailure(active:GamepadInputSnapshot, right:Float, forward:Float):Int {
+	final full = gamepadInput(withLeftStick(active, right, -forward));
+	final ran = worldDirection(full.moveForward, full.moveRight, 0.0, 1.0);
+	// Length one is the complete running speed. The stick direction stays as pushed.
+	if (!full.runHeld || !near(ran.x, -right) || !near(ran.z, forward))
+		return 1;
+	final half = gamepadInput(withLeftStick(active, right * 0.5, -forward * 0.5));
+	final walked = worldDirection(half.moveForward, half.moveRight, 0.0, 1.0);
+	if (half.runHeld || !near(walked.x, -right * 0.375) || !near(walked.z, forward * 0.375))
+		return 2;
+	// One round dead zone: the same small push does nothing in every direction.
+	final drift = gamepadInput(withLeftStick(active, right * 0.19, -forward * 0.19));
+	if (drift.moveForward != 0.0 || drift.moveRight != 0.0)
+		return 3;
+
+	// A keyboard and a pilot give only -1, 0, and 1. Their steps stay exactly the same.
+	for (ahead in -1...2)
+		for (aside in -1...2) {
+			var x = ahead * right - aside * forward;
+			var z = ahead * forward + aside * right;
+			if (ahead != 0 && aside != 0) {
+				x *= 0.7071067811865476;
+				z *= 0.7071067811865476;
+			}
+			final direction = worldDirection(ahead, aside, right, forward);
+			if (direction.x != x || direction.z != z)
+				return 4;
+		}
+	return 0;
+}
+
+/** Copy one snapshot with another answer to "did this stick run in the frame before?". */
+function withRunBefore(source:GamepadInputSnapshot, stickRan:Bool):GamepadInputSnapshot
+	return {
+		connected: source.connected,
+		focused: source.focused,
+		captured: source.captured,
+		paused: source.paused,
+		stickRan: stickRan,
+		frameSeconds: source.frameSeconds,
+		leftX: source.leftX,
+		leftY: source.leftY,
+		rightX: source.rightX,
+		rightY: source.rightY,
+		bottomPressed: source.bottomPressed,
+		bottomHeld: source.bottomHeld,
+		rightHeld: source.rightHeld,
+		leftPressed: source.leftPressed,
+		rightTriggerPressed: source.rightTriggerPressed,
+		leftTriggerPressed: source.leftTriggerPressed,
+		leftBumperPressed: source.leftBumperPressed,
+		rightBumperPressed: source.rightBumperPressed,
+		dpadUpPressed: source.dpadUpPressed,
+		dpadDownPressed: source.dpadDownPressed,
+		startPressed: source.startPressed
+	};
+
+/** Copy one snapshot with another position of the movement stick. */
+function withLeftStick(source:GamepadInputSnapshot, leftX:Float, leftY:Float):GamepadInputSnapshot
+	return {
+		connected: source.connected,
+		focused: source.focused,
+		captured: source.captured,
+		paused: source.paused,
+		stickRan: source.stickRan,
+		frameSeconds: source.frameSeconds,
+		leftX: leftX,
+		leftY: leftY,
+		rightX: source.rightX,
+		rightY: source.rightY,
+		bottomPressed: source.bottomPressed,
+		bottomHeld: source.bottomHeld,
+		rightHeld: source.rightHeld,
+		leftPressed: source.leftPressed,
+		rightTriggerPressed: source.rightTriggerPressed,
+		leftTriggerPressed: source.leftTriggerPressed,
+		leftBumperPressed: source.leftBumperPressed,
+		rightBumperPressed: source.rightBumperPressed,
+		dpadUpPressed: source.dpadUpPressed,
+		dpadDownPressed: source.dpadDownPressed,
+		startPressed: source.startPressed
+	};
+
 /** Build one active snapshot with every mapped controller family represented. */
 function activeGamepadSnapshot():GamepadInputSnapshot
 	return {
@@ -301,6 +498,7 @@ function activeGamepadSnapshot():GamepadInputSnapshot
 		focused: true,
 		captured: true,
 		paused: false,
+		stickRan: false,
 		frameSeconds: 0.1,
 		leftX: 0.6,
 		leftY: -1.0,
@@ -326,6 +524,7 @@ function withContext(source:GamepadInputSnapshot, focused:Bool, captured:Bool, p
 		focused: focused,
 		captured: captured,
 		paused: paused,
+		stickRan: source.stickRan,
 		frameSeconds: source.frameSeconds,
 		leftX: source.leftX,
 		leftY: source.leftY,
@@ -351,6 +550,7 @@ function withButtons(source:GamepadInputSnapshot, buttons:GamepadButtonFixture):
 		focused: source.focused,
 		captured: source.captured,
 		paused: source.paused,
+		stickRan: source.stickRan,
 		frameSeconds: source.frameSeconds,
 		leftX: source.leftX,
 		leftY: source.leftY,
@@ -384,7 +584,10 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| !rectangleFits(layout.alert, width, height)
 		|| !rectangleFits(layout.action, width, height)
 		|| !rectangleFits(layout.breath, width, height)
+		|| !rectangleFits(layout.problem, width, height)
+		|| !rectangleFits(layout.stoppedSign, width, height)
 		|| !rectangleFits(layout.crosshair, width, height)
+		|| !rectangleFits(layout.runningMark, width, height)
 		|| !rectangleFits(layout.hotbar, width, height))
 		return 3;
 	if (hudRectanglesOverlap(layout.objective, layout.health)
@@ -403,14 +606,47 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| hudRectanglesOverlap(layout.action, layout.crosshair)
 		|| hudRectanglesOverlap(layout.breath, layout.hotbar)
 		|| hudRectanglesOverlap(layout.breath, layout.crosshair)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.objective)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.alert)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.diagnostics)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.crosshair)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.problem)
+		|| hudRectanglesOverlap(layout.diagnostics, layout.problem)
+		|| hudRectanglesOverlap(layout.problem, layout.breath)
+		|| hudRectanglesOverlap(layout.problem, layout.crosshair)
+		|| hudRectanglesOverlap(layout.problem, layout.action)
+		|| hudRectanglesOverlap(layout.problem, layout.hotbar)
 		|| hudRectanglesOverlap(layout.crosshair, layout.hotbar))
 		return 6;
+	// The running mark stands beside the hotbar, on its row, and covers nothing.
+	final mark = layout.runningMark;
+	if (mark.width != mark.height
+		|| mark.width < 40
+		|| mark.x + mark.width >= layout.hotbar.x
+		|| layout.hotbar.x - mark.x - mark.width > 16
+		|| mark.y < layout.hotbar.y
+		|| mark.y + mark.height > layout.hotbar.y + layout.hotbar.height
+		|| hudRectanglesOverlap(mark, layout.action)
+		|| hudRectanglesOverlap(mark, layout.problem)
+		|| hudRectanglesOverlap(mark, layout.stoppedSign)
+		|| hudRectanglesOverlap(mark, layout.diagnostics))
+		return 11;
+	// The menu message stays above the card, so every level and button can be used.
+	for (levels in [1, 2, 8, 40]) {
+		final menu = campaignMenuLayout(width, height, levels, 0);
+		if (!rectangleFits(menu.problem, width, height) || menu.problem.y + menu.problem.height > menu.panelTop)
+			return 10;
+	}
 	final simpleModal = hudModalLayout(width, height, false);
 	final journalModal = hudModalLayout(width, height, true);
 	if (!rectangleFits(simpleModal.conversation, width, height)
 		|| !rectangleFits(simpleModal.pause, width, height)
 		|| !rectangleFits(simpleModal.defeat, width, height)
-		|| !rectangleFits(journalModal.pause, width, height))
+		|| !rectangleFits(journalModal.pause, width, height)
+		|| !rectangleFits(simpleModal.leaveLevel, width, height)
+		|| !rectangleFits(journalModal.leaveLevel, width, height)
+		|| simpleModal.leaveLevel.height < 54 // two lines of its text
+		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)
 		|| !rectangleContains(simpleModal.conversation, simpleModal.conversationText)

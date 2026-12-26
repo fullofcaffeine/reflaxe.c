@@ -33,4 +33,7 @@ typedef GameSessionFlowSnapshot = {
 	final pendingEvents:Array<FlowEventOccurrence>;
 	final actors:Array<TriggerActorSnapshot>;
 	final memberships:Array<TriggerMembershipSnapshot>;
+
+	/** Exits that did not open yet. Their rules are used up, so losing one would trap the player. */
+	final waitingExits:Array<WaitingExit>;
 }

@@ -14,7 +14,17 @@ inline final FIXED_SECONDS:Float = 0.05;
 
 inline final HEIGHT:Float = 1.80;
 private inline final HALF_WIDTH:Float = 0.30;
-private inline final MOVE_SPEED:Float = 4.0;
+private inline final WALK_SPEED:Float = 4.0;
+
+/**
+	Speed of a run on dry ground: 5.6 blocks per second, 0.28 block in each tick.
+
+	This is 1.4 times the walk. A child notices the difference at once, one tick still
+	covers less than the 0.4 block of free room in a one-block doorway, and a companion
+	who hurries at 6.0 blocks per second still catches up.
+**/
+private inline final RUN_SPEED:Float = 5.6;
+
 private inline final GRAVITY:Float = -18.0;
 private inline final JUMP_SPEED:Float = 6.5;
 private inline final MAX_SUBSTEP:Float = 0.20;
@@ -78,11 +88,12 @@ function body(x:Float, y:Float, z:Float):CharacterBody {
 }
 
 /** Create ordinary land input for one fixed simulation tick. */
-function input(moveX:Float, moveZ:Float, jump:Bool):StepInput {
+function input(moveX:Float, moveZ:Float, jump:Bool, run:Bool = false):StepInput {
 	return {
 		moveX: moveX,
 		moveZ: moveZ,
-		jump: jump
+		jump: jump,
+		run: run
 	};
 }
 
@@ -141,13 +152,57 @@ function recoverSpawn(cells:WorldView, state:CharacterBody):CharacterBody {
 	};
 }
 
+/** True when a body of the shared size touches no terrain and no solid box here. */
+function fits(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Bool
+	return !overlapsWithCollisions(cells, collisions, state.x, state.y, state.z);
+
+/**
+	Return the top of the first solid thing below a body, or its own feet level.
+
+	Terrain counts, and so does every authored object that is solid now, such as a
+	boulder, a closed door, or a lowered bridge. The search uses the whole width of
+	the body, as walking does, so a body at the edge of a block still stands on that
+	block. Water does not stop the search. The bottom of the world counts as solid,
+	which gives every body an answer.
+**/
+function groundBelow(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Float {
+	var blockY = floorToInt(state.y + EPSILON);
+	while (!overlaps(cells, state.x, blockY - 1, state.z))
+		blockY--;
+	var ground:Float = blockY;
+	for (box in collisions)
+		if (box.maximumY > ground && box.maximumY <= state.y + EPSILON && state.x + HALF_WIDTH > box.minimumX && state.x - HALF_WIDTH < box.maximumX
+			&& state.z + HALF_WIDTH > box.minimumZ && state.z - HALF_WIDTH < box.maximumZ)
+			ground = box.maximumY;
+	return ground;
+}
+
+/**
+	Choose the level speed of one dry tick: running changes how fast, never where.
+
+	Only a body that stands on the ground at the start of the tick can run. The tick
+	that jumps and every tick in the air use the walking speed. A jump from one place
+	therefore always covers the same distance, with or without the run wish, so no
+	bridge or gap puzzle becomes easier. A longer running jump is a plausible other
+	rule, but then every level needs a new check of its gaps.
+
+	The rule keeps no state: when the wish ends, the next tick walks again.
+**/
+private function levelSpeed(state:CharacterBody, command:StepInput):Float
+	return usesRunSpeed(state, command) ? RUN_SPEED : WALK_SPEED;
+
+/** The one test that separates a running tick from a walking one; `levelSpeed` explains it. */
+inline function usesRunSpeed(state:CharacterBody, command:StepInput):Bool
+	return command.run && state.grounded && !command.jump;
+
 /** Advance exactly one 50 ms simulation tick. */
 function step(cells:WorldView, original:CharacterBody, command:StepInput):CharacterBody {
 	var state = original;
 	if (overlaps(cells, original.x, original.y, original.z))
 		state = recoverSpawn(cells, original);
-	final velocityX = command.moveX * MOVE_SPEED;
-	final velocityZ = command.moveZ * MOVE_SPEED;
+	final speed = levelSpeed(state, command);
+	final velocityX = command.moveX * speed;
+	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
 	return resolveVelocity(cells, state, velocityX, velocityY, velocityZ);
 }
@@ -157,8 +212,9 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	var state = original;
 	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z))
 		state = recoverSpawnWithCollisions(cells, collisions, original);
-	final velocityX = command.moveX * MOVE_SPEED;
-	final velocityZ = command.moveZ * MOVE_SPEED;
+	final speed = levelSpeed(state, command);
+	final velocityX = command.moveX * speed;
+	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
 	return resolveVelocityWithCollisions(cells, collisions, state, velocityX, velocityY, velocityZ);
 }
@@ -352,7 +408,7 @@ private function overlapsWithCollisions(cells:WorldView, collisions:Array<Dynami
 }
 
 /** Lift an invalid body until terrain and dynamic boxes both leave it clear. */
-private function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):CharacterBody {
+function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):CharacterBody {
 	var recoveredY = state.y;
 	var attempts = 0;
 	while (overlapsWithCollisions(cells, collisions, state.x, recoveredY, state.z) && attempts < World.HEIGHT) {

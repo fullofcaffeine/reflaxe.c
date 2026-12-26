@@ -44,6 +44,10 @@ final class CaxecraftPalette {
 	public static inline function hudPanel():Color
 		return Color.rgba(15, 27, 39, 220);
 
+	/** Dark ink for text on the editor's light panels. */
+	public static inline function panelText():Color
+		return Color.rgba(24, 52, 62);
+
 	public static inline function hudText():Color
 		return Color.rgba(228, 239, 227);
 

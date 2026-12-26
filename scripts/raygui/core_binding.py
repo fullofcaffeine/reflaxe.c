@@ -50,6 +50,7 @@ from scripts.raylib.core_binding import (  # noqa: E402
     digest_json,
     function_result_type,
     named_nodes,
+    render_function_declaration,
     require_exact_keys,
     require_mapping,
     require_names,
@@ -640,9 +641,7 @@ def render_raw(lock: Mapping[str, object]) -> str:
             parameter = require_mapping(raw_parameter, f"function {name}.parameter")
             parameter_type = require_mapping(parameter.get("type"), f"function {name}.parameter.type")
             rendered_parameters.append(f'{parameter.get("name")}:{parameter_type.get("haxeType")}')
-        lines.append(
-            f'\tpublic static function {name}({", ".join(rendered_parameters)}):{result.get("haxeType")};'
-        )
+        lines.append(render_function_declaration(str(name), rendered_parameters, str(result.get("haxeType"))))
         lines.append("")
     if lines[-1] == "":
         lines.pop()

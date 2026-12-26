@@ -1,5 +1,7 @@
 package caxecraft.editor;
 
+import caxecraft.content.CompanionSprite.CompanionPose;
+import caxecraft.content.CompanionSprite.CompanionSprite;
 import caxecraft.content.LevelContentResolver.ActorPresentationResolution;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
 import caxecraft.scenario.ContentId;
@@ -26,6 +28,9 @@ enum EditorObjectVisual {
 	/** Show an NPC or entity as a camera-facing atlas cell. */
 	ActorVisual(asset:String, cellIndex:Int);
 
+	/** Show a companion at its real size with its feet on the ground. */
+	CompanionVisual(sprite:CompanionSprite);
+
 	/** Show a stateful mechanism on its authored box. */
 	StatefulObjectVisual(asset:String, cellIndex:Int);
 
@@ -44,7 +49,9 @@ function visualFor(registry:RuntimeContentRegistry, object:ScenarioObject):Edito
 		case Item(itemType, _, _):
 			final presentation = registry.itemPresentation(registry.itemStorageCode(itemType));
 			presentation == null ? FallbackObjectVisual : ItemVisual(presentation.asset, presentation.cellIndex);
-		case Entity(entityType, _): actorVisual(registry, entityType);
+		case Entity(entityType, _):
+			final companion = registry.companionSprite(entityType, SittingPose);
+			companion == null ? actorVisual(registry, entityType) : CompanionVisual(companion);
 		case Npc(npcType, _, _): actorVisual(registry, npcType);
 		case Prefab(_, _): FallbackObjectVisual;
 		case TriggerZone(_): TriggerVolumeVisual;
@@ -55,7 +62,7 @@ function visualFor(registry:RuntimeContentRegistry, object:ScenarioObject):Edito
 /** True when transparent sprite art must draw after opaque editor geometry. */
 function visualUsesBillboard(visual:EditorObjectVisual):Bool
 	return switch visual {
-		case ItemVisual(_, _) | ActorVisual(_, _): true;
+		case ItemVisual(_, _) | ActorVisual(_, _) | CompanionVisual(_): true;
 		case _: false;
 	};
 

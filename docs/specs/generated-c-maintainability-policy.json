@@ -84,8 +84,8 @@
       "fileOverrides": [
         {
           "path": "src/packages/caxecraft/domain/package.c",
-          "maxFileLines": 1474,
-          "reason": "Package layout intentionally groups the reviewed production domain modules into one package source. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged."
+          "maxFileLines": 1497,
+          "reason": "Package layout intentionally groups the reviewed production domain modules into one package source. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged. The rule that lets a character run adds 23 lines: one short speed function and one more input value, with no new branch in an existing function."
         },
         {
           "path": "src/packages/caxecraft/qa/package.c",
@@ -194,8 +194,8 @@
       "fileOverrides": [
         {
           "path": "src/program.c",
-          "maxFileLines": 2258,
-          "reason": "Unity layout intentionally amalgamates the same reviewed split program into one translation unit. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged."
+          "maxFileLines": 2285,
+          "reason": "Unity layout intentionally amalgamates the same reviewed split program into one translation unit. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged. The rule that lets a character run adds 27 lines: one short speed function and one more input value, with no new branch in an existing function."
         }
       ],
       "functionOverrides": [

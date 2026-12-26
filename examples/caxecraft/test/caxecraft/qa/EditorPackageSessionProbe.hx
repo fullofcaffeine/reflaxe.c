@@ -2,10 +2,13 @@ package caxecraft.qa;
 
 import caxecraft.content.ContentPackageManifest.ContentPackageManifestReadResult;
 import caxecraft.content.ContentPackageManifest.decodeContentPackageManifest;
+import caxecraft.content.ContentPackageRefresh.ContentRefreshError;
 import caxecraft.content.RuntimeContentPack;
 import caxecraft.editor.EditorPackageSession;
+import caxecraft.editor.EditorPackageSession.EditorPackageError;
 import caxecraft.editor.EditorPackageSession.EditorPackageOpenResult;
 import caxecraft.editor.EditorPackageSession.EditorPackageSaveResult;
+import caxecraft.editor.EditorPackageSession.editorPackageErrorMessage;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTypes.EditorMutationResult;
 import caxecraft.editor.EditorTypes.EditorOpenResult;
@@ -29,6 +32,9 @@ final class EditorPackageSessionProbe {
 
 	/** Run the package save scenarios without changing checked-in content. */
 	public static function main():Void {
+		require(editorPackageErrorMessage(RefreshRejected(ContentFileRejected("locales/ui.json",
+			"schema rejected at line 1, column 2"))) == "content refresh rejected: locales/ui.json is invalid: schema rejected at line 1, column 2",
+			"a refused refresh did not name its file and reason");
 		final root = temporaryRoot();
 		var failure:Null<haxe.Exception> = null;
 		try {

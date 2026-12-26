@@ -211,13 +211,16 @@ AFFECTED_OWNER_RULES = (
             r"^examples/caxecraft/(?:"
             r"content-refresh(?:-test)?\.hxml"
             r"|src/caxecraft/content/(?:ContentJsonWriter|ContentPackageRefresh|ContentReceipt|RuntimeContentReceiptWriter)\.hx"
-            r"|src/caxecraft/tools/ContentRefreshMain\.hx"
-            r"|test/caxecraft/qa/ContentPackageRefreshProbe\.hx"
+            r"|src/caxecraft/tools/(?:ContentRefreshMain|UiCatalogUse|UiTextUse|UiTextUseMain)\.hx"
+            r"|src/caxecraft/localization/(?:RuntimeUiCatalog|UiTypes)\.hx"
+            r"|locales/ui\.json"
+            r"|scenarios/starters/[^/]+\.caxemap"
+            r"|test/caxecraft/qa/(?:ContentPackageRefreshProbe|UiTextUseProbe)\.hx"
             r")$"
         ),
         AffectedOwner(
             "test:caxecraft-content-refresh",
-            "content canonicalization or the package receipt dependency graph changed",
+            "content canonicalization, text limits, or the package receipt dependency graph changed",
         ),
     ),
     (
@@ -233,6 +236,22 @@ AFFECTED_OWNER_RULES = (
         AffectedOwner(
             "test:caxecraft-package-manifest",
             "semantic package roles, receipts, or bounded decoding changed",
+        ),
+    ),
+    (
+        re.compile(
+            r"^examples/caxecraft/(?:"
+            r"sound(?:-c)?\.hxml"
+            r"|src/caxecraft/audio/[^/]+\.hx"
+            r"|test/caxecraft/qa/SoundProbe\.hx"
+            r"|test/native/sound_harness\.c"
+            r"|tools/CaxecraftSounds\.hx"
+            r"|assets/sounds/.+"
+            r")$"
+        ),
+        AffectedOwner(
+            "test:caxecraft-sound",
+            "sound rules, recipes, or generated sound files changed",
         ),
     ),
     (
@@ -258,7 +277,7 @@ AFFECTED_OWNER_RULES = (
             r"|test/caxecraft/qa/ContentPackageZipExportProbe\.hx"
             r"|test/native/content_package_zip_export_harness\.c"
             r"|caxecraft\.package\.json"
-            r"|assets/(?:manifest\.json|.+\.png)"
+            r"|assets/(?:manifest\.json|sounds/.+|.+\.png)"
             r")$"
         ),
         AffectedOwner(
@@ -416,7 +435,7 @@ AFFECTED_OWNER_RULES = (
             r"|test/native/content_package_(?:manifest|zip_source|zip_export)_harness\.c"
             r"|test/fixtures/package-zip/[^/]+\.zip"
             r"|caxecraft\.package\.json"
-            r"|assets/(?:manifest\.json|.+\.png)"
+            r"|assets/(?:manifest\.json|sounds/.+|.+\.png)"
             r"|runtime-schemas(?:-c)?\.hxml"
             r"|src/caxecraft/(?:content/(?:RuntimeAssetInventory|RuntimeContentPack|RuntimeSchema)|localization/RuntimeUiCatalog)\.hx"
             r"|test/caxecraft/qa/RuntimeSchemasProbe\.hx"

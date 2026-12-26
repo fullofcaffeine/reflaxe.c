@@ -295,6 +295,7 @@ final class ScenarioModelProbe {
 			MissingTranslation(new LocaleId("es-mx"), new MessageId("sample.message")),
 			UnknownTranslation(new LocaleId("es-mx"), new MessageId("sample.extra")),
 			UnresolvedReference(objectId),
+			InvalidSpeaker(objectId, UnknownCharacter(content)),
 			UnresolvedContent(content),
 			ImpossiblePlacement(objectId),
 			InvalidRule(objectId),
@@ -704,6 +705,7 @@ final class ScenarioModelProbe {
 			case MissingTranslation(_, _): 27;
 			case UnknownTranslation(_, _): 28;
 			case UnresolvedReference(_): 15;
+			case InvalidSpeaker(_, _): 30;
 			case UnresolvedContent(_): 16;
 			case ImpossiblePlacement(_): 17;
 			case InvalidRule(_): 18;

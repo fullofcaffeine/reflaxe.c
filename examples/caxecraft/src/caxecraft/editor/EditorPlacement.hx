@@ -31,6 +31,9 @@ typedef EditorObjectTemplateContext = {
 	final objects:Array<ScenarioObject>;
 	final dialogueIds:Array<ScenarioId>;
 	final ruleIds:Array<ScenarioId>;
+
+	/** What a new character says at first, in the language that the creator reads. */
+	final firstSentence:String;
 }
 
 /** Exact outcome of expanding one validated asset-browser recipe. */
@@ -118,31 +121,25 @@ function triggerZoneCommand(point:VoxelPoint, objects:Array<ScenarioObject>):Edi
 
 	Items, enemies, and simple mechanisms need one placement command. NPC and
 	linked-object recipes also create the CaxeFlow rules that make them immediately
-	playable. Every multi-record recipe uses one free shared suffix, so a template
-	cannot replace an authored object or rule.
+	playable. An NPC also brings its own words. Shared words would be wrong, because
+	new words for one character would also change the others. Every multi-record recipe
+	uses one free shared suffix, so a template cannot replace an authored record.
 **/
 function objectRecipeTemplate(recipe:EditorObjectRecipe, point:VoxelPoint, context:EditorObjectTemplateContext):EditorObjectTemplateResult {
 	final transform = transformAt(point);
 	return switch recipe.kind {
 		case EditorNpc(npcType):
-			if (context.dialogueIds.length == 0) ObjectTemplateRejected(MissingEditorDialogue); else {
-				final number = nextRecipeTemplateNumber(recipe.id, context.objects, context.ruleIds);
-				final objectId = new ScenarioId('editor.${recipe.id}.n$number');
-				ObjectTemplateReady({
-					objectId: objectId,
-					commands: [
-						putRecipeObject(objectId, Npc(npcType, context.dialogueIds[0], transform)),
-						PutRule({
-							id: new ScenarioId('editor.rule.${recipe.id}.n$number'),
-							priority: 0,
-							repeat: Repeat,
-							event: Interact(objectId),
-							predicate: Always,
-							actions: [ShowDialogue(context.dialogueIds[0])]
-						})
-					]
-				});
-			}
+			final number = nextCharacterNumber(recipe.id, context);
+			final objectId = new ScenarioId('editor.${recipe.id}.n$number');
+			final dialogueId = new ScenarioId('editor.dialogue.${recipe.id}.n$number');
+			ObjectTemplateReady({
+				objectId: objectId,
+				commands: [
+					putRecipeObject(objectId, Npc(npcType, dialogueId, transform)),
+					PutDialogue({id: dialogueId, lines: [{speaker: objectId, text: Literal(context.firstSentence)}]}),
+					talkRule(new ScenarioId('editor.rule.${recipe.id}.n$number'), objectId, dialogueId)
+				]
+			});
 		case EditorItem(itemType, quantity):
 			ObjectTemplateReady(singleObjectTemplate(nextRecipeId(recipe.id, context.objects), Item(itemType, quantity, transform)));
 		case EditorEnemy(entityType):
@@ -184,6 +181,17 @@ function objectRecipeTemplate(recipe:EditorObjectRecipe, point:VoxelPoint, conte
 			}
 	};
 }
+
+/** Build the rule that opens the words each time the player talks to a character. */
+function talkRule(id:ScenarioId, character:ScenarioId, dialogue:ScenarioId):EditorCommand
+	return PutRule({
+		id: id,
+		priority: 0,
+		repeat: Repeat,
+		event: Interact(character),
+		predicate: Always,
+		actions: [ShowDialogue(dialogue)]
+	});
 
 /** Build one hidden enemy group and the two rules that reveal it after entry. */
 private function enemyWaveTemplate(recipeId:String, entityType:caxecraft.scenario.ContentId, triggerPoint:VoxelPoint, enemyPoints:Array<VoxelPoint>,
@@ -289,12 +297,12 @@ private function nextRecipeId(recipeId:String, objects:Array<ScenarioObject>):Sc
 	return new ScenarioId(prefix + number);
 }
 
-/** Find one NPC suffix absent from both object and rule namespaces. */
-private function nextRecipeTemplateNumber(recipeId:String, objects:Array<ScenarioObject>, ruleIds:Array<ScenarioId>):Int {
-	final objectPrefix = 'editor.$recipeId.n';
-	final rulePrefix = 'editor.rule.$recipeId.n';
+/** Find one suffix that no object, words, or rule of this kind of character has. */
+private function nextCharacterNumber(recipeId:String, context:EditorObjectTemplateContext):Int {
 	var number = 1;
-	while (hasObjectId(objects, objectPrefix + number) || hasRuleId(ruleIds, rulePrefix + number))
+	while (hasObjectId(context.objects, 'editor.$recipeId.n$number')
+		|| hasId(context.dialogueIds, 'editor.dialogue.$recipeId.n$number')
+		|| hasId(context.ruleIds, 'editor.rule.$recipeId.n$number'))
 		number++;
 	return number;
 }
@@ -307,7 +315,7 @@ private function nextLinkedRecipeTemplateNumber(recipeId:String, objects:Array<S
 	var number = 1;
 	while (hasObjectId(objects, sourcePrefix + number)
 		|| hasObjectId(objects, targetPrefix + number)
-		|| hasRuleId(ruleIds, rulePrefix + number))
+		|| hasId(ruleIds, rulePrefix + number))
 		number++;
 	return number;
 }
@@ -323,8 +331,8 @@ private function nextEnemyWaveTemplateNumber(recipeId:String, enemyCount:Int, ob
 /** True when any record owned by one enemy-wave suffix already exists. */
 private function enemyWaveTemplateNumberUsed(recipeId:String, enemyCount:Int, number:Int, objects:Array<ScenarioObject>, ruleIds:Array<ScenarioId>):Bool {
 	if (hasObjectId(objects, 'editor.$recipeId.zone.n$number')
-		|| hasRuleId(ruleIds, 'editor.rule.$recipeId.hide.n$number')
-		|| hasRuleId(ruleIds, 'editor.rule.$recipeId.spawn.n$number'))
+		|| hasId(ruleIds, 'editor.rule.$recipeId.hide.n$number')
+		|| hasId(ruleIds, 'editor.rule.$recipeId.spawn.n$number'))
 		return true;
 	for (index in 0...enemyCount)
 		if (hasObjectId(objects, enemyWaveEnemyId(recipeId, index, number).text()))
@@ -347,7 +355,7 @@ private function nextCheckpointId(objects:Array<ScenarioObject>):ScenarioId {
 /** Find one suffix that is free in both the object and rule namespaces. */
 private function nextCheckpointTemplateNumber(objects:Array<ScenarioObject>, ruleIds:Array<ScenarioId>):Int {
 	var number = 1;
-	while (hasObjectId(objects, 'editor.checkpoint.n$number') || hasRuleId(ruleIds, 'editor.rule.checkpoint.n$number'))
+	while (hasObjectId(objects, 'editor.checkpoint.n$number') || hasId(ruleIds, 'editor.rule.checkpoint.n$number'))
 		number++;
 	return number;
 }
@@ -368,9 +376,9 @@ private function hasObjectId(objects:Array<ScenarioObject>, expected:String):Boo
 	return false;
 }
 
-/** Compare stable rule IDs without depending on canonical rule order. */
-private function hasRuleId(ruleIds:Array<ScenarioId>, expected:String):Bool {
-	for (id in ruleIds)
+/** Compare stable IDs of words or rules without depending on their order. */
+private function hasId(ids:Array<ScenarioId>, expected:String):Bool {
+	for (id in ids)
 		if (id.text() == expected)
 			return true;
 	return false;

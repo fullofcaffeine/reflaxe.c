@@ -1,0 +1,6 @@
+-cp src
+-cp test
+-lib reflaxe.c
+--main caxecraft.qa.SoundProbe
+-D hxc_runtime=auto
+-D hxc_symbol_report=summary

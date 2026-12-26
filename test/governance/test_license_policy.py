@@ -207,6 +207,22 @@ class LicensePolicyTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("unowned third-party file under reserved root", result.stderr)
 
+    def test_font_without_an_owner_is_rejected(self) -> None:
+        """A second font needs its own provenance record, not the first font's folder."""
+        policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+        self.assertIn("examples/caxecraft/assets/fonts", policy["reservedThirdPartyRoots"])
+        with tempfile.TemporaryDirectory() as temporary:
+            policy_root = Path(temporary)
+            self.make_policy_root(policy_root)
+            policy_path = policy_root / "docs/specs/third-party-provenance.json"
+            policy["components"] = [
+                component for component in policy["components"] if component["id"] != "atkinson-hyperlegible-font"
+            ]
+            policy_path.write_text(json.dumps(policy), encoding="utf-8")
+            result = self.run_policy(root=policy_root)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unowned third-party file under reserved root", result.stderr)
+
     def test_runtime_free_generated_package_passes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             package_root = Path(temporary)

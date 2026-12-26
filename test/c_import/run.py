@@ -518,7 +518,7 @@ def validate_positive(project: RenderedProject) -> None:
 
     runtime = project.runtime_plan
     if (
-        runtime.get("schemaVersion") != 2
+        runtime.get("schemaVersion") != 3
         or runtime.get("status") != "analyzed-runtime-free"
         or runtime.get("features") != []
         or runtime.get("artifacts") != []

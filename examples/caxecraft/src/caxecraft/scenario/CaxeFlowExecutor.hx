@@ -1,5 +1,7 @@
 package caxecraft.scenario;
 
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.scenario.CaxeFlow.FlowAction;
 import caxecraft.scenario.CaxeFlow.FlowArgument;
 import caxecraft.scenario.CaxeFlow.FlowEvent;
@@ -17,6 +19,7 @@ import caxecraft.scenario.CaxeFlowEventRegistry.flowEventId;
 import caxecraft.scenario.CaxeFlowEventRegistry.flowEventOccurrence;
 import caxecraft.scenario.CaxeFlowEventOwnership.flowOwnsCampaignExit;
 import caxecraft.scenario.CaxeFlowEventOwnership.flowOwnsTimer;
+import caxecraft.scenario.CaxeFlowEventOwnership.zoneOfCampaignExit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailureDisposition;
@@ -62,6 +65,7 @@ private final class ReadySequence {
 final class CaxeFlowExecutor {
 	final scenario:Scenario;
 	final registry:ScenarioContentRegistry;
+	final hotbarOwner:Null<ScenarioId>;
 	var state:CaxeFlowState;
 	var rulePlanner:CaxeFlowRulePlanner;
 	var deferred:Array<DeferredFlowWork> = [];
@@ -72,6 +76,10 @@ final class CaxeFlowExecutor {
 	var runtimeFault:Null<FlowRuntimeDiagnostic> = null;
 	var runtimeFailure:Null<FlowFailure> = null;
 	var tickFailure:Null<FlowFailure> = null;
+
+	/** Rule, or timer-started sequence, whose actions run now; a failure names it. */
+	var running:Null<ScenarioId> = null;
+
 	var firedRules:Array<ScenarioId> = [];
 	var trace:Array<FlowTraceEntry> = [];
 	var actionCount:Int = 0;
@@ -85,16 +93,22 @@ final class CaxeFlowExecutor {
 	 * Normal play starts at zero. The optional value is the narrow restoration
 	 * seam used by future save-game loading and by boundary tests that cannot
 	 * advance a billion years one tick at a time.
+	 *
+	 * `hotbarOwner` names the authored player whose items are the visible hotbar.
+	 * A game session supplies it and lends the hotbar with `adoptHotbar`. Without
+	 * it, as in the renderer-independent editor simulation, every owner uses
+	 * stacks that belong to this executor.
 	 */
-	public function new(scenario:Scenario, registry:ScenarioContentRegistry, ?restoredTick:FlowTick) {
+	public function new(scenario:Scenario, registry:ScenarioContentRegistry, ?restoredTick:FlowTick, ?hotbarOwner:ScenarioId) {
 		this.scenario = scenario;
 		this.registry = registry;
+		this.hotbarOwner = hotbarOwner;
 		if (restoredTick != null) {
 			if (!CaxeFlowClock.isValid(restoredTick))
 				throw "CaxeFlow restored tick is outside the fixed clock";
 			currentTick = restoredTick;
 		}
-		state = new CaxeFlowState(scenario, registry);
+		state = new CaxeFlowState(scenario, registry, hotbarOwner);
 		rulePlanner = new CaxeFlowRulePlanner(scenario, state);
 	}
 
@@ -171,6 +185,7 @@ final class CaxeFlowExecutor {
 		deferred = pending;
 
 		for (ready in readySequences) {
+			running = ready.sequence;
 			executeSequence(ready.sequence, ready.arguments, ready.sequence, 1);
 			if (hasFailed())
 				return result();
@@ -179,6 +194,7 @@ final class CaxeFlowExecutor {
 			final rule = admitted.rule;
 			rulePlanner.markFired(rule, admitted.occurrence, currentTick);
 			firedRules.push(rule.id);
+			running = rule.id;
 			executeActions(rule.actions, null, rule.id, 0);
 			if (hasFailed())
 				break;
@@ -193,11 +209,33 @@ final class CaxeFlowExecutor {
 	public inline function fault():Null<FlowRuntimeDiagnostic>
 		return runtimeFault;
 
+	/** Return the terminal fault with the rule that caused it, or null as `fault` does. */
+	public inline function failure():Null<FlowFailure>
+		return runtimeFailure;
+
 	public inline function variable(id:ScenarioId):Null<FlowValue>
 		return state.variable(id);
 
 	public inline function inventoryQuantity(owner:ScenarioId, itemType:ContentId):Int
 		return state.inventoryQuantity(owner, itemType);
+
+	/**
+		Lend the player's hotbar to the rules of the next `runTick` call.
+
+		Give, take, and has-item for the hotbar owner act on this value. The caller
+		reads the result with `currentHotbar` and remains its owner between ticks,
+		so mining and item use cannot disagree with a rule about what is held.
+	**/
+	public inline function adoptHotbar(value:InventoryState):Void
+		state.adoptHotbar(value);
+
+	/** Return the lent hotbar after the latest tick changed it. */
+	public inline function currentHotbar():InventoryState
+		return state.currentHotbar();
+
+	/** Return the gifts of the latest tick that the hotbar could not hold. */
+	public inline function currentHotbarOverflow():Array<InventoryStack>
+		return state.currentHotbarOverflow();
 
 	public inline function objectActive(id:ScenarioId):Bool
 		return state.objectActive(id);
@@ -257,7 +295,8 @@ final class CaxeFlowExecutor {
 			|| !CaxeFlowClock.isValid(snapshot.tick)
 			|| snapshot.deferred.length > ScenarioLimits.MAX_DEFERRED_EVENTS)
 			return false;
-		final restoredState = new CaxeFlowState(scenario, registry);
+		final restoredState = new CaxeFlowState(scenario, registry, hotbarOwner);
+		restoredState.adoptHotbar(state.currentHotbar());
 		if (!restoredState.restore(snapshot.state))
 			return false;
 		final restoredPlanner = new CaxeFlowRulePlanner(scenario, restoredState);
@@ -325,18 +364,11 @@ final class CaxeFlowExecutor {
 			case SetState(variable, value):
 				setTypedVariable(variable, State(value), frame, owner);
 			case GiveItem(inventoryOwner, itemType, quantity):
-				final current = state.inventoryQuantity(inventoryOwner, itemType);
-				final maximum = registry.maximumItemQuantity(itemType);
-				if (quantity <= 0 || maximum <= 0 || current > maximum - quantity) {
+				if (!state.giveItem(inventoryOwner, itemType, quantity)) {
 					fail(InvalidRuntimeAction(owner));
 					return;
 				}
-				final next = current + quantity;
-				if (!state.setInventory(inventoryOwner, itemType, next)) {
-					fail(InvalidRuntimeAction(owner));
-					return;
-				}
-				presentation.push(InventoryChanged(inventoryOwner, itemType, next));
+				presentation.push(InventoryChanged(inventoryOwner, itemType, state.inventoryQuantity(inventoryOwner, itemType)));
 			case TakeItem(inventoryOwner, itemType, quantity):
 				final maximum = registry.maximumItemQuantity(itemType);
 				if (quantity <= 0 || maximum <= 0 || quantity > maximum) {
@@ -641,6 +673,7 @@ final class CaxeFlowExecutor {
 		presentation = [];
 		diagnostics = [];
 		tickFailure = null;
+		running = null;
 		firedRules = [];
 		trace = [];
 		actionCount = 0;
@@ -678,6 +711,7 @@ final class CaxeFlowExecutor {
 			} : attempted;
 			final detail:FlowFailure = {
 				diagnostic: diagnostic,
+				rule: running != null ? running : diagnosticOwner(diagnostic),
 				disposition: TerminalFaultRetainedPrefix,
 				attempted: rejected,
 				completedRules: firedRules.length,
@@ -691,6 +725,18 @@ final class CaxeFlowExecutor {
 			tickFailure = detail;
 		}
 	}
+
+	/** The rule or sequence that a diagnostic itself names, if any. */
+	static function diagnosticOwner(diagnostic:FlowRuntimeDiagnostic):Null<ScenarioId>
+		return switch diagnostic {
+			case LimitExceeded(_, _, owner): owner;
+			case InvalidRuntimeAction(owner): owner;
+			case InvalidRuntimeReference(_) | InvalidRuntimeEvent(_): null;
+		};
+
+	/** The trigger zone whose own rule leaves through this exit, or null for any other cause. */
+	public function campaignExitZone(exit:ScenarioId):Null<ScenarioId>
+		return zoneOfCampaignExit(scenario.flow, exit);
 
 	inline function hasFailed():Bool
 		return diagnostics.length != 0;

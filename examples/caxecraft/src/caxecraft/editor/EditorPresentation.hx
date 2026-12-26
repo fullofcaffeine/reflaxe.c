@@ -9,6 +9,8 @@ import caxecraft.editor.EditorFlowProjection.projectTriggerOverlaps;
 import caxecraft.editor.EditorFlowProjection.projectZoneRules;
 import caxecraft.editor.EditorWorldViewport.EditorWorldProjection;
 import caxecraft.editor.EditorWorldViewport.projectWorld;
+import caxecraft.scenario.LostTalk;
+import caxecraft.scenario.LostTalk.firstLostTalk;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
@@ -48,6 +50,9 @@ typedef EditorPresentationDetails = {
 	final flowRules:Array<EditorFlowRuleProjection>;
 	final zoneRuleLinks:Array<EditorZoneRuleProjection>;
 	final flowOverlaps:Array<EditorTriggerOverlap>;
+
+	/** A talk that comes after an exit, so that the editor can give a hint. */
+	final lostTalk:Null<LostTalk>;
 }
 
 /** One complete revision-independent visual view of the current typed draft. */
@@ -64,6 +69,9 @@ typedef EditorPresentationSnapshot = {
 	final flowRules:Array<EditorFlowRuleProjection>;
 	final zoneRuleLinks:Array<EditorZoneRuleProjection>;
 	final flowOverlaps:Array<EditorTriggerOverlap>;
+
+	/** A talk that comes after an exit, so that the editor can give a hint. */
+	final lostTalk:Null<LostTalk>;
 }
 
 /**
@@ -86,7 +94,8 @@ function project(scenario:Scenario):EditorPresentationSnapshot {
 		flowRuleCount: details.flowRuleCount,
 		flowRules: details.flowRules,
 		zoneRuleLinks: details.zoneRuleLinks,
-		flowOverlaps: details.flowOverlaps
+		flowOverlaps: details.flowOverlaps,
+		lostTalk: details.lostTalk
 	};
 }
 
@@ -109,7 +118,8 @@ function projectDetails(scenario:Scenario):EditorPresentationDetails {
 		flowRuleCount: scenario.flow.rules.length,
 		flowRules: projectFlowRules(scenario.flow.rules),
 		zoneRuleLinks: projectZoneRules(scenario.flow.rules, scenario.objects),
-		flowOverlaps: projectTriggerOverlaps(scenario.flow.rules, scenario.objects)
+		flowOverlaps: projectTriggerOverlaps(scenario.flow.rules, scenario.objects),
+		lostTalk: firstLostTalk(scenario.flow)
 	};
 }
 

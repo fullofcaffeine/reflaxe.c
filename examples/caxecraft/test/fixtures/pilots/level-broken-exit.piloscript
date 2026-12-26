@@ -1,0 +1,38 @@
+PILOSCRIPT 1
+name level-broken-exit
+frames 440
+
+# Start the small test level in Adventure.
+action 0 menu-next
+action 1 menu-confirm
+action 2 menu-confirm
+expect 2 screen playing
+expect 2 publications 1
+
+# Walk to the road. Its rule starts a talk and asks for a level that is damaged.
+hold 3 60 right
+hold 61 118 backward
+checkpoint 125 capture title-selection
+expect 125 screen playing
+expect 125 dialogue dialogue.guide
+expect 125 lanterns 2
+expect 125 publications 1
+
+# The player reads for longer than the message stays, then ends the talk.
+action 350 interact
+checkpoint 355 capture level-selection
+expect 355 dialogue none
+expect 355 screen playing
+
+# Pause offers the way back also here, and the same level starts again.
+action 360 pause
+expect 360 screen paused
+action 362 menu-confirm
+expect 362 screen title
+action 364 menu-confirm
+action 366 menu-confirm
+expect 366 screen playing
+expect 366 publications 2
+checkpoint 370 capture final
+expect 370 lanterns 1
+end

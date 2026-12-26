@@ -84,7 +84,7 @@ private typedef CharacterCandidate = {
 /**
 	Plan every `Npc` and character-like `Entity` in authored object order.
 
-	Non-character placements are intentionally ignored: items, checkpoints,
+	Non-character placements are intentionally ignored: companions, items, checkpoints,
 	prefabs, trigger zones, and stateful objects have different construction
 	contracts. The caller must pass a scenario that already passed CAXEMAP
 	validation; this boundary still rejects resolver mistakes and identity
@@ -103,7 +103,7 @@ function planActorComposition(objects:Array<ScenarioObject>, resolver:ActorConte
 					role: DialogueNpc(dialogue),
 					expected: NpcContent
 				};
-			case Entity(entityType, transform):
+			case Entity(entityType, transform) if (resolver.resolveCompanion(entityType) == null):
 				{
 					authoredId: object.id,
 					contentId: entityType,

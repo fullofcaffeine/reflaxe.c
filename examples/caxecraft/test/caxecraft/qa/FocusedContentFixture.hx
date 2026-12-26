@@ -13,17 +13,25 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.LevelContentResolver.StatefulObjectCollisionProfile;
 import caxecraft.content.LevelContentResolver.StatefulObjectBounds;
 import caxecraft.content.LevelContentResolver.StatefulObjectStateMechanics;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.ActorControllerProfile;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioContentRegistry;
 
 /**
  * Supplies the smallest manually reviewed content oracle used by focused tests.
  *
- * Product tests that prove JSON loading use `RuntimeContentRegistry` and the
- * real packaged files. Lower-level actor, level, and session tests need only a
+ * Product tests that prove JSON loading, and tests that load a shipped level,
+ * use `RuntimeContentRegistry` and the real packaged files. Do not add facts of
+ * a shipped level here. Lower-level actor, level, and session tests need only a
  * few stable mechanics facts, so this module states those expectations by hand
  * and avoids making file I/O or schema decoding part of their failure surface.
  */
@@ -31,9 +39,25 @@ import caxecraft.scenario.ScenarioContentRegistry;
 function standardAquaticProfile():AquaticProfile
 	return createAquaticProfile(120, 4, 0.35, 14.0, 20.0, 12.0, 0.18, 20, false, false);
 
-/** Equipped Tideweave movement and survival facts expected by session tests. */
-function tideweaveAquaticProfile():AquaticProfile
-	return createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true);
+/** One suit with the Tideweave movement and survival facts, for session tests. */
+function tideweaveEquipment():AquaticEquipment
+	return {
+		item: new ContentId("caxecraft:tideweave-suit"),
+		profile: createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true)
+	};
+
+/** Build one synthetic item so mechanics tests do not depend on a content pack. */
+function testItem(name:String, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+	return {
+		id: new ContentId("test:" + name),
+		maximumStack: 64,
+		use: use,
+		placedBlock: placedBlock
+	};
+
+/** Build a hotbar with one stack in its selected first slot. */
+function holding(item:ItemDefinition, quantity:Int):InventoryState
+	return Inventory.fromStacks(0, [{item: item, quantity: quantity}]);
 
 /**
  * Resolves only the authored facts needed by focused engine regressions.
@@ -82,7 +106,7 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 
 	/** Admit the bounded-water definition used by current focused maps. */
 	public function hasFluid(id:ContentId):Bool
-		return id.text() == "caxecraft:water";
+		return id.text() == "caxecraft:water" || id.text() == "caxecraft:mist";
 
 	/** Report whether the fixture owns a stable item code for this ID. */
 	public function hasItem(id:ContentId):Bool
@@ -104,11 +128,15 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		}
 	}
 
-	/** Admit the one enemy profile used by current focused maps. */
+	/** Admit the one enemy of the focused maps. */
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:mossling";
 
-	/** Admit the one non-player character used by current focused maps. */
+	/** The focused maps have no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
+	/** Admit the one guide of the focused maps. */
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:nia";
 
@@ -116,17 +144,24 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 	public function hasPrefab(id:ContentId):Bool
 		return false;
 
-	/** Admit one generic control profile used by the focused level-plan contract. */
+	/** Admit the generic test control. */
 	public function hasStatefulObject(id:ContentId):Bool
-		return id.text() == "caxecraft:glyph-control";
+		return statefulObjectStates(id).length > 0;
 
-	/** Admit the two closed visual states used by the generic control fixture. */
+	/** Admit every state of the generic test control. */
 	public function hasState(id:ContentId):Bool
-		return id.text() == "caxecraft:active" || id.text() == "caxecraft:idle";
+		return switch id.text() {
+			case "caxecraft:active" | "caxecraft:idle": true;
+			case _: false;
+		};
 
-	/** Keep the fixture's two states bound to its one generic object type. */
-	public function statefulObjectHasState(objectType:ContentId, state:ContentId):Bool
-		return hasStatefulObject(objectType) && hasState(state);
+	/** Keep each state bound to the objects that own it. */
+	public function statefulObjectHasState(objectType:ContentId, state:ContentId):Bool {
+		for (known in statefulObjectStates(objectType))
+			if (known.state.text() == state.text())
+				return true;
+		return false;
+	}
 
 	/** Admit the two feedback effects referenced by existing scenario tests. */
 	public function hasEffect(id:ContentId):Bool
@@ -145,6 +180,31 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		}
 	}
 
+	/** Return the manually authored carrying and use facts, or null if unknown. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition> {
+		return switch id.text() {
+			case "caxecraft:berries": carried(id, ConsumeOneHeart, Air);
+			case "caxecraft:bread": carried(id, NoItemUse, Air);
+			case "caxecraft:copper-sword": carried(id, MeleeSword, Air);
+			case "caxecraft:dirt-block": carried(id, PlaceBlock, Dirt);
+			case "caxecraft:grass-block": carried(id, PlaceBlock, Grass);
+			case "caxecraft:haxeforge": carried(id, HaxeforgeTool, Air);
+			case "caxecraft:lantern": carried(id, LightSource, Air);
+			case "caxecraft:stone-block": carried(id, PlaceBlock, Stone);
+			case "caxecraft:tideweave-suit": carried(id, EquipAquatic, Air);
+			case _: null;
+		}
+	}
+
+	/** Combine one item's mechanic with the stack bound stated above. */
+	function carried(id:ContentId, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+		return {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: use,
+			placedBlock: placedBlock
+		};
+
 	/** Resolve one known terrain ID into its nominal storage value. */
 	public function resolveTerrain(id:ContentId):TerrainContentResolution {
 		final code = terrainStorageCode(id);
@@ -152,8 +212,8 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 	}
 
 	/** Resolve water into the bounded simulator and reviewed atlas cell. */
-	public function resolveFluid(id:ContentId):FluidContentResolution
-		return hasFluid(id) ? FluidContentResolved(LevelFluidSimulation.BoundedWater, 5) : UnknownFluidContent;
+	public function resolveFluid(id:ContentId):FluidContentResolution // Mist has another picture than water, so one level with both is ambiguous.
+		return hasFluid(id) ? FluidContentResolved(LevelFluidSimulation.BoundedWater, id.text() == "caxecraft:water" ? 5 : 6) : UnknownFluidContent;
 
 	/** Resolve one known item ID into its pack-local storage value. */
 	public function resolveItem(id:ContentId):ItemContentResolution {
@@ -170,19 +230,29 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		}
 	}
 
-	/** Resolve the manually authored range and state visuals for one generic control. */
+	/**
+	 * Resolve one known object in one of its states.
+	 *
+	 * Every object has the same size and picture here, because the focused tests
+	 * compare states and rules. The real sizes belong to the content pack.
+	 */
 	public function resolveStatefulObject(id:ContentId, state:ContentId):StatefulObjectContentResolution {
-		if (!hasStatefulObject(id))
-			return UnknownStatefulObjectContent;
-		final states:Array<StatefulObjectStateMechanics> = [
-			{state: new ContentId("caxecraft:active"), collision: StatefulObjectSolid, visible: true},
-			{state: new ContentId("caxecraft:idle"), collision: StatefulObjectPassable, visible: false}
-		];
+		final states = statefulObjectStates(id);
 		final bounds:StatefulObjectBounds = {widthMilli: 1000, heightMilli: 1000, depthMilli: 1000};
-		return switch state.text() {
-			case "caxecraft:active": StatefulObjectContentResolved(2500, bounds, states, "adventure-items", 1);
-			case "caxecraft:idle": StatefulObjectContentResolved(2500, bounds, states, "adventure-items", 2);
-			case _: UnknownStatefulObjectContent;
+		for (index in 0...states.length)
+			if (states[index].state.text() == state.text())
+				return StatefulObjectContentResolved(2500, bounds, states, "adventure-items", index + 1);
+		return UnknownStatefulObjectContent;
+	}
+
+	/** List the states of one known object, or no state for an unknown object. */
+	function statefulObjectStates(id:ContentId):Array<StatefulObjectStateMechanics> {
+		return switch id.text() {
+			case "caxecraft:glyph-control": [
+					{state: new ContentId("caxecraft:active"), collision: StatefulObjectSolid, visible: true},
+					{state: new ContentId("caxecraft:idle"), collision: StatefulObjectPassable, visible: false}
+				];
+			case _: [];
 		};
 	}
 
@@ -197,6 +267,10 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		return id.text() == "caxecraft:mossling" ? WrongActorContentKind(EnemyContent) : UnknownActorContent;
 	}
 
+	/** The focused maps have no companion. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return null;
+
 	/** Resolve Mossling's manually reviewed mechanics or report exact kind/absence. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
 		if (id.text() == "caxecraft:mossling")
@@ -207,8 +281,8 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 					noticeRadiusMilli: 6000,
 					strikeRadiusMilli: 3000,
 					attackRadiusMilli: 1400,
-					windupTicks: 8,
-					recoveryTicks: 12,
+					windupTicks: 16,
+					recoveryTicks: 28,
 					stepMilli: 80,
 					drop: new ContentId("caxecraft:mossling-berries")
 				})

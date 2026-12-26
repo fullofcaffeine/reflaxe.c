@@ -23,6 +23,7 @@ EXPECTED_COMPONENT_LICENSES = {
     "llvm-clang-tooling": "Apache-2.0 WITH LLVM-exception",
     "meson-build-system": "Apache-2.0",
     "raylib-native-library": "Zlib",
+    "atkinson-hyperlegible-font": "OFL-1.1",
 }
 EXPECTED_RELEASE_FILES = {
     "LICENSE",

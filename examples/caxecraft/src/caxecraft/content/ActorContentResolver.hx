@@ -2,6 +2,7 @@ package caxecraft.content;
 
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.ActorControllerProfile;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.scenario.ContentId;
 
 /**
@@ -19,6 +20,14 @@ interface ActorContentResolver {
 
 	/** Resolve an ID written in an `Entity` placement as an enemy profile. */
 	function resolveEnemy(id:ContentId):ActorContentResolution;
+
+	/**
+		Return the behavior facts of a companion, or null for every other ID.
+
+		A companion is also placed as an `Entity`, but it is not a character. The actor
+		planner skips it and `RuntimeLevelLoader` gives it to the session.
+	**/
+	function resolveCompanion(id:ContentId):Null<CompanionProfile>;
 }
 
 /**

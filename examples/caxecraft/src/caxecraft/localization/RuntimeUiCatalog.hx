@@ -38,6 +38,24 @@ enum RuntimeUiCatalogResult {
  * authored Haxe.
  */
 final class RuntimeUiCatalog {
+	/**
+	 * Most fixed texts in one catalog.
+	 *
+	 * The two text limits stop a damaged file early; no buffer has their size. In
+	 * 2026 one large feature round added about 200 texts. Together 192 and 384
+	 * leave room for one more such round after December 2026. At today's average
+	 * of 185 bytes for each text, a full catalog still fits into 128 KiB.
+	 */
+	public static inline final MAXIMUM_MESSAGES:Int = 192;
+
+	/**
+	 * Most texts with placeholders in one catalog; see `MAXIMUM_MESSAGES`.
+	 *
+	 * This equals `ContentJson.MAXIMUM_COLLECTION_ENTRIES`, so the JSON reader
+	 * refuses a longer list first. To allow more templates, raise both numbers.
+	 */
+	public static inline final MAXIMUM_TEMPLATES:Int = 384;
+
 	final catalogIdValue:String;
 	final locales:Array<String>;
 	final messages:Array<RuntimeUiMessageDefinition>;
@@ -114,7 +132,7 @@ final class RuntimeUiCatalog {
 			return rejected(reader);
 		}
 		final messageNode = reader.field(fields, "messages");
-		final messageValues = reader.array(messageNode, "messages", 1, 128);
+		final messageValues = reader.array(messageNode, "messages", 1, MAXIMUM_MESSAGES);
 		if (messageValues == null)
 			return rejected(reader);
 		final messages:Array<RuntimeUiMessageDefinition> = [];
@@ -282,7 +300,7 @@ final class RuntimeUiCatalog {
 
 	/** Decode canonically ordered parameterized messages without Haxe symbols. */
 	static function readTemplates(reader:RuntimeSchemaReader, node:ContentJsonNode, locales:Array<String>):Null<Array<RuntimeUiTemplateDefinition>> {
-		final values = reader.array(node, "templates", 1, 256);
+		final values = reader.array(node, "templates", 1, MAXIMUM_TEMPLATES);
 		if (values == null)
 			return null;
 		final result:Array<RuntimeUiTemplateDefinition> = [];

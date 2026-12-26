@@ -1,5 +1,6 @@
 package caxecraft.content;
 
+import caxecraft.audio.SoundFile.SOUND_SAMPLE_RATE;
 import caxecraft.content.ContentJson.ContentJsonField;
 import caxecraft.content.ContentJson.ContentJsonNode;
 import caxecraft.content.ContentJson.ContentJsonValue;
@@ -226,39 +227,84 @@ private function decodeAssetInventory(input:Bytes):ContentPackageAssetInventoryR
 			reader.reject(shaNode, SchemaInvalidString(base + ".sha256"));
 			return inventoryRejected(reader);
 		}
+		final details = reader.field(fields, "details");
+		if (details != null && !validSoundDetails(reader, details, base + ".details"))
+			return inventoryRejected(reader);
 		assets.push(new ContentPackageAssetFact(id, logicalPath, sha));
 	}
 	return AssetInventoryReady(new ContentPackageAssetInventory(selected, assets));
 }
 
-/** Admit either exact asset-record shape, depending on whether it owns a grid. */
+/**
+ * Admit one of the exact asset-record shapes.
+ *
+ * A sound says who made it, from what, and who reviewed it; its `madeBy` field
+ * selects that shape. Art has a size, a creation record, and maybe a grid or a depth. A third-party
+ * file (the font or its licence text) has none of these: the rights record names
+ * its owner. `check_assets.py` checks which kind may use which shape.
+ */
 private function assetFields(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String):Null<Array<ContentJsonField>> {
-	final hasGrid = switch node.value {
-		case JsonObject(fields):
-			var found = false;
-			for (field in fields)
-				if (field.name == "grid")
-					found = true;
-			found;
-		case _: false;
-	};
-	final hasDepth = switch node.value {
-		case JsonObject(fields):
-			var found = false;
-			for (field in fields)
-				if (field.name == "depth")
-					found = true;
-			found;
-		case _: false;
-	};
-	final names = ["id", "path", "kind", "width", "height", "sha256", "generationRecord", "rights"];
-	if (hasDepth)
-		names.push("depth");
-	else
-		names.push("alpha");
-	if (hasGrid)
-		names.push("grid");
+	if (hasField(node, "madeBy"))
+		return reader.object(node, path, [
+			"id",
+			"purpose",
+			"kind",
+			"path",
+			"sha256",
+			"madeBy",
+			"input",
+			"reproducible",
+			"createdAt",
+			"rights",
+			"review",
+			"details"
+		]);
+	final names = ["id", "path", "kind", "sha256", "rights"];
+	if (hasField(node, "generationRecord")) {
+		names.push("generationRecord");
+		names.push("width");
+		names.push("height");
+		names.push(hasField(node, "depth") ? "depth" : "alpha");
+		if (hasField(node, "grid"))
+			names.push("grid");
+	}
 	return reader.object(node, path, names);
+}
+
+/**
+	Check what a record says about a sound file.
+
+	The cue sheet has no such facts. Every sound has the same form, so only the
+	number of samples can differ, and two seconds is the longest sound.
+**/
+private function validSoundDetails(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String):Bool {
+	switch node.value {
+		case JsonObject(fields) if (fields.length == 0):
+			return true;
+		case _:
+	}
+	final fields = reader.object(node, path, ["sampleRateHertz", "channels", "bitsPerSample", "sampleCount"]);
+	return fields != null
+		&& validDetail(reader, fields, path, "sampleRateHertz", SOUND_SAMPLE_RATE, SOUND_SAMPLE_RATE)
+		&& validDetail(reader, fields, path, "channels", 1, 1)
+		&& validDetail(reader, fields, path, "bitsPerSample", 16, 16)
+		&& validDetail(reader, fields, path, "sampleCount", 1, SOUND_SAMPLE_RATE * 2);
+}
+
+private function validDetail(reader:RuntimeSchemaReader, fields:Array<ContentJsonField>, path:String, name:String, minimum:Int, maximum:Int):Bool
+	return reader.integer(reader.field(fields, name), path + "." + name, minimum, maximum) != null;
+
+/** Say if one JSON object has a field with this name. */
+private function hasField(node:ContentJsonNode, name:String):Bool {
+	return switch node.value {
+		case JsonObject(fields):
+			var found = false;
+			for (field in fields)
+				if (field.name == name)
+					found = true;
+			found;
+		case _: false;
+	};
 }
 
 /** Match the package manifest's lowercase SHA-256 spelling exactly. */

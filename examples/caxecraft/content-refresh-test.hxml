@@ -2,3 +2,9 @@
 -cp test
 --main caxecraft.qa.ContentPackageRefreshProbe
 --interp
+
+--next
+-cp src
+-cp test
+--main caxecraft.qa.UiTextUseProbe
+--interp

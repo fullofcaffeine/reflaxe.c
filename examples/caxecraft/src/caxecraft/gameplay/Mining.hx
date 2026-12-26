@@ -8,33 +8,23 @@ import caxecraft.domain.WorldCells;
 /**
  * Try to collect the pointed-at block as one indivisible game operation.
  *
+ * `drop` is the item that the content pack declares for the block at
+ * `coordinate`, or null when the pack declares none. The caller resolves it,
+ * because terrain-to-item mapping is content and this rule needs no registry.
+ *
  * Capacity is checked before the world changes. This order matters: removing
  * first and discovering a full stack second would silently destroy the block.
  * Creative mode intentionally bypasses this rule and calls `World.remove`
  * directly because its building inventory is unlimited.
  */
-function attempt(cells:WorldCells, coordinate:BlockCoord, inventory:InventoryState):MiningResult {
-	final kind = World.query(cells, coordinate);
-	final item = itemForCollectableBlock(kind);
-	return item == null ? result(inventory, BlockUnavailable) : collect(cells, coordinate, inventory, kind, item);
-}
-
-/** Return the inventory item produced by a currently mineable terrain kind. */
-function itemForCollectableBlock(kind:BlockKind):Null<ItemKind>
-	return switch kind {
-		case Grass: ItemKind.GrassBlock;
-		case Dirt: ItemKind.DirtBlock;
-		case Stone: ItemKind.StoneBlock;
-		case Sand: ItemKind.SandBlock;
-		case Air | Bedrock | Wood | Leaves | Snow | Ash: null;
-	};
-
-private function collect(cells:WorldCells, coordinate:BlockCoord, inventory:InventoryState, kind:BlockKind, item:ItemKind):MiningResult {
-	if (Inventory.acceptedAmount(inventory, item, 1) != 1)
+function attempt(cells:WorldCells, coordinate:BlockCoord, inventory:InventoryState, drop:Null<ItemDefinition>):MiningResult {
+	if (drop == null || World.query(cells, coordinate) == BlockKind.Air)
+		return result(inventory, BlockUnavailable);
+	if (Inventory.acceptedAmount(inventory, drop, 1) != 1)
 		return result(inventory, InventoryFull);
 	if (!World.remove(cells, coordinate))
 		return result(inventory, BlockUnavailable);
-	return result(Inventory.collectBlock(inventory, kind), Collected);
+	return result(Inventory.collectItem(inventory, drop, 1), Collected);
 }
 
 private inline function result(inventory:InventoryState, outcome:MiningOutcome):MiningResult

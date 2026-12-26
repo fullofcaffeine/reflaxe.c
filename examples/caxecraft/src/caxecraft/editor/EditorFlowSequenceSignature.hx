@@ -12,6 +12,7 @@ import caxecraft.scenario.CaxeFlowCopy.copyFlowAction;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowPredicate;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.editor.EditorFlowDefinitions.flowParameterIsReferenced;
 
 /**
@@ -35,6 +36,7 @@ enum EditorFlowSignatureResult {
 	FlowSignatureUpdated(variables:Array<FlowVariable>, sequences:Array<FlowSequence>, rules:Array<FlowRule>);
 	FlowSignatureMissingSequence(id:ScenarioId);
 	FlowSignatureInvalidIndex(id:ScenarioId, index:Int);
+	FlowSignatureInvalidName(id:ScenarioId);
 	FlowSignatureDuplicateParameter(id:ScenarioId);
 	FlowSignatureParameterInUse(id:ScenarioId);
 }
@@ -69,6 +71,9 @@ function editFlowSequenceSignature(scenario:Scenario, sequenceId:ScenarioId, edi
 				return FlowSignatureParameterInUse(newParameters[index].id);
 			newParameters.splice(index, 1);
 	}
+	for (parameter in newParameters)
+		if (!isValidScenarioIdText(parameter.id.text()))
+			return FlowSignatureInvalidName(parameter.id);
 	final duplicate = duplicateParameterId(newParameters, scenario.flow.variables);
 	if (duplicate != null)
 		return FlowSignatureDuplicateParameter(duplicate);

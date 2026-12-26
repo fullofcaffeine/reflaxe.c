@@ -6,7 +6,6 @@ import caxecraft.domain.BlockKind;
 import caxecraft.domain.WaterCellCodec.stateInView as waterStateAt;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query;
-import caxecraft.domain.WorldRead.surfaceY;
 import caxecraft.domain.WorldView;
 #if c
 import caxecraft.app.TerrainAtlas.TerrainSheet;
@@ -42,13 +41,17 @@ enum HorizonCorner {
 
 /** One authored edge sample used to continue land and water into the distance. */
 typedef HorizonColumn = {
-	/** Highest authored solid block, or `-1` for an empty boundary column. */
+	/** Top of the authored ground, or `-1` for an empty boundary column. */
 	final surfaceY:Int;
 
 	/** Material at `surfaceY`, or `Air` when no solid block exists. */
 	final material:BlockKind;
 
-	/** Highest visible water surface, or `-1.0` when the column is dry. */
+	/**
+		Surface of the water that stands on the ground, or `-1.0` when it is dry.
+
+		In a column without ground, water that starts at `y = 0` still counts.
+	**/
 	final waterTop:Float;
 }
 
@@ -70,16 +73,17 @@ function boundaryColumn(cells:WorldView, authoredWidth:Int, edge:HorizonEdge, of
 		case South: World.DEPTH - 1;
 		case East | West: offset;
 	};
-	final solidY = surfaceY(cells, x, z);
+	final solidY = groundY(cells, x, z);
+	// Only water that stands on this ground continues. Water on a bridge or roof
+	// above a gap would float outside the map, like a tree crown. Without ground
+	// the search starts at y = 0, so water at the bottom of the map continues.
 	var highestWater = -1.0;
-	var y = 0;
+	var y = solidY + 1;
 	while (y < World.HEIGHT) {
 		final state = waterStateAt(cells, World.coord(x, y, z));
-		if (isWater(state)) {
-			final top = surfaceTop(state, y);
-			if (top > highestWater)
-				highestWater = top;
-		}
+		if (!isWater(state))
+			break;
+		highestWater = surfaceTop(state, y);
 		y++;
 	}
 	return {
@@ -87,6 +91,30 @@ function boundaryColumn(cells:WorldView, authoredWidth:Int, edge:HorizonEdge, of
 		material: solidY < 0 ? BlockKind.Air : query(cells, World.coord(x, solidY, z)),
 		waterTop: highestWater
 	};
+}
+
+/**
+	Return the top of the ground in one column, or `-1` when it has no solid block.
+
+	The ground is the first unbroken run of solid blocks, counted from the bottom.
+	The highest solid block is not a safe answer: a tree crown can hang over the
+	map edge, with air between it and the grass. Scenery that continues the crown
+	floats, and the player sees sky below it. The first run always continues the
+	lowest surface, so nothing below the scenery stays open. For a cave or an
+	overhang this selects the floor, not the roof.
+
+	The rule reads shape and not material. A trunk or bush that stands directly on
+	the ground is part of the same run and still raises the scenery.
+**/
+private function groundY(cells:WorldView, x:Int, z:Int):Int {
+	var y = 0;
+	while (y < World.HEIGHT && !World.isSolid(query(cells, World.coord(x, y, z))))
+		y++;
+	if (y == World.HEIGHT)
+		return -1;
+	while (y + 1 < World.HEIGHT && World.isSolid(query(cells, World.coord(x, y + 1, z))))
+		y++;
+	return y;
 }
 
 /**

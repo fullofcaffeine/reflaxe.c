@@ -1,0 +1,7 @@
+-cp src
+-cp test
+-lib reflaxe.c
+--main caxecraft.qa.CreatorWorldProbe
+-D hxc_runtime=auto
+-D hxc_symbol_report=summary
+-D hxc_runtime_report=summary

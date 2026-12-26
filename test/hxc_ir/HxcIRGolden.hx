@@ -279,6 +279,7 @@ class HxcIRGolden {
 		requireInvalidMarker(mutableAggregateBorrowProgram(MutableBorrowImmutableField),
 			"store cannot change immutable field `x` through a mutable-record borrow", "immutable field below mutable-record borrow");
 		requireInvalidMarker(mutableAggregateBorrowProgram(MutableBorrowReturnEscape), "escapes through a return", "returned mutable-record borrow");
+		requireInvalidMarker(borrowedInterfaceStoreProgram(true), "escapes through a managed carrier", "borrowed interface selected by control flow");
 		validator.requireValid(borrowedSpanReturnProgram(false), PROFILE);
 		validator.requireValid(borrowedSpanReturnProgram(false, true), PROFILE);
 		verifyManagedRootFrames({makeProgram: () -> borrowedSpanReturnProgram(false, true), diagnose: invalidDiagnostics});
@@ -4933,15 +4934,17 @@ class HxcIRGolden {
 		return program;
 	}
 
-	/** A borrowed interface pair cannot initialize storage that outlives its call. */
-	static function borrowedInterfaceStoreProgram():HxcIRProgram {
+	/** A borrowed interface pair cannot enter storage or a carrier that outlives its call. */
+	static function borrowedInterfaceStoreProgram(intoCarrier:Bool = false):HxcIRProgram {
 		final file = "test/negative/BorrowedInterfaceStore.hx";
 		final program = coverageProgram();
 		final fn = program.modules[0].functions.filter(candidate -> candidate.id == "fn.coverage")[0];
 		fn.locals.push(local("local.saved-interface", IRTInstance("instance.interface"), IRLSAutomatic, IRISUninitialized, file, 1));
 		coverageEntryInstructions(program).insert(0,
 			instruction("bad.interface-store", null,
-				IRIOInitialize(IRPLocal("local.saved-interface"), "value.interface-parameter", IRISUninitialized, IRISInitialized), file, 2));
+				intoCarrier ? IRIOAcquireManagedCarrier(IRPLocal("local.saved-interface"), "value.interface-parameter",
+					IRMCAMoveFresh) : IRIOInitialize(IRPLocal("local.saved-interface"), "value.interface-parameter", IRISUninitialized, IRISInitialized),
+				file, 2));
 		return program;
 	}
 

@@ -3006,6 +3006,10 @@ private class HxcIRValidationState {
 					add(path, 'borrowed reference local `$localId` must be initialized from a borrowed reference value', instruction.source);
 			case IRIOInitialize(_, valueId, _, _):
 				rejectValue(valueId, "an initializer");
+			case IRIOAcquireManagedCarrier(_, valueId, _):
+				// The carrier owns the counted fields of a record, but it cannot
+				// keep an object alive that the record only borrows.
+				rejectValue(valueId, "a managed carrier");
 			case IRIOInitializeFixedArray(_, values, _, _):
 				rejectValues(values, "fixed-array initializer value");
 			case IRIOConstructAggregate(instanceId, fields):
@@ -3052,9 +3056,9 @@ private class HxcIRValidationState {
 					add(path, "borrowed reference storage cannot acquire a local ownership lifetime", instruction.source);
 			case IRIOSequence(_) | IRIOConstant(_) | IRIOFunctionReference(_) | IRIOLoad(_) | IRIOAddress(_) | IRIOBorrowClassField(_) | IRIOUnary(_, _, _) |
 				IRIOBinary(_, _, _) | IRIOConvert(_, _, _, _, _) | IRIOProject(_, _) | IRIOMatchTag(_, _) | IRIOProjectTag(_, _, _, _) |
-				IRIOAllocate(_, _, _, _) | IRIODeclareUninitialized(_) | IRIODeclareManagedCarrier(_, _) | IRIOAcquireManagedCarrier(_, _, _) |
-				IRIOMoveManagedCarrier(_) | IRIODefaultInitialize(_, _, _) | IRIOZeroInitializeFixedArray(_, _, _) | IRIOInitializeSpan(_, _, _, _) |
-				IRIOBorrowSpan(_) | IRIOBindVirtualTable(_, _) | IRIOBoundsCheck(_, _, _) | IRIONullCheck(_, _):
+				IRIOAllocate(_, _, _, _) | IRIODeclareUninitialized(_) | IRIODeclareManagedCarrier(_, _) | IRIOMoveManagedCarrier(_) |
+				IRIODefaultInitialize(_, _, _) | IRIOZeroInitializeFixedArray(_, _, _) | IRIOInitializeSpan(_, _, _, _) | IRIOBorrowSpan(_) |
+				IRIOBindVirtualTable(_, _) | IRIOBoundsCheck(_, _, _) | IRIONullCheck(_, _):
 		}
 	}
 
@@ -4609,7 +4613,7 @@ private class HxcIRValidationState {
 					validateManagedArrayCall(call, argumentTypes, path, source, nullProofs);
 				} else if (featureId == "string-map" || featureId == "gc-string-map") {
 					validateStringMapCall(call, argumentTypes, path, source);
-				} else if (featureId == "iterator") {
+				} else if (featureId == "iterator" || featureId == "gc-iterator") {
 					validateIteratorCall(call, argumentTypes, path, source);
 				} else if (featureId == "int-map") {
 					validateIntMapCall(call, argumentTypes, path, source);
@@ -5094,6 +5098,11 @@ private class HxcIRValidationState {
 	function validateIteratorCall(call:HxcIRCall, argumentTypes:Array<Null<HxcIRTypeRef>>, path:String, source:HxcSourceSpan):Void {
 		final operationId = switch call.dispatch {
 			case IRCDRuntime("iterator", value): value;
+			case IRCDRuntime("gc-iterator", value):
+				// Only the creation differs; both cursors share `hasNext` and `next`.
+				if (value != "create-array-values" && value != "create-array-key-values")
+					add(path, 'gc-iterator runtime call names unsupported operation `$value`', source);
+				value;
 			case _: return;
 		};
 		final element = argumentTypes.length == 0 ? null : managedIteratorElement(argumentTypes[0]);

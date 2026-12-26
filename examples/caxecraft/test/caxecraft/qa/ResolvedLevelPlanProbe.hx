@@ -11,6 +11,7 @@ import caxecraft.content.ResolvedLevelPlan;
 import caxecraft.content.ResolvedLevelPlan.LevelPlayerOptions;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanError;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanResult;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.World;
@@ -23,6 +24,7 @@ import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
+import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioWorld.ScenarioFluid;
 import caxecraft.scenario.ScenarioWorld.VoxelChunk;
 
@@ -260,6 +262,26 @@ function selfCheck():Int {
 			return 32;
 	}
 
+	final unseen = switch resolveResolutionScenario(withUnseenSpeaker(freshScenario, new ContentId("caxecraft:mossling")), registry) {
+		case LevelPlanResolved(plan, presentation): {plan: plan, presentation: presentation};
+		case LevelPlanRejected(_): return 33;
+	};
+	final speakers = unseen.presentation.speakerRequests();
+	if (speakers.length != 1
+		|| speakers[0].authoredId.text() != "voice.unseen"
+		|| speakers[0].asset != "entities"
+		|| speakers[0].cellIndex != 8
+		|| unseen.plan.actors().length != 2
+		|| !unseen.plan.acceptsPresentation(unseen.presentation)
+		|| unseen.plan.acceptsPresentation(values.presentation))
+		return 34;
+	switch resolveResolutionScenario(withUnseenSpeaker(freshScenario, new ContentId("caxecraft:pictureless")), registry) {
+		case LevelPlanRejected(ActorPresentationRejected(authored, content))
+			if (authored.text() == "voice.unseen" && content.text() == "caxecraft:pictureless"):
+		case _:
+			return 35;
+	}
+
 	traceScenario = before.scenarioDigest;
 	traceWorldCells = before.worldCells;
 	traceTerrainRuns = before.terrainRuns;
@@ -276,6 +298,37 @@ function selfCheck():Int {
 	tracePresentation = before.presentationDigest;
 	return before.worldCells == World.VOLUME && before.fluids == 2 && before.items == 1 && before.actors == 2 ? 0 : 12;
 }
+
+/** Copy the focused fixture and add one speaker whose picture belongs to `character`. */
+function withUnseenSpeaker(source:Scenario, character:ContentId):Scenario
+	return {
+		formatVersion: source.formatVersion,
+		requiredFeatures: source.requiredFeatures.copy(),
+		optionalFeatures: source.optionalFeatures.copy(),
+		id: source.id,
+		assetPack: source.assetPack,
+		messages: source.messages,
+		title: source.title,
+		mode: source.mode,
+		environment: source.environment,
+		world: source.world,
+		objects: source.objects,
+		story: {
+			speakerNames: source.story.speakerNames.concat([
+				{
+					speaker: new ScenarioId("voice.unseen"),
+					name: ScenarioText.Literal("Unseen"),
+					portrait: character
+				}
+			]),
+			dialogues: source.story.dialogues,
+			journal: source.story.journal,
+			objectives: source.story.objectives,
+			routes: source.story.routes
+		},
+		flow: source.flow,
+		extensions: source.extensions
+	};
 
 /** Read one physical storage code from the resolver's compact ascending runs. */
 function storageAt(runs:Array<caxecraft.content.ResolvedLevelPlan.ResolvedTerrainRun>, target:Int):Int {
@@ -504,6 +557,10 @@ private final class RejectingLevelRegistry implements LevelContentResolver {
 
 	public function resolveNpc(id:ContentId):ActorContentResolution
 		return base.resolveNpc(id);
+
+	/** Keep the companions of the wrapped content. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return base.resolveCompanion(id);
 
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
 		if (rejection == WrongActorKind && id.text() == "caxecraft:mossling")

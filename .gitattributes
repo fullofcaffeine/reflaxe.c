@@ -8,3 +8,8 @@ runtime/hxrt/** text eol=lf
 # reviewed SHA-256 (decision haxe_c-od2.5), so its bytes must not change on
 # Windows checkouts.
 LICENSES/HAXE-C-OUTPUT-SUPPORT-MIT.txt text eol=lf
+
+# This licence text ships with the game font. check_assets.py compares its
+# reviewed SHA-256, so its bytes stay exactly as published: the line endings do
+# not change, and the published spaces at line ends are not an error here.
+examples/caxecraft/assets/fonts/AtkinsonHyperlegible-OFL.txt text eol=lf -whitespace

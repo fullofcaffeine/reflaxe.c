@@ -80,6 +80,13 @@ function drawEditorObject(camera:Camera3D, visual:EditorObjectVisual, gizmo:Edit
 			if (!drawn)
 				drawFallback(gizmo);
 			drawn;
+		case CompanionVisual(sprite):
+			final centerY = gizmo.y - gizmo.height * 0.5 + sprite.size * (0.5 - sprite.emptyBelow);
+			final drawn = drawSprite(camera, sprite.asset, sprite.cellIndex, Vector3.fromFloat(gizmo.x, centerY, gizmo.z), sprite.size, sprite.size,
+				resources.shared, resources.runtimeTextures);
+			if (!drawn)
+				drawFallback(gizmo);
+			drawn;
 		case StatefulObjectVisual(asset, cellIndex):
 			final drawn = drawBox(asset, cellIndex, center, gizmo.width, gizmo.height, gizmo.depth, resources);
 			if (!drawn)

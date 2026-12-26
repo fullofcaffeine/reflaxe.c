@@ -33,6 +33,12 @@ from scripts.test.compiler_progress import compiler_timeout_suffix
 
 
 TIMEOUT_SCALE_ENV = "HXC_TEST_TIMEOUT_SCALE"
+# The commit hook hides the normal factor from the governance suite, because that
+# suite also tests deliberately short deadlines. It passes the same number under
+# this second name, and only a test that calls ``native_tool_timeout`` uses it.
+LOCAL_TIMEOUT_SCALE_ENV = "HXC_LOCAL_TIMEOUT_SCALE"
+# A real hang must still end soon, so a factor never raises one limit past this.
+MAX_SCALED_TIMEOUT_SECONDS = 15 * 60
 TIMEOUT_SCALE_PATTERN = re.compile(r"(?:[1-9]|[12][0-9]|30)")
 # Four workers match a standard hosted runner. More would mostly compete with
 # the other suites that share the same computer.
@@ -69,15 +75,37 @@ def effective_timeout(timeout: float) -> float:
 
     The default remains exact. A busy local host can select an integer from 1
     through 30. Invalid values stop before the child process starts, so a typo
-    cannot silently remove or shorten the bound.
+    cannot silently remove or shorten the bound. A scaled limit is at most 15
+    minutes; a longer checked-in limit stays as it is.
     """
 
-    raw_scale = os.environ.get(TIMEOUT_SCALE_ENV)
+    return _scaled_timeout(timeout, os.environ.get(TIMEOUT_SCALE_ENV))
+
+
+def native_tool_timeout(label: str, timeout: float) -> float:
+    """Return the limit for one test that starts real native tools.
+
+    Such a test may also use the factor that the commit hook passes under its
+    second name. Print the limit when a factor applies, so that the log of a
+    busy computer states it. Standard error keeps a child's result readable.
+    """
+
+    raw_scale = os.environ.get(TIMEOUT_SCALE_ENV, os.environ.get(LOCAL_TIMEOUT_SCALE_ENV))
+    limit = _scaled_timeout(timeout, raw_scale)
+    if raw_scale is not None:
+        print(f"{label}: limit {limit:g} s ({timeout:g} s x {raw_scale}, "
+              f"at most {MAX_SCALED_TIMEOUT_SECONDS} s)", file=sys.stderr, flush=True)
+    return limit
+
+
+def _scaled_timeout(timeout: float, raw_scale: str | None) -> float:
+    """Validate one factor and apply it below the common upper bound."""
+
     if raw_scale is None:
         return timeout
     if TIMEOUT_SCALE_PATTERN.fullmatch(raw_scale) is None:
         raise ValueError(f"{TIMEOUT_SCALE_ENV} must be an integer from 1 through 30")
-    return timeout * int(raw_scale)
+    return max(timeout, min(timeout * int(raw_scale), MAX_SCALED_TIMEOUT_SECONDS))
 
 
 def _windows_creation_flags(existing: int, new_process_group: int) -> int:

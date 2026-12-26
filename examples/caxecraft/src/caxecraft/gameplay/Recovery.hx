@@ -16,11 +16,11 @@ import caxecraft.domain.Vitals.recover;
 inline final BERRY_HEALTH:Int = 2;
 
 function decide(inventory:InventoryState, vitals:VitalsState):RecoveryDecision {
-	if (!Inventory.selectedIs(inventory, ItemKind.Berries))
+	if (Inventory.selectedUse(inventory) != ConsumeOneHeart)
 		return NotRecoveryItem;
 	if (isDefeated(vitals))
 		return PlayerDefeated;
-	if (inventory.berries <= 0)
+	if (Inventory.countAt(inventory, inventory.selected) <= 0)
 		return RecoveryStackEmpty;
 	if (isFull(vitals))
 		return HealthAlreadyFull;

@@ -36,6 +36,20 @@ function surfaceY(view:WorldView, x:Int, z:Int):Int {
 	return -1;
 }
 
+/**
+	Return the first solid block at or below `fromY` in one column, or `-1`.
+
+	Unlike `surfaceY`, this ignores everything above `fromY`. A caller that starts
+	near a player's feet finds the floor below a tree or roof, not its top. Cells
+	outside the world count as air, so `fromY` can be above or below the world.
+**/
+function floorY(view:WorldView, x:Int, fromY:Int, z:Int):Int {
+	var y = fromY;
+	while (y >= 0 && !World.isSolid(query(view, World.coord(x, y, z))))
+		y--;
+	return y < 0 ? -1 : y;
+}
+
 /** Build the stable whole-world hash used by telemetry and regression checks. */
 function stateHash(view:WorldView):Int {
 	var hash = -2128831035;

@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name castle-underworks-journey
-frames 480
+frames 488
 
 # Enter Adventure and choose Castle Underworks from reloadable campaign data.
 action 0 menu-next
@@ -37,14 +37,22 @@ expect 271 object-state underworks.archive-gate=caxecraft:open
 expect 271 objective objective.reach-archive
 action 272 interact
 action 274 interact
+action 276 interact
+action 278 interact
 
 # Turn onto the rejoined service walk and cross the opened archive gate. The
-# campaign transition loads Forge Archive at runtime.
-hold 276 282 turn-right
-hold 284 452 forward
-expect 460 level forge-archive
-expect 460 objective objective.join-ceesh
-action 470 pause
-checkpoint 470 capture final
-expect 470 screen paused
+# player reads the closing words first. Then the campaign loads Forge Archive.
+hold 282 288 turn-right
+hold 290 458 forward
+expect 466 level castle-underworks
+expect 466 dialogue dialogue.archive-reached
+expect 466 journal journal.archive-antechamber
+expect 466 objective objective.reach-archive
+action 467 interact
+action 469 interact
+expect 474 level forge-archive
+expect 474 objective objective.join-ceesh
+action 482 pause
+checkpoint 482 capture final
+expect 482 screen paused
 end

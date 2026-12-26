@@ -165,7 +165,8 @@ private function planWanderChaseMelee(state:ActorControllerState, character:Char
 		moveX: moveX,
 		moveZ: moveZ,
 		jump: false,
-		descend: false
+		descend: false,
+		run: false
 	}, NoControllerEvent);
 }
 
@@ -195,7 +196,8 @@ private function planTelegraphedCharge(state:ActorControllerState, character:Cha
 			moveX: absolute(dx) >= absolute(dz) ? boundedDirection(dx) * amount : 0.0,
 			moveZ: absolute(dx) >= absolute(dz) ? 0.0 : boundedDirection(dz) * amount,
 			jump: false,
-			descend: false
+			descend: false,
+			run: false
 		}, NoControllerEvent);
 	}
 	if (state.phase == TailSweep) {
@@ -239,7 +241,8 @@ private inline function stillIntent():CharacterIntent
 		moveX: 0.0,
 		moveZ: 0.0,
 		jump: false,
-		descend: false
+		descend: false,
+		run: false
 	};
 
 /** Compare world-space positions against one radius authored in milliblocks. */

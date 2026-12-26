@@ -34,6 +34,11 @@
         },
         "size": 4
       },
+      "Font": {
+        "alignment": 8,
+        "offsets": {},
+        "size": 48
+      },
       "Model": {
         "alignment": 8,
         "offsets": {},
@@ -98,7 +103,7 @@
     },
     "target": "x86_64-unknown-linux-gnu"
   },
-  "declarationSha256": "c3e3dc3b84f9d6b3cfdb2cfab2e367a5d6239547df5fbb3ae40fb880e31ed74f",
+  "declarationSha256": "852b71812e69d7a0722f511b0500e15fd2bad099799fa9b35a63bdceafaa5024",
   "declarations": {
     "aliases": [
       {
@@ -1885,6 +1890,65 @@
         "sourceLine": 1503
       },
       {
+        "name": "DrawTextEx",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          },
+          {
+            "name": "text",
+            "type": {
+              "cType": "const char *",
+              "canonicalCType": "const char *",
+              "haxeType": "c.CString"
+            }
+          },
+          {
+            "name": "position",
+            "type": {
+              "cType": "Vector2",
+              "canonicalCType": "struct Vector2",
+              "haxeType": "raylib.raw.Vector2"
+            }
+          },
+          {
+            "name": "fontSize",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          },
+          {
+            "name": "spacing",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          },
+          {
+            "name": "tint",
+            "type": {
+              "cType": "Color",
+              "canonicalCType": "struct Color",
+              "haxeType": "raylib.raw.Color"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1504
+      },
+      {
         "name": "DrawTexturePro",
         "parameters": [
           {
@@ -2032,6 +2096,16 @@
         "sourceLine": 1095
       },
       {
+        "name": "GetFontDefault",
+        "parameters": [],
+        "returnType": {
+          "cType": "Font",
+          "canonicalCType": "Font",
+          "haxeType": "raylib.raw.Font"
+        },
+        "sourceLine": 1489
+      },
+      {
         "name": "GetFrameTime",
         "parameters": [],
         "returnType": {
@@ -2067,6 +2141,33 @@
           "haxeType": "c.Float32"
         },
         "sourceLine": 1217
+      },
+      {
+        "name": "GetGlyphIndex",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          },
+          {
+            "name": "codepoint",
+            "type": {
+              "cType": "int",
+              "canonicalCType": "int",
+              "haxeType": "c.Int32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "int",
+          "canonicalCType": "int",
+          "haxeType": "c.Int32"
+        },
+        "sourceLine": 1514
       },
       {
         "name": "GetMouseDelta",
@@ -2261,6 +2362,25 @@
           "haxeType": "Bool"
         },
         "sourceLine": 1039
+      },
+      {
+        "name": "IsFontValid",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "bool",
+          "canonicalCType": "_Bool",
+          "haxeType": "Bool"
+        },
+        "sourceLine": 1494
       },
       {
         "name": "IsGamepadAvailable",
@@ -2518,6 +2638,65 @@
         "sourceLine": 995
       },
       {
+        "name": "LoadFontFromMemory",
+        "parameters": [
+          {
+            "name": "fileType",
+            "type": {
+              "cType": "const char *",
+              "canonicalCType": "const char *",
+              "haxeType": "c.CString"
+            }
+          },
+          {
+            "name": "fileData",
+            "type": {
+              "cType": "const unsigned char *",
+              "canonicalCType": "const unsigned char *",
+              "haxeType": "c.ConstPtr<c.UInt8>"
+            }
+          },
+          {
+            "name": "dataSize",
+            "type": {
+              "cType": "int",
+              "canonicalCType": "int",
+              "haxeType": "c.Int32"
+            }
+          },
+          {
+            "name": "fontSize",
+            "type": {
+              "cType": "int",
+              "canonicalCType": "int",
+              "haxeType": "c.Int32"
+            }
+          },
+          {
+            "name": "codepoints",
+            "type": {
+              "cType": "const int *",
+              "canonicalCType": "const int *",
+              "haxeType": "c.ConstPtr<c.Int32>"
+            }
+          },
+          {
+            "name": "codepointCount",
+            "type": {
+              "cType": "int",
+              "canonicalCType": "int",
+              "haxeType": "c.Int32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "Font",
+          "canonicalCType": "Font",
+          "haxeType": "raylib.raw.Font"
+        },
+        "sourceLine": 1493
+      },
+      {
         "name": "LoadModel",
         "parameters": [
           {
@@ -2554,6 +2733,49 @@
           "haxeType": "raylib.raw.Texture2D"
         },
         "sourceLine": 1441
+      },
+      {
+        "name": "MeasureTextEx",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          },
+          {
+            "name": "text",
+            "type": {
+              "cType": "const char *",
+              "canonicalCType": "const char *",
+              "haxeType": "c.CString"
+            }
+          },
+          {
+            "name": "fontSize",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          },
+          {
+            "name": "spacing",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "Vector2",
+          "canonicalCType": "Vector2",
+          "haxeType": "raylib.raw.Vector2"
+        },
+        "sourceLine": 1512
       },
       {
         "name": "SetConfigFlags",
@@ -2703,6 +2925,25 @@
           "haxeType": "Void"
         },
         "sourceLine": 1112
+      },
+      {
+        "name": "UnloadFont",
+        "parameters": [
+          {
+            "name": "font",
+            "type": {
+              "cType": "Font",
+              "canonicalCType": "struct Font",
+              "haxeType": "raylib.raw.Font"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1498
       },
       {
         "name": "UnloadModel",
@@ -2902,6 +3143,17 @@
         "headerComplete": false,
         "name": "Color",
         "sourceLine": 246
+      },
+      {
+        "canonicalAbi": {
+          "alignment": 8,
+          "offsets": {},
+          "size": 48
+        },
+        "fields": [],
+        "headerComplete": true,
+        "name": "Font",
+        "sourceLine": 315
       },
       {
         "canonicalAbi": {
@@ -3213,7 +3465,7 @@
     "clang": {
       "dumpMachine": "arm64-apple-darwin24.4.0",
       "family": "clang",
-      "version": "Apple clang version 17.0.0 (clang-1700.0.13.3)"
+      "version": "Homebrew clang version 21.1.8"
     },
     "requestedTarget": "x86_64-unknown-linux-gnu"
   },
@@ -3224,6 +3476,7 @@
     "src/raylib/raw/CameraProjection.hx",
     "src/raylib/raw/Color.hx",
     "src/raylib/raw/ConfigFlags.hx",
+    "src/raylib/raw/Font.hx",
     "src/raylib/raw/GamepadAxis.hx",
     "src/raylib/raw/GamepadButton.hx",
     "src/raylib/raw/KeyboardKey.hx",
@@ -3249,9 +3502,9 @@
       "aliases": 2,
       "enumConstants": 167,
       "enums": 7,
-      "functions": 71,
+      "functions": 78,
       "omittedFamilies": 6,
-      "records": 10
+      "records": 11
     },
     "coverageState": "coherent-caxecraft-core",
     "omissions": [
@@ -3273,7 +3526,7 @@
       {
         "family": "remaining-resource-owning-apis",
         "owner": "haxe_c-xge.10",
-        "reason": "The selected raw Texture2D and Model load/draw/unload families have explicit owner contracts; images, fonts, shaders, audio, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof."
+        "reason": "The selected raw Texture2D, Model, and Font load/draw/unload families have explicit owner contracts; images, shaders, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof. Short sound effects have their own optional selection in raylib-audio-selection.json."
       },
       {
         "family": "compound-literal-color-macros",
@@ -3314,9 +3567,24 @@
         "thread": "Load, validation, drawing, and unload run on the main render thread while the Raylib window and graphics device remain alive.",
         "unload": "UnloadModel",
         "validate": "IsModelValid"
+      },
+      {
+        "borrow": [
+          "DrawTextEx",
+          "GetGlyphIndex",
+          "MeasureTextEx"
+        ],
+        "failure": "LoadFontFromMemory returns Raylib's own built-in font when it cannot parse the bytes, and IsFontValid accepts that font; callers also ask GetGlyphIndex for a character that only their font has. Raylib trusts the bytes, so callers verify exactly these bytes first. UnloadFont ignores the built-in font.",
+        "load": "LoadFontFromMemory",
+        "ownership": "A successful load creates one caller-owned font: its glyph tables in main memory and one GPU atlas texture; copying the value aliases those resources and never creates another owner.",
+        "resource": "Font",
+        "semanticStatus": "raw-only-until-explicit-cleanup-edges",
+        "thread": "Load, validation, measuring, drawing, and unload run on the main render thread while the Raylib window and graphics device remain alive.",
+        "unload": "UnloadFont",
+        "validate": "IsFontValid"
       }
     ],
-    "sha256": "1f9d85342b052321af386c4dca27fdf28fc0492e86b492fdfdf050d9f9d12326"
+    "sha256": "5070689c3b865a3b3f8cc39d809ceeed3b5190e35dd6eb80247e2efc69f8262c"
   },
   "upstream": {
     "apiVersion": 600,

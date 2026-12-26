@@ -24,19 +24,36 @@ final class ScenarioStoryReader {
 	public function new(cursor:ScenarioRecordCursor)
 		this.cursor = cursor;
 
-	/** Read one localized name attached to an authored NPC identity. */
+	/**
+		Read one speaker name and its optional portrait.
+
+		`speaker <id> name <text>` names a speaker, and the tail
+		`portrait <character-content-id>` lends it a picture. The reader keeps both
+		forms apart but does not look at objects or at the content pack; the story
+		validator does. The word `portrait` without exactly one well-formed content ID
+		gives an error that names the speaker. A different tail is an invalid token.
+	**/
 	public function readSpeakerName():ScenarioReadResult<ScenarioSpeakerName> {
 		final record = cursor.current();
 		if (record.tokens.length < 5 || !ScenarioTokenGrammar.isBare(record.tokens[2], "name"))
 			return cursor.failAt(record, InvalidToken);
 		final speaker = ScenarioTokenGrammar.scenarioId(record.tokens[1]);
 		final name = ScenarioTokenGrammar.text(record, 3);
-		if (speaker == null || name == null || name.next != record.tokens.length)
+		if (speaker == null || name == null)
 			return cursor.failAt(record, InvalidToken);
+		var portrait:Null<ContentId> = null;
+		if (name.next != record.tokens.length) {
+			if (!ScenarioTokenGrammar.isBare(record.tokens[name.next], "portrait"))
+				return cursor.failAt(record, InvalidToken);
+			if (record.tokens.length == name.next + 2)
+				portrait = ScenarioTokenGrammar.contentId(record.tokens[name.next + 1]);
+			if (portrait == null)
+				return cursor.failAt(record, InvalidSpeaker(speaker, PortraitNeedsCharacter));
+		}
 		cursor.locate(Speaker(speaker), record);
 		locateText(name.value, record);
 		cursor.advance();
-		return ReadOk({speaker: speaker, name: name.value});
+		return ReadOk({speaker: speaker, name: name.value, portrait: portrait});
 	}
 
 	/** Read one complete locale block and retain authored message identities. */

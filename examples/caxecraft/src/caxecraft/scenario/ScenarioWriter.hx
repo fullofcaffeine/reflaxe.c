@@ -113,8 +113,10 @@ final class ScenarioWriter {
 		}
 		final speakerNames = scenario.story.speakerNames.copy();
 		speakerNames.sort((left, right) -> compareUtf8(left.speaker.text(), right.speaker.text()));
-		for (speakerName in speakerNames)
-			lines.push('speaker ${speakerName.speaker.text()} name ${text(speakerName.name)}');
+		for (speakerName in speakerNames) {
+			final portrait = speakerName.portrait == null ? "" : ' portrait ${speakerName.portrait.text()}';
+			lines.push('speaker ${speakerName.speaker.text()} name ${text(speakerName.name)}$portrait');
+		}
 
 		final dialogues = scenario.story.dialogues.copy();
 		dialogues.sort((left, right) -> compareUtf8(left.id.text(), right.id.text()));

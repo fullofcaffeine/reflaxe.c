@@ -50,6 +50,22 @@ enum abstract CPhaseTimingId(String) to String {
 	stable `HXC_PHASE_TIMING` report consumed by existing tooling.
 **/
 enum abstract CDetailTimingId(String) to String {
+	var CDTAnalysisStaticInitialization = "analysis static initialization";
+	var CDTAnalysisDispatchCatalog = "analysis dispatch catalog";
+	var CDTAnalysisInputIndexing = "analysis reachable input indexing";
+	var CDTAnalysisGraphTraversal = "analysis reachable graph traversal";
+	var CDTAnalysisGraphFinalization = "analysis reachable graph finalization";
+	var CDTHxcIRPreparationThrowAnalysis = "HxcIR preparation throw analysis";
+	var CDTHxcIRPreparationStringScan = "HxcIR preparation string-creation scan";
+	var CDTHxcIRPreparationRecordBorrows = "HxcIR preparation record-borrow planning";
+	var CDTHxcIRPreparationFunctions = "HxcIR preparation function signatures";
+	var CDTHxcIRPreparationDispatch = "HxcIR preparation dispatch tables";
+	var CDTHxcIRPreparationConstructors = "HxcIR preparation constructors and initializers";
+	var CDTHxcIRPreparationBorrowRefinement = "HxcIR preparation borrow refinement";
+	var CDTHxcIRPreparationFunctionLiterals = "HxcIR preparation function-literal discovery";
+	var CDTHxcIRPreparationEnumAdapters = "HxcIR preparation enum-adapter discovery";
+	var CDTHxcIRPreparationFieldReplacement = "HxcIR preparation field-replacement discovery";
+	var CDTHxcIRPreparationBuilders = "HxcIR preparation builder construction";
 	var CDTHxcIRFunctionPreparation = "HxcIR function preparation";
 	var CDTHxcIRRepresentationPlanning = "HxcIR representation planning";
 	var CDTHxcIRRepresentationDynamicDiscovery = "HxcIR representation dynamic discovery";
@@ -200,6 +216,13 @@ private typedef CProfileSpanRecord = {
 	final inclusiveCpuMicroseconds:Float;
 	final exclusiveCpuMicroseconds:Float;
 	final allocatedBytesDelta:Null<Float>;
+
+	/** Complete walks over one typed body, including those of nested spans. */
+	final typedBodyWalksDelta:Int;
+
+	/** Typed expression nodes that those walks and partial walks visited. */
+	final typedNodeVisitsDelta:Int;
+
 	final residentBytesAtEnd:Null<Float>;
 }
 
@@ -396,6 +419,8 @@ class CProfileSpan {
 	public final startedWall:CProfileWallStamp;
 	public final startedCpu:Float;
 	public final startedAllocatedBytes:Null<Float>;
+	public final startedTypedBodyWalks:Int;
+	public final startedTypedNodeVisits:Int;
 	public final stopCompilerTimer:() -> Void;
 	public var childWallMicroseconds:Float = 0.0;
 	public var childCpuMicroseconds:Float = 0.0;
@@ -411,6 +436,8 @@ class CProfileSpan {
 		this.startedWall = CPhaseTiming.wallNow();
 		this.startedCpu = Sys.cpuTime();
 		this.startedAllocatedBytes = CPhaseTiming.allocatedBytes();
+		this.startedTypedBodyWalks = CPhaseTiming.typedBodyWalks;
+		this.startedTypedNodeVisits = CPhaseTiming.typedNodeVisits;
 		this.stopCompilerTimer = stopCompilerTimer;
 	}
 }
@@ -518,11 +545,40 @@ class CPhaseTiming {
 	public static inline final DETAIL_REPORT_PREFIX = "HXC_DETAIL_TIMING\t";
 	public static inline final PROFILE_REPORT_PREFIX = "HXC_PROFILE\t";
 	public static inline final PROGRESS_REPORT_PREFIX = "HXC_PHASE_PROGRESS\t";
-	public static inline final PROFILE_SCHEMA_VERSION = 11;
+	public static inline final PROFILE_SCHEMA_VERSION = 12;
 	public static inline final PROGRESS_SCHEMA_VERSION = 1;
 
 	static var active:Null<CProfileRequestState> = null;
 	static var progressActive:Bool = false;
+
+	/** Running totals; a span reports only the difference between its two ends. */
+	@:noCompletion
+	public static var typedBodyWalks(default, null):Int = 0;
+
+	/** Running total of visited typed nodes; see `typedBodyWalks`. */
+	@:noCompletion
+	public static var typedNodeVisits(default, null):Int = 0;
+
+	/**
+		Count one walk that starts at the root of a function or initializer body.
+
+		Many compiler passes walk the same bodies, each for one question. Walks
+		per body and visited nodes show that repeated work also on a busy machine,
+		where time does not. The profiling define guards the statement itself, so
+		a normal build contains neither the call nor a test for it.
+	**/
+	public static inline function recordBodyWalk():Void {
+		#if reflaxe_c_phase_timing
+		typedBodyWalks++;
+		#end
+	}
+
+	/** Count one typed node that a walk visits; `recordBodyWalk` explains the cost. */
+	public static inline function recordNodeVisit():Void {
+		#if reflaxe_c_phase_timing
+		typedNodeVisits++;
+		#end
+	}
 
 	/** Start fresh profile and progress state only for their independent defines. */
 	public static function beginRequest():Void {
@@ -719,6 +775,8 @@ class CPhaseTiming {
 			inclusiveCpuMicroseconds: inclusiveCpu,
 			exclusiveCpuMicroseconds: exclusiveCpu,
 			allocatedBytesDelta: allocatedDelta,
+			typedBodyWalksDelta: typedBodyWalks - span.startedTypedBodyWalks,
+			typedNodeVisitsDelta: typedNodeVisits - span.startedTypedNodeVisits,
 			residentBytesAtEnd: resident
 		};
 		emitSpan(record);

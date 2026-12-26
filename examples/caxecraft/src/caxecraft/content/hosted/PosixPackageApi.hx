@@ -106,12 +106,24 @@ enum PosixPackageTestFault {
 	ShortReadOnce;
 	ChangedOnce;
 	RootChangedOnce;
+
+	/** The disk is full after the first part of one file. */
+	WriteOnce;
+
+	/** The disk reports success but stores one wrong byte. */
+	WrongByteOnce;
+
+	/** The second rename from now fails: a world is written, its list is not. */
+	SecondRename;
 }
 
 private inline final READ_CHUNK_BYTES:Int = 4096;
 #if caxecraft_package_store_testing
 private var selectedTestFaultCode:Int = 0;
 private var liveTestDescriptors:Int = 0;
+
+/** Renames that still succeed before `SecondRename` fails one. */
+private var renamesBeforeFault:Int = 0;
 #end
 
 /**
@@ -285,7 +297,10 @@ function createExact(root:Bytes, rootDevice:PosixDeviceId, rootInode:PosixInodeI
 	var status = if (descriptor < 0) {
 		PosixSystem.errorNumber == PosixSystem.entryExistsError ? PosixEntryExists : PosixWriteFailed;
 	} else {
-		final written = writeFrom(descriptor, input);
+		var written = writeFrom(descriptor, input);
+		// A power loss must not leave a renamed file whose bytes never arrived.
+		if (written == PosixOk && PosixSystem.syncDescriptor(descriptor) != 0)
+			written = PosixWriteFailed;
 		final fileClose = closeOwnedDescriptor(descriptor);
 		written == PosixOk ? fileClose : written;
 	}
@@ -327,8 +342,9 @@ function renameSibling(root:Bytes, rootDevice:PosixDeviceId, rootInode:PosixInod
 	}
 	final sourceName = sourceComponents[sourceComponents.length - 1];
 	final destinationName = destinationComponents[destinationComponents.length - 1];
-	var status = PosixSystem.renameAt(parent.descriptor, c.CStringBufferRef.to(sourceName), parent.descriptor,
-		c.CStringBufferRef.to(destinationName)) == 0 ? PosixOk : PosixRenameFailed;
+	var status = !takeRenameFault()
+		&& PosixSystem.renameAt(parent.descriptor, c.CStringBufferRef.to(sourceName), parent.descriptor,
+			c.CStringBufferRef.to(destinationName)) == 0 ? PosixOk : PosixRenameFailed;
 	final parentClose = closeOwnedDescriptor(parent.descriptor);
 	if (parentClose != PosixOk)
 		status = parentClose;
@@ -364,8 +380,10 @@ function deleteEntry(root:Bytes, rootDevice:PosixDeviceId, rootInode:PosixInodeI
 
 #if caxecraft_package_store_testing
 /** Select one Haxe-owned one-shot failure for the next matching operation. */
-function setTestFault(fault:PosixPackageTestFault):Void
+function setTestFault(fault:PosixPackageTestFault):Void {
 	selectedTestFaultCode = testFaultCode(fault);
+	renamesBeforeFault = 1;
+}
 
 /** Report descriptors currently owned by this Haxe module. */
 function testLiveDescriptors():Int
@@ -566,6 +584,8 @@ private function writeFrom(descriptor:Int, input:Bytes):PosixPackageStatus {
 		final requested = remaining < READ_CHUNK_BYTES ? remaining : READ_CHUNK_BYTES;
 		for (index in 0...requested)
 			chunk[index] = c.IntConvert.modulo(input.get(offset + index));
+		if (takeTestFault(WrongByteOnce))
+			chunk[0] = c.IntConvert.modulo(input.get(offset) + 1);
 		var written = 0;
 		while (written < requested) {
 			final pending = requested - written;
@@ -581,6 +601,8 @@ private function writeFrom(descriptor:Int, input:Bytes):PosixPackageStatus {
 				return PosixWriteFailed;
 			written += count;
 		}
+		if (takeTestFault(WriteOnce))
+			return PosixWriteFailed;
 		offset += requested;
 	}
 	return PosixOk;
@@ -615,6 +637,18 @@ private function takeTestFault(expected:PosixPackageTestFault):Bool {
 	return false;
 }
 
+/** Let one rename pass, then fail the next one, without affecting production. */
+private function takeRenameFault():Bool {
+	#if caxecraft_package_store_testing
+	if (selectedTestFaultCode == testFaultCode(SecondRename)) {
+		if (renamesBeforeFault == 0)
+			return takeTestFault(SecondRename);
+		renamesBeforeFault--;
+	}
+	#end
+	return false;
+}
+
 /** Map the closed test-only fault enum onto process-local scalar state. */
 private function testFaultCode(fault:PosixPackageTestFault):Int
 	return switch fault {
@@ -624,6 +658,9 @@ private function testFaultCode(fault:PosixPackageTestFault):Int
 		case ShortReadOnce: 3;
 		case ChangedOnce: 4;
 		case RootChangedOnce: 5;
+		case WriteOnce: 6;
+		case WrongByteOnce: 7;
+		case SecondRename: 8;
 	};
 
 /** Convert validated Haxe components to owned NUL-terminated call buffers. */

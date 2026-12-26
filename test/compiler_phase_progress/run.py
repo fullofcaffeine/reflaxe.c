@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify deterministic, lightweight compiler progress records."""
+"""Verify compiler progress records and the profile-only walk counters."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from scripts.test.bounded_process import run as run_bounded_process  # noqa: E40
 
 HXML = Path(__file__).with_name("compiler_phase_progress.hxml")
 PREFIX = "HXC_PHASE_PROGRESS\t"
+PROFILE_PREFIX = "HXC_PROFILE\t"
+TOTALS_PREFIX = "HXC_WALK_TOTALS\t"
 
 
 class CompilerPhaseProgressFailure(RuntimeError):
@@ -44,11 +46,11 @@ def record(
     }
 
 
-def main() -> int:
-    """Compile the macro probe and require its exact ordered record stream."""
+def run_probe(*defines: str) -> list[str]:
+    """Compile the macro probe and return its standard-output lines."""
 
     haxe = ROOT / "node_modules/.bin/haxe"
-    command = [str(haxe) if haxe.is_file() else "haxe", str(HXML)]
+    command = [str(haxe) if haxe.is_file() else "haxe", *defines, str(HXML)]
     result = run_bounded_process(
         command,
         phase="compiler phase-progress probe",
@@ -65,7 +67,39 @@ def main() -> int:
         )
     if result.stderr:
         raise CompilerPhaseProgressFailure(f"progress probe wrote unexpected stderr:\n{result.stderr}")
-    lines = result.stdout.splitlines()
+    return result.stdout.splitlines()
+
+
+def check_profiled_walks() -> None:
+    """Require walk counts per span, with nested work included in the parent."""
+
+    lines = run_probe("-D", "reflaxe_c_phase_timing")
+    spans = [
+        json.loads(line[len(PROFILE_PREFIX) :])
+        for line in lines
+        if line.startswith(PROFILE_PREFIX)
+    ]
+    counted = {
+        span["name"]: (span["typedBodyWalksDelta"], span["typedNodeVisitsDelta"])
+        for span in spans
+        if span["recordKind"] == "span" and span["typedNodeVisitsDelta"] > 0
+    }
+    expected = {"HxcIR function preparation": (0, 2), "target pipeline": (1, 3)}
+    if counted != expected or f"{TOTALS_PREFIX}1\t3" not in lines:
+        raise CompilerPhaseProgressFailure(
+            f"profiled walk counts changed: expected={expected} actual={counted}"
+        )
+
+
+def main() -> int:
+    """Require the ordered progress stream and the profile-only walk counts."""
+
+    lines = run_probe()
+    if lines[-1:] != [f"{TOTALS_PREFIX}0\t0"]:
+        raise CompilerPhaseProgressFailure(
+            "an ordinary build counted typed walks; only the profiler may do that"
+        )
+    lines = lines[:-1]
     if any(not line.startswith(PREFIX) for line in lines):
         raise CompilerPhaseProgressFailure(f"progress probe wrote an unknown stdout record:\n{result.stdout}")
     actual = [json.loads(line[len(PREFIX) :]) for line in lines]
@@ -84,6 +118,10 @@ def main() -> int:
         record("request-started"),
         record("phase-started", phase="target pipeline"),
         record("request-aborted", status="expected-failure"),
+        record("request-started"),
+        record("phase-started", phase="target pipeline"),
+        record("phase-completed", phase="target pipeline"),
+        record("request-completed", status="ok"),
     ]
     if actual != expected:
         raise CompilerPhaseProgressFailure(
@@ -93,6 +131,7 @@ def main() -> int:
             + "\nactual:\n"
             + json.dumps(actual, indent=2, sort_keys=True)
         )
+    check_profiled_walks()
     print("compiler-phase-progress: PASS")
     return 0
 

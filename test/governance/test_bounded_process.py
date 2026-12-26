@@ -328,6 +328,16 @@ class BoundedProcessTest(unittest.TestCase):
             self.assertEqual(bounded_process.effective_timeout(30), 120)
         with mock.patch.dict(os.environ, {"HXC_TEST_TIMEOUT_SCALE": "30"}, clear=True):
             self.assertEqual(bounded_process.effective_timeout(30), 900)
+            # One hang ends after 15 minutes, and a longer limit never shrinks.
+            self.assertEqual(bounded_process.effective_timeout(180), 900)
+            self.assertEqual(bounded_process.effective_timeout(1200), 1200)
+        # The hook's second name reaches only the tests that ask for it.
+        with mock.patch.dict(os.environ, {"HXC_LOCAL_TIMEOUT_SCALE": "4"}, clear=True):
+            self.assertEqual(bounded_process.effective_timeout(30), 30)
+            with mock.patch("sys.stderr"):
+                self.assertEqual(bounded_process.native_tool_timeout("fixture", 30), 120)
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(bounded_process.native_tool_timeout("fixture", 30), 30)
 
         for invalid in ("", "0", "-1", "1.5", "31", "slow"):
             with self.subTest(invalid=invalid):

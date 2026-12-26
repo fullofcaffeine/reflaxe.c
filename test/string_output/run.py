@@ -8,11 +8,13 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +26,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 FIXTURES = CASE / "fixtures"
@@ -199,8 +202,8 @@ def text_list(value: object, label: str) -> list[str]:
 
 def validate_runtime_plan(plan: dict[str, object], *, profile: str, policy: str) -> None:
     if (
-        plan.get("schemaVersion") != 2
-        or plan.get("algorithm") != "hxc-runtime-plan-v2"
+        plan.get("schemaVersion") != 3
+        or plan.get("algorithm") != "hxc-runtime-plan-v3"
         or plan.get("status") != "analyzed-runtime-features"
         or plan.get("planPurpose") != "compiler-program"
         or plan.get("profile") != profile
@@ -213,47 +216,32 @@ def validate_runtime_plan(plan: dict[str, object], *, profile: str, policy: str)
         raise StringOutputFailure("literal output did not select the exact dependency-ordered feature closure")
     if text_list(plan.get("artifacts"), "runtime artifacts") != EXPECTED_RUNTIME_ARTIFACTS:
         raise StringOutputFailure("literal output did not package the exact dependency-closed runtime artifacts")
-    reasons = plan.get("rootReasons")
-    if not isinstance(reasons, list) or len(reasons) != 14:
-        raise StringOutputFailure("literal output must retain five output and nine String-storage reasons")
-    expected_ids = [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4",
-        "runtime.string-literal.static-value.10",
-        "runtime.string-literal.static-value.11",
-        "runtime.string-literal.static-value.12",
-        "runtime.string-literal.static-value.13",
-        "runtime.string-literal.static-value.5",
-        "runtime.string-literal.static-value.6",
-        "runtime.string-literal.static-value.7",
-        "runtime.string-literal.static-value.8",
-        "runtime.string-literal.static-value.9",
-    ]
-    expected_operations = ["sys-println-literal"] * 4 + ["trace-literal"] + ["static-value"] * 9
-    actual_ids: list[str] = []
-    for index, value in enumerate(reasons):
-        if not isinstance(value, dict):
-            raise StringOutputFailure("runtime root reason must be an object")
-        source = value.get("source")
-        if not isinstance(source, dict) or source.get("file") != "Main.hx":
-            raise StringOutputFailure("runtime root reason lost its stable logical source")
-        expected_feature = "io" if index < 5 else "string-literal"
-        expected_kind = "hosted-output" if index < 5 else "direct-string-value"
-        if (
-            value.get("featureId") != expected_feature
-            or value.get("kind") != expected_kind
-            or value.get("operationId") != expected_operations[index]
-        ):
-            raise StringOutputFailure("runtime root reason lost its typed output provenance")
-        identifier = value.get("id")
-        if not isinstance(identifier, str):
-            raise StringOutputFailure(f"runtime root reason {index} lost its stable ID")
-        actual_ids.append(identifier)
-    if actual_ids != expected_ids:
-        raise StringOutputFailure("runtime output root IDs are not deterministic")
+    # Four println calls and one trace call each own one output place; the nine
+    # String values are the literals that these calls and their data need.
+    expected = Counter(
+        {
+            ("io", "hosted-output", "sys-println-literal"): 4,
+            ("io", "hosted-output", "trace-literal"): 1,
+            ("string-literal", "direct-string-value", "static-value"): 9,
+        }
+    )
+    places = expanded_reasons(plan)
+    if Counter((reason["featureId"], reason["kind"], reason["operationId"]) for reason in places) != expected:
+        raise StringOutputFailure("literal output must retain five output and nine String-storage places")
+    if any(reason["source"]["file"] != "Main.hx" for reason in places):
+        raise StringOutputFailure("runtime root reason lost its stable logical source")
+    if plan["reasonOwners"] != [
+        {"id": "Main.main", "file": "Main.hx", "line": 2},
+        {"id": "Main.selectLabel", "file": "Main.hx", "line": 21},
+    ]:
+        raise StringOutputFailure("literal output reasons do not belong to their Haxe functions")
+    reasons = plan["rootReasons"]
+    for reason in reasons:
+        prefix = re.escape(f"runtime.{reason['featureId']}.{reason['operationId']}.h")
+        if re.fullmatch(prefix + r"[0-9a-f]{16}", reason["id"]) is None:
+            raise StringOutputFailure(f"runtime root reason has an unexpected ID {reason['id']}")
+    if len({reason["id"] for reason in reasons}) != len(reasons):
+        raise StringOutputFailure("two runtime root reasons share an ID")
     selected = plan.get("selectedFeatures")
     if not isinstance(selected, list) or [entry.get("id") for entry in selected if isinstance(entry, dict)] != EXPECTED_FEATURES:
         raise StringOutputFailure("selected runtime feature records are incomplete")
@@ -548,7 +536,7 @@ def plausible_output_exists(output: Path) -> bool:
     )
 
 
-def validate_fail_closed(root: Path) -> None:
+def validate_fail_closed(root: Path, blockers: list[dict[str, object]]) -> None:
     cases = (
         ("nonstring", "Sys.println:format-not-yet-admitted:"),
         ("sys_print", "unavailable-static-target:function.Sys.print"),
@@ -563,44 +551,34 @@ def validate_fail_closed(root: Path) -> None:
             raise StringOutputFailure(f"negative literal-output case {name} left plausible generated output")
     none_output = root / "runtime-none"
     none = compile_target(POSITIVE, none_output, runtime="none", diagnostics="off")
-    blocker_ids = [
-        "runtime.io.sys-println-literal.0",
-        "runtime.io.sys-println-literal.1",
-        "runtime.io.sys-println-literal.2",
-        "runtime.io.sys-println-literal.3",
-        "runtime.io.trace-literal.4",
-        "runtime.string-literal.static-value.10",
-        "runtime.string-literal.static-value.11",
-        "runtime.string-literal.static-value.12",
-        "runtime.string-literal.static-value.13",
-        "runtime.string-literal.static-value.5",
-        "runtime.string-literal.static-value.6",
-        "runtime.string-literal.static-value.7",
-        "runtime.string-literal.static-value.8",
-        "runtime.string-literal.static-value.9",
-    ]
+    # The refused program must explain exactly the reasons that an accepted build
+    # of the same source records.
+    blocker_ids = [reason["id"] for reason in blockers]
+    outputs = sum(reason["featureId"] == "io" for reason in blockers)
+    values = len(blockers) - outputs
     blocker_positions = [none.stderr.find(identifier) for identifier in blocker_ids]
     expected_sources = ["Main.hx:4:4-4:24", "Main.hx:6:4-6:45", "Main.hx:7:3-7:20", "Main.hx:8:3-8:33", "Main.hx:9:3-9:8"]
     if (
         none.returncode == 0
         or "HXC2000:" not in none.stderr
-        or "found 14 deduplicated runtime blocker(s)" not in none.stderr
+        or f"found {len(blockers)} deduplicated runtime blocker(s)" not in none.stderr
         or any(position < 0 for position in blocker_positions)
         or blocker_positions != sorted(blocker_positions)
         or any(source not in none.stderr for source in expected_sources)
-        or none.stderr.count("kind=hosted-output") != 5
-        or none.stderr.count("kind=direct-string-value") != 9
+        or none.stderr.count("kind=hosted-output") != outputs
+        or none.stderr.count("kind=direct-string-value") != values
         # Each call owns two different requirements: the hosted output itself
         # and the immutable String value that carries the UTF-8 bytes. Keeping
         # both records makes runtime-policy failures explain both decisions.
-        or none.stderr.count("surface=`Sys.println(String literal)`") != 8
-        or none.stderr.count("surface=`trace(String literal)`") != 2
-        or none.stderr.count("surface=`static-haxe-string-view:String`") != 4
+        or any(
+            none.stderr.count(f"surface=`{surface}`") != sum(reason["surface"] == surface for reason in blockers)
+            for surface in ("Sys.println(String literal)", "trace(String literal)", "static-haxe-string-view:String")
+        )
         or none.stderr.count(
             "dependency-chains=[io -> status -> runtime-base; io -> string-literal -> runtime-base]"
         )
-        != 5
-        or none.stderr.count("dependency-chains=[string-literal -> runtime-base]") != 9
+        != outputs
+        or none.stderr.count("dependency-chains=[string-literal -> runtime-base]") != values
     ):
         raise StringOutputFailure(f"runtime-none output policy did not fail closed: {none.stderr!r}")
     if plausible_output_exists(none_output):
@@ -1099,7 +1077,7 @@ def main(argv: Iterable[str] = ()) -> int:
                 }
             )
             validate_default_diagnostics(root / "diagnostics")
-            validate_fail_closed(root / "negative")
+            validate_fail_closed(root / "negative", portable.runtime_plan["rootReasons"])
             toolchains = selected_toolchains(args.toolchain)
             build = root / "native"
             build.mkdir()

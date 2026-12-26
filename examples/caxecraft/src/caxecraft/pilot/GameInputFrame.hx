@@ -10,9 +10,10 @@ package caxecraft.pilot;
  * Movement uses camera-relative axes in the inclusive range -1...1. Look
  * values are already-bounded changes for this frame, not raw mouse pixels.
  * Most Boolean actions, including the target-neutral `interactPressed` and
- * `travelPressed` intents, are one-frame presses. Swimming is the exception:
- * `riseHeld` and `descendHeld` remain true while their device buttons are held
- * because water movement applies acceleration over several simulation ticks.
+ * `travelPressed` intents, are one-frame presses. Three intents are held
+ * instead. `riseHeld` and `descendHeld` stay true because water movement applies
+ * acceleration over several simulation ticks. `runHeld` stays true because every
+ * tick on dry ground asks for the speed again, so letting go always ends a run.
  * A hotbar selection of `-1` means “keep the current slot”; the cycle value is
  * a signed number of slots, normally -1, 0, or 1.
  */
@@ -28,6 +29,9 @@ typedef GameInputFrame = {
 
 	/** Held downward-swim intent; ignored by ordinary land movement. */
 	final descendHeld:Bool;
+
+	/** Held run intent; only dry ground answers it. */
+	final runHeld:Bool;
 
 	/** Primary world action: mine with a block selected, strike with a sword. */
 	final primaryPressed:Bool;
@@ -58,7 +62,7 @@ final class GameInputFrames {
 	public static inline function make(moveForward:Float, moveRight:Float, lookYaw:Float, lookPitch:Float, jumpPressed:Bool, primaryPressed:Bool,
 			secondaryPressed:Bool, interactPressed:Bool, travelPressed:Bool, pausePressed:Bool, capturePressed:Bool, quitPressed:Bool,
 			hotbarSelection:Int = -1, hotbarCycle:Int = 0, descendHeld:Bool = false, menuNextPressed:Bool = false, menuConfirmPressed:Bool = false,
-			riseHeld:Bool = false):GameInputFrame
+			riseHeld:Bool = false, runHeld:Bool = false):GameInputFrame
 		return {
 			moveForward: moveForward,
 			moveRight: moveRight,
@@ -67,6 +71,7 @@ final class GameInputFrames {
 			jumpPressed: jumpPressed,
 			riseHeld: riseHeld,
 			descendHeld: descendHeld,
+			runHeld: runHeld,
 			primaryPressed: primaryPressed,
 			secondaryPressed: secondaryPressed,
 			interactPressed: interactPressed,
@@ -113,6 +118,7 @@ final class GameInputFrames {
 			&& left.jumpPressed == right.jumpPressed
 			&& left.riseHeld == right.riseHeld
 			&& left.descendHeld == right.descendHeld
+			&& left.runHeld == right.runHeld
 			&& left.primaryPressed == right.primaryPressed
 			&& left.secondaryPressed == right.secondaryPressed
 			&& left.interactPressed == right.interactPressed

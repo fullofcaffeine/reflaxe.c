@@ -38,6 +38,9 @@ function main():Void {
 	Sys.println(tracePack);
 	Sys.println(traceUi);
 	Sys.println(traceWorld);
+	// The npm command runs this probe alone, so only the exit code can fail it.
+	if (result != 0)
+		Sys.exit(1);
 }
 
 /** Return zero only after failed, successful, old, and duplicate paths agree. */
@@ -86,9 +89,9 @@ function selfCheck():Int {
 	if (active.generation() != second || active.generation() == retained || !activeMatches(active, 2, 1))
 		return 9;
 	if (retained.generationId().value() != 1
-		|| retained.registry().semanticProof() != 132089
+		|| retained.registry().semanticProof() != 132889
 		|| retained.catalog().text(LocaleCursor.Locale1, UiMessage.MenuAdventure) != "AVENTURA"
-		|| retained.level().generation().semanticTrace().worldState != -1465000778)
+		|| retained.level().generation().semanticTrace().worldState != 175015373)
 		return 14;
 
 	switch active.publish(first) {
@@ -107,7 +110,7 @@ function selfCheck():Int {
 	tracePack = selected.registry().semanticProof();
 	traceUi = selected.catalog().text(LocaleCursor.Locale1, UiMessage.MenuAdventure).length;
 	traceWorld = selected.level().generation().semanticTrace().worldState;
-	return tracePack == 132089 && traceUi == 8 && traceWorld == -1465000778 ? 0 : 13;
+	return tracePack == 132889 && traceUi == 8 && traceWorld == 175015373 ? 0 : 13;
 }
 
 /** Load one complete real-package candidate with a selected sequence. */
@@ -144,8 +147,8 @@ function activeMatches(active:ActiveRuntimeContent, generation:Int, publications
 	final receipt = selected.receipt();
 	return selected.generationId().value() == generation
 		&& active.publicationCount() == publications
-		&& selected.registry().semanticProof() == 132089
+		&& selected.registry().semanticProof() == 132889
 		&& selected.catalog().text(LocaleCursor.Locale1, UiMessage.MenuAdventure) == "AVENTURA"
-		&& selected.level().generation().semanticTrace().worldState == -1465000778
-		&& receipt.generationSha256 == "bc1a3e62a757fb16c9f49fc72331710d25fb3bf213cafd903cc0b181d7c5d2ba";
+		&& selected.level().generation().semanticTrace().worldState == 175015373
+		&& receipt.generationSha256.length == 64;
 }

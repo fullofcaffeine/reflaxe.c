@@ -4,6 +4,7 @@ import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanError;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanResult;
 import caxecraft.content.ActorIdentityPlanner.actorEntityId;
 import caxecraft.content.ActorIdentityPlanner.planActorIdentities;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.Character.start as startCharacter;
@@ -13,12 +14,16 @@ import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
+import caxecraft.domain.BlockKind;
+import caxecraft.scenario.ContentId;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.gameplay.RecoveryDecision;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.qa.FocusedContentFixture.holding;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
-import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.testItem;
+import caxecraft.qa.FocusedContentFixture.tideweaveEquipment;
 
 /**
 	Executable specification for session ownership and gameplay operations.
@@ -51,7 +56,13 @@ function selfCheck():Int {
 	final sandFailure = checkSandMining();
 	if (sandFailure != 0)
 		return sandFailure;
+	final jumpFailure = checkRunningJump();
+	if (jumpFailure != 0)
+		return jumpFailure;
 
+	final grass = testItem("grass", PlaceBlock, Grass);
+	final berries = testItem("berries", ConsumeOneHeart, Air);
+	final lantern = testItem("lantern", LightSource, Air);
 	final loadedSession = new GameSession();
 	if (loadedSession.writeTerrainRunDuringLoad(0, 0, World.VOLUME) != World.VOLUME)
 		return 1;
@@ -75,14 +86,16 @@ function selfCheck():Int {
 	if (queryWorld(loadedSession.worldView(), editable) != Grass)
 		return 15;
 	final beforeFullInventory = loadedSession.worldStateHash();
-	final fullInventory = Inventory.make(0, Inventory.MAX_STACK, 0, 0, 0, 0, 0, 0, 0);
-	final rejectedMining = loadedSession.mineTerrain(editable, fullInventory);
+	final fullInventory = holding(grass, grass.maximumStack);
+	final rejectedMining = loadedSession.mineTerrain(editable, fullInventory, grass);
 	if (rejectedMining.outcome != MiningOutcome.InventoryFull
 		|| loadedSession.worldStateHash() != beforeFullInventory
 		|| queryWorld(loadedSession.worldView(), editable) != Grass)
 		return 16;
-	final mined = loadedSession.mineTerrain(editable, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0));
-	if (mined.outcome != MiningOutcome.Collected || mined.inventory.grass != 1 || queryWorld(loadedSession.worldView(), editable) != Air)
+	final mined = loadedSession.mineTerrain(editable, Inventory.empty(), grass);
+	if (mined.outcome != MiningOutcome.Collected
+		|| Inventory.countItem(mined.inventory, grass.id) != 1
+		|| queryWorld(loadedSession.worldView(), editable) != Air)
 		return 17;
 	if (!loadedSession.placeTerrain(editable, Grass) || queryWorld(loadedSession.worldView(), editable) != Grass)
 		return 18;
@@ -101,11 +114,11 @@ function selfCheck():Int {
 	final unboundView = session.view();
 	if (unboundView.valid || unboundView.localPlayer.id.isValid() || unboundView.completedTicks != 0)
 		return 7;
-	final recoveryInventory = Inventory.make(5, 0, 0, 0, 0, 0, 2, 0, 0);
+	final recoveryInventory = holding(berries, 2);
 	final rejectedRecovery = session.useSelectedRecovery(recoveryInventory);
 	if (rejectedRecovery.resolved
 		|| rejectedRecovery.character.id.isValid()
-		|| rejectedRecovery.inventory.berries != recoveryInventory.berries
+		|| Inventory.countAt(rejectedRecovery.inventory, 0) != 2
 		|| session.authoredItemIsActive(0))
 		return 20;
 	final rejectedAttack = session.receiveLocalPlayerAttack();
@@ -115,7 +128,8 @@ function selfCheck():Int {
 	final missingPlayerTick = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (session.hasLocalPlayer()
 		|| missingPlayerTick.committed
@@ -157,38 +171,42 @@ function selfCheck():Int {
 		return 33;
 	if (!session.activateAuthoredItemDuringLoad(0))
 		return 45;
-	final aquaticEquipment = session.collectAuthoredAquaticEquipment(0, tideweaveAquaticProfile());
+	if (session.view().aquaticEquipment != null)
+		return 51;
+	final aquaticEquipment = session.collectAuthoredAquaticEquipment(0, tideweaveEquipment());
 	if (!aquaticEquipment.resolved
 		|| !aquaticEquipment.collected
 		|| aquaticEquipment.character.id != localId
 		|| aquaticEquipment.character.aquaticProfile.maximumBreathTicks != 1200
 		|| session.authoredItemIsActive(0))
 		return 22;
-	final repeatedEquipment = session.collectAuthoredAquaticEquipment(0, localProfile);
+	final repeatedEquipment = session.collectAuthoredAquaticEquipment(0, {item: lantern.id, profile: localProfile});
 	if (!repeatedEquipment.resolved
 		|| repeatedEquipment.collected
 		|| repeatedEquipment.character.aquaticProfile.maximumBreathTicks != 1200
+		|| !wears(session, tideweaveEquipment())
 		|| session.authoredItemIsActive(0))
 		return 23;
 	if (!session.activateAuthoredItemDuringLoad(0))
 		return 46;
-	final lanternPickup = session.collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), caxecraft.gameplay.ItemKind.Lantern, 1);
+	final lanternPickup = session.collectAuthoredInventoryItem(0, Inventory.empty(), lantern, 1);
 	if (!lanternPickup.resolved
 		|| lanternPickup.collected != 1
-		|| lanternPickup.inventory.lantern != 1
+		|| Inventory.countItem(lanternPickup.inventory, lantern.id) != 1
 		|| session.authoredItemIsActive(0))
 		return 47;
 	if (!session.activateAuthoredItemDuringLoad(0))
 		return 48;
-	final fullLanternPickup = session.collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, Inventory.MAX_STACK),
-		caxecraft.gameplay.ItemKind.Lantern, 1);
+	final fullLanternPickup = session.collectAuthoredInventoryItem(0, holding(lantern, lantern.maximumStack), lantern, 1);
 	if (!fullLanternPickup.resolved
 		|| fullLanternPickup.collected != 0
-		|| fullLanternPickup.inventory.lantern != Inventory.MAX_STACK
+		|| Inventory.countItem(fullLanternPickup.inventory, lantern.id) != lantern.maximumStack
 		|| !session.authoredItemIsActive(0))
 		return 49;
-	final invalidLanternPickup = session.collectAuthoredInventoryItem(-1, lanternPickup.inventory, caxecraft.gameplay.ItemKind.Lantern, 1);
-	if (invalidLanternPickup.resolved || invalidLanternPickup.collected != 0 || invalidLanternPickup.inventory.lantern != 1)
+	final invalidLanternPickup = session.collectAuthoredInventoryItem(-1, lanternPickup.inventory, lantern, 1);
+	if (invalidLanternPickup.resolved
+		|| invalidLanternPickup.collected != 0
+		|| Inventory.countItem(invalidLanternPickup.inventory, lantern.id) != 1)
 		return 50;
 	final damaged = session.receiveLocalPlayerAttack();
 	if (!damaged.resolved || damaged.character.vitals.health != 3 || damaged.character.vitals.safeTicks <= 0)
@@ -196,7 +214,8 @@ function selfCheck():Int {
 	final persistedDamage = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Survival,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!persistedDamage.committed
 		|| persistedDamage.tickIndex != 0
@@ -207,20 +226,20 @@ function selfCheck():Int {
 	final recovered = session.useSelectedRecovery(recoveryInventory);
 	if (!recovered.resolved
 		|| recovered.decision != RecoveryDecision.UseBerries
-		|| recovered.inventory.berries != 1
+		|| Inventory.countAt(recovered.inventory, 0) != 1
 		|| recovered.character.vitals.health != 5
 		|| session.readLocalPlayer().vitals.health != 5)
 		return 25;
 	final recoveredAgain = session.useSelectedRecovery(recovered.inventory);
 	if (!recoveredAgain.resolved
 		|| recoveredAgain.decision != RecoveryDecision.UseBerries
-		|| recoveredAgain.inventory.berries != 0
+		|| Inventory.countAt(recoveredAgain.inventory, 0) != 0
 		|| recoveredAgain.character.vitals.health != 6)
 		return 26;
-	final fullHealthRecovery = session.useSelectedRecovery(Inventory.make(5, 0, 0, 0, 0, 0, 1, 0, 0));
+	final fullHealthRecovery = session.useSelectedRecovery(holding(berries, 1));
 	if (!fullHealthRecovery.resolved
 		|| fullHealthRecovery.decision != RecoveryDecision.HealthAlreadyFull
-		|| fullHealthRecovery.inventory.berries != 1
+		|| Inventory.countAt(fullHealthRecovery.inventory, 0) != 1
 		|| fullHealthRecovery.character.vitals.health != 6)
 		return 27;
 	final revived = session.reviveLocalPlayerAt(createBody(4.5, 2.0, 4.5));
@@ -228,19 +247,22 @@ function selfCheck():Int {
 		|| revived.character.id != localId
 		|| revived.character.body.x != 4.5
 		|| revived.character.vitals.health != 6
-		|| session.readLocalPlayer().body.x != 4.5)
+		|| session.readLocalPlayer().body.x != 4.5
+		|| !wears(session, tideweaveEquipment()))
 		return 28;
 	final firstTick = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!firstTick.committed || firstTick.tickIndex != 1 || session.completedTickCount() != 2)
 		return 12;
 	final secondTick = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!secondTick.committed || secondTick.tickIndex != 2 || session.completedTickCount() != 3)
 		return 13;
@@ -251,6 +273,66 @@ function selfCheck():Int {
 }
 
 /**
+	Prove in a real session that a run never makes a jump longer.
+
+	The game moves its player through `GameSession`, which uses the collision path with
+	authored solid objects. The jump tests in `AquaticsProbe` use the path without them,
+	so a fault in only this path would stay hidden there.
+**/
+function checkRunningJump():Int {
+	if (!isWalkedJump(jumpInSession(false, false, false)))
+		return 60;
+	if (!isWalkedJump(jumpInSession(true, true, true)))
+		return 61;
+	// The wish alone in the first tick, and the wish alone in the air.
+	if (!isWalkedJump(jumpInSession(false, true, false)))
+		return 62;
+	if (!isWalkedJump(jumpInSession(false, false, true)))
+		return 63;
+	return 0;
+}
+
+/** Sixteen ticks at the walking speed; one running tick would add 0.08 block. */
+private function isWalkedJump(length:Float):Bool
+	return length > 3.1999 && length < 3.2001;
+
+/** Return how far one jump goes; a run before it must first move at its own speed. */
+private function jumpInSession(runBefore:Bool, runTakeOff:Bool, runInAir:Bool):Float {
+	final session = new GameSession();
+	if (session.writeTerrainRunDuringLoad(0, 0, World.VOLUME) != World.VOLUME)
+		return -1.0;
+	for (x in 2...26)
+		if (!session.replaceTerrainDuringLoad(World.coord(x, 4, 16), Grass))
+			return -1.0;
+	if (!session.bindLocalPlayer(startCharacter(EntityId.fromValidatedStorageCode(1), createBody(4.5, 5.0, 16.5), standardAquaticProfile(), 6)))
+		return -1.0;
+	moveInSession(session, 0.0, false, false);
+	final before = session.readLocalPlayer().body.x;
+	moveInSession(session, 1.0, false, runBefore);
+	final from = session.readLocalPlayer().body.x;
+	final step = from - before;
+	if (step < (runBefore ? 0.2799 : 0.1999) || step > (runBefore ? 0.2801 : 0.2001))
+		return -2.0;
+	moveInSession(session, 1.0, true, runTakeOff);
+	var ticks = 1;
+	while (!session.readLocalPlayer().body.grounded && ticks < 60) {
+		moveInSession(session, 1.0, false, runInAir);
+		ticks++;
+	}
+	return session.readLocalPlayer().body.x - from;
+}
+
+/** Commit one tick toward positive X. */
+private function moveInSession(session:GameSession, moveX:Float, jump:Bool, run:Bool):Void {
+	session.tick({
+		intent: aquaticInput(moveX, 0.0, jump, false, run),
+		damagePolicy: CharacterDamagePolicy.Invulnerable,
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
+	});
+}
+
+/**
 	Prove sand mining is lossless and not a scenery-only deletion shortcut.
 
 	A full sand stack must leave the world untouched. Once space exists, one
@@ -258,28 +340,29 @@ function selfCheck():Int {
 	typed block that can be selected, placed, and consumed again.
 **/
 function checkSandMining():Int {
+	final sand = testItem("sand", PlaceBlock, Sand);
 	final session = new GameSession();
 	final bank = World.coord(6, 3, 6);
 	if (session.writeTerrainRunDuringLoad(0, 0, World.VOLUME) != World.VOLUME || !session.replaceTerrainDuringLoad(bank, Sand))
 		return 45;
 	final before = session.worldStateHash();
-	final full = Inventory.make(8, 0, 0, 0, 0, 0, 0, 0, 0, Inventory.MAX_STACK);
-	final rejected = session.mineTerrain(bank, full);
+	final full = holding(sand, sand.maximumStack);
+	final rejected = session.mineTerrain(bank, full, sand);
 	if (rejected.outcome != MiningOutcome.InventoryFull
-		|| rejected.inventory.sand != Inventory.MAX_STACK
+		|| Inventory.countItem(rejected.inventory, sand.id) != sand.maximumStack
 		|| session.worldStateHash() != before
 		|| session.pendingWaterWork() != 0)
 		return 46;
-	final mined = session.mineTerrain(bank, Inventory.make(8, 0, 0, 0, 0, 0, 0, 0, 0));
+	final mined = session.mineTerrain(bank, Inventory.empty(), sand);
 	if (mined.outcome != MiningOutcome.Collected
-		|| mined.inventory.sand != 1
+		|| Inventory.countItem(mined.inventory, sand.id) != 1
 		|| queryWorld(session.worldView(), bank) != Air
 		|| session.pendingWaterWork() <= 0)
 		return 47;
 	if (!session.placeTerrain(bank, Sand) || queryWorld(session.worldView(), bank) != Sand)
 		return 48;
 	final consumed = Inventory.consumeSelected(mined.inventory);
-	return consumed.sand == 0 ? 0 : 49;
+	return Inventory.countItem(consumed, sand.id) == 0 ? 0 : 49;
 }
 
 /**
@@ -349,6 +432,15 @@ function checkActorIdentityPlanning():Int {
 			return 43;
 	}
 	return 0;
+}
+
+/** True when the shown item and the real ability both belong to one suit. */
+private function wears(session:GameSession, expected:AquaticEquipment):Bool {
+	final view = session.view();
+	final worn = view.aquaticEquipment;
+	return worn != null
+		&& worn.item.text() == expected.item.text()
+		&& view.localPlayer.aquaticProfile.maximumBreathTicks == expected.profile.maximumBreathTicks;
 }
 
 /** Stable cross-target summary of the assembled candidate's owned state. */

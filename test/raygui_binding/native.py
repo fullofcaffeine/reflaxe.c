@@ -43,6 +43,9 @@ STRICT = (
 )
 
 
+SOFTWARE_RENDERER_NOTE = "INFO: RLSW: Software renderer initialized successfully\n"
+
+
 def run(arguments: Sequence[str], *, cwd: Path, label: str) -> subprocess.CompletedProcess[str]:
     try:
         result = subprocess.run(
@@ -167,7 +170,12 @@ def main(argv: Sequence[str]) -> int:
             )
             execution = run((str(executable),), cwd=root, label=f"Raygui {language} consumer run")
             expected = f"raygui-{language}-consumer: OK\n"
-            if execution.stdout != expected or execution.stderr:
+            # The C consumer opens a hidden window. Raylib's software renderer
+            # announces itself then, and ignores the log level.
+            stdout = execution.stdout
+            if language == "c" and args.configuration == "memory-software":
+                stdout = stdout.removeprefix(SOFTWARE_RENDERER_NOTE)
+            if stdout != expected or execution.stderr:
                 raise NativeRayguiFailure(f"Raygui {language} consumer output drifted")
             results.append(
                 {

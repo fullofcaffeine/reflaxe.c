@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -25,11 +26,12 @@ from dev_build_state import (  # noqa: E402
     build_state,
     output_snapshot,
     request_snapshot,
-    validate_request_reuse,
     validate_reuse,
 )
+import play  # noqa: E402
 from play import (  # noqa: E402
     PlayFailure,
+    haxe_generation_inputs,
     haxe_module_path_inventory,
     hosted_content_haxe_defines,
     main as play_main,
@@ -118,32 +120,6 @@ class CaxecraftBuildStateTests(unittest.TestCase):
         decision = self.decision(self.request())
         self.assertFalse(decision.hit)
         self.assertEqual(decision.reason, "build input changed: repo/source/Main.hx")
-
-    def test_request_only_reuse_protects_build_only_publication(self) -> None:
-        exact = validate_request_reuse(
-            state_path=self.state_path,
-            current_request=self.request(),
-        )
-        self.assertTrue(exact.hit)
-
-        self.executable.unlink()
-        self.assertTrue(
-            validate_request_reuse(
-                state_path=self.state_path,
-                current_request=self.request(),
-            ).hit
-        )
-
-        (self.source / "Main.hx").write_text(
-            "class Main { static var changed = true; }\n",
-            encoding="utf-8",
-        )
-        changed = validate_request_reuse(
-            state_path=self.state_path,
-            current_request=self.request(),
-        )
-        self.assertFalse(changed.hit)
-        self.assertEqual(changed.reason, "build input changed: repo/source/Main.hx")
 
     def test_added_module_cannot_hide_behind_an_old_request(self) -> None:
         (self.source / "Added.hx").write_text("class Added {}\n", encoding="utf-8")
@@ -513,6 +489,186 @@ class CaxecraftBuildStateTests(unittest.TestCase):
         missing_output = self.decision()
         self.assertFalse(missing_output.hit)
         self.assertEqual(missing_output.reason, "generated, staged, or executable output is missing")
+
+    def covering_input(self, path: Path, inputs: list[InputPath]) -> str | None:
+        """Name the input that owns one repository file, if any does."""
+
+        for item in inputs:
+            root = item.path
+            if path == root or (root.is_dir() and path.is_relative_to(root)):
+                return item.logical_name
+        return None
+
+    def test_output_license_policy_is_a_generation_input(self) -> None:
+        """The compiler copies this policy into generated reports and notices."""
+
+        policy = ROOT / "docs/specs/third-party-provenance.json"
+        output = json.loads(policy.read_text(encoding="utf-8"))["generatedOutput"]
+        for path in (policy, ROOT / output["outputSupportLicenseFile"]):
+            with self.subTest(path=path.name):
+                self.assertIsNotNone(self.covering_input(path, haxe_generation_inputs()))
+
+    def test_native_include_directory_is_a_build_input(self) -> None:
+        """A changed game header must not reuse the previous executable."""
+
+        header = CASE / "native/include/caxecraft_posix_openat.h"
+        self.assertIsNotNone(self.covering_input(header, play_build_inputs(parse_args([]))))
+
+    def test_generation_key_is_the_part_of_the_build_key_that_reaches_haxe(self) -> None:
+        """An edit after the Haxe step must not repeat the Haxe step."""
+
+        generation = haxe_generation_inputs()
+        build = play_build_inputs(parse_args([]))
+        self.assertEqual(
+            {item.logical_name for item in generation},
+            {
+                "repo/.haxerc", "repo/extraParams.hxml", "repo/haxelib.json", "repo/haxe_libraries",
+                "repo/compiler/src", "repo/compiler/std", "repo/compiler/runtime",
+                "repo/compiler/output-policy.json", "repo/compiler/licenses", "repo/vendor/reflaxe",
+                "repo/caxecraft/play.hxml", "repo/caxecraft/src", "tooling/haxeshim.js",
+                "haxe/compiler", "haxe/std",
+            },
+        )
+        self.assertLessEqual(set(generation), set(build))
+        self.assertEqual(
+            {
+                item.logical_name
+                for item in set(build) - set(generation)
+                if not item.logical_name.startswith(
+                    ("repo/caxecraft/tooling/", "repo/raylib-tooling/", "repo/raygui-tooling/")
+                )
+            },
+            {
+                "repo/package.json",
+                "repo/package-lock.json",
+                "repo/caxecraft/pilot-catalog.json",
+                "repo/caxecraft/native-include",
+            },
+        )
+
+    def test_every_compiler_file_reader_has_a_reviewed_input(self) -> None:
+        """A known way to read outside Haxe needs an owner in the reuse key.
+
+        Haxe tracks the modules that it types. It does not track a file, a
+        process, or an environment variable that a macro reads by itself. Each
+        module that can do so is listed with its number of file reads and with
+        files that the key must cover. This is a text search: it finds the
+        ordinary spellings and imports, not a read through a new helper type.
+        """
+
+        reviewed: dict[str, tuple[int, tuple[str, ...]]] = {
+            "src/reflaxe/c/emit/COutputLicensePolicy.hx": (2, (
+                "docs/specs/third-party-provenance.json",
+                "LICENSES/HAXE-C-OUTPUT-SUPPORT-MIT.txt",
+            )),
+            # This reader rejects every path outside runtime/hxrt.
+            "src/reflaxe/c/runtime/RuntimeFeaturePackager.hx": (1, ("runtime/hxrt/features.json",)),
+            # These two read the source files of modules that Haxe already typed.
+            "src/reflaxe/c/frontend/NamedRecordSourceProvenance.hx": (
+                1, ("examples/caxecraft/src/caxecraft/app/Main.hx",),
+            ),
+            "src/reflaxe/c/frontend/TypedFunctionSourceProvenance.hx": (
+                1, ("examples/caxecraft/src/caxecraft/app/Main.hx",),
+            ),
+            # This starts a hash helper and rejects it if its self-check is wrong.
+            "src/reflaxe/c/NativeSha256.hx": (0, ()),
+            # These read only files that the same request writes to its own output.
+            "src/reflaxe/c/emit/ReflaxeOutputWriter.hx": (1, ()),
+            "vendor/reflaxe/src/reflaxe/output/OutputManager.hx": (2, ()),
+            "vendor/reflaxe/src/reflaxe/output/StringOrBytes.hx": (2, ()),
+        }
+        comments = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+        access = re.compile(
+            r"\bsys\.io\.(?:File|Process)\b|\bsys\.(?:io\.)?\*"
+            r"|\bFile\.(?:getContent|getBytes|read)\b|\bnew\s+Process\b"
+            r"|\bgetEnv\b|\bSys\.(?:environment|command)\b"
+        )
+        reads = re.compile(r"\bgetContent\(|\bgetBytes\(|\bFile\.read\(")
+        found: dict[str, int] = {}
+        # src/hxc is the separate command-line tool; the game does not import it.
+        for root in ("src", "std", "vendor/reflaxe/src", "examples/caxecraft/src"):
+            for source in (ROOT / root).rglob("*.hx"):
+                name = source.relative_to(ROOT).as_posix()
+                code = comments.sub("", source.read_text(encoding="utf-8"))
+                game = root == "examples/caxecraft/src"
+                if name.startswith("src/hxc/") or (game and not re.search(r"\bmacro\b", code)):
+                    continue
+                if access.search(code):
+                    found[name] = len(reads.findall(code))
+        self.assertEqual(found, {name: count for name, (count, _) in reviewed.items()})
+        inputs = haxe_generation_inputs()
+        for reader, (_, paths) in reviewed.items():
+            for path in paths:
+                with self.subTest(reader=reader, path=path):
+                    self.assertTrue((ROOT / path).is_file())
+                    self.assertIsNotNone(self.covering_input(ROOT / path, inputs))
+
+    def test_library_files_use_only_the_scope_folder_variable(self) -> None:
+        """The Haxe shim replaces any ${NAME} with an environment variable."""
+
+        names = {
+            name
+            for path in (*(ROOT / "haxe_libraries").glob("*.hxml"), CASE / "play.hxml")
+            for name in re.findall(r"\$\{([^}]+)\}", path.read_text(encoding="utf-8"))
+        }
+        self.assertEqual(names, {"SCOPE_DIR"})
+
+    def test_scope_folder_variable_cannot_select_another_checkout(self) -> None:
+        with patch.dict("os.environ", {"SCOPE_DIR": "/other/checkout"}):
+            resolved = play.resolve_haxe_arguments(["play.hxml"], locale="C")
+            observed = play.run(
+                [sys.executable, "-c", "import os; print(os.environ.get('SCOPE_DIR'))"],
+                cwd=ROOT, timeout=30, label="environment probe",
+            )
+            pinned = play.pinned_haxe_environment("C", play.pinned_haxe_installation())
+        self.assertFalse([item for item in resolved if "/other/checkout" in item])
+        self.assertEqual(observed.stdout.strip(), "None")
+        self.assertNotIn("SCOPE_DIR", pinned)
+
+    def test_hashed_standard_library_is_the_one_that_haxe_uses(self) -> None:
+        """The shim and the direct client both replace HAXE_STD_PATH."""
+
+        with patch.dict("os.environ", {"HAXE_STD_PATH": str(self.source)}):
+            installation = play.pinned_haxe_installation()
+            paths = {item.logical_name: item.path for item in play.haxe_install_inputs()}
+        self.assertEqual(
+            paths,
+            {"haxe/compiler": installation.compiler, "haxe/std": installation.standard_library},
+        )
+
+    def test_modules_in_the_haxe_working_folder_are_inputs(self) -> None:
+        """Haxe also searches the folder in which it runs, after its class paths."""
+
+        case = self.root / "case"
+        for name in ("src/Main.hx", "test/Probe.hx", "tools/Tool.hx", "_build/Old.hx",
+                     "Stray.hx", "haxe/Stray.hx", "assets/picture.png"):
+            (case / name).parent.mkdir(parents=True, exist_ok=True)
+            (case / name).write_text("", encoding="utf-8")
+        with patch.object(play, "CASE", case):
+            found = {item.logical_name for item in play.haxe_working_folder_inputs()}
+            (case / ".haxerc").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(PlayFailure, r"\.haxerc"):
+                play.haxe_working_folder_inputs()
+        self.assertEqual(
+            found, {"repo/caxecraft/cwd/Stray.hx", "repo/caxecraft/cwd/haxe/Stray.hx"}
+        )
+        self.assertEqual(play.haxe_working_folder_inputs(), [])
+        stray = InputPath("repo/caxecraft/cwd/Stray.hx", case / "Stray.hx")
+        with patch.object(play, "haxe_working_folder_inputs", return_value=[stray]):
+            self.assertIn(stray, play.haxe_generation_inputs())
+
+    def test_game_code_never_names_the_skipped_working_folders(self) -> None:
+        """test/ and tools/ are left out because no package path reaches them."""
+
+        package = re.compile(r"(?<![\w.\"'/])(?:test|tools)\.[A-Za-z_]")
+        comments = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+        named = [
+            source.relative_to(ROOT).as_posix()
+            for root in ("src/reflaxe", "std", "examples/caxecraft/src")
+            for source in (ROOT / root).rglob("*.hx")
+            if package.search(comments.sub("", source.read_text(encoding="utf-8")))
+        ]
+        self.assertEqual(named, [])
 
     def test_playable_wires_every_semantic_input_family(self) -> None:
         inputs = play_build_inputs(parse_args([]))

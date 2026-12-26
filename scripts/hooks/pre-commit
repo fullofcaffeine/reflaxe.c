@@ -21,17 +21,33 @@ if [ -n "${GIT_EXEC_PATH:-}" ]; then
 fi
 
 # Keep an explicit local slowdown factor away from governance fixtures with
-# deliberately short deadlines. Only reusable bounded compiler owners receive
-# it through this one helper.
+# deliberately short deadlines. The compiler steps receive it through these
+# helpers. The governance step gets the number under a second name, which only
+# tests that start real native tools accept (native_tool_timeout).
 HXC_LOCAL_TIMEOUT_SCALE="${HXC_TEST_TIMEOUT_SCALE:-}"
 unset HXC_TEST_TIMEOUT_SCALE
 
-run_local_gate() {
-  if [ -n "$HXC_LOCAL_TIMEOUT_SCALE" ]; then
-    HXC_TEST_TIMEOUT_SCALE="$HXC_LOCAL_TIMEOUT_SCALE" npm run --silent test:local-gate -- "$@"
-  else
-    npm run --silent test:local-gate -- "$@"
+if [ -n "$HXC_LOCAL_TIMEOUT_SCALE" ]; then
+  if ! [[ "$HXC_LOCAL_TIMEOUT_SCALE" =~ ^([1-9]|[12][0-9]|30)$ ]]; then
+    echo "[pre-commit] ERROR: HXC_TEST_TIMEOUT_SCALE must be an integer from 1 through 30." >&2
+    exit 1
   fi
+  export HXC_LOCAL_TIMEOUT_SCALE
+  echo "[pre-commit] Compiler time limits are multiplied by $HXC_LOCAL_TIMEOUT_SCALE, up to 15 minutes each."
+else
+  unset HXC_LOCAL_TIMEOUT_SCALE
+fi
+
+run_with_local_scale() {
+  if [ -n "${HXC_LOCAL_TIMEOUT_SCALE:-}" ]; then
+    env -u HXC_LOCAL_TIMEOUT_SCALE HXC_TEST_TIMEOUT_SCALE="$HXC_LOCAL_TIMEOUT_SCALE" "$@"
+  else
+    "$@"
+  fi
+}
+
+run_local_gate() {
+  run_with_local_scale npm run --silent test:local-gate -- "$@"
 }
 
 if [ "${BD_GIT_HOOK:-}" = "1" ]; then
@@ -121,9 +137,13 @@ fi
 PRE_COMMIT_ROUTE="$(python3 "$ROOT_DIR/scripts/ci/select_pre_commit_route.py" <<<"$STAGED_FILES")"
 if [ "$PRE_COMMIT_ROUTE" = "affected" ]; then
   echo "[pre-commit] Running conservative local smoke; focused owners remain task evidence and complete cold coverage remains required in CI..."
+  # Hello is short and starts a real compiler and linker. Run it first: a native
+  # toolchain that does not respond then fails before the long suites, not after.
+  echo "[pre-commit] Running test:hello: a compact generated-C product must still compile and run"
+  run_with_local_scale npm run test:hello
   npm run test:governance
   while IFS=$'\t' read -r owner_script owner_reason; do
-    if [ -z "$owner_script" ]; then
+    if [ -z "$owner_script" ] || [ "$owner_script" = "test:hello" ]; then
       continue
     fi
     echo "[pre-commit] Running $owner_script: $owner_reason"

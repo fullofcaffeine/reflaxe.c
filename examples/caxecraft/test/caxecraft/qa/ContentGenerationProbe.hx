@@ -17,6 +17,7 @@ import caxecraft.content.LoadedContentGeneration.ContentGenerationBuildStage;
 import caxecraft.content.LoadedContentGeneration.ContentGenerationId;
 import caxecraft.content.LoadedContentGeneration.LoadedContentGenerationTrace;
 import caxecraft.content.ResolvedLevelPlan.ResolvedLevelPlanResult;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.World;
 import caxecraft.qa.ResolvedLevelFixture.readResolutionScenario;
@@ -281,6 +282,10 @@ final class AlternatePresentationRegistry implements LevelContentResolver {
 	/** Preserve ordinary non-player-character mechanics resolution. */
 	public function resolveNpc(id:ContentId):ActorContentResolution
 		return base.resolveNpc(id);
+
+	/** Keep the companions of the wrapped content. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return base.resolveCompanion(id);
 
 	/** Preserve ordinary enemy mechanics resolution. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution

@@ -15,14 +15,12 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.RuntimeContentPack;
 import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
-import caxecraft.content.RuntimeContentPack.RuntimeItemUseProfile;
 import caxecraft.content.RuntimeContentPack.RuntimeModelPresentation;
 import caxecraft.content.RuntimeContentPack.RuntimePresentation;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipeKind;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipe;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaDiagnostic;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
-import caxecraft.app.RuntimeInventoryBinding.inventoryKindForRuntimeItem;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as editorObjectVisualFor;
@@ -34,16 +32,21 @@ import caxecraft.editor.EditorAssetBrowser.availableEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.filterEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.moveEditorAssetSelection;
 import caxecraft.editor.EditorFlowProjection.allEditorFlowUiMessages;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
 import caxecraft.input.ControlPrompts.menuInstructionsMessage;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
 import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.EditorScreenMessage.allEditorScreenMessages;
+import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
+import caxecraft.localization.WorldUiMessage.allWorldUiMessages;
 import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
@@ -52,8 +55,12 @@ import caxecraft.scenario.MessageId;
 import caxecraft.scenario.CaxeFlowActionRegistry.allFlowActionDescriptors;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateDescriptors;
+import caxecraft.qa.LevelProblemTextProbe.levelProblemTextFailure;
+import caxecraft.app.LevelProblem.requiredLevelProblemMessageIds;
 import caxecraft.scenario.CaxeFlowDiagnosticText.requiredCaxeFlowDiagnosticMessageIds;
+import caxecraft.scenario.ScenarioDiagnostic.ScenarioSpeakerProblem;
 import caxecraft.scenario.ScenarioDiagnosticText.requiredScenarioDiagnosticMessageIds;
+import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
@@ -170,6 +177,7 @@ function selfCheck():Int {
 				npcAssets++;
 				switch entry.use {
 					case PlaceObjectAsset({kind: EditorNpc(_)}):
+					case PlaceObjectAsset({kind: EditorEnemy(type)}) if (registry.isCompanion(type)):
 					case _: return 76;
 				}
 			case EnemyAssets:
@@ -208,15 +216,12 @@ function selfCheck():Int {
 	for (entry in translatedSearch)
 		if (entry.id == searchedItem.id)
 			foundFirstItem = true;
-	if (assets.length != registry.blockCount()
-		- 1
-		+ registry.itemCount()
-		+ registry.npcCount()
-		+ registry.enemyCount() * 2
-		+ registry.editorObjectCount() || terrainAssets != registry.blockCount() - 1
-		|| itemAssets != registry.itemCount()
+	if (assets.length != registry.blockCount() - 1 + registry.itemCount() + registry.npcCount() + registry.companionCount() + registry.enemyCount() * 2
+		+ registry.editorObjectCount()
+		|| terrainAssets != registry.blockCount()
+		- 1 || itemAssets != registry.itemCount()
 		|| npcAssets != registry.npcCount()
-		|| enemyAssets != registry.enemyCount() * 2
+		+ registry.companionCount() || enemyAssets != registry.enemyCount() * 2
 		|| enemyWaveAssets != registry.enemyCount()
 		|| mechanismAssets != registry.editorObjectCount()
 		|| !editorObjectLabelsMatch
@@ -231,23 +236,41 @@ function selfCheck():Int {
 	final sandBlock = new ContentId("caxecraft:sand-block");
 	final sandBlockCode = registry.itemStorageCode(sandBlock);
 	final breadCode = registry.itemStorageCode(new ContentId("caxecraft:bread"));
+	final breadItem = registry.itemDefinitionAt(breadCode);
+	final wispDrop = registry.dropItemById(new ContentId("caxecraft:ember-wisp-lantern"));
+	final mosslingDrop = registry.dropItemById(new ContentId("caxecraft:mossling-berries"));
+	final minedSand = registry.itemDroppedByBlock(BlockKind.Sand);
 	final sandPresentation = registry.itemPresentation(sandBlockCode);
-	if (tracePack != 132089
+	if (tracePack != 132889
 		|| registry.packId() != "caxecraft:base"
 		|| registry.packVersion() != 1
 		|| registry.blockCount() != 10
 		|| registry.itemCount() != 10
 		|| registry.blockStorageCode(new ContentId("caxecraft:grass")) != 1
-		|| registry.defaultEditorBlockId().text() != "caxecraft:dirt"
+		|| registry.defaultEditorBlockId().text() != "caxecraft:grass"
 		|| registry.blockStorageCode(sand) != 5
 		|| !registry.blockIsCollectable(sand)
 		|| registry.blockDropItemStorageCode(sand) != sandBlockCode
 		|| sandBlockCode != 7
-		|| registry.itemUseProfile(sandBlockCode) != RuntimeItemUseProfile.PlaceBlock
+		|| registry.itemUseProfile(sandBlockCode) != ItemUse.PlaceBlock
 		|| registry.itemPlacementBlockStorageCode(sandBlockCode) != 5
 		|| registry.maximumItemQuantity(sandBlock) != 64
 		|| breadCode < 0
-		|| inventoryKindForRuntimeItem(registry, breadCode) != ItemKind.Bread
+		|| breadItem == null
+		|| breadItem.id.text() != "caxecraft:bread"
+		|| breadItem.use != ItemUse.NoItemUse
+		|| breadItem.maximumStack != 64
+		|| breadItem.placedBlock != BlockKind.Air
+		|| registry.itemDefinition(new ContentId("caxecraft:missing")) != null
+		|| minedSand == null
+		|| minedSand.id.text() != "caxecraft:sand-block"
+		|| minedSand.placedBlock != BlockKind.Sand
+		|| registry.itemDroppedByBlock(BlockKind.Bedrock) != null
+		|| wispDrop == null
+		|| wispDrop.id.text() != "caxecraft:lantern"
+		|| mosslingDrop == null
+		|| mosslingDrop.id.text() != "caxecraft:berries"
+		|| registry.dropItemById(new ContentId("caxecraft:missing")) != null
 		|| sandPresentation == null
 		|| sandPresentation.asset != "items"
 		|| sandPresentation.cell != "sand-block"
@@ -272,6 +295,15 @@ function selfCheck():Int {
 		]:
 		case _:
 			return 39;
+	}
+	for (index in 0...registry.companionCount()) {
+		final id = registry.companionIdAt(index);
+		if (id == null || !registry.hasEntity(id) || registry.hasNpc(id))
+			return 93;
+		// A companion without words in every language must fail here, not in the game.
+		for (text in ["ask-follow", "ask-stay", "answer-follow", "answer-stay", "purr"])
+			if (!catalog.hasTemplate(new MessageId("companion." + id.text().split(":").join(".") + "." + text)))
+				return 94;
 	}
 	final markerId = new ScenarioId("editor.marker");
 	final transform:ScenarioTransform = {
@@ -331,32 +363,54 @@ function selfCheck():Int {
 		|| catalog.messageCount() <= 0
 		|| adventureEn.length == 0
 		|| adventureEsMx.length == 0
-		|| catalog.text(LocaleCursor.Locale1, UiMessage.EditorTitle).length == 0)
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.EditorSave).length == 0)
 		return 8;
 	if (controlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.Controls
 		|| controlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsGamepad
+		|| waterControlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.ControlsWater
+		|| waterControlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsWaterGamepad
 		|| menuInstructionsMessage(ControlPromptDevice.Gamepad) != UiMessage.MenuInstructionsGamepad
 		|| capturePromptMessage(ControlPromptDevice.Gamepad) != UiMessage.CapturePromptGamepad
 		|| pauseHelpMessage(ControlPromptDevice.Gamepad) != UiMessage.PauseHelpGamepad
 		|| returnPromptMessage(ControlPromptDevice.Gamepad) != UiMessage.ReturnPromptGamepad
 		|| conversationHelpMessage(ControlPromptDevice.Gamepad) != UiMessage.ConversationHelpGamepad
 		|| catalog.text(LocaleCursor.Locale0, UiMessage.ControlsGamepad).length == 0
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.ControlsWater).length == 0
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.ControlsWaterGamepad).length == 0
 		|| catalog.text(LocaleCursor.Locale1, UiMessage.ConversationHelpGamepad).length == 0
 		|| catalog.text(LocaleCursor.Locale1, UiMessage.InteractionControlGamepad).length == 0)
 		return 77;
 	for (message in [
 		UiMessage.EditorToolNeedsAdjacentCell,
 		UiMessage.EditorToolNeedsAsset,
-		UiMessage.EditorToolNeedsDialogue,
+		UiMessage.EditorFirstSentence,
 		UiMessage.EditorToolNeedsSelection,
-		UiMessage.EditorToolNeedsWaveSpace
+		UiMessage.EditorToolNeedsWaveSpace,
+		UiMessage.EditorSaved,
+		UiMessage.EditorSaveFailed,
+		UiMessage.EditorSaveTextWaiting,
+		UiMessage.EditorTextInvalid,
+		UiMessage.EditorTextDiscard,
+		UiMessage.EditorTextDiscardQuestion,
+		UiMessage.EditorObjectNameRefused,
+		UiMessage.EditorRuleNameRefused,
+		UiMessage.EditorSaveUnreadable,
+		UiMessage.EditorTestStopped,
+		UiMessage.MyWorldsNoFolder,
+		UiMessage.MyWorldsStartFailed
 	])
 		if (catalog.text(LocaleCursor.Locale0, message).length == 0 || catalog.text(LocaleCursor.Locale1, message).length == 0)
 			return 77;
+	// A new character speaks the language of its creator.
+	if (catalog.text(LocaleCursor.Locale0, UiMessage.EditorFirstSentence) == catalog.text(LocaleCursor.Locale1, UiMessage.EditorFirstSentence))
+		return 77;
 	if (gamepadInteractionPrompt("KEY  ACTION", "PAD") != "PAD  ACTION" || gamepadInteractionPrompt("ACTION", "PAD") != "PAD  ACTION")
 		return 77;
 	if (catalog.templateCount() <= 0 || !allRequiredTemplatesExist(catalog))
 		return 71;
+	final levelProblemFailure = levelProblemTextFailure(catalog);
+	if (levelProblemFailure != 0)
+		return 80 + levelProblemFailure;
 	final eventArgument = "zone.harbor";
 	final eventEn = catalog.format(Locale0, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
 	final eventEsMx = catalog.format(Locale1, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
@@ -368,6 +422,8 @@ function selfCheck():Int {
 		|| diagnostic.indexOf("5") < 0
 		|| catalog.format(Locale0, new MessageId("scenario.diagnostic.stale-reference"), ["object.gone"]) != "")
 		return 72;
+	if (!speakerRepairsAreReadable(catalog))
+		return 79;
 	final mismatchedPlaceholders = removeFirstOccurrence(ui.bytes.toString(), "{1}");
 	if (!rejectsUi(mismatchedPlaceholders, IncompatibleTypedCatalog))
 		return 73;
@@ -376,6 +432,51 @@ function selfCheck():Int {
 		return 36;
 
 	return negativeChecks();
+}
+
+/**
+	Check the author-facing text of each speaker mistake.
+
+	The exact English texts keep each problem on its own message with its arguments
+	in order. The editor shows at most 150 characters of a diagnostic, so with IDs
+	and a position of realistic length both languages must stay complete there.
+**/
+function speakerRepairsAreReadable(catalog:RuntimeUiCatalog):Bool {
+	final character = new ContentId("caxecraft:browser-guard");
+	final cases:Array<{final problem:ScenarioSpeakerProblem; final text:String;}> = [
+		{
+			problem: Undeclared,
+			text: "Nobody here is speaker voice.workshop-friend. Place that character, or add a speaker line with a portrait. Check line 1147, column 1."
+		},
+		{
+			problem: NotInLevel,
+			text: "Speaker voice.workshop-friend is not in this level. Place it, or add portrait and a character ID to its line. Check line 1147, column 1."
+		},
+		{problem: Repeated, text: "Speaker voice.workshop-friend has more than one speaker line. Keep one and remove the others. Check line 1147, column 1."},
+		{
+			problem: IsPlacedObject,
+			text: "Speaker voice.workshop-friend needs its own ID, because an object uses this one. A placed character needs no portrait. Check line 1147, column 1."
+		},
+		{
+			problem: PortraitNeedsCharacter,
+			text: "Speaker voice.workshop-friend needs one character ID after portrait, for example caxecraft:nia. Check line 1147, column 1."
+		},
+		{
+			problem: UnknownCharacter(character),
+			text: "Speaker voice.workshop-friend: the pack has no character caxecraft:browser-guard. Choose one that it has. Check line 1147, column 1."
+		}
+	];
+	for (entry in cases) {
+		final message = scenarioDiagnosticMessage({
+			coordinate: {line: 1147, column: 1, record: 1147},
+			kind: InvalidSpeaker(new ScenarioId("voice.workshop-friend"), entry.problem)
+		});
+		final english = catalog.format(Locale0, message.message, message.arguments);
+		final spanish = catalog.format(Locale1, message.message, message.arguments);
+		if (english != entry.text || english.length > 150 || spanish.length == 0 || spanish.length > 150)
+			return false;
+	}
+	return true;
 }
 
 /** Verify one feature-owned recipe without mirroring the complete data catalog. */
@@ -447,12 +548,31 @@ function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
 	for (message in requiredCaxeFlowDiagnosticMessageIds())
 		if (!catalog.hasTemplate(message))
 			return false;
+	for (message in requiredLevelProblemMessageIds())
+		if (!catalog.hasTemplate(message))
+			return false;
 	for (message in requiredScenarioDiagnosticMessageIds())
 		if (!catalog.hasTemplate(message))
 			return false;
 	for (message in allEditorFlowUiMessages())
 		if (!catalog.hasTemplate(message.messageId()))
 			return false;
+	for (message in allWorldUiMessages())
+		if (catalog.format(Locale0, message.messageId(), ["7"]).indexOf("7") < 0
+			|| catalog.format(Locale1, message.messageId(), ["7"]).indexOf("7") < 0)
+			return false;
+	for (message in allEditorScreenMessages()) {
+		// A text with too few values would show its marks, for example {1}, to the child.
+		final values = [for (index in 0...editorScreenArgumentCount(message)) 'value$index'];
+		for (locale in [Locale0, Locale1]) {
+			final text = catalog.format(locale, message.messageId(), values);
+			if (text.length == 0 || text.indexOf("{") >= 0)
+				return false;
+			for (value in values)
+				if (text.indexOf(value) < 0)
+					return false;
+		}
+	}
 	for (descriptor in allFlowEventDescriptors())
 		if (!catalog.hasTemplate(descriptor.editorLabel) || !catalog.hasTemplate(descriptor.editorHelp))
 			return false;
@@ -634,6 +754,11 @@ function negativeChecks():Int {
 		return 25;
 	if (!rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("storageCode")], JsonNumber("0")), DuplicateStorageCode))
 		return 38;
+	// Each block has its own place in the editor's row, and only air has none.
+	if (!rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("editorOrder")], JsonNumber("2")), InvalidInvariant)
+		|| !rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("editorOrder")], JsonNumber("0")), InvalidInvariant)
+		|| !rejectsParsedPack(parsed, replaceValue([field("blocks"), index(0), field("editorOrder")], JsonNumber("200")), InvalidInvariant))
+		return 40;
 	final prefabs = nodeAt(parsed, [field("prefabs")]);
 	if (prefabs == null
 		|| !rejectsParsedPack(parsed, replaceValue([field("prefabs")], JsonArray([new ContentJsonNode(JsonNull, prefabs.line, prefabs.column)])),
@@ -648,13 +773,21 @@ function negativeChecks():Int {
 		return 77;
 	if (!rejectsParsedPack(parsed, replaceValue([field("editorObjects"), index(1), field("activeState")], JsonString("caxecraft:other")), InvalidInvariant))
 		return 78;
+	final poses = [field("companions"), index(0), field("poses")];
+	if (!rejectsParsedPack(parsed, removeField(poses, "purr"), MissingField))
+		return 90;
+	if (!rejectsParsedPack(parsed, replaceValue(poses.concat([field("hop"), field("emptyBelowMilli")]), JsonNumber("901")), InvalidInteger))
+		return 91;
+	if (!rejectsParsedPack(parsed, replaceValue([field("companions"), index(0), field("id")], JsonString("caxecraft:enemy")), CrossKindId))
+		return 92;
 	return uiNegativeChecks(minimalUiCatalog());
 }
 
 /** Build a tiny exact root whose unsupported version begins on source line two. */
 function locatedUnsupportedVersionPack():String
 	return '{\n"schemaVersion":3,"logicalPath":null,"packId":null,"packVersion":null,"assetManifestId":null,"assetCells":null,"airBlock":null,'
-		+ '"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"enemies":null,'
+		+
+		'"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"companions":null,"enemies":null,'
 		+ '"drops":null,"effects":null,"editorObjects":null,"prefabs":null,"statefulObjects":null,"states":null,"signals":null}';
 
 /**
@@ -671,8 +804,10 @@ function minimalPack():String
 		+ '{"id":"entities","cells":["mossling-front"]},'
 		+ '{"id":"items","cells":["berries","grass-block"]},{"id":"terrain","cells":["teal-water"]}],'
 		+ '"airBlock":"caxecraft:air","defaultAquaticProfile":"caxecraft:standard","features":["caxecraft:core"],'
-		+ '"blocks":[{"id":"caxecraft:air","storageCode":0,"collision":"passable","edit":"immutable","dropItem":null,"renderProfile":"air"},'
-		+ '{"id":"caxecraft:dirt","storageCode":1,"collision":"solid","edit":"collectable","dropItem":"caxecraft:block-item","renderProfile":"rich-soil"}],'
+		+ '"blocks":[{"id":"caxecraft:air","storageCode":0,"editorOrder":0,"collision":"passable","edit":"immutable","dropItem":null,"renderProfile":"air"},'
+		+
+		'{"id":"caxecraft:dirt","storageCode":1,"editorOrder":1,"collision":"solid","edit":"collectable","dropItem":"caxecraft:block-item","renderProfile":"rich-soil"},'
+		+ '{"id":"caxecraft:sand","storageCode":2,"editorOrder":2,"collision":"solid","edit":"immutable","dropItem":null,"renderProfile":"river-sand"}],'
 		+ '"fluids":[{"id":"caxecraft:water","simulationProfile":"bounded-water","renderProfile":"translucent-voxel","cameraProfile":"clear-submersion",'
 		+ '"audioProfile":"fresh-water","presentation":{"asset":"terrain","cell":"teal-water"}}],'
 		+ '"aquaticProfiles":[{"id":"caxecraft:standard","maximumBreathTicks":120,"breathRecoveryPerTick":4,"horizontalControlMilli":350,'
@@ -682,7 +817,14 @@ function minimalPack():String
 		+ '"icon":{"asset":"items","cell":"grass-block"}},{"id":"caxecraft:gear","maxStack":1,"useProfile":"equip-aquatic","placementBlock":null,'
 		+ '"aquaticProfile":"caxecraft:standard","icon":{"asset":"adventure-items","cell":"tideweave-suit-folded"}},'
 		+ '{"id":"caxecraft:item","maxStack":64,"useProfile":"none","placementBlock":null,"aquaticProfile":null,"icon":{"asset":"items","cell":"berries"}}],'
-		+ '"npcs":[],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
+		+ '"npcs":[],"companions":[{"id":"caxecraft:friend","interactionRadiusMilli":3000,"sizeMilli":800,"poses":{'
+		+ '"sit":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-toward":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-away":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-right":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"hop":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+
+		'"purr":{"presentation":{"asset":"items","cell":"grass-block"},"emptyBelowMilli":50}}}],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
 		+ '"strikeRadiusMilli":3000,"attackRadiusMilli":1400,"windupTicks":8,"recoveryTicks":12,"stepMilli":80,"drop":"caxecraft:drop",'
 		+ '"presentation":{"asset":"entities","cell":"mossling-front"}}],'
 		+ '"drops":[{"id":"caxecraft:drop","item":"caxecraft:item","quantity":1,"pickupRadiusMilli":1500,"presentation":{"asset":"items","cell":"berries"}}],'
@@ -730,7 +872,51 @@ function uiNegativeChecks(ui:String):Int {
 		return 32;
 	if (!rejectsUi(replaceOnce(ui, '"en":"CAXECRAFT  //  C + HAXE"', '"en":""'), InvalidText))
 		return 33;
-	return 0;
+	return uiSizeChecks();
+}
+
+/** Accept a catalog with exactly the largest number of texts, and refuse one more of each kind. */
+function uiSizeChecks():Int {
+	final messages = RuntimeUiCatalog.MAXIMUM_MESSAGES;
+	final templates = RuntimeUiCatalog.MAXIMUM_TEMPLATES;
+	switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(messages, templates))) {
+		case RuntimeUiCatalogReady(catalog):
+			if (catalog.messageCount() != messages || catalog.templateCount() != templates)
+				return 197;
+		case RuntimeUiCatalogRejected(_):
+			return 198;
+	}
+	switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(messages + 1, 1))) {
+		case RuntimeUiCatalogRejected({kind: SchemaListSize("messages", 1, maximum, actual)}) if (maximum == messages && actual == messages + 1):
+		case _:
+			return 199;
+	}
+	// The template limit equals the list limit of the JSON reader, so the reader stops first.
+	return switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(1, templates + 1))) {
+		case RuntimeUiCatalogRejected({kind: SchemaJsonSyntax(JsonCollectionLimitExceeded(maximum))}) if (maximum == templates): 0;
+		case _: 200;
+	}
+}
+
+/** Write a valid catalog with ordered IDs and the given number of texts. */
+function sizedUiCatalog(messages:Int, templates:Int):String
+	return '{"schemaVersion":1,"catalogId":"caxecraft.ui","defaultLocale":"en","locales":["en","es-MX"],"messages":['
+		+ sizedUiEntries(messages)
+		+ '],"templates":['
+		+ sizedUiEntries(templates)
+		+ "]}";
+
+/** Write ordered entries; numbers from 1000 on keep text order equal to number order. */
+function sizedUiEntries(count:Int):String {
+	final output = new StringBuf();
+	for (index in 0...count) {
+		if (index > 0)
+			output.add(",");
+		output.add('{"id":"text-');
+		output.add(Std.string(1000 + index));
+		output.add('","text":{"en":"X","es-MX":"Y"}}');
+	}
+	return output.toString();
 }
 
 /** One exact traversal step through the parser's closed JSON tree. */

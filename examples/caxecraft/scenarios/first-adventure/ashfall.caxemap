@@ -19,6 +19,9 @@ locale en
   message forge_early "THE HAXEFORGE NEEDS BOTH SIDES. OPEN THE EAST WATER GATE AND LOCK THE WEST ROOT SUPPORT."
   message forge_ready "BOTH SIDES ARE READY. THE HAXEFORGE BUILDS A SAFE BRIDGE TO THE BEACON."
   message guide_talk "E  TALK"
+  message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
+  message nia_castle "THE BRIDGE IS OPEN. CROSS IT. FOLLOW THE BLACK STONE ROAD TO THE CASTLE."
+  message nia_finish "BOTH SIDES ARE READY. USE THE HAXEFORGE. THEN LIGHT THE BEACON BY THE BRIDGE."
   message nia_welcome "BROWSER BROKE THE BRIDGE. LOCK THE WEST ROOT SUPPORT AND OPEN THE EAST WATER GATE."
   message object_use "E  USE"
   message objective_anchors_body "OPEN THE EAST WATER GATE. LOCK THE WEST ROOT SUPPORT. YOU CAN USE EITHER ONE FIRST."
@@ -55,6 +58,9 @@ locale es-mx
   message forge_early "LA HAXEFORGE NECESITA LOS DOS LADOS. ABRE LA PUERTA DEL AGUA AL ESTE Y FIJA EL SOPORTE DE RAÍZ AL OESTE."
   message forge_ready "LOS DOS LADOS ESTÁN LISTOS. LA HAXEFORGE CONSTRUYE UN PUENTE SEGURO HASTA EL FARO."
   message guide_talk "E  HABLAR"
+  message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
+  message nia_castle "EL PUENTE ESTÁ ABIERTO. CRÚZALO. SIGUE EL CAMINO DE PIEDRA NEGRA HASTA EL CASTILLO."
+  message nia_finish "LOS DOS LADOS ESTÁN LISTOS. USA LA HAXEFORGE. DESPUÉS ENCIENDE EL FARO JUNTO AL PUENTE."
   message nia_welcome "BROWSER ROMPIÓ EL PUENTE. FIJA EL SOPORTE DE RAÍZ AL OESTE Y ABRE LA PUERTA DEL AGUA AL ESTE."
   message object_use "E  USAR"
   message objective_anchors_body "ABRE LA PUERTA DEL AGUA AL ESTE. FIJA EL SOPORTE DE RAÍZ AL OESTE. PUEDES USAR CUALQUIERA PRIMERO."
@@ -521,6 +527,12 @@ end dialogue
 dialogue dialogue.nia.ashfall
   line speaker guide.nia message nia_welcome
 end dialogue
+dialogue dialogue.nia.castle
+  line speaker guide.nia message nia_castle
+end dialogue
+dialogue dialogue.nia.finish
+  line speaker guide.nia message nia_finish
+end dialogue
 dialogue dialogue.reward
   line speaker guide.nia message reward
 end dialogue
@@ -572,15 +584,23 @@ rule rule.beacon-resets-unfinished-supports priority 90 repeat
   do set-object-state ash.river-sluice caxecraft:waiting
   do dialogue dialogue.beacon.reset
 end rule
-rule rule.both-supports-point-to-forge priority 80 once
+rule rule.beacon-returns-to-the-supports priority 90 repeat
+  when interact ash.bridge-beacon
+  if (all (flag quest.span-forged false) (objective objective.finish-bridge active))
+  do objective objective.finish-bridge hidden
+  do objective objective.cool-anchors active
+end rule
+rule rule.both-supports-point-to-forge priority 80 repeat
   when state-changed quest.river-sluice-ready
   if (all (flag quest.river-sluice-ready true) (flag quest.root-brace-ready true))
+  do objective objective.ask-nia complete
   do objective objective.cool-anchors complete
   do objective objective.finish-bridge active
 end rule
-rule rule.both-supports-point-to-forge-reversed priority 80 once
+rule rule.both-supports-point-to-forge-reversed priority 80 repeat
   when state-changed quest.root-brace-ready
   if (all (flag quest.river-sluice-ready true) (flag quest.root-brace-ready true))
+  do objective objective.ask-nia complete
   do objective objective.cool-anchors complete
   do objective objective.finish-bridge active
 end rule
@@ -610,6 +630,21 @@ rule rule.nia-explains-the-span priority 100 once
   do dialogue dialogue.nia.ashfall
   do objective objective.ask-nia complete
   do objective objective.cool-anchors active
+end rule
+rule rule.nia-repeats-the-castle-road priority 110 repeat
+  when interact guide.nia
+  if (objective objective.reach-castle-road active)
+  do dialogue dialogue.nia.castle
+end rule
+rule rule.nia-repeats-the-forge priority 110 repeat
+  when interact guide.nia
+  if (objective objective.finish-bridge active)
+  do dialogue dialogue.nia.finish
+end rule
+rule rule.nia-repeats-the-supports priority 110 repeat
+  when interact guide.nia
+  if (objective objective.cool-anchors active)
+  do dialogue dialogue.nia.ashfall
 end rule
 rule rule.river-sluice-opens priority 100 repeat
   when interact ash.river-sluice

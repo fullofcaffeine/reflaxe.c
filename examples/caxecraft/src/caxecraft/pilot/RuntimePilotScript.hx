@@ -509,6 +509,10 @@ final class RuntimePilotScript {
 			return KnownRuntimePilotAction(PilotAction.ForwardTurn);
 		if (value == "forward-jump")
 			return KnownRuntimePilotAction(PilotAction.ForwardJump);
+		if (value == "forward-run")
+			return KnownRuntimePilotAction(PilotAction.ForwardRun);
+		if (value == "run")
+			return KnownRuntimePilotAction(PilotAction.Run);
 		if (value == "jump")
 			return KnownRuntimePilotAction(PilotAction.Jump);
 		if (value == "backward-jump")
@@ -577,6 +581,8 @@ final class RuntimePilotScript {
 			return KnownRuntimePilotAction(PilotAction.MenuNext);
 		if (value == "menu-confirm")
 			return KnownRuntimePilotAction(PilotAction.MenuConfirm);
+		if (value == "change-language")
+			return KnownRuntimePilotAction(PilotAction.ChangeLanguage);
 		if (value == "quit")
 			return KnownRuntimePilotAction(PilotAction.Quit);
 		return UnknownRuntimePilotAction;

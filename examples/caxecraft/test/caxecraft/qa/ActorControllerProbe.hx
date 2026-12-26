@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.Inventory;
 import caxecraft.domain.ActorControllerDecision.ActorControllerPlanError;
 import caxecraft.domain.ActorControllerDecision.ActorControllerDecision;
 import caxecraft.domain.ActorControllerEvent;
@@ -89,10 +90,12 @@ function selfCheck():Int {
 				moveX: 1.0,
 				moveZ: 0.0,
 				jump: false,
-				descend: false
+				descend: false,
+				run: false
 			},
 			damagePolicy: CharacterDamagePolicy.Invulnerable,
-			waterUpdateBudget: 0
+			waterUpdateBudget: 0,
+			inventory: Inventory.empty()
 		});
 		if (!approach.committed)
 			return 37;
@@ -246,7 +249,8 @@ function selfCheck():Int {
 		moveX: 0.0,
 		moveZ: 0.0,
 		jump: false,
-		descend: false
+		descend: false,
+		run: false
 	}, CharacterDamagePolicy.Invulnerable);
 	if (rejectedStep.resolved || unbound.receiveLocalPlayerAttack().resolved)
 		return 28;

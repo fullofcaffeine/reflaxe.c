@@ -28,6 +28,13 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadError;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.qa.ClosingWordsProbe.checkClosingWords;
+import caxecraft.qa.VaultMarksProbe.checkVaultMarks;
+import caxecraft.qa.CompanionProbe.checkCompanion;
+import caxecraft.qa.LevelChangeProbe.checkLevelChange;
+import caxecraft.app.LevelProblem.CampaignExitResolution;
+import caxecraft.app.LevelProblem.resolveCampaignExit;
+import caxecraft.qa.LevelProblemProbe.checkLevelProblems;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
@@ -51,6 +58,18 @@ import haxe.io.Bytes;
  *   CAXEMAP pipeline and publish it; publication invariants and the generated-C
  *   ABI observer are the oracle. Dynamic digests prove Eval/native agreement,
  *   not independent truth about one campaign's decoration.
+ *
+ * - Given a small synthetic map loaded as two levels, `LevelChangeProbe` moves
+ *   one player between them; the items that the player had are the oracle.
+ * - Given a small synthetic map with a rule that must fail, `LevelProblemProbe`
+ *   keeps playing it; every ordinary action that still works is the oracle.
+ * - Given the same map and one shipped level, `ClosingWordsProbe` leaves through
+ *   an exit that also speaks; the tick order of talk and exit is the oracle.
+ * - Given the shipped Western Falls, `VaultMarksProbe` presses each mark in each
+ *   state and swims to both gates; lit marks, gates, and talks are the oracle.
+ *
+ * - Given the same map with one companion, `CompanionProbe` walks the player
+ *   through walls, water, level exits, and Test Play; positions are the oracle.
  *
  * The probe intentionally makes no graphical transition, save, editor, ZIP,
  * or arbitrary-campaign claim. Those remain broader owners after this tracer.
@@ -111,6 +130,17 @@ function selfCheck():Int {
 	if (!verifySchemaRejections(schemaFixture()))
 		return 5;
 
+	final levelChangeMap = switch store.read("test/fixtures/caxemap/runtime-level-change.caxemap") {
+		case PackageBytesRead(value): value.bytes;
+		case PackageBytesRejected(_): return 131;
+	};
+	final levelChangeFailure = checkLevelChange(levelChangeMap, initial.registry());
+	if (levelChangeFailure != 0)
+		return levelChangeFailure;
+	final companionFailure = checkCompanion(levelChangeMap, initial.registry());
+	if (companionFailure != 0)
+		return companionFailure;
+
 	final entry = manifest.entryLevel();
 	final forward = manifest.unambiguousTransitionFrom(entry.id);
 	if (manifest.id.text() != "caxecraft:first-adventure" || forward == null || !forward.required)
@@ -121,6 +151,12 @@ function selfCheck():Int {
 	if (manifest.transitionForRequest(forward.destinationLevel, new ScenarioId(forward.exit.text())) != null
 		|| manifest.transitionForRequest(entry.id, new ScenarioId("missing-exit")) != null)
 		return 120;
+	// An exit that the campaign does not know is a message with that exit in the log.
+	switch resolveCampaignExit(manifest, entry, new ScenarioId("missing-exit")) {
+		case ExitUnavailable(detail) if (detail.indexOf("missing-exit") >= 0):
+		case _:
+			return 121;
+	}
 	final destination = manifest.level(forward.destinationLevel);
 	if (destination == null)
 		return 6;
@@ -195,6 +231,19 @@ function selfCheck():Int {
 	}
 	if (active.generationId().value() != 1 || active.publicationCount() != 0)
 		return 14;
+	final levelProblemMap = switch store.read("test/fixtures/caxemap/runtime-level-problem.caxemap") {
+		case PackageBytesRead(value): value.bytes;
+		case PackageBytesRejected(_): return 132;
+	};
+	final levelProblemFailure = checkLevelProblems(levelProblemMap, initial.registry(), store, destination, [missingDestination, staleHashDestination]);
+	if (levelProblemFailure != 0)
+		return levelProblemFailure;
+	final closingWordsFailure = checkClosingWords(levelProblemMap, initial.registry(), store, manifest);
+	if (closingWordsFailure != 0)
+		return closingWordsFailure;
+	final vaultFailure = checkVaultMarks(initial.registry(), store);
+	if (vaultFailure != 0)
+		return vaultFailure;
 
 	final second = switch loadCampaignLevel(store, destination, ContentGenerationId.fromSequence(2), initial.registry(), initial.registry(), player) {
 		case CampaignLevelReady(value): value;

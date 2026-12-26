@@ -5,6 +5,7 @@ import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import reflaxe.c.lowering.CBodyConstructor.CBodyConstructorInput;
 import reflaxe.c.lowering.CBodyLowering.CBodyFunctionInput;
 import reflaxe.c.lowering.CBodyLowering.CBodyInitializerInput;
@@ -358,6 +359,7 @@ private class EscapingThrowWalker {
 		var literalOrdinal = 0;
 
 		function walk(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(literal):
 					walkBody(identity + "#literal" + (literalOrdinal++), ownerContext, sourcePath, true, literal.expr);
@@ -418,6 +420,8 @@ private class EscapingThrowWalker {
 			}
 		}
 
+		if (!literal)
+			CPhaseTiming.recordBodyWalk();
 		walk(body);
 	}
 

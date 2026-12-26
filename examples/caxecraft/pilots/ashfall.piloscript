@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name ashfall-journey
-frames 363
+frames 371
 
 # Enter Adventure and select Ashfall from the runtime campaign catalog. This
 # protects the real title -> campaign -> level boundary without freezing every
@@ -60,16 +60,22 @@ action 296 interact
 expect 299 object-state ash.bridge-gate=caxecraft:open
 
 # The real player crosses the opened timber span and enters the castle-road
-# trigger zone. The campaign carries the same player into the castle courtyard;
+# trigger zone. Nia's closing words come first. The campaign then carries the same player into the castle courtyard;
 # the generic engine does not know which campaign authored that transition.
 action 300 interact
 action 306 interact
 hold 307 338 forward-jump
 hold 339 346 forward
-expect 348 level castle-courtyard
-expect 348 objective objective.read-note
+expect 348 level ashfall
+expect 348 dialogue dialogue.reward
+expect 348 journal journal.castle-road
+expect 348 objective objective.reach-castle-road
+action 349 interact
+action 351 interact
+expect 356 level castle-courtyard
+expect 356 objective objective.read-note
 
-action 353 pause
-checkpoint 353 capture final
-expect 353 screen paused
+action 361 pause
+checkpoint 361 capture final
+expect 361 screen paused
 end
