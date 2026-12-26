@@ -92,13 +92,14 @@ function adoptProfile(state:AquaticState, previous:AquaticProfile, replacement:A
 	};
 }
 
-/** Build input that can request independent upward and downward swimming. */
-function input(moveX:Float, moveZ:Float, ascend:Bool, descend:Bool):CharacterIntent {
+/** Build input for swimming up and down, and for running on dry ground. */
+function input(moveX:Float, moveZ:Float, ascend:Bool, descend:Bool, run:Bool = false):CharacterIntent {
 	return {
 		moveX: moveX,
 		moveZ: moveZ,
 		jump: ascend,
-		descend: descend
+		descend: descend,
+		run: run
 	};
 }
 
@@ -158,7 +159,7 @@ function step(cells:WorldView, original:CharacterBody, aquatic:AquaticState, com
 	final beforeMedium = classifyMedium(aquatic.medium, before);
 	var moved = original;
 	if (beforeMedium == Dry) {
-		moved = stepOnLand(cells, original, landInput(command.moveX, command.moveZ, command.jump));
+		moved = stepOnLand(cells, original, landInput(command.moveX, command.moveZ, command.jump, command.run));
 	} else {
 		final wet = before.submersion;
 		final speed = MIN_WATER_SPEED + WATER_SPEED_RANGE * capability.horizontalControl;
@@ -207,7 +208,7 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	final beforeMedium = classifyMedium(aquatic.medium, before);
 	var moved = original;
 	if (beforeMedium == Dry) {
-		moved = stepOnLandWithCollisions(cells, collisions, original, landInput(command.moveX, command.moveZ, command.jump));
+		moved = stepOnLandWithCollisions(cells, collisions, original, landInput(command.moveX, command.moveZ, command.jump, command.run));
 	} else {
 		final wet = before.submersion;
 		final speed = MIN_WATER_SPEED + WATER_SPEED_RANGE * capability.horizontalControl;

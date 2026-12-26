@@ -35,6 +35,7 @@ enum abstract EditorFocusTarget(Int) {
 	var CameraMode = 21;
 	var Text = 22;
 	var Advanced = 23;
+	var SaveAndLeave = 24;
 }
 
 /**
@@ -87,7 +88,8 @@ function moveFocus(current:EditorFocusTarget, direction:EditorFocusMove):EditorF
 				case TriggerZoneTool: MoreDetails;
 				case MoreDetails: WorldList;
 				case WorldList: Back;
-				case KeepEditing: LeaveWithoutSaving;
+				case KeepEditing: SaveAndLeave;
+				case SaveAndLeave: LeaveWithoutSaving;
 				case LeaveWithoutSaving: KeepEditing;
 			}
 		case Backward:
@@ -115,7 +117,8 @@ function moveFocus(current:EditorFocusTarget, direction:EditorFocusMove):EditorF
 				case TriggerZoneTool: CatalogObjectTool;
 				case WorldList: MoreDetails;
 				case KeepEditing: LeaveWithoutSaving;
-				case LeaveWithoutSaving: KeepEditing;
+				case LeaveWithoutSaving: SaveAndLeave;
+				case SaveAndLeave: KeepEditing;
 			}
 	};
 }

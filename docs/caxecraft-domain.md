@@ -397,6 +397,27 @@ validated content item, effect, game mode, or mod may resolve to stronger
 control, longer breath, underwater mining, or cold protection. This keeps
 mechanics reusable and content data-owned.
 
+A worn suit stays with the player through a level change and a defeat. The
+session keeps one `AquaticEquipment` value, which pairs the item with its
+profile, and `GameView` publishes it. The icon and the breath limit therefore
+come from the same owner. Each level has a new session, so `PlayerBelongings`
+takes the value out of the old session and puts the suit on in the new one. A
+doorway level may be prepared before the player finds the suit; for that reason
+level loading always uses the ordinary profile. Editor Test Play also starts
+with the ordinary profile, and the ordinary game keeps its own session meanwhile.
+Health travels in the same way, but breath does not: each level starts with full
+breath. The header of `PlayerBelongings` lists what travels and what does not.
+
+A companion also travels. `Companion.hx` owns its closed state and its rules, and
+`GameSession` keeps the current value beside the characters. After the first
+request, `PlayerBelongings` brings it through each level change with its order, and
+the new session puts it at a safe place beside the player. A restart of the present
+level from the menu brings it back too, with the order that it had on arrival. In a
+developer build the menu can also choose another level. A jump to a later level takes
+the companion along; a start of the first level from another one is a new adventure
+and leaves it behind. `menuStart` makes this choice, and `CompanionProbe`, a part of
+the campaign-runtime suite, checks it under Eval and as generated C.
+
 The focused `test:caxecraft-aquatics` lane owns the behavior assertions in
 Haxe. It covers dry, shallow, floating, submerged, and waterline states;
 hysteresis; rising and descending; generic enhanced capabilities; breath loss,
@@ -407,7 +428,7 @@ available memory and undefined-behavior sanitizers. Its small C harness only
 prints returned scalar results.
 
 The playable window now advances the bounded scheduler on the fixed clock,
-supports rising and Shift-to-descend swimming, draws the authored pond, blends
+supports rising and Shift-to-descend swimming (both Shift keys, and they run on dry ground), draws the authored pond, blends
 the underwater camera, and presents breath bubbles. Focused Eval/native tests
 still own the detailed rules; the real-Raylib pilot owns presentation when a
 desktop display is available. Audio, Tideweave pickup/equipment, the underwater
@@ -470,8 +491,17 @@ possible in-world path without permitting an accidental infinite loop.
 `CharacterBody` stores a feet-center position, three velocities, and grounded
 state. The controller advances exactly 50 ms per call; wall clock and render
 delta never enter the domain. Input is a small record containing horizontal
-movement and a jump request. The Raylib shell samples real input and feeds a
-fixed-step accumulator rather than changing these semantics.
+movement, a jump request, and a run wish. The Raylib shell samples real input and
+feeds a fixed-step accumulator rather than changing these semantics.
+
+A walk covers 0.20 block in one tick (4.0 blocks per second), a run 0.28 block
+(5.6 blocks per second). Running changes how fast the player moves, never where the
+player can go: only a body that stands on dry ground at the start of a tick runs. The
+tick that jumps and all ticks in the air use the walking speed, so a jump from one
+place always lands in the same place, 3.2 blocks away on level ground. Water ignores
+the run wish. `CharacterPhysics` owns this rule and its two numbers.
+`ranOnDryGround` in `Character.hx` answers whether one tick really used the running
+speed. The boot mark beside the hotbar shows that answer and never the held key.
 
 The character body is an upright axis-aligned bounding box (AABB) with
 half-width 0.30 and height 1.80. Movement is
@@ -646,7 +676,7 @@ functions by default. A caller imports the operation directly, usually with a
 domain-specific alias such as `attemptMining`, instead of creating an empty
 `class Mining` wrapper only to write `Mining.attempt(...)`. This is an important
 Haxe distinction: a packed module organizes source declarations, but is not a
-runtime namespace object. `Recovery`, `Mining`, and `BerryDrop` are the first
+runtime namespace object. `Recovery`, `Mining`, and `ItemDrop` are the first
 representative migration.
 The focused compiler fixture in [function lowering](function-lowering.md)
 proves that this ordinary Haxe form keeps source-shaped split files and emits
@@ -659,7 +689,7 @@ does not authorize a mechanical repository-wide rewrite.
 
 | Classification | Current types | Reason |
 | --- | --- | --- |
-| Migrated | `Recovery`, `Mining`, `BerryDrop`, `SwordCombat`, `CharacterPhysics`, `Aquatics`, `Character`, `Vitals`, `EditorCommandReducer`, `EditorPolicy`, `EditorScenarioFactory`, `EditorScenarioSnapshot`, and `EditorWorldGrid` | Stateless gameplay, domain, and editor operations with stable module-shaped call sites; the character and sword slices also have real non-player consumers. The editor modules keep their result types beside the functions while `EditorSession` remains the supported stateful boundary. |
+| Migrated | `Recovery`, `Mining`, `ItemDrop`, `SwordCombat`, `CharacterPhysics`, `Aquatics`, `Character`, `Vitals`, `EditorCommandReducer`, `EditorPolicy`, `EditorScenarioFactory`, `EditorScenarioSnapshot`, and `EditorWorldGrid` | Stateless gameplay, domain, and editor operations with stable module-shaped call sites; the character and sword slices also have real non-player consumers. The editor modules keep their result types beside the functions while `EditorSession` remains the supported stateful boundary. |
 | Migrate by ownership slice | `CaxecraftAtlas`, `CaxecraftPalette`, `CaxecraftTextures`, `HudDigits`, `RaylibGameInput`, `TerrainAtlas`, `TitleMenu`, `CaxecraftTrace`, `VoxelRaycast`, `World`, `WorldStorage`, `Inventory`, `Mossling`, `PilotScript`, `CaxeFlowClock`, `CaxeFlowValueReader`, `ScenarioLexer`, `ScenarioLimits`, `ScenarioTokenGrammar`, and `ScenarioWriter` | They currently expose only stateless functions/constants over explicit state. Migrate when that subsystem is next changed, after checking target-boundary and generated-C evidence. |
 | Retain as stateful owners | `TerrainChunkCache`, `TerrainRenderer` | Their mutable derived face data has a real lifetime across frames. Classes make that ownership explicit without moving world authority out of `GameSession`. |
 | Retain as a named boundary | `Main`, `GameInputFrames`, `ScenarioMessages`/`ScenarioMessageLookup`, `ScenarioParser`, and `ScenarioValidator` | The current name is an intentional application, factory, lookup, or public parsing/validation boundary. Revisit only with an API-focused reason, not to remove a class count. |

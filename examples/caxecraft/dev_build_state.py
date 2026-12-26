@@ -18,6 +18,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shutil
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -64,6 +67,45 @@ def sha256_file(path: Path) -> str:
         while chunk := source.read(1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def is_link(path: Path) -> bool:
+    """Recognize a symbolic link and the similar junction on Windows."""
+
+    return path.is_symlink() or getattr(path, "is_junction", bool)()
+
+
+def remove_owned_directory(folder: Path, name: str, form: re.Pattern[str]) -> None:
+    """Delete ``folder/name`` only if it is a real directory with our own name.
+
+    ``form`` is the exact pattern of the names that the caller creates. A user
+    can link a cache folder to another place, and a cleanup through that link
+    would delete personal files. Where the system allows it, this function opens
+    the folder and its parent without following links and deletes below the open
+    folder, so a link that appears after a check cannot redirect the deletion.
+    Links inside the deleted directory are removed, never followed. Every
+    refusal is an ``OSError``.
+    """
+
+    if form.fullmatch(name) is None:
+        raise OSError(f"refusing to delete a folder that the launcher did not name: {name}")
+    # This check gives a clear reason. The open folders below give the safety.
+    for path in (folder.parent, folder, folder / name):
+        if is_link(path):
+            raise NotADirectoryError(f"refusing to delete: {path} is a link")
+    if not shutil.rmtree.avoids_symlink_attacks or sys.version_info < (3, 11):
+        shutil.rmtree(folder / name)
+        return
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(folder.parent, flags)
+    try:
+        opened = os.open(folder.name, flags, dir_fd=parent)
+        try:
+            shutil.rmtree(name, dir_fd=opened)
+        finally:
+            os.close(opened)
+    finally:
+        os.close(parent)
 
 
 def _validated_logical(value: str, label: str) -> PurePosixPath:
@@ -125,6 +167,39 @@ def inventory_inputs(inputs: Sequence[InputPath]) -> list[dict[str, object]]:
             records.append(_file_record(logical, candidate))
     records.sort(key=lambda record: str(record["path"]).encode("utf-8"))
     return records
+
+
+def input_identities(inputs: Sequence[InputPath]) -> dict[str, tuple[int, int, int]]:
+    """Note when each input file and folder last changed, without reading it.
+
+    Two equal content hashes do not prove that a file kept its bytes between
+    them: a developer can save an edit and undo it while a compiler reads. The
+    file system still gives a rewritten file a new change time, or a replaced
+    file a new inode, and a folder gets a new change time when a name is added
+    or removed. Windows reports the creation time as ``st_ctime``, so the
+    modification time is part of the value too.
+
+    Keep the result in memory for one build. It differs between checkouts and
+    copies, so it must never enter a request or a stored record.
+    """
+
+    identities: dict[str, tuple[int, int, int]] = {}
+    for item in inputs:
+        for path in (item.path, *item.path.rglob("*")):
+            logical = PurePosixPath(item.logical_name, *path.relative_to(item.path).parts)
+            state = path.lstat()
+            identities[logical.as_posix()] = (state.st_ino, state.st_ctime_ns, state.st_mtime_ns)
+    return identities
+
+
+def touched_input(
+    before: Mapping[str, tuple[int, int, int]], after: Mapping[str, tuple[int, int, int]]
+) -> str | None:
+    """Name one input that was written, replaced, added, or removed in between."""
+
+    changed = [name for name in {*before, *after} if before.get(name) != after.get(name)]
+    # A folder also changes when a file in it does. The longest path is the file.
+    return max(changed, key=lambda name: (name.count("/"), name)) if changed else None
 
 
 def canonical_digest(value: object) -> str:
@@ -251,7 +326,7 @@ def load_state(path: Path) -> tuple[dict[str, object] | None, str | None]:
         return None, "state file is missing"
     try:
         value: object = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError):
         return None, "state file is unreadable or malformed"
     if not isinstance(value, dict):
         return None, "state file is not a JSON object"
@@ -306,7 +381,7 @@ def _first_mapping_difference(expected: object, actual: object, *, family: str) 
     return None
 
 
-def _validate_state_digest(state: dict[str, object]) -> bool:
+def validate_state_digest(state: dict[str, object]) -> bool:
     digest = state.get("sha256")
     body = {key: value for key, value in state.items() if key != "sha256"}
     return isinstance(digest, str) and len(digest) == 64 and digest == canonical_digest(body)
@@ -327,6 +402,36 @@ def _current_external_snapshot(stored: object) -> list[dict[str, object]]:
     return external_file_snapshot(files)
 
 
+def request_difference(
+    stored_request: object,
+    current_request: Mapping[str, object],
+) -> str | None:
+    """Name the first change between two requests, or return None when they match."""
+
+    if not isinstance(stored_request, dict):
+        return "request snapshot is malformed"
+    for family in ("configuration", "environment"):
+        difference = _first_mapping_difference(
+            stored_request.get(family),
+            current_request.get(family),
+            family=family,
+        )
+        if difference is not None:
+            return difference
+    if stored_request.get("tools") != current_request.get("tools"):
+        return "native or launcher tool identity changed"
+    difference = _first_file_difference(
+        stored_request.get("files"),
+        current_request.get("files"),
+        family="build input",
+    )
+    if difference is not None:
+        return difference
+    if stored_request.get("sha256") != current_request.get("sha256"):
+        return "request digest changed"
+    return None
+
+
 def _validated_request(
     *,
     state_path: Path,
@@ -339,57 +444,13 @@ def _validated_request(
         return ReuseDecision(False, load_error or "state file is unavailable"), None
     if state.get("schemaVersion") != STATE_SCHEMA_VERSION or state.get("kind") != STATE_KIND:
         return ReuseDecision(False, "state schema or kind is not supported"), None
-    if not _validate_state_digest(state):
+    if not validate_state_digest(state):
         return ReuseDecision(False, "state digest is invalid"), None
 
-    stored_request = state.get("request")
-    if not isinstance(stored_request, dict):
-        return ReuseDecision(False, "request snapshot is malformed"), None
-    difference = _first_mapping_difference(
-        stored_request.get("configuration"),
-        current_request.get("configuration"),
-        family="configuration",
-    )
+    difference = request_difference(state.get("request"), current_request)
     if difference is not None:
         return ReuseDecision(False, difference), None
-    difference = _first_mapping_difference(
-        stored_request.get("environment"),
-        current_request.get("environment"),
-        family="environment",
-    )
-    if difference is not None:
-        return ReuseDecision(False, difference), None
-    if stored_request.get("tools") != current_request.get("tools"):
-        return ReuseDecision(False, "native or launcher tool identity changed"), None
-    difference = _first_file_difference(
-        stored_request.get("files"),
-        current_request.get("files"),
-        family="build input",
-    )
-    if difference is not None:
-        return ReuseDecision(False, difference), None
-    if stored_request.get("sha256") != current_request.get("sha256"):
-        return ReuseDecision(False, "request digest changed"), None
     return ReuseDecision(True, "build request matches the reusable state"), state
-
-
-def validate_request_reuse(
-    *,
-    state_path: Path,
-    current_request: Mapping[str, object],
-) -> ReuseDecision:
-    """Check whether reused generated C can represent the current build request.
-
-    Native output can be absent or stale because ``--build-only`` replaces it.
-    This check protects later full-state publication without treating that
-    expected native difference as evidence that the generated C is stale.
-    """
-
-    decision, _ = _validated_request(
-        state_path=state_path,
-        current_request=current_request,
-    )
-    return decision
 
 
 def validate_reuse(

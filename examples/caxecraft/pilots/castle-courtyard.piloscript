@@ -21,7 +21,7 @@ expect 18 screen playing
 expect 18 mode adventure
 expect 18 level castle-courtyard
 expect 18 objective objective.read-note
-expect 18 generation 2
+expect 18 generation 3
 expect 18 publications 1
 
 # Read Ceesh's fresh field note on the western edge of the arrival road.

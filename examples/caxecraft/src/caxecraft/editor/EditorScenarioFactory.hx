@@ -7,36 +7,49 @@ import caxecraft.scenario.Scenario.ScenarioMode;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioMessages;
-import caxecraft.scenario.ScenarioGeometry.VoxelSize;
-import caxecraft.scenario.ScenarioWorld.BlockPaletteEntry;
 
 /**
-	Builds a minimal playable draft from ordinary typed Haxe values.
+	Starts editor documents from ordinary typed Haxe values.
 
-	The function has no hidden factory configuration or persistent state. Keeping
-	it at module level makes every input visible and avoids a static-only class
-	whose name would merely repeat the source module.
+	A child's first world comes from a shipped CAXEMAP file, called a starter.
+	`createFromStarter` gives a private copy of that level its own identity and
+	name. The alternative was to place blocks from Haxe code, but level facts
+	then need a rebuild to change and no creator can edit them. `create` remains
+	for focused tools that need the smallest valid document.
+
+	The functions have no hidden configuration or persistent state. Keeping them
+	at module level makes every input visible and avoids a static-only class whose
+	name would merely repeat the source module.
 **/
+/**
+	Give one parsed level a new identity and a plain name.
+
+	The caller transfers `starter` and must not use its arrays again. Terrain,
+	objects, rules, and translated messages stay exactly as the starter author
+	wrote them. The name is literal text, so the creator can edit it directly.
+**/
+function createFromStarter(starter:Scenario, mapId:ScenarioId, title:String):Scenario {
+	return {
+		formatVersion: starter.formatVersion,
+		requiredFeatures: starter.requiredFeatures,
+		optionalFeatures: starter.optionalFeatures,
+		id: mapId,
+		assetPack: starter.assetPack,
+		messages: starter.messages,
+		title: Literal(title),
+		mode: starter.mode,
+		environment: starter.environment,
+		world: starter.world,
+		objects: starter.objects,
+		story: starter.story,
+		flow: starter.flow,
+		extensions: starter.extensions
+	};
+}
+
 /** Create a one-voxel world with one player spawn and optional messages. */
 function create(mapId:ScenarioId, assetPack:LogicalPath, title:ScenarioText, mode:ScenarioMode, airBlock:ContentId, playerSpawnId:ScenarioId,
 		?messageCatalog:ScenarioMessages):Scenario {
-	return createBlank(mapId, assetPack, title, mode, airBlock, playerSpawnId, {width: 1, height: 1, depth: 1}, [], messageCatalog);
-}
-
-/**
-	Create a bounded blank world with an explicit content palette.
-
-	The caller chooses the size and additional block IDs, so the generic editor
-	factory never learns Caxecraft's built-in content. Code zero remains the
-	required air entry and every cell starts as air. `EditorSession.open`
-	performs the authoritative format and content validation before publishing
-	the draft; this function only assembles the typed candidate.
-**/
-function createBlank(mapId:ScenarioId, assetPack:LogicalPath, title:ScenarioText, mode:ScenarioMode, airBlock:ContentId, playerSpawnId:ScenarioId,
-		size:VoxelSize, additionalPalette:Array<BlockPaletteEntry>, ?messageCatalog:ScenarioMessages):Scenario {
-	final palette:Array<BlockPaletteEntry> = [{code: 0, blockType: airBlock}];
-	for (entry in additionalPalette)
-		palette.push({code: entry.code, blockType: entry.blockType});
 	return {
 		formatVersion: 1,
 		requiredFeatures: [new ContentId("caxecraft:core")],
@@ -48,14 +61,14 @@ function createBlank(mapId:ScenarioId, assetPack:LogicalPath, title:ScenarioText
 		mode: mode,
 		environment: null,
 		world: {
-			size: size,
-			palette: palette,
+			size: {width: 1, height: 1, depth: 1},
+			palette: [{code: 0, blockType: airBlock}],
 			chunks: [
 				{
 					id: new ScenarioId("editor.chunk.x0.y0.z0"),
 					origin: {x: 0, y: 0, z: 0},
-					size: size,
-					runs: [{paletteCode: 0, count: size.width * size.height * size.depth}]
+					size: {width: 1, height: 1, depth: 1},
+					runs: [{paletteCode: 0, count: 1}]
 				}
 			],
 			fluids: []

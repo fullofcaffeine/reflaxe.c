@@ -30,6 +30,7 @@ from scripts.raylib.core_binding import (
     haxe_type,
     raylib_metadata,
     read_object,
+    render_function_declaration,
     require_exact_keys,
     require_mapping,
     require_names,
@@ -311,7 +312,7 @@ def render_raw(lock: Mapping[str, object]) -> str:
             rendered_parameters.append(f"{parameter_name}:{haxe_type(parameter.get('type'))}")
         if index:
             lines.append("")
-        lines.append(f"\tpublic static function {name}({', '.join(rendered_parameters)}):{haxe_type(function.get('returnType'))};")
+        lines.append(render_function_declaration(name, rendered_parameters, haxe_type(function.get("returnType"))))
     lines.extend(["}", ""])
     return "\n".join(lines)
 

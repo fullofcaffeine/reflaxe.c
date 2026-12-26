@@ -9,6 +9,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -50,6 +51,14 @@ def progress_line(
         },
         separators=(",", ":"),
     )
+
+
+def setUpModule() -> None:
+    """Keep the real shared compiles of the developer out of these tests."""
+
+    environment = mock.patch.dict(os.environ, {"CAXECRAFT_SHARED_COMPILES": "off"})
+    environment.start()
+    unittest.addModuleCleanup(environment.stop)
 
 
 class CaxecraftCompilerProgressTests(unittest.TestCase):

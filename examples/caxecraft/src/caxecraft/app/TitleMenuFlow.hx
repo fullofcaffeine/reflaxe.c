@@ -1,7 +1,7 @@
 package caxecraft.app;
 
-import caxecraft.app.AppScreen.openEditor;
 import caxecraft.app.AppScreen.openCampaignSelection;
+import caxecraft.app.AppScreen.openMyWorlds;
 import caxecraft.app.AppScreen.startPlaying;
 
 /**
@@ -9,7 +9,7 @@ import caxecraft.app.AppScreen.startPlaying;
  *
  * Keyboard, mouse, controller, and deterministic pilots first describe what
  * the player meant with `TitleMenuCommand`. This module then changes the title
- * state once, so every input source launches Creative, Adventure, or the editor
+ * state once, so every input source launches Creative, Adventure, or My Worlds
  * through the same rule. Raylib remains responsible only for turning physical
  * keys and pointer positions into these commands.
  */
@@ -20,13 +20,17 @@ enum abstract TitleMenuCommand(Int) {
 	var SelectCreative = 2;
 	var SelectAdventure = 3;
 	var ConfirmMode = 4;
-	var OpenEditor = 5;
+	var OpenMyWorlds = 5;
+	var SelectMyWorlds = 6;
 }
 
 /** The title screen and highlighted mode after one semantic menu action. */
 typedef TitleMenuState = {
 	final screen:AppScreen;
 	final mode:GameMode;
+
+	/** True while the third choice, My Worlds, has the highlight. */
+	final myWorldsHighlighted:Bool;
 }
 
 /** Device-neutral inputs collected during one title-menu frame. */
@@ -54,23 +58,34 @@ function applyTitleMenuCommand(state:TitleMenuState, command:TitleMenuCommand):T
 		return state;
 	return switch command {
 		case CycleMode:
-			newState(state.screen, state.mode == GameMode.Creative ? GameMode.Adventure : GameMode.Creative);
+			// Creative, Adventure, My Worlds, and again Creative. Without the third
+			// step, a child with only a keyboard or controller could never build.
+			if (state.myWorldsHighlighted) newState(state.screen, GameMode.Creative,
+				false); else if (state.mode == GameMode.Creative) newState(state.screen, GameMode.Adventure, false); else
+				newState(state.screen, state.mode, true);
 		case SelectCreative:
-			newState(state.screen, GameMode.Creative);
+			newState(state.screen, GameMode.Creative, false);
 		case SelectAdventure:
-			newState(state.screen, GameMode.Adventure);
+			newState(state.screen, GameMode.Adventure, false);
+		case SelectMyWorlds:
+			newState(state.screen, state.mode, true);
 		case ConfirmMode:
-			newState(state.mode == GameMode.Adventure ? openCampaignSelection(state.screen) : startPlaying(state.screen), state.mode);
-		case OpenEditor:
-			newState(openEditor(state.screen), state.mode);
+			if (state.myWorldsHighlighted) newState(openMyWorlds(state.screen), state.mode,
+				true); else newState(state.mode == GameMode.Adventure ? openCampaignSelection(state.screen) : startPlaying(state.screen), state.mode, false);
+		case OpenMyWorlds:
+			newState(openMyWorlds(state.screen), state.mode, true);
 		case None:
 			state;
 	};
 }
 
 /** Build an immutable menu state without exposing a device-specific object. */
-function titleMenuState(screen:AppScreen, mode:GameMode):TitleMenuState
-	return newState(screen, mode);
+function titleMenuState(screen:AppScreen, mode:GameMode, myWorldsHighlighted:Bool = false):TitleMenuState
+	return newState(screen, mode, myWorldsHighlighted);
+
+/** Tell if a player can see a difference, so the menu sound answers it. */
+function titleMenuChanged(before:TitleMenuState, after:TitleMenuState):Bool
+	return before.screen != after.screen || before.mode != after.mode || before.myWorldsHighlighted != after.myWorldsHighlighted;
 
 /**
  * Advance all semantic title-menu choices collected during one frame.
@@ -87,12 +102,14 @@ function advanceTitleMenuFrame(input:TitleMenuFrameInput):TitleMenuState {
 		state = applyTitleMenuCommand(state, TitleMenuCommand.SelectCreative);
 	if (input.pointerChoice == 1)
 		state = applyTitleMenuCommand(state, TitleMenuCommand.SelectAdventure);
+	if (input.pointerChoice == 2)
+		state = applyTitleMenuCommand(state, TitleMenuCommand.SelectMyWorlds);
 	if (input.pointerPressed && input.pointerChoice >= 0)
-		state = applyTitleMenuCommand(state, input.pointerChoice == 2 ? TitleMenuCommand.OpenEditor : TitleMenuCommand.ConfirmMode);
+		state = applyTitleMenuCommand(state, input.pointerChoice == 2 ? TitleMenuCommand.OpenMyWorlds : TitleMenuCommand.ConfirmMode);
 	else if (input.confirmMode)
 		state = applyTitleMenuCommand(state, TitleMenuCommand.ConfirmMode);
 	if (!input.campaignAvailable && state.screen == AppScreen.CampaignSelect)
-		state = newState(input.state.screen, state.mode);
+		state = newState(input.state.screen, state.mode, false);
 	return state;
 }
 
@@ -106,5 +123,5 @@ function advanceTitleMenuFrame(input:TitleMenuFrameInput):TitleMenuState {
 function allowsCampaignTravel(screen:AppScreen, mode:GameMode):Bool
 	return screen == AppScreen.Playing && mode == GameMode.Adventure;
 
-private inline function newState(screen:AppScreen, mode:GameMode):TitleMenuState
-	return {screen: screen, mode: mode};
+private inline function newState(screen:AppScreen, mode:GameMode, myWorldsHighlighted:Bool):TitleMenuState
+	return {screen: screen, mode: mode, myWorldsHighlighted: myWorldsHighlighted};

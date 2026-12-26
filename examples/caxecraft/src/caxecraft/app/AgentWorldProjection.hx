@@ -1,18 +1,22 @@
 package caxecraft.app;
 
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
+import caxecraft.app.CompanionPresentation.companionActivityName;
+import caxecraft.app.WaterSurfaceGeometry.isWater;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.Character;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.RaycastHit;
+import caxecraft.domain.WaterCellCodec.stateInView as waterStateAt;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
-import caxecraft.domain.WorldRead.surfaceY as worldSurfaceY;
+import caxecraft.domain.WorldRead.floorY as worldFloorY;
 import caxecraft.domain.WorldView;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.pilot.AgentWorldObservation.AgentInventorySlot;
 import caxecraft.pilot.AgentWorldObservation.AgentNearbyObservation;
 import caxecraft.pilot.AgentWorldObservation.AgentTargetObservation;
@@ -25,11 +29,11 @@ import caxecraft.pilot.AgentWorldObservation.AgentTerrainColumn;
  * change terrain, or advance content logic. The agent protocol therefore sees
  * the same state as the renderer without receiving mutation authority.
  */
-/** Copy all fixed hotbar slots into stable item IDs and counts. */
+/** Copy all hotbar slots into stable item names and counts. */
 function agentInventory(state:InventoryState):Array<AgentInventorySlot> {
 	final slots:Array<AgentInventorySlot> = [];
 	for (index in 0...Inventory.SLOT_COUNT)
-		slots.push({id: itemName(index), count: Inventory.countAt(state, index), selected: state.selected == index});
+		slots.push({id: itemName(Inventory.itemAt(state, index)), count: Inventory.countAt(state, index), selected: state.selected == index});
 	return slots;
 }
 
@@ -46,12 +50,13 @@ function agentTarget(hit:RaycastHit, world:WorldView):AgentTargetObservation {
 }
 
 /**
- * Describe actors and mechanisms no more than 12 blocks from the player.
+ * Describe actors, mechanisms, and a companion no more than 12 blocks from the player.
  *
  * Authored IDs make this result useful to content tools. Distance and current
- * interaction availability still come from the live session.
+ * interaction availability still come from the live session. A companion can hear
+ * the player only from the front, so the view direction is needed too.
  */
-function agentNearby(session:GameSession, level:PlayableLevelView, player:Character):Array<AgentNearbyObservation> {
+function agentNearby(session:GameSession, level:PlayableLevelView, player:Character, lookX:Float, lookZ:Float):Array<AgentNearbyObservation> {
 	final nearby:Array<AgentNearbyObservation> = [];
 	for (index in 0...level.dialogueActorCount()) {
 		final entityId = level.dialogueActorIdAt(index);
@@ -105,6 +110,21 @@ function agentNearby(session:GameSession, level:PlayableLevelView, player:Charac
 			});
 		}
 	}
+	final companion = session.view().companion;
+	if (companion != null) {
+		final distanceSquared = horizontalDistanceSquaredMilliBlocks(player.body.x, player.body.z, companion.body.x, companion.body.z);
+		if (distanceSquared <= 144000000)
+			nearby.push({
+				id: companion.profile.type.text(),
+				kind: "companion",
+				xMilli: Std.int(companion.body.x * 1000.0),
+				yMilli: Std.int(companion.body.y * 1000.0),
+				zMilli: Std.int(companion.body.z * 1000.0),
+				distanceSquaredMilliBlocks: Std.int(distanceSquared),
+				interactable: session.companionInteractionAvailable(lookX, lookZ),
+				state: companionActivityName(companion)
+			});
+	}
 	return nearby;
 }
 
@@ -129,20 +149,28 @@ private function enemyPhase(session:GameSession, enemyId:EntityId):String {
 	return "missing";
 }
 
-/** Build one clipped surface map with the parser-validated radius. */
-function agentTerrain(world:WorldView, playerCellX:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
+/**
+ * List the floor of each column around the player, clipped at the map edge.
+ *
+ * The search goes down from one block above the player's feet. A tree crown or a
+ * roof higher than that is therefore not a floor. A step of one block, which the
+ * player can jump on, still shows its own height. A wall shows a floor two blocks
+ * above the ground that the player stands on, because the search starts inside it.
+ */
+function agentTerrain(world:WorldView, playerCellX:Int, playerCellY:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
 	final terrain:Array<AgentTerrainColumn> = [];
 	var z = playerCellZ - radius;
 	while (z <= playerCellZ + radius) {
 		var x = playerCellX - radius;
 		while (x <= playerCellX + radius) {
 			if (x >= 0 && x < World.WIDTH && z >= 0 && z < World.DEPTH) {
-				final surfaceY = worldSurfaceY(world, x, z);
+				final floorY = worldFloorY(world, x, playerCellY + 1, z);
 				terrain.push({
 					x: x,
 					z: z,
-					surfaceY: surfaceY,
-					material: surfaceY < 0 ? "air" : blockName(queryWorld(world, World.coord(x, surfaceY, z)))
+					floorY: floorY,
+					material: floorY < 0 ? "air" : blockName(queryWorld(world, World.coord(x, floorY, z))),
+					water: isWater(waterStateAt(world, World.coord(x, floorY + 1, z)))
 				});
 			}
 			x++;
@@ -152,19 +180,18 @@ function agentTerrain(world:WorldView, playerCellX:Int, playerCellZ:Int, radius:
 	return terrain;
 }
 
-/** Convert a hotbar index to its stable item ID. */
-private function itemName(index:Int):String
-	return switch index {
-		case 0: "grass-block";
-		case 1: "dirt-block";
-		case 2: "stone-block";
-		case 3: "haxeforge";
-		case 4: "copper-sword";
-		case 5: "berries";
-		case 6: "bread";
-		case 7: "lantern";
-		case _: "sand-block";
-	};
+/**
+ * Name one hotbar item as agents already know it, without the pack prefix.
+ *
+ * Only one pack is active, so `berries` identifies `caxecraft:berries`. A slot
+ * that never held an item reports `empty`.
+ */
+private function itemName(item:Null<ItemDefinition>):String {
+	if (item == null)
+		return "empty";
+	final id = item.id.text();
+	return id.substring(id.indexOf(":") + 1);
+}
 
 /** Convert one closed terrain value to its stable external spelling. */
 private function blockName(kind:BlockKind):String

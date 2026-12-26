@@ -1,0 +1,4 @@
+-cp .
+-cp ../../../../examples/caxecraft/src
+-lib reflaxe.c
+-main Main

@@ -168,7 +168,9 @@ class CCompiler {
 			final analysisTimer = CPhaseTiming.start(CPWholeProgramAnalysis);
 			final entryFunctionId = CBodyLowering.functionId(input.declarationPath, input.fieldName);
 			CPhaseTiming.startProgressDetail("static initialization analysis");
+			final staticInitializationTimer = CPhaseTiming.startDetail(CDTAnalysisStaticInitialization);
 			final staticInitialization = new CStaticInitializationPlanner().plan(program, entryFunctionId);
+			CPhaseTiming.stopDetail(staticInitializationTimer);
 			CPhaseTiming.stopProgressDetail("static initialization analysis");
 			context.setStaticInitialization(staticInitialization.snapshot);
 			CPhaseTiming.startProgressDetail("reachable function graph analysis");

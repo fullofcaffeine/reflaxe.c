@@ -718,6 +718,59 @@
         "referencePath": "docs/hxrt.md",
         "selectionRoots": [
           {
+            "description": "A reachable ArrayIterator or ArrayKeyValueIterator over an Array whose elements can refer to collected objects.",
+            "id": "gc-array-cursor",
+            "kind": "hxc-ir-operation"
+          }
+        ],
+        "runtimeRationale": "The collector owns no reference counts, so a cursor that crosses calls or returns must register its Array. Arrays without collected elements keep the plain iterator.",
+        "evidence": [
+          "test/differential/array-runtime/run.py",
+          "test/function_lowering/run.py",
+          "test/runtime/runtime-feature-graph/run.py"
+        ],
+        "directAlternative": "Compile-time-known iteration can remain direct control flow when no Iterator value or shared cursor is observable.",
+        "contract": "Keeps a collector-owned Array and its elements reachable until the last alias of its live cursor is released.",
+        "programLocalAlternative": "A closed loop may use a program-local cursor only when the Array stays rooted in the same function."
+      },
+      "dependencies": [
+        "gc",
+        "iterator"
+      ],
+      "id": "gc-iterator",
+      "availability": "compiler-selectable",
+      "symbols": [
+        "hxc_gc_iterator_create_array_pairs",
+        "hxc_gc_iterator_create_array_values"
+      ],
+      "artifacts": [
+        {
+          "sourceSha256": "10b800e780921a359c6c2e11ad58ba72ec80f9ab97b1acee70a9a29e147615be",
+          "kind": "runtime-header",
+          "outputPath": "runtime/include/hxrt/gc_iterator.h",
+          "sourcePath": "runtime/hxrt/include/hxrt/gc_iterator.h"
+        },
+        {
+          "sourceSha256": "de6bc32350c004f0b256f0c0dfff5ba94acf52594ccc51c54cec2eeaf9b59ee5",
+          "kind": "runtime-source",
+          "outputPath": "runtime/src/gc_iterator.c",
+          "sourcePath": "runtime/hxrt/src/gc_iterator.c"
+        }
+      ],
+      "libraries": [],
+      "minimalAllowed": true,
+      "summary": "Live cursors that keep a collector-owned Array alive as one exact root.",
+      "defines": [],
+      "environments": [
+        "freestanding",
+        "hosted"
+      ]
+    },
+    {
+      "documentation": {
+        "referencePath": "docs/hxrt.md",
+        "selectionRoots": [
+          {
             "description": "A reachable StringMap operation whose record value contains collector-managed children.",
             "id": "gc-string-map-operation",
             "kind": "hxc-ir-operation"
@@ -936,17 +989,18 @@
         "hxc_iterator_ref_next_move",
         "hxc_iterator_ref_release",
         "hxc_iterator_ref_release_slot",
-        "hxc_iterator_ref_retain"
+        "hxc_iterator_ref_retain",
+        "hxc_iterator_ref_root_array"
       ],
       "artifacts": [
         {
-          "sourceSha256": "10ec767355e93a45e214b4774435a46496dd2c601f285412bc072af7904a3e51",
+          "sourceSha256": "87e35846e994af7541892da27575105acb9725011f73c2510178c65775c66613",
           "kind": "runtime-header",
           "outputPath": "runtime/include/hxrt/iterator.h",
           "sourcePath": "runtime/hxrt/include/hxrt/iterator.h"
         },
         {
-          "sourceSha256": "0e91aebde34dabf9c59138a6b52c79ef21bba996fd732073d30898694f9e18fe",
+          "sourceSha256": "bb55c82387b447cfd52c63d262c1ea5605881ac0a7ec1e99669b830247bccecd",
           "kind": "runtime-source",
           "outputPath": "runtime/src/iterator.c",
           "sourcePath": "runtime/hxrt/src/iterator.c"
@@ -1963,6 +2017,7 @@
     "enum-value-map",
     "exception",
     "gc",
+    "gc-iterator",
     "gc-string-map",
     "int-map",
     "io",
@@ -2044,7 +2099,7 @@
     "releaseProvenance": {
       "runtimeCStandard": "c11",
       "sourceHashAlgorithm": "sha256",
-      "sourceSetSha256": "e20210373631f74fce7612a39a9eaa1f1856df24ee86253cdbb8763e43fa0271",
+      "sourceSetSha256": "f9065c1af61c532bbe76368dea831556395b61bbf4b74a21d9e69fcceda9834b",
       "publicHeaderCppStandard": "c++17"
     },
     "generatedCodeCompatibility": "same-major",

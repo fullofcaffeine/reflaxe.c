@@ -17,8 +17,8 @@ device-neutral focus order. Enter or Space activates the focused control. A
 high-contrast ring shows the next target.
 
 The Text button, or `T`, opens the complete canonical CAXEMAP document. Source
-edits stay separate until Apply + Format succeeds. Invalid or stale text stays
-editable and cannot replace the visual draft or its last playable snapshot.
+edits stay separate until Apply + Format or Close succeeds. Text with a mistake
+stays open and cannot replace the visual draft or its last playable snapshot.
 
 The native screen can select and edit each horizontal voxel layer. The minus
 and plus controls change only presentation state; they do not create history,
@@ -28,15 +28,88 @@ button starts a fresh ordinary game level from the editor's in-memory CAXEMAP
 bytes. The editor keeps the draft, camera, selection, tools, panels, history,
 and recovery state.
 
-Save and Ctrl/Cmd+S validate the draft, replace its package level, and update
-the campaign, runtime-content, and outer-package receipts as one planned
-operation. The native editor uses one package-backed `EditorSession`; Save and
-the visual controls cannot drift into separate drafts. A failed publication
-keeps the draft, history, and previous clean-state marker so the creator can
-retry. The current visual CaxeFlow slice edits canonical rules; the broader
+Save and Ctrl/Cmd+S write the world to the player's own folder, described in
+[My Worlds](#my-worlds-the-players-own-levels). Save and the visual controls use
+one `EditorSession`, so they cannot drift into separate drafts. A failed save
+keeps the draft, the history, and the last good file so the creator can retry. The current visual CaxeFlow slice edits canonical rules; the broader
 child card library and cutscene editor remain separate work. A local JSON Lines
 process can also open, inspect, edit,
 validate, and save one verified package level.
+
+## My Worlds: the player's own levels
+
+The title's third choice opens **My Worlds**. A child can make a level with one
+more press:
+
+```text
+title -> My Worlds -> + New World -> editor -> Test Play -> editor -> Save
+              ^                                                         |
+              +------------------- Back: the world is in the list <-----+
+```
+
+The list has three kinds of rows. **New World** is first and already selected.
+Saved worlds follow, each with its number, because two worlds may have the same
+name. The last row starts a copy of the shipped Evergrove level. Mouse,
+keyboard, and controller all reach every row.
+
+New World starts from `scenarios/starters/meadow.caxemap`, a small flat level
+with a tree, loose blocks, and berries. It is ordinary CAXEMAP data, so its
+shape can change without a rebuild. The new world can be played at once.
+
+A world exists only in the editor until its first Save. Leaving with unsaved
+work asks **Keep editing**, **Save and leave**, or **Leave without saving**.
+Closing the window asks the same question, and also stops Test Play first. The
+letter Q does not close the game in My Worlds, the editor, or Test Play.
+
+Mistakes in the child's own level do not close the game either. A broken rule
+shows a message in Test Play, and the editor then names that rule. If the engine
+finds a level state that it cannot continue, Test Play stops and returns to the
+draft. The same fault in a campaign level still closes the game.
+
+**The folder.** Each world is one file, `world-001.caxemap` to
+`world-099.caxemap`, in one ordinary content package outside the game's own
+files. The names come from numbers, never from the title, so any title is safe.
+`play.py` selects the folder and writes its path to `caxecraft-user-folder.txt`
+beside the executable. `--user-folder PATH` selects another folder. Pilots and
+agent sessions use an empty isolated folder, so they cannot change real worlds.
+
+**What Save guarantees.** `CreatorWorldStore` writes the new bytes beside the old
+file, reads them back, and then renames them over the old file. Before the
+rename, a failure leaves the old world as it was. No path from this screen writes
+to a shipped level.
+
+Save first reads the draft with the same parser that opens a world. If a name or
+rule could not be read again, Save refuses, the old file stays, and the message
+advises Undo. The editor also refuses such names when they are typed.
+
+If another window changed the same world, or took the same new number, Save uses
+the next free number, keeps both, and shows the new number. If the player's folder
+was moved or deleted, Save says "not saved" and the draft stays open. Each Save
+looks for the folder again, so it works when the folder is back.
+
+Open text fields belong to the Save. If a typed name is refused, nothing is
+saved, the typed name stays in its field, and the message names that field. If
+the name has a space, a capital, or an accent, a second line lists the allowed
+letters. When More Details was closed, it opens again to show the field.
+
+Selecting another object also applies a typed name first. A refused name keeps
+the old object selected, so the creator can repair the name. If the field
+disappears, for example in a smaller window, the typed name is applied. A refused
+name keeps its field visible in every window size.
+
+Closing the Text workspace applies its changes. If they contain a mistake, the
+workspace stays open. The creator then repairs the marked line, or presses Reset
+from Visual to discard the text. Reset asks first, because Undo cannot bring the
+text back. So text never waits behind a closed panel,
+where a later change of the world would make it impossible to apply. The window
+can close while such text is open. Save and Leave then saves the rest of the
+world, stays in the editor, and says that the text is not saved.
+
+The world files are the authority, and the package manifest is derived from them.
+A damaged manifest is moved to `caxecraft.package.damaged.json` and written
+again. More damaged ones get the names `caxecraft.package.damaged-2.json` and so
+on, so none replaces another. A damaged world stays in the list as "needs repair", and its file is not
+changed. The list cannot yet delete, reorder, or share worlds.
 
 ## What this layer owns
 
@@ -173,7 +246,7 @@ of the map.
 ```text
 current CAXEMAP draft
     |
-    | accepted edit / undo / redo / New World
+    | accepted edit / undo / redo / open another world
     v
 cached read-only voxel volume
     |
@@ -259,7 +332,8 @@ The Text button opens advanced source authoring over the same scenario. Press
 `T` from Build or Plan to open or close it. Select a numbered row, edit its
 complete line, then use Apply + Format to publish valid source as one undoable
 document change. Add Line and Delete Line change only the isolated source
-draft. Reset from Visual discards those source-only edits.
+draft. Reset from Visual discards those source-only edits. Close
+applies valid text too, and does not close while the text has a mistake.
 
 Complete replaces only the final bare token on the selected line. Event,
 condition, and action words come from the same typed registries used by the
@@ -272,7 +346,7 @@ as object references.
 
 Apply runs the public UTF-8 decoder, lexer, parser, semantic validator, and
 canonical writer. A source-located diagnostic selects the first failing line.
-Malformed, incomplete, oversized, stale, or semantically invalid source stays
+Malformed, incomplete, oversized, or semantically invalid source stays
 in Text and leaves the visual model, history, selection, and Test Play snapshot
 unchanged. A successful Apply refreshes every visual view from the one typed
 scenario. Syntax colors distinguish structural records, flow events,
@@ -313,6 +387,8 @@ The current controls are:
 
 - use Tab and Shift-Tab to move the visible focus ring through editor controls;
 - press Enter or Space to activate the focused control;
+- while typing in a name, press Enter to apply it or Escape to put the old name
+  back; other keys stay with the text and press no button;
 - use a connected controller's D-pad or left stick to move the same ring;
 - press the south face button to activate or the east face button to return;
 - click inside Build to capture the pointer, then move the mouse to look;
@@ -382,11 +458,10 @@ projection and pixel-edge mapping. The shipped Plan view uses it directly.
 Layer changes copy one compact slice from the cached volume instead of parsing
 or serializing CAXEMAP again.
 
-Opening the editor starts from a copy of the active runtime generation. The
-copy prevents an editor change from changing the running game without a
-validated publication step. The New World button creates a separate 12 by 1 by
-12 draft. Caxecraft supplies its Air and default-editor block IDs at the
-application edge. The reusable editor factory does not know campaign names.
+The editor opens only a world from [My Worlds](#my-worlds-the-players-own-levels):
+a new one, a saved one, or a copy of the shipped level. The running game and
+its shipped levels are never the editor's document. The reusable editor factory
+receives the starter level and the name; it does not know campaign names.
 
 ## Draft versus playable scenario
 
@@ -538,7 +613,9 @@ outside the panel.
 The shared renderer-independent trace projection bounds and classifies source,
 predicate, action, and deferred-event rows. Native Test Play retains the latest
 non-empty bounded trace and draws it under the selected cards after the creator
-returns. A live overlay while the game screen is still open and polished
+returns. When a rule stops the rules, Test Play names that rule and the reason in
+simple words, and the status line of the editor repeats it after the test. The
+next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
 registry-driven field forms with filters and enabled controls remain planned
 work. The current screen is a complete minimal spatial rule editor, not yet the
 complete child-facing card library.
@@ -609,6 +686,10 @@ title, selects layer 2, moves the production camera, paints the first available
 air cell, and saves the resulting package. It applies one valid Text edit, then
 keeps one invalid closing record isolated with its visible diagnostic. It then
 selects the painted cell through `CaxecraftEditorScreen` and `EditorSession`.
+Before Test Play it saves with unconfirmed typing in each kind of field: text
+with a mistake, text followed by a world name, an object name, and a rule name.
+It also selects another object while a name is open, presses Space and Escape
+in every text field, and removes objects whose refused name is still open.
 
 The framebuffer check requires the toolbar, sidebar, scene list, textured
 terrain, sky, and selection outline. It requires enough terrain color variation

@@ -53,6 +53,7 @@ if [[ "$MODE" == "write" ]]; then
 else
 	echo "[guard:hx-format] Checking repository-owned Haxe with formatter $FORMATTER_VERSION..."
 	haxelib run formatter "${sources[@]}" --check
+	python3 "$ROOT_DIR/scripts/lint/raw_binding_format_guard.py"
 fi
 
 echo "[guard:hx-format] OK"

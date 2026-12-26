@@ -117,6 +117,20 @@ managed records, HxcIR records explicit retain/release work: fresh values may
 transfer ownership, borrowed copies retain, and lexical cleanup destroys the
 owned value exactly once.
 
+A choice such as `first ? a : b`, or a `switch` that gives a value, follows the
+same rule. When the record holds a managed field, the selected branch gives the
+result one complete owner: a new record moves, and a borrowed record is retained
+first. The result can then be a field, an argument, a return value or a local.
+The fixture `chosen_managed_records` in the function-lowering suite checks these
+places with sanitizers and requires that every allocation is released.
+
+The compiler refuses a choice when a record only borrows an object that can live
+on the stack, such as `{items: [1], weighed: near}` with an interface field. An
+owner of the record cannot keep that object alive. The same rule applies to a
+variable that each branch assigns. It also refuses some safe local uses, because
+the compiler does not yet follow the borrow through the choice. The fixtures
+`borrowed_record_selection` and `borrowed_record_assignment` check the refusals.
+
 An `Array<Record>` literal uses the Array specialization's same typed
 copy/assign/destroy callbacks. Before the runtime copies a freshly constructed
 managed record into a slot, lowering saves that one owner in an automatic

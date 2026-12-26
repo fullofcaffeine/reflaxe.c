@@ -4,6 +4,7 @@ package reflaxe.c.lowering;
 import haxe.macro.Context;
 import haxe.macro.Type;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CUtf8Order;
 
 /**
@@ -40,6 +41,7 @@ class CBodyFieldReplacement {
 	**/
 	public function discover(body:TypedExpr, inConstructor:Bool):Void {
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TBinop(OpAssign | OpAssignOp(_), target, _):
 					recordTarget(target, inConstructor);
@@ -47,6 +49,7 @@ class CBodyFieldReplacement {
 			}
 			TypedExprTools.iter(expression, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 	}
 
@@ -73,6 +76,7 @@ class CBodyFieldReplacement {
 		function visit(current:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch current.expr {
 				case TFunction(_):
 					return;
@@ -131,6 +135,7 @@ class CBodyFieldReplacement {
 			}
 		}
 		function visit(expression:TypedExpr, open:Bool, inCallback:Bool):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(value):
 					visit(value.expr, false, true);
@@ -147,6 +152,7 @@ class CBodyFieldReplacement {
 					TypedExprTools.iter(expression, child -> visit(child, true, inCallback));
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body, false, false);
 		return result;
 	}

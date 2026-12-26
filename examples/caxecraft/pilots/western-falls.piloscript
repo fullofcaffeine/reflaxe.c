@@ -1,0 +1,83 @@
+PILOSCRIPT 1
+name western-falls-journey
+frames 469
+
+# Enter Adventure and select Western Falls from the runtime campaign catalog. The
+# level menu starts at the campaign entry (Evergrove) and steps through the
+# catalog: Flooded Ruins, Forge Archive, Frostmere, then Western Falls.
+action 0 menu-next
+checkpoint 0 capture title-selection
+
+action 1 menu-confirm
+checkpoint 1 capture campaign-selection
+
+action 2 menu-next
+action 4 menu-next
+action 6 menu-next
+action 8 menu-next
+checkpoint 9 capture level-selection
+expect 9 level western-falls
+
+action 10 menu-confirm
+
+# Follow the road west over the stream bridge to the overlook. The view speaks
+# once; close its message.
+expect 11 objective objective.find-fallskeeper
+hold 11 30 forward-run
+hold 31 40 forward-jump
+hold 41 93 forward-run
+hold 94 104 left-jump
+hold 105 141 forward-run
+hold 142 159 left-jump
+hold 160 184 forward-run
+action 186 interact
+action 188 interact
+
+# Pass Moss and ask the Fallskeeper. He names the order of the four marks:
+# RIVER, LEAF, MOON, FLAME.
+hold 190 198 left-jump
+hold 199 208 forward-run
+hold 209 245 forward-jump
+hold 246 255 forward-run
+hold 256 264 right-jump
+action 265 interact
+expect 267 dialogue dialogue.fallskeeper.marks
+expect 267 objective objective.find-tideweave
+action 267 interact
+action 269 interact
+action 271 interact
+action 273 interact
+action 275 interact
+action 277 interact
+
+# Step down to the bridge and use the marks in this order. Each stone stands on
+# the bridge, so jump over it. A jump over two stones ends between
+# MOON and FLAME. The last mark opens the vault gate.
+hold 279 295 right
+action 296 interact
+hold 298 316 forward-jump
+action 317 interact
+hold 319 348 forward-jump
+hold 349 357 turn-right
+action 358 interact
+hold 360 361 forward
+expect 362 object-state vault.gate=caxecraft:sealed
+action 362 interact
+expect 365 object-state vault.gate=caxecraft:open
+expect 365 dialogue dialogue.vault.open
+action 365 interact
+action 367 interact
+
+# Jump over the rail, dive, and swim through the open gate. The dive
+# must work without mining and with ordinary air.
+hold 369 382 right-jump
+hold 383 394 turn-right
+hold 395 457 forward-descend
+expect 461 dialogue dialogue.tideweave.found
+
+# Close the message, so the last picture shows the vault room and the inventory.
+action 461 interact
+action 463 interact
+expect 467 dialogue none
+checkpoint 467 capture final
+end

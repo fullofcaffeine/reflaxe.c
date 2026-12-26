@@ -692,7 +692,10 @@ report, and preserve the software-rendered image. Both GCC and Clang game
 builds stop at the first AddressSanitizer or UndefinedBehaviorSanitizer finding,
 retain frame pointers for useful stack traces, and enable leak detection. The
 verified Raylib library runs inside that executable, but this lane does not
-rebuild Raylib itself with sanitizer flags. Desktop jobs make compile/link
+rebuild Raylib itself with sanitizer flags. That job also runs a generated Haxe program through
+Raylib's real audio mixer with a null device, which discards every sample, and
+Caxecraft's own sound adapter with damaged and good files.
+Desktop jobs make compile/link
 claims only except for the separately documented Linux virtual-display
 Caxecraft title-and-resize pilot. Normalized JSON evidence retains compiler targets,
 argument arrays, input/output hashes, and actual claim scope without host paths. See

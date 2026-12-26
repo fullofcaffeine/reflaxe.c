@@ -38,15 +38,29 @@
     {
       "id": "controls",
       "text": {
-        "en": "WASD MOVE  1-9 ITEMS  SPACE JUMP/RISE  SHIFT DIVE  E INTERACT  LMB MINE  RMB USE",
-        "es-MX": "WASD MOVER  1-9 OBJETOS  ESPACIO SALTAR/SUBIR  SHIFT BUCEAR  E INTERACTUAR  IZQ MINAR  DER USAR"
+        "en": "WASD MOVE  SHIFT RUN  SPACE JUMP  1-9 ITEMS  E INTERACT  LMB MINE  RMB USE",
+        "es-MX": "WASD MOVER  SHIFT CORRER  ESPACIO SALTAR  1-9 OBJETOS  E INTERACTUAR  IZQ MINAR  DER USAR"
       }
     },
     {
       "id": "controls_gamepad",
       "text": {
-        "en": "LEFT STICK MOVE  RIGHT STICK LOOK  BOTTOM JUMP/RISE  RIGHT DIVE  LEFT INTERACT  RT ATTACK  LT USE  LB/RB ITEMS",
-        "es-MX": "PALANCA IZQ MOVER  PALANCA DER MIRAR  ABAJO SALTAR/SUBIR  DERECHA BUCEAR  IZQUIERDA INTERACTUAR  RT ATACAR  LT USAR  LB/RB OBJETOS"
+        "en": "LEFT STICK MOVE, FULL PUSH RUN  RIGHT STICK LOOK  BOTTOM JUMP  LEFT INTERACT  RT ATTACK  LT USE  LB/RB ITEMS",
+        "es-MX": "PALANCA IZQ MOVER, A FONDO CORRER  PALANCA DER MIRAR  ABAJO SALTAR  IZQUIERDA INTERACTUAR  RT ATACAR  LT USAR  LB/RB OBJETOS"
+      }
+    },
+    {
+      "id": "controls_water",
+      "text": {
+        "en": "IN WATER: SPACE RISE  SHIFT DIVE",
+        "es-MX": "EN EL AGUA: ESPACIO SUBIR  SHIFT BUCEAR"
+      }
+    },
+    {
+      "id": "controls_water_gamepad",
+      "text": {
+        "en": "IN WATER: BOTTOM RISE  RIGHT DIVE",
+        "es-MX": "EN EL AGUA: ABAJO SUBIR  DERECHA BUCEAR"
       }
     },
     {
@@ -68,13 +82,6 @@
       "text": {
         "en": "STORY",
         "es-MX": "HISTORIA"
-      }
-    },
-    {
-      "id": "debug_cells",
-      "text": {
-        "en": "CELLS",
-        "es-MX": "CELDAS"
       }
     },
     {
@@ -421,17 +428,17 @@
       }
     },
     {
-      "id": "editor_name",
-      "text": {
-        "en": "WORLD NAME",
-        "es-MX": "NOMBRE DEL MUNDO"
-      }
-    },
-    {
       "id": "editor_new_world",
       "text": {
         "en": "NEW WORLD",
         "es-MX": "MUNDO NUEVO"
+      }
+    },
+    {
+      "id": "editor_object_name_refused",
+      "text": {
+        "en": "CHANGE THE OBJECT NAME, THEN SAVE. THIS NAME IS ALREADY USED OR NOT ALLOWED.",
+        "es-MX": "CAMBIA EL NOMBRE DEL OBJETO Y GUARDA. YA SE USA O NO ESTÁ PERMITIDO."
       }
     },
     {
@@ -444,8 +451,8 @@
     {
       "id": "editor_ready",
       "text": {
-        "en": "READY — EDITS USE THE REAL CAXEMAP SESSION",
-        "es-MX": "LISTO — LOS CAMBIOS USAN LA SESIÓN CAXEMAP REAL"
+        "en": "READY TO BUILD.",
+        "es-MX": "LISTO PARA CONSTRUIR."
       }
     },
     {
@@ -456,6 +463,13 @@
       }
     },
     {
+      "id": "editor_rule_name_refused",
+      "text": {
+        "en": "CHANGE THE RULE NAME, THEN SAVE. THIS NAME IS ALREADY USED OR NOT ALLOWED.",
+        "es-MX": "CAMBIA EL NOMBRE DE LA REGLA Y GUARDA. YA SE USA O NO ESTÁ PERMITIDO."
+      }
+    },
+    {
       "id": "editor_save",
       "text": {
         "en": "SAVE",
@@ -463,24 +477,38 @@
       }
     },
     {
+      "id": "editor_save_and_leave",
+      "text": {
+        "en": "SAVE AND LEAVE",
+        "es-MX": "GUARDAR Y SALIR"
+      }
+    },
+    {
       "id": "editor_save_failed",
       "text": {
-        "en": "SAVE FAILED — YOUR DRAFT IS STILL OPEN",
-        "es-MX": "NO SE GUARDÓ — TU BORRADOR SIGUE ABIERTO"
+        "en": "NOT SAVED. YOUR WORLD IS STILL OPEN HERE. TRY AGAIN.",
+        "es-MX": "NO SE GUARDÓ. TU MUNDO SIGUE ABIERTO AQUÍ. INTÉNTALO OTRA VEZ."
+      }
+    },
+    {
+      "id": "editor_save_text_waiting",
+      "text": {
+        "en": "THE REST IS SAVED, THIS TEXT IS NOT. FIX THE MARKED LINE, OR PRESS 'RESET FROM VISUAL'.",
+        "es-MX": "EL RESTO SE GUARDÓ, ESTE TEXTO NO. CORRIGE LA LÍNEA MARCADA, O PULSA 'RESTABLECER'."
+      }
+    },
+    {
+      "id": "editor_save_unreadable",
+      "text": {
+        "en": "NOT SAVED. A NAME OR A RULE CANNOT BE READ. PRESS UNDO, THEN SAVE.",
+        "es-MX": "NO SE GUARDÓ. UN NOMBRE O UNA REGLA NO SE PUEDE LEER. PULSA DESHACER Y GUARDA."
       }
     },
     {
       "id": "editor_saved",
       "text": {
-        "en": "SAVED — SAFE TO LEAVE",
-        "es-MX": "GUARDADO — PUEDES SALIR"
-      }
-    },
-    {
-      "id": "editor_scene",
-      "text": {
-        "en": "OBJECTS / RULES",
-        "es-MX": "OBJETOS / REGLAS"
+        "en": "SAVED. YOU CAN LEAVE.",
+        "es-MX": "GUARDADO. PUEDES SALIR."
       }
     },
     {
@@ -491,17 +519,17 @@
       }
     },
     {
-      "id": "editor_stop_test",
-      "text": {
-        "en": "STOP TEST",
-        "es-MX": "DETENER PRUEBA"
-      }
-    },
-    {
       "id": "editor_test",
       "text": {
         "en": "TEST PLAY",
         "es-MX": "PROBAR"
+      }
+    },
+    {
+      "id": "editor_test_stopped",
+      "text": {
+        "en": "THE TEST STOPPED BY ITSELF. YOUR WORLD IS SAFE HERE.",
+        "es-MX": "LA PRUEBA SE DETUVO SOLA. TU MUNDO ESTÁ A SALVO AQUÍ."
       }
     },
     {
@@ -568,17 +596,31 @@
       }
     },
     {
+      "id": "editor_text_discard",
+      "text": {
+        "en": "YES, THROW THEM AWAY",
+        "es-MX": "SÍ, BORRARLOS"
+      }
+    },
+    {
+      "id": "editor_text_discard_question",
+      "text": {
+        "en": "THROW AWAY YOUR TEXT CHANGES?",
+        "es-MX": "SE BORRARÁN TUS CAMBIOS DE TEXTO."
+      }
+    },
+    {
       "id": "editor_text_help",
       "text": {
         "en": "EDIT A LINE; RIGHT COMPLETES AND LEFT JUMPS TO ITS OBJECT. INVALID TEXT STAYS HERE.",
-        "es-MX": "EDITA UNA LÍNEA; DERECHA COMPLETA E IZQUIERDA VA A SU OBJETO. EL TEXTO INVÁLIDO SE QUEDA AQUÍ."
+        "es-MX": "EDITA UNA LÍNEA. DERECHA COMPLETA, IZQUIERDA VA AL OBJETO. EL ERROR QUEDA AQUÍ."
       }
     },
     {
       "id": "editor_text_invalid",
       "text": {
-        "en": "FIX THE MARKED SOURCE; THE VISUAL DRAFT DID NOT CHANGE",
-        "es-MX": "CORRIGE EL CÓDIGO MARCADO; EL BORRADOR VISUAL NO CAMBIÓ"
+        "en": "FIX THE MARKED LINE, OR PRESS 'RESET FROM VISUAL' TO THROW AWAY YOUR TEXT CHANGES.",
+        "es-MX": "CORRIGE LA LÍNEA MARCADA, O PULSA 'RESTABLECER' PARA BORRAR TUS CAMBIOS."
       }
     },
     {
@@ -592,21 +634,14 @@
       "id": "editor_text_reset",
       "text": {
         "en": "RESET FROM VISUAL",
-        "es-MX": "RESTABLECER DESDE LO VISUAL"
-      }
-    },
-    {
-      "id": "editor_text_stale",
-      "text": {
-        "en": "THE VISUAL DRAFT CHANGED; RESET OR REVIEW BEFORE APPLYING",
-        "es-MX": "EL BORRADOR VISUAL CAMBIÓ; RESTABLECE O REVISA ANTES DE APLICAR"
+        "es-MX": "RESTABLECER"
       }
     },
     {
       "id": "editor_text_title",
       "text": {
-        "en": "CAXEMAP TEXT — ADVANCED",
-        "es-MX": "TEXTO CAXEMAP — AVANZADO"
+        "en": "CAXEMAP TEXT (ADVANCED)",
+        "es-MX": "TEXTO CAXEMAP (AVANZADO)"
       }
     },
     {
@@ -614,13 +649,6 @@
       "text": {
         "en": "CAXECRAFT WORLD EDITOR",
         "es-MX": "EDITOR DE MUNDOS CAXECRAFT"
-      }
-    },
-    {
-      "id": "editor_tool_list",
-      "text": {
-        "en": "SELECT;PAINT;ERASE;FILL",
-        "es-MX": "SELECCIONAR;PINTAR;BORRAR;RELLENAR"
       }
     },
     {
@@ -682,15 +710,8 @@
     {
       "id": "editor_valid",
       "text": {
-        "en": "VALID CAXEMAP — READY TO TEST",
-        "es-MX": "CAXEMAP VÁLIDO — LISTO PARA PROBAR"
-      }
-    },
-    {
-      "id": "editor_validate",
-      "text": {
-        "en": "VALIDATE",
-        "es-MX": "VALIDAR"
+        "en": "VALID CAXEMAP. READY TO TEST",
+        "es-MX": "CAXEMAP VÁLIDO. LISTO PARA PROBAR"
       }
     },
     {
@@ -698,6 +719,13 @@
       "text": {
         "en": "WORLD LIST",
         "es-MX": "LISTA DEL MUNDO"
+      }
+    },
+    {
+      "id": "goal_reached",
+      "text": {
+        "en": "GOAL REACHED!",
+        "es-MX": "¡META LOGRADA!"
       }
     },
     {
@@ -731,8 +759,8 @@
     {
       "id": "menu_editor",
       "text": {
-        "en": "WORLD EDITOR",
-        "es-MX": "EDITOR DE MUNDOS"
+        "en": "MY WORLDS",
+        "es-MX": "MIS MUNDOS"
       }
     },
     {
@@ -747,6 +775,27 @@
       "text": {
         "en": "D-PAD CHOOSE   BOTTOM PLAY   START BACK",
         "es-MX": "CRUCETA ELEGIR   ABAJO JUGAR   START VOLVER"
+      }
+    },
+    {
+      "id": "my_worlds_help",
+      "text": {
+        "en": "ARROWS: CHOOSE   ENTER: OPEN   ESC: BACK   L: ESPAÑOL",
+        "es-MX": "FLECHAS: ELEGIR   ENTER: ABRIR   ESC: VOLVER   L: ENGLISH"
+      }
+    },
+    {
+      "id": "my_worlds_no_folder",
+      "text": {
+        "en": "THE GAME CANNOT FIND THE FOLDER FOR YOUR WORLDS.",
+        "es-MX": "EL JUEGO NO ENCUENTRA LA CARPETA DE TUS MUNDOS."
+      }
+    },
+    {
+      "id": "my_worlds_start_failed",
+      "text": {
+        "en": "THIS WORLD COULD NOT START. NOTHING WAS CHANGED.",
+        "es-MX": "ESTE MUNDO NO PUDO EMPEZAR. NADA CAMBIÓ."
       }
     },
     {
@@ -806,6 +855,27 @@
       }
     },
     {
+      "id": "sound_off",
+      "text": {
+        "en": "SOUND OFF  //  M TO TURN ON",
+        "es-MX": "SIN SONIDO  //  M: ACTIVAR"
+      }
+    },
+    {
+      "id": "sound_on",
+      "text": {
+        "en": "SOUND ON  //  M TO TURN OFF",
+        "es-MX": "CON SONIDO  //  M: APAGAR"
+      }
+    },
+    {
+      "id": "sound_unavailable",
+      "text": {
+        "en": "NO SOUND ON THIS COMPUTER",
+        "es-MX": "SIN SONIDO EN ESTE EQUIPO"
+      }
+    },
+    {
       "id": "title_fallback",
       "text": {
         "en": "CAXECRAFT",
@@ -847,6 +917,41 @@
       "text": {
         "en": "Rule or sequence {0} requested an action that this runtime cannot run.",
         "es-MX": "La regla o secuencia {0} solicitó una acción que este motor no puede ejecutar."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.answer-follow",
+      "text": {
+        "en": "MEOW. IVVY COMES WITH YOU.",
+        "es-MX": "MIAU. IVVY VA CONTIGO."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.answer-stay",
+      "text": {
+        "en": "MEW. IVVY WAITS RIGHT HERE.",
+        "es-MX": "MIU. IVVY TE ESPERA AQUÍ."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-follow",
+      "text": {
+        "en": "E  ASK IVVY TO COME ALONG",
+        "es-MX": "E  PÍDELE A IVVY QUE VENGA"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-stay",
+      "text": {
+        "en": "E  ASK IVVY TO WAIT",
+        "es-MX": "E  PÍDELE A IVVY QUE ESPERE"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.purr",
+      "text": {
+        "en": "IVVY PURRS. SHE IS HAPPY.",
+        "es-MX": "IVVY RONRONEA. ESTÁ FELIZ."
       }
     },
     {
@@ -1246,6 +1351,13 @@
       "text": {
         "en": "HAXEFORGE",
         "es-MX": "HAXEFORGE"
+      }
+    },
+    {
+      "id": "editor.asset.caxecraft.ivvy.label",
+      "text": {
+        "en": "IVVY",
+        "es-MX": "IVVY"
       }
     },
     {
@@ -1655,6 +1767,13 @@
       }
     },
     {
+      "id": "editor.flow.name-help",
+      "text": {
+        "en": "USE SMALL LETTERS a TO z. NUMBERS AND DASHES MAY FOLLOW A LETTER.",
+        "es-MX": "EMPIEZA CON UNA LETRA MINÚSCULA. LUEGO USA LETRAS, NÚMEROS Y GUIONES."
+      }
+    },
+    {
       "id": "editor.flow.overlap",
       "text": {
         "en": "{0} overlaps {1}; both can fire. Priority then rule ID decides order.",
@@ -1991,6 +2110,181 @@
       }
     },
     {
+      "id": "level-problem.chosen-level",
+      "text": {
+        "en": "THIS LEVEL COULD NOT OPEN. TRY AGAIN, OR ASK A GROWN-UP FOR HELP.",
+        "es-MX": "ESTE NIVEL NO PUDO ABRIRSE. INTÉNTALO OTRA VEZ O PIDE AYUDA A UN ADULTO."
+      }
+    },
+    {
+      "id": "level-problem.erases-building",
+      "text": {
+        "en": "STARTING AN ADVENTURE ERASES WHAT YOU BUILT. TO KEEP BUILDING, GO BACK AND CHOOSE CREATIVE MODE.",
+        "es-MX": "SI EMPIEZAS UNA AVENTURA, SE BORRA LO QUE CONSTRUISTE. PARA SEGUIR CONSTRUYENDO, REGRESA Y ELIGE MODO CREATIVO."
+      }
+    },
+    {
+      "id": "level-problem.exit-in-test",
+      "text": {
+        "en": "YOU REACHED THE EXIT \"{0}\". IN TEST PLAY YOU STAY IN THIS LEVEL.",
+        "es-MX": "LLEGASTE A LA SALIDA \"{0}\". EN LA PRUEBA TE QUEDAS EN ESTE NIVEL."
+      }
+    },
+    {
+      "id": "level-problem.leave",
+      "text": {
+        "en": "ENTER  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "ENTER  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
+      }
+    },
+    {
+      "id": "level-problem.leave-creative",
+      "text": {
+        "en": "ENTER  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "ENTER  MENÚ. SI EMPIEZAS AVENTURA, SE BORRA LO QUE CONSTRUISTE"
+      }
+    },
+    {
+      "id": "level-problem.leave-creative-gamepad",
+      "text": {
+        "en": "TOP BUTTON  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ. AVENTURA BORRA LO QUE CONSTRUISTE"
+      }
+    },
+    {
+      "id": "level-problem.leave-gamepad",
+      "text": {
+        "en": "TOP BUTTON  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
+      }
+    },
+    {
+      "id": "level-problem.next-level",
+      "text": {
+        "en": "THE NEXT PLACE COULD NOT OPEN. YOU ARE SAFE HERE. WALK AWAY AND COME BACK TO TRY AGAIN.",
+        "es-MX": "EL SIGUIENTE LUGAR NO PUDO ABRIRSE. AQUÍ ESTÁS A SALVO. ALÉJATE Y REGRESA PARA INTENTARLO OTRA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.rules-busy",
+      "text": {
+        "en": "TOO MUCH IS HAPPENING HERE. TRY AGAIN, OR TRY IN ANOTHER SPOT.",
+        "es-MX": "AQUÍ PASAN DEMASIADAS COSAS. INTÉNTALO OTRA VEZ O EN OTRO LUGAR."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. PAUSE TO START THE LEVEL AGAIN.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. HAZ PAUSA PARA EMPEZAR EL NIVEL DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped-creative",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. YOU CAN STILL BUILD AND EXPLORE.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. TODAVÍA PUEDES CONSTRUIR Y EXPLORAR."
+      }
+    },
+    {
+      "id": "level-problem.sign",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. PAUSE TO START AGAIN.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. HAZ PAUSA PARA EMPEZAR DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.sign-creative",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. YOU CAN STILL BUILD.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. TODAVÍA PUEDES CONSTRUIR."
+      }
+    },
+    {
+      "id": "level-problem.sign-creator",
+      "text": {
+        "en": "THE RULES STOPPED. GO BACK TO THE EDITOR TO FIX THEM.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. VUELVE AL EDITOR PARA ARREGLARLAS."
+      }
+    },
+    {
+      "id": "level-problem.stopped",
+      "text": {
+        "en": "THE RULES STOPPED. TOO MANY THINGS HAPPENED AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASARON DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.impossible",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT ASKED FOR SOMETHING THAT CANNOT BE DONE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". PIDIÓ ALGO QUE NO SE PUEDE HACER."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.missing",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT NEEDS \"{1}\", BUT THAT IS NOT THERE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". NECESITA \"{1}\", PERO NO ESTÁ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.too-much",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT DID TOO MANY THINGS AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HIZO DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.waiting",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". TOO MANY TIMERS ARE WAITING.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HAY DEMASIADOS TEMPORIZADORES EN ESPERA."
+      }
+    },
+    {
+      "id": "level-problem.stopped-unknown",
+      "text": {
+        "en": "THE RULES STOPPED. SOMETHING HAPPENED THAT THEY DO NOT KNOW.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASÓ ALGO QUE NO CONOCEN."
+      }
+    },
+    {
+      "id": "my-worlds.copy",
+      "text": {
+        "en": "Copy of {0}",
+        "es-MX": "Copia de {0}"
+      }
+    },
+    {
+      "id": "my-worlds.default-name",
+      "text": {
+        "en": "My World {0}",
+        "es-MX": "Mi mundo {0}"
+      }
+    },
+    {
+      "id": "my-worlds.full",
+      "text": {
+        "en": "YOUR FOLDER HAS {0} WORLDS AND IS FULL.",
+        "es-MX": "TU CARPETA TIENE {0} MUNDOS Y ESTÁ LLENA."
+      }
+    },
+    {
+      "id": "my-worlds.needs-repair",
+      "text": {
+        "en": "World {0} needs repair. Its file is still there.",
+        "es-MX": "El mundo {0} necesita reparación. Su archivo sigue ahí."
+      }
+    },
+    {
+      "id": "my-worlds.saved-as",
+      "text": {
+        "en": "SAVED AS WORLD {0}. THE OTHER WORLD WAS KEPT.",
+        "es-MX": "GUARDADO COMO MUNDO {0}. EL OTRO MUNDO SE CONSERVÓ."
+      }
+    },
+    {
       "id": "scenario.diagnostic.default-locale",
       "text": {
         "en": "Default locale {0} has no message catalog. Check line {1}, column {2}.",
@@ -2159,10 +2453,59 @@
       }
     },
     {
+      "id": "scenario.diagnostic.speaker-is-object",
+      "text": {
+        "en": "Speaker {0} needs its own ID, because an object uses this one. A placed character needs no portrait. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} necesita otro ID: un objeto ya usa este. Un personaje colocado no lleva portrait. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-not-in-level",
+      "text": {
+        "en": "Speaker {0} is not in this level. Place it, or add portrait and a character ID to its line. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} no está en este nivel. Colócalo, o agrega portrait y el ID de un personaje. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-portrait",
+      "text": {
+        "en": "Speaker {0} needs one character ID after portrait, for example caxecraft:nia. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} necesita un ID de personaje después de portrait, por ejemplo caxecraft:nia. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-repeated",
+      "text": {
+        "en": "Speaker {0} has more than one speaker line. Keep one and remove the others. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} tiene más de una línea speaker. Deja una y quita las demás. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-undeclared",
+      "text": {
+        "en": "Nobody here is speaker {0}. Place that character, or add a speaker line with a portrait. Check line {1}, column {2}.",
+        "es-MX": "Nadie aquí es el hablante {0}. Coloca ese personaje, o agrega una línea speaker con portrait. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-unknown-character",
+      "text": {
+        "en": "Speaker {0}: the pack has no character {1}. Choose one that it has. Check line {2}, column {3}.",
+        "es-MX": "Hablante {0}: el paquete no tiene el personaje {1}. Elige uno que sí tenga. Revisa la línea {2}, columna {3}."
+      }
+    },
+    {
       "id": "scenario.diagnostic.stale-reference",
       "text": {
         "en": "Reference {0} does not point to an existing record. Check line {1}, column {2}.",
         "es-MX": "La referencia {0} no apunta a un registro existente. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.talk-after-exit",
+      "text": {
+        "en": "Rule {0} shows the talk {1} when the player is already leaving. Put the talk in the rule that opens the exit.",
+        "es-MX": "La regla {0} muestra la charla {1} cuando el jugador ya se va. Pon la charla en la regla que abre la salida."
       }
     },
     {

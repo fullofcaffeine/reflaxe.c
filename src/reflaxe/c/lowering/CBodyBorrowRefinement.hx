@@ -4,6 +4,7 @@ package reflaxe.c.lowering;
 import haxe.ds.IntMap;
 import haxe.macro.Type;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 
 /**
 	Settle call-bounded borrowing without revisiting typed bodies after the first sweep.
@@ -101,6 +102,7 @@ function refineBorrowing(functions:Array<CBodyBorrowFunction>, resolve:TypedExpr
 				if (!safe)
 					return;
 				visitedNodes++;
+				CPhaseTiming.recordNodeVisit();
 				switch expression.expr {
 					case TCall(callee, arguments):
 						for (argumentIndex in 0...arguments.length)
@@ -123,6 +125,7 @@ function refineBorrowing(functions:Array<CBodyBorrowFunction>, resolve:TypedExpr
 				if (safe)
 					TypedExprTools.iter(expression, visit);
 			}
+			CPhaseTiming.recordBodyWalk();
 			visit(fn.body);
 			final state = parameters[index];
 			if (safe) {

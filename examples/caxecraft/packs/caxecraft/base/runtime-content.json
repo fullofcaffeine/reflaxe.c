@@ -2,28 +2,28 @@
   "assetManifest": {
     "packId": "caxecraft-showcase-v1-draft",
     "schemaVersion": 1,
-    "sha256": "ff978252b44cb07177fe44386c2aec9188fbc70d7e319e127a5614285ea6b2df"
+    "sha256": "43fbc52233f51be4c6504096a33c827c07a43434515fb86ba3cc480aaba8d837"
   },
   "files": [
     {
-      "byteLength": 27229,
+      "byteLength": 33119,
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "sha256": "a4f01f14e59103596e6e35194412718484c49f63b16b2dc79ad8b7ad7c478644"
+      "sha256": "60ddcc44a1ee9c4edcf28ec67a7f9fd9b286281f38117c44e4bd8147ada13f83"
     },
     {
-      "byteLength": 54866,
+      "byteLength": 67034,
       "kind": "ui-catalog",
       "path": "locales/ui.json",
-      "sha256": "d49ced727142bfae036259da57c1922d4b6a0b95d4fd42da1f0a97803585a5d5"
+      "sha256": "983440d31c5ec956eb1ceb4962d195c56c605316f1053ccada5b1e7f23c12e5f"
     },
     {
-      "byteLength": 15610,
+      "byteLength": 23105,
       "kind": "level-map",
       "path": "scenarios/first-playable/map.caxemap",
-      "sha256": "465aa55527f99d2e421c186d40084687e3e851121aaf7a96296a070041e2f4ef"
+      "sha256": "cb2bcad185946015a8988c152c2f33cb9e13099eea21a72b3d831b6bb4835c2f"
     }
   ],
-  "generationSha256": "ab19591ca0df4450bd3246580d057abee0e9e5008ede7a3e1e55809adaa6f7c6",
+  "generationSha256": "cc54399ebcbda38a87f0c1a0205588af838bca75e7de2615516ac37ee9163be9",
   "schemaVersion": 1
 }

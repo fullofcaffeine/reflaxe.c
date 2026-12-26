@@ -67,8 +67,10 @@ class PilotFailure(RuntimeError):
 def check_agent_terminal_response() -> None:
     """Read one final reply from a bounded, ordered checkpoint stream."""
 
-    def read_fixture(values: list[dict[str, object]], state: playable.AgentResponseState) -> dict[str, object]:
-        payload = ("native startup log\n" + "".join(
+    def read_fixture(
+        values: list[dict[str, object]], state: playable.AgentResponseState, log: str = "native startup log\n",
+    ) -> dict[str, object]:
+        payload = (log + "".join(
             "CAXECRAFT_AGENT_OBSERVATION=" + json.dumps(value, ensure_ascii=False) + "\n"
             for value in values
         )).encode("utf-8")
@@ -92,11 +94,11 @@ def check_agent_terminal_response() -> None:
                 )
 
     checkpoint = {
-        "schemaVersion": 1, "sequence": 1, "terminal": False,
+        "schemaVersion": playable.AGENT_OBSERVATION_SCHEMA_VERSION, "sequence": 1, "terminal": False,
         "screenshot": "caxecraft-pilot-runtime-final.png",
     }
     terminal = {
-        "schemaVersion": 1, "sequence": 2, "terminal": True,
+        "schemaVersion": playable.AGENT_OBSERVATION_SCHEMA_VERSION, "sequence": 2, "terminal": True,
         "screenshot": "caxecraft-agent-session.png", "level": "synthetic-é",
     }
     state = playable.AgentResponseState()
@@ -106,9 +108,17 @@ def check_agent_terminal_response() -> None:
     next_response = {**terminal, "sequence": 3}
     if read_fixture([next_response], state) != next_response:
         raise PilotFailure("live observation order did not survive the next batch")
+    # An agent cannot hear, so the reply names each sound that a player would hear.
+    heard = read_fixture(
+        [{**checkpoint, "sequence": 4}, {**terminal, "sequence": 5}], state,
+        log="caxecraft: sound-cue=mine\ncaxecraft: sound-cue=pick-up\n",
+    )
+    if heard != {**terminal, "sequence": 5, "soundCues": ["mine", "pick-up"]}:
+        raise PilotFailure("the live response lost the names of the sound cues")
 
     missing_marker = {key: value for key, value in terminal.items() if key != "terminal"}
     malformed = (
+        ([{**terminal, "schemaVersion": 1}], "unknown observation schema"),
         ([missing_marker], "terminal marker"),
         ([{**terminal, "terminal": "true"}], "terminal marker"),
         ([{**terminal, "sequence": True}], "strictly ordered"),
@@ -152,6 +162,51 @@ def check_agent_terminal_response() -> None:
                 raise
         else:
             raise PilotFailure(f"live response omitted its {expected_error} bound")
+
+
+def check_pilot_sound_log() -> None:
+    """A pilot is silent, so its log must show the right cues and one closed sound owner."""
+
+    cue = "caxecraft: sound-cue="
+    closed = "caxecraft: sound-closed\n"
+    playable.require_pilot_sounds("launch-smoke", closed, "fixture")
+    playable.require_pilot_sounds(
+        "move-jump-edit", f"{cue}mine\nother\n{cue}pick-up\n{cue}place\n{closed}", "fixture"
+    )
+    for log, expected_error in (
+        (f"{cue}mine\n{cue}mine\n{closed}", "sound cues"),
+        (f"{cue}place\n{cue}mine\n{closed}", "sound cues"),
+        (f"{cue}mine\n{cue}place\n", "close"),
+        (f"{cue}mine\n{closed}{cue}place\n", "close"),
+        (f"{cue}mine\n{cue}place\n{closed}{closed}", "close"),
+    ):
+        try:
+            playable.require_pilot_sounds("move-jump-edit", log, "fixture")
+        except playable.PlayFailure as error:
+            if expected_error not in str(error):
+                raise PilotFailure(f"pilot sound log failed for the wrong reason: {error}") from error
+        else:
+            raise PilotFailure(f"pilot sound log admitted a wrong log: {log!r}")
+
+    # Each journey owns its cues. A route without expected cues must still close its sound.
+    menu_only = f"{cue}menu\n{cue}menu\n"
+    for script in ("run", "flooded-ruins"):
+        name = playable.pilot_sound_name("adventure-journey", CASE / f"pilots/{script}.piloscript")
+        playable.require_pilot_sounds(name, menu_only + closed, "fixture")
+        try:
+            playable.require_pilot_sounds(name, menu_only, "fixture")
+        except playable.PlayFailure:
+            pass
+        else:
+            raise PilotFailure(f"{script} may leave its sound owner open")
+    default = playable.pilot_sound_name("adventure-journey", CASE / "pilots/active.piloscript")
+    playable.require_pilot_sounds(default, f"{cue}menu\n{cue}pick-up\n{cue}goal\n{closed}", "fixture")
+    try:
+        playable.require_pilot_sounds(default, menu_only + closed, "fixture")
+    except playable.PlayFailure:
+        pass
+    else:
+        raise PilotFailure("the default journey lost its sound check")
 
 
 def check_pilot_catalog_authority() -> None:
@@ -371,6 +426,68 @@ def check_native_telemetry_decoder() -> None:
         if not isinstance(evidence, dict) or evidence.get("nativeObservedReviewScreenshot") is not True:
             raise PilotFailure("pilot report omitted its positive native capture observation")
 
+        # Travel by key ends on the third prepared level after one publication.
+        travel = playable.pilot_metadata("campaign-travel")
+        report_words[3] = travel.script_code
+        report_words[5] = travel.frame_limit
+        for generation, publications, accepted in ((3, 1, True), (2, 1, False), (3, 2, False)):
+            report_words[40] = generation
+            report_words[41] = publications
+            write_telemetry_fixture(path, report_words)
+            try:
+                playable.build_pilot_report(
+                    state_path=path,
+                    review_screenshot=Path(temporary) / "review.png",
+                    pilot="campaign-travel",
+                    platform_name="linux",
+                    raylib_configuration="memory-software",
+                    renderer="chunk-cache",
+                    benchmark_renderer=False,
+                    sanitizers=False,
+                    cc="cc",
+                    compiler_version="fixture compiler",
+                )
+            except playable.PlayFailure as error:
+                if accepted or "content generation/publications" not in str(error):
+                    raise
+            else:
+                if not accepted:
+                    raise PilotFailure(
+                        f"campaign-travel accepted generation {generation} with {publications} publications"
+                    )
+
+
+def check_forest_picture_needs_no_sky() -> None:
+    """Accept a drawn forest from the travel pilot, but not from a pilot under open sky."""
+    width, height = 1280, 720
+    row = bytearray()
+    for column in range(width):
+        if column < 100:
+            row += bytes((10, 12, 14, 255))
+        elif column < 120:
+            row += bytes((240, 240, 240, 255))
+        else:
+            # Many greens and browns stand in for textured leaves and trunks.
+            row += bytes((60 + column % 7 * 16, 90 + column % 9 * 16, 20 + column % 4 * 16, 255))
+    with tempfile.TemporaryDirectory(prefix="hxc-caxecraft-forest-picture-") as temporary:
+        path = Path(temporary) / "forest.png"
+        playable.write_rgba_png(path, width, height, bytes(row) * height)
+        for pilot, accepted in (("campaign-travel", True), ("smooth-motion", False)):
+            playable.pilot_metadata(pilot)
+            try:
+                playable.validate_smoke_screenshot(
+                    path,
+                    platform_name="linux",
+                    expected_title=False,
+                    expected_open_sky=playable.pilot_ends_under_open_sky(pilot),
+                )
+            except playable.PlayFailure:
+                if accepted:
+                    raise
+            else:
+                if not accepted:
+                    raise PilotFailure(f"{pilot} accepted a picture without open sky")
+
 
 def check_memory_software_capture_normalization() -> None:
     """Lock the pinned software renderer's vertical and channel conversion."""
@@ -572,8 +689,8 @@ def check_hud_presentation_boundary() -> None:
     resources = HUD_RESOURCES.read_text(encoding="utf-8")
     for required in (
         "final hudView:HudView = {",
-        "drawHud(hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);",
-        "static function drawHud(view:HudView, resources:HudResources,",
+        "drawHud(ui, hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);",
+        "static function drawHud(ui:UiText, view:HudView, resources:HudResources,",
     ):
         if required not in app:
             raise PilotFailure(f"CaxecraftApp lost the immutable HUD boundary marker {required!r}")
@@ -612,8 +729,14 @@ def check_outer_application_boundary() -> None:
         "var session = frameLevelOwner.session();",
         "public function run():Void",
         "Raylib.InitWindow(",
-        "while (!quit && !Raylib.WindowShouldClose())",
+        "while (!quit) {",
+        "if (Raylib.WindowShouldClose())",
         "Raylib.CloseWindow();",
+        # A click on the window button must ask while a world has unsaved work.
+        "openWorld.mayCloseGame()",
+        # A broken level must end Test Play, not the game with its open draft.
+        "pausePressed || closeRequested || levelFault)",
+        "if (levelFault && levelFaultClosesGame(screen))",
     ):
         if required not in app:
             raise PilotFailure(f"CaxecraftApp lost native lifetime marker {required!r}")
@@ -758,6 +881,7 @@ def run_probe(locale: str) -> str:
 def main() -> int:
     try:
         check_pilot_catalog_authority()
+        check_pilot_sound_log()
         check_domain_runner_failure_path()
         check_target_neutral_boundary()
         check_hud_presentation_boundary()
@@ -766,6 +890,7 @@ def main() -> int:
         check_motion_interpolation_boundary()
         check_native_telemetry_decoder()
         check_agent_terminal_response()
+        check_forest_picture_needs_no_sky()
         check_memory_software_capture_normalization()
         check_native_sanitizer_profile()
         check_renderer_pilot_compatibility()
