@@ -117,6 +117,7 @@
 #include "hxc/modules/caxecraft/domain/Aquatics.h"
 #include "hxc/modules/caxecraft/domain/AxisMove.h"
 #include "hxc/modules/caxecraft/domain/BlockKind.h"
+#include "hxc/modules/caxecraft/domain/CameraSight.h"
 #include "hxc/modules/caxecraft/domain/CaxecraftTrace.h"
 #include "hxc/modules/caxecraft/domain/Character.h"
 #include "hxc/modules/caxecraft/domain/CharacterBody.h"

@@ -126,6 +126,8 @@ import caxecraft.app.ConversationFlow.ConversationState;
 import caxecraft.app.ConversationFlow.advanceConversation;
 import caxecraft.app.ConversationFlow.beginConversation;
 import caxecraft.app.ConversationFlow.queueTalk;
+import caxecraft.domain.CameraSight.PLAYER_VIEW_DEGREES;
+import caxecraft.domain.CameraSight.cameraSight;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.Character;
@@ -2074,7 +2076,7 @@ final class CaxecraftApp {
 			final eyeY = cameraView.positionY;
 			final eyeZ = cameraView.positionZ;
 			final camera = Camera3D.make(Vector3.fromFloat(eyeX, eyeY, eyeZ), Vector3.fromFloat(cameraView.targetX, cameraView.targetY, cameraView.targetZ),
-				Vector3.fromFloat(0.0, 1.0, 0.0), c.Float32.fromFloat(70.0), CameraProjection.Perspective);
+				Vector3.fromFloat(0.0, 1.0, 0.0), c.Float32.fromFloat(PLAYER_VIEW_DEGREES), CameraProjection.Perspective);
 			#if caxecraft_pilot
 			var visibleBlocks = 0;
 			var terrainDrawCalls = 0;
@@ -2197,7 +2199,8 @@ final class CaxecraftApp {
 				// Draw solid authored props before transparent billboards. A sprite can
 				// then be hidden by a wall without its transparent rectangle reserving
 				// depth that a later prop needs.
-				drawStatefulObjects(contentRegistry, session, levelView, entityTexture, entityTextureReady, itemTexture, itemTextureReady,
+				final sight = cameraSight(cameraView, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+				drawStatefulObjects(sight, contentRegistry, session, levelView, entityTexture, entityTextureReady, itemTexture, itemTextureReady,
 					adventureItemTexture, adventureItemTextureReady, terrainTexture, terrainTextureReady, runtimeTextures, runtimeModels, modelAnimations,
 					frameLevelOwner.generationId().value(), completedTicks);
 				if (cameraView.avatarVisible)

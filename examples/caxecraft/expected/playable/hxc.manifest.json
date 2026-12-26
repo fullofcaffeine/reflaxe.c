@@ -131,6 +131,7 @@
       "src/modules/caxecraft/content/hosted/PosixPackageApi.c",
       "src/modules/caxecraft/domain/ActorControllerScheduler.c",
       "src/modules/caxecraft/domain/Aquatics.c",
+      "src/modules/caxecraft/domain/CameraSight.c",
       "src/modules/caxecraft/domain/CaxecraftTrace.c",
       "src/modules/caxecraft/domain/Character.c",
       "src/modules/caxecraft/domain/CharacterPhysics.c",
@@ -357,6 +358,7 @@
       "include/hxc/modules/caxecraft/domain/Aquatics.h",
       "include/hxc/modules/caxecraft/domain/AxisMove.h",
       "include/hxc/modules/caxecraft/domain/BlockKind.h",
+      "include/hxc/modules/caxecraft/domain/CameraSight.h",
       "include/hxc/modules/caxecraft/domain/CaxecraftTrace.h",
       "include/hxc/modules/caxecraft/domain/Character.h",
       "include/hxc/modules/caxecraft/domain/CharacterBody.h",
@@ -605,6 +607,7 @@
         "ownerModulePaths": [
           "caxecraft.app.CaxecraftEditorScreen",
           "caxecraft.app.CompanionPresentation",
+          "caxecraft.domain.CameraSight",
           "caxecraft.domain.Companion",
           "caxecraft.domain.PlayerCamera",
           "caxecraft.input.GamepadInput",
@@ -740,7 +743,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "10341840ade751b2124839823467c6a13e758f1f9c087405bd11cb9a17a2bcb1",
+      "sha256": "fa95c49abeab71369b4a0a6aca709421ca1b74ff8092088d065ab7ac994d5f75",
       "path": "cmake/CMakeLists.txt",
       "kind": "cmake-adapter"
     },
@@ -772,7 +775,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "ebefaaa29d244f467f477fcca3b1e900419b2ddcbafc4d09060e7cfb3abe691b",
+      "sha256": "df3058a06b3db4538312f5e7176437f5676326f5f72cfa3cd1ebb90d4a70a8b6",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },
@@ -804,7 +807,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "1fe5ca98847ff12c81dccb21764aca61a7bd33548d99ec5c6fad790c31cc334c",
+      "sha256": "227bac85826a34f245d6309ed38dfcac7bb70df9c94649a55fafd9ac3f343506",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -820,7 +823,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "1278858d2323929e77f614ddf31551122e42087b63f1cac15864ae024d259e84",
+      "sha256": "5a7b32547c4ea8fc7608c3fff35302e24c80fdf7d40f0db7e332f5856b4b1e60",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -852,7 +855,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "3afe2efbc8a463e6188a7c99bcf8aaa2273ec9d07624dfc37f969686c01890ec",
+      "sha256": "c1c0ad56e2b242244baa1be8552d6886b623a98a490ecf6d6c1c9ac2bd6bb7b8",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -866,7 +869,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "c7a1ccb25b34219e08badc7c137a20009922334d3b075cc57ff5931dd214b447",
+      "sha256": "5848c9158c5a0403f90e10ed413d5baf85d333e9d78744922e73d12701742839",
       "path": "include/hxc/detail/program_types.h",
       "kind": "private-header"
     },
@@ -1496,7 +1499,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "60f8e9cd987f7e7a0c9686701315f1de3b0fe218e9c32075180b861186fcee14",
+      "sha256": "cfe61077e7ca45f621fed4da363d780126234ab8c046daefc764700a3a7db1b6",
       "path": "include/hxc/modules/caxecraft/app/RuntimeVoxelModelCatalog.h",
       "kind": "private-header"
     },
@@ -1538,7 +1541,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8d19d93c29ab55fe3fed89ec68133465f917220973bc82960f1162480c43269a",
+      "sha256": "bad9730f1445e1dd44e054393dacbdae03e472be25b0cddc7fc5b7932a0085a6",
       "path": "include/hxc/modules/caxecraft/app/StatefulObjectRenderer.h",
       "kind": "private-header"
     },
@@ -2492,6 +2495,20 @@
       },
       "sha256": "44557d78d135b29f2b5782eb35bb89c38042f21ddb6b067a206bf9af40c8cbd1",
       "path": "include/hxc/modules/caxecraft/domain/BlockKind.h",
+      "kind": "private-header"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "b73a34e5a7c0ada29499f3068b154e37da0daa8d918988ac236ce854c754ae90",
+      "path": "include/hxc/modules/caxecraft/domain/CameraSight.h",
       "kind": "private-header"
     },
     {
@@ -4562,7 +4579,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "227f8b50998271182fcf22437a6698b134191fd4ff9af6c8c27a131861504a9e",
+      "sha256": "654d7140888acc085e0a2e3d336e14af7bd62615f2de9e613d772b834b24510c",
       "path": "include/hxc/program.h",
       "kind": "private-header"
     },
@@ -4578,7 +4595,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "3d30b512c3b0933a507deb445f5e6bae3ceaed93e9e78aac6bb15044f8bfc4d3",
+      "sha256": "3bba93bb77ebcf28ef9151831d589b199c6802a94d314c06aa3e03ada861ad6c",
       "path": "meson.build",
       "kind": "meson-adapter"
     },
@@ -5308,7 +5325,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "ea1e24022a027cf209a74db7b430bf173d64b9d62d08066ec8cf0c8a32c51b69",
+      "sha256": "f3382cc8ecb7b8356dc4ee38a33e9bc00fc898907e54f9999f1bd403ae4fbf0f",
       "path": "src/hxc/support.c",
       "kind": "source"
     },
@@ -5448,7 +5465,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "1ea32bf9e3788e1cd4cd7ffa37082aa1401bcbcb5769cdebec24fa03a3f5ccb1",
+      "sha256": "c0008a028265f5c27b910fe342aeea987dda97c848c37adf49b5635fc784b2dd",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -5896,7 +5913,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "0b198150fe856ab0612800158041ecb69e6b8d2e6412e8ee33916a9528429d23",
+      "sha256": "41e2a77022b46372d55eb4c49e017f88aaf4441012cf24053dabe0689ca10ec6",
       "path": "src/modules/caxecraft/app/RuntimeVoxelModelCatalog.c",
       "kind": "source"
     },
@@ -5938,7 +5955,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "e1e00c2d9978e3645ca572192a8ccbec4f8f5604e44cb7ed9fb9be812f504b7a",
+      "sha256": "4e0b7a83b163de1d05e0d80e322592ce616c627227a880c3408e0f97c6f11c75",
       "path": "src/modules/caxecraft/app/StatefulObjectRenderer.c",
       "kind": "source"
     },
@@ -6612,6 +6629,20 @@
       },
       "sha256": "8ca3390d64e4bf7b0dced140119af24aea754a26a77dad5e30fee2bb1fda32e8",
       "path": "src/modules/caxecraft/domain/Aquatics.c",
+      "kind": "source"
+    },
+    {
+      "licensing": {
+        "rationale": "user-license-not-declared",
+        "licenseConcluded": "NOASSERTION",
+        "noticeFiles": [],
+        "projectCopyrightClaim": false
+      },
+      "provenance": {
+        "production": "compiled-program"
+      },
+      "sha256": "a14c6b3dcc1ab87beba50cf7211787fda7cae016f749609fa1f57bd61d1d04d0",
+      "path": "src/modules/caxecraft/domain/CameraSight.c",
       "kind": "source"
     },
     {

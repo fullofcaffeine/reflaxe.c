@@ -555,9 +555,11 @@ npm run test:caxecraft-player-camera
 ```
 
 It proves both camera modes, obstruction shortening, the safe zero-look
-fallback, and the unchanged gameplay aim ray. It selects only the small array
-runtime needed by its authored-collision input; it does not select reflection
-or the general object runtime.
+fallback, and the unchanged gameplay aim ray. It also proves which level objects
+the game may leave out of a picture: only an object that lies completely outside
+it, also at the edge of the screen, and never because it is far away. It selects
+only the small array runtime needed by its authored-collision input; it does not
+select reflection or the general object runtime.
 The `smooth-motion` native pilot additionally walks and jumps through the real
 outer loop at deterministic 8, 17, and 25 ms display intervals. It requires a
 camera sample strictly between committed positions and an airborne final
