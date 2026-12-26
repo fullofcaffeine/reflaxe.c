@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name western-falls-journey
-frames 463
+frames 469
 
 # Enter Adventure and select Western Falls from the runtime campaign catalog. The
 # level menu starts at the campaign entry (Evergrove) and steps through the
@@ -74,5 +74,10 @@ hold 369 382 right-jump
 hold 383 394 turn-right
 hold 395 457 forward-descend
 expect 461 dialogue dialogue.tideweave.found
-checkpoint 461 capture final
+
+# Close the message, so the last picture shows the vault room and the inventory.
+action 461 interact
+action 463 interact
+expect 467 dialogue none
+checkpoint 467 capture final
 end
