@@ -1,5 +1,6 @@
 {
   "selectedFeatures": [],
+  "reasonOwners": [],
   "directDecisions": [
     "bounded-haxe-enum-values",
     "closed-anonymous-value-records",
@@ -68,7 +69,7 @@
   "features": [],
   "artifactDetails": [],
   "status": "analyzed-runtime-free",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "diagnosticProvenance": "direct-define:hxc_runtime_diagnostics",
   "symbols": [],
   "diagnosticMode": "off",
@@ -79,6 +80,6 @@
   "requestedPolicy": "none",
   "defines": [],
   "planPurpose": "compiler-program",
-  "algorithm": "hxc-runtime-plan-v2",
+  "algorithm": "hxc-runtime-plan-v3",
   "policyProvenance": "direct-define:hxc_runtime"
 }

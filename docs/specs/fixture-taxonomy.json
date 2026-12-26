@@ -992,8 +992,9 @@
       "assertions": [
         "the typed registry validates stable IDs, is byte-identical across discovery order, and rejects unknown or cyclic dependencies with canonical HXC9000 evidence",
         "every root and transitive selected feature retains source-reason IDs while manual constraints cannot add unused code or remove required dependencies",
+        "a new module, moved declarations, and one more equal operation leave existing reason IDs and relative places unchanged in cold and warm compiler-server builds; generic copies, inlined code, accessors, and macro-made fields keep Haxe declaration owners, and full and summary reports agree",
         "auto, minimal, none, availability, environment, native-only, and reserved-feature policy boundaries emit deterministic HXC2000 evidence; none retains every sorted blocker, typed source fact, alternative, and root-to-leaf dependency chain",
-        "schema-2 empty plans include the nested whole-program eligibility proof, and missing, runtime-intent-bearing, or tampered proofs fail before runtime artifact reads",
+        "schema-3 empty plans include the nested whole-program eligibility proof, and missing, runtime-intent-bearing, or tampered proofs fail before runtime artifact reads",
         "alloc-only, typed-array, Bytes, object-descriptor, collector, and full-string native plans plus the compiler-selected literal-I/O plan package, compile, link, and run exact dependency closures while omitted sources and symbols remain absent",
         "the production compiler retains positive empty primitive plans and selects only runtime-base, status, string-literal, and io for hosted literal output"
       ]

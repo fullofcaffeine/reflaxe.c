@@ -781,7 +781,7 @@ class CProjectEmitter {
 		if (runtimePlan.schemaVersion != RuntimeFeaturePlanner.PLAN_SCHEMA_VERSION
 			|| runtimePlan.algorithm != RuntimeFeaturePlanner.PLAN_ALGORITHM
 			|| runtimePlan.planPurpose != RuntimePlanningPurpose.CompilerProgram) {
-			fail("direct executable emission requires a compiler-program hxc-runtime-plan-v2 analysis");
+			fail("direct executable emission requires a compiler-program hxc-runtime-plan-v3 analysis");
 		}
 		if (runtimePlan.profile != plan.profile
 			|| runtimePlan.environment != plan.environment

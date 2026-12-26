@@ -148,7 +148,10 @@ uses no runtime. Read it in this order:
    compiler program. `analyzed-native-seed-features` belongs only to independent
    native fixtures.
 3. `rootReasons` answers *why*. Each record names the feature, exact operation,
-   semantic kind, typed surface, normalized source span, and any safe alternative.
+   semantic kind, typed surface, owning Haxe declaration, source places, and any
+   safe alternative. `reasonOwners` gives the file and first line of each owner.
+   A place such as `+3:12..+3:40` counts lines from that first line; see
+   [stable reason names](runtime-feature-planning.md#stable-reason-names).
 4. `selectedFeatures` answers *what*. `root: true` identifies direct semantic
    requests; `root: false` identifies propagated dependencies. `reasonIds`
    links both back to `rootReasons`.

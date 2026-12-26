@@ -8,11 +8,10 @@ import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
 import reflaxe.c.ir.HxcIRTraversal.walkHxcIR;
 import reflaxe.c.ir.HxcIRValidator.ValidatedHxcIRProgram;
 import reflaxe.c.ir.HxcSourceSpan;
-import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeFeatureId;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReachabilityEvidence;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementAnalysis;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementCandidate;
-import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementReason;
+import reflaxe.c.runtime.RuntimeReasonIdentity.joinRuntimeReasons;
 
 /**
  * Names one runtime operation found while walking validated HxcIR.
@@ -44,7 +43,7 @@ private class RuntimeIntentObservation {
  *
  * This is request-local derived data, not a cache shared between compilations.
  * `observationIdentity` matches the HxcIR operation. `reasonIdentity` also
- * includes the descriptive kind, surface, and alternative, so exact duplicate
+ * includes the descriptive kind, surface, alternative, and owner, so exact duplicate
  * reasons collapse while distinct reasons at one source point remain visible.
  * Keeping both strings beside the candidate avoids rebuilding source spans in
  * hot comparators.
@@ -57,7 +56,7 @@ private class RuntimeCandidateEntry {
 	public function new(candidate:RuntimeRequirementCandidate) {
 		this.candidate = candidate;
 		this.observationIdentity = '${candidate.featureId.text()}\x00${candidate.operationId}\x00${candidate.source.display()}';
-		this.reasonIdentity = '$observationIdentity\x00${candidate.kind}\x00${candidate.surface}\x00${candidate.alternative == null ? "" : candidate.alternative}';
+		this.reasonIdentity = '$observationIdentity\x00${candidate.kind}\x00${candidate.surface}\x00${candidate.alternative == null ? "" : candidate.alternative}\x00${candidate.owner.id}';
 	}
 }
 
@@ -197,21 +196,20 @@ class RuntimeRequirementAnalyzer {
 			matching.push(entry.candidate);
 		}
 		final observedIdentities:Map<String, Bool> = [];
-		final reasons:Array<RuntimeRequirementReason> = [];
+		final reconciled:Array<RuntimeRequirementCandidate> = [];
 		for (observation in uniqueObservations) {
 			final matching = candidatesFor(candidatesByObservation, observation);
 			final observationCount = requiredCount(observationCounts, observation.identity);
+			// Both sides are compared by feature, operation, and place. HxcIR does not
+			// know the owning declaration, so too many reasons at one place stop the
+			// build, but a second owner that is missing there is not noticed here.
 			if (matching.length > observationCount) {
 				internal('${matching.length} distinct runtime source reasons describe only $observationCount reachable `${observation.operationId}` operation(s) at `${observation.source.display()}`',
 					[observation.featureId]);
 			}
 			observedIdentities.set(observation.identity, true);
-			for (candidate in matching) {
-				final index = reasons.length;
-				reasons.push(new RuntimeRequirementReason('runtime.${observation.featureId}.${observation.operationId}.$index',
-					RuntimeFeatureId.parse(observation.featureId), observation.operationId, candidate.kind, candidate.surface, observation.source,
-					candidate.alternative));
-			}
+			for (candidate in matching)
+				reconciled.push(candidate);
 		}
 		for (entry in candidates) {
 			final candidate = entry.candidate;
@@ -220,7 +218,7 @@ class RuntimeRequirementAnalyzer {
 					[candidate.featureId.text()]);
 			}
 		}
-		return new RuntimeRequirementAnalysis(reasons,
+		return new RuntimeRequirementAnalysis(joinRuntimeReasons(reconciled),
 			new RuntimeReachabilityEvidence(program.modules.length, typeInstanceCount, reachability.functionCount, reachability.blockCount,
 				reachability.instructions.length, reachability.cleanupActions.length, observations.length));
 	}

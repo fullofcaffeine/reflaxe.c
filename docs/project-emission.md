@@ -181,7 +181,7 @@ The emitter owns these independently versioned sidecars:
   required audit lanes keep the full default;
 - `hxc.runtime-plan.json`: either the structural fixture's explicit
   `placeholder-no-runtime-analysis`, with no fabricated proof, or the admitted
-  direct executable's schema-2 `hxc-runtime-plan-v2`
+  direct executable's schema-3 `hxc-runtime-plan-v3`
   analyzed record. Primitive, closed-record, concrete-class, bounded
   constructor, bounded enum, and direct-import graphs use
   `analyzed-runtime-free`; literal
@@ -203,7 +203,7 @@ The emitter owns these independently versioned sidecars:
   explicit `-D hxc_runtime_report=summary` interactive build keeps those
   resolved selections but replaces large source-reason and feature-edge reason
   arrays with exact counts in
-  `hxc-runtime-plan-summary-v1`. The complete schema-2 plan is still validated
+  `hxc-runtime-plan-summary-v1`. The complete schema-3 plan is still validated
   before this report projection. Summary mode does not reserialize or rehash
   the omitted source provenance; full mode remains the default for audit lanes;
 - `hxc.abi.json`: either `placeholder-no-export-analysis` or the admitted

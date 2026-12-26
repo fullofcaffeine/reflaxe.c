@@ -120,6 +120,7 @@ import reflaxe.c.lowering.CBodyFunctionReplayCache.CBodyFunctionReplayEnumReason
 import reflaxe.c.lowering.CBodyFunctionReplayCache.CBodyFunctionReplayIdentity;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperPlan;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperSelection;
+import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwner;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveSemantics;
 import reflaxe.c.semantics.CPrimitiveTypes;
@@ -309,6 +310,9 @@ class CBodyRuntimeRequirement {
 	public final position:Null<Position>;
 	public final kind:String;
 
+	/** The Haxe declaration that the reason belongs to; `null` until its body is complete. */
+	public var owner(default, null):Null<RuntimeReasonOwner> = null;
+
 	/**
 		Semantic ordering key: feature, operation, surface, then source span.
 
@@ -327,6 +331,18 @@ class CBodyRuntimeRequirement {
 		this.position = position;
 		this.kind = kind;
 		this.sortKey = featureId + "\x00" + operationId + "\x00" + surface + "\x00" + source.display();
+	}
+
+	/**
+		Record the owning declaration and return this requirement.
+
+		Lowering code creates requirements deep inside one body, where the owner is
+		always the same. The place that collects finished bodies and types knows it,
+		so it is set there once instead of being passed to every creation site.
+	**/
+	public function ownedBy(owner:RuntimeReasonOwner):CBodyRuntimeRequirement {
+		this.owner = owner;
+		return this;
 	}
 }
 
@@ -897,58 +913,75 @@ class CBodyLowering {
 		CPhaseTiming.setCounter(CPCounterCASTFunctions, lowered.length);
 		CPhaseTiming.stop(castBodyTimer);
 		final runtimeRequirements:Array<CBodyRuntimeRequirement> = [];
+		final reasonOwnersByFunction:Map<String, RuntimeReasonOwner> = [];
 		for (item in built) {
-			for (requirement in item.runtimeRequirements) {
-				runtimeRequirements.push(requirement);
-			}
+			final owner = reasonOwnerOf(item.prepared);
+			reasonOwnersByFunction.set(item.ir.id, owner);
+			for (requirement in item.runtimeRequirements)
+				runtimeRequirements.push(requirement.ownedBy(owner));
 		}
+		// One representation serves every use of a library type. Its reason belongs
+		// to that type, because the first module that uses it can change.
+		function shared(libraryType:String):RuntimeReasonOwner
+			return new RuntimeReasonOwner(libraryType, null);
 		for (array in preparedArrays) {
 			final feature = array.managedByCollector ? "gc" : "array";
 			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "managed-type-representation",
-				"ordinary Haxe Array<T> shared container representation", array.source, array.position));
+				"ordinary Haxe Array<T> shared container representation", array.source, array.position).ownedBy(shared("Array")));
 		}
 		for (iterator in retainedIterators) {
 			runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "managed-type-representation",
-				"standard Haxe Iterator<T> shared cursor representation", iterator.source, iterator.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, iterator.element.irType, iterator.source, iterator.position,
+				"standard Haxe Iterator<T> shared cursor representation", iterator.source, iterator.position).ownedBy(shared("Iterator")));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, shared("Iterator"), iterator.element.irType, iterator.source, iterator.position,
 				"standard Haxe Iterator element carrier");
 		}
 		for (map in preparedStringMaps) {
 			runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "managed-type-representation",
-				"ordinary Haxe Map<String, V> shared hash-table representation", map.source, map.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.value.irType, map.source, map.position, "ordinary Haxe StringMap value carrier");
+				"ordinary Haxe Map<String, V> shared hash-table representation", map.source, map.position).ownedBy(shared("haxe.ds.StringMap")));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, shared("haxe.ds.StringMap"), map.value.irType, map.source, map.position,
+				"ordinary Haxe StringMap value carrier");
 		}
 		for (map in preparedIntMaps)
 			runtimeRequirements.push(new CBodyRuntimeRequirement("int-map", "managed-type-representation",
-				"ordinary Haxe Map<Int, Bool> shared membership-table representation", map.source, map.position));
+				"ordinary Haxe Map<Int, Bool> shared membership-table representation", map.source, map.position).ownedBy(shared("haxe.ds.IntMap")));
 		for (map in preparedTypedMaps) {
+			final owner = shared(map.libraryType());
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-				("ordinary Haxe " + (map.featureId()) + " exact typed table object"), map.source, map.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.key.irType, map.source, map.position,
+				("ordinary Haxe " + (map.featureId()) + " exact typed table object"), map.source, map.position).ownedBy(owner));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, owner, map.key.irType, map.source, map.position,
 				("ordinary Haxe " + (map.featureId()) + " key carrier"));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.value.irType, map.source, map.position,
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, owner, map.value.irType, map.source, map.position,
 				("ordinary Haxe " + (map.featureId()) + " value carrier"));
 		}
 		for (value in preparedEnums)
 			if (value.collectorNode())
 				runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-					("recursive Haxe enum `" + value.haxePath + "` shared traced node"), value.source, null));
+					("recursive Haxe enum `" + value.haxePath + "` shared traced node"), value.source,
+					null).ownedBy(new RuntimeReasonOwner(value.haxePath, value.source)));
 		for (value in preparedClasses) {
 			if (!value.managedByCollector)
 				continue;
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-				("escaping Haxe class `" + value.haxePath + "` stable identity"), value.source, null));
+				("escaping Haxe class `" + value.haxePath + "` stable identity"), value.source, null).ownedBy(owner));
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "class-object-header",
-				("escaping Haxe class `" + value.haxePath + "` exact object layout"), value.source, null));
+				("escaping Haxe class `" + value.haxePath + "` exact object layout"), value.source, null).ownedBy(owner));
 		}
 		for (bytes in preparedBytes)
 			runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "managed-type-representation",
-				"ordinary haxe.io.Bytes shared fixed-length binary storage", bytes.source, bytes.position));
+				"ordinary haxe.io.Bytes shared fixed-length binary storage", bytes.source, bytes.position).ownedBy(shared("haxe.io.Bytes")));
 		collectDeclarationRuntimeRequirements(runtimeRequirements, preparedAggregates, preparedEnums, preparedClasses);
 		for (module in validatedProgram.modules)
 			for (fn in module.functions) {
-				for (root in publishedManagedRoots(fn))
-					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source, null));
+				final roots = publishedManagedRoots(fn);
+				if (roots.length == 0)
+					continue;
+				final owner = reasonOwnersByFunction.get(fn.id);
+				if (owner == null)
+					throw new CBodyEmissionError("managed root frame of `" + fn.id + "` has no prepared Haxe declaration");
+				for (root in roots)
+					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source,
+						null).ownedBy(owner));
 			}
 		runtimeRequirements.sort(compareRuntimeRequirements);
 		CPhaseTiming.setCounter(CPCounterRuntimeRequirements, runtimeRequirements.length);
@@ -1006,34 +1039,49 @@ class CBodyLowering {
 	 */
 	static function collectDeclarationRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, aggregates:Array<CPreparedBodyAggregate>,
 			enums:Array<CPreparedBodyEnumInstance>, classes:Array<CPreparedBodyClass>):Void {
-		for (aggregate in aggregates)
+		final recordOwners:Map<String, Bool> = [];
+		for (aggregate in aggregates) {
+			final owner = new RuntimeReasonOwner(aggregate.reasonOwnerId(), aggregate.source);
+			if (aggregate.isSourceRecord()) {
+				// The owner name holds only a part of the shape digest. Two shapes
+				// under one name would mix their reasons, so that stops the build.
+				if (recordOwners.exists(owner.id))
+					throw new CBodyEmissionError('two different record shapes share the reason owner `${owner.id}`');
+				recordOwners.set(owner.id, true);
+			}
 			for (field in aggregate.fields)
-				collectDeclarationTypeRuntimeRequirements(output, field.type.irType, field.source, null, ("closed Haxe record field `" + field.name + "`"));
-		for (value in enums)
+				collectDeclarationTypeRuntimeRequirements(output, owner, field.type.irType, field.source, null,
+					("closed Haxe record field `" + field.name + "`"));
+		}
+		for (value in enums) {
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			for (tagCase in value.cases)
 				for (payload in tagCase.payload)
-					collectDeclarationTypeRuntimeRequirements(output, payload.storageType(), payload.source, null,
+					collectDeclarationTypeRuntimeRequirements(output, owner, payload.storageType(), payload.source, null,
 						("Haxe enum `" + value.haxePath + "` payload `" + tagCase.name + "." + payload.name + "`"));
-		for (value in classes)
+		}
+		for (value in classes) {
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			for (field in value.fields)
-				collectDeclarationTypeRuntimeRequirements(output, field.type.irType, field.source, null,
+				collectDeclarationTypeRuntimeRequirements(output, owner, field.type.irType, field.source, null,
 					("Haxe class `" + value.haxePath + "` field `" + field.name + "`"));
+		}
 	}
 
 	/** Add the direct runtime carriers nested in one stored source type. */
-	static function collectDeclarationTypeRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, type:HxcIRTypeRef, source:HxcSourceSpan,
-			position:Null<Position>, surface:String):Void {
+	static function collectDeclarationTypeRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, owner:RuntimeReasonOwner, type:HxcIRTypeRef,
+			source:HxcSourceSpan, position:Null<Position>, surface:String):Void {
 		switch type {
 			case IRTString:
-				output.push(new CBodyRuntimeRequirement("string-literal", "type-carrier", surface, source, position, "runtime-representation"));
+				output.push(new CBodyRuntimeRequirement("string-literal", "type-carrier", surface, source, position, "runtime-representation").ownedBy(owner));
 			case IRTManagedString:
-				output.push(new CBodyRuntimeRequirement("string", "type-carrier", surface, source, position, "runtime-representation"));
+				output.push(new CBodyRuntimeRequirement("string", "type-carrier", surface, source, position, "runtime-representation").ownedBy(owner));
 			case IRTPointer(pointee, _) | IRTNullable(pointee, _) | IRTFixedArray(pointee, _, _) | IRTSpan(pointee, _):
-				collectDeclarationTypeRuntimeRequirements(output, pointee, source, position, surface);
+				collectDeclarationTypeRuntimeRequirements(output, owner, pointee, source, position, surface);
 			case IRTFunction(parameters, result):
 				for (parameter in parameters)
-					collectDeclarationTypeRuntimeRequirements(output, parameter, source, position, surface);
-				collectDeclarationTypeRuntimeRequirements(output, result, source, position, surface);
+					collectDeclarationTypeRuntimeRequirements(output, owner, parameter, source, position, surface);
+				collectDeclarationTypeRuntimeRequirements(output, owner, result, source, position, surface);
 			case _:
 		}
 	}
@@ -1710,6 +1758,18 @@ class CBodyLowering {
 	static function compareRuntimeRequirements(left:CBodyRuntimeRequirement, right:CBodyRuntimeRequirement):Int
 		return compareUtf8(left.sortKey, right.sortKey);
 
+	/**
+		Name the Haxe declaration that owns the runtime reasons of one body.
+
+		Every generic copy of a function gives the same answer, because the name
+		and the position are those of the source declaration.
+	**/
+	public static function reasonOwnerOf(fn:PreparedBodyFunction):RuntimeReasonOwner {
+		final known = fn.reasonOwner;
+		return known != null ? known : new RuntimeReasonOwner(fn.declarationPath + "." + fn.fieldName,
+			HaxeSourceSpan.fromPosition(fn.sourcePosition, fn.sourcePath));
+	}
+
 	public static function functionId(declarationPath:String, fieldName:String):String
 		return 'function.$declarationPath.$fieldName';
 
@@ -2375,6 +2435,14 @@ private typedef PreparedBodyFunction = {
 		plans of its method calls carry that function's ID. `null` means `irId`.
 	**/
 	final ?dispatchOwnerId:String;
+
+	/**
+		Haxe declaration that owns the runtime reasons of this body.
+
+		Only a body without its own Haxe declaration supplies it: a local function
+		or a callback adapter. `null` means the declaration of this body.
+	**/
+	final ?reasonOwner:RuntimeReasonOwner;
 }
 
 private enum PreparedBodyRole {
@@ -2747,7 +2815,8 @@ private class EnumConstructorAdapterRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			reasonOwner: new RuntimeReasonOwner(enumValue.haxePath, enumValue.source)
 		};
 		byId.set(id, prepared);
 		casesById.set(id, tagCase);
@@ -3126,7 +3195,8 @@ private class FunctionLiteralRegistry {
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
 			closureEnvironment: closureEnvironment,
-			dispatchOwnerId: dispatchOwnerId(owner)
+			dispatchOwnerId: dispatchOwnerId(owner),
+			reasonOwner: CBodyLowering.reasonOwnerOf(owner)
 		};
 		byKey.set(key, prepared);
 		expectedByKey.set(baseKey, expected);
@@ -3268,7 +3338,8 @@ private class FunctionLiteralRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			reasonOwner: CBodyLowering.reasonOwnerOf(target)
 		};
 		staticAdaptersById.set(id, prepared);
 		staticAdapterTargetsById.set(id, target);
@@ -4738,7 +4809,8 @@ private class BorrowContractRefiner {
 			functionRequest: fn.functionRequest,
 			parameterRequests: fn.parameterRequests,
 			mutableAggregateIdentityIds: fn.mutableAggregateIdentityIds,
-			closureEnvironment: fn.closureEnvironment
+			closureEnvironment: fn.closureEnvironment,
+			reasonOwner: fn.reasonOwner
 		};
 }
 

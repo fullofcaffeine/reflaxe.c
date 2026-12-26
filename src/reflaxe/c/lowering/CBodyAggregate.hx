@@ -661,6 +661,9 @@ private typedef CBodySyntheticAggregateField = {
 	final position:Position;
 }
 
+/** Starts the shape text of every record that Haxe source can write. */
+private inline final CLOSED_RECORD_SHAPE = "closed-record-v1";
+
 /** One shape-deduplicated anonymous record before symbol finalization. */
 class CPreparedBodyAggregate {
 	public final shapeKey:String;
@@ -692,6 +695,30 @@ class CPreparedBodyAggregate {
 		this.typeRequest = typeRequest;
 		this.fields = [];
 		this.representation = representation == null ? IRRDirect : representation;
+	}
+
+	/** Tell a record that Haxe source can write from a closure record of the compiler. */
+	public function isSourceRecord():Bool
+		return StringTools.startsWith(shapeKey, CLOSED_RECORD_SHAPE);
+
+	/**
+		Name this record as the owner of runtime reasons.
+
+		Haxe records with equal fields are one C struct, and `displayName` is only
+		the typedef that the compiler saw first. A new module can change which one
+		that is. The owner name therefore comes from the shape, for example
+		`record(age,name).h0123456789abcdef`: up to four field names for the reader,
+		then the start of the shape digest. A closure record that the compiler makes
+		has no typedef to compete with, so it keeps its own name.
+	**/
+	public function reasonOwnerId():String {
+		final closureName = displayName;
+		if (closureName != null && !isSourceRecord())
+			return closureName;
+		final names = fields.slice(0, 4).map(field -> field.name);
+		if (fields.length > names.length)
+			names.push('+${fields.length - names.length}');
+		return 'record(${names.join(",")}).h${digest.substr(0, 16)}';
 	}
 
 	public function declaration():HxcIRTypeDeclaration {
@@ -1642,7 +1669,7 @@ class CBodyAggregateRegistry {
 				+ canonicalPart(access)
 				+ canonicalPart(typeShape(field.type, nextStack, fieldPosition, ownerModule, sourcePath, fail, '$node.field:${field.name}')));
 		}
-		return 'closed-record-v1(${parts.join("")})';
+		return '$CLOSED_RECORD_SHAPE(${parts.join("")})';
 	}
 
 	function typeShape(type:Type, stack:Array<Ref<AnonType>>, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,

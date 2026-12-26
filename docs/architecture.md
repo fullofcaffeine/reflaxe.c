@@ -1089,7 +1089,7 @@ slice admits no public headers, and E7 remains responsible for enforcing that
 policy in its future typed export model.
 
 The admitted primitive compiler path uses this planner for its positive empty
-plan. Its schema-2 `hxc.runtime-plan.json` contains a structured reachable-
+plan. Its schema-3 `hxc.runtime-plan.json` contains a structured reachable-
 whole-program proof with zero runtime intents and no `hxrt` include, source,
 define, library, or symbol in the build. `hxc_runtime=none` instead reports one
 sorted `HXC2000` containing every root operation, typed surface, source span,

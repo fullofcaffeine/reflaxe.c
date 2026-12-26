@@ -655,7 +655,7 @@ overflowing/over-budget lengths, unsupported element storage, static out-of-
 bounds access, escaping borrows, general/empty arrays, and lookalike intrinsics.
 It also validates `hxc_build` and inspects runtime-none artifacts and links for
 no allocation or `hxrt` symbol. An unreachable String-typed function remains
-absent from reachable HxcIR and the schema-2 runtime plan. See
+absent from reachable HxcIR and the schema-3 runtime plan. See
 [fixed arrays and span-based iteration](span-lowering.md).
 
 `test/c_import` is the focused E6
@@ -705,7 +705,9 @@ argument arrays, input/output hashes, and actual claim scope without host paths.
 positive/negative/AST/snapshot/runtime suite for E4.T01/E4.T10. It renders the typed
 catalog and plans twice, reverses definition/reservation/reason input, and
 checks canonical cycle and unknown-dependency failures. Every selected root,
-transitive feature, and dependency edge must retain a source-reason ID. Policy
+transitive feature, and dependency edge must retain a source-reason ID. Two
+compiled programs, one with unrelated edits, prove that existing reasons keep their
+IDs and places, also through a warm compiler server. Policy
 fixtures cover `auto|minimal|none`, portable and metal presets, manual
 confirmation/forbid rules, environments, reserved features, and rejection of
 native-only features from generated-Haxe planning. Runtime-none fixtures retain

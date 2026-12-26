@@ -1371,7 +1371,7 @@ def validate_production(root: Path, *, profile: str, policy: str) -> None:
         or abi.get("status") != "analyzed-no-public-exports"
         or abi.get("types") != []
         or abi.get("exports") != []
-        or runtime_plan.get("schemaVersion") != 2
+        or runtime_plan.get("schemaVersion") != 3
         or runtime_plan.get("status") != "analyzed-runtime-features"
         or runtime_plan.get("profile") != profile
         or runtime_plan.get("resolvedPolicy") != policy

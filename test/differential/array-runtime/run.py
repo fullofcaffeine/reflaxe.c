@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
 from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 ORACLE_HXML = CASE / "oracle.hxml"
@@ -984,8 +985,8 @@ def validate_generated_project(output: Path) -> None:
         "iterator",
     ]:
         raise ArrayRuntimeFailure("generated Array program selected the wrong runtime closure")
-    reasons = plan.get("rootReasons")
-    if not isinstance(reasons, list) or not reasons:
+    reasons = expanded_reasons(plan)
+    if not reasons:
         raise ArrayRuntimeFailure("generated Array program omitted typed runtime reasons")
     retain_surfaces_by_source: dict[str, set[str]] = {}
     for reason in reasons:

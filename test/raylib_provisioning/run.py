@@ -407,7 +407,7 @@ def validate_build_plan(
 
 def validate_runtime_free(project: RenderedProject) -> None:
     plan = project.runtime_plan
-    if plan.get("schemaVersion") != 2:
+    if plan.get("schemaVersion") != 3:
         raise RaylibTestFailure("raylib smoke runtime plan must use schemaVersion 2")
     if plan.get("selectedFeatures") != [] or plan.get("artifacts") != []:
         raise RaylibTestFailure("direct raylib smoke unexpectedly selected hxrt")

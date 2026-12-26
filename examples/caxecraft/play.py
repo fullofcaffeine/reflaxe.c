@@ -2859,8 +2859,8 @@ def validate_compiled_haxe(
     )
     selected_well_formed = isinstance(selected, list) and len(selected_ids) == len(selected)
     runtime_report_is_full = (
-        runtime_plan.get("schemaVersion") == 2
-        and runtime_plan.get("algorithm") == "hxc-runtime-plan-v2"
+        runtime_plan.get("schemaVersion") == 3
+        and runtime_plan.get("algorithm") == "hxc-runtime-plan-v3"
         and isinstance(runtime_plan.get("rootReasons"), list)
     )
     root_reason_summary = runtime_plan.get("rootReasons")
@@ -2868,8 +2868,8 @@ def validate_compiled_haxe(
         runtime_plan.get("schemaVersion") == 1
         and runtime_plan.get("algorithm") == "hxc-runtime-plan-summary-v1"
         and runtime_plan.get("detail") == "summary"
-        and runtime_plan.get("sourceSchemaVersion") == 2
-        and runtime_plan.get("sourceAlgorithm") == "hxc-runtime-plan-v2"
+        and runtime_plan.get("sourceSchemaVersion") == 3
+        and runtime_plan.get("sourceAlgorithm") == "hxc-runtime-plan-v3"
         and isinstance(root_reason_summary, dict)
         and isinstance(root_reason_summary.get("count"), int)
         and root_reason_summary["count"] > 0

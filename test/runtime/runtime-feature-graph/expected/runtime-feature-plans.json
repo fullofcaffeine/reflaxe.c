@@ -1,6 +1,7 @@
 {
   "empty": {
     "selectedFeatures": [],
+    "reasonOwners": [],
     "directDecisions": [
       "primitive-values",
       "program-local-specialization-considered"
@@ -41,7 +42,7 @@
     "features": [],
     "artifactDetails": [],
     "status": "analyzed-runtime-free",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "profile-preset:portable",
     "symbols": [],
     "diagnosticMode": "summary",
@@ -52,7 +53,7 @@
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "compiler-program",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "profile-preset:portable"
   },
   "bytesString": {
@@ -277,6 +278,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -461,7 +469,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -556,29 +564,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:98:1..98:2"
+        ],
         "featureId": "bytes-string",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.bytes-string",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 96,
-            "column": 2
-          },
-          "start": {
-            "line": 96,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "stringScalar": {
@@ -668,6 +669,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -751,7 +759,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_string_char_at",
@@ -782,29 +790,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:105:1..105:2"
+        ],
         "featureId": "string-scalar",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string-scalar",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 103,
-            "column": 2
-          },
-          "start": {
-            "line": 103,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "object": {
@@ -849,6 +850,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -891,7 +899,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_object_header_init",
@@ -910,29 +918,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:101:1..101:2"
+        ],
         "featureId": "object",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.object",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 99,
-            "column": 2
-          },
-          "start": {
-            "line": 99,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "syntheticLink": {
@@ -957,6 +958,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered"
     ],
@@ -970,7 +978,7 @@
     ],
     "artifactDetails": [],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:off",
     "symbols": [
       "hxc_fixture_link"
@@ -983,23 +991,16 @@
     ],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:357:1..357:2"
+        ],
         "featureId": "fixture-link",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.link",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 354,
-            "column": 2
-          },
-          "start": {
-            "line": 354,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
@@ -1007,7 +1008,7 @@
       "HXC_FIXTURE_LINK=1"
     ],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:auto"
   },
   "stringMap": {
@@ -1303,6 +1304,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -1521,7 +1529,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -1668,29 +1676,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:90:1..90:2"
+        ],
         "featureId": "string-map",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string-map",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 88,
-            "column": 2
-          },
-          "start": {
-            "line": 88,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "gc": {
@@ -1820,6 +1821,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -1923,7 +1931,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -1976,29 +1984,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:102:1..102:2"
+        ],
         "featureId": "gc",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.gc",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 100,
-            "column": 2
-          },
-          "start": {
-            "line": 100,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "typedMap": {
@@ -2258,6 +2259,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -2435,7 +2443,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -2565,29 +2573,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:91:1..91:2"
+        ],
         "featureId": "typed-map",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.typed-map",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 89,
-            "column": 2
-          },
-          "start": {
-            "line": 89,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "array": {
@@ -2716,6 +2717,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -2792,7 +2800,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -2862,29 +2870,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:88:1..88:2"
+        ],
         "featureId": "array",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.array",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 86,
-            "column": 2
-          },
-          "start": {
-            "line": 86,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "threadGc": {
@@ -3084,6 +3085,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -3234,7 +3242,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -3322,29 +3330,22 @@
     ],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:104:1..104:2"
+        ],
         "featureId": "thread-gc",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.thread-gc",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 102,
-            "column": 2
-          },
-          "start": {
-            "line": 102,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "diagnostics": {
@@ -3466,6 +3467,19 @@
     "nonePolicy": {
       "blockers": [
         {
+          "sources": [
+            {
+              "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
+              "end": {
+                "line": 370,
+                "column": 2
+              },
+              "start": {
+                "line": 370,
+                "column": 1
+              }
+            }
+          ],
           "featureId": "string",
           "alternative": "use a direct fixture representation when it preserves semantics",
           "id": "fixture.none.a",
@@ -3491,20 +3505,22 @@
             ]
           ],
           "kind": "fixture-semantic-gap",
-          "surface": "fixture.RuntimeFeatureGraph",
-          "source": {
-            "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-            "end": {
-              "line": 367,
-              "column": 2
-            },
-            "start": {
-              "line": 367,
-              "column": 1
-            }
-          }
+          "surface": "fixture.RuntimeFeatureGraph"
         },
         {
+          "sources": [
+            {
+              "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
+              "end": {
+                "line": 370,
+                "column": 2
+              },
+              "start": {
+                "line": 370,
+                "column": 1
+              }
+            }
+          ],
           "featureId": "alloc",
           "alternative": "use a direct fixture representation when it preserves semantics",
           "id": "fixture.none.z",
@@ -3517,18 +3533,7 @@
             ]
           ],
           "kind": "fixture-semantic-gap",
-          "surface": "fixture.RuntimeFeatureGraph",
-          "source": {
-            "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-            "end": {
-              "line": 367,
-              "column": 2
-            },
-            "start": {
-              "line": 367,
-              "column": 1
-            }
-          }
+          "surface": "fixture.RuntimeFeatureGraph"
         }
       ],
       "featureIds": [
@@ -3540,7 +3545,7 @@
         "string-scalar"
       ],
       "id": "HXC2000",
-      "message": "runtime policy `none` found 2 deduplicated runtime blocker(s):\n- fixture.none.a kind=fixture-semantic-gap operation=fixture-runtime-operation surface=`fixture.RuntimeFeatureGraph` source=test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:367:1-367:2 feature=string dependency-chains=[string -> alloc -> status -> runtime-base; string -> string-scalar -> status -> runtime-base; string -> string-scalar -> string-literal -> runtime-base] alternative=`use a direct fixture representation when it preserves semantics`\n- fixture.none.z kind=fixture-semantic-gap operation=fixture-runtime-operation surface=`fixture.RuntimeFeatureGraph` source=test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:367:1-367:2 feature=alloc dependency-chains=[alloc -> status -> runtime-base] alternative=`use a direct fixture representation when it preserves semantics`"
+      "message": "runtime policy `none` found 2 deduplicated runtime blocker(s):\n- fixture.none.a kind=fixture-semantic-gap operation=fixture-runtime-operation surface=`fixture.RuntimeFeatureGraph` source=test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:370:1-370:2 feature=string dependency-chains=[string -> alloc -> status -> runtime-base; string -> string-scalar -> status -> runtime-base; string -> string-scalar -> string-literal -> runtime-base] alternative=`use a direct fixture representation when it preserves semantics`\n- fixture.none.z kind=fixture-semantic-gap operation=fixture-runtime-operation surface=`fixture.RuntimeFeatureGraph` source=test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:370:1-370:2 feature=alloc dependency-chains=[alloc -> status -> runtime-base] alternative=`use a direct fixture representation when it preserves semantics`"
     }
   },
   "compilerIo": {
@@ -3614,6 +3619,13 @@
         "libraries": [],
         "defines": [],
         "root": true
+      }
+    ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
       }
     ],
     "directDecisions": [
@@ -3693,7 +3705,7 @@
       }
     ],
     "status": "analyzed-runtime-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "profile-preset:portable",
     "symbols": [
       "hxc_io_println"
@@ -3710,29 +3722,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:327:1..327:2"
+        ],
         "featureId": "io",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.compiler-io",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 325,
-            "column": 2
-          },
-          "start": {
-            "line": 325,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "compiler-program",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "profile-preset:portable"
   },
   "stringFloat": {
@@ -3920,6 +3925,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -4070,7 +4082,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -4147,29 +4159,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:95:1..95:2"
+        ],
         "featureId": "string-float",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string-float",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 93,
-            "column": 2
-          },
-          "start": {
-            "line": 93,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "minimalString": {
@@ -4337,6 +4342,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -4473,7 +4485,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -4547,29 +4559,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:115:1..115:2"
+        ],
         "featureId": "string",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.minimal-string",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 113,
-            "column": 2
-          },
-          "start": {
-            "line": 113,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "minimal",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "objectMap": {
@@ -4844,6 +4849,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -5029,7 +5041,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -5159,29 +5171,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:92:1..92:2"
+        ],
         "featureId": "object-map",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.object-map",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 90,
-            "column": 2
-          },
-          "start": {
-            "line": 90,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "thread": {
@@ -5262,6 +5267,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -5318,7 +5330,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_condition_acquire",
@@ -5357,29 +5369,22 @@
     ],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:103:1..103:2"
+        ],
         "featureId": "thread",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.thread",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 101,
-            "column": 2
-          },
-          "start": {
-            "line": 101,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "stringSplit": {
@@ -5627,6 +5632,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -5804,7 +5816,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -5923,29 +5935,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:96:1..96:2"
+        ],
         "featureId": "string-split",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string-split",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 94,
-            "column": 2
-          },
-          "start": {
-            "line": 94,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "alloc": {
@@ -6015,6 +6020,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -6071,7 +6083,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -6099,29 +6111,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:87:1..87:2"
+        ],
         "featureId": "alloc",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.alloc",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 85,
-            "column": 2
-          },
-          "start": {
-            "line": 85,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "string": {
@@ -6292,6 +6297,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -6424,7 +6436,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -6498,48 +6510,34 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:107:1..107:2"
+        ],
         "featureId": "alloc",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.owner-allocation",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 105,
-            "column": 2
-          },
-          "start": {
-            "line": 105,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       },
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:106:1..106:2"
+        ],
         "featureId": "string",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 104,
-            "column": 2
-          },
-          "start": {
-            "line": 104,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "exception": {
@@ -6641,6 +6639,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -6717,7 +6722,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_dynamic_type_is_valid",
@@ -6760,29 +6765,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:100:1..100:2"
+        ],
         "featureId": "exception",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.exception",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 98,
-            "column": 2
-          },
-          "start": {
-            "line": 98,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "bytes": {
@@ -6904,6 +6902,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -7001,7 +7006,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -7047,29 +7052,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:97:1..97:2"
+        ],
         "featureId": "bytes",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.bytes",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 95,
-            "column": 2
-          },
-          "start": {
-            "line": 95,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "enumValueMap": {
@@ -7344,6 +7342,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -7529,7 +7534,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -7659,29 +7664,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:93:1..93:2"
+        ],
         "featureId": "enum-value-map",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.enum-value-map",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 91,
-            "column": 2
-          },
-          "start": {
-            "line": 91,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "intMap": {
@@ -7974,6 +7972,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -8185,7 +8190,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -8330,29 +8335,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:89:1..89:2"
+        ],
         "featureId": "int-map",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.int-map",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 87,
-            "column": 2
-          },
-          "start": {
-            "line": 87,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "dynamicCarrier": {
@@ -8426,6 +8424,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -8482,7 +8487,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_dynamic_type_is_valid",
@@ -8514,29 +8519,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:99:1..99:2"
+        ],
         "featureId": "dynamic",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.dynamic",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 97,
-            "column": 2
-          },
-          "start": {
-            "line": 97,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   },
   "stringLowerCase": {
@@ -8725,6 +8723,13 @@
         "root": true
       }
     ],
+    "reasonOwners": [
+      {
+        "file": null,
+        "id": "fixture.RuntimeFeatureGraph",
+        "line": null
+      }
+    ],
     "directDecisions": [
       "direct-c-considered",
       "program-local-specialization-considered"
@@ -8881,7 +8886,7 @@
       }
     ],
     "status": "analyzed-native-seed-features",
-    "schemaVersion": 2,
+    "schemaVersion": 3,
     "diagnosticProvenance": "fixture:diagnostics-off",
     "symbols": [
       "hxc_alloc",
@@ -8959,29 +8964,22 @@
     "libraries": [],
     "rootReasons": [
       {
+        "places": [
+          "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx:94:1..94:2"
+        ],
         "featureId": "string-lower-case",
         "alternative": "use a direct fixture representation when it preserves semantics",
         "id": "fixture.string-lower-case",
         "operationId": "fixture-runtime-operation",
+        "owner": "fixture.RuntimeFeatureGraph",
         "kind": "fixture-semantic-gap",
-        "surface": "fixture.RuntimeFeatureGraph",
-        "source": {
-          "file": "test/runtime/runtime-feature-graph/RuntimeFeatureGraphGolden.hx",
-          "end": {
-            "line": 92,
-            "column": 2
-          },
-          "start": {
-            "line": 92,
-            "column": 1
-          }
-        }
+        "surface": "fixture.RuntimeFeatureGraph"
       }
     ],
     "requestedPolicy": "auto",
     "defines": [],
     "planPurpose": "native-seed-fixture",
-    "algorithm": "hxc-runtime-plan-v2",
+    "algorithm": "hxc-runtime-plan-v3",
     "policyProvenance": "fixture:explicit-policy"
   }
 }

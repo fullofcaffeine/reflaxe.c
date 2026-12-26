@@ -105,6 +105,14 @@ class CPreparedBodyTypedMap {
 			case CBTMString: "gc-string-map";
 		};
 
+	/** Name the Haxe library type that this table implements. */
+	public function libraryType():String
+		return switch family {
+			case CBTMObject: "haxe.ds.ObjectMap";
+			case CBTMEnumValue: "haxe.ds.EnumValueMap";
+			case CBTMString: "haxe.ds.StringMap";
+		};
+
 	/** Describe one shared mutable Haxe map object. */
 	public function declaration():HxcIRTypeDeclaration
 		return {

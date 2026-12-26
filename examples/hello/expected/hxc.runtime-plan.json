@@ -4,8 +4,8 @@
       "dependencies": [],
       "id": "runtime-base",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.string-literal.static-value.1"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.string-literal.static-value.h07074171d65d84be"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -22,7 +22,7 @@
       ],
       "id": "status",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0"
+        "runtime.io.sys-println-literal.h56978745af5fea44"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -39,8 +39,8 @@
       ],
       "id": "string-literal",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.string-literal.static-value.1"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.string-literal.static-value.h07074171d65d84be"
       ],
       "availability": "compiler-selectable",
       "symbols": [],
@@ -58,7 +58,7 @@
       ],
       "id": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0"
+        "runtime.io.sys-println-literal.h56978745af5fea44"
       ],
       "availability": "compiler-selectable",
       "symbols": [
@@ -71,6 +71,13 @@
       "libraries": [],
       "defines": [],
       "root": true
+    }
+  ],
+  "reasonOwners": [
+    {
+      "file": "Main.hx",
+      "id": "Main.main",
+      "line": 2
     }
   ],
   "directDecisions": [
@@ -89,29 +96,29 @@
     {
       "featureId": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0"
+        "runtime.io.sys-println-literal.h56978745af5fea44"
       ],
       "dependencyId": "status"
     },
     {
       "featureId": "io",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0"
+        "runtime.io.sys-println-literal.h56978745af5fea44"
       ],
       "dependencyId": "string-literal"
     },
     {
       "featureId": "status",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0"
+        "runtime.io.sys-println-literal.h56978745af5fea44"
       ],
       "dependencyId": "runtime-base"
     },
     {
       "featureId": "string-literal",
       "reasonIds": [
-        "runtime.io.sys-println-literal.0",
-        "runtime.string-literal.static-value.1"
+        "runtime.io.sys-println-literal.h56978745af5fea44",
+        "runtime.string-literal.static-value.h07074171d65d84be"
       ],
       "dependencyId": "runtime-base"
     }
@@ -157,7 +164,7 @@
     }
   ],
   "status": "analyzed-runtime-features",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "diagnosticProvenance": "direct-define:hxc_runtime_diagnostics",
   "symbols": [
     "hxc_io_println"
@@ -174,47 +181,33 @@
   "libraries": [],
   "rootReasons": [
     {
+      "places": [
+        "+1:3..+1:32"
+      ],
       "featureId": "io",
       "alternative": null,
-      "id": "runtime.io.sys-println-literal.0",
+      "id": "runtime.io.sys-println-literal.h56978745af5fea44",
       "operationId": "sys-println-literal",
+      "owner": "Main.main",
       "kind": "hosted-output",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 3,
-          "column": 32
-        },
-        "start": {
-          "line": 3,
-          "column": 3
-        }
-      }
+      "surface": "Sys.println(String literal)"
     },
     {
+      "places": [
+        "+1:3..+1:32"
+      ],
       "featureId": "string-literal",
       "alternative": null,
-      "id": "runtime.string-literal.static-value.1",
+      "id": "runtime.string-literal.static-value.h07074171d65d84be",
       "operationId": "static-value",
+      "owner": "Main.main",
       "kind": "direct-string-value",
-      "surface": "Sys.println(String literal)",
-      "source": {
-        "file": "Main.hx",
-        "end": {
-          "line": 3,
-          "column": 32
-        },
-        "start": {
-          "line": 3,
-          "column": 3
-        }
-      }
+      "surface": "Sys.println(String literal)"
     }
   ],
   "requestedPolicy": "auto",
   "defines": [],
   "planPurpose": "compiler-program",
-  "algorithm": "hxc-runtime-plan-v2",
+  "algorithm": "hxc-runtime-plan-v3",
   "policyProvenance": "profile-preset:portable"
 }
