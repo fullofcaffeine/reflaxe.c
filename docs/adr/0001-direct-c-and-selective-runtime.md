@@ -67,6 +67,16 @@ Runtime policies mean:
   explicitly admits them;
 - `none`: require a whole-program proof and reject every `hxrt` requirement.
 
+> **Implementation note (2026-12-26): `minimal` does not reject the collector
+> yet.** The rule above is still the accepted decision, but the compiler does not
+> enforce it for tracing collection, the garbage collector that finds and frees
+> unreachable objects. Today the only runtime feature that `minimal` rejects is
+> `exception`. A `metal` program whose objects outlive their function therefore
+> builds with the collector, and the default `warn` setting reports it.
+> `hxc_runtime=none` does reject it. Beads task `haxe_c-oogu.134` owns the
+> decision to enforce or change this rule, after the compiler can choose storage
+> for each object instead of for each class.
+
 `hxc_runtime_diagnostics=off|summary|warn` changes console reporting, never
 semantics or packaging. `summary` emits one aggregate notice when `hxrt` is
 selected. `warn` reports deduplicated root requirements at their source spans;
