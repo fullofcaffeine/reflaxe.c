@@ -129,6 +129,17 @@ key alone, for a player who stands still:
 npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/run.piloscript
 ```
 
+`pilots/creative-fly.piloscript` flies in Creative. `fly` is the Piloscript action for the
+button that starts and ends a flight; two `jump` actions with at most eight ticks between
+them do the same. A flying player answers `rise`, `forward-rise`, `descend`, and
+`forward-descend`. A recording flies only with the record `allow flight` after `frames`.
+Older recordings do not have it, so they stay on the ground and keep their old results.
+In a live agent session each request needs the record; one without it ends the flight:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/creative-fly.piloscript
+```
+
 Three more journeys use a small level with a faulty rule and a damaged next level.
 They prove message, pause, menu, restart, and the warning about a Creative building in
 the real program. They need a built game. They refuse an older one, and one that was

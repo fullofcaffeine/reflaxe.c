@@ -48,7 +48,8 @@ function cameraTogglePressed(captured:Bool):Bool
 	Ask to leave a paused level that has a problem.
 
 	The gamepad uses its top button. Its bottom button already resumes the game from
-	pause, so the ordinary menu confirm would do both at once.
+	pause, so the ordinary menu confirm would do both at once. During play the top button
+	starts and ends a flight; this question is asked only while the game is paused.
 **/
 function leaveLevelPressed():Bool
 	return Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsGamepadButtonPressed(0, GamepadButton.FaceUp);
@@ -136,7 +137,7 @@ private function keyboardAndMouseInput(captured:Bool, paused:Bool, focused:Bool)
 	return GameInputFrames.make(forward, right, lookYaw, lookPitch, Raylib.IsKeyPressed(KeyboardKey.Space), primaryPressed, secondaryPressed, interactPressed,
 		travelPressed, Raylib.IsKeyPressed(KeyboardKey.Escape), paused && leftPressed, Raylib.IsKeyPressed(KeyboardKey.Q), hotbarSelection, hotbarCycle,
 		shift.descend, Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Down), Raylib.IsKeyPressed(KeyboardKey.Enter),
-		Raylib.IsKeyDown(KeyboardKey.Space), shift.run);
+		Raylib.IsKeyDown(KeyboardKey.Space), shift.run, captured && Raylib.IsKeyPressed(KeyboardKey.F));
 }
 
 /** Copy named Raylib values into the target-neutral controller snapshot. */
@@ -159,6 +160,7 @@ private function primaryGamepadSnapshot(connected:Bool, captured:Bool, paused:Bo
 		bottomHeld: Raylib.IsGamepadButtonDown(gamepad, GamepadButton.FaceDown),
 		rightHeld: Raylib.IsGamepadButtonDown(gamepad, GamepadButton.FaceRight),
 		leftPressed: Raylib.IsGamepadButtonPressed(gamepad, GamepadButton.FaceLeft),
+		topPressed: Raylib.IsGamepadButtonPressed(gamepad, GamepadButton.FaceUp),
 		rightTriggerPressed: Raylib.IsGamepadButtonPressed(gamepad, GamepadButton.RightTrigger),
 		leftTriggerPressed: Raylib.IsGamepadButtonPressed(gamepad, GamepadButton.LeftTrigger),
 		leftBumperPressed: Raylib.IsGamepadButtonPressed(gamepad, GamepadButton.LeftBumper),
@@ -186,6 +188,7 @@ private function disconnectedGamepad(captured:Bool, paused:Bool, focused:Bool, f
 		bottomHeld: false,
 		rightHeld: false,
 		leftPressed: false,
+		topPressed: false,
 		rightTriggerPressed: false,
 		leftTriggerPressed: false,
 		leftBumperPressed: false,

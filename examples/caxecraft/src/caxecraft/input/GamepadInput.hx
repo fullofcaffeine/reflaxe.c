@@ -55,6 +55,9 @@ typedef GamepadInputSnapshot = {
 	/** Left face-button press edge: interact or continue dialogue. */
 	final leftPressed:Bool;
 
+	/** Top button press edge: start or end a flight. */
+	final topPressed:Bool;
+
 	/** Right trigger press edge: mine or attack. */
 	final rightTriggerPressed:Bool;
 
@@ -122,6 +125,7 @@ function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 		riseHeld: worldActive && snapshot.bottomHeld,
 		descendHeld: worldActive && snapshot.rightHeld,
 		runHeld: worldActive && stickAsksToRun(stickX, stickY, snapshot.stickRan),
+		flyPressed: worldActive && snapshot.topPressed,
 		primaryPressed: worldActive && snapshot.rightTriggerPressed,
 		secondaryPressed: worldActive && snapshot.leftTriggerPressed,
 		interactPressed: worldActive && snapshot.leftPressed,
@@ -156,6 +160,7 @@ function mergeGameInput(primary:GameInputFrame, secondary:GameInputFrame):GameIn
 		riseHeld: primary.riseHeld || secondary.riseHeld,
 		descendHeld: primary.descendHeld || secondary.descendHeld,
 		runHeld: primary.runHeld || secondary.runHeld,
+		flyPressed: primary.flyPressed || secondary.flyPressed,
 		primaryPressed: primary.primaryPressed || secondary.primaryPressed,
 		secondaryPressed: primary.secondaryPressed || secondary.secondaryPressed,
 		interactPressed: primary.interactPressed || secondary.interactPressed,

@@ -54,6 +54,12 @@
     },
     {
       "kind": "asset",
+      "path": "assets/atlases/flying-wing.png",
+      "byteLength": 37121,
+      "sha256": "fbc4a744dbb7f75c4013c2e938fa62317f0e4249b3d78ea6bffebf1dcf84facc"
+    },
+    {
+      "kind": "asset",
       "path": "assets/atlases/hud.png",
       "byteLength": 639048,
       "sha256": "8e7f95e70911ef58742fbdb3a3671bd3f40b236f36c6a1f3370769bbb1d00eeb"
@@ -103,8 +109,8 @@
     {
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
-      "byteLength": 48119,
-      "sha256": "e9deb0cbda6dd66c17a095c4c62a23d38afa409cda80dc5bc1b6d21d9c455b62"
+      "byteLength": 49227,
+      "sha256": "f5868884b274d7a879a2f185128b87f5dd0bafde42a3d01f470211b7ae5211ad"
     },
     {
       "kind": "asset",
@@ -337,8 +343,8 @@
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 69497,
-      "sha256": "f1f217bb1c54aa49dca4d978a94eb6711d56bfd83de3e2e719309dce1df007b0"
+      "byteLength": 69976,
+      "sha256": "6ccfbcb4950448ca08670346c211d7dca4563b1d40689541e1a6ae4d454c1201"
     },
     {
       "kind": "content-pack",
@@ -350,7 +356,7 @@
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "98dbc70091fffcbc306d7e21169f9bf57417ea89e1327b0d5c4b07662e67cf44"
+      "sha256": "91068caa59a98b636d7703e0c9e9b8f119293593500fcba27202cec9ace4a349"
     },
     {
       "kind": "level",

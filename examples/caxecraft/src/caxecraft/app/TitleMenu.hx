@@ -8,6 +8,7 @@ import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
 import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.menuInstructionsMessage;
 import raylib.Color;
@@ -109,6 +110,10 @@ final class TitleMenu {
 		ui.drawIn(catalog.text(locale, waterControlsMessage(promptDevice)), waterControlsText(width, height), Color.rgba(142, 210, 205));
 		if (!myWorldsHighlighted && selected == GameMode.Adventure && adventureTagline.length > 0)
 			ui.drawCentered(adventureTagline, Std.int(width / 2), taglineTop(height), TAGLINE_TEXT_SIZE, Color.rgba(255, 205, 91));
+		// The Adventure has no flight, so only Creative explains it, in the same place.
+		if (!myWorldsHighlighted && selected == GameMode.Creative)
+			ui.drawCentered(catalog.text(locale, flightControlsMessage(promptDevice)), Std.int(width / 2), taglineTop(height), TAGLINE_TEXT_SIZE,
+				Color.rgba(255, 205, 91));
 	}
 
 	static inline function drawButton(ui:UiText, top:Int, active:Bool, message:UiMessage, locale:LocaleCursor, width:Int, catalog:RuntimeUiCatalog):Void {

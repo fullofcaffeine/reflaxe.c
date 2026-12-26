@@ -32,6 +32,10 @@ function controlsMessage(device:ControlPromptDevice):UiMessage
 function waterControlsMessage(device:ControlPromptDevice):UiMessage
 	return device == Gamepad ? UiMessage.ControlsWaterGamepad : UiMessage.ControlsWater;
 
+/** Select the sentence that says how to fly, shown while Creative is chosen on the title screen. */
+function flightControlsMessage(device:ControlPromptDevice):UiMessage
+	return device == Gamepad ? UiMessage.ControlsFlightGamepad : UiMessage.ControlsFlight;
+
 /** Select title and campaign navigation help. */
 function menuInstructionsMessage(device:ControlPromptDevice):UiMessage
 	return device == Gamepad ? UiMessage.MenuInstructionsGamepad : UiMessage.MenuInstructions;

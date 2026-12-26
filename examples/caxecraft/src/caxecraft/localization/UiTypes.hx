@@ -21,6 +21,8 @@ enum abstract UiMessage(String) {
 	var CapturePrompt = "capture_prompt";
 	var CapturePromptGamepad = "capture_prompt_gamepad";
 	var Controls = "controls";
+	var ControlsFlight = "controls_flight";
+	var ControlsFlightGamepad = "controls_flight_gamepad";
 	var ControlsGamepad = "controls_gamepad";
 	var ControlsWater = "controls_water";
 	var ControlsWaterGamepad = "controls_water_gamepad";

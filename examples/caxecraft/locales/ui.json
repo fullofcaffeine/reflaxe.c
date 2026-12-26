@@ -43,6 +43,20 @@
       }
     },
     {
+      "id": "controls_flight",
+      "text": {
+        "en": "FLY: PRESS SPACE TWICE, OR F   THEN SPACE UP, SHIFT DOWN",
+        "es-MX": "VOLAR: ESPACIO DOS VECES, O F   LUEGO ESPACIO SUBE, SHIFT BAJA"
+      }
+    },
+    {
+      "id": "controls_flight_gamepad",
+      "text": {
+        "en": "FLY: PRESS BOTTOM TWICE, OR TOP   THEN BOTTOM UP, RIGHT DOWN",
+        "es-MX": "VOLAR: BOTÓN DE ABAJO DOS VECES, O EL DE ARRIBA   LUEGO ABAJO SUBE, DERECHA BAJA"
+      }
+    },
+    {
       "id": "controls_gamepad",
       "text": {
         "en": "LEFT STICK MOVE, FULL PUSH RUN  RIGHT STICK LOOK  BOTTOM JUMP  LEFT INTERACT  RT ATTACK  LT USE  LB/RB ITEMS",

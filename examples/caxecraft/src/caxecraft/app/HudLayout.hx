@@ -89,8 +89,8 @@ typedef HudLayout = {
 	/** Bounded inventory row along the lower edge. */
 	final hotbar:HudRectangle;
 
-	/** Square picture left of the hotbar while the player runs. */
-	final runningMark:HudRectangle;
+	/** Square picture left of the hotbar while the player runs or flies. */
+	final movementMark:HudRectangle;
 
 	/** Pixel size of one hotbar slot. */
 	final slotSize:Int;
@@ -133,12 +133,12 @@ typedef HudModalLayout = {
 }
 
 /**
- * Width and height of the running mark in every window.
+ * Width and height of the running and flying mark in every window.
  *
  * The picture has 24 drawn dots in each direction. Two screen pixels for each dot keep
  * its edges sharp, and the square also fits the row of the compact hotbar.
  */
-private inline final RUNNING_MARK_SIZE = 48;
+private inline final MOVEMENT_MARK_SIZE = 48;
 
 /** One mutually exclusive full-screen HUD presentation state. */
 enum HudReplacementState {
@@ -225,7 +225,8 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 		stoppedSign: rectangle(margin, signY, objectiveWidth, signHeight),
 		crosshair: rectangle(Std.int((width - crosshairRingSize) / 2), Std.int((height - crosshairRingSize) / 2), crosshairRingSize, crosshairRingSize),
 		hotbar: rectangle(hotbarX, hotbarY, hotbarWidth, slotSize),
-		runningMark: rectangle(hotbarX - 10 - RUNNING_MARK_SIZE, hotbarY + Std.int((slotSize - RUNNING_MARK_SIZE) / 2), RUNNING_MARK_SIZE, RUNNING_MARK_SIZE),
+		movementMark: rectangle(hotbarX - 10 - MOVEMENT_MARK_SIZE, hotbarY + Std.int((slotSize - MOVEMENT_MARK_SIZE) / 2), MOVEMENT_MARK_SIZE,
+			MOVEMENT_MARK_SIZE),
 		slotSize: slotSize,
 		slotGap: slotGap,
 		heartSize: heartSize,

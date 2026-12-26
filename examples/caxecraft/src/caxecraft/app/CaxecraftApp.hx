@@ -139,6 +139,8 @@ import caxecraft.app.EnemyRoster.enemyAlertText;
 import caxecraft.app.EnemyRoster.anyEnemyStanding;
 import caxecraft.app.EnemyRoster.enemyCharacters;
 import caxecraft.app.EnemyRoster.observeEnemies;
+import caxecraft.app.FlightControl;
+import caxecraft.app.FlightControl.playerMovementPolicy;
 import caxecraft.domain.ActorControllerEvent;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerState;
@@ -155,7 +157,6 @@ import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.advancePlayerLookFrame;
 import caxecraft.domain.Aquatics.canMine as playerCanMine;
-import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.CharacterPhysics.canPlaceAt as playerCanPlaceAt;
 import caxecraft.domain.CharacterPhysics.body as createPlayer;
 import caxecraft.domain.CharacterPhysics.recoverSpawn as recoverPlayerSpawn;
@@ -899,6 +900,7 @@ final class CaxecraftApp {
 		var recoveryFeedbackFrames = 0;
 		var aquaticEquipmentFrames = 0;
 		var running = false;
+		final flightControl = new FlightControl();
 		#if !caxecraft_pilot
 		var stickRan = false;
 		#end
@@ -1071,6 +1073,12 @@ final class CaxecraftApp {
 			final languagePressed = PilotScript.changeLanguagePressed(pilotAction);
 			final descendHeld = PilotScript.descendHeld(pilotAction);
 			final runHeld = PilotScript.runHeld(pilotAction);
+			final flyPressed = PilotScript.flyPressed(pilotAction);
+			#if caxecraft_pilot_runtime
+			final inputAllowsFlight = runtimePilot.allowsFlight();
+			#else
+			final inputAllowsFlight = false;
+			#end
 			final cameraTogglePressed = PilotScript.cameraTogglePressed(pilotAction);
 			final leaveLevelPressed = menuConfirmPressed;
 			final promptDevice = ControlPromptDevice.KeyboardMouse;
@@ -1114,6 +1122,8 @@ final class CaxecraftApp {
 			final languagePressed = Raylib.IsKeyPressed(KeyboardKey.L);
 			final descendHeld = frameInput.descendHeld;
 			final runHeld = frameInput.runHeld;
+			final flyPressed = frameInput.flyPressed;
+			final inputAllowsFlight = true;
 			final cameraTogglePressed = cameraToggleFromDevices(screenCapturesPointer(screen));
 			final leaveLevelPressed = focused && leaveLevelFromDevices();
 			#end
@@ -1668,6 +1678,11 @@ final class CaxecraftApp {
 			lookY = lookFrame.lookY;
 			lookZ = lookFrame.lookZ;
 			jumpQueued = lookFrame.jumpQueued;
+			if (captured && !conversationOwnedInput && !recapturedThisFrame)
+				flightControl.noteInput(flyPressed, jumpPressed, descendHeld);
+			else
+				flightControl.forgetInput();
+			final movementPolicy = playerMovementPolicy(selectedMode, screen == AppScreen.EditorTestPlay, inputAllowsFlight);
 
 			if (captured
 				&& !conversationOwnedInput
@@ -1697,8 +1712,10 @@ final class CaxecraftApp {
 				// therefore continues over later ticks without freezing a frame.
 				final direction = worldDirection(moveForward, moveRight, lookX, lookZ);
 				final damagePolicy = selectedMode == GameMode.Adventure ? CharacterDamagePolicy.Survival : CharacterDamagePolicy.Invulnerable;
-				final rising = jumpQueued || (character.aquatic.medium != AquaticMedium.Dry && riseHeld);
-				final intent = aquaticInput(direction.x, direction.z, rising, descendHeld, runHeld);
+				flightControl.prepareTick(session, movementPolicy);
+				final inWater = character.aquatic.medium != AquaticMedium.Dry;
+				final intent = flightControl.tickIntent(session.playerIsFlying(), direction.x, direction.z, jumpQueued, inWater, riseHeld, descendHeld,
+					runHeld);
 				final gameTick = session.tick({
 					intent: intent,
 					damagePolicy: damagePolicy,
@@ -2246,6 +2263,7 @@ final class CaxecraftApp {
 						aquaticEquipmentCode: wornEquipment == null ? -1 : contentRegistry.itemStorageCode(wornEquipment.item),
 						aquaticEquipmentVisible: aquaticEquipmentFrames > 0,
 						running: running,
+						flying: session.playerIsFlying(),
 						headSubmerged: character.aquatic.headSubmerged,
 						breathTicks: character.aquatic.breathTicks,
 						maximumBreathTicks: character.aquaticProfile.maximumBreathTicks
@@ -3001,10 +3019,13 @@ final class CaxecraftApp {
 					drawObjective(ui, layout, view.levelTitle, view.objectiveTitle, hudTexture, hudTextureReady, text);
 				drawHotbar(inventory, contentRegistry, hudTexture, hudTextureReady, itemTexture, itemTextureReady, adventureItemTexture,
 					adventureItemTextureReady, runtimeTextures, layout);
-				// A package without this picture only loses the mark; running itself does not change.
-				if (view.character.running)
-					runtimeTextures.drawCell("running-boot", 0, layout.runningMark.x, layout.runningMark.y, layout.runningMark.width,
-						layout.runningMark.height);
+				// A package without these pictures only loses the mark; the movement does not change.
+				if (view.character.flying)
+					runtimeTextures.drawCell("flying-wing", 0, layout.movementMark.x, layout.movementMark.y, layout.movementMark.width,
+						layout.movementMark.height);
+				else if (view.character.running)
+					runtimeTextures.drawCell("running-boot", 0, layout.movementMark.x, layout.movementMark.y, layout.movementMark.width,
+						layout.movementMark.height);
 				drawHealth(vitals, hudTexture, hudTextureReady, layout);
 				if (aquaticEquipmentCode >= 0)
 					AuthoredItemRenderer.drawItemIcon(contentRegistry, aquaticEquipmentCode, itemTexture, itemTextureReady, adventureItemTexture,

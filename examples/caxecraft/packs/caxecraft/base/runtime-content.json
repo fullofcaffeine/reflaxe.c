@@ -2,7 +2,7 @@
   "assetManifest": {
     "packId": "caxecraft-showcase-v1-draft",
     "schemaVersion": 1,
-    "sha256": "e9deb0cbda6dd66c17a095c4c62a23d38afa409cda80dc5bc1b6d21d9c455b62"
+    "sha256": "f5868884b274d7a879a2f185128b87f5dd0bafde42a3d01f470211b7ae5211ad"
   },
   "files": [
     {
@@ -12,10 +12,10 @@
       "sha256": "efdee030a5d2cb25cf72dda23985b10bd6ff1c30240074d35b19d65ea660f96c"
     },
     {
-      "byteLength": 69497,
+      "byteLength": 69976,
       "kind": "ui-catalog",
       "path": "locales/ui.json",
-      "sha256": "f1f217bb1c54aa49dca4d978a94eb6711d56bfd83de3e2e719309dce1df007b0"
+      "sha256": "6ccfbcb4950448ca08670346c211d7dca4563b1d40689541e1a6ae4d454c1201"
     },
     {
       "byteLength": 23109,
@@ -24,6 +24,6 @@
       "sha256": "5b385fd2e64532cea54b5f744ab202c5aea47d5e774175ca9e0ec2f8abb974f7"
     }
   ],
-  "generationSha256": "39096e8273adcb37335ca8b78d7c253573660d6f6e6aeac5379eef26ef537867",
+  "generationSha256": "8e1e44450a1e350622beba5b42b0e6b53dbb069fbcf7e7d4417a8bd02a919024",
   "schemaVersion": 1
 }

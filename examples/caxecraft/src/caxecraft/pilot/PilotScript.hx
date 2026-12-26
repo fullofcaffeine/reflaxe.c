@@ -74,6 +74,9 @@ enum abstract PilotAction(Int) to Int {
 
 	/** Hold the run key alone, as a player does who stands still with Shift held. */
 	var Run = 41;
+
+	/** Press the button that starts or ends a flight. */
+	var Fly = 42;
 }
 
 /**
@@ -157,7 +160,7 @@ final class PilotScript {
 		return GameInputFrames.make(moveForward(action), moveRight(action), lookYaw(action), lookPitch(action), jumpPressed(action), primaryPressed(action),
 			secondaryPressed(action), interactPressed(action), travelPressed(action), pausePressed(action), capturePressed(action), quitPressed(action),
 			hotbarSelection(action), hotbarCycle(action), descendHeld(action), menuNextPressed(action), menuConfirmPressed(action), riseHeld(action),
-			runHeld(action));
+			runHeld(action), flyPressed(action));
 	}
 
 	public static inline function moveForward(action:PilotAction):Float
@@ -191,6 +194,10 @@ final class PilotScript {
 	/** Hold the same run intent that interactive Shift gives on dry ground. */
 	public static inline function runHeld(action:PilotAction):Bool
 		return action == ForwardRun || action == Run;
+
+	/** Request the same start or end of a flight as the interactive letter F. */
+	public static inline function flyPressed(action:PilotAction):Bool
+		return action == Fly;
 
 	public static inline function primaryPressed(action:PilotAction):Bool
 		return action == Mine || action == Strike;

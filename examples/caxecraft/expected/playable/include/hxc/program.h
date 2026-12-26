@@ -27,6 +27,7 @@
 #include "hxc/modules/caxecraft/app/EditorTestPlayRuntime.h"
 #include "hxc/modules/caxecraft/app/EditorWidgets.h"
 #include "hxc/modules/caxecraft/app/EnemyRoster.h"
+#include "hxc/modules/caxecraft/app/FlightControl.h"
 #include "hxc/modules/caxecraft/app/GameSound.h"
 #include "hxc/modules/caxecraft/app/GameplayMessage.h"
 #include "hxc/modules/caxecraft/app/HudDigits.h"

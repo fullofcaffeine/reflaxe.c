@@ -158,6 +158,9 @@ typedef HudCharacterView = {
 	/** Whether the latest tick moved the player at the running speed on dry ground. */
 	final running:Bool;
 
+	/** Whether the player flies now. Its mark takes the place of the running mark. */
+	final flying:Bool;
+
 	/** Whether the committed eye position is underwater. */
 	final headSubmerged:Bool;
 

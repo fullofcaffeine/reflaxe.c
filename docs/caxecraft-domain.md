@@ -512,8 +512,11 @@ level. Water neither slows the body nor takes its breath. Sinking onto the groun
 the flight, and so does defeat. After any other end the body falls or swims as usual,
 and no fall does harm. The
 session keeps this state, not the key code, so a key and a recording meet the same rule.
-The rule is tested in `FlightChecks.hx`, but no key uses it yet: the control and its
-sign are the next step of `haxe_c-xge.20.38`.
+`FlightControl` in `src/caxecraft/app` turns keyboard, gamepad, and recorded input into
+that one wish. It counts the double press of Jump in game ticks and decides when the held
+button for down counts. The application gives the policy to the session before every tick:
+only Creative allows flight, never Test Play, and a recording only when it says
+`allow flight`. `FlightChecks.hx` tests the rule and the controls.
 
 The character body is an upright axis-aligned bounding box (AABB) with
 half-width 0.30 and height 1.80. Movement is

@@ -1,8 +1,12 @@
 package caxecraft.qa;
 
+import caxecraft.app.FlightControl;
+import caxecraft.app.FlightControl.playerMovementPolicy;
+import caxecraft.app.GameMode;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.Character.flyWithCollisions as flyCharacter;
+import caxecraft.domain.Character.ranOnDryGround;
 import caxecraft.domain.Character.start as startCharacter;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.CharacterMovementPolicy;
@@ -40,7 +44,8 @@ function checkFlight():Int {
 	final water = checkWater();
 	if (water != 0)
 		return water;
-	return checkEnd();
+	final end = checkEnd();
+	return end != 0 ? end : checkControls();
 }
 
 /** Only a living, bound player in a session that allows flight can fly. */
@@ -301,6 +306,175 @@ private function move(session:GameSession, moveX:Float, moveZ:Float, rise:Bool, 
 		waterUpdateBudget: 0,
 		inventory: Inventory.empty()
 	});
+}
+
+/**
+	The controls of the player: the wish, the held button for down, and the permission.
+
+	One frame has one tick here, except where a test says something else.
+**/
+private function checkControls():Int {
+	// Only Creative, outside Test Play, and with input that may fly.
+	if (playerMovementPolicy(GameMode.Creative, false, true) != CharacterMovementPolicy.MayFly
+		|| playerMovementPolicy(GameMode.Adventure, false, true) != CharacterMovementPolicy.GroundOnly
+		|| playerMovementPolicy(GameMode.Creative, true, true) != CharacterMovementPolicy.GroundOnly
+		|| playerMovementPolicy(GameMode.Creative, false, false) != CharacterMovementPolicy.GroundOnly)
+		return 160;
+
+	// The button starts and ends a flight.
+	final button = new FlightControl();
+	final first = openLevel(8.5, 9.0, 8.5);
+	play(button, first, FLY);
+	if (!first.playerIsFlying())
+		return 161;
+	play(button, first, NOTHING);
+	if (!first.playerIsFlying())
+		return 162;
+	play(button, first, FLY);
+	if (first.playerIsFlying())
+		return 163;
+
+	// Two presses of Jump do the same when at most eight ticks lie between them.
+	if (!fliesAfterTwoJumps(1) || !fliesAfterTwoJumps(8) || fliesAfterTwoJumps(9))
+		return 164;
+	// A third quick press begins a new pair, so three presses are not two wishes.
+	final three = new FlightControl();
+	final tapped = openLevel(8.5, FLOOR, 8.5);
+	for (press in 0...3)
+		play(three, tapped, JUMP);
+	if (!tapped.playerIsFlying())
+		return 165;
+	play(three, tapped, JUMP);
+	if (tapped.playerIsFlying())
+		return 166;
+	// Many drawn frames without a tick count as no time, also on a fast computer.
+	final fast = new FlightControl();
+	final drawn = openLevel(8.5, FLOOR, 8.5);
+	fast.noteInput(false, true, false);
+	for (frame in 0...30)
+		fast.noteInput(false, false, false);
+	fast.noteInput(false, true, false);
+	play(fast, drawn, NOTHING);
+	if (!drawn.playerIsFlying())
+		return 167;
+
+	// A pause or a talk between two presses forgets the first, and also an unanswered wish.
+	final paused = new FlightControl();
+	final waiting = openLevel(8.5, FLOOR, 8.5);
+	play(paused, waiting, JUMP);
+	paused.forgetInput();
+	play(paused, waiting, JUMP);
+	if (waiting.playerIsFlying())
+		return 168;
+	paused.noteInput(true, false, false);
+	paused.forgetInput();
+	play(paused, waiting, NOTHING);
+	if (waiting.playerIsFlying())
+		return 169;
+
+	// A refused wish is gone. It must not start a flight when the permission comes later.
+	final refused = new FlightControl();
+	final story = openLevel(8.5, FLOOR, 8.5);
+	play(refused, story, FLY, CharacterMovementPolicy.GroundOnly);
+	play(refused, story, NOTHING);
+	if (story.playerIsFlying())
+		return 170;
+
+	// Shift that a runner still holds does not sink the new flight. After one release it does.
+	final runner = new FlightControl();
+	final shift = openLevel(8.5, 9.0, 8.5);
+	play(runner, shift, FLY + DOWN);
+	for (frame in 0...10)
+		play(runner, shift, DOWN);
+	if (!shift.playerIsFlying() || !at(shift, 8.5, 9.0, 8.5))
+		return 171;
+	play(runner, shift, NOTHING);
+	play(runner, shift, DOWN);
+	if (!at(shift, 8.5, 8.75, 8.5))
+		return 172;
+	// The next flight asks for a new release.
+	play(runner, shift, FLY);
+	final fallen = shift.readLocalPlayer().body.y;
+	play(runner, shift, FLY + DOWN);
+	play(runner, shift, DOWN);
+	if (!shift.playerIsFlying() || !near(shift.readLocalPlayer().body.y, fallen))
+		return 173;
+
+	// Shift runs on the ground. The boot mark never shows in a flight, however low it is.
+	final walker = new FlightControl();
+	final ground = openLevel(8.5, FLOOR, 8.5);
+	play(walker, ground, NOTHING);
+	if (!play(walker, ground, FORWARD + DOWN))
+		return 174;
+	if (play(walker, ground, FORWARD + DOWN + FLY))
+		return 175;
+	for (frame in 0...10)
+		if (play(walker, ground, FORWARD + DOWN) || !ground.playerIsFlying())
+			return 176;
+	if (!near(ground.readLocalPlayer().body.y, FLOOR))
+		return 177;
+
+	// In flight a held Jump rises. On the ground it does nothing after the jump itself.
+	final rising = new FlightControl();
+	final up = openLevel(8.5, FLOOR, 8.5);
+	play(rising, up, NOTHING);
+	play(rising, up, RISE);
+	if (!at(up, 8.5, FLOOR, 8.5))
+		return 178;
+	play(rising, up, FLY + RISE);
+	play(rising, up, RISE);
+	if (!at(up, 8.5, FLOOR + 0.5, 8.5))
+		return 179;
+
+	// A new level is a new session. Nobody arrives in flight, and the player may fly again.
+	final arrival = openLevel(8.5, 9.0, 8.5);
+	play(rising, arrival, NOTHING);
+	if (arrival.playerIsFlying())
+		return 180;
+	play(rising, arrival, FLY);
+	return arrival.playerIsFlying() ? 0 : 181;
+}
+
+/** Keys that a test holds or presses in one frame; add them up for several keys. */
+private inline final NOTHING:Int = 0;
+
+private inline final FLY:Int = 1;
+private inline final JUMP:Int = 2;
+private inline final RISE:Int = 4;
+private inline final DOWN:Int = 8;
+private inline final FORWARD:Int = 16;
+
+/**
+	Play one frame with one tick as the application does.
+
+	The held button for down also asks to run, as both Shift keys do. The result says if the
+	boot mark would show.
+**/
+private function play(control:FlightControl, session:GameSession, keys:Int, policy:CharacterMovementPolicy = CharacterMovementPolicy.MayFly):Bool {
+	final jump = keys & JUMP != 0;
+	final down = keys & DOWN != 0;
+	control.noteInput(keys & FLY != 0, jump, down);
+	control.prepareTick(session, policy);
+	final before = session.readLocalPlayer();
+	final intent = control.tickIntent(session.playerIsFlying(), keys & FORWARD != 0 ? 1.0 : 0.0, 0.0, jump, false, keys & RISE != 0, down, down);
+	session.tick({
+		intent: intent,
+		damagePolicy: CharacterDamagePolicy.Invulnerable,
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
+	});
+	return ranOnDryGround(before, intent, session.readLocalPlayer());
+}
+
+/** Press Jump twice with this many ticks from the first press to the second. */
+private function fliesAfterTwoJumps(ticks:Int):Bool {
+	final control = new FlightControl();
+	final session = openLevel(8.5, FLOOR, 8.5);
+	play(control, session, JUMP);
+	for (tick in 1...ticks)
+		play(control, session, NOTHING);
+	play(control, session, JUMP);
+	return session.playerIsFlying();
 }
 
 /** Compare the committed place with an expected one. */

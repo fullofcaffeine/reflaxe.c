@@ -71,6 +71,7 @@ import caxecraft.gameplay.Inventory;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
 import caxecraft.input.ControlPrompts.menuInstructionsMessage;
@@ -280,6 +281,7 @@ final class UiTextFitProbe {
 		line("campaign heading", catalog.text(locale, UiMessage.MenuAdventure), CampaignMenu.CARD_TEXT_WIDTH, CampaignMenu.HEADING_TEXT_SIZE);
 		for (device in [ControlPromptDevice.KeyboardMouse, ControlPromptDevice.Gamepad]) {
 			line("menu help", catalog.text(locale, menuInstructionsMessage(device)), screenWidth, TitleMenu.HELP_TEXT_SIZE);
+			line("flight controls", catalog.text(locale, flightControlsMessage(device)), screenWidth, TitleMenu.TAGLINE_TEXT_SIZE);
 			box("controls", catalog.text(locale, controlsMessage(device)), TitleMenu.controlsText(width, height));
 			box("water controls", catalog.text(locale, waterControlsMessage(device)), TitleMenu.waterControlsText(width, height));
 			box("pause help", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(modal.pause));

@@ -33,6 +33,9 @@ typedef GameInputFrame = {
 	/** Held run intent; only dry ground answers it. */
 	final runHeld:Bool;
 
+	/** Press of the button that starts or ends a flight; only Creative answers it. */
+	final flyPressed:Bool;
+
 	/** Primary world action: mine with a block selected, strike with a sword. */
 	final primaryPressed:Bool;
 
@@ -62,7 +65,7 @@ final class GameInputFrames {
 	public static inline function make(moveForward:Float, moveRight:Float, lookYaw:Float, lookPitch:Float, jumpPressed:Bool, primaryPressed:Bool,
 			secondaryPressed:Bool, interactPressed:Bool, travelPressed:Bool, pausePressed:Bool, capturePressed:Bool, quitPressed:Bool,
 			hotbarSelection:Int = -1, hotbarCycle:Int = 0, descendHeld:Bool = false, menuNextPressed:Bool = false, menuConfirmPressed:Bool = false,
-			riseHeld:Bool = false, runHeld:Bool = false):GameInputFrame
+			riseHeld:Bool = false, runHeld:Bool = false, flyPressed:Bool = false):GameInputFrame
 		return {
 			moveForward: moveForward,
 			moveRight: moveRight,
@@ -72,6 +75,7 @@ final class GameInputFrames {
 			riseHeld: riseHeld,
 			descendHeld: descendHeld,
 			runHeld: runHeld,
+			flyPressed: flyPressed,
 			primaryPressed: primaryPressed,
 			secondaryPressed: secondaryPressed,
 			interactPressed: interactPressed,
@@ -119,6 +123,7 @@ final class GameInputFrames {
 			&& left.riseHeld == right.riseHeld
 			&& left.descendHeld == right.descendHeld
 			&& left.runHeld == right.runHeld
+			&& left.flyPressed == right.flyPressed
 			&& left.primaryPressed == right.primaryPressed
 			&& left.secondaryPressed == right.secondaryPressed
 			&& left.interactPressed == right.interactPressed
