@@ -99,6 +99,21 @@
       "configurations": [
         "memory-software"
       ]
+    },
+    {
+      "id": "raylib-6.0-free-voxel-model-normals",
+      "path": "scripts/raylib/patches/free-voxel-model-normals.json",
+      "sha256": "ef9f46da3ba235fec2bad799b4baad84c24c35d83b5577740c118d33ddac8669",
+      "upstreamCommit": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "configurations": [
+        "memory-software",
+        "desktop"
+      ]
     }
   ],
   "configurations": {

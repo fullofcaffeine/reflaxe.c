@@ -30,6 +30,7 @@ from scripts.raylib.provision import (
     load_lock,
     normalize_text,
     path_replacements,
+    patch_lock_identity,
     patch_report_identity,
     pinned_source,
     prepare_build_source,
@@ -220,6 +221,19 @@ class RaylibProvisioningTests(unittest.TestCase):
                 prepare_build_source(source, build, {}, "macos", "memory-software")
 
             self.assertEqual(target.read_text(encoding="utf-8"), "unexpected\n")
+
+    def test_every_build_selects_the_voxel_memory_patch(self) -> None:
+        lock = load_lock()
+        for platform_name in ("linux", "macos", "windows"):
+            for configuration in ("memory-software", "desktop"):
+                with self.subTest(platform=platform_name, configuration=configuration):
+                    expected = ["raylib-6.0-free-voxel-model-normals"]
+                    if platform_name == "macos" and configuration == "memory-software":
+                        expected.insert(0, "raylib-6.0-memory-macos-monotonic-clock")
+                    self.assertEqual(
+                        [entry["id"] for entry in patch_lock_identity(lock, platform_name, configuration)],
+                        expected,
+                    )
 
     def test_desktop_backend_is_selected_once_for_each_host(self) -> None:
         lock = load_lock()

@@ -79,6 +79,14 @@ PINNED_PATCHES = (
         ("macos",),
         ("memory-software",),
     ),
+    (
+        "raylib-6.0-free-voxel-model-normals",
+        "scripts/raylib/patches/free-voxel-model-normals.json",
+        "ef9f46da3ba235fec2bad799b4baad84c24c35d83b5577740c118d33ddac8669",
+        PINNED_COMMIT,
+        ("linux", "macos", "windows"),
+        ("memory-software", "desktop"),
+    ),
 )
 EXPECTED_CONFIGURATION_DEFINITIONS = {
     "memory-software": (

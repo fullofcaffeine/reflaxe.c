@@ -66,6 +66,23 @@ source file before and after the change. Its own SHA-256 is then pinned in
 [`raylib-provisioning-lock.json`](specs/raylib-provisioning-lock.json). This is
 reviewable provenance, not an untracked edit to a downloaded dependency.
 
+### Reviewed voxel-model memory patch
+
+Raylib 6.0 loses memory each time it loads a MagicaVoxel (`.vox`) model. Its
+loader collects four temporary lists, copies them into the mesh, and then frees
+only three of them. The list of surface directions (normals) stays allocated.
+Caxecraft found this in the Linux pilot, where AddressSanitizer reports memory
+that nobody frees.
+
+The locked
+[`free-voxel-model-normals.json`](../scripts/raylib/patches/free-voxel-model-normals.json)
+recipe adds the missing line. Raylib made the same repair later, in commit
+`51d713d54d0b`. The recipe applies to every platform and both configurations, so
+a player's game gets the repair too. A `system` Raylib is not patched. Remove the
+recipe when the pinned Raylib version contains that commit.
+
+### How patch recipes work
+
 Patch recipes have one canonical repository representation: UTF-8 bytes with
 LF line endings. [`.gitattributes`](../.gitattributes) enforces this checkout
 form on every host, including Windows. The verifier does not normalize a file
@@ -80,13 +97,18 @@ python3 scripts/raylib/provision.py patch-recipe-digest \
   scripts/raylib/patches/memory-macos-monotonic-clock.json
 ```
 
-Copy that digest into the recipe's lock entry. Then run `verify-lock`. The
+Copy that digest into the recipe's lock entry and into `PINNED_PATCHES` in
+`scripts/raylib/provision.py`. Then run `verify-lock`. The renderer check in
+`examples/caxecraft/renderer_native_contract.py` pins the digest of the complete
+lock: review the change against the calls listed there, update
+`REVIEWED_LOCK_SHA256`, and run
+`python3 -m unittest discover -s test/governance -p test_caxecraft_native_contract.py`. The
 digest command rejects CRLF input, symbolic links, and paths outside the patch
 recipe directory. Therefore, an updater cannot establish a different byte
 policy from the verifier.
 
 No manual patch command is required. Run the ordinary `build-source` command
-above with `--platform macos --configuration memory-software`. The provisioner:
+above. The provisioner:
 
 1. verifies the complete pristine Raylib source tree;
 2. copies it to `hxc-patched-source` inside the isolated build root;
@@ -97,12 +119,12 @@ above with `--platform macos --configuration memory-software`. The provisioner:
 5. records the recipe identity, changed-file hashes, and final effective source
    tree identity in the provisioning report.
 
-Other platforms and the macOS desktop configuration select no patch. Caxecraft
-includes the selected recipe identity in its native-library cache key and
-rejects a prebuilt or cached library whose report does not match. To replace or
-remove the patch after an upstream upgrade, update the recipe, its lock entry,
-and the focused Memory-clock probe together; never edit the verified source
-cache in place.
+Only the macOS Memory build selects the clock patch; every build selects the
+voxel patch. Caxecraft includes the selected recipe identities in its
+native-library cache key and rejects a prebuilt or cached library whose report
+does not match. To replace or remove a patch after an upstream upgrade, update
+the recipe, its lock entry, and its tests together; never edit the verified
+source cache in place.
 
 ### User-supplied offline source
 
