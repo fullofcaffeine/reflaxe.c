@@ -320,6 +320,7 @@ final class EditorProbe {
 		checkTriggerPlacement();
 		checkCatalogObjectPlacement();
 		checkObjectDuplication();
+		checkEditedRuleKeepsItsPlace();
 		final session = open(defaultEditorSettings());
 		var commandChecks = 0;
 		commandChecks += roundTrip(session, SetTitle(Literal("Ivvy's workshop")), DocumentMetadata);
@@ -1534,6 +1535,56 @@ final class EditorProbe {
 				throw "trigger deletion returned the wrong validation observation";
 		}
 	}
+
+	/**
+		An edited rule stays at its place among the rule cards of a thing.
+
+		Without this, the next rule comes under the mouse, and a second quick click
+		changes the wrong one.
+	**/
+	static function checkEditedRuleKeepsItsPlace():Void {
+		final session = open(defaultEditorSettings());
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place a thing for its rules");
+		for (name in ["rule.first", "rule.middle", "rule.last"])
+			expectApplied(session.apply(PutRule(placeRule(name, 0))), Rule, 'add $name');
+		final order = "rule.first rule.middle rule.last";
+		require(shownRules(session) == order, "a new rule does not go to the end of the list");
+		for (name in ["rule.first", "rule.middle", "rule.last"]) {
+			for (priority in [1, 2]) {
+				expectApplied(session.apply(PutRule(placeRule(name, priority))), Rule, 'edit $name');
+				require(shownRules(session) == order, 'an edit moved $name in the list');
+			}
+			expectHistory(session.undo(), Rule, 'undo the edit of $name');
+			require(shownRules(session) == order, 'Undo moved $name in the list');
+			expectHistory(session.redo(), Rule, 'redo the edit of $name');
+			require(shownRules(session) == order, 'Redo moved $name in the list');
+		}
+		for (rule in session.draftSnapshot().flow.rules)
+			require(rule.priority == 2, 'the edit of ${rule.id.text()} was lost');
+	}
+
+	/** One rule of the thing that several rules name. */
+	static function placeRule(name:String, priority:Int):FlowRule
+		return {
+			id: id(name),
+			priority: priority,
+			repeat: Repeat,
+			event: Interact(CHECKPOINT),
+			predicate: Always,
+			actions: [SetCheckpoint(CHECKPOINT)]
+		};
+
+	/**
+		Name the rules in the order of their cards in the editor.
+
+		`draftSnapshot` would not do. It reads the saved bytes, which are sorted by ID.
+	**/
+	static function shownRules(session:EditorSession):String
+		return switch session.query(InspectPresentationDetails) {
+			case PresentationDetailsObserved(_, details): [for (rule in details.flowRules) rule.ruleId.text()].join(" ");
+			case _: throw "the rule cards returned the wrong observation";
+		};
 
 	/** Preserve an optional environment through the editor's text-byte boundary. */
 	static function checkEnvironmentTextRoundTrip():Void {

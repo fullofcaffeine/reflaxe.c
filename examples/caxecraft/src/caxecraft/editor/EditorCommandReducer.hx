@@ -780,9 +780,25 @@ private function putObjective(values:Array<ScenarioObjective>, replacement:Scena
 private function removeObjective(values:Array<ScenarioObjective>, id:ScenarioId):Array<ScenarioObjective>
 	return [for (value in values) if (!same(value.id, id)) value];
 
+/**
+	Replace one rule at its place, or add a new one at the end.
+
+	The editor shows the rules of a thing in this order. A rule that moves after an
+	edit would put another rule under the mouse. Talks, goals, water, and texts may
+	still move to the end, because no screen shows them in the order of the draft.
+**/
 private function putRule(values:Array<FlowRule>, replacement:FlowRule):Array<FlowRule> {
-	final result = [for (value in values) if (!same(value.id, replacement.id)) value];
-	result.push(copyFlowRule(replacement));
+	final result:Array<FlowRule> = [];
+	var replaced = false;
+	for (value in values)
+		if (same(value.id, replacement.id)) {
+			if (!replaced)
+				result.push(copyFlowRule(replacement));
+			replaced = true;
+		} else
+			result.push(value);
+	if (!replaced)
+		result.push(copyFlowRule(replacement));
 	return result;
 }
 
