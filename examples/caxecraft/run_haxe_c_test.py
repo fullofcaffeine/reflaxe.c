@@ -173,6 +173,24 @@ SCENARIO_TARGET_NEUTRAL_PATTERNS = (
 )
 
 
+def scenario_codec_report() -> str:
+    """Return the text that the scenario codec probe prints when it succeeds.
+
+    The probe reports the size of two fixed fixtures and of the shipped first
+    level. The fixtures belong to this test, so their sizes stay exact here.
+    The level is edited content with translated text, so its size comes from
+    the file itself: a better sentence must not break this test. The probe
+    compares the written level with the file byte for byte before it prints,
+    so a wrong encoder still fails there.
+    """
+
+    level = CASE_ROOT / "scenarios" / "first-playable" / "map.caxemap"
+    return (
+        f"scenario-codec: 1192 + 4027 + {level.stat().st_size} bytes, "
+        "staged round-trip and exact malformed-input audit\n"
+    )
+
+
 EVAL_CASES = {
     "caxeflow": EvalTestCase(
         case_id="caxeflow",
@@ -285,8 +303,7 @@ EVAL_CASES = {
             EvalProbe("scenario-model.hxml", "scenario-model: -550569708\n"),
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 23105 bytes, staged round-trip and "
-                "exact malformed-input audit\n",
+                scenario_codec_report(),
             ),
         ),
         source_audits=(
@@ -312,8 +329,7 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 23105 bytes, staged round-trip and "
-                "exact malformed-input audit\n",
+                scenario_codec_report(),
             ),
         ),
         alternate_locale=True,
