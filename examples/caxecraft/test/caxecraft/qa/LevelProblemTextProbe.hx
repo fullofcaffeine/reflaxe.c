@@ -83,7 +83,7 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 				|| stoppedLevelSign(catalog, locale, reader).length == 0)
 				return 8;
 		}
-		// The small action notice has two short lines on a narrow screen.
+		// The two small notice panels have two short lines on a narrow screen.
 		for (sign in [
 			UiMessage.GoalReached,
 			UiMessage.SoundOff,

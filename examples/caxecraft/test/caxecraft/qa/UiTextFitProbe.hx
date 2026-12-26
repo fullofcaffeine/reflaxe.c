@@ -289,6 +289,7 @@ final class UiTextFitProbe {
 		for (status in [SoundStatus.SoundOn, SoundStatus.SoundOff, SoundStatus.SoundUnavailable]) {
 			box("sound line", catalog.text(locale, soundMessage(status)), hudSoundText(modal.pause));
 			box("sound notice", catalog.text(locale, soundMessage(status)), action);
+			box("goal sign", catalog.text(locale, UiMessage.GoalReached), hudNoticeText(hud.alert, noticeSize));
 		}
 		measureMyWorlds(catalog, locale, width, height);
 		measureEditorStatus(catalog, locale, width, height);

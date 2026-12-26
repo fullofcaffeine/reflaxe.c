@@ -104,6 +104,9 @@ typedef HudView = {
 	**/
 	final enemyAlert:EnemyAlert;
 
+	/** Localized words of that warning, or empty text when the banner shows none. */
+	final enemyAlertText:String;
+
 	/** Localized title from the currently published scenario. */
 	final levelTitle:String;
 
@@ -176,8 +179,11 @@ typedef HudFeedbackView = {
 	/** Whether an enemy was defeated during the feedback window. */
 	final enemyDefeated:Bool;
 
-	/** Short sign for a reached goal or for the sound key, or null. */
-	final shortSign:Null<UiMessage>;
+	/** Short answer to the sound key, or null. */
+	final soundSign:Null<UiMessage>;
+
+	/** Sign of a reached goal for the upper notice region, or null. */
+	final goalSign:Null<UiMessage>;
 
 	/** Whether a pickup message is visible. */
 	final pickedUp:Bool;

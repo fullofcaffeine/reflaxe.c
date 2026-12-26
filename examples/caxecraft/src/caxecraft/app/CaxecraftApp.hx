@@ -135,6 +135,7 @@ import caxecraft.domain.Character;
 import caxecraft.domain.Character.ranOnDryGround;
 import caxecraft.app.EnemyRoster.EnemyObservation;
 import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.enemyAlertText;
 import caxecraft.app.EnemyRoster.anyEnemyStanding;
 import caxecraft.app.EnemyRoster.enemyCharacters;
 import caxecraft.app.EnemyRoster.observeEnemies;
@@ -901,8 +902,8 @@ final class CaxecraftApp {
 		#end
 		final levelProblems = new LevelProblemBoard();
 		final shortSigns = new ShortSigns();
-		// True while another short message uses the panel of the goal sign.
-		var noticePanelIsBusy = false;
+		// True while a warning about an enemy uses the upper panel of the goal sign.
+		var enemyAlertIsShown = false;
 		#if caxecraft_pilot
 		var removedBlocks = 0;
 		var placedBlocks = 0;
@@ -1121,7 +1122,7 @@ final class CaxecraftApp {
 			{
 				final defeated = characterIsDefeated(character.vitals);
 				levelProblems.advance(frameSeconds, levelProblemIsVisible(screen, defeated, conversation != null));
-				shortSigns.advance(frameSeconds, stoppedSignIsVisible(screen, defeated, conversation != null), noticePanelIsBusy);
+				shortSigns.advance(frameSeconds, stoppedSignIsVisible(screen, defeated, conversation != null), enemyAlertIsShown);
 			}
 			// Escape and focus loss are a stop barrier. Dispose the test owner and
 			// restore the exact ordinary shell before any campaign, tick, or input
@@ -2225,14 +2226,9 @@ final class CaxecraftApp {
 				final conversationSpeaker = conversation == null
 					|| activeDialogue == null ? null : levelView.presentation().dialogueSpeaker(activeDialogue, conversation.lineIndex);
 				final problemReader = levelProblemReader(screen, selectedMode);
-				noticePanelIsBusy = inventoryFullReason != InventoryFullReason.None
-					|| placementBlockedFrames > 0
-					|| enemyDefeatedFrames > 0
-					|| strikeHitFrames > 0
-					|| pickupFrames > 0
-					|| recoveryFeedbackFrames > 0
-					|| aquaticEquipmentFrames > 0
-					|| availableInteractionPrompt != InteractionPrompt.NoInteractionPrompt;
+				final enemyAlert = alertEnemy(enemies, character.body.x, character.body.z);
+				final enemyAlertWords = enemyAlertText(levelView.presentation(), enemyAlert, scenarioLocale(locale));
+				enemyAlertIsShown = enemyAlertWords.length > 0;
 				final hudView:HudView = {
 					debugMetricsVisible: debugHudVisible,
 					metrics: {
@@ -2256,7 +2252,8 @@ final class CaxecraftApp {
 						placementBlocked: placementBlockedFrames > 0,
 						strikeHit: strikeHitFrames > 0,
 						enemyDefeated: enemyDefeatedFrames > 0,
-						shortSign: shortSigns.current(noticePanelIsBusy),
+						soundSign: shortSigns.soundSign(),
+						goalSign: shortSigns.goalSign(enemyAlertIsShown),
 						pickedUp: pickupFrames > 0,
 						pickupAmount: pickupAmount,
 						inventoryFullReason: inventoryFullReason,
@@ -2285,7 +2282,8 @@ final class CaxecraftApp {
 					interactionName: availableInteractionPrompt == InteractionPrompt.UseInteractionPrompt ? usableObjectName(session, levelView,
 						scenarioLocale(locale)) : "",
 					companionNotice: companionNotice(session, uiCatalog, locale, promptDevice, lookX, lookZ),
-					enemyAlert: alertEnemy(enemies, character.body.x, character.body.z),
+					enemyAlert: enemyAlert,
+					enemyAlertText: enemyAlertWords,
 					levelTitle: levelView.scenarioTitle(scenarioLocale(locale)),
 					objectiveTitle: levelView.objectiveTitle(currentObjectiveId, scenarioLocale(locale)),
 					journalTitle: latestJournalId == null ? "" : levelView.presentation().journalTitle(latestJournalId, scenarioLocale(locale)),
@@ -3011,7 +3009,7 @@ final class CaxecraftApp {
 						adventureItemTextureReady, runtimeTextures, layout.equipment.x, layout.equipment.y, layout.equipment.width);
 				if (headSubmerged)
 					drawBreath(breathTicks, maximumBreathTicks, layout, width);
-				drawEnemyAlert(ui, view, layout, locale, text);
+				drawEnemyAlert(ui, view, layout, uiCatalog, locale, text);
 				drawActionNotice(ui, view, layout, uiCatalog, locale, text);
 				drawLevelProblem(ui, layout.problem, layout.compact ? 13 : 18, view.feedback.levelProblem);
 				if (view.feedback.stoppedLevelSign.length > 0)
@@ -3081,27 +3079,17 @@ final class CaxecraftApp {
 		ui.drawIn(objectiveTitle, hudObjectiveText(layout), color);
 	}
 
-	/** Show one urgent enemy state in the reserved upper notice region. */
-	static function drawEnemyAlert(ui:UiText, view:HudView, layout:HudLayout, locale:LocaleCursor, color:Color):Void {
-		var message = GameplayMessage.EnemyAlert;
-		var border = CaxecraftPalette.selection();
-		switch view.enemyAlert {
-			case Calm:
-				return;
-			case WindingUp:
-				message = GameplayMessage.EnemyWindup;
-				border = CaxecraftPalette.damage();
-			case Approaching:
-			case Attacking:
-				message = GameplayMessage.EnemyHitWarning;
-				border = CaxecraftPalette.damage();
-			case Vulnerable:
-				message = GameplayMessage.EnemyVulnerable;
-		}
-		final value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
-		if (value.length == 0)
+	/** Show one urgent enemy state, or else a reached goal, in the reserved upper notice region. */
+	static function drawEnemyAlert(ui:UiText, view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
+		final goalSign = view.feedback.goalSign;
+		final words = view.enemyAlertText.length > 0 ? view.enemyAlertText : goalSign != null ? uiCatalog.text(locale, goalSign) : "";
+		if (words.length == 0)
 			return;
-		drawNoticePanel(ui, layout.alert, value, layout.compact ? 13 : 15, color, border);
+		final border = switch view.enemyAlert {
+			case WindingUp | Attacking if (view.enemyAlertText.length > 0): CaxecraftPalette.damage();
+			case _: CaxecraftPalette.selection();
+		};
+		drawNoticePanel(ui, layout.alert, words, layout.compact ? 13 : 15, color, border);
 	}
 
 	/** Select one short action or result so feedback never stacks over the target. */
@@ -3109,11 +3097,11 @@ final class CaxecraftApp {
 		var value = "";
 		var noticeColor = color;
 		final feedback = view.feedback;
-		final shortSign = feedback.shortSign;
+		final soundSign = feedback.soundSign;
 		if (!view.pointerCaptured)
 			value = uiCatalog.text(locale, capturePromptMessage(view.promptDevice));
-		else if (shortSign != null)
-			value = uiCatalog.text(locale, shortSign);
+		else if (soundSign != null)
+			value = uiCatalog.text(locale, soundSign);
 		else if (feedback.inventoryFullReason == InventoryFullReason.BerryStack) {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.BerryStackFull), scenarioLocale(locale));
 			noticeColor = CaxecraftPalette.inventoryFull();

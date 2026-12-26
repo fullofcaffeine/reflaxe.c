@@ -1,12 +1,15 @@
 package caxecraft.app;
 
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
+import caxecraft.app.GameplayMessage.gameplayMessageId;
+import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerState;
 import caxecraft.domain.Character;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.Vitals.isDefeated;
+import caxecraft.scenario.LocaleId;
 
 /**
 	Reads every combat enemy of the active level once per tick or frame.
@@ -147,6 +150,23 @@ function alertEnemy(enemies:Array<EnemyObservation>, playerX:Float, playerZ:Floa
 		}
 	}
 	return selected;
+}
+
+/**
+	Return the words of one warning, or empty text when the HUD shows none.
+
+	A level without a text for the warning shows no warning. The upper panel is then
+	free for the sign of a reached goal, so both the drawing and that sign ask here.
+**/
+function enemyAlertText(presentation:RuntimeLevelPresentation, alert:EnemyAlert, locale:LocaleId):String {
+	final message = switch alert {
+		case Calm: return "";
+		case WindingUp: GameplayMessage.EnemyWindup;
+		case Approaching: GameplayMessage.EnemyAlert;
+		case Attacking: GameplayMessage.EnemyHitWarning;
+		case Vulnerable: GameplayMessage.EnemyVulnerable;
+	};
+	return presentation.message(gameplayMessageId(message), locale);
 }
 
 /**

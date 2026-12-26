@@ -229,33 +229,45 @@ private function checkSoundFile(good:Bytes):Int {
 	return acceptsSoundFile(soundFileHeader(0)) || acceptsSoundFile(Bytes.alloc(0)) ? 91 : 0;
 }
 
-/** A sign stays until the player had time to read it, and a reached goal waits its turn. */
+/**
+	Each sign stays until the player had time to read it, and praise never comes late.
+
+	A prompt such as "E TALK" cannot delay the goal sign, because the signs have no
+	input for it. Only a talk and a warning about an enemy can hide the sign.
+**/
 private function checkSigns():Int {
 	final signs = new ShortSigns();
-	if (signs.current(false) != null)
+	if (signs.soundSign() != null || signs.goalSign(false) != null)
 		return 92;
 	signs.goalReached();
 	// A talk covers the sign, so this time does not count.
 	signs.advance(60.0, false, false);
-	if (signs.current(false) != UiMessage.GoalReached)
+	if (signs.goalSign(false) != UiMessage.GoalReached || signs.soundSign() != null)
 		return 93;
+	// The answer to the sound key has its own place, so both signs show together.
 	signs.soundChanged(SoundOff);
-	if (signs.current(false) != UiMessage.SoundOff || signs.current(true) != UiMessage.SoundOff)
+	if (signs.soundSign() != UiMessage.SoundOff || signs.goalSign(false) != UiMessage.GoalReached)
 		return 94;
-	signs.advance(60.0, true, false);
-	// A pickup shows its own message first, and the goal sign keeps its time.
-	if (signs.current(true) != null)
+	// A warning about an enemy comes first. The sign keeps its time for a short fight.
+	if (signs.goalSign(true) != null)
 		return 95;
-	signs.advance(60.0, true, true);
+	signs.advance(4.0, true, true);
+	if (signs.soundSign() != null || signs.goalSign(false) != UiMessage.GoalReached)
+		return 96;
 	signs.advance(4.0, true, false);
-	if (signs.current(false) != UiMessage.GoalReached)
+	if (signs.goalSign(false) != UiMessage.GoalReached)
 		return 96;
 	signs.advance(1.0, true, false);
-	if (signs.current(false) != null)
+	if (signs.goalSign(false) != null)
 		return 97;
+	// After a long fight the player works on the next goal, so the sign does not come.
+	signs.goalReached();
+	signs.advance(5.0, true, true);
+	if (signs.goalSign(false) != null)
+		return 100;
 	signs.goalReached();
 	signs.clear();
-	return signs.current(false) == null ? 0 : 99;
+	return signs.goalSign(false) == null ? 0 : 99;
 }
 
 /** Long sounds show the two limits that the short game sounds rarely reach. */
