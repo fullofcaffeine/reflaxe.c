@@ -28,6 +28,12 @@ enum abstract EditorScreenMessage(String) {
 	var SayMoveKey = "editor.say.move.key";
 	var SayChooseKey = "editor.say.choose.key";
 
+	/** A deleted thing is still a speaker of a talk. */
+	var SayStillInTalk = "editor.say.still-in-talk";
+
+	/** A deleted thing is still a part of a rule. */
+	var SayStillInRule = "editor.say.still-in-rule";
+
 	/** Narrow one closed key to the catalog boundary. */
 	public inline function messageId():MessageId
 		return new MessageId(this);
@@ -103,7 +109,7 @@ function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolF
 function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse: 0;
-		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey: 1;
+		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
 		case SayPutKey: 2;
 	};
 
@@ -123,5 +129,7 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayDigKey,
 		SayPutKey,
 		SayMoveKey,
-		SayChooseKey
+		SayChooseKey,
+		SayStillInTalk,
+		SayStillInRule
 	];

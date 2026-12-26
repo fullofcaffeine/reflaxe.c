@@ -4,6 +4,7 @@ import caxecraft.app.HudLayout.hudReplacementState;
 import caxecraft.content.CampaignManifest;
 import caxecraft.content.CampaignManifest.CampaignLevel;
 import caxecraft.content.CampaignManifest.CampaignTransition;
+import caxecraft.localization.EditorScreenMessage;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.scenario.CaxeFlowDiagnosticText.caxeFlowDiagnosticMessage;
@@ -320,6 +321,10 @@ function lostTalkText(catalog:RuntimeUiCatalog, locale:LocaleCursor, lost:LostTa
 		shownName(lost.rule, HINT_NAME_LENGTH),
 		shownName(lost.dialogue, HINT_NAME_LENGTH)
 	]);
+
+/** Say that a talk or a rule still needs a thing that the creator just deleted. */
+function stillUsedText(catalog:RuntimeUiCatalog, locale:LocaleCursor, message:EditorScreenMessage, deleted:ScenarioId):String
+	return catalog.format(locale, message.messageId(), [shownName(deleted, HINT_NAME_LENGTH)]);
 
 /** Shorten a very long name for the screen; the log keeps the full name. */
 private function shownName(id:ScenarioId, longest:Int = SHOWN_NAME_LENGTH):String {

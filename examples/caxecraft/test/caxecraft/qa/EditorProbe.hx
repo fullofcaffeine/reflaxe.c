@@ -123,7 +123,9 @@ import caxecraft.editor.EditorPlacement.checkpointCommand;
 import caxecraft.editor.EditorPlacement.checkpointTemplate;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObject;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.EditorDeletedObjectUse;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.deletedObjectUse;
 import caxecraft.editor.EditorPlacement.EditorObjectTemplateResult;
 import caxecraft.editor.EditorPlacement.objectRecipeTemplate;
 import caxecraft.editor.EditorPlacement.triggerZoneCommand;
@@ -254,6 +256,7 @@ import caxecraft.scenario.ScenarioMessages.ScenarioMessage;
 import caxecraft.scenario.ScenarioMessages.resolveScenarioMessage;
 import caxecraft.scenario.ScenarioParser;
 import caxecraft.scenario.ScenarioStory.ObjectiveState;
+import caxecraft.scenario.ScenarioStory.ScenarioSpeakerName;
 import caxecraft.scenario.ScenarioTag;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioValidator;
@@ -309,6 +312,7 @@ final class EditorProbe {
 		checkObjectRotation();
 		checkObjectRename();
 		checkUnseenSpeakerEditing();
+		checkNamedObjectDelete();
 		checkTriggerResize();
 		checkCheckpointPlacement();
 		checkTriggerPlacement();
@@ -5021,8 +5025,8 @@ final class EditorProbe {
 	/**
 		A named character can leave its level and return under the same ID.
 
-		Its name record stays while it is absent, and the diagnostic asks the author to
-		place the character again. The new object must be able to take the old ID.
+		Its name record goes with it, and the diagnostic asks for the speaker of the talk
+		that is left. The new object must be able to take the old ID.
 	**/
 	static function checkReplacedSpeaker():Void {
 		final session = switch EditorSession.open(withUnseenSpeaker(baseScenario(), IVVY, null), new Registry(), defaultEditorSettings()) {
@@ -5034,12 +5038,126 @@ final class EditorProbe {
 		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
 			"place a named speaker");
 		expectApplied(session.apply(RemoveObject(IVVY)), Placement, "remove a named speaker");
-		requireValidationFailure(session, "name record without its character");
+		requireValidationFailure(session, "talk without its character");
 		expectApplied(session.apply(PutObject({id: replacement, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
 			"place a replacement speaker");
 		expectApplied(session.apply(RenameObject(replacement, IVVY)), Placement, "give the replacement the ID of the removed speaker");
 		expectCodecRoundTrip(expectValid(session, "level with a replaced speaker"));
 	}
+
+	/**
+		A deleted object takes its name record with it, in one step of the history.
+
+		The record of a voice without an object stays. A talk or a rule that still uses
+		the deleted object is named at once, so that a creator need not find it at Save.
+	**/
+	static function checkNamedObjectDelete():Void {
+		final sign = id("vault.sign");
+		final voice = id("voice.friend");
+		final mechanism = StatefulObject(content("caxecraft:mechanism"), content("caxecraft:idle"), transform(0, 0, 0));
+		final base = withUnseenSpeaker(baseScenario(), voice, content("caxecraft:ivvy"));
+		final session = switch EditorSession.open(withSpeakerNames(base, [
+			{speaker: IVVY, name: Literal("Ivvy"), portrait: null},
+			{speaker: sign, name: Literal("Flame"), portrait: null},
+			base.story.speakerNames[0]
+		]), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level with named objects did not open: $error';
+		};
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Npc(NPC, id("dialogue.unseen"), transform(500, 0, 500))})), Placement,
+			"place a named character");
+		expectApplied(session.apply(PutObject({id: sign, tags: [], placement: mechanism})), Placement, "place a named mechanism");
+		for (named in [IVVY, sign]) {
+			final before = expectValid(session, "level with named objects");
+			require(before.toString().indexOf('speaker ${named.text()} ') >= 0, "the named object has no name record");
+			require(deleteForUse(session, named).match(DeletedObjectUnused), 'the unused ${named.text()} counts as used');
+			final after = expectValid(session, 'level after the delete of ${named.text()}').toString();
+			require(after.indexOf(named.text()) < 0, 'the delete left a record of ${named.text()}');
+			final other = named.text() == sign.text() ? IVVY : sign;
+			require(after.indexOf('speaker ${other.text()} ') >= 0, "the delete took the name of another object");
+			require(after.indexOf("speaker voice.friend ") >= 0, "the delete took the name of a voice without an object");
+			expectHistory(session.undo(), Transaction, "undo the delete of a named object");
+			require(session.canonicalDraft().compare(before) == 0, "one Undo did not bring back the object and its name");
+		}
+		// A thing can wrongly have the ID of a voice. Its delete repairs the level.
+		expectApplied(session.apply(PutObject({id: voice, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place a thing with the ID of a voice");
+		requireValidationFailure(session, "thing with the ID of a voice");
+		require(deleteForUse(session, voice).match(DeletedObjectUnused), "a voice without its wrong object counts as deleted");
+		require(expectValid(session, "level with only the voice").toString().indexOf("speaker voice.friend ") >= 0,
+			"the delete of the wrong object took the voice");
+		expectApplied(session.apply(PutRule({
+			id: id("rule.sign"),
+			priority: 1,
+			repeat: Repeat,
+			event: LevelEntered(id("level.start")),
+			predicate: Always,
+			actions: [SetObjectState(sign, content("caxecraft:idle"))]
+		})), Rule, "use the mechanism in a rule");
+		require(deleteForUse(session, sign).match(DeletedObjectInRule), "the delete hides that a rule still uses the mechanism");
+		expectHistory(session.undo(), Transaction, "undo the delete of a used mechanism");
+		// A condition can be the only place that names a thing, also deep inside other conditions.
+		for (used in [
+			{label: "near this thing", predicate: NearObject(PLAYER, sign, 2)},
+			{label: "this thing is near", predicate: NearObject(sign, PLAYER, 2)},
+			{label: "state of this thing", predicate: ObjectStateIs(sign, content("caxecraft:idle"))},
+			{label: "bag of this thing", predicate: InventoryHas(sign, content("caxecraft:lantern"), NotEqual, 0)},
+			{label: "nested condition", predicate: All([Always, Not(AnyOf([NearObject(PLAYER, sign, 2)]))])}
+		]) {
+			expectApplied(session.apply(PutRule({
+				id: id("rule.sign"),
+				priority: 1,
+				repeat: Repeat,
+				event: LevelEntered(id("level.start")),
+				predicate: used.predicate,
+				actions: [SetObjective(OBJECTIVE, Active)]
+			})), Rule, 'use the mechanism in a condition: ${used.label}');
+			require(deleteForUse(session, sign).match(DeletedObjectInRule), 'the delete hides a condition: ${used.label}');
+			expectHistory(session.undo(), Transaction, 'undo the delete of a mechanism in a condition: ${used.label}');
+		}
+		expectApplied(session.apply(PutDialogue({id: id("dialogue.ivvy"), lines: [{speaker: IVVY, text: Literal("Hello!")}]})), Dialogue,
+			"let the character speak");
+		require(deleteForUse(session, IVVY).match(DeletedObjectInTalk), "the delete hides that a talk still uses the character");
+	}
+
+	/** Delete one object as the editor screen does, and return what still uses it. */
+	static function deleteForUse(session:EditorSession, object:ScenarioId):EditorDeletedObjectUse {
+		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot().flow.rules);
+		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(plan.commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+			case other:
+				throw 'delete of ${object.text()} failed: $other';
+		}
+		return switch session.query(InspectValidation) {
+			case ValidationObserved(_, validation): deletedObjectUse(object, validation);
+			case _: throw "the delete returned the wrong observation";
+		};
+	}
+
+	/** Copy one document with other speaker names. */
+	static function withSpeakerNames(source:Scenario, names:Array<ScenarioSpeakerName>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: {
+				speakerNames: names,
+				dialogues: source.story.dialogues,
+				journal: source.story.journal,
+				objectives: source.story.objectives,
+				routes: source.story.routes
+			},
+			flow: source.flow,
+			extensions: source.extensions
+		};
 
 	/** Copy one document and let a named `speaker` say a line; a portrait makes it a voice. */
 	static function withUnseenSpeaker(source:Scenario, speaker:ScenarioId, portrait:Null<ContentId>):Scenario

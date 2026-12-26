@@ -448,7 +448,8 @@ The mouse is always free. No click captures it, so every button works at once.
 - `C` changes the camera, and `F` shows the chosen thing or the whole world.
 - With the Hand and a chosen thing, `G` holds it until the next tap, the arrow
   keys move it by one cell, and `R` turns it. Ctrl/Cmd+D copies it, and Backspace
-  removes it.
+  removes it. The name of the thing goes in the same step, and one Undo brings both
+  back. When a talk or a rule still needs the thing, Ivvy says so at once.
 - `B` opens and closes Things, and `T` opens and closes Text. In Things, use
   left/right to change the category, up/down to choose a row, Enter to use it,
   and Tab to enter or leave the search text.

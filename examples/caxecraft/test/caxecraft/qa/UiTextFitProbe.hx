@@ -48,6 +48,7 @@ import caxecraft.app.LevelProblem.levelProblemText;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
 import caxecraft.app.LevelProblem.stoppedRuleText;
 import caxecraft.app.LevelProblem.lostTalkText;
+import caxecraft.app.LevelProblem.stillUsedText;
 import caxecraft.app.MyWorldsFlow.myWorldsBackText;
 import caxecraft.app.MyWorldsFlow.myWorldsHelpText;
 import caxecraft.app.MyWorldsFlow.myWorldsLayout;
@@ -451,6 +452,8 @@ final class UiTextFitProbe {
 			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
 		// Longer than the longest name that the game shows, so the worst case is here.
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
+		for (message in [EditorScreenMessage.SayStillInTalk, EditorScreenMessage.SayStillInRule])
+			box("still used", stillUsedText(catalog, locale, message, name), sentence);
 		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);
 		for (diagnostic in [
 			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.ScheduledWork, 1, name),

@@ -38,6 +38,7 @@ import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
 import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.ScenarioStory.ScenarioObjective;
+import caxecraft.scenario.ScenarioStory.ScenarioSpeakerName;
 import caxecraft.scenario.ScenarioTag;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioMessages;
@@ -311,10 +312,22 @@ private function stampPrefab(scenario:Scenario, id:ScenarioId, prefabType:Conten
 	return ready(withObjects(scenario, objects), Prefab);
 }
 
+/**
+	Remove one object and the record of its name in the same edit.
+
+	A name without its object makes the level invalid, and a creator cannot see that
+	record in the world. A record with a portrait belongs to a speaker without an
+	object, so it stays.
+**/
 private function removePlacedObject(scenario:Scenario, id:ScenarioId):EditorReductionResult {
 	if (!hasObject(scenario, id))
 		return ReductionRejected(MissingObject(id));
-	return ready(withObjects(scenario, removeObject(scenario.objects, id)), Placement);
+	final without = withObjects(scenario, removeObject(scenario.objects, id));
+	final names = [
+		for (speakerName in scenario.story.speakerNames)
+			if (speakerName.portrait != null || !same(speakerName.speaker, id)) speakerName
+	];
+	return ready(withSpeakerNames(without, names), Placement);
 }
 
 /** Move one object while preserving every placement-specific payload field. */
@@ -885,6 +898,31 @@ private function hasAbsentSpeaker(scenario:Scenario, id:ScenarioId):Bool {
 			return true;
 	return false;
 }
+
+/** Copy one scenario with other names of its speakers. */
+private function withSpeakerNames(scenario:Scenario, names:Array<ScenarioSpeakerName>):Scenario
+	return {
+		formatVersion: scenario.formatVersion,
+		requiredFeatures: scenario.requiredFeatures,
+		optionalFeatures: scenario.optionalFeatures,
+		id: scenario.id,
+		assetPack: scenario.assetPack,
+		messages: scenario.messages,
+		title: scenario.title,
+		mode: scenario.mode,
+		environment: scenario.environment,
+		world: scenario.world,
+		objects: scenario.objects,
+		story: {
+			speakerNames: names,
+			dialogues: scenario.story.dialogues,
+			journal: scenario.story.journal,
+			objectives: scenario.story.objectives,
+			routes: scenario.story.routes
+		},
+		flow: scenario.flow,
+		extensions: scenario.extensions
+	};
 
 private function withMessages(scenario:Scenario, messages:ScenarioMessages):Scenario
 	return copy(scenario, messages, scenario.title, scenario.world, scenario.objects, scenario.story.dialogues, scenario.story.objectives, scenario.flow.rules);

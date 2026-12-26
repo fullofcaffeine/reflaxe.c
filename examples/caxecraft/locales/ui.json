@@ -2145,6 +2145,20 @@
       }
     },
     {
+      "id": "editor.say.still-in-rule",
+      "text": {
+        "en": "A rule still needs “{0}”. Undo brings it back.",
+        "es-MX": "Una regla todavía necesita “{0}”. Deshacer lo trae de vuelta."
+      }
+    },
+    {
+      "id": "editor.say.still-in-talk",
+      "text": {
+        "en": "A talk still needs “{0}”. Undo brings it back.",
+        "es-MX": "Una charla todavía necesita “{0}”. Deshacer lo trae de vuelta."
+      }
+    },
+    {
       "id": "editor.screen.more",
       "text": {
         "en": "More",

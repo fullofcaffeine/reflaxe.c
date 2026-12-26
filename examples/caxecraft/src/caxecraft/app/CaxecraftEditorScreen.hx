@@ -121,6 +121,7 @@ import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionActionAt;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionRows;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.deletedObjectUse;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as objectVisualFor;
 import caxecraft.editor.EditorObjectPresentation.visualUsesBillboard;
@@ -202,6 +203,7 @@ import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
 import caxecraft.app.LevelProblem.lostTalkText;
+import caxecraft.app.LevelProblem.stillUsedText;
 import caxecraft.app.LevelProblem.stoppedRuleText;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
@@ -298,6 +300,9 @@ private enum EditorNotice {
 
 	SaveFailed;
 	NoRoomToSave;
+
+	/** The delete worked, but a talk or a rule still needs the deleted thing. */
+	StillUsed(message:EditorScreenMessage, deleted:ScenarioId);
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -1202,6 +1207,7 @@ final class CaxecraftEditorScreen {
 			case RulesStoppedInTest(failure): stoppedRuleText(uiCatalog, locale, failure);
 			case SaveFailed: uiCatalog.text(locale, UiMessage.EditorSaveFailed);
 			case NoRoomToSave: uiCatalog.format(locale, WorldUiMessage.FullMessage.messageId(), ['${CreatorWorldStore.MAXIMUM_WORLDS}']);
+			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1275,7 +1281,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function forgetNews():Void {
 		notice = switch notice {
-			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid: Ready;
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _): Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
 			case kept: kept;
 		};
@@ -3964,7 +3970,7 @@ final class CaxecraftEditorScreen {
 				syncSelection(current.selectedBounds());
 				objectList = new GuiListViewState(-1);
 				detailsOpen = false;
-				notice = Ready;
+				notice = noticeAfterDelete(current, id);
 				refreshProjection(false, KeepTerrain);
 			case MutationUnchanged(_, _):
 				notice = Ready;
@@ -3972,6 +3978,18 @@ final class CaxecraftEditorScreen {
 				notice = Invalid;
 		}
 	}
+
+	/** Tell the creator at once when a talk or a rule still needs the deleted thing. */
+	static function noticeAfterDelete(current:EditorSession, deleted:ScenarioId):EditorNotice
+		return switch current.query(InspectValidation) {
+			case ValidationObserved(_, validation):
+				switch deletedObjectUse(deleted, validation) {
+					case DeletedObjectUnused: Ready;
+					case DeletedObjectInTalk: StillUsed(EditorScreenMessage.SayStillInTalk, deleted);
+					case DeletedObjectInRule: StillUsed(EditorScreenMessage.SayStillInRule, deleted);
+				}
+			case _: Ready;
+		};
 
 	/** Copy the shared object target through canonical history, then select the copy. */
 	function duplicateSelectedObject():Void {
