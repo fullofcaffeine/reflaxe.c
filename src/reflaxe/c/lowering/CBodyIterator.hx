@@ -40,24 +40,25 @@ enum CBodyArrayIteratorKind {
 **/
 class CBodyIteratorRecognition {
 	public static function arrayKind(reference:Ref<ClassType>):Null<CBodyArrayIteratorKind> {
-		return arrayKindClass(reference.get());
+		return arrayKindPath(reference.toString());
 	}
 
 	/** Classify an already-read declaration using the same exact standard-library identity. */
 	public static function arrayKindClass(definition:ClassType):Null<CBodyArrayIteratorKind> {
-		if (definition.pack.length != 2 || definition.pack[0] != "haxe" || definition.pack[1] != "iterators")
-			return null;
-		return switch definition.name {
-			case "ArrayIterator": CBAIValues;
-			case "ArrayKeyValueIterator": CBAIKeyValues;
+		return arrayKindPath(definition.pack.concat([definition.name]).join("."));
+	}
+
+	static function arrayKindPath(path:String):Null<CBodyArrayIteratorKind> {
+		return switch path {
+			case "haxe.iterators.ArrayIterator": CBAIValues;
+			case "haxe.iterators.ArrayKeyValueIterator": CBAIKeyValues;
 			case _: null;
 		};
 	}
 
 	/** Recognize the pinned generic map key/value cursor implementation. */
 	public static function isMapKeyValue(reference:Ref<ClassType>):Bool {
-		final definition = reference.get();
-		return definition.pack.join(".") == "haxe.iterators" && definition.name == "MapKeyValueIterator";
+		return reference.toString() == "haxe.iterators.MapKeyValueIterator";
 	}
 }
 

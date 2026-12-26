@@ -84,8 +84,7 @@ class CBodyBytesRecognition {
 		};
 
 	public static function isCoreBytes(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return value.pack.length == 2 && value.pack[0] == "haxe" && value.pack[1] == "io" && value.name == "Bytes";
+		return reference.toString() == "haxe.io.Bytes";
 	}
 }
 #else

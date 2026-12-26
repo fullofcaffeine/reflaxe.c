@@ -160,9 +160,9 @@ class CBodyIntMapRegistry {
 	/** Recover exact Map key/value arguments without following away Map identity. */
 	static function mapParameters(type:Type):Null<Array<Type>>
 		return switch type {
-			case TAbstract(reference, parameters) if (isMapAbstract(reference.get())):
+			case TAbstract(reference, parameters) if (isMapAbstract(reference)):
 				parameters.length == 1 ? [ContextIntType.value(), parameters[0]] : parameters;
-			case TInst(reference, parameters) if (isPath(reference.get().pack, reference.get().name, ["haxe", "ds"], "IntMap")):
+			case TInst(reference, parameters) if (reference.toString() == "haxe.ds.IntMap"):
 				[ContextIntType.value()].concat(parameters);
 			case TMono(reference):
 				final resolved = reference.get();
@@ -178,15 +178,12 @@ class CBodyIntMapRegistry {
 
 	static function isInt(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TAbstract(reference, _): isPath(reference.get().pack, reference.get().name, [], "Int");
+			case TAbstract(reference, _): reference.toString() == "Int";
 			case _: false;
 		};
 
-	static function isPath(pack:Array<String>, name:String, expectedPack:Array<String>, expectedName:String):Bool
-		return name == expectedName && pack.join(".") == expectedPack.join(".");
-
-	static function isMapAbstract(value:AbstractType):Bool
-		return value.name == "Map" && (value.pack.length == 0 || value.pack.join(".") == "haxe.ds");
+	static function isMapAbstract(reference:Ref<AbstractType>):Bool
+		return reference.toString() == "Map" || reference.toString() == "haxe.ds.Map";
 
 	static function compareUtf8(left:String, right:String):Int {
 		return reflaxe.c.CUtf8Order.compare(left, right);
@@ -208,14 +205,13 @@ private class ContextIntType {
 class CBodyIntMapRecognition {
 	/** True only for Haxe's standard `haxe.ds.IntMap` implementation class. */
 	public static function isIntMap(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return value.pack.join(".") == "haxe.ds" && value.name == "IntMap";
+		return reference.toString() == "haxe.ds.IntMap";
 	}
 
 	/** Recognize the generic interface view inserted around a specialized Map. */
 	public static function isIMapType(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TInst(reference, _): final value = reference.get(); value.pack.join(".") == "haxe" && value.name == "IMap";
+			case TInst(reference, _): reference.toString() == "haxe.IMap";
 			case _:
 				false;
 		};

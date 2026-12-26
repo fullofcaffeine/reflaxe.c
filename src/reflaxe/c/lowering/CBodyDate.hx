@@ -17,7 +17,7 @@ class CBodyDateRecognition {
 
 	/** Return true only for the root standard-library Date declaration. */
 	public static function isCoreDate(reference:Ref<ClassType>):Bool {
-		return isCoreDateClass(reference.get());
+		return reference.toString() == "Date";
 	}
 
 	/** Recognize a declaration already read by a caller without repeating the compiler bridge. */
@@ -49,17 +49,12 @@ class CBodyDateRecognition {
 
 	/** Recognize only the standard `haxe.Timer` declaration. */
 	public static function isCoreTimer(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return value.pack.length == 1 && value.pack[0] == "haxe" && value.name == "Timer";
+		return reference.toString() == "haxe.Timer";
 	}
 
 	/** Recognize only the C target's private hosted Date service owner. */
 	public static function isDateHost(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return switch value.kind {
-			case KAbstractImpl(abstractReference): final owner = abstractReference.get(); owner.pack.length == 2 && owner.pack[0] == "c" && owner.pack[1] == "internal" && owner.name == "DateHost";
-			case _: value.pack.length == 2 && value.pack[0] == "c" && value.pack[1] == "internal" && value.name == "DateHost";
-		};
+		return reference.toString() == "c.internal.DateHost" || CAbstractOwner.isImplementationOf(reference, "c.internal.DateHost");
 	}
 }
 #else

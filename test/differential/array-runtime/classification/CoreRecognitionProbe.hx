@@ -35,7 +35,13 @@ class CoreRecognitionProbe {
 			throw new haxe.Exception(message);
 	}
 
-	/** Genuine compiler declarations preserve identity through both public recognition APIs. */
+	/**
+		Genuine compiler declarations preserve identity through both public recognition APIs.
+
+		A class reference is recognized by its printed name alone. Reading the class
+		makes Haxe build a new, complete description each time, so a reference check
+		must never do that. An error from the reference must still reach the caller.
+	**/
 	static function checkClassDeclarations():Void {
 		function expect(name:String, date:Bool, iterator:Null<CBodyArrayIteratorKind>):Void {
 			final original = switch Context.getType(name) {
@@ -51,13 +57,13 @@ class CoreRecognitionProbe {
 				toString: () -> original.toString()
 			};
 			require(CBodyDateRecognition.isCoreDate(counted) == date, '$name Date reference');
-			require(reads == 1, '$name Date reference read count');
+			require(reads == 0, '$name Date reference read the declaration');
 			require(CBodyIteratorRecognition.arrayKind(counted) == iterator, '$name iterator reference');
-			require(reads == 2, '$name iterator reference read count');
+			require(reads == 0, '$name iterator reference read the declaration');
 			final declaration = counted.get();
 			require(CBodyDateRecognition.isCoreDateClass(declaration) == date, '$name Date declaration');
 			require(CBodyIteratorRecognition.arrayKindClass(declaration) == iterator, '$name iterator declaration');
-			require(reads == 3, '$name helpers reread reference');
+			require(reads == 1, '$name helpers reread reference');
 		}
 		expect("Date", true, null);
 		expect("other.Date", false, null);
@@ -67,9 +73,11 @@ class CoreRecognitionProbe {
 		expect("haxe.iterators.MapKeyValueIterator", false, null);
 		final failing:Ref<ClassType> = {
 			get: () -> {
-				throw new haxe.Exception("class-reference-sentinel");
+				throw new haxe.Exception("class declaration read");
 			},
-			toString: () -> "failing"
+			toString: () -> {
+				throw new haxe.Exception("class-reference-sentinel");
+			}
 		};
 		var failures = 0;
 		try

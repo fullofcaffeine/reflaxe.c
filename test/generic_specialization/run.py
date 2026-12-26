@@ -144,6 +144,30 @@ def check_structural_type_identity() -> None:
         )
 
 
+def check_declaration_names() -> None:
+    """Check that a printed name identifies a declaration without reading it."""
+
+    result = run_bounded_process(
+        [
+            development_tool("haxe"),
+            "--cwd",
+            str(FIXTURES / "declaration_names"),
+            "build.hxml",
+        ],
+        cwd=ROOT,
+        env={**os.environ, "HAXE_NO_SERVER": "1", "LC_ALL": "C"},
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0 or result.stdout or result.stderr:
+        raise GenericSpecializationFailure(
+            "declaration-name fixture failed\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+
+
 def load_json(path: Path, label: str) -> dict[str, object]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -1317,6 +1341,7 @@ def main(arguments: Iterable[str] = ()) -> int:
             )
             return 0
         check_structural_type_identity()
+        check_declaration_names()
         check_expected_snapshot()
         for fixture in NEGATIVE_EXPECTATIONS:
             check_negative(fixture)

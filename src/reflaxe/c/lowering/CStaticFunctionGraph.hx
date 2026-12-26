@@ -174,13 +174,12 @@ class CStaticFunctionGraphCollector {
 					case _:
 				}
 			case TField(_, FStatic(classReference, fieldReference)) if (isFunctionType(expression.t)):
-				final owner = classReference.get();
 				final field = fieldReference.get();
 				// A non-capturing function value still makes its declaration reachable
 				// even though no direct `TCall` node names it. Generic function values
 				// need a separate specialization contract and remain fail-closed.
 				if (field.params.length == 0) {
-					final targetId = CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), field.name);
+					final targetId = CBodyLowering.functionId(classReference.toString(), field.name);
 					final target = available.get(targetId);
 					if (target != null)
 						add(target, byId, pending);
@@ -375,7 +374,7 @@ class CStaticFunctionGraphCollector {
 	static function isDateIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isCoreDate(classReference)):
-				switch fieldReference.get().name {
+				switch fieldReference.toString() {
 					case "fromTime" | "fromString": true;
 					case _: false;
 				}
@@ -387,7 +386,7 @@ class CStaticFunctionGraphCollector {
 	static function isDateHostIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isDateHost(classReference)):
-				switch fieldReference.get().name {
+				switch fieldReference.toString() {
 					case "localToMilliseconds" | "timezoneOffsetAt" | "wallMilliseconds": true;
 					case _: false;
 				}
@@ -398,8 +397,7 @@ class CStaticFunctionGraphCollector {
 	/** Keep the exact monotonic Timer.stamp service out of extern reachability. */
 	static function isTimerStampIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.get()
-					.name == "stamp";
+			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.toString() == "stamp";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isTimerStampIntrinsicCall(inner);
 			case _: false;
 		};
@@ -415,13 +413,8 @@ class CStaticFunctionGraphCollector {
 	 */
 	static function isStructInitIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final method = fieldReference.get()
-					.name; final implementation = classReference.get(); final semanticOwner = switch implementation.kind {
-					case KAbstractImpl(abstractReference): final owner = abstractReference.get(); owner.pack.join(".") == "c" && owner.name == "StructInit";
-					case _: false;
-				}; final implementationPath = implementation.pack.concat([implementation.name])
-					.join("."); (semanticOwner
-					|| implementationPath == "c._StructInit.StructInit_Impl_") && (method == "make" || method == "zero");
+			case TField(_, FStatic(classReference, fieldReference)): final method = fieldReference.toString(); (method == "make" || method == "zero") && (classReference.toString() == "c._StructInit.StructInit_Impl_"
+					|| CAbstractOwner.isImplementationOf(classReference, "c.StructInit"));
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStructInitIntrinsicCall(inner);
 			case _: false;
 		};
@@ -608,8 +601,7 @@ class CStaticFunctionGraphCollector {
 	**/
 	public static function isCompilerIntrinsicCall(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.join(".") == "haxe" && owner.name == "Log" && fieldReference.get()
-					.name == "trace";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "haxe.Log" && fieldReference.toString() == "trace";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isCompilerIntrinsicCall(inner);
 			case _: false;
 		};
@@ -618,12 +610,7 @@ class CStaticFunctionGraphCollector {
 	/** Keep `c.Atomic` operations in semantic lowering instead of the call graph. */
 	static function isAtomicIntrinsicCall(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, _)):
-				switch classReference.get().kind {
-					case KAbstractImpl(reference): final owner = reference.get(); owner.pack.length == 1 && owner.pack[0] == "c" && owner.name == "Atomic";
-					case _:
-						false;
-				}
+			case TField(_, FStatic(classReference, _)): CAbstractOwner.isImplementationOf(classReference, "c.Atomic");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isAtomicIntrinsicCall(inner);
 			case _:
@@ -633,9 +620,7 @@ class CStaticFunctionGraphCollector {
 
 	static function directStaticFunctionId(callee:TypedExpr):Null<String> {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)):
-				final owner = classReference.get();
-				CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+			case TField(_, FStatic(classReference, fieldReference)): CBodyLowering.functionId(classReference.toString(), fieldReference.toString());
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): directStaticFunctionId(inner);
 			case _: null;
 		};

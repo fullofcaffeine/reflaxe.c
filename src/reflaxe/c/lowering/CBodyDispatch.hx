@@ -341,7 +341,7 @@ class CBodyDispatchCatalog {
 
 	public function markConstructed(reference:Ref<ClassType>, parameters:Array<Type>, callerFunctionId:String,
 			callerSpecialization:Null<CGenericFunctionSpecialization>, position:Position, callerSourcePath:String):Array<CBodyFunctionInput> {
-		final path = classPath(reference.get());
+		final path = reference.toString();
 		if (reference.get().params.length != parameters.length)
 			unsupportedAt(position, callerSourcePath, 'TNew(constructed-class-argument-count:${parameters.length}-for-${reference.get().params.length}:$path)');
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
@@ -371,7 +371,7 @@ class CBodyDispatchCatalog {
 		that only receives method calls or field reads is not reported here.
 	**/
 	public function markValueClass(reference:Ref<ClassType>):Array<CBodyFunctionInput> {
-		final path = classPath(reference.get());
+		final path = reference.toString();
 		if (valueClassPaths.exists(path))
 			return [];
 		valueClassPaths.set(path, true);
@@ -392,9 +392,9 @@ class CBodyDispatchCatalog {
 		final access = call.access;
 		final declaration = declaringClass(access.owner, access.field);
 		final field = access.field.get();
-		final methodId = CBodyLowering.methodId(classPath(declaration.get()), field.name);
+		final methodId = CBodyLowering.methodId(declaration.toString(), field.name);
 		final staticReceiver = receiverClass(access.receiver);
-		final receiverPath = staticReceiver == null ? classPath(declaration.get()) : classPath(staticReceiver.get());
+		final receiverPath = staticReceiver == null ? declaration.toString() : staticReceiver.toString();
 		final source = HaxeSourceSpan.fromPosition(expression.pos, callerSourcePath);
 		final closed = closeCallArguments(access, call.arguments, declaration.get(), methodId, callerSpecialization, context.profile, expression.pos,
 			(position, node) -> unsupportedAt(position, callerSourcePath, node));
@@ -412,7 +412,7 @@ class CBodyDispatchCatalog {
 				targetArguments: closed.owner.concat(closed.method),
 				reason: new CGenericSpecializationReason(callerFunctionId, source, expression.pos),
 				field: access.field,
-				receiverKey: CGenericSpecializationContract.classInstanceKey(classPath(declaration.get()), closed.owner.map(argument -> argument.key)),
+				receiverKey: CGenericSpecializationContract.classInstanceKey(declaration.toString(), closed.owner.map(argument -> argument.key)),
 				declaration: declaration,
 				receiver: staticReceiver == null ? declaration : staticReceiver,
 				position: expression.pos,
@@ -536,7 +536,7 @@ class CBodyDispatchCatalog {
 			if (!constructedClasses.exists(key))
 				constructed.push(value);
 		constructed.sort((left, right) -> {
-			final byPath = compareUtf8(classPath(left.reference.get()), classPath(right.reference.get()));
+			final byPath = compareUtf8(left.reference.toString(), right.reference.toString());
 			return byPath != 0 ? byPath : compareUtf8(left.key, right.key);
 		});
 		for (instance in constructed) {
@@ -768,7 +768,7 @@ class CBodyDispatchCatalog {
 		function visit(expression:TypedExpr):Void {
 			switch expression.expr {
 				case TNew(reference, _, _):
-					final path = classPath(reference.get());
+					final path = reference.toString();
 					if (!visited.exists(path)) {
 						visited.set(path, true);
 						recordOverridesOf(reference);
@@ -829,7 +829,7 @@ class CBodyDispatchCatalog {
 			callerSourcePath:String):CBodyVirtualSlotInput {
 		final owner = ancestorInstance(declaration, arguments, rootMethod.owner, position, callerSourcePath);
 		if (owner == null)
-			throw new CBodyEmissionError('slot owner `${classPath(rootMethod.owner.get())}` is not a superclass of `${classPath(declaration.get())}`');
+			throw new CBodyEmissionError('slot owner `${rootMethod.owner.toString()}` is not a superclass of `${declaration.toString()}`');
 		final id = slotId(rootMethod.owner, rootMethod.field.name) + argumentSuffix(owner.key, owner.arguments.length);
 		var slot = slotsById.get(id);
 		if (slot == null) {
@@ -841,7 +841,7 @@ class CBodyDispatchCatalog {
 		}
 		// A generic method has a slot for each class instance, so its open ID names none.
 		if (owner.arguments.length == 0)
-			slotsByMethodId.set(CBodyLowering.methodId(classPath(owner.reference.get()), rootMethod.field.name), slot);
+			slotsByMethodId.set(CBodyLowering.methodId(owner.reference.toString(), rootMethod.field.name), slot);
 		return slot;
 	}
 
@@ -875,7 +875,7 @@ class CBodyDispatchCatalog {
 	function rootInstance(reference:Ref<ClassType>, arguments:Array<Type>, position:Position, callerSourcePath:String):CBodyClassInstanceInput {
 		final root = ancestorInstance(reference, arguments, hierarchyRoot(reference), position, callerSourcePath);
 		if (root == null)
-			throw new CBodyEmissionError('class `${classPath(reference.get())}` lost its topmost superclass');
+			throw new CBodyEmissionError('class `${reference.toString()}` lost its topmost superclass');
 		return root;
 	}
 
@@ -903,7 +903,7 @@ class CBodyDispatchCatalog {
 		pretending that a child-interface value is a parent-interface value.
 	**/
 	function requireInterfaceSlot(interfaceReference:Ref<ClassType>, field:ClassField):CBodyVirtualSlotInput {
-		final interfacePath = classPath(interfaceReference.get());
+		final interfacePath = interfaceReference.toString();
 		final id = interfaceSlotId(interfaceReference, field.name);
 		var slot = slotsById.get(id);
 		if (slot == null) {
@@ -1020,7 +1020,7 @@ class CBodyDispatchCatalog {
 				final constructed = constructedClasses.get(ancestor.key);
 				if (constructed != null)
 					result.push(constructed);
-				else if (valueClassPaths.exists(classPath(ancestor.reference.get())))
+				else if (valueClassPaths.exists(ancestor.reference.toString()))
 					result.push(uncreatedClass(ancestor, instance.reason));
 			}
 			parent = parent.t.get().superClass;
@@ -1189,7 +1189,7 @@ class CBodyDispatchCatalog {
 
 	static function isOverride(owner:Ref<ClassType>, name:String):Bool {
 		for (field in owner.get().overrides) {
-			if (field.get().name == name)
+			if (field.toString() == name)
 				return true;
 		}
 		return false;
@@ -1200,7 +1200,7 @@ class CBodyDispatchCatalog {
 		// The receiver class, field name, and declaration position identify one
 		// field, including overload variants, so the answer is stable for the
 		// whole request; see `CClassHierarchyMemo`.
-		final key = classPath(owner.get()) + "\x00" + target.name + "\x00" + Std.string(target.pos);
+		final key = owner.toString() + "\x00" + target.name + "\x00" + Std.string(target.pos);
 		return CClassHierarchyMemo.declaringClass(key, () -> findDeclaringClass(owner, target));
 	}
 
@@ -1220,7 +1220,7 @@ class CBodyDispatchCatalog {
 	}
 
 	static function declaringInterface(owner:Ref<ClassType>, target:ClassField, visited:Map<String, Bool>):Null<Ref<ClassType>> {
-		final path = classPath(owner.get());
+		final path = owner.toString();
 		if (visited.exists(path))
 			return null;
 		visited.set(path, true);
@@ -1237,8 +1237,8 @@ class CBodyDispatchCatalog {
 	}
 
 	public static function methodIdForAccess(owner:Ref<ClassType>, fieldReference:Ref<ClassField>):String {
-		final declaration = declaringClass(owner, fieldReference).get();
-		return CBodyLowering.methodId(classPath(declaration), fieldReference.get().name);
+		final declaration = declaringClass(owner, fieldReference);
+		return CBodyLowering.methodId(declaration.toString(), fieldReference.toString());
 	}
 
 	public static function instanceAccess(callee:TypedExpr):Null<CBodyInstanceCallAccess> {
@@ -1274,13 +1274,13 @@ class CBodyDispatchCatalog {
 
 	/** Name the method in the class that declares it, without type arguments. */
 	public static function declaredMethodId(access:CBodyInstanceCallAccess):String
-		return CBodyLowering.methodId(classPath(declaringClass(access.owner, access.field).get()), access.field.get().name);
+		return CBodyLowering.methodId(declaringClass(access.owner, access.field).toString(), access.field.toString());
 
 	static function identityOf(access:CBodyInstanceCallAccess, methodId:String, arguments:Array<CGenericTypeArgument>):String {
 		final receiver = receiverClass(access.receiver);
 		final parts = [
 			methodId,
-			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : classPath(receiver.get())
+			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : receiver.toString()
 		];
 		return CGenericSpecializationContract.canonicalArray(parts.concat(arguments.map(argument -> argument.key)));
 	}
@@ -1304,7 +1304,7 @@ class CBodyDispatchCatalog {
 	public static function directReason(receiver:TypedExpr, owner:Ref<ClassType>, field:ClassField):Null<String> {
 		if (isSuperReceiver(receiver))
 			return "super-call";
-		if (!field.isPublic && !CClassHierarchyMemo.isOverridden(classPath(owner.get()), field.name))
+		if (!field.isPublic && !CClassHierarchyMemo.isOverridden(owner.toString(), field.name))
 			return "private-method";
 		if (field.isFinal)
 			return "final-method";
@@ -1346,13 +1346,12 @@ class CBodyDispatchCatalog {
 	}
 
 	static function implementsInterface(candidate:Ref<ClassType>, target:Ref<ClassType>):Bool {
-		final targetPath = classPath(target.get());
-		return CClassHierarchyMemo.implementsInterface(classPath(candidate.get()) + "\x00" + targetPath,
-			() -> implementsInterfacePath(candidate, targetPath, []));
+		final targetPath = target.toString();
+		return CClassHierarchyMemo.implementsInterface(candidate.toString() + "\x00" + targetPath, () -> implementsInterfacePath(candidate, targetPath, []));
 	}
 
 	static function implementsInterfacePath(candidate:Ref<ClassType>, targetPath:String, visited:Map<String, Bool>):Bool {
-		final candidatePath = classPath(candidate.get());
+		final candidatePath = candidate.toString();
 		if (visited.exists(candidatePath))
 			return false;
 		visited.set(candidatePath, true);
@@ -1365,34 +1364,34 @@ class CBodyDispatchCatalog {
 	}
 
 	static function sameClass(left:Ref<ClassType>, right:Ref<ClassType>):Bool
-		return classPath(left.get()) == classPath(right.get());
+		return left.toString() == right.toString();
 
 	static function classPath(value:ClassType):String
 		return value.pack.concat([value.name]).join(".");
 
 	function sourcePath(reference:Ref<ClassType>):String {
-		final path = classPath(reference.get());
+		final path = reference.toString();
 		final source = sourcePathsByClass.get(path);
 		return source == null ? reference.get().module.split(".").join("/") + ".hx" : source;
 	}
 
 	public static function slotId(owner:Ref<ClassType>, name:String):String
-		return 'slot.${classPath(owner.get())}.$name';
+		return 'slot.${owner.toString()}.$name';
 
 	public static function layoutId(root:Ref<ClassType>):String
-		return 'vtable.layout.${classPath(root.get())}';
+		return 'vtable.layout.${root.toString()}';
 
 	public static function tableId(classReference:Ref<ClassType>):String
-		return 'vtable.${classPath(classReference.get())}';
+		return 'vtable.${classReference.toString()}';
 
 	public static function interfaceSlotId(interfaceReference:Ref<ClassType>, name:String):String
-		return 'interface-slot.${classPath(interfaceReference.get())}.$name';
+		return 'interface-slot.${interfaceReference.toString()}.$name';
 
 	public static function interfaceLayoutId(interfaceReference:Ref<ClassType>):String
-		return 'itable.layout.${classPath(interfaceReference.get())}';
+		return 'itable.layout.${interfaceReference.toString()}';
 
 	public static function interfaceTableId(classReference:Ref<ClassType>, interfaceReference:Ref<ClassType>):String
-		return 'itable.${classPath(classReference.get())}.${classPath(interfaceReference.get())}';
+		return 'itable.${classReference.toString()}.${interfaceReference.toString()}';
 
 	function unsupportedAt<T>(position:Position, sourcePath:String, node:String):T {
 		final source = HaxeSourceSpan.fromPosition(position, sourcePath);
