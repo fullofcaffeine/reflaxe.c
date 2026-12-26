@@ -383,7 +383,7 @@ function selfCheck():Int {
 	for (message in [
 		UiMessage.EditorToolNeedsAdjacentCell,
 		UiMessage.EditorToolNeedsAsset,
-		UiMessage.EditorToolNeedsDialogue,
+		UiMessage.EditorFirstSentence,
 		UiMessage.EditorToolNeedsSelection,
 		UiMessage.EditorToolNeedsWaveSpace,
 		UiMessage.EditorSaved,
@@ -401,6 +401,9 @@ function selfCheck():Int {
 	])
 		if (catalog.text(LocaleCursor.Locale0, message).length == 0 || catalog.text(LocaleCursor.Locale1, message).length == 0)
 			return 77;
+	// A new character speaks the language of its creator.
+	if (catalog.text(LocaleCursor.Locale0, UiMessage.EditorFirstSentence) == catalog.text(LocaleCursor.Locale1, UiMessage.EditorFirstSentence))
+		return 77;
 	if (gamepadInteractionPrompt("KEY  ACTION", "PAD") != "PAD  ACTION" || gamepadInteractionPrompt("ACTION", "PAD") != "PAD  ACTION")
 		return 77;
 	if (catalog.templateCount() <= 0 || !allRequiredTemplatesExist(catalog))

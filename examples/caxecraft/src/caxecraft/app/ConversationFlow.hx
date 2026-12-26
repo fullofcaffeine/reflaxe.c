@@ -108,3 +108,41 @@ private inline function state(lineIndex:Int, visibleCharacters:Int, revealRemain
 		skipHeldMilliseconds: skipHeldMilliseconds,
 		skipReleased: skipReleased
 	};
+
+/**
+	Turn the ID of a speaker without a name into a readable label.
+
+	The last part of the ID is the label. The editor adds a number to a new character
+	and `copy` with a number to a copy. A child would read "N1" there, so the label of
+	`editor.npc-nia.n1.copy.n2` is NIA.
+**/
+function conversationSpeakerLabel(id:ScenarioId):String {
+	final parts = id.text().split(".");
+	var last = parts.length - 1;
+	while (last > 0 && (parts[last] == "copy" || isCopyNumber(parts[last])))
+		last--;
+	var name = parts[last];
+	if (parts[0] == "editor" && StringTools.startsWith(name, "npc-"))
+		name = name.substring(4);
+	final output = new StringBuf();
+	for (index in 0...name.length) {
+		final code = name.charCodeAt(index);
+		if (code == 45)
+			output.addChar(32);
+		else
+			output.addChar(code >= 97 && code <= 122 ? code - 32 : code);
+	}
+	return output.toString();
+}
+
+/** True for `n1`, `n2`, and so on, the number that the editor adds to an ID. */
+private function isCopyNumber(part:String):Bool {
+	if (part.length < 2 || part.charCodeAt(0) != 110)
+		return false;
+	for (index in 1...part.length) {
+		final code = part.charCodeAt(index);
+		if (code < 48 || code > 57)
+			return false;
+	}
+	return true;
+}

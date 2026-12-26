@@ -321,6 +321,21 @@ workbench does the same with one click. Choosing another row selects the ordinar
 object-placement tool. Either choice closes the list and returns to the world. It
 does not place anything by itself; the next click in the world does.
 
+A new character brings its own words, so it works in a level that has none yet. It
+says one first sentence in the language of the editor. The character, its words,
+and the rule that opens them are placed in one step, so one Undo takes all three.
+Duplicate gives the copy its own words too, in every language of the level. The
+copy always speaks: it does not take a condition or other rules of the first
+character along. New words for one character never change another one. Delete
+takes the words and the rule along, but only when nothing else uses them. When two
+characters share their words, Delete takes only the rule of the deleted one,
+because it cannot run without its character. When something still names the
+deleted character, Ivvy says it.
+
+**Known limit:** the editor has no field for these words yet; Text can change them.
+`haxe_c-xge.19.6.13` owns the field. When the words of a copy were translated, Delete
+leaves their texts in the level. They do nothing there.
+
 The Text control in the More panel opens advanced source authoring over the same scenario. Press
 `T` from Build or Plan to open or close it. Select a numbered row, edit its
 complete line, then use Apply + Format to publish valid source as one undoable

@@ -372,6 +372,13 @@
       }
     },
     {
+      "id": "editor_first_sentence",
+      "text": {
+        "en": "Hello!",
+        "es-MX": "¡Hola!"
+      }
+    },
+    {
       "id": "editor_ground",
       "text": {
         "en": "Blocks",
@@ -635,13 +642,6 @@
       "text": {
         "en": "CHOOSE AN ASSET FIRST",
         "es-MX": "ELIGE PRIMERO UN RECURSO"
-      }
-    },
-    {
-      "id": "editor_tool_needs_dialogue",
-      "text": {
-        "en": "ADD A DIALOGUE FIRST",
-        "es-MX": "AGREGA PRIMERO UN DIÁLOGO"
       }
     },
     {

@@ -424,6 +424,9 @@ final class CaxecraftEditorScreen {
 	/** Mouse input of this frame. A finger can fill the same value later. */
 	var pointer:EditorPointer;
 
+	/** Language of the last picture. A new character speaks it. */
+	var shownLocale:LocaleCursor;
+
 	/** Device that Ivvy's sentence speaks about: the one that the player used last. */
 	var helpDevice:EditorHelpDevice;
 
@@ -588,6 +591,7 @@ final class CaxecraftEditorScreen {
 		workspaceView = BuildView;
 		// A double click on a world in the list must not work in the new editor.
 		pointer = restEditorPointer(initialEditorPointer());
+		shownLocale = LocaleCursor.Locale0;
 		helpDevice = MouseHelp;
 		worldPrompt = NoBuildTarget;
 		useAtCenter = false;
@@ -656,6 +660,7 @@ final class CaxecraftEditorScreen {
 	 * routes both sources through `applyNavigation`.
 	 */
 	public function draw(locale:LocaleCursor, externalNavigation:NavigationCommand, resources:EditorRenderResources):EditorScreenAction {
+		shownLocale = locale;
 		final action = drawFrame(locale, externalNavigation, resources);
 		// The lock belongs to all of raygui, so other screens must not inherit it.
 		Raygui.Unlock();
@@ -4013,7 +4018,7 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return;
 		}
-		final plan = deleteObjectWithConnectedRules(id, draft.flow.rules);
+		final plan = deleteObjectWithConnectedRules(id, draft);
 		switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(plan.commands)}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
@@ -4045,8 +4050,7 @@ final class CaxecraftEditorScreen {
 	/** Copy the shared object target through canonical history, then select the copy. */
 	function duplicateSelectedObject():Void {
 		final current = session;
-		final draft = presentationDraft;
-		if (current == null || draft == null)
+		if (current == null)
 			return;
 		final sourceId = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -4057,7 +4061,7 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return;
 		}
-		final duplicate = duplicateObjectWithConnectedRules(sourceId, draft.objects, authoringDraft.flow.rules);
+		final duplicate = duplicateObjectWithConnectedRules(sourceId, authoringDraft);
 		if (duplicate == null) {
 			notice = Invalid;
 			return;
@@ -4460,6 +4464,7 @@ final class CaxecraftEditorScreen {
 			objects: draft.objects,
 			ruleIds: draft.ruleIds,
 			dialogueIds: draft.dialogueIds,
+			firstSentence: uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence),
 			recipe: activeRecipeFor(tool)
 		};
 	}
@@ -4946,7 +4951,6 @@ final class CaxecraftEditorScreen {
 	function toolErrorNotice(error:EditorError):EditorNotice {
 		return switch error {
 			case MissingEditorObjectRecipe: InvalidReason(UiMessage.EditorToolNeedsAsset);
-			case MissingEditorDialogue: InvalidReason(UiMessage.EditorToolNeedsDialogue);
 			case EditorTemplateNeedsAdjacentCell: InvalidReason(UiMessage.EditorToolNeedsAdjacentCell);
 			case EditorEnemyWaveNeedsSpace: InvalidReason(UiMessage.EditorToolNeedsWaveSpace);
 			case NoSelection: InvalidReason(UiMessage.EditorToolNeedsSelection);

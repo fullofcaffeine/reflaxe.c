@@ -97,6 +97,10 @@ typedef EditorToolContext = {
 	final objects:Array<ScenarioObject>;
 	final ruleIds:Array<ScenarioId>;
 	final dialogueIds:Array<ScenarioId>;
+
+	/** What a new character says at first, in the language that the creator reads. */
+	final firstSentence:String;
+
 	final recipe:Null<EditorObjectRecipe>;
 }
 
@@ -368,7 +372,8 @@ function commandFor(tool:EditorTool, point:VoxelPoint, context:EditorToolContext
 					worldSize: context.worldSize,
 					objects: context.objects,
 					dialogueIds: context.dialogueIds,
-					ruleIds: context.ruleIds
+					ruleIds: context.ruleIds,
+					firstSentence: context.firstSentence
 				};
 				switch objectRecipeTemplate(context.recipe, point, templateContext) {
 					case ObjectTemplateRejected(error): ToolCommandRejected(error);

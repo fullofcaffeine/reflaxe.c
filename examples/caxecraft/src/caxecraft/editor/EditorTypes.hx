@@ -241,9 +241,6 @@ enum EditorError {
 	/** A pack-driven placement tool had no validated selected recipe. */
 	MissingEditorObjectRecipe;
 
-	/** An NPC recipe needs one authored dialogue before it can become playable. */
-	MissingEditorDialogue;
-
 	/** A linked placement needs a neighboring world cell for its second object. */
 	EditorTemplateNeedsAdjacentCell;
 

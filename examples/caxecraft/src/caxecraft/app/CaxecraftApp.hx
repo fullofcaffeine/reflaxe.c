@@ -123,6 +123,7 @@ import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.ConversationFlow.ConversationAdvance;
 import caxecraft.app.ConversationFlow.ConversationState;
+import caxecraft.app.ConversationFlow.conversationSpeakerLabel;
 import caxecraft.app.ConversationFlow.advanceConversation;
 import caxecraft.app.ConversationFlow.beginConversation;
 import caxecraft.app.ConversationFlow.queueTalk;
@@ -3226,22 +3227,6 @@ final class CaxecraftApp {
 		ui.draw("/", panel.x + panel.width - 52, panel.y + 18, 14, color);
 		HudDigits.drawNumber(lineCount, panel.x + panel.width - 34, panel.y + 17, 1, color);
 		ui.drawIn(uiCatalog.text(locale, conversationHelpMessage(view.promptDevice)), hudConversationHelpText(layout), color);
-	}
-
-	/** Turn one authored speaker ID into a readable fallback without campaign mappings. */
-	static function conversationSpeakerLabel(id:ScenarioId):String {
-		final source = id.text();
-		final separator = source.lastIndexOf(".");
-		final stem = separator >= 0 && separator + 1 < source.length ? source.substring(separator + 1) : source;
-		final output = new StringBuf();
-		for (index in 0...stem.length) {
-			final code = stem.charCodeAt(index);
-			if (code == 45)
-				output.addChar(32);
-			else
-				output.addChar(code >= 97 && code <= 122 ? code - 32 : code);
-		}
-		return output.toString();
 	}
 
 	/** Keep native drawing in the UI layer; the catalog only chooses text. */

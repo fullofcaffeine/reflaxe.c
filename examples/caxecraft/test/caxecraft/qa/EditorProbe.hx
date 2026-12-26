@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.app.ConversationFlow.conversationSpeakerLabel;
 import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.EditorOpenPanel;
 import caxecraft.app.EditorLayout.EditorPanelFacts;
@@ -125,6 +126,7 @@ import caxecraft.editor.EditorPolicy.defaults as defaultEditorSettings;
 import caxecraft.editor.EditorPlacement.checkpointCommand;
 import caxecraft.editor.EditorPlacement.checkpointTemplate;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObject;
+import caxecraft.editor.EditorCharacterTalk.characterTalk;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
 import caxecraft.editor.EditorObjectDelete.EditorDeletedObjectUse;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
@@ -238,6 +240,7 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LogicalPath;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
+import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.Scenario.ScenarioMode;
 import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
@@ -316,6 +319,10 @@ final class EditorProbe {
 		checkObjectRename();
 		checkUnseenSpeakerEditing();
 		checkNamedObjectDelete();
+		checkCharacterTalk();
+		checkSharedTalk();
+		checkTranslatedTalkCopy();
+		checkSpeakerLabels();
 		checkOnePlayerStart();
 		checkTwoPlayerStarts();
 		checkTriggerResize();
@@ -1072,30 +1079,27 @@ final class EditorProbe {
 		}
 		roundTrip(session, itemCommand, Placement);
 
-		expectApplied(session.apply(PutDialogue({
-			id: DIALOGUE,
-			lines: [{speaker: null, text: Message(DIALOGUE_MESSAGE)}]
-		})), Dialogue, "prepare browser NPC dialogue");
 		final npcRecipe = new EditorObjectRecipe("npc", "NPC", "PNJ", EditorNpc(content("caxecraft:ivvy")));
-		switch objectRecipeTemplate(npcRecipe, point, templateContext(session.draftSnapshot().id, worldSize, [], [], [])) {
-			case ObjectTemplateRejected(MissingEditorDialogue):
-			case _:
-				throw "NPC browser recipe invented a missing dialogue reference";
-		}
 		final occupiedRule = id("editor.rule.npc.n1");
 		final readyNpcTemplate = switch objectRecipeTemplate(npcRecipe, point,
-			templateContext(session.draftSnapshot().id, worldSize, session.draftSnapshot().objects, [DIALOGUE], [occupiedRule])) {
-			case ObjectTemplateRejected(error): throw 'NPC browser rejected an authored dialogue: $error';
+			templateContext(session.draftSnapshot().id, worldSize, session.draftSnapshot().objects, [id("editor.dialogue.npc.n2")], [occupiedRule])) {
+			case ObjectTemplateRejected(error): throw 'NPC browser rejected a new character: $error';
 			case ObjectTemplateReady(value): value;
 		};
 		switch readyNpcTemplate.commands {
-			case [PutObject({id: objectId, placement: Npc(npcType, dialogueId, _)}), PutRule(rule)]:
-				require(readyNpcTemplate.objectId.text() == "editor.npc.n2"
+			case [
+				PutObject({id: objectId, placement: Npc(npcType, dialogueId, _)}),
+				PutDialogue({id: words, lines: [{speaker: speaker, text: Literal(sentence)}]}),
+				PutRule(rule)
+			]:
+				require(readyNpcTemplate.objectId.text() == "editor.npc.n3"
 					&& objectId.text() == readyNpcTemplate.objectId.text()
 					&& npcType.text() == "caxecraft:ivvy"
-					&& dialogueId.text() == DIALOGUE.text(),
+					&& dialogueId.text() == "editor.dialogue.npc.n3"
+					&& words.text() == dialogueId.text(),
 					"NPC dialogue template changed its collision-free object or content references");
-				require(rule.id.text() == "editor.rule.npc.n2" && rule.repeat == Repeat && rule.priority == 0,
+				require(speaker != null && speaker.text() == objectId.text() && sentence == "Hello!", "a new character does not say its first sentence");
+				require(rule.id.text() == "editor.rule.npc.n3" && rule.repeat == Repeat && rule.priority == 0,
 					"NPC dialogue template changed its collision-free rule identity or policy");
 				switch rule.event {
 					case Interact(interacted): require(interacted.text() == objectId.text(), "NPC dialogue rule targeted the wrong object");
@@ -1107,7 +1111,7 @@ final class EditorProbe {
 				}
 				switch rule.actions {
 					case [ShowDialogue(dialogue)]:
-						require(dialogue.text() == DIALOGUE.text(), "NPC dialogue template emitted the wrong DO card");
+						require(dialogue.text() == words.text(), "NPC dialogue template emitted the wrong DO card");
 					case _: throw "NPC dialogue template emitted the wrong DO card count";
 				}
 			case _:
@@ -1116,7 +1120,8 @@ final class EditorProbe {
 		final beforeNpcHistory = session.historyEntries();
 		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(readyNpcTemplate.commands)}) {
 			case MutationApplied(families, _, _, _, undoDepth, redoDepth):
-				require(families.length == 2 && families[0] == Placement && families[1] == Rule && undoDepth == beforeNpcHistory + 1 && redoDepth == 0,
+				require(families.length == 3 && families[0] == Placement && families[1] == Dialogue && families[2] == Rule
+					&& undoDepth == beforeNpcHistory + 1 && redoDepth == 0,
 					"NPC dialogue template did not commit as one reversible transaction");
 			case other:
 				throw 'NPC dialogue template commit failed: $other';
@@ -1352,7 +1357,7 @@ final class EditorProbe {
 		});
 		switch npcTick.presentation {
 			case [DialogueRequested(dialogue)]:
-				require(dialogue.text() == DIALOGUE.text(), "NPC interaction requested the wrong dialogue in Test Play");
+				require(dialogue.text() == "editor.dialogue.npc.n3", "NPC interaction requested the wrong dialogue in Test Play");
 			case _:
 				throw "NPC interaction did not request one dialogue in Test Play";
 		}
@@ -1401,7 +1406,8 @@ final class EditorProbe {
 			worldSize: worldSize,
 			objects: objects,
 			dialogueIds: dialogueIds,
-			ruleIds: ruleIds
+			ruleIds: ruleIds,
+			firstSentence: "Hello!"
 		};
 
 	/** Build the viewport's named draft facts with the focused probe palette. */
@@ -1415,6 +1421,7 @@ final class EditorProbe {
 			objects: objects,
 			ruleIds: ruleIds,
 			dialogueIds: dialogueIds,
+			firstSentence: "Hello!",
 			recipe: recipe
 		};
 
@@ -1463,9 +1470,9 @@ final class EditorProbe {
 		roundTrip(session, checkpointCopy.command, Placement);
 
 		final triggerId = id("duplicate.trigger");
-		final triggerPlan = duplicateObjectWithConnectedRules(triggerId, [
+		final triggerPlan = duplicateObjectWithConnectedRules(triggerId, withRules(withObjects(baseScenario(), [
 			{id: triggerId, tags: [], placement: TriggerZone({origin: {x: 0, y: 0, z: 0}, size: {width: 2, height: 2, depth: 2}})}
-		], [
+		]), [
 			{
 				id: id("rule.trigger-enter"),
 				priority: 1,
@@ -1482,7 +1489,7 @@ final class EditorProbe {
 				predicate: Always,
 				actions: []
 			}
-		]);
+		]));
 		if (triggerPlan == null)
 			throw "normal trigger duplication lost its source";
 		require(triggerPlan.commands.length == 2, "normal trigger duplication omitted connected behavior or copied an unrelated rule");
@@ -1513,7 +1520,7 @@ final class EditorProbe {
 			predicate: Always,
 			actions: []
 		})), Rule, "prepare connected trigger behavior");
-		final lifecycleCopy = duplicateObjectWithConnectedRules(lifecycleTrigger, lifecycle.draftSnapshot().objects, lifecycle.draftSnapshot().flow.rules);
+		final lifecycleCopy = duplicateObjectWithConnectedRules(lifecycleTrigger, lifecycle.draftSnapshot());
 		if (lifecycleCopy == null)
 			throw "trigger lifecycle copy lost its source";
 		switch lifecycle.mutate({baseRevision: lifecycle.revision(), mutation: ApplyBatch(lifecycleCopy.commands)}) {
@@ -1521,7 +1528,7 @@ final class EditorProbe {
 			case other:
 				throw 'trigger lifecycle copy failed: $other';
 		}
-		final deletePlan = deleteObjectWithConnectedRules(lifecycleCopy.id, lifecycle.draftSnapshot().flow.rules);
+		final deletePlan = deleteObjectWithConnectedRules(lifecycleCopy.id, lifecycle.draftSnapshot());
 		require(deletePlan.commands.length == 2, "trigger deletion did not include its copied rule");
 		switch lifecycle.mutate({baseRevision: lifecycle.revision(), mutation: ApplyBatch(deletePlan.commands)}) {
 			case MutationApplied(families, changes, _, _, _, _):
@@ -3789,13 +3796,14 @@ final class EditorProbe {
 		}
 		final npcRecipe = new EditorObjectRecipe("npc", "NPC", "PNJ", EditorNpc(content("caxecraft:ivvy")));
 		switch commandForTool(CatalogObjectTool, point, viewportToolContext(worldSize, null, [], [], [], npcRecipe)) {
-			case ToolCommandRejected(MissingEditorDialogue):
+			case ToolBatchReady(commands, selectedObject):
+				require(commands.length == 3 && selectedObject.text() == "editor.npc.n1", "a level without words refuses a new character");
 			case _:
-				throw "catalog tool did not reject an NPC template without authored dialogue";
+				throw "a level without words refuses a new character";
 		}
 		switch commandForTool(CatalogObjectTool, point, viewportToolContext(worldSize, null, [], [id("editor.rule.npc.n1")], [DIALOGUE], npcRecipe)) {
 			case ToolBatchReady(commands, selectedObject):
-				require(commands.length == 2 && selectedObject.text() == "editor.npc.n2",
+				require(commands.length == 3 && selectedObject.text() == "editor.npc.n2",
 					"catalog tool did not expose the NPC dialogue template as one selectable batch");
 			case _:
 				throw "catalog tool did not route NPC placement through its dialogue template";
@@ -5245,6 +5253,279 @@ final class EditorProbe {
 		require(deleteForUse(session, IVVY).match(DeletedObjectInTalk), "the delete hides that a talk still uses the character");
 	}
 
+	/** Open the small translated level that has a player start and no words. */
+	static function openTalkLevel():EditorSession
+		return switch EditorSession.open(baseScenario(), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level for a talk did not open: $error';
+		};
+
+	/** Apply several commands as the editor screen does, in one step of the history. */
+	static function applyPlan(session:EditorSession, commands:Array<EditorCommand>, label:String):Void
+		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+			case other:
+				throw '$label failed: $other';
+		}
+
+	/** Place one character as the Things list does, and return its ID. */
+	static function placeCharacter(session:EditorSession, sentence:String):ScenarioId {
+		final draft = session.draftSnapshot();
+		final recipe = new EditorObjectRecipe("npc-nia", "NIA", "NIA", EditorNpc(NPC));
+		return switch objectRecipeTemplate(recipe, {x: 0, y: 0, z: 0}, {
+			scenarioId: draft.id,
+			worldSize: draft.world.size,
+			objects: draft.objects,
+			dialogueIds: [for (dialogue in draft.story.dialogues) dialogue.id],
+			ruleIds: [for (rule in draft.flow.rules) rule.id],
+			firstSentence: sentence
+		}) {
+			case ObjectTemplateReady(template):
+				applyPlan(session, template.commands, "place a character");
+				template.objectId;
+			case ObjectTemplateRejected(error):
+				throw 'a new character was refused: $error';
+		};
+	}
+
+	/** Copy one thing as the editor screen does, and return the ID of the copy. */
+	static function copyThing(session:EditorSession, source:ScenarioId):ScenarioId {
+		final plan = duplicateObjectWithConnectedRules(source, session.draftSnapshot());
+		if (plan == null)
+			throw 'the copy of ${source.text()} has no plan';
+		applyPlan(session, plan.commands, 'copy ${source.text()}');
+		return plan.id;
+	}
+
+	/** Return the words that a character shows when the player talks to it. */
+	static function wordsOf(session:EditorSession, character:ScenarioId):ScenarioDialogue {
+		final talk = characterTalk(character, session.draftSnapshot());
+		if (talk == null || talk.rules.length == 0)
+			throw '${character.text()} does not speak';
+		return talk.dialogue;
+	}
+
+	/**
+		A new character brings its own words, also into a level without any words.
+
+		A child sees one thing. So one Undo takes the character, its words, and its rule,
+		and one Redo brings the same ones back.
+	**/
+	static function checkCharacterTalk():Void {
+		final session = openTalkLevel();
+		require(session.draftSnapshot().story.dialogues.length == 0, "the level already has words");
+		final empty = expectValid(session, "level without words");
+		final first = placeCharacter(session, "¡Hola!");
+		final placed = expectValid(session, "level with a new character");
+		expectCodecRoundTrip(placed);
+		final words = wordsOf(session, first);
+		require(words.lines.length == 1
+			&& words.lines[0].text.match(Literal("¡Hola!")), "a new character does not say its first sentence");
+		expectHistory(session.undo(), Transaction, "undo a new character");
+		require(session.canonicalDraft().compare(empty) == 0, "one Undo did not take the character, its words, and its rule");
+		expectHistory(session.redo(), Transaction, "redo a new character");
+		require(session.canonicalDraft().compare(placed) == 0, "one Redo did not bring the same character back");
+
+		final second = placeCharacter(session, "Hello!");
+		require(wordsOf(session, second).id.text() != words.id.text(), "two new characters share their words");
+		final copy = copyThing(session, first);
+		final beforeEdit = expectValid(session, "level with a copied character");
+		expectCodecRoundTrip(beforeEdit);
+		final copied = wordsOf(session, copy);
+		final speaker = copied.lines[0].speaker;
+		require(copied.id.text() != words.id.text()
+			&& speaker != null
+			&& speaker.text() == copy.text()
+			&& copied.lines[0].text.match(Literal("¡Hola!")),
+			"a copy does not say the same words itself");
+		expectApplied(session.apply(PutDialogue({id: copied.id, lines: [{speaker: copy, text: Literal("Bye!")}]})), Dialogue, "give the copy new words");
+		require(wordsOf(session, first).lines[0].text.match(Literal("¡Hola!")), "new words for the copy changed the first character");
+		expectApplied(session.apply(PutDialogue({id: words.id, lines: [{speaker: first, text: Literal("Look!")}]})), Dialogue,
+			"give the first character new words");
+		require(wordsOf(session, copy).lines[0].text.match(Literal("Bye!")), "new words for the first character changed the copy");
+
+		final secondCopy = copyThing(session, first);
+		final copyOfCopy = copyThing(session, copy);
+		final all = expectValid(session, "level with copies of copies");
+		require(deleteForUse(session, copy).match(DeletedObjectUnused), "a character with its own words counts as used");
+		final left = expectValid(session, "level without the first copy");
+		require(countText(left.toString(), copy.text() + " ") == 0, "the delete left a record of the character");
+		require(copyThing(session, first).text() == copy.text(), "a copy does not take the free number again");
+		expectValid(session, "level with a new copy after a delete");
+		expectHistory(session.undo(), Transaction, "undo the new copy");
+		expectHistory(session.undo(), Transaction, "undo the delete of the character");
+		require(session.canonicalDraft().compare(all) == 0, "one Undo did not bring back the character with its words");
+		for (character in [first, second, copy, secondCopy, copyOfCopy]) {
+			require(deleteForUse(session, character).match(DeletedObjectUnused), 'the unused ${character.text()} counts as used');
+			expectValid(session, 'level after the delete of ${character.text()}');
+		}
+		require(session.canonicalDraft().compare(empty) == 0, "the deleted characters left words or rules behind");
+	}
+
+	/** Words or a rule that something else uses stay, and the editor names the open use. */
+	static function checkSharedTalk():Void {
+		final session = openTalkLevel();
+		final first = placeCharacter(session, "Hello!");
+		final words = wordsOf(session, first);
+		// Levels from before can let two characters say the same words.
+		final other = id("friend.two");
+		applyPlan(session, [
+			PutObject({id: other, tags: [], placement: Npc(NPC, words.id, transform(500, 0, 500))}),
+			PutRule({
+				id: id("rule.friend-two"),
+				priority: 0,
+				repeat: Repeat,
+				event: Interact(other),
+				predicate: Always,
+				actions: [ShowDialogue(words.id)]
+			})
+		], "let another character share the words");
+		expectValid(session, "level with shared words");
+		require(deleteForUse(session, other).match(DeletedObjectUnused), "the rule of the second character stayed");
+		require(wordsOf(session, first).id.text() == words.id.text(), "the delete took words that another character uses");
+		expectValid(session, "level after the delete of the second character");
+		expectHistory(session.undo(), Transaction, "undo the delete of the second character");
+		require(deleteForUse(session, first).match(DeletedObjectInTalk), "the delete hides that shared words still name the character");
+		require(wordsOf(session, other).id.text() == words.id.text(), "the delete took shared words");
+		expectHistory(session.undo(), Transaction, "undo the delete of the first character");
+		expectHistory(session.undo(), Transaction, "undo the second character");
+
+		// A sequence and a weighted choice are uses too.
+		for (use in [
+			{
+				command: PutFlowSequence({id: id("sequence.words"), parameters: [], actions: [ShowDialogue(words.id)]}),
+				label: "a sequence"
+			},
+			{
+				command: PutRule({
+					id: id("rule.words"),
+					priority: 0,
+					repeat: Repeat,
+					event: LevelEntered(id("editor.qa")),
+					predicate: Always,
+					actions: [
+						ChooseSeeded(id("var.seed"), [
+							{
+								weight: 1,
+								actions: [ShowDialogue(words.id)]
+							}
+						])
+					]
+				}),
+				label: "a weighted choice"
+			}
+		]) {
+			expectApplied(session.apply(use.command), Rule, 'use the words in ${use.label}');
+			final talk = characterTalk(first, session.draftSnapshot());
+			require(talk != null && talk.shared, 'the words count as unused with ${use.label}');
+			expectHistory(session.undo(), Rule, 'undo ${use.label}');
+		}
+
+		// The rule of the source can wait for a goal. The copy must speak at once, and only once.
+		expectApplied(session.apply(PutRule({
+			id: session.draftSnapshot().flow.rules[0].id,
+			priority: 0,
+			repeat: Once,
+			event: Interact(first),
+			predicate: Not(Always),
+			actions: [ShowDialogue(words.id)]
+		})), Rule, "let the character wait");
+		final speaking = characterTalk(copyThing(session, first), session.draftSnapshot());
+		require(speaking != null
+			&& speaking.rules.length == 1
+			&& speaking.rules[0].predicate.match(Always)
+			&& speaking.rules[0].repeat == Repeat,
+			"a copy of a waiting character is silent");
+		expectHistory(session.undo(), Transaction, "undo the speaking copy");
+		expectHistory(session.undo(), Rule, "undo the waiting rule");
+
+		// A rule that does more than speak stays. The creator decides what happens to it.
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "place a checkpoint");
+		final ruleId = session.draftSnapshot().flow.rules[0].id;
+		final longer = PutRule({
+			id: ruleId,
+			priority: 0,
+			repeat: Repeat,
+			event: Interact(first),
+			predicate: Always,
+			actions: [ShowDialogue(words.id), SetCheckpoint(CHECKPOINT)]
+		});
+		expectApplied(session.apply(longer), Rule, "let the rule do more");
+		final copy = copyThing(session, first);
+		expectValid(session, "level with a copy of a character whose rule does more");
+		final copied = wordsOf(session, copy);
+		require(copied.id.text() != words.id.text(), "the copy shares the words of a longer rule");
+		require(!deleteForUse(session, first).match(DeletedObjectUnused), "the delete hides a rule that does more");
+		require(hasRule(session, ruleId), "the delete took a rule that does more than speak");
+	}
+
+	/** True when the rule is still in the level. */
+	static function hasRule(session:EditorSession, rule:ScenarioId):Bool {
+		for (value in session.draftSnapshot().flow.rules)
+			if (value.id.text() == rule.text())
+				return true;
+		return false;
+	}
+
+	/** A copy in a translated level gets its own text in every language. */
+	static function checkTranslatedTalkCopy():Void {
+		final session = openTalkLevel();
+		final first = placeCharacter(session, "Hello!");
+		final words = wordsOf(session, first);
+		expectApplied(session.apply(PutDialogue({
+			id: words.id,
+			lines: [
+				{speaker: first, text: Message(DIALOGUE_MESSAGE)},
+				{speaker: null, text: Literal("...")},
+				{speaker: first, text: Message(DIALOGUE_MESSAGE)}
+			]
+		})), Dialogue, "use a translated text");
+		final copy = copyThing(session, first);
+		expectCodecRoundTrip(expectValid(session, "translated level with a copied character"));
+		final lines = wordsOf(session, copy).lines;
+		final copied = switch [lines[0].text, lines[2].text] {
+			case [Message(one), Message(two)] if (one.text() == two.text() && one.text() != DIALOGUE_MESSAGE.text()): one;
+			case _: throw "a copy does not have its own translated text";
+		};
+		require(lines[1].speaker == null && lines[1].text.match(Literal("...")), "the copy changed a line of the teller");
+		require(translated(session, copied, EN) == "Hello, Haxirio."
+			&& translated(session, copied, ES_MX) == "Hola, Haxirio.", "the copy lost a language");
+		expectApplied(session.apply(PutMessage(ES_MX, message(copied, "Adiós."))), Localization, "translate the copy again");
+		require(translated(session, DIALOGUE_MESSAGE, ES_MX) == "Hola, Haxirio.", "new words for the copy changed the first character");
+		expectValid(session, "translated level with other words for the copy");
+	}
+
+	/** Read one text of the level in exactly one language. */
+	static function translated(session:EditorSession, key:MessageId, locale:LocaleId):String {
+		switch session.draftSnapshot().messages {
+			case EmbeddedMessageCatalog(catalog):
+				for (language in catalog.locales)
+					if (language.id.text() == locale.text())
+						for (entry in language.messages)
+							if (entry.id.text() == key.text())
+								return entry.text;
+			case NoMessageCatalog:
+		}
+		return "";
+	}
+
+	/** A child never reads the number that the editor adds to an ID. */
+	static function checkSpeakerLabels():Void
+		for (label in [
+			{id: "editor.npc-nia.n1", text: "NIA"},
+			{id: "editor.npc-nia.n12.copy.n2.copy.n1", text: "NIA"},
+			{id: "ivvy", text: "IVVY"},
+			{id: "village.old-baker", text: "OLD BAKER"},
+			{id: "village.npc-baker", text: "NPC BAKER"},
+			{id: "gate.north", text: "NORTH"},
+			{id: "n1", text: "N1"}
+		])
+			require(conversationSpeakerLabel(id(label.id)) == label.text, 'the speaker ${label.id} has the wrong label');
+
+	/** Count how often one text occurs. */
+	static function countText(source:String, part:String):Int
+		return source.split(part).length - 1;
+
 	/**
 		A level keeps exactly one player start, but the start can move.
 
@@ -5259,7 +5540,7 @@ final class EditorProbe {
 		expectApplied(session.apply(ResizeWorld({width: 4, height: 2, depth: 4})), WorldShape, "make room to move");
 		final before = expectValid(session, "level with one player start");
 		final revision = session.revision();
-		final plan = deleteObjectWithConnectedRules(PLAYER, session.draftSnapshot().flow.rules);
+		final plan = deleteObjectWithConnectedRules(PLAYER, session.draftSnapshot());
 		require(session.mutate({baseRevision: revision, mutation: ApplyBatch(plan.commands)}).match(MutationRejected(OnlyPlayerStart(_), _)),
 			"the only player start was deleted");
 		require(session.revision() == revision && expectValid(session, "level after the refused delete").compare(before) == 0,
@@ -5268,7 +5549,7 @@ final class EditorProbe {
 		require(expectValid(session, "level with a moved player start").compare(before) != 0, "the player start did not move");
 		// Every caller that makes a new start uses the same command as the copy.
 		final draft = session.draftSnapshot();
-		final copy = duplicateObjectWithConnectedRules(PLAYER, draft.objects, draft.flow.rules);
+		final copy = duplicateObjectWithConnectedRules(PLAYER, draft);
 		require(copy != null, "the copy of the player start has no plan");
 		final moved = session.canonicalDraft();
 		require(session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(copy.commands)}).match(MutationRejected(SecondPlayerStart(_), _)),
@@ -5312,7 +5593,7 @@ final class EditorProbe {
 
 	/** Delete one object as the editor screen does, and return what still uses it. */
 	static function deleteForUse(session:EditorSession, object:ScenarioId):EditorDeletedObjectUse {
-		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot().flow.rules);
+		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot());
 		switch session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(plan.commands)}) {
 			case MutationApplied(_, _, _, _, _, _):
 			case other:
@@ -5346,6 +5627,29 @@ final class EditorProbe {
 				routes: source.story.routes
 			},
 			flow: source.flow,
+			extensions: source.extensions
+		};
+
+	/** Copy one document with other rules. */
+	static function withRules(source:Scenario, rules:Array<FlowRule>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: source.story,
+			flow: {
+				variables: source.flow.variables,
+				sequences: source.flow.sequences,
+				rules: rules
+			},
 			extensions: source.extensions
 		};
 

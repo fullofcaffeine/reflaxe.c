@@ -425,7 +425,6 @@ final class UiTextFitProbe {
 			UiMessage.EditorSaveUnreadable,
 			UiMessage.EditorTestStopped,
 			UiMessage.EditorToolNeedsAsset,
-			UiMessage.EditorToolNeedsDialogue,
 			UiMessage.EditorToolNeedsAdjacentCell,
 			UiMessage.EditorToolNeedsWaveSpace,
 			UiMessage.EditorToolNeedsSelection,

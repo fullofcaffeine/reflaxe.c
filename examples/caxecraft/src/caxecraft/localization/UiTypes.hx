@@ -40,10 +40,10 @@ enum abstract UiMessage(String) {
 	var EditorAssetEmpty = "editor_asset_empty";
 	var EditorAssetSearch = "editor_asset_search";
 	var EditorAssetShortcut = "editor_asset_shortcut";
+	var EditorFirstSentence = "editor_first_sentence";
 	var EditorInvalid = "editor_invalid";
 	var EditorToolNeedsAdjacentCell = "editor_tool_needs_adjacent_cell";
 	var EditorToolNeedsAsset = "editor_tool_needs_asset";
-	var EditorToolNeedsDialogue = "editor_tool_needs_dialogue";
 	var EditorToolNeedsSelection = "editor_tool_needs_selection";
 	var EditorToolNeedsWaveSpace = "editor_tool_needs_wave_space";
 	var EditorRedo = "editor_redo";
