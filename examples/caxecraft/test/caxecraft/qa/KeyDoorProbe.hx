@@ -10,6 +10,7 @@ import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.CharacterDamagePolicy;
+import caxecraft.domain.CharacterMovementPolicy;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.Vitals.MAX_HEALTH;
@@ -90,6 +91,16 @@ function checkKeyDoor(store:ContentPackageStore):Int {
 	hotbar = walk(session, hotbar, 1.0);
 	if (playerX(session) > 4.5)
 		return 310;
+	hotbar = walk(session, hotbar, -1.0);
+
+	// The closed door also stops a player who flies.
+	session.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	if (!session.togglePlayerFlight())
+		return 319;
+	hotbar = walk(session, hotbar, 1.0);
+	if (playerX(session) > 4.5 || !session.playerIsFlying())
+		return 320;
+	session.setPlayerMovement(CharacterMovementPolicy.GroundOnly);
 	hotbar = walk(session, hotbar, -1.0);
 
 	// An authored gift appears in the hotbar beside the starting items.

@@ -503,6 +503,18 @@ the run wish. `CharacterPhysics` owns this rule and its two numbers.
 `ranOnDryGround` in `Character.hx` answers whether one tick really used the running
 speed. The boot mark beside the hotbar shows that answer and never the held key.
 
+A session can also let its local player fly. `CharacterMovementPolicy` says whether
+this is allowed; a new session refuses it, and a refused wish changes nothing.
+`togglePlayerFlight` starts or ends a flight. A flying body moves 0.40 block per tick
+to the side and 0.25 block up or down, with no gravity and no drift. Blocks, closed
+doors, and the border of the level stay solid, so the sky ends at the top layer of the
+level. Water neither slows the body nor takes its breath. Sinking onto the ground ends
+the flight, and so does defeat. After any other end the body falls or swims as usual,
+and no fall does harm. The
+session keeps this state, not the key code, so a key and a recording meet the same rule.
+The rule is tested in `FlightChecks.hx`, but no key uses it yet: the control and its
+sign are the next step of `haxe_c-xge.20.38`.
+
 The character body is an upright axis-aligned bounding box (AABB) with
 half-width 0.30 and height 1.80. Movement is
 resolved X, then Z, then Y, allowing wall sliding. Each axis delta is divided

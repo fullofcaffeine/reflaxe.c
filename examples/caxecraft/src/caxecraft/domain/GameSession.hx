@@ -11,6 +11,7 @@ import caxecraft.domain.ActorControllerTick.ActorControllerTickStatus;
 import caxecraft.domain.Character.adoptProfile as adoptCharacterProfile;
 import caxecraft.domain.Character.applyAttack as applyCharacterAttack;
 import caxecraft.domain.Character.applyDamage as applyCharacterDamage;
+import caxecraft.domain.Character.flyWithCollisions as flyCharacter;
 import caxecraft.domain.Character.isValid as isValidCharacter;
 import caxecraft.domain.Character.reviveAt as reviveCharacterAt;
 import caxecraft.domain.Character.stepWithCollisions as advanceCharacterState;
@@ -300,6 +301,12 @@ final class GameSession extends SessionStorageBase {
 		`Companion` owns its behavior; this session owns only the current value.
 	**/
 	var companion:Null<CompanionState> = null;
+
+	/** What the local player may do; a new session never allows flight by itself. */
+	var playerMovement:CharacterMovementPolicy = CharacterMovementPolicy.GroundOnly;
+
+	/** True while the local player flies; only possible under `MayFly`. */
+	var playerFlies:Bool = false;
 
 	/** Authored checkpoint places, read only by the companion. */
 	var companionCheckpoints:Array<CompanionPoint> = [];
@@ -1013,8 +1020,41 @@ final class GameSession extends SessionStorageBase {
 			return false;
 		localPlayer = bindPlayerAgent(character.id);
 		aquaticEquipment = null;
+		playerFlies = false;
 		return true;
 	}
+
+	/**
+		Choose how the local player may move. `GroundOnly` also ends a flight at once.
+
+		The policy lives here and not in the key code, so every source of input meets the
+		same answer: a keyboard, a gamepad, and a recording. It stays until the next call,
+		also when a new local player is bound.
+	**/
+	public function setPlayerMovement(policy:CharacterMovementPolicy):Void {
+		playerMovement = policy;
+		if (policy != CharacterMovementPolicy.MayFly)
+			playerFlies = false;
+	}
+
+	/**
+		Start or end the flight of the local player, and return whether the player flies now.
+
+		The answer is false when flight is not allowed, or when no living player is bound.
+		After a flight the player falls or swims as usual; no fall does harm in this game.
+	**/
+	public function togglePlayerFlight():Bool {
+		final player = readLocalPlayer();
+		playerFlies = !playerFlies
+			&& playerMovement == CharacterMovementPolicy.MayFly
+			&& isValidCharacter(player)
+			&& !characterVitalsDefeated(player.vitals);
+		return playerFlies;
+	}
+
+	/** True while the local player flies. */
+	public inline function playerIsFlying():Bool
+		return playerFlies;
 
 	/**
 		Add one non-player or not-yet-controlled character to this simulation.
@@ -1203,6 +1243,7 @@ final class GameSession extends SessionStorageBase {
 		final original = readLocalPlayer();
 		if (!isValidCharacter(original))
 			return rejectedLocalCharacterCommand(original);
+		playerFlies = false;
 		return commitLocalCharacter(original, reviveCharacterAt(original, body));
 	}
 
@@ -1233,7 +1274,7 @@ final class GameSession extends SessionStorageBase {
 		if (!isValidCharacter(original))
 			return rejectedLocalCharacterCommand(original);
 		final replacement = applyCharacterAttack(original, true);
-		final resolved = entities.replace(id, replacement);
+		final resolved = commitCharacter(id, replacement);
 		return {character: resolved ? replacement : original, resolved: resolved};
 	}
 
@@ -1281,7 +1322,7 @@ final class GameSession extends SessionStorageBase {
 				defeated: false,
 				resolved: false
 			};
-		final resolved = entities.replace(command.target, replacement);
+		final resolved = commitCharacter(command.target, replacement);
 		if (!resolved)
 			return {
 				character: original,
@@ -2047,8 +2088,13 @@ final class GameSession extends SessionStorageBase {
 		if (local)
 			refreshLocalPlayerCollision();
 		final collision = local ? activeLocalPlayerCollision : activeStatefulCollision;
-		final result = advanceCharacterState(readCells, collision, original, intent, damagePolicy);
-		final resolved = entities.replace(original.id, result.character);
+		final flying = local && playerFlies;
+		final result = flying ? flyCharacter(readCells, collision, original, intent,
+			damagePolicy) : advanceCharacterState(readCells, collision, original, intent, damagePolicy);
+		final resolved = commitCharacter(original.id, result.character);
+		// Sinking onto the ground is the easy way to end a flight.
+		if (flying && resolved && intent.descend && !intent.jump && result.character.body.grounded)
+			playerFlies = false;
 		return {
 			character: resolved ? result.character : original,
 			immersion: result.immersion,
@@ -2144,6 +2190,20 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
+		Store the newer snapshot of one character, and end the flight of a defeated player.
+
+		Every change of a single character goes through here. Health can reach zero from an
+		attack, a rule, or a restored save; one place for all of them means that no source
+		of harm can leave a defeated player in the air.
+	**/
+	function commitCharacter(id:EntityId, replacement:Character):Bool {
+		final resolved = entities.replace(id, replacement);
+		if (resolved && id == localPlayer.characterId && characterVitalsDefeated(replacement.vitals))
+			playerFlies = false;
+		return resolved;
+	}
+
+	/**
 		Commit one calculated local-character replacement through the stable ID.
 
 		Every public semantic command uses this single private write point. A failed
@@ -2151,7 +2211,7 @@ final class GameSession extends SessionStorageBase {
 		publish an unowned replacement as though the session accepted it.
 	**/
 	function commitLocalCharacter(original:Character, replacement:Character):LocalCharacterCommandResult {
-		final resolved = isValidCharacter(original) && entities.replace(localPlayer.characterId, replacement);
+		final resolved = isValidCharacter(original) && commitCharacter(localPlayer.characterId, replacement);
 		return {
 			character: resolved ? replacement : original,
 			resolved: resolved

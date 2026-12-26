@@ -1261,17 +1261,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 491,
+              "startLine": 532,
               "startColumn": 9,
-              "endLine": 493,
+              "endLine": 534,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 491,
+            "startLine": 532,
             "startColumn": 9,
-            "endLine": 493,
+            "endLine": 534,
             "endColumn": 2
           },
           "startLine": 3,
@@ -1296,17 +1296,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 135,
+              "startLine": 147,
               "startColumn": 1,
-              "endLine": 145,
+              "endLine": 157,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 135,
+            "startLine": 147,
             "startColumn": 1,
-            "endLine": 145,
+            "endLine": 157,
             "endColumn": 2
           },
           "startLine": 12,
@@ -1331,17 +1331,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 170,
+              "startLine": 182,
               "startColumn": 1,
-              "endLine": 191,
+              "endLine": 203,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 170,
+            "startLine": 182,
             "startColumn": 1,
-            "endLine": 191,
+            "endLine": 203,
             "endColumn": 2
           },
           "startLine": 17,
@@ -1366,17 +1366,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 486,
+              "startLine": 527,
               "startColumn": 9,
-              "endLine": 489,
+              "endLine": 530,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 486,
+            "startLine": 527,
             "startColumn": 9,
-            "endLine": 489,
+            "endLine": 530,
             "endColumn": 2
           },
           "startLine": 53,
@@ -1401,17 +1401,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 148,
+              "startLine": 160,
               "startColumn": 1,
-              "endLine": 155,
+              "endLine": 167,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 148,
+            "startLine": 160,
             "startColumn": 1,
-            "endLine": 155,
+            "endLine": 167,
             "endColumn": 2
           },
           "startLine": 63,
@@ -1436,17 +1436,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 248,
+              "startLine": 260,
               "startColumn": 9,
-              "endLine": 249,
+              "endLine": 261,
               "endColumn": 62
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 248,
+            "startLine": 260,
             "startColumn": 9,
-            "endLine": 249,
+            "endLine": 261,
             "endColumn": 62
           },
           "startLine": 68,
@@ -1471,17 +1471,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 385,
+              "startLine": 426,
               "startColumn": 9,
-              "endLine": 424,
+              "endLine": 465,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 385,
+            "startLine": 426,
             "startColumn": 9,
-            "endLine": 424,
+            "endLine": 465,
             "endColumn": 2
           },
           "startLine": 89,
@@ -1506,17 +1506,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 426,
+              "startLine": 467,
               "startColumn": 9,
-              "endLine": 449,
+              "endLine": 490,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 426,
+            "startLine": 467,
             "startColumn": 9,
-            "endLine": 449,
+            "endLine": 490,
             "endColumn": 2
           },
           "startLine": 180,
@@ -1541,17 +1541,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 194,
+              "startLine": 206,
               "startColumn": 1,
-              "endLine": 210,
+              "endLine": 222,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 194,
+            "startLine": 206,
             "startColumn": 1,
-            "endLine": 210,
+            "endLine": 222,
             "endColumn": 2
           },
           "startLine": 247,
@@ -1576,17 +1576,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 286,
+              "startLine": 327,
               "startColumn": 1,
-              "endLine": 312,
+              "endLine": 353,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 286,
+            "startLine": 327,
             "startColumn": 1,
-            "endLine": 312,
+            "endLine": 353,
             "endColumn": 2
           },
           "startLine": 273,
@@ -1611,17 +1611,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 256,
+              "startLine": 268,
               "startColumn": 1,
-              "endLine": 265,
+              "endLine": 277,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 256,
+            "startLine": 268,
             "startColumn": 1,
-            "endLine": 265,
+            "endLine": 277,
             "endColumn": 2
           },
           "startLine": 328,

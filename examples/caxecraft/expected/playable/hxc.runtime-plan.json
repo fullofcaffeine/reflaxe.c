@@ -39252,7 +39252,7 @@
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.CharacterDamageCause",
-      "line": 174
+      "line": 175
     },
     {
       "file": "caxecraft/domain/EntityStore.hx",
@@ -39287,282 +39287,282 @@
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession",
-      "line": 275
+      "line": 276
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerEventSnapshots",
-      "line": 1076
+      "line": 1116
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerStateSnapshots",
-      "line": 1072
+      "line": 1112
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerTick",
-      "line": 2168
+      "line": 2228
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorInteractionAvailable",
-      "line": 1087
+      "line": 1127
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.adoptCompanionCheckpoints",
-      "line": 518
+      "line": 525
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.authoredEnemyId",
-      "line": 1320
+      "line": 1361
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.authoredItemCollectionEventAvailable",
-      "line": 1623
+      "line": 1664
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.blockChangedOccurrences",
-      "line": 922
+      "line": 929
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.characterAcceptsMeleeDamage",
-      "line": 1311
+      "line": 1352
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.clearActorControllerEvents",
-      "line": 2162
+      "line": 2222
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.commitFlowEvents",
-      "line": 903
+      "line": 910
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.currentFlowPositions",
-      "line": 1917
+      "line": 1958
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.damageCharacter",
-      "line": 1248
+      "line": 1289
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.dropGifts",
-      "line": 1800
+      "line": 1841
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.exitWaitsForTalk",
-      "line": 720
+      "line": 727
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.exitZoneBounds",
-      "line": 743
+      "line": 750
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.externalFlowEventCapacity",
-      "line": 830
+      "line": 837
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.firstExitRequest",
-      "line": 801
+      "line": 808
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.flowBlockContentId",
-      "line": 939
+      "line": 946
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.flowEventsCanCommit",
-      "line": 877
+      "line": 884
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.hasLevelProblem",
-      "line": 705
+      "line": 712
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.installValidatedScenarioFlow",
-      "line": 411
+      "line": 418
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.interactWithActor",
-      "line": 843
+      "line": 850
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.interactWithStatefulObject",
-      "line": 859
+      "line": 866
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.itemUseOccurrences",
-      "line": 947
+      "line": 954
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.keepExitOpen",
-      "line": 734
+      "line": 741
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.localActorOccurrence",
-      "line": 909
+      "line": 916
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.mineTerrain",
-      "line": 1649
+      "line": 1690
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.new",
-      "line": 395
+      "line": 402
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.opensTalk",
-      "line": 813
+      "line": 820
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.placeTerrain",
-      "line": 1682
+      "line": 1723
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.placementOccurrences",
-      "line": 1704
+      "line": 1745
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.queueAuthoredItemCollected",
-      "line": 1633
+      "line": 1674
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.queueFlowEvent",
-      "line": 583
+      "line": 590
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.queueLocalActorEvent",
-      "line": 863
+      "line": 870
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.queueTriggerZoneTransitions",
-      "line": 1846
+      "line": 1887
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.readTriggerActorPosition",
-      "line": 1945
+      "line": 1986
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.refreshLocalPlayerCollision",
-      "line": 2122
+      "line": 2168
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.refreshStatefulCollision",
-      "line": 2061
+      "line": 2107
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.removeTerrain",
-      "line": 1671
+      "line": 1712
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.replaceAuthoredActors",
-      "line": 1105
+      "line": 1145
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.rulesHaveRoomForBlockChange",
-      "line": 1698
+      "line": 1739
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.settleExitRequest",
-      "line": 771
+      "line": 778
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.settleGifts",
-      "line": 1819
+      "line": 1860
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.statefulObjectInteractionAvailable",
-      "line": 957
+      "line": 964
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.statefulObjectState",
-      "line": 979
+      "line": 986
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepAuthoredActorControllers",
-      "line": 1135
+      "line": 1175
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepCompanion",
-      "line": 527
+      "line": 534
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepStoredCharacter",
-      "line": 2036
+      "line": 2077
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.tick",
-      "line": 1730
+      "line": 1771
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneContains",
-      "line": 1963
+      "line": 2004
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneContainsBlock",
-      "line": 1977
+      "line": 2018
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneSegmentCrosses",
-      "line": 1993
+      "line": 2034
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.useSelectedRecovery",
-      "line": 1341
+      "line": 1382
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.writeTriggerActorPosition",
-      "line": 1955
+      "line": 1996
     },
     {
       "file": "caxecraft/domain/SessionStorageBase.hx",
@@ -39582,12 +39582,12 @@
     {
       "file": "caxecraft/domain/CharacterPhysics.hx",
       "id": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.groundBelow",
-      "line": 225
+      "line": 237
     },
     {
       "file": "caxecraft/domain/CharacterPhysics.hx",
       "id": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.overlapsWithCollisions",
-      "line": 451
+      "line": 492
     },
     {
       "file": "caxecraft/domain/Companion.hx",
@@ -43832,7 +43832,7 @@
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "record(character,committed,drowningDamage,exitRequest,+6).he2727b0d407944be",
-      "line": 106
+      "line": 107
     },
     {
       "file": "caxecraft/app/EnemyRoster.hx",
@@ -86903,8 +86903,8 @@
     },
     {
       "places": [
-        "-115:53..-115:55",
-        "-112:60..-112:62",
+        "-121:53..-121:55",
+        "-118:60..-118:62",
         "-90:51..-90:53",
         "-81:41..-81:43",
         "-78:45..-78:47",
@@ -108972,15 +108972,15 @@
         "caxecraft/content/hosted/PosixPackageApi.hx:667:73..672:2",
         "caxecraft/domain/EntityStore.hx:30:2..30:41",
         "caxecraft/domain/GameSession.hx:111:2..111:36",
-        "caxecraft/domain/GameSession.hx:280:2..280:56",
-        "caxecraft/domain/GameSession.hx:283:2..283:63",
-        "caxecraft/domain/GameSession.hx:314:2..314:44",
-        "caxecraft/domain/GameSession.hx:353:2..353:62",
-        "caxecraft/domain/GameSession.hx:362:2..362:43",
-        "caxecraft/domain/GameSession.hx:365:2..365:56",
-        "caxecraft/domain/GameSession.hx:1105:117..1124:3",
-        "caxecraft/domain/GameSession.hx:1851:3..1851:56",
-        "caxecraft/domain/GameSession.hx:1917:79..1934:3",
+        "caxecraft/domain/GameSession.hx:281:2..281:56",
+        "caxecraft/domain/GameSession.hx:284:2..284:63",
+        "caxecraft/domain/GameSession.hx:321:2..321:44",
+        "caxecraft/domain/GameSession.hx:360:2..360:62",
+        "caxecraft/domain/GameSession.hx:369:2..369:43",
+        "caxecraft/domain/GameSession.hx:372:2..372:56",
+        "caxecraft/domain/GameSession.hx:1145:117..1164:3",
+        "caxecraft/domain/GameSession.hx:1892:3..1892:56",
+        "caxecraft/domain/GameSession.hx:1958:79..1975:3",
         "caxecraft/editor/EditorCharacterTalk.hx:101:139..112:2",
         "caxecraft/editor/EditorFlowAuthoring.hx:86:2..86:45",
         "caxecraft/editor/EditorFlowCardLibrary.hx:125:109..133:2",
@@ -121698,7 +121698,7 @@
     },
     {
       "places": [
-        "+0:7..+1899:2"
+        "+0:7..+1958:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -122154,7 +122154,7 @@
     },
     {
       "places": [
-        "+0:7..+1899:2"
+        "+0:7..+1958:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -174263,7 +174263,7 @@
     },
     {
       "places": [
-        "+84:2..+84:44"
+        "+90:2..+90:44"
       ],
       "featureId": "string",
       "alternative": null,
@@ -175475,7 +175475,7 @@
     },
     {
       "places": [
-        "+93:2..+93:52"
+        "+99:2..+99:52"
       ],
       "featureId": "string",
       "alternative": null,

@@ -24,6 +24,7 @@ import caxecraft.qa.FocusedContentFixture.holding;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
 import caxecraft.qa.FocusedContentFixture.testItem;
 import caxecraft.qa.FocusedContentFixture.tideweaveEquipment;
+import caxecraft.qa.FlightChecks.checkFlight;
 
 /**
 	Executable specification for session ownership and gameplay operations.
@@ -59,6 +60,9 @@ function selfCheck():Int {
 	final jumpFailure = checkRunningJump();
 	if (jumpFailure != 0)
 		return jumpFailure;
+	final flightFailure = checkFlight();
+	if (flightFailure != 0)
+		return flightFailure;
 
 	final grass = testItem("grass", PlaceBlock, Grass);
 	final berries = testItem("berries", ConsumeOneHeart, Air);

@@ -25,6 +25,18 @@ private inline final WALK_SPEED:Float = 4.0;
 **/
 private inline final RUN_SPEED:Float = 5.6;
 
+/**
+	Level speed of a flying body: 8 blocks per second, 0.4 block in each tick.
+
+	This is twice the walk, so a child crosses a whole level in a few seconds. The
+	collision steps stay at most 0.2 block long, so a fast flight cannot pass through
+	a wall.
+**/
+private inline final FLY_SPEED:Float = 8.0;
+
+/** Speed of a flying body up and down; slower than level flight, so it is easy to stop at a height. */
+private inline final FLY_VERTICAL_SPEED:Float = 5.0;
+
 private inline final GRAVITY:Float = -18.0;
 inline final JUMP_SPEED:Float = 6.5;
 private inline final MAX_SUBSTEP:Float = 0.20;
@@ -274,6 +286,35 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
 	return resolveVelocityWithCollisions(cells, collisions, state, velocityX, velocityY, velocityZ);
+}
+
+/**
+	Advance one tick of flight against terrain and runtime-authored solid boxes.
+
+	There is no gravity and no drift: the speed comes only from the wishes of this
+	tick, so a body without a wish stands still in the air. Rising and sinking at once
+	cancel out. Blocks, closed doors, and the border of the level stay solid.
+
+	The returned vertical velocity is always zero. When the flight ends, the next tick
+	therefore starts an ordinary fall and does not throw the body upward. The level
+	velocity stays, so a flight that ends under water glides on for about one block.
+**/
+function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, moveX:Float, moveZ:Float, rise:Bool,
+		sink:Bool):CharacterBody {
+	var state = original;
+	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z))
+		state = recoverSpawnWithCollisions(cells, collisions, original);
+	final velocityY = rise == sink ? 0.0 : rise ? FLY_VERTICAL_SPEED : -FLY_VERTICAL_SPEED;
+	final moved = resolveVelocityWithCollisions(cells, collisions, state, moveX * FLY_SPEED, velocityY, moveZ * FLY_SPEED);
+	return {
+		x: moved.x,
+		y: moved.y,
+		z: moved.z,
+		velocityX: moved.velocityX,
+		velocityY: 0.0,
+		velocityZ: moved.velocityZ,
+		grounded: moved.grounded
+	};
 }
 
 /**

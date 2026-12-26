@@ -168,6 +168,8 @@ void hxc_compiler_constructor_caxecraft_domain_GameSession(struct hxc_caxecraft_
     abort();
   }
   (*hxc_l_self).hxc_companionCheckpoints = hxc_l_tmp_array_create_result_n27;
+  (*hxc_l_self).hxc_playerFlies = false;
+  (*hxc_l_self).hxc_playerMovement = 0;
   (*hxc_l_self).hxc_companion = (struct hxc_optional_caxecraft_domain_CompanionState){ .hxc_has_value = false };
   (*hxc_l_self).hxc_aquaticEquipment = (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = false };
   struct hxc_array_ref *hxc_l_tmp_array_create_result_n28 = NULL;
@@ -861,6 +863,7 @@ bool hxc_caxecraft_domain_GameSession_bindLocalPlayer(struct hxc_caxecraft_domai
     (*hxc_l_self).hxc_localPlayer = hxc_l_tmp_call_result_n3;
     hxc_optional_9b155619_destroy(&(*hxc_l_self).hxc_aquaticEquipment);
     (*hxc_l_self).hxc_aquaticEquipment = (struct hxc_optional_caxecraft_domain_AquaticEquipment){ .hxc_has_value = false };
+    (*hxc_l_self).hxc_playerFlies = false;
     return true;
   }
   return false;
@@ -1218,6 +1221,35 @@ struct hxc_caxecraft_domain_AuthoredInventoryItemResult hxc_caxecraft_domain_Gam
   return (struct hxc_caxecraft_domain_AuthoredInventoryItemResult){ .hxc_collected = 0, .hxc_inventory = hxc_l_tmp_record_field_inventory_owner_n11, .hxc_resolved = false };
 }
 
+bool hxc_caxecraft_domain_GameSession_commitCharacter(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_id, struct hxc_caxecraft_domain_Character hxc_l_replacement)
+{
+  if (hxc_l_self == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_domain_EntityStore *hxc_l_tmp_owned_class_field_address_n0 = &(*hxc_l_self).hxc_entities;
+  bool hxc_l_tmp_instance_call_result_n1 = hxc_caxecraft_domain_EntityStore_replace(hxc_l_tmp_owned_class_field_address_n0, hxc_l_id, hxc_l_replacement);
+  bool hxc_l_resolved = hxc_l_tmp_instance_call_result_n1;
+  bool hxc_l_tmp_load_result_n2 = hxc_l_resolved;
+  bool hxc_l_tmp_short_circuit_result_n4 = hxc_l_tmp_load_result_n2;
+  if (hxc_l_tmp_load_result_n2)
+  {
+    struct hxc_caxecraft_domain_PlayerAgent hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_self).hxc_localPlayer;
+    hxc_l_tmp_short_circuit_result_n4 = hxc_l_id == hxc_l_tmp_class_field_load_result_n3.hxc_characterId;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n5 = hxc_l_tmp_short_circuit_result_n4;
+  bool hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_short_circuit_load_result_n5;
+  if (hxc_l_tmp_short_circuit_load_result_n5)
+  {
+    hxc_l_tmp_short_circuit_result_n5 = hxc_l_replacement.hxc_vitals.hxc_health <= 0;
+  }
+  if (hxc_l_tmp_short_circuit_result_n5)
+  {
+    (*hxc_l_self).hxc_playerFlies = false;
+  }
+  return hxc_l_resolved;
+}
+
 void hxc_caxecraft_domain_GameSession_commitFlowEvents(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_events)
 {
   struct hxc_caxecraft_scenario_FlowEventOccurrence hxc_l_event = { 0 };
@@ -1280,15 +1312,14 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
     {
       abort();
     }
-    struct hxc_caxecraft_domain_EntityStore *hxc_l_tmp_owned_class_field_address_n1 = &(*hxc_l_self).hxc_entities;
-    struct hxc_caxecraft_domain_PlayerAgent hxc_l_tmp_class_field_load_result_n2 = (*hxc_l_self).hxc_localPlayer;
-    bool hxc_l_tmp_instance_call_result_n4 = hxc_caxecraft_domain_EntityStore_replace(hxc_l_tmp_owned_class_field_address_n1, hxc_l_tmp_class_field_load_result_n2.hxc_characterId, hxc_l_replacement);
-    hxc_l_tmp_short_circuit_result_n4 = hxc_l_tmp_instance_call_result_n4;
+    struct hxc_caxecraft_domain_PlayerAgent hxc_l_tmp_class_field_load_result_n1 = (*hxc_l_self).hxc_localPlayer;
+    bool hxc_l_tmp_instance_call_result_n3 = hxc_caxecraft_domain_GameSession_commitCharacter(hxc_l_self, hxc_l_tmp_class_field_load_result_n1.hxc_characterId, hxc_l_replacement);
+    hxc_l_tmp_short_circuit_result_n4 = hxc_l_tmp_instance_call_result_n3;
   }
   bool hxc_l_resolved = hxc_l_tmp_short_circuit_result_n4;
-  bool hxc_l_tmp_load_result_n6 = hxc_l_resolved;
+  bool hxc_l_tmp_load_result_n5 = hxc_l_resolved;
   struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_result_n5 = { 0 };
-  if (hxc_l_tmp_load_result_n6)
+  if (hxc_l_tmp_load_result_n5)
   {
     hxc_l_tmp_conditional_result_n5 = hxc_l_replacement;
   }
@@ -1296,8 +1327,8 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
   {
     hxc_l_tmp_conditional_result_n5 = hxc_l_original;
   }
-  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_load_result_n7 = hxc_l_tmp_conditional_result_n5;
-  return (struct hxc_caxecraft_domain_LocalCharacterCommandResult){ .hxc_character = hxc_l_tmp_conditional_load_result_n7, .hxc_resolved = hxc_l_resolved };
+  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_load_result_n6 = hxc_l_tmp_conditional_result_n5;
+  return (struct hxc_caxecraft_domain_LocalCharacterCommandResult){ .hxc_character = hxc_l_tmp_conditional_load_result_n6, .hxc_resolved = hxc_l_resolved };
 }
 
 bool hxc_caxecraft_domain_GameSession_companionInteractionAvailable(struct hxc_caxecraft_domain_GameSession *hxc_l_self, double hxc_l_lookX, double hxc_l_lookZ)
@@ -1705,20 +1736,15 @@ struct hxc_caxecraft_domain_CharacterDamageResult hxc_caxecraft_domain_GameSessi
     }
     return (struct hxc_caxecraft_domain_CharacterDamageResult){ .hxc_character = hxc_l_tmp_load_result_n60, .hxc_damageApplied = 0, .hxc_defeated = false, .hxc_resolved = false };
   }
-  if (hxc_l_self == NULL)
-  {
-    abort();
-  }
-  struct hxc_caxecraft_domain_EntityStore *hxc_l_tmp_owned_class_field_address_n62 = &(*hxc_l_self).hxc_entities;
-  bool hxc_l_tmp_instance_call_result_n65 = hxc_caxecraft_domain_EntityStore_replace(hxc_l_tmp_owned_class_field_address_n62, hxc_l_command.hxc_target, hxc_l_replacement);
-  bool hxc_l_resolved = hxc_l_tmp_instance_call_result_n65;
+  bool hxc_l_tmp_instance_call_result_n64 = hxc_caxecraft_domain_GameSession_commitCharacter(hxc_l_self, hxc_l_command.hxc_target, hxc_l_replacement);
+  bool hxc_l_resolved = hxc_l_tmp_instance_call_result_n64;
   if (!!hxc_l_resolved)
   {
     hxc_caxecraft_domain_GameSession_commitFlowEvents(hxc_l_self, hxc_l_stagedEvents);
-    struct hxc_caxecraft_domain_Character hxc_l_tmp_load_result_n70 = hxc_l_replacement;
-    int32_t hxc_l_tmp_record_field_load_result_n71 = hxc_l_original.hxc_vitals.hxc_health;
-    int32_t hxc_l_tmp_record_field_load_result_n72 = hxc_l_replacement.hxc_vitals.hxc_health;
-    bool hxc_l_tmp_load_result_n73 = hxc_l_newlyDefeated;
+    struct hxc_caxecraft_domain_Character hxc_l_tmp_load_result_n69 = hxc_l_replacement;
+    int32_t hxc_l_tmp_record_field_load_result_n70 = hxc_l_original.hxc_vitals.hxc_health;
+    int32_t hxc_l_tmp_record_field_load_result_n71 = hxc_l_replacement.hxc_vitals.hxc_health;
+    bool hxc_l_tmp_load_result_n72 = hxc_l_newlyDefeated;
     if (hxc_array_ref_release(hxc_l_stagedEvents) != HXC_STATUS_OK)
     {
       abort();
@@ -1727,9 +1753,9 @@ struct hxc_caxecraft_domain_CharacterDamageResult hxc_caxecraft_domain_GameSessi
     {
       abort();
     }
-    return (struct hxc_caxecraft_domain_CharacterDamageResult){ .hxc_character = hxc_l_tmp_load_result_n70, .hxc_damageApplied = hxc_i32_subtract_wrapping(hxc_l_tmp_record_field_load_result_n71, hxc_l_tmp_record_field_load_result_n72), .hxc_defeated = hxc_l_tmp_load_result_n73, .hxc_resolved = true };
+    return (struct hxc_caxecraft_domain_CharacterDamageResult){ .hxc_character = hxc_l_tmp_load_result_n69, .hxc_damageApplied = hxc_i32_subtract_wrapping(hxc_l_tmp_record_field_load_result_n70, hxc_l_tmp_record_field_load_result_n71), .hxc_defeated = hxc_l_tmp_load_result_n72, .hxc_resolved = true };
   }
-  struct hxc_caxecraft_domain_Character hxc_l_tmp_load_result_n67 = hxc_l_original;
+  struct hxc_caxecraft_domain_Character hxc_l_tmp_load_result_n66 = hxc_l_original;
   if (hxc_array_ref_release(hxc_l_stagedEvents) != HXC_STATUS_OK)
   {
     abort();
@@ -1738,7 +1764,7 @@ struct hxc_caxecraft_domain_CharacterDamageResult hxc_caxecraft_domain_GameSessi
   {
     abort();
   }
-  return (struct hxc_caxecraft_domain_CharacterDamageResult){ .hxc_character = hxc_l_tmp_load_result_n67, .hxc_damageApplied = 0, .hxc_defeated = false, .hxc_resolved = false };
+  return (struct hxc_caxecraft_domain_CharacterDamageResult){ .hxc_character = hxc_l_tmp_load_result_n66, .hxc_damageApplied = 0, .hxc_defeated = false, .hxc_resolved = false };
 }
 
 struct hxc_array_ref *hxc_caxecraft_domain_GameSession_dropGifts(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_gifts)
@@ -5350,6 +5376,7 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
   struct hxc_caxecraft_domain_Character hxc_l_original = hxc_l_tmp_instance_call_result_n3;
   if (!(hxc_l_original.hxc_id <= 0))
   {
+    (*hxc_l_self).hxc_playerFlies = false;
     struct hxc_caxecraft_domain_Character hxc_l_tmp_load_result_n7 = hxc_l_original;
     struct hxc_caxecraft_domain_Character hxc_l_tmp_call_result_n9 = hxc_caxecraft_domain_Character_reviveAt(hxc_l_original, hxc_l_body);
     struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_l_tmp_instance_call_result_n10 = hxc_caxecraft_domain_GameSession_commitLocalCharacter(hxc_l_self, hxc_l_tmp_load_result_n7, hxc_l_tmp_call_result_n9);
@@ -6407,34 +6434,76 @@ struct hxc_caxecraft_domain_CharacterCommandStepResult hxc_caxecraft_domain_Game
   }
   struct hxc_array_ref *hxc_l_tmp_conditional_managed_move_result_n11 = hxc_l_tmp_conditional_managed_result_n8;
   hxc_l_collision = hxc_l_tmp_conditional_managed_move_result_n11;
-  struct hxc_caxecraft_domain_CharacterStep hxc_l_tmp_call_result_n13 = hxc_caxecraft_domain_Character_stepWithCollisions(hxc_l_readCells, hxc_l_length, hxc_l_collision, hxc_l_original, hxc_l_intent, hxc_l_damagePolicy);
-  struct hxc_caxecraft_domain_CharacterStep hxc_l_result = hxc_l_tmp_call_result_n13;
-  if (hxc_l_self == NULL)
+  bool hxc_l_tmp_load_result_n12 = hxc_l_local;
+  bool hxc_l_tmp_short_circuit_result_n10 = hxc_l_tmp_load_result_n12;
+  if (hxc_l_tmp_load_result_n12)
   {
-    abort();
+    bool hxc_l_tmp_class_field_load_result_n13 = (*hxc_l_self).hxc_playerFlies;
+    hxc_l_tmp_short_circuit_result_n10 = hxc_l_tmp_class_field_load_result_n13;
   }
-  struct hxc_caxecraft_domain_EntityStore *hxc_l_tmp_owned_class_field_address_n14 = &(*hxc_l_self).hxc_entities;
-  bool hxc_l_tmp_instance_call_result_n17 = hxc_caxecraft_domain_EntityStore_replace(hxc_l_tmp_owned_class_field_address_n14, hxc_l_original.hxc_id, hxc_l_result.hxc_character);
-  bool hxc_l_resolved = hxc_l_tmp_instance_call_result_n17;
-  bool hxc_l_tmp_load_result_n18 = hxc_l_resolved;
-  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_result_n11 = { 0 };
-  if (hxc_l_tmp_load_result_n18)
+  bool hxc_l_flying = hxc_l_tmp_short_circuit_result_n10;
+  bool hxc_l_tmp_load_result_n15 = hxc_l_flying;
+  struct hxc_caxecraft_domain_CharacterStep hxc_l_tmp_conditional_result_n12 = { 0 };
+  if (hxc_l_tmp_load_result_n15)
   {
-    hxc_l_tmp_conditional_result_n11 = hxc_l_result.hxc_character;
+    struct hxc_caxecraft_domain_CharacterStep hxc_l_tmp_call_result_n17 = hxc_caxecraft_domain_Character_flyWithCollisions(hxc_l_readCells, hxc_l_length, hxc_l_collision, hxc_l_original, hxc_l_intent, hxc_l_damagePolicy);
+    hxc_l_tmp_conditional_result_n12 = hxc_l_tmp_call_result_n17;
   }
   else
   {
-    hxc_l_tmp_conditional_result_n11 = hxc_l_original;
+    struct hxc_caxecraft_domain_CharacterStep hxc_l_tmp_call_result_n19 = hxc_caxecraft_domain_Character_stepWithCollisions(hxc_l_readCells, hxc_l_length, hxc_l_collision, hxc_l_original, hxc_l_intent, hxc_l_damagePolicy);
+    hxc_l_tmp_conditional_result_n12 = hxc_l_tmp_call_result_n19;
   }
-  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_load_result_n20 = hxc_l_tmp_conditional_result_n11;
-  struct hxc_caxecraft_domain_Immersion hxc_l_tmp_record_field_load_result_n21 = hxc_l_result.hxc_immersion;
-  int32_t hxc_l_tmp_record_field_load_result_n22 = hxc_l_result.hxc_drowningDamage;
-  bool hxc_l_tmp_load_result_n23 = hxc_l_resolved;
+  struct hxc_caxecraft_domain_CharacterStep hxc_l_result = hxc_l_tmp_conditional_result_n12;
+  bool hxc_l_tmp_instance_call_result_n23 = hxc_caxecraft_domain_GameSession_commitCharacter(hxc_l_self, hxc_l_original.hxc_id, hxc_l_result.hxc_character);
+  bool hxc_l_resolved = hxc_l_tmp_instance_call_result_n23;
+  bool hxc_l_tmp_load_result_n24 = hxc_l_flying;
+  bool hxc_l_tmp_short_circuit_result_n14 = hxc_l_tmp_load_result_n24;
+  if (hxc_l_tmp_load_result_n24)
+  {
+    hxc_l_tmp_short_circuit_result_n14 = hxc_l_resolved;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n26 = hxc_l_tmp_short_circuit_result_n14;
+  bool hxc_l_tmp_short_circuit_result_n15 = hxc_l_tmp_short_circuit_load_result_n26;
+  if (hxc_l_tmp_short_circuit_load_result_n26)
+  {
+    hxc_l_tmp_short_circuit_result_n15 = hxc_l_intent.hxc_descend;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n28 = hxc_l_tmp_short_circuit_result_n15;
+  bool hxc_l_tmp_short_circuit_result_n16 = hxc_l_tmp_short_circuit_load_result_n28;
+  if (hxc_l_tmp_short_circuit_load_result_n28)
+  {
+    hxc_l_tmp_short_circuit_result_n16 = !hxc_l_intent.hxc_jump;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n30 = hxc_l_tmp_short_circuit_result_n16;
+  bool hxc_l_tmp_short_circuit_result_n17 = hxc_l_tmp_short_circuit_load_result_n30;
+  if (hxc_l_tmp_short_circuit_load_result_n30)
+  {
+    hxc_l_tmp_short_circuit_result_n17 = hxc_l_result.hxc_character.hxc_body.hxc_grounded;
+  }
+  if (hxc_l_tmp_short_circuit_result_n17)
+  {
+    (*hxc_l_self).hxc_playerFlies = false;
+  }
+  bool hxc_l_tmp_load_result_n33 = hxc_l_resolved;
+  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_result_n18 = { 0 };
+  if (hxc_l_tmp_load_result_n33)
+  {
+    hxc_l_tmp_conditional_result_n18 = hxc_l_result.hxc_character;
+  }
+  else
+  {
+    hxc_l_tmp_conditional_result_n18 = hxc_l_original;
+  }
+  struct hxc_caxecraft_domain_Character hxc_l_tmp_conditional_load_result_n35 = hxc_l_tmp_conditional_result_n18;
+  struct hxc_caxecraft_domain_Immersion hxc_l_tmp_record_field_load_result_n36 = hxc_l_result.hxc_immersion;
+  int32_t hxc_l_tmp_record_field_load_result_n37 = hxc_l_result.hxc_drowningDamage;
+  bool hxc_l_tmp_load_result_n38 = hxc_l_resolved;
   if (hxc_array_ref_release(hxc_l_collision) != HXC_STATUS_OK)
   {
     abort();
   }
-  return (struct hxc_caxecraft_domain_CharacterCommandStepResult){ .hxc_character = hxc_l_tmp_conditional_load_result_n20, .hxc_drowningDamage = hxc_l_tmp_record_field_load_result_n22, .hxc_immersion = hxc_l_tmp_record_field_load_result_n21, .hxc_resolved = hxc_l_tmp_load_result_n23 };
+  return (struct hxc_caxecraft_domain_CharacterCommandStepResult){ .hxc_character = hxc_l_tmp_conditional_load_result_n35, .hxc_drowningDamage = hxc_l_tmp_record_field_load_result_n37, .hxc_immersion = hxc_l_tmp_record_field_load_result_n36, .hxc_resolved = hxc_l_tmp_load_result_n38 };
 }
 
 struct hxc_caxecraft_domain_GameTickResult hxc_caxecraft_domain_GameSession_tick(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_GameTickInput hxc_l_input)

@@ -26,6 +26,8 @@ struct hxc_caxecraft_domain_GameSession {
   struct hxc_caxecraft_domain_PlayerAgent hxc_localPlayer;
   struct hxc_optional_caxecraft_domain_AquaticEquipment hxc_aquaticEquipment;
   struct hxc_optional_caxecraft_domain_CompanionState hxc_companion;
+  int32_t hxc_playerMovement;
+  bool hxc_playerFlies;
   struct hxc_array_ref *hxc_companionCheckpoints;
   int32_t hxc_completedTicks;
   struct hxc_caxecraft_scenario_CaxeFlowExecutor *hxc_flowExecutor;
@@ -206,6 +208,8 @@ void hxc_caxecraft_domain_GameSession_clearActorControllerEvents(struct hxc_caxe
 struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticEquipment hxc_l_equipment);
 
 struct hxc_caxecraft_domain_AuthoredInventoryItemResult hxc_caxecraft_domain_GameSession_collectAuthoredInventoryItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_gameplay_InventoryState hxc_l_inventory, struct hxc_caxecraft_gameplay_ItemDefinition hxc_l_item, int32_t hxc_l_quantity);
+
+bool hxc_caxecraft_domain_GameSession_commitCharacter(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_id, struct hxc_caxecraft_domain_Character hxc_l_replacement);
 
 void hxc_caxecraft_domain_GameSession_commitFlowEvents(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_array_ref *hxc_l_events);
 

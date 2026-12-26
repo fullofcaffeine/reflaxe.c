@@ -1,5 +1,6 @@
 package caxecraft.domain;
 
+import caxecraft.domain.CharacterPhysics.flyWithCollisions as flyThroughAirWithCollisions;
 import caxecraft.domain.CharacterPhysics.FIXED_SECONDS;
 import caxecraft.domain.CharacterPhysics.HEIGHT;
 import caxecraft.domain.CharacterPhysics.JUMP_SPEED;
@@ -256,6 +257,31 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 			drowningTicks: breath.drowningTicks
 		},
 		drowningDamage: breath.damage
+	};
+}
+
+/**
+	Advance one tick of flight for a body that may touch water.
+
+	Water neither slows nor harms a flying body: its breath is full after every tick and
+	no drowning is reported. The medium is still observed, because the camera and the
+	sounds need it, and because a flight that ends under water must go on as a swim.
+**/
+function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, aquatic:AquaticState, command:CharacterIntent,
+		capability:AquaticProfile):AquaticStep {
+	final moved = flyThroughAirWithCollisions(cells, collisions, original, command.moveX, command.moveZ, command.jump, command.descend);
+	final after = observe(cells, moved);
+	return {
+		body: moved,
+		immersion: after,
+		aquatic: {
+			medium: classifyMedium(aquatic.medium, after),
+			submersion: after.submersion,
+			headSubmerged: after.headWet,
+			breathTicks: capability.maximumBreathTicks,
+			drowningTicks: capability.drowningIntervalTicks
+		},
+		drowningDamage: 0
 	};
 }
 
