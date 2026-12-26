@@ -530,6 +530,38 @@ evidence files, is reported as `other`. Several steps share one tokenization of
 the same input, so the first step to need it also pays for it. Compare a step
 across lanes with that in mind.
 
+The game kept growing, and in run 52009979345 the GCC comparison reached the
+30-minute limit on a slow machine. Issue `haxe_c-wlap.67` owns the repair. In
+run 51955377752, the last one that passed before it, the comparison took
+1,652 s on GCC. Each observer build used about 290 s for extraction and proof.
+
+Reusing results between the two renderers looks attractive but does not work.
+They give `TerrainRenderer` different fields, its struct is in a header that
+`program.h` includes, and 202 of the 219 C files include `program.h`. Those
+files therefore have different C text in each variant and must be checked twice.
+
+The repeated work was inside each variant instead:
+
+- An extraction worker loaded and certified a syntax tree. A second worker then
+  hashed, loaded and certified the same tree again for the call-graph proof.
+  The extraction worker now also builds the file's part of the call graph, as
+  the step `call-graph`. The "call-graph proof" time now covers only the merge
+  and the walk. A file whose part cannot be built still gets the complete
+  second pass, which reports the reason.
+- The Float128 scan built a second token list only to find a few names, and each
+  attribute certificate walked every token. The scan now keeps no list, and
+  the certificates use a binary search.
+
+Because the proof no longer reads the stored files again, one check moved. A
+file that changes after its extraction is now found by the evidence check. It
+compares every stored file with its recorded hash after the proof, before any
+success is recorded, and again after the pilots.
+
+Other steps print their time too, in lines that end with "took N s": the native
+object checks, the evidence checks, the seven pilot runs, the handwritten C
+reference, and the final evidence check of each build. Before this, about 250 s
+of each comparison had no line of its own.
+
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the
 five shard lists exactly reproduces the canonical `test:toolchain` sequence,

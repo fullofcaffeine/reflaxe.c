@@ -20,7 +20,8 @@ import sys
 import tempfile
 import time
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TextIO
@@ -1984,6 +1985,18 @@ def host_platform() -> str:
     if value is None:
         raise PlayFailure(f"Caxecraft does not yet know how to link on {platform.system()!r}")
     return value
+
+
+@contextmanager
+def reported_phase(label: str, *, owner: str = "caxecraft") -> Iterator[None]:
+    """Print how long one step of the renderer comparison took.
+
+    The hosted comparison has a 30-minute limit. These lines show which step
+    used the time between two pilot or coverage messages. No check reads them.
+    """
+    started = time.monotonic()
+    yield
+    print(f"{owner}: {label} took {time.monotonic() - started:.1f}s", flush=True)
 
 
 def tool_version(executable: str) -> str:
@@ -4044,11 +4057,12 @@ def terrain_build_coverage(args: argparse.Namespace, *, generated: Path,
         observe_renderer_interval=True,
     )
     flags = (*plan.compile_flags, *(flag for root in plan.include_roots for flag in ("-I", str(root.path))))
-    native_build_pins = verify_native_objects(
-        objects=native_result.objects, sources=plan.sources, compiler=args.cc,
-        compile_flags=plan.compile_flags, include_roots=plan.include_roots,
-        dependency_roots=plan.dependency_roots,
-    )
+    with reported_phase("native object check before terrain coverage"):
+        native_build_pins = verify_native_objects(
+            objects=native_result.objects, sources=plan.sources, compiler=args.cc,
+            compile_flags=plan.compile_flags, include_roots=plan.include_roots,
+            dependency_roots=plan.dependency_roots,
+        )
     return build_terrain_coverage(
         sources=plan.sources, flags=flags, compiler=Path(parser), preprocessor=Path(preprocessor),
         cwd=ROOT, manifest=generated / "hxc.manifest.json", executable=executable,
@@ -5492,11 +5506,12 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                     optimization=args.optimization, native_sanitizer_flags=native_sanitizer_flags,
                     observe_renderer_interval=args.observe_renderer_interval,
                 )
-                benchmark_pins = verify_native_objects(
-                    objects=native_result.objects, sources=benchmark_plan.sources, compiler=args.cc,
-                    compile_flags=benchmark_plan.compile_flags, include_roots=benchmark_plan.include_roots,
-                    dependency_roots=benchmark_plan.dependency_roots,
-                )
+                with reported_phase("native object check before pilots"):
+                    benchmark_pins = verify_native_objects(
+                        objects=native_result.objects, sources=benchmark_plan.sources, compiler=args.cc,
+                        compile_flags=benchmark_plan.compile_flags, include_roots=benchmark_plan.include_roots,
+                        dependency_roots=benchmark_plan.dependency_roots,
+                    )
                 benchmark_content = inventory_inputs((InputPath("runtime-content", executable.parent / "content"),))
                 renderer_benchmark_binding(
                     output_root=output_root, generated=generated, executable=executable,
@@ -5510,6 +5525,7 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             width = 0
             height = 0
             repetitions = 7 if args.benchmark_renderer else 2
+            pilots_started = time.monotonic()
             for repeat in range(repetitions):
                 # Each repeat starts without worlds from the previous repeat, so
                 # determinism compares two independent journeys.
@@ -5538,14 +5554,17 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                 screenshot_hashes.append(screenshot_hash)
                 for name, digest in sample_supporting_hashes.items():
                     supporting_hashes.setdefault(name, []).append(digest)
+            if args.benchmark_renderer:
+                print(f"caxecraft: {repetitions} pilot runs took {time.monotonic() - pilots_started:.1f}s", flush=True)
 
             if static_coverage is not None:
                 # Hold all samples until the same source/library/executable inputs
                 # still verify; do not rebuild the AST for each repeated pilot.
-                static_coverage.verify(native_contract=terrain_native_contract(
-                    args, platform_name=platform_name, source=raylib_source,
-                    include_directory=include_directory, library=library,
-                ))
+                with reported_phase("terrain coverage recheck after pilots"):
+                    static_coverage.verify(native_contract=terrain_native_contract(
+                        args, platform_name=platform_name, source=raylib_source,
+                        include_directory=include_directory, library=library,
+                    ))
             semantic_reports: list[dict[str, object]] = []
             for report in reports:
                 comparable = dict(report)
@@ -5597,13 +5616,14 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             if args.benchmark_renderer:
                 if benchmark_plan is None or benchmark_pins is None or benchmark_content is None:
                     raise PlayFailure("renderer benchmark lost its original native evidence")
-                final_request = play_request_snapshot(
-                    args, platform_name=platform_name, selected_pilot=selected_pilot,
-                    native_sanitizer_flags=native_sanitizer_flags,
-                )
-                if final_request != requested_snapshot:
-                    raise PlayFailure("renderer benchmark inputs changed during pilots")
-                benchmark_pins.verify()
+                with reported_phase("build input recheck after pilots"):
+                    final_request = play_request_snapshot(
+                        args, platform_name=platform_name, selected_pilot=selected_pilot,
+                        native_sanitizer_flags=native_sanitizer_flags,
+                    )
+                    if final_request != requested_snapshot:
+                        raise PlayFailure("renderer benchmark inputs changed during pilots")
+                    benchmark_pins.verify()
                 binding = renderer_benchmark_binding(
                     output_root=output_root, generated=generated, executable=executable,
                     request=final_request, content=benchmark_content, plan=benchmark_plan,

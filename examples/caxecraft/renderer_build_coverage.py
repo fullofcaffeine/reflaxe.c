@@ -163,9 +163,8 @@ def build_terrain_coverage(
     preprocesses those inputs; the separately selected Clang parser owns the AST.
     No source discovery, flag rewriting or caller-provided leaf list occurs here.
     ``extraction_workers`` spreads the independent per-unit work over processes:
-    each unit's extraction, then each unit's verification and syntax-tree
-    loading for the call-graph proof (see ``renderer_call_coverage.extract_units``
-    and ``prove_interval``). Results merge in source order; the graph traversal
+    each unit's extraction together with its part of the call graph (see
+    ``renderer_call_coverage.extract_unit``). Results merge in source order; the graph traversal
     and every check after it run once, in this process. The receipt records the
     worker count and the extraction and proof wall times.
     """
@@ -225,6 +224,7 @@ def build_terrain_coverage(
             [(path, evidence / f"unit-{index:04d}") for index, (_, path) in enumerate(sources)],
             workers=extraction_workers, compiler=compiler, preprocessor=preprocessor, flags=flags,
             cwd=cwd, diagnostic_tools=diagnostic_tools, native_build_pins=native_build_pins,
+            graph_names=[name for name, _ in sources],
         )
         extraction_seconds = time.perf_counter() - started
         units = {}
@@ -255,8 +255,11 @@ def build_terrain_coverage(
               f"{slowest['source']})", flush=True)
         work = ", ".join(f"{key} {value:.1f}s" for key, value in profile["inProcessSeconds"].items())
         print(f"caxecraft: terrain coverage in-process work summed over units: {work}", flush=True)
-        # prove_interval verified these extractor-owned receipts and ASTs. Freeze
-        # their already checked file identities for cheap end-of-pilot rechecks.
+        # The graph parts came from the syntax trees that each extraction parsed
+        # and certified in memory, so nothing has read the stored files since.
+        # Compare every one of them with its recorded hash now, before any
+        # success is recorded; verify() repeats the comparison after the pilots.
+        started = time.perf_counter()
         compiled_dependencies = dict(native_build_pins.source_dependencies)
         for name, unit in units.items():
             pin(unit.receipt, unit.sha256)
@@ -272,8 +275,12 @@ def build_terrain_coverage(
             pin(Path(extracted["ast"]), extracted["astSha256"])
         for path, digest in pins.items():
             if _sha(path) != digest:
-                raise coverage.CoverageFailure("build inputs changed during terrain coverage")
+                raise coverage.CoverageFailure(f"build inputs changed during terrain coverage: {path}")
         native_build_pins.verify()
+        evidence_seconds = time.perf_counter() - started
+        record["timingSeconds"]["evidence"] = round(evidence_seconds, 3)
+        print(f"caxecraft: terrain coverage evidence check of {len(pins)} files "
+              f"took {evidence_seconds:.1f}s", flush=True)
         summary = {
             "schemaVersion": 2, "translationUnits": len(units),
             "reachableFunctions": len(proof["functions"]),

@@ -435,11 +435,58 @@ void run(void) {
             jobs.append((path, self.root / prefix / name))
         return jobs
 
-    def extract_all(self, jobs, workers):
+    def extract_all(self, jobs, workers, graph_names=None):
         return coverage.extract_units(
             jobs, workers=workers, compiler=self.compiler,
             flags=("-std=c11", "-ffreestanding", "-Werror"), cwd=self.root,
+            graph_names=graph_names,
         )
+
+    def extract_with_graphs(self, prefix, workers=1, **sources):
+        jobs = self.extraction_jobs(prefix, **sources)
+        return dict(zip(sources, self.extract_all(jobs, workers, list(sources))))
+
+    def test_graph_part_from_extraction_gives_the_same_proof_as_stored_evidence(self):
+        sources = {
+            "main": 'void helper(void); void run(void) {observe_begin(); helper(); observe_end();}',
+            "helper": 'static void own(void) {} void leaf(void); void helper(void) {own(); leaf();}',
+            "leaf": 'static void own(void) {} int clock_read(void); void leaf(void) {own(); (void)clock_read();}',
+        }
+        for workers in (1, 3):
+            units = self.extract_with_graphs(f"graph-{workers}", workers, **sources)
+            self.assertTrue(all(unit.graph is not None for unit in units.values()))
+            stored = {name: coverage.ExtractedUnit(unit.receipt, unit.sha256) for name, unit in units.items()}
+            expected = self.proof(stored)
+            self.assertEqual(len(expected["functions"]), 5)
+            # The tree is loaded once: the proof uses the extraction's own part.
+            with mock.patch.object(coverage, "verified_ast", side_effect=AssertionError("loaded again")):
+                self.assertEqual(self.proof(units), expected)
+        self.assertIn("call-graph", json.loads(units["main"].receipt.read_text())["inProcessSeconds"])
+
+    def test_deliberate_fault_in_one_variant_is_found_only_there(self):
+        clean = {"main": 'void helper(void); void run(void) {observe_begin(); helper(); observe_end();}',
+                 "helper": 'void helper(void) {}'}
+        faulty = dict(clean, helper='void helper(void) {allocate();}')
+        first = self.extract_with_graphs("first-variant", **clean)
+        (self.root / "helper.c").unlink()
+        second = self.extract_with_graphs("second-variant", **faulty)
+        self.assertEqual(self.proof(first)["functions"], [("", "helper")])
+        with self.assertRaisesRegex(CoverageFailure, "prohibited call: allocate"):
+            self.proof(second)
+
+    def test_unit_rejected_by_the_graph_keeps_its_evidence_and_fails_the_proof(self):
+        units = self.extract_with_graphs(
+            "atomic", main='void run(void) {observe_begin(); observe_end();}', bad='_Atomic(int) shared;')
+        self.assertIsNone(units["bad"].graph)
+        self.assertEqual(json.loads(units["bad"].receipt.read_text())["status"], "success")
+        with self.assertRaisesRegex(CoverageFailure, "atomic types"):
+            self.proof(units)
+
+    def test_graph_part_is_used_only_under_the_name_it_was_built_for(self):
+        source = 'static void own(void) {} void run(void) {observe_begin(); own(); observe_end();}'
+        unit = self.extract_with_graphs("named", main=source)["main"]
+        self.assertEqual(self.proof({"main": unit})["functions"], [("main", "own")])
+        self.assertEqual(self.proof({"other": unit})["functions"], [("other", "own")])
 
     def test_parallel_extraction_matches_sequential_extraction(self):
         sources = {
@@ -973,6 +1020,28 @@ class CoverageHostTests(unittest.TestCase):
         (self.root / "evidence/ast.stdout").write_text('{"kind":"TranslationUnitDecl"}')
         with self.assertRaisesRegex(CoverageFailure, "AST identity"):
             coverage.verified_ast(unit)
+
+    def test_graph_part_excludes_certified_declarations_and_rejects_unknown_ones(self):
+        ast = {"kind": "TranslationUnitDecl", "inner": [
+            {"kind": "FunctionDecl", "id": "1", "name": "shared", "storageClass": "extern"},
+            {"kind": "FunctionDecl", "id": "2", "name": "own", "storageClass": "static"}]}
+        shared = {"name": "shared", "declarationId": "1", "storage": "extern"}
+        own = {"name": "own", "declarationId": "2", "storage": "static"}
+        self.assertEqual(coverage._graph_part("unit", ast, []).unsafe_declarations, set())
+        self.assertEqual(coverage._graph_part("unit", ast, [shared, own]).unsafe_declarations,
+                         {("", "shared"), ("unit", "own")})
+        for excluded in (dict(shared, declarationId="2"), dict(shared, name="other")):
+            with self.subTest(excluded), self.assertRaisesRegex(CoverageFailure, "declaration identity"):
+                coverage._graph_part("unit", ast, [excluded])
+
+    def test_ast_file_that_differs_from_the_parsed_bytes_fails_extraction(self):
+        def changed(argv, **kwargs):
+            result = self.successful_command(argv, **kwargs)
+            if "renderer_diagnostics.py" in str(argv[1]):
+                (self.root / "evidence/ast.stdout").write_text('{"kind":"TranslationUnitDecl"}')
+            return result
+        with self.assertRaisesRegex(CoverageFailure, "stored AST differs"):
+            self.invoke(changed)
 
     def test_receipt_substitution_fails(self):
         unit = self.invoke(self.successful_command)
