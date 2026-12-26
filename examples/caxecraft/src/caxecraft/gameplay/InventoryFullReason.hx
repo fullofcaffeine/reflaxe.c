@@ -10,4 +10,7 @@ enum abstract InventoryFullReason(Int) {
 
 	/** A mined block could not fit in its matching material stack. */
 	var BlockStack = 2;
+
+	/** Another item, such as a key, stayed on the ground beside the player. */
+	var GroundItem = 3;
 }

@@ -8,6 +8,7 @@ import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ast.CAST.CIdentifier;
 import reflaxe.c.ir.HxcIR;
@@ -411,6 +412,7 @@ class CBodyClassRegistry {
 			case _: constructorExpression;
 		};
 		final matches:Array<TypedExpr> = [];
+		CPhaseTiming.recordBodyWalk();
 		collectFieldInitializers(body, field, allowConstructorAssignment, matches);
 		if (matches.length > 1)
 			return rejected(fail, field.pos, '$node:ambiguous-lowered-initializer:${matches.length}');
@@ -418,6 +420,7 @@ class CBodyClassRegistry {
 	}
 
 	static function collectFieldInitializers(expression:TypedExpr, field:ClassField, allowConstructorAssignment:Bool, matches:Array<TypedExpr>):Void {
+		CPhaseTiming.recordNodeVisit();
 		switch expression.expr {
 			case TBinop(OpAssign, left, right):
 				switch left.expr {

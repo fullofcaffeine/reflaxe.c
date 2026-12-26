@@ -166,17 +166,23 @@ or extend the Haxe/Reflaxe/Lix lock to LLVM.
 On macOS, use an installed matching compiler/library pair for these checks.
 The tested Homebrew pair is LLVM 21.1.8, with `bin/clang` and
 `lib/libclang.dylib` under the same Cellar directory. A moving `opt/llvm` alias
-may select another version. Use a process-local `PATH`, for example:
+may select another version. Name that compiler in `HXC_COVERAGE_CLANG`:
 
 ```sh
-PATH="/opt/homebrew/Cellar/llvm/21.1.8/bin:$PATH" \
+HXC_COVERAGE_CLANG=/opt/homebrew/Cellar/llvm/21.1.8/bin/clang \
   python3 -m unittest discover -s test/governance -p 'test_caxecraft_call_coverage.py'
 ```
 
-Use the same explicit process-local selection for `npm run test:governance` or
-ordinary `git commit` hooks. These commands do not install LLVM or change the
-user's shell configuration. The coverage reader checks its actual library;
-putting a directory on `PATH` alone does not prove a compatible pair.
+Use the same setting for `npm run test:governance` and `git commit`. Only the
+coverage tests read it. All other tests keep the `clang` on `PATH`, which is
+Apple's on an ordinary Mac. Do not put the LLVM directory first on `PATH` for a
+commit: every native link then loads Homebrew's large link-time optimization
+library, and on a busy Mac one link can wait for minutes. Without the setting,
+the coverage tests use the `clang` on `PATH`, as CI does.
+
+These commands do not install LLVM or change the user's shell configuration.
+The coverage reader checks its actual library; naming a compiler alone does not
+prove a compatible pair.
 
 ## Native smoke matrix
 

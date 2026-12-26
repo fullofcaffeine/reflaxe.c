@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.scenario.ScenarioId;
+
 /**
 	Owns the device-neutral cursor for one blocking, reloadable conversation.
 
@@ -19,6 +21,14 @@ typedef ConversationState = {
 
 	/** Consecutive milliseconds for which the separate skip action was held. */
 	final skipHeldMilliseconds:Int;
+
+	/**
+		True after the skip action was up once during this conversation.
+
+		Skip shares its key with jump and swim up. A child who jumps into a talk still
+		holds that key, and that hold is not a wish to skip.
+	**/
+	final skipReleased:Bool;
 }
 
 /** Result of applying one rendered-frame input sample to a conversation. */
@@ -30,50 +40,71 @@ enum ConversationAdvance {
 	ConversationCloses;
 }
 
+/** Talks that can wait behind the open one. No good level needs so many in one tick. */
+inline final MAXIMUM_WAITING_TALKS:Int = 8;
+
+/**
+	Let one more talk of the same tick wait for its turn.
+
+	Rules can ask for hundreds of talks in one tick. When the places are full, the
+	newest talk is dropped and the game goes on, because the first ones belong to what
+	the player just did. The result tells whether the talk will be shown.
+**/
+function queueTalk(waiting:Array<ScenarioId>, dialogue:ScenarioId):Bool {
+	if (waiting.length >= MAXIMUM_WAITING_TALKS)
+		return false;
+	waiting.push(dialogue);
+	return true;
+}
+
 /** Start one conversation before its first character is visible. */
 function beginConversation():ConversationState
-	return state(0, 0, 0, 0);
+	return state(0, 0, 0, 0, false);
 
 /**
 	Advance reveal, normal action, and held skip for one UI frame.
 
 	A normal action first completes a partly shown line. A later action advances
 	to the next authored line or closes the conversation. Holding the separate
-	skip action for 600 milliseconds closes it. This order prevents one press
-	from both completing and advancing a line.
+	skip action for 600 milliseconds closes it. A hold that began
+	before the conversation does not count until the player lets go. The order of
+	the normal action prevents one press from both completing and advancing a line.
 **/
 function advanceConversation(current:ConversationState, lineLength:Int, lineCount:Int, elapsedMilliseconds:Int, actionPressed:Bool,
 		skipHeld:Bool):ConversationAdvance {
 	final safeLength = lineLength < 0 ? 0 : lineLength;
 	final safeLineCount = lineCount < 1 ? 1 : lineCount;
 	final elapsed = elapsedMilliseconds < 0 ? 0 : elapsedMilliseconds;
-	final held = skipHeld ? current.skipHeldMilliseconds + elapsed : 0;
+	final released = current.skipReleased || !skipHeld;
+	final held = skipHeld && released ? current.skipHeldMilliseconds + elapsed : 0;
 	if (held >= 600)
 		return ConversationCloses;
 
 	if (actionPressed) {
 		if (current.visibleCharacters < safeLength)
-			return ConversationContinues(state(current.lineIndex, safeLength, 0, held));
+			return ConversationContinues(state(current.lineIndex, safeLength, 0, held, released));
 		if (current.lineIndex + 1 >= safeLineCount)
 			return ConversationCloses;
-		return ConversationContinues(state(current.lineIndex + 1, 0, 0, held));
+		return ConversationContinues(state(current.lineIndex + 1, 0, 0, held, released));
 	}
 
 	if (current.visibleCharacters >= safeLength)
-		return ConversationContinues(state(current.lineIndex, safeLength, 0, held));
+		return ConversationContinues(state(current.lineIndex, safeLength, 0, held, released));
 	final revealMilliseconds = current.revealRemainderMilliseconds + elapsed;
 	var visible = current.visibleCharacters + Std.int(revealMilliseconds / 25);
 	if (visible > safeLength)
 		visible = safeLength;
 	final remainder = visible >= safeLength ? 0 : revealMilliseconds % 25;
-	return ConversationContinues(state(current.lineIndex, visible, remainder, held));
+	return ConversationContinues(state(current.lineIndex, visible, remainder, held, released));
 }
 
 /** Copy scalar state in one place so transitions cannot retain mixed cursors. */
-private inline function state(lineIndex:Int, visibleCharacters:Int, revealRemainderMilliseconds:Int, skipHeldMilliseconds:Int):ConversationState
+private inline function state(lineIndex:Int, visibleCharacters:Int, revealRemainderMilliseconds:Int, skipHeldMilliseconds:Int,
+		skipReleased:Bool):ConversationState
 	return {
 		lineIndex: lineIndex,
 		visibleCharacters: visibleCharacters,
 		revealRemainderMilliseconds: revealRemainderMilliseconds,
-		skipHeldMilliseconds: skipHeldMilliseconds
+		skipHeldMilliseconds: skipHeldMilliseconds,
+		skipReleased: skipReleased
 	};

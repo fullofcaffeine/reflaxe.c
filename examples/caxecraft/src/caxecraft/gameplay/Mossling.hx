@@ -18,8 +18,8 @@ final class Mossling {
 	public static inline final NOTICE_DISTANCE_SQUARED:Float = 36.0;
 	public static inline final STRIKE_DISTANCE_SQUARED:Float = 9.0;
 	public static inline final ATTACK_DISTANCE_SQUARED:Float = 1.96;
-	public static inline final WINDUP_TICKS:Int = 8;
-	public static inline final RECOVERY_TICKS:Int = 12;
+	public static inline final WINDUP_TICKS:Int = 16;
+	public static inline final RECOVERY_TICKS:Int = 28;
 	static inline final HOME_EPSILON_SQUARED:Float = 0.0001;
 	static inline final STEP_DISTANCE:Float = 0.08;
 	static inline final MINIMUM_STRIKE_AIM:Float = 0.35;

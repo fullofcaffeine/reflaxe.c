@@ -51,7 +51,12 @@ typedef LevelPlayerOptions = {
 	/** Initial health admitted by the current local-player vitals model. */
 	final initialHealth:Int;
 
-	/** Fully validated movement and survival mechanics for this load request. */
+	/**
+		Fully validated movement and survival mechanics without any equipment.
+
+		A worn suit is not passed here. `PlayerBelongings` puts it on after the level
+		is published, because a prepared level can be older than the suit.
+	**/
 	final aquaticProfile:AquaticProfile;
 }
 
@@ -193,6 +198,21 @@ typedef ResolvedActorPresentation = {
 	final cellIndex:Int;
 }
 
+/** Portrait request for a dialogue speaker that has no object in the level. */
+typedef ResolvedSpeakerPresentation = {
+	/** Stable speaker identity used by dialogue lines. */
+	final authoredId:ScenarioId;
+
+	/** Character of the content pack that lends its picture. */
+	final contentId:ContentId;
+
+	/** Manifest-validated atlas selected by that character's content profile. */
+	final asset:String;
+
+	/** Manifest-validated cell in that atlas. */
+	final cellIndex:Int;
+}
+
 /** Visual request for one stateful interactable's initial state. */
 typedef ResolvedStatefulObjectPresentation = {
 	final authoredId:ScenarioId;
@@ -270,7 +290,7 @@ enum ResolvedLevelPlanError {
 	/** Generic actor identity, content-kind, capacity, or mechanics planning failed. */
 	ActorResolutionRejected(error:ActorCompositionError);
 
-	/** Actor mechanics resolved, but its independently owned visual did not. */
+	/** An actor or an absent speaker names a character, but that character has no picture. */
 	ActorPresentationRejected(authoredId:ScenarioId, contentId:ContentId);
 
 	/** The document has no unique player-spawn construction fact. */
@@ -303,13 +323,15 @@ final class ResolvedLevelPresentationPlan {
 	final items:Array<ResolvedItemPresentation>;
 	final actors:Array<ResolvedActorPresentation>;
 	final statefulObjects:Array<ResolvedStatefulObjectPresentation>;
+	final speakers:Array<ResolvedSpeakerPresentation>;
 
 	private function new(fluids:Array<ResolvedFluidPresentation>, items:Array<ResolvedItemPresentation>, actors:Array<ResolvedActorPresentation>,
-			statefulObjects:Array<ResolvedStatefulObjectPresentation>) {
+			statefulObjects:Array<ResolvedStatefulObjectPresentation>, speakers:Array<ResolvedSpeakerPresentation>) {
 		this.fluids = fluids.copy();
 		this.items = items.copy();
 		this.actors = actors.copy();
 		this.statefulObjects = statefulObjects.copy();
+		this.speakers = speakers.copy();
 	}
 
 	/** Return a caller-owned copy of all fluid presentation requests. */
@@ -327,6 +349,16 @@ final class ResolvedLevelPresentationPlan {
 	/** Return a caller-owned copy of all stateful-object visual requests. */
 	public function statefulObjectRequests():Array<ResolvedStatefulObjectPresentation>
 		return statefulObjects.copy();
+
+	/** Return a caller-owned copy of the portraits for speakers without an object. */
+	public function speakerRequests():Array<ResolvedSpeakerPresentation>
+		return speakers.copy();
+}
+
+/** One admitted atlas cell, shared by placed actors and absent speakers. */
+private typedef CharacterPicture = {
+	final asset:String;
+	final cell:Int;
 }
 
 private typedef TerrainPlan = {
@@ -456,20 +488,34 @@ final class ResolvedLevelPlan {
 		final flow = resolveFlowBindings(scenario);
 		final actorPresentation:Array<ResolvedActorPresentation> = [];
 		for (actor in actors) {
-			final resolvedPresentation = switch registry.resolveActorPresentation(actor.contentId) {
-				case ActorPresentationResolved(asset, cell) if (asset.length > 0 && cell >= 0): {asset: asset, cell: cell};
-				case ActorPresentationResolved(_, _) | UnknownActorPresentation:
-					return LevelPlanRejected(ActorPresentationRejected(actor.authoredId, actor.contentId));
-			};
+			final picture = resolveCharacterPicture(registry, actor.contentId);
+			if (picture == null)
+				return LevelPlanRejected(ActorPresentationRejected(actor.authoredId, actor.contentId));
 			actorPresentation.push({
 				authoredId: actor.authoredId,
 				contentId: actor.contentId,
 				role: copyRole(actor.role),
-				asset: resolvedPresentation.asset,
-				cellIndex: resolvedPresentation.cell
+				asset: picture.asset,
+				cellIndex: picture.cell
 			});
 		}
-		final presentation = new ResolvedLevelPresentationPlan(fluids.presentation, items.presentation, actorPresentation, statefulObjects.presentation);
+		final speakerPresentation:Array<ResolvedSpeakerPresentation> = [];
+		for (speakerName in scenario.story.speakerNames) {
+			final portrait = speakerName.portrait;
+			if (portrait == null)
+				continue;
+			final picture = resolveCharacterPicture(registry, portrait);
+			if (picture == null)
+				return LevelPlanRejected(ActorPresentationRejected(speakerName.speaker, portrait));
+			speakerPresentation.push({
+				authoredId: speakerName.speaker,
+				contentId: portrait,
+				asset: picture.asset,
+				cellIndex: picture.cell
+			});
+		}
+		final presentation = new ResolvedLevelPresentationPlan(fluids.presentation, items.presentation, actorPresentation, statefulObjects.presentation,
+			speakerPresentation);
 		final plan = new ResolvedLevelPlan(scenario.id, terrain.runs, fluids.construction, items.construction, statefulObjects.construction, actors, player,
 			flow, digestFlowBindings(flow), digestPresentation(presentation));
 		return LevelPlanResolved(plan, presentation);
@@ -600,6 +646,13 @@ final class ResolvedLevelPlan {
 			presentationDigest: digestPresentation(presentation)
 		};
 	}
+
+	/** Find the picture of one character, or return null when it has no usable picture. */
+	static function resolveCharacterPicture(registry:LevelContentResolver, character:ContentId):Null<CharacterPicture>
+		return switch registry.resolveActorPresentation(character) {
+			case ActorPresentationResolved(asset, cell) if (asset.length > 0 && cell >= 0): {asset: asset, cell: cell};
+			case ActorPresentationResolved(_, _) | UnknownActorPresentation: null;
+		};
 
 	static function resolveTerrain(scenario:Scenario, registry:LevelContentResolver):TerrainPlanResult {
 		final paletteCodes:Array<Int> = [];
@@ -1148,6 +1201,12 @@ final class ResolvedLevelPlan {
 			result = hashText(result, object.asset);
 			result = hashInt(result, object.cellIndex);
 			result = hashInt(result, object.visible ? 1 : 0);
+		}
+		for (speaker in value.speakerRequests()) {
+			result = hashText(result, speaker.authoredId.text());
+			result = hashText(result, speaker.contentId.text());
+			result = hashText(result, speaker.asset);
+			result = hashInt(result, speaker.cellIndex);
 		}
 		return result;
 	}

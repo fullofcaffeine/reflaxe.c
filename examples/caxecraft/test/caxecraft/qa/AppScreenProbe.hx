@@ -9,10 +9,16 @@ import caxecraft.app.AppScreen.finishLoading;
 import caxecraft.app.AppScreen.finishEditorTestPlay;
 import caxecraft.app.AppScreen.initialScreen;
 import caxecraft.app.AppScreen.isPlaying;
+import caxecraft.app.AppScreen.leavePausedLevel;
 import caxecraft.app.AppScreen.loseFocus;
 import caxecraft.app.AppScreen.closeCampaignSelection;
 import caxecraft.app.AppScreen.openCampaignSelection;
+import caxecraft.app.AppScreen.closeMyWorlds;
 import caxecraft.app.AppScreen.openEditor;
+import caxecraft.app.AppScreen.openMyWorlds;
+import caxecraft.app.AppScreen.quitKeyCloses;
+import caxecraft.app.AppScreen.levelFaultClosesGame;
+import caxecraft.app.AppScreen.showsMyWorlds;
 import caxecraft.app.AppScreen.showsCampaignSelection;
 import caxecraft.app.AppScreen.startSelectedCampaign;
 import caxecraft.app.AppScreen.stopsEditorTestPlay;
@@ -23,18 +29,26 @@ import caxecraft.app.AppScreen.showsEditor;
 import caxecraft.app.AppScreen.showsLoading;
 import caxecraft.app.AppScreen.showsTitle;
 import caxecraft.app.AppScreen.startPlaying;
+import caxecraft.app.AppScreen.togglesSound;
 import caxecraft.app.AppScreen.togglePause;
 import caxecraft.app.AppScreen.AppPointerDirective;
 import caxecraft.app.AppScreen.advancePlayScreenFrame;
 import caxecraft.app.GameMode;
 import caxecraft.app.CampaignMenu.CampaignMenuHit;
 import caxecraft.app.CampaignMenuFlow.advanceCampaignMenuFrame;
+import caxecraft.app.MyWorldsFlow.MyWorldsHit;
+import caxecraft.app.MyWorldsFlow.advanceMyWorldsFrame;
+import caxecraft.app.MyWorldsFlow.isCopyRow;
+import caxecraft.app.MyWorldsFlow.myWorldsHitAt;
+import caxecraft.app.MyWorldsFlow.myWorldsLayout;
 import caxecraft.app.SpawnCameraHeading.headingForSpawn;
 import caxecraft.app.TitleMenuFlow.TitleMenuCommand;
 import caxecraft.app.TitleMenuFlow.allowsCampaignTravel;
 import caxecraft.app.TitleMenuFlow.advanceTitleMenuFrame;
 import caxecraft.app.TitleMenuFlow.applyTitleMenuCommand;
+import caxecraft.app.TitleMenuFlow.titleMenuChanged;
 import caxecraft.app.TitleMenuFlow.titleMenuState;
+import caxecraft.input.NavigationInput.NavigationCommand;
 
 /**
  * Cross-target executable specification for the shipped application screens.
@@ -74,6 +88,11 @@ function selfCheck():Int {
 		return 6;
 	if (togglePause(playing) != AppScreen.Paused)
 		return 7;
+	// A stopped level has a way out, and only pause offers it.
+	if (leavePausedLevel(pausedByFocus) != AppScreen.Title
+		|| leavePausedLevel(playing) != AppScreen.Playing
+		|| leavePausedLevel(AppScreen.EditorTestPlay) != AppScreen.EditorTestPlay)
+		return 35;
 	final focusLoss = advancePlayScreenFrame({
 		screen: playing,
 		focused: false,
@@ -100,12 +119,27 @@ function selfCheck():Int {
 		return 33; // capture did not restore ordinary play
 	if (initialScreen(false) != AppScreen.Playing)
 		return 8;
-	final editor = openEditor(title);
+	final myWorlds = openMyWorlds(title);
+	if (!showsMyWorlds(myWorlds) || !pausesSimulation(myWorlds) || capturesPointer(myWorlds) || isPlaying(myWorlds) || showsEditor(myWorlds))
+		return 37;
+	if (openEditor(title) != AppScreen.Title)
+		return 38; // the editor opened without a world that belongs to the player
+	if (closeMyWorlds(myWorlds) != AppScreen.Title
+		|| openMyWorlds(playing) != AppScreen.Playing
+		|| togglePause(myWorlds) != AppScreen.MyWorlds)
+		return 39;
+	final editor = openEditor(myWorlds);
+	if (!quitKeyCloses(title)
+		|| !quitKeyCloses(playing)
+		|| quitKeyCloses(myWorlds)
+		|| quitKeyCloses(editor)
+		|| quitKeyCloses(beginEditorTestPlay(editor)))
+		return 51; // typing Q in a world name closed the game
 	if (!showsEditor(editor) || !pausesSimulation(editor) || capturesPointer(editor) || isPlaying(editor))
 		return 9;
 	if (togglePause(editor) != AppScreen.Editor || recapture(editor) != AppScreen.Editor || loseFocus(editor) != AppScreen.Editor)
 		return 10;
-	if (startPlaying(editor) != AppScreen.Editor || closeEditor(editor) != AppScreen.Title)
+	if (startPlaying(editor) != AppScreen.Editor || closeEditor(editor) != AppScreen.MyWorlds)
 		return 11;
 	if (openEditor(playing) != AppScreen.Playing || closeEditor(playing) != AppScreen.Playing)
 		return 12;
@@ -131,8 +165,8 @@ function selfCheck():Int {
 	final lateMenuInput = applyTitleMenuCommand(adventureStarted, TitleMenuCommand.CycleMode);
 	if (lateMenuInput.screen != AppScreen.CampaignSelect || lateMenuInput.mode != GameMode.Adventure)
 		return 19;
-	final editorFromTitle = applyTitleMenuCommand(initialMenu, TitleMenuCommand.OpenEditor);
-	final editorFromPointer = advanceTitleMenuFrame({
+	final worldsFromTitle = applyTitleMenuCommand(initialMenu, TitleMenuCommand.OpenMyWorlds);
+	final worldsFromPointer = advanceTitleMenuFrame({
 		state: initialMenu,
 		campaignAvailable: true,
 		cycleMode: false,
@@ -140,8 +174,8 @@ function selfCheck():Int {
 		pointerChoice: 2,
 		pointerPressed: true
 	});
-	if (editorFromPointer.screen != editorFromTitle.screen)
-		return 34; // pointer and semantic editor commands diverged
+	if (worldsFromPointer.screen != worldsFromTitle.screen)
+		return 34; // pointer and semantic My Worlds commands diverged
 	final unavailableAdventure = advanceTitleMenuFrame({
 		state: titleMenuState(title, GameMode.Adventure),
 		campaignAvailable: false,
@@ -164,7 +198,7 @@ function selfCheck():Int {
 	});
 	if (campaignFrame.selectedLevelIndex != 1 || !campaignFrame.launchRequested || campaignFrame.backRequested)
 		return 36; // campaign menu frame did not preserve selection and launch precedence
-	if (editorFromTitle.screen != AppScreen.Editor || editorFromTitle.mode != GameMode.Creative)
+	if (worldsFromTitle.screen != AppScreen.MyWorlds || worldsFromTitle.mode != GameMode.Creative)
 		return 20;
 	final loading = beginLoading(playing);
 	if (loading != AppScreen.Loading || !showsLoading(loading) || !pausesSimulation(loading) || capturesPointer(loading) || isPlaying(loading))
@@ -196,6 +230,13 @@ function selfCheck():Int {
 		|| stopsEditorTestPlay(editorTestPlay, true, false)
 		|| stopsEditorTestPlay(AppScreen.Playing, false, true))
 		return 27;
+	// An open world must survive a broken level; a campaign has nothing to lose.
+	if (levelFaultClosesGame(editorTestPlay)
+		|| levelFaultClosesGame(editor)
+		|| levelFaultClosesGame(AppScreen.MyWorlds)
+		|| !levelFaultClosesGame(AppScreen.Playing)
+		|| !levelFaultClosesGame(AppScreen.Loading))
+		return 52;
 	final east = headingForSpawn({
 		xMilli: 5500,
 		yMilli: 5000,
@@ -228,5 +269,119 @@ function selfCheck():Int {
 	});
 	if (south.x < -0.001 || south.x > 0.001 || south.z < 0.999 || south.z > 1.001)
 		return 31;
+	// The editor accepts typed text, so M is a letter there.
+	for (screen in [
+		AppScreen.Title,
+		AppScreen.CampaignSelect,
+		AppScreen.Playing,
+		AppScreen.Paused,
+		AppScreen.MyWorlds,
+		editorTestPlay
+	])
+		if (!togglesSound(screen, true, true) || togglesSound(screen, false, true) || togglesSound(screen, true, false))
+			return 32;
+	if (togglesSound(editor, true, true))
+		return 33;
+	// The title menu clicks for each visible change, also when only My Worlds lights up.
+	final adventureTitle = titleMenuState(title, GameMode.Adventure);
+	final worldsTitle = applyTitleMenuCommand(adventureTitle, TitleMenuCommand.CycleMode);
+	if (titleMenuChanged(adventureTitle, adventureTitle)
+		|| !titleMenuChanged(adventureTitle, worldsTitle)
+		|| !titleMenuChanged(worldsTitle, applyTitleMenuCommand(worldsTitle, TitleMenuCommand.CycleMode))
+		|| !titleMenuChanged(worldsTitle, applyTitleMenuCommand(worldsTitle, TitleMenuCommand.ConfirmMode)))
+		return 34;
+	final keyboardStatus = keyboardReachesMyWorlds(title);
+	return keyboardStatus != 0 ? keyboardStatus : myWorldsListCheck();
+}
+
+/** A child without a mouse can reach My Worlds from the title. */
+private function keyboardReachesMyWorlds(title:AppScreen):Int {
+	var menu = titleMenuState(title, GameMode.Creative);
+	menu = applyTitleMenuCommand(menu, TitleMenuCommand.CycleMode);
+	if (menu.mode != GameMode.Adventure || menu.myWorldsHighlighted)
+		return 40;
+	menu = applyTitleMenuCommand(menu, TitleMenuCommand.CycleMode);
+	if (!menu.myWorldsHighlighted)
+		return 41;
+	if (applyTitleMenuCommand(menu, TitleMenuCommand.ConfirmMode).screen != AppScreen.MyWorlds)
+		return 42;
+	menu = applyTitleMenuCommand(menu, TitleMenuCommand.CycleMode);
+	return menu.mode == GameMode.Creative && !menu.myWorldsHighlighted ? 0 : 43;
+}
+
+/** The list stays usable for every world count in both supported sizes. */
+private function myWorldsListCheck():Int {
+	final start = advanceMyWorldsFrame({
+		selectedRow: 0,
+		worldCount: 2,
+		command: NavigationCommand.Confirm,
+		pointerHit: MyWorldsHit.NothingHit,
+		pointerMoved: false,
+		pointerPressed: false
+	});
+	if (start.selectedRow != 0 || !start.openRequested || start.backRequested)
+		return 44; // one press on the first screen must make a new world
+	final wrapped = advanceMyWorldsFrame({
+		selectedRow: 0,
+		worldCount: 2,
+		command: NavigationCommand.Up,
+		pointerHit: MyWorldsHit.RowHit(1),
+		pointerMoved: false,
+		pointerPressed: false
+	});
+	if (wrapped.selectedRow != 3 || !isCopyRow(wrapped.selectedRow, 2) || wrapped.openRequested)
+		return 45; // a resting pointer took the selection from the keyboard
+	final clicked = advanceMyWorldsFrame({
+		selectedRow: 0,
+		worldCount: 2,
+		command: NavigationCommand.None,
+		pointerHit: MyWorldsHit.RowHit(2),
+		pointerMoved: false,
+		pointerPressed: true
+	});
+	if (clicked.selectedRow != 2 || !clicked.openRequested)
+		return 46;
+	final cancelled = advanceMyWorldsFrame({
+		selectedRow: 1,
+		worldCount: 2,
+		command: NavigationCommand.Cancel,
+		pointerHit: MyWorldsHit.RowHit(1),
+		pointerMoved: true,
+		pointerPressed: true
+	});
+	if (!cancelled.backRequested || cancelled.openRequested)
+		return 47;
+	final small = layoutKeepsEveryRowReachable(800, 450);
+	return small != 0 ? small : layoutKeepsEveryRowReachable(1280, 720);
+}
+
+/** Check an empty, small, ordinary, and full folder in one window size. */
+private function layoutKeepsEveryRowReachable(width:Int, height:Int):Int {
+	final empty = layoutReaches(width, height, 0);
+	if (empty != 0)
+		return empty;
+	final one = layoutReaches(width, height, 1);
+	if (one != 0)
+		return one;
+	final several = layoutReaches(width, height, 7);
+	return several != 0 ? several : layoutReaches(width, height, 99);
+}
+
+/** Every row can be selected, seen, and hit without covering a button. */
+private function layoutReaches(width:Int, height:Int, worldCount:Int):Int {
+	for (row in 1...worldCount + 2) {
+		final layout = myWorldsLayout(width, height, worldCount, row);
+		final bottom = layout.rowsTop + layout.visibleRows * 42;
+		if (layout.top < 0 || layout.left < 0 || bottom > layout.noticeTop || layout.backTop + 40 > layout.top + layout.height)
+			return 48;
+		final rowMiddle = layout.rowsTop + (row - layout.firstVisibleRow) * 42 + 21;
+		switch myWorldsHitAt(layout, width / 2, rowMiddle) {
+			case RowHit(hit):
+				if (hit != row)
+					return 49;
+			case NothingHit | BackHit:
+				return 50;
+		}
+	}
 	return 0;
 }

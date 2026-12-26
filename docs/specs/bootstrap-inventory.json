@@ -474,7 +474,7 @@
       ],
       "limitations": [
         "A human interactive smoke, Windows one-command native link adapter, packaged hxc/watch workflow, fresh-install walkthrough, general Haxe or String support, supported-platform claim, performance claim, and stable public ABI remain unproven.",
-        "The current texture-free playable slice is not the designed Creative/Adventure game; visual integration, inventory, creatures, NPCs, editor, persistence, localization, Ivvy behavior, authored content, and measured chunk rendering retain separate owners.",
+        "The current texture-free playable slice is not the designed Creative/Adventure game; visual integration, inventory, creatures, NPCs, editor, persistence, localization, the remaining Ivvy behavior, authored content, and measured chunk rendering retain separate owners.",
         "Both examples use reusable compiler paths without raw C injection or an example-specific compiler branch; fixture-only native consumers are not generated application source."
       ]
     },
@@ -923,13 +923,18 @@
       "status": "implemented",
       "disposition": "available",
       "summary": "A version-locked public raylib.raw core is generated from Clang declaration facts and consumed directly by generated Haxe/C.",
-      "scope": "The coherent Caxecraft core covers 9 by-value records, 2 direct struct aliases, 7 integer enum domains with 167 constants, and 67 fixed-arity raylib 6.0 functions. A closed selection and binding lock retain upstream/header/Clang/target/declaration provenance; deterministic raw Haxe, five build-plan snapshots, a generated direct consumer, a compiled independent C11 ABI probe, and a handwritten C++17 gamepad consumer remain runtime-free.",
+      "scope": "The coherent Caxecraft core covers 9 by-value records, 2 direct struct aliases, 7 integer enum domains with 167 constants, and 67 fixed-arity raylib 6.0 functions. A closed selection and binding lock retain upstream/header/Clang/target/declaration provenance; deterministic raw Haxe, five build-plan snapshots, a generated direct consumer, a compiled independent C11 ABI probe, and a handwritten C++17 gamepad consumer remain runtime-free. A separate optional audio selection covers one opaque Sound record and 11 functions for short effects; only the desktop library contains audio, and tests run it with a device that discards every sample.",
       "evidence": [
         "docs/raylib-raw-core.md",
         "docs/specs/raylib-core-selection.json",
         "docs/specs/raylib-core-binding-lock.json",
+        "docs/specs/raylib-audio-selection.json",
+        "docs/specs/raylib-audio-binding-lock.json",
         "scripts/raylib/core_binding.py",
+        "scripts/raylib/audio_binding.py",
         "src/raylib/raw/Raylib.hx",
+        "src/raylib/raw/RaylibAudio.hx",
+        "test/raylib_provisioning/native/audio_abi_probe.c",
         "test/raylib_provisioning/native/core_abi_probe.c",
         "test/raylib_provisioning/native/core_consumer.cpp",
         "test/raylib_provisioning/run.py"

@@ -1,0 +1,32 @@
+PILOSCRIPT 1
+name run-journey
+frames 127
+
+# Enter Evergrove. Turn around with the back to Nia: the south meadow is flat and
+# long enough to compare a walk with a run.
+action 0 menu-next
+checkpoint 0 capture title-selection
+action 1 menu-confirm
+checkpoint 1 capture campaign-selection
+action 2 menu-confirm
+checkpoint 2 capture level-selection
+expect 2 screen playing
+expect 2 level evergrove
+hold 3 65 turn-left
+
+# Walk for one second (20 ticks): 4 blocks, from z 16.5 to 20.5.
+hold 66 85 forward
+expect 86 position 16,5,20
+
+# Run for one second: 5.6 blocks, to z 26.1. A walk would end at 24.5. A check reads
+# the place before its own frame moves, so the next frame has the result.
+hold 87 106 forward-run
+
+# Jump at the end of the run and keep the run wish in the air. The jump still
+# covers 3.2 blocks, to z 29.3. With the speed of the run it would end beyond z 30.
+action 107 forward-jump
+expect 107 position 16,5,26
+hold 108 122 forward-run
+expect 123 position 16,5,29
+checkpoint 124 capture final
+end

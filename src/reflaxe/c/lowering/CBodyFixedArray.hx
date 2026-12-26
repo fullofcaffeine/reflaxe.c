@@ -43,9 +43,7 @@ class CBodyFixedArray {
 			case TType(reference, parameters):
 				final definition = reference.get();
 				isCArrayType(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
-			case TAbstract(reference, _):
-				final definition = reference.get();
-				definition.pack.concat([definition.name]).join(".") == "c.CArray";
+			case TAbstract(reference, _): reference.toString() == "c.CArray";
 			case _: false;
 		};
 	}
@@ -194,13 +192,8 @@ class CBodyFixedArray {
 
 	static function isAbstractMethod(callee:TypedExpr, ownerPath:String, methodName:String):Bool {
 		return switch unwrap(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.get().name == methodName):
-				switch classReference.get().kind {
-					case KAbstractImpl(abstractReference):
-						final owner = abstractReference.get();
-						owner.pack.concat([owner.name]).join(".") == ownerPath;
-					case _: false;
-				};
+			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.toString() == methodName):
+				CAbstractOwner.isImplementationOf(classReference, ownerPath);
 			case _: false;
 		};
 	}

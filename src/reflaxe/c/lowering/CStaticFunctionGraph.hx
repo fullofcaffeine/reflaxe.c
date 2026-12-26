@@ -74,12 +74,16 @@ class CStaticFunctionGraphCollector {
 
 	public function collect(entry:CBodyFunctionInput, program:TypedProgramInput, ?initializers:Array<CBodyInitializerInput>):CStaticFunctionGraph {
 		CPhaseTiming.startProgressDetail("dispatch catalog analysis");
+		final dispatchCatalogTimer = CPhaseTiming.startDetail(CDTAnalysisDispatchCatalog);
 		dispatchCatalog = new CBodyDispatchCatalog(context, program,
 			(base, arguments, reason) -> specializedInput(base, requireSpecialization(base, arguments, reason)));
+		CPhaseTiming.stopDetail(dispatchCatalogTimer);
 		CPhaseTiming.stopProgressDetail("dispatch catalog analysis");
 		CPhaseTiming.startProgressDetail("reachable input indexing");
+		final inputIndexingTimer = CPhaseTiming.startDetail(CDTAnalysisInputIndexing);
 		final available = staticFunctionInputs(program);
 		final availableConstructors = constructorInputs(program);
+		CPhaseTiming.stopDetail(inputIndexingTimer);
 		CPhaseTiming.stopProgressDetail("reachable input indexing");
 		final byId:Map<String, CBodyFunctionInput> = [];
 		final pending:Array<CBodyFunctionInput> = [];
@@ -94,6 +98,7 @@ class CStaticFunctionGraphCollector {
 		var functionIndex = 0;
 		var constructorIndex = 0;
 		CPhaseTiming.startProgressDetail("reachable graph traversal");
+		final graphTraversalTimer = CPhaseTiming.startDetail(CDTAnalysisGraphTraversal);
 		drainPending(available, availableConstructors, byId, pending, constructorsById, pendingConstructors, constructorDependencies, functionIndex,
 			constructorIndex);
 		functionIndex = pending.length;
@@ -112,24 +117,29 @@ class CStaticFunctionGraphCollector {
 					typeParameters: [],
 					specialization: null
 				};
+				CPhaseTiming.recordBodyWalk();
 				collectExpression(initializer.expression, initializerCaller, null, available, availableConstructors, byId, pending, constructorsById,
 					pendingConstructors, constructorDependencies);
 				while (functionIndex < pending.length || constructorIndex < pendingConstructors.length) {
 					if (functionIndex < pending.length) {
 						final caller = pending[functionIndex++];
+						CPhaseTiming.recordBodyWalk();
 						collectExpression(caller.expression, caller, null, available, availableConstructors, byId, pending, constructorsById,
 							pendingConstructors, constructorDependencies);
 					}
 					if (constructorIndex < pendingConstructors.length) {
 						final constructor = pendingConstructors[constructorIndex++];
+						CPhaseTiming.recordBodyWalk();
 						collectExpression(constructor.expression, constructorCaller(constructor), constructor, available, availableConstructors, byId,
 							pending, constructorsById, pendingConstructors, constructorDependencies);
 					}
 				}
 			}
 		}
+		CPhaseTiming.stopDetail(graphTraversalTimer);
 		CPhaseTiming.stopProgressDetail("reachable graph traversal");
 		CPhaseTiming.startProgressDetail("reachable graph finalization");
+		final graphFinalizationTimer = CPhaseTiming.startDetail(CDTAnalysisGraphFinalization);
 		final functions = [for (fn in byId) fn];
 		functions.sort(compareInputs);
 		final constructors = finalizeConstructors(constructorsById, constructorDependencies);
@@ -142,6 +152,7 @@ class CStaticFunctionGraphCollector {
 		specializations.sort((left, right) -> CGenericTypeCanonicalizer.compareUtf8(left.key, right.key));
 		final result = new CStaticFunctionGraph(CBodyLowering.functionInputId(entry), functions, staticGlobalInputs(program), constructors, specializations,
 			requireDispatchCatalog().finish());
+		CPhaseTiming.stopDetail(graphFinalizationTimer);
 		CPhaseTiming.stopProgressDetail("reachable graph finalization");
 		return result;
 	}
@@ -150,6 +161,7 @@ class CStaticFunctionGraphCollector {
 			available:Map<String, CBodyFunctionInput>, availableConstructors:Map<String, CBodyConstructorInput>, byId:Map<String, CBodyFunctionInput>,
 			pending:Array<CBodyFunctionInput>, constructorsById:Map<String, CBodyConstructorInput>, pendingConstructors:Array<CBodyConstructorInput>,
 			constructorDependencies:Map<String, Array<CConstructorDependency>>, ?dynamicClasses:Map<Int, Ref<ClassType>>, receiverOnly:Bool = false):Void {
+		CPhaseTiming.recordNodeVisit();
 		final exactDynamicClasses:Map<Int, Ref<ClassType>> = dynamicClasses == null ? [] : dynamicClasses;
 		// `super(...)` has the type of the base class, but it is not a value.
 		final isSuper = switch expression.expr {
@@ -174,13 +186,12 @@ class CStaticFunctionGraphCollector {
 					case _:
 				}
 			case TField(_, FStatic(classReference, fieldReference)) if (isFunctionType(expression.t)):
-				final owner = classReference.get();
 				final field = fieldReference.get();
 				// A non-capturing function value still makes its declaration reachable
 				// even though no direct `TCall` node names it. Generic function values
 				// need a separate specialization contract and remain fail-closed.
 				if (field.params.length == 0) {
-					final targetId = CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), field.name);
+					final targetId = CBodyLowering.functionId(classReference.toString(), field.name);
 					final target = available.get(targetId);
 					if (target != null)
 						add(target, byId, pending);
@@ -375,7 +386,7 @@ class CStaticFunctionGraphCollector {
 	static function isDateIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isCoreDate(classReference)):
-				switch fieldReference.get().name {
+				switch fieldReference.toString() {
 					case "fromTime" | "fromString": true;
 					case _: false;
 				}
@@ -387,7 +398,7 @@ class CStaticFunctionGraphCollector {
 	static function isDateHostIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isDateHost(classReference)):
-				switch fieldReference.get().name {
+				switch fieldReference.toString() {
 					case "localToMilliseconds" | "timezoneOffsetAt" | "wallMilliseconds": true;
 					case _: false;
 				}
@@ -398,8 +409,7 @@ class CStaticFunctionGraphCollector {
 	/** Keep the exact monotonic Timer.stamp service out of extern reachability. */
 	static function isTimerStampIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.get()
-					.name == "stamp";
+			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.toString() == "stamp";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isTimerStampIntrinsicCall(inner);
 			case _: false;
 		};
@@ -415,13 +425,8 @@ class CStaticFunctionGraphCollector {
 	 */
 	static function isStructInitIntrinsicCall(callee:TypedExpr):Bool
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final method = fieldReference.get()
-					.name; final implementation = classReference.get(); final semanticOwner = switch implementation.kind {
-					case KAbstractImpl(abstractReference): final owner = abstractReference.get(); owner.pack.join(".") == "c" && owner.name == "StructInit";
-					case _: false;
-				}; final implementationPath = implementation.pack.concat([implementation.name])
-					.join("."); (semanticOwner
-					|| implementationPath == "c._StructInit.StructInit_Impl_") && (method == "make" || method == "zero");
+			case TField(_, FStatic(classReference, fieldReference)): final method = fieldReference.toString(); (method == "make" || method == "zero") && (classReference.toString() == "c._StructInit.StructInit_Impl_"
+					|| CAbstractOwner.isImplementationOf(classReference, "c.StructInit"));
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStructInitIntrinsicCall(inner);
 			case _: false;
 		};
@@ -442,11 +447,13 @@ class CStaticFunctionGraphCollector {
 		while (functionIndex < pending.length || constructorIndex < pendingConstructors.length) {
 			if (functionIndex < pending.length) {
 				final caller = pending[functionIndex++];
+				CPhaseTiming.recordBodyWalk();
 				collectExpression(caller.expression, caller, null, available, availableConstructors, byId, pending, constructorsById, pendingConstructors,
 					constructorDependencies);
 			}
 			if (constructorIndex < pendingConstructors.length) {
 				final constructor = pendingConstructors[constructorIndex++];
+				CPhaseTiming.recordBodyWalk();
 				collectExpression(constructor.expression, constructorCaller(constructor), constructor, available, availableConstructors, byId, pending,
 					constructorsById, pendingConstructors, constructorDependencies);
 			}
@@ -608,8 +615,7 @@ class CStaticFunctionGraphCollector {
 	**/
 	public static function isCompilerIntrinsicCall(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.join(".") == "haxe" && owner.name == "Log" && fieldReference.get()
-					.name == "trace";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "haxe.Log" && fieldReference.toString() == "trace";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isCompilerIntrinsicCall(inner);
 			case _: false;
 		};
@@ -618,12 +624,7 @@ class CStaticFunctionGraphCollector {
 	/** Keep `c.Atomic` operations in semantic lowering instead of the call graph. */
 	static function isAtomicIntrinsicCall(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, _)):
-				switch classReference.get().kind {
-					case KAbstractImpl(reference): final owner = reference.get(); owner.pack.length == 1 && owner.pack[0] == "c" && owner.name == "Atomic";
-					case _:
-						false;
-				}
+			case TField(_, FStatic(classReference, _)): CAbstractOwner.isImplementationOf(classReference, "c.Atomic");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isAtomicIntrinsicCall(inner);
 			case _:
@@ -633,9 +634,7 @@ class CStaticFunctionGraphCollector {
 
 	static function directStaticFunctionId(callee:TypedExpr):Null<String> {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)):
-				final owner = classReference.get();
-				CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+			case TField(_, FStatic(classReference, fieldReference)): CBodyLowering.functionId(classReference.toString(), fieldReference.toString());
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): directStaticFunctionId(inner);
 			case _: null;
 		};
@@ -829,6 +828,7 @@ class CStaticFunctionGraphCollector {
 		if (input == null)
 			return false;
 		memo.set(id, false);
+		CPhaseTiming.recordBodyWalk();
 		var value = expressionContainsThrow(input.expression);
 		final edges = dependencies.get(id);
 		if (!value && edges != null) {
@@ -844,6 +844,7 @@ class CStaticFunctionGraphCollector {
 	}
 
 	static function expressionContainsThrow(expression:TypedExpr):Bool {
+		CPhaseTiming.recordNodeVisit();
 		switch expression.expr {
 			case TThrow(_):
 				return true;

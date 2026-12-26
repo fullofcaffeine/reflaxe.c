@@ -21,10 +21,9 @@ available.
 
 Sand is the first water-route material with a complete public item contract:
 the pack declares that it drops `caxecraft:sand-block`, and that item places
-`caxecraft:sand` again. The current bounded gameplay switch implements the
-same rule. Making every terrain edit dispatch generically through these pack
-facts remains part of `haxe_c-xge.20.4`; this agreement is not evidence that
-the broader migration is already complete.
+`caxecraft:sand` again. Mining and placing read both facts from this pack. The
+set of terrain that can be mined at all is still a Haxe rule in `World.remove`;
+moving it into the pack remains part of `haxe_c-xge.20.4`.
 
 ## Runtime authority
 

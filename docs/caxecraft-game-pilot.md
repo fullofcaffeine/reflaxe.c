@@ -98,15 +98,15 @@ npm run caxecraft:play -- --pilot full-inventory-mining
 # Resize the real native window to 960x540, prove the title reflows, and quit.
 npm run caxecraft:play -- --pilot resize-layout
 
-# Walk the authored Adventure level, collect Tideweave through the ordinary
-# world-item path, equip its aquatic profile, show the HUD result, and quit.
+# Walk to the Evergrove stream, go under water without a suit, swim back to dry
+# ground with held rise, show the result, and quit.
 npm run caxecraft:play -- --pilot aquatic-gear
 
 # Move and jump through the ordinary game loop at deterministic 8/17/25 ms
 # display intervals and prove the camera rendered between simulation states.
 npm run caxecraft:play -- --pilot smooth-motion
 
-# Enter through the real title-to-editor transition, draw the native raygui
+# Open a copied world through My Worlds, draw the native raygui
 # shell twice, validate its working regions and typed screen state, then quit.
 npm run caxecraft:play -- --pilot editor-shell
 
@@ -119,6 +119,28 @@ npm run caxecraft:play -- --pilot campaign-travel
 # render it, and quit.
 npm run caxecraft:play -- --pilot adventure-journey
 ```
+
+One more journey walks for a second, runs for a second, and jumps out of the run. It
+checks the three places where the player must then stand. `forward-run` is the
+Piloscript action for a player who goes forward and holds the run key; `run` holds that
+key alone, for a player who stands still:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/run.piloscript
+```
+
+Three more journeys use a small level with a faulty rule and a damaged next level.
+They prove message, pause, menu, restart, and the warning about a Creative building in
+the real program. They need a built game. They refuse an older one, and one that was
+built with another PATH or compiler; the refusal names the cause:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software
+python3 examples/caxecraft/test/level_problem_pilots.py
+```
+
+No npm test, commit hook, or CI lane runs them, so they protect nothing until a
+person runs them. `haxe_c-xge.20.21` owns that for all pilots.
 
 The compiled scripts are `LaunchSmoke`, `MoveJumpEdit`, `PauseRecapture`,
 `CombatDrop`, `RecoveryUse`, `FullInventoryMining`, `ResizeLayout`,
@@ -180,12 +202,23 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 40 fixed
-frames let the Mossling warn and land one bounded attack, then space three
-sword actions across the four-tick cooldown. The captured frame requires the
-exact damage-feedback and berry-drop colors, while the defeated Mossling must
-be absent. This makes the screenshot a small state assertion rather than
-merely another nonblack frame.
+The combat pilot intentionally has a different actor check. Its 149
+fixed frames walk to the south meadow and wait there. The Mossling comes, warns,
+and lands one bounded attack. The pilot then steps back and
+makes three sword strikes, five frames apart, so that each one
+comes after the four-tick cooldown. Finally, it steps
+back, turns north, and looks up.
+
+The step back is necessary. The game collects a drop within 1.5 blocks at once,
+before it draws the frame, and a Mossling bites from within 1.4 blocks. If the
+player defeats it at that distance, the berries go directly into the hotbar and
+nobody sees them on the ground.
+
+The picture check requires the exact berry-drop color and a broad area of open sky
+with the sun. The warning color must be absent, because the enemy is defeated and
+nothing attacks any more. The state check requires one lost half-heart, which
+proves the bite. This makes the screenshot a small state
+assertion rather than merely another nonblack frame.
 
 The recovery pilot begins at two of three hearts through a typed fixture fact,
 selects berries, performs the same secondary action as a real right click, and
@@ -215,20 +248,21 @@ framebuffer). The same responsive title layout and asset ownership code runs at
 both sizes; the scripted request and screenshot path are absent from release
 builds.
 
-The aquatic-gear pilot starts in Adventure mode and follows deterministic
-movement intent toward the Tideweave placement authored by the level data. The
-ordinary fixed tick, collision, generic world-item range check, content-pack
-item profile, aquatic-profile adoption, item removal, renderer, and HUD paths
-perform the result. Protocol version 7 records the `aquaticGearEquipped` flag
-and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
+The aquatic-gear pilot starts in Adventure mode and walks into the Evergrove
+stream. The ordinary fixed tick, collision, water, renderer, and HUD paths
+perform the result. The host requires that the player went under water, came
+back to dry ground, and wears no suit. The pilot kept the name from the time
+when the stream held a Tideweave suit. The reloadable
+[`flooded-ruins.piloscript`](../examples/caxecraft/pilots/flooded-ruins.piloscript)
+now proves the suit: it collects and equips Tideweave through the ordinary
+item path, goes under water, mines one sand block there, and returns to dry
+ground. Protocol version 7 records the `aquaticGearEquipped` flag and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
 counters. A gameplay frame must report a valid initial sixteen-chunk build, and
 the edit pilot must report later rebuild work while its final steady frame
 reports no unnecessary dirty rebuild. These are semantic renderer facts, not
-timing claims. The host also rejects a completed journey when the equipment
-flag is absent. This is a narrow
-integration proof for pickup and equipment. It does not replace the Eval/native
-aquatics tests that own buoyancy, breath, drowning, and profile rules, nor does
-it yet claim that a deep underwater Adventure route is authored.
+timing claims. These two pilots are narrow integration proofs for swimming and
+for the suit. They do not replace the Eval/native
+aquatics tests that own buoyancy, breath, drowning, and profile rules.
 
 The smooth-motion pilot walks and jumps while keeping gameplay at exact 50 ms
 ticks and feeding the
@@ -255,6 +289,11 @@ rasterization. Faster localization and editor-domain tests own exact labels
 and command behavior. Protocol version 8 retains a distinct editor-screen bit
 so a title or gameplay frame cannot accidentally satisfy this proof.
 
+Its first Test Play ends with Escape. For the second one, the pilot build injects a
+level fault. The run can only finish if that fault returns to the draft instead of
+closing the game. The pilot then saves with a broken line in the Text workspace,
+checks that the message says so, repairs the line, and saves again.
+
 The campaign-travel pilot sends one target-neutral “continue” action. The
 manifest supplies the sole outgoing typed edge; the script contains no level
 path or destination name. The app prepares Western Falls through the ordinary
@@ -266,8 +305,8 @@ receipts, missing destinations, and unchanged-state failures. Neither owner
 freezes the destination's spawn coordinates or decoration.
 
 The default Adventure journey starts in Evergrove. It opens the campaign
-from the title screen, talks to Nia, and walks through the west gate.
-At the gate, the pilot checks that Western Falls is active and that the
+from the title screen, talks to Nia, asks the forge for a bridge, and crosses it.
+On the other side, the pilot checks that Western Falls is active and that the
 player has the objective to find the Fallskeeper. Its final frame shows
 the game paused in Western Falls. The expected screens, objectives, and
 level changes live in the [reloadable journey](../examples/caxecraft/pilots/active.piloscript).
@@ -530,8 +569,40 @@ gameplay results.
 
 The object reports the current screen, level, objective, dialogue, journal,
 player position, heading, health, breath, hotbar, crosshair target, and recent
-events. It also reports nearby actors and mechanisms within 12 blocks. A
-clipped 7-by-7 surface map gives the agent a small navigation view.
+events. It also reports nearby actors, companions, and mechanisms within 12 blocks. A
+clipped 7-by-7 floor list gives the agent a small navigation view.
+
+### The floor list
+
+Each entry of `terrain` describes one column of blocks near the player:
+
+```json
+{"x":11,"z":5,"floorY":4,"material":"grass"}
+```
+
+`floorY` is the first solid block, searched down from one block above the
+player's feet. A tree crown or a roof above the player is therefore not reported
+as the floor. In this table, the player's feet are in the cell `y = 5`:
+
+| Place | `floorY` | Meaning |
+| --- | --- | --- |
+| Level ground, also below a tree or roof | 4 | The player can walk there. |
+| One step up | 5 | The player can jump there. |
+| Wall | 6 | The search starts inside a solid block. |
+| On a bridge made of blocks | 4 | The deck. For a player in the river below it, the list shows the river bed. |
+| Water | the bed | The entry also has `"water":true`. |
+| No solid block | -1 | Open drop; `material` is `air`. |
+
+`"water":true` means that water lies directly on the floor. Dry entries do not
+have this field.
+
+The list has two limits. It knows blocks only: a plank bridge or a gate is an
+object, so look for it in `nearby`, which also gives its state. The list also
+shows the floor behind a wall, although the player cannot see it.
+
+Observations have `schemaVersion` 2. Version 1 had `surfaceY`, the highest block
+of the column, which was often a tree crown. An error reply is a separate record
+and still has `schemaVersion` 1.
 
 Each checkpoint JSON object names its matching framebuffer capture. The JSON
 explains what the game knows. The image remains the authority for appearance,
@@ -568,6 +639,10 @@ session. A missing completion marker, stale sequence, unexpected screenshot
 name, or incomplete response fails the batch instead of returning a checkpoint
 as its result. Ordinary checkpoint runs retain their existing screenshots.
 
+A session never plays a sound. When a player would hear one, the reply has a
+`soundCues` list with the names in order, for example `["mine", "pick-up"]`.
+The list is absent when there was no sound.
+
 For the memory-software renderer, the host corrects the known Raylib row and
 channel convention before it publishes each response. The screenshot path can
 therefore be reviewed directly. Desktop captures do not use this conversion.
@@ -580,9 +655,15 @@ The JSON observation schema and Piloscript meaning do not depend on this
 carrier.
 
 Add `inspect-radius 0` through `inspect-radius 6` to a request for a smaller or
-larger surface map. The radius remains bounded and never requests the complete
+larger floor list. The radius remains bounded and never requests the complete
 world. Use `action 0 quit` in the final batch to close the game through its
 normal input path.
+
+In My Worlds and the editor, `menu-next` moves to the next control,
+`menu-confirm` presses it, and `pause` goes back. On the title and in My Worlds,
+`change-language` selects the next language. The observed screen names are
+`my-worlds` and `editor`. A session starts without saved worlds, in an isolated
+folder. To keep worlds between sessions, add `--user-folder <directory>`.
 
 Add `--agent-record-dir <empty-directory>` to preserve each accepted batch.
 The host writes the exact validated bytes as numbered `.piloscript` files. Each

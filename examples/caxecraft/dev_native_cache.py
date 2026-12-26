@@ -17,6 +17,7 @@ semantics and generated-project ownership remain separate earlier layers.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import os
@@ -32,6 +33,7 @@ from typing import Mapping, Sequence
 from dev_build_state import (
     atomic_write_state,
     canonical_digest,
+    remove_owned_directory,
     sha256_file,
 )
 
@@ -39,7 +41,11 @@ from dev_build_state import (
 OBJECT_KIND = "caxecraft-native-object"
 LINK_KIND = "caxecraft-native-link"
 INDEX_KIND = "caxecraft-native-object-index"
+# The exact names of private folders that this module creates with ``mkdtemp``.
+TRANSACTION_NAME = re.compile(r"(?:object|link)-[a-z0-9_]{8}")
 NATIVE_SCHEMA_VERSION = 1
+# One compile or link normally takes less than a second; this stops a real hang.
+NATIVE_COMMAND_TIMEOUT_SECONDS = 180
 ENVIRONMENT_KEYS = (
     "CPATH",
     "C_INCLUDE_PATH",
@@ -543,6 +549,7 @@ class NativeCache:
         dependency_roots: Sequence[DependencyRoot],
         jobs: int,
         enabled: bool = True,
+        command_timeout: float = NATIVE_COMMAND_TIMEOUT_SECONDS,
     ):
         if jobs < 1 or jobs > 32:
             raise NativeCacheFailure("native job count must be between 1 and 32")
@@ -553,6 +560,9 @@ class NativeCache:
         self.dependency_roots = tuple(dependency_roots)
         self.jobs = jobs
         self.enabled = enabled
+        # Only a test passes another limit. Game builds always use the default
+        # and do not read a timeout factor from the environment.
+        self.command_timeout = command_timeout
         self.compiler_facts = compiler_identity(compiler)
         self.include_inventory = include_path_inventory(include_roots)
         _real_directory(cache_root, "native cache", create=True)
@@ -638,7 +648,7 @@ class NativeCache:
                 check=False,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=self.command_timeout,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             _quarantine(self.cache_root, transaction)
@@ -687,7 +697,7 @@ class NativeCache:
                         existing.get("key") == object_key
                         and existing.get("objectSha256") == sha256_file(existing_object)
                     ):
-                        shutil.rmtree(transaction)
+                        remove_owned_directory(transaction.parent, transaction.name, TRANSACTION_NAME)
                     else:
                         _publish_directory(self.cache_root, transaction, target)
                 except (OSError, NativeCacheFailure):
@@ -837,7 +847,7 @@ class NativeCache:
                 check=False,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=self.command_timeout,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             _quarantine(self.cache_root, transaction)
@@ -871,9 +881,12 @@ class NativeCache:
             executable = target / "caxecraft"
         _atomic_copy(executable, output)
         if not self.enabled:
-            shutil.rmtree(transaction)
+            remove_owned_directory(transaction.parent, transaction.name, TRANSACTION_NAME)
             if not retain_objects:
                 for item in objects:
                     if item.path.parent.parent == self.cache_root / "transactions":
-                        shutil.rmtree(item.path.parent, ignore_errors=True)
+                        with contextlib.suppress(OSError):
+                            remove_owned_directory(
+                                item.path.parent.parent, item.path.parent.name, TRANSACTION_NAME
+                            )
         return False

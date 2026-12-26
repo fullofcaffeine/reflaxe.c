@@ -12,6 +12,14 @@ private extern class RaylibRuntimeText {
 	/** Draw one runtime-owned String without retaining its prepared UTF-8 pointer. */
 	@:c.name("DrawText")
 	public static function drawText(text:c.CStringArg, x:c.Int32, y:c.Int32, fontSize:c.Int32, color:Color):Void;
+
+	/** Draw one runtime-owned String with a caller-owned font; neither is retained. */
+	@:c.name("DrawTextEx")
+	public static function drawTextEx(font:raylib.raw.Font, text:c.CStringArg, position:Vector2, fontSize:c.Float32, spacing:c.Float32, color:Color):Void;
+
+	/** Measure one runtime-owned String with a caller-owned font; neither is retained. */
+	@:c.name("MeasureTextEx")
+	public static function measureTextEx(font:raylib.raw.Font, text:c.CStringArg, fontSize:c.Float32, spacing:c.Float32):raylib.raw.Vector2;
 }
 
 /**
@@ -236,6 +244,22 @@ class Raylib {
 	 */
 	public static inline function DrawTextString(text:String, x:Int, y:Int, fontSize:Int, color:Color):Void
 		RaylibRuntimeText.drawText(c.CStringArg.to(text), c.IntConvert.exact(x), c.IntConvert.exact(y), c.IntConvert.exact(fontSize), color);
+
+	/**
+	 * Draw arbitrary Haxe text with one loaded font.
+	 *
+	 * The call borrows the font. `raylib.raw.Raylib.LoadFontFromMemory` creates it, and
+	 * its one owner releases it with `UnloadFont` before the window closes.
+	 * `fontSize` is the pixel height of a line and `spacing` is the extra gap
+	 * between two characters. Text is sharpest when `fontSize` equals the size
+	 * that the font was loaded with and `position` holds whole pixels.
+	 */
+	public static inline function DrawTextExString(font:raylib.raw.Font, text:String, position:Vector2, fontSize:Float, spacing:Float, color:Color):Void
+		RaylibRuntimeText.drawTextEx(font, c.CStringArg.to(text), position, c.Float32.fromFloat(fontSize), c.Float32.fromFloat(spacing), color);
+
+	/** Return the pixel width and height that `DrawTextExString` needs for the same arguments. */
+	public static inline function MeasureTextExString(font:raylib.raw.Font, text:String, fontSize:Float, spacing:Float):raylib.raw.Vector2
+		return RaylibRuntimeText.measureTextEx(font, c.CStringArg.to(text), c.Float32.fromFloat(fontSize), c.Float32.fromFloat(spacing));
 
 	public static inline function DrawFPS(x:Int, y:Int):Void
 		raylib.raw.Raylib.DrawFPS(c.IntConvert.exact(x), c.IntConvert.exact(y));

@@ -22,10 +22,11 @@ SELECTION_PATH = ROOT / "docs/specs/raylib-core-selection.json"
 LOCK_PATH = ROOT / "docs/specs/raylib-core-binding-lock.json"
 PROVISIONING_LOCK_PATH = ROOT / "docs/specs/raylib-provisioning-lock.json"
 RAW_ROOT = ROOT / "src/raylib/raw"
-# rlgl.h is a distinct upstream API with its own selection, lock, and
-# generator. Core refreshes must preserve that separately verified namespace,
-# while every other unexpected raw file still fails closed.
-SEPARATE_GENERATED_FILES = frozenset({"Rlgl.hx"})
+# rlgl.h is a distinct upstream API, and audio is an optional part of raylib.h.
+# Each has its own selection, lock, and generator. Core refreshes must preserve
+# those separately verified files, while every other unexpected raw file still
+# fails closed.
+SEPARATE_GENERATED_FILES = frozenset({"Rlgl.hx", "RaylibAudio.hx", "Sound.hx"})
 PINNED_COMMIT = "dbc56a87da87d973a9c5baa4e7438a9d20121d28"
 PINNED_HEADER_SHA256 = (
     "047e7255f93f8c34039cab906ad76136706b5c7b4c5b5b065d84141963ee9b6b"
@@ -39,8 +40,17 @@ INCLUDE_PLACEHOLDER = "${RAYLIB_INCLUDE}"
 # source contract call-bounded so runtime-authored asset paths do not need to be
 # misrepresented as static C literals.
 CALL_SCOPED_CSTRING_PARAMETERS = frozenset(
-    {("LoadModel", "fileName"), ("LoadTexture", "fileName")}
+    {("LoadModel", "fileName"), ("LoadSound", "fileName"), ("LoadTexture", "fileName")}
 )
+# Raylib reads these caller-owned arrays only while LoadFontFromMemory executes,
+# and never writes to them. Every size makes its own copy of what it needs.
+# `c.Ref` borrows the address of the first element for that one call. Any other
+# read-only array parameter still needs its own review.
+CALL_SCOPED_ARRAY_PARAMETERS = {
+    ("LoadFontFromMemory", "fileData"): "c.UInt8",
+    ("LoadFontFromMemory", "codepoints"): "c.Int32",
+}
+BORROWABLE_ARRAY_TYPES = frozenset({"c.ConstPtr<c.UInt8>", "c.ConstPtr<c.Int32>"})
 
 
 class BindingFailure(RuntimeError):
@@ -178,7 +188,22 @@ def validate_selection(selection: Mapping[str, object]) -> None:
         if not isinstance(name, str) or not isinstance(target, str) or target not in records:
             raise BindingFailure(f"selection alias {name!r} has unknown target {target!r}")
 
-    resource_contracts = selection.get("resourceContracts")
+    validate_resource_contracts(
+        selection.get("resourceContracts"), set(records) | set(aliases), functions
+    )
+    validate_canonical_abi(selection, records, header_complete_records)
+    validate_omissions(selection.get("omissions"))
+
+    overlap = set(records) & set(enums)
+    if overlap:
+        raise BindingFailure(f"selected declaration kinds overlap: {sorted(overlap)!r}")
+
+
+def validate_resource_contracts(
+    resource_contracts: object, resources: set[str], functions: Sequence[str]
+) -> None:
+    """Require one complete load/validate/borrow/unload policy for each owner."""
+
     if not isinstance(resource_contracts, list) or not resource_contracts:
         raise BindingFailure("selection.resourceContracts must be a non-empty array")
     contracted_resources: set[str] = set()
@@ -205,7 +230,7 @@ def validate_selection(selection: Mapping[str, object]) -> None:
         validate = contract.get("validate")
         unload = contract.get("unload")
         borrow = contract.get("borrow")
-        if not isinstance(resource, str) or resource not in set(records) | set(aliases):
+        if not isinstance(resource, str) or resource not in resources:
             raise BindingFailure(f"resource contract {index} names an unknown resource")
         if resource in contracted_resources:
             raise BindingFailure(f"resource contract {resource} is duplicated")
@@ -229,6 +254,14 @@ def validate_selection(selection: Mapping[str, object]) -> None:
             raise BindingFailure(f"resource contract {resource} has an unsupported semantic status")
         contracted_resources.add(resource)
         contracted_functions.update(operations)
+
+
+def validate_canonical_abi(
+    selection: Mapping[str, object],
+    records: Sequence[str],
+    header_complete_records: Sequence[str],
+) -> None:
+    """Require one reviewed layout for each selected record on the fixed target."""
 
     abi = require_mapping(selection.get("canonicalAbi"), "selection.canonicalAbi")
     require_exact_keys(
@@ -266,7 +299,10 @@ def validate_selection(selection: Mapping[str, object]) -> None:
             if not isinstance(field, str) or not isinstance(offset, int) or offset < 0:
                 raise BindingFailure(f"layout {name} contains an invalid field offset")
 
-    omissions = selection.get("omissions")
+
+def validate_omissions(omissions: object) -> None:
+    """Require a reason and a Beads owner for each family that stays out."""
+
     if not isinstance(omissions, list) or not omissions:
         raise BindingFailure("selection.omissions must be a non-empty array")
     families: set[str] = set()
@@ -285,10 +321,6 @@ def validate_selection(selection: Mapping[str, object]) -> None:
         if not isinstance(owner, str) or not owner.startswith("haxe_c-"):
             raise BindingFailure(f"omission {family} needs a stable Beads owner")
         families.add(family)
-
-    overlap = set(records) & set(enums)
-    if overlap:
-        raise BindingFailure(f"selected declaration kinds overlap: {sorted(overlap)!r}")
 
 
 def clang_arguments(header: Path, target: str = CANONICAL_TARGET) -> list[str]:
@@ -413,6 +445,8 @@ def type_fact(type_node: object, label: str) -> dict[str, str]:
         "float": "c.Float32",
         "double": "Float",
         "const char *": "c.CString",
+        "const int *": "c.ConstPtr<c.Int32>",
+        "const unsigned char *": "c.ConstPtr<c.UInt8>",
     }
     haxe_type = haxe_types.get(spelling)
     if haxe_type is None and spelling.startswith("struct "):
@@ -972,7 +1006,9 @@ def haxe_type(type_fact_value: object) -> str:
     return value.removeprefix("raylib.raw.")
 
 
-def generated_preamble(kind: str, name: str, source_line_value: object) -> list[str]:
+def generated_preamble(
+    kind: str, name: str, source_line_value: object, generator: str = GENERATOR_PATH
+) -> list[str]:
     if not isinstance(source_line_value, int):
         raise BindingFailure(f"{kind} {name} omitted its source line")
     return [
@@ -981,18 +1017,20 @@ def generated_preamble(kind: str, name: str, source_line_value: object) -> list[
         "/**",
         f" * ABI-faithful raylib 6.0 {kind} `{name}` from raylib.h:{source_line_value}.",
         " *",
-        f" * Generated by {GENERATOR_PATH} from commit {PINNED_COMMIT}.",
+        f" * Generated by {generator} from commit {PINNED_COMMIT}.",
         " * Edit the selection/generator and run the registered snapshot updater;",
         " * do not hand-edit this raw declaration.",
         " */",
     ]
 
 
-def render_record(record: Mapping[str, object]) -> str:
+def render_record(
+    record: Mapping[str, object], generator: str = GENERATOR_PATH
+) -> str:
     name = record.get("name")
     if not isinstance(name, str):
         raise BindingFailure("record render omitted name")
-    lines = generated_preamble("struct", name, record.get("sourceLine"))
+    lines = generated_preamble("struct", name, record.get("sourceLine"), generator)
     header_complete = record.get("headerComplete") is True
     lines.extend(
         [
@@ -1093,7 +1131,42 @@ def raylib_metadata() -> list[str]:
     ]
 
 
-def render_raylib(functions: object, resource_contracts: object) -> str:
+def render_function_declaration(name: str, parameters: Sequence[str], result: str) -> str:
+    """Write one extern function exactly as the repository's Haxe formatter does.
+
+    The commit hook formats generated files too. A long line that the generator
+    wraps in another way would make the checked file stale. The formatter fills
+    each line up to 160 columns (a tab counts as four) and keeps two of them free
+    while more parameters follow. `scripts/lint/raw_binding_format_guard.py`
+    compares this rule with the real formatter.
+    """
+
+    lines: list[str] = []
+    line = f"\tpublic static function {name}("
+    for index, parameter in enumerate(parameters):
+        last = index == len(parameters) - 1
+        piece = parameter + (f"):{result};" if last else ",")
+        candidate = line + (" " if index else "") + piece
+        if index and len(candidate.expandtabs(4)) > (160 if last else 158):
+            lines.append(line)
+            candidate = "\t\t" + piece
+        line = candidate
+    if not parameters:
+        line += f"):{result};"
+    return "\n".join([*lines, line])
+
+
+def render_raylib(
+    functions: object,
+    resource_contracts: object,
+    *,
+    namespace: str = "Raylib",
+    generator: str = GENERATOR_PATH,
+    device: str = "graphics device",
+    documentation_overrides: Mapping[str, Sequence[str]] | None = None,
+) -> str:
+    """Render one raw function namespace with its reviewed ownership comments."""
+
     if not isinstance(functions, list) or not functions:
         raise BindingFailure("Raylib render needs selected functions")
     if not isinstance(resource_contracts, list):
@@ -1117,7 +1190,7 @@ def render_raylib(functions: object, resource_contracts: object) -> str:
         resource_docs[load] = [
             f"Returns one caller-owned `{resource}` when valid.",
             str(contract.get("failure")),
-            f"Call `{unload}` exactly once before closing the graphics device.",
+            f"Call `{unload}` exactly once before closing the {device}.",
         ]
         resource_docs[validate] = [
             f"Borrows `{resource}` for this call and does not change ownership.",
@@ -1132,15 +1205,17 @@ def render_raylib(functions: object, resource_contracts: object) -> str:
             f"Releases the one native resource owned by `{resource}`.",
             "Treat every copied value as an alias; do not use or unload any alias afterward.",
         ]
+    for function_name, documentation in (documentation_overrides or {}).items():
+        resource_docs[function_name] = list(documentation)
     first_line = min(
         require_mapping(raw, "function").get("sourceLine", 0) for raw in functions
     )
-    lines = generated_preamble("function namespace", "Raylib", first_line)
+    lines = generated_preamble("function namespace", namespace, first_line, generator)
     lines.extend(raylib_metadata())
     lines.extend(
         [
             '@:c.include("raylib.h", c.IncludeKind.System)',
-            "extern class Raylib {",
+            f"extern class {namespace} {{",
         ]
     )
     for index, raw in enumerate(functions):
@@ -1164,17 +1239,20 @@ def render_raylib(functions: object, resource_contracts: object) -> str:
                         f"call-scoped text override {name}.{parameter_name} no longer has const-char ABI"
                     )
                 parameter_type = "c.CStringRef"
+            if parameter_type in BORROWABLE_ARRAY_TYPES:
+                element = CALL_SCOPED_ARRAY_PARAMETERS.get((name, parameter_name))
+                if parameter_type != f"c.ConstPtr<{element}>":
+                    raise BindingFailure(
+                        f"array parameter {name}.{parameter_name} has no reviewed call-scoped borrow"
+                    )
+                parameter_type = f"c.Ref<{element}>"
             rendered_parameters.append(f"{parameter_name}:{parameter_type}")
         if index:
             lines.append("")
         documentation = resource_docs.get(name)
         if documentation is not None:
             lines.extend(["\t/**", *(f"\t * {line}" for line in documentation), "\t */"])
-        lines.extend(
-            [
-                f"\tpublic static function {name}({', '.join(rendered_parameters)}):{haxe_type(function.get('returnType'))};",
-            ]
-        )
+        lines.append(render_function_declaration(name, rendered_parameters, haxe_type(function.get("returnType"))))
     lines.extend(["}", ""])
     return "\n".join(lines)
 
@@ -1207,6 +1285,92 @@ def render_files(lock: Mapping[str, object]) -> dict[str, str]:
     return {name: rendered[name] for name in sorted(rendered)}
 
 
+def render_record_layout_checks(records: Sequence[object]) -> list[str]:
+    """Render C assertions for the locked size, alignment, and field offsets."""
+
+    lines: list[str] = []
+    for raw in records:
+        record = require_mapping(raw, "ABI probe record")
+        name = record.get("name")
+        abi = require_mapping(record.get("canonicalAbi"), f"ABI probe {name}")
+        if not isinstance(name, str):
+            raise BindingFailure("ABI probe record omitted name")
+        lines.extend(
+            [
+                f'_Static_assert(sizeof({name}) == {abi["size"]}U, "{name} size drifted");',
+                f'_Static_assert(_Alignof({name}) == {abi["alignment"]}U, "{name} alignment drifted");',
+            ]
+        )
+        offsets = require_mapping(abi.get("offsets"), f"ABI probe {name}.offsets")
+        fields = record.get("fields")
+        if not isinstance(fields, list):
+            raise BindingFailure(f"ABI probe {name} omitted fields")
+        for field in fields:
+            field_name = require_mapping(field, f"ABI probe {name} field").get("name")
+            if not isinstance(field_name, str):
+                raise BindingFailure(f"ABI probe {name} contains an unnamed field")
+            lines.append(
+                f'_Static_assert(offsetof({name}, {field_name}) == {offsets[field_name]}U, "{name}.{field_name} offset drifted");'
+            )
+        lines.append("")
+    return lines
+
+
+def render_signature_program(functions: Sequence[object], slice_name: str) -> list[str]:
+    """Render typed function-pointer checks and the small program that runs them."""
+
+    lines = [
+        f"static void hxc_check_raylib_{slice_name}_signatures(void);",
+        "",
+        "static void",
+        f"hxc_check_raylib_{slice_name}_signatures(void)",
+        "{",
+    ]
+    signature_names: list[str] = []
+    for raw in functions:
+        function = require_mapping(raw, "ABI probe function")
+        name = function.get("name")
+        parameters = function.get("parameters")
+        if not isinstance(name, str) or not isinstance(parameters, list):
+            raise BindingFailure("ABI probe function is malformed")
+        return_type = require_mapping(
+            function.get("returnType"), f"ABI probe function {name}.returnType"
+        ).get("cType")
+        if not isinstance(return_type, str):
+            raise BindingFailure(f"ABI probe function {name} omitted its return type")
+        parameter_types: list[str] = []
+        for parameter in parameters:
+            c_type = require_mapping(
+                require_mapping(parameter, f"ABI probe function {name} parameter").get("type"),
+                f"ABI probe function {name} parameter type",
+            ).get("cType")
+            if not isinstance(c_type, str):
+                raise BindingFailure(f"ABI probe function {name} has a malformed parameter")
+            parameter_types.append(c_type)
+        signature = f"hxc_signature_{name}"
+        signature_names.append(signature)
+        lines.append(
+            f"    {return_type} (*const {signature})({', '.join(parameter_types) if parameter_types else 'void'}) = &{name};"
+        )
+    lines.append("")
+    lines.extend(f"    (void){name};" for name in signature_names)
+    lines.extend(
+        [
+            "}",
+            "",
+            "int",
+            "main(void)",
+            "{",
+            f"    hxc_check_raylib_{slice_name}_signatures();",
+            f'    (void)puts("raylib-{slice_name}-abi: OK");',
+            "    return 0;",
+            "}",
+            "",
+        ]
+    )
+    return lines
+
+
 def render_abi_probe(lock: Mapping[str, object]) -> str:
     """Render strict C11 assertions for every fact admitted by the core lock."""
 
@@ -1234,30 +1398,7 @@ def render_abi_probe(lock: Mapping[str, object]) -> str:
     records = declarations.get("records")
     if not isinstance(records, list):
         raise BindingFailure("ABI probe render omitted records")
-    for raw in records:
-        record = require_mapping(raw, "ABI probe record")
-        name = record.get("name")
-        abi = require_mapping(record.get("canonicalAbi"), f"ABI probe {name}")
-        if not isinstance(name, str):
-            raise BindingFailure("ABI probe record omitted name")
-        lines.extend(
-            [
-                f'_Static_assert(sizeof({name}) == {abi["size"]}U, "{name} size drifted");',
-                f'_Static_assert(_Alignof({name}) == {abi["alignment"]}U, "{name} alignment drifted");',
-            ]
-        )
-        offsets = require_mapping(abi.get("offsets"), f"ABI probe {name}.offsets")
-        fields = record.get("fields")
-        if not isinstance(fields, list):
-            raise BindingFailure(f"ABI probe {name} omitted fields")
-        for field in fields:
-            field_name = require_mapping(field, f"ABI probe {name} field").get("name")
-            if not isinstance(field_name, str):
-                raise BindingFailure(f"ABI probe {name} contains an unnamed field")
-            lines.append(
-                f'_Static_assert(offsetof({name}, {field_name}) == {offsets[field_name]}U, "{name}.{field_name} offset drifted");'
-            )
-        lines.append("")
+    lines.extend(render_record_layout_checks(records))
 
     aliases = declarations.get("aliases")
     if not isinstance(aliases, list):
@@ -1303,49 +1444,7 @@ def render_abi_probe(lock: Mapping[str, object]) -> str:
     functions = declarations.get("functions")
     if not isinstance(functions, list):
         raise BindingFailure("ABI probe render omitted functions")
-    lines.extend(["static void hxc_check_raylib_core_signatures(void);", "", "static void", "hxc_check_raylib_core_signatures(void)", "{"])
-    signature_names: list[str] = []
-    for raw in functions:
-        function = require_mapping(raw, "ABI probe function")
-        name = function.get("name")
-        parameters = function.get("parameters")
-        if not isinstance(name, str) or not isinstance(parameters, list):
-            raise BindingFailure("ABI probe function is malformed")
-        return_type = require_mapping(
-            function.get("returnType"), f"ABI probe function {name}.returnType"
-        ).get("cType")
-        if not isinstance(return_type, str):
-            raise BindingFailure(f"ABI probe function {name} omitted its return type")
-        parameter_types: list[str] = []
-        for parameter in parameters:
-            c_type = require_mapping(
-                require_mapping(parameter, f"ABI probe function {name} parameter").get("type"),
-                f"ABI probe function {name} parameter type",
-            ).get("cType")
-            if not isinstance(c_type, str):
-                raise BindingFailure(f"ABI probe function {name} has a malformed parameter")
-            parameter_types.append(c_type)
-        signature = f"hxc_signature_{name}"
-        signature_names.append(signature)
-        lines.append(
-            f"    {return_type} (*const {signature})({', '.join(parameter_types) if parameter_types else 'void'}) = &{name};"
-        )
-    lines.append("")
-    lines.extend(f"    (void){name};" for name in signature_names)
-    lines.extend(
-        [
-            "}",
-            "",
-            "int",
-            "main(void)",
-            "{",
-            "    hxc_check_raylib_core_signatures();",
-            '    (void)puts("raylib-core-abi: OK");',
-            "    return 0;",
-            "}",
-            "",
-        ]
-    )
+    lines.extend(render_signature_program(functions, "core"))
     return "\n".join(lines)
 
 

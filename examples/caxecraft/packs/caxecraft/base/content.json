@@ -56,6 +56,27 @@
       ]
     },
     {
+      "id": "ivvy",
+      "cells": [
+        "sit-front",
+        "sit-three-quarter",
+        "stand-side",
+        "stand-back",
+        "walk-front",
+        "walk-three-quarter",
+        "walk-side",
+        "hop",
+        "point-secret",
+        "sniff-drop",
+        "retrieve-drop",
+        "checkpoint-purr",
+        "bubble-collar",
+        "cover",
+        "sleep",
+        "victory"
+      ]
+    },
+    {
       "id": "terrain",
       "cells": [
         "meadow-grass-top", "grass-side", "rich-soil", "slate-stone",
@@ -347,6 +368,57 @@
       }
     }
   ],
+  "companions": [
+    {
+      "id": "caxecraft:ivvy",
+      "interactionRadiusMilli": 3500,
+      "sizeMilli": 850,
+      "poses": {
+        "sit": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "sit-front"
+          },
+          "emptyBelowMilli": 55
+        },
+        "walk-toward": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "walk-front"
+          },
+          "emptyBelowMilli": 70
+        },
+        "walk-away": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "stand-back"
+          },
+          "emptyBelowMilli": 23
+        },
+        "walk-right": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "walk-side"
+          },
+          "emptyBelowMilli": 109
+        },
+        "hop": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "hop"
+          },
+          "emptyBelowMilli": 60
+        },
+        "purr": {
+          "presentation": {
+            "asset": "ivvy",
+            "cell": "victory"
+          },
+          "emptyBelowMilli": 164
+        }
+      }
+    }
+  ],
   "enemies": [
     {
       "id": "caxecraft:browser",
@@ -371,7 +443,7 @@
       "noticeRadiusMilli": 6500,
       "strikeRadiusMilli": 3000,
       "attackRadiusMilli": 1400,
-      "windupTicks": 10,
+      "windupTicks": 14,
       "recoveryTicks": 14,
       "stepMilli": 90,
       "drop": "caxecraft:ember-wisp-lantern",
@@ -387,8 +459,8 @@
       "noticeRadiusMilli": 6000,
       "strikeRadiusMilli": 3000,
       "attackRadiusMilli": 1400,
-      "windupTicks": 8,
-      "recoveryTicks": 12,
+      "windupTicks": 16,
+      "recoveryTicks": 28,
       "stepMilli": 80,
       "drop": "caxecraft:mossling-berries",
       "presentation": {
@@ -750,6 +822,66 @@
         ],
               "cellsPerAxis": 32
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:plank-bridge",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 3000, "heightMilli": 250, "depthMilli": 2000 },
+      "states": [
+        {
+          "id": "caxecraft:lowered",
+          "collision": "solid",
+          "render": "visible",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        },
+        {
+          "id": "caxecraft:raised",
+          "collision": "passable",
+          "render": "hidden",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:sign-board",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 200, "heightMilli": 1150, "depthMilli": 1250 },
+      "states": [
+        {
+          "id": "caxecraft:waiting",
+          "collision": "solid",
+          "render": "visible",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:sign-browser",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 2, "heightMilli": 2000, "depthMilli": 1000 },
+      "states": [
+        {
+          "id": "caxecraft:waiting",
+          "collision": "passable",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-characters",
+            "cell": "browser-front"
           }
         }
       ]

@@ -13,6 +13,7 @@ import caxecraft.content.ActorContentResolver.ActorContentKind;
 import caxecraft.content.ActorContentResolver.ActorContentResolution;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanError;
 import caxecraft.content.ActorIdentityPlanner.actorEntityId;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.Aquatics.profile as aquaticProfile;
 import caxecraft.domain.ActorControllerProfile;
 import caxecraft.domain.Character.start as startCharacter;
@@ -279,8 +280,8 @@ function validMossling(plan:CharacterSpawnPlan, expected:ScenarioTransform):Bool
 			profile.noticeRadiusMilli == 6000
 			&& profile.strikeRadiusMilli == 3000
 			&& profile.attackRadiusMilli == 1400
-			&& profile.windupTicks == 8
-			&& profile.recoveryTicks == 12
+			&& profile.windupTicks == 16
+			&& profile.recoveryTicks == 28
 			&& profile.stepMilli == 80
 			&& profile.drop.text() == "caxecraft:mossling-berries";
 		case StationaryDialogue(_) | TelegraphedCharge(_): false;
@@ -368,6 +369,10 @@ final class InvalidActorResolver implements ActorContentResolver {
 			controller: StationaryDialogue(3500)
 		});
 	}
+
+	/** This fixture defines no companion. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return null;
 
 	public function resolveEnemy(id:ContentId):ActorContentResolution
 		return id.text() == "test:invalid" ? WrongActorContentKind(NpcContent) : UnknownActorContent;

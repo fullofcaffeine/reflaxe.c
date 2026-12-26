@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.content.ContentPackageStore;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LocaleId;
@@ -283,6 +284,10 @@ private final class NativeProbeContentRegistry implements ScenarioContentRegistr
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:mossling";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:nia";
 
@@ -306,4 +311,13 @@ private final class NativeProbeContentRegistry implements ScenarioContentRegistr
 
 	public function maximumItemQuantity(id:ContentId):Int
 		return hasItem(id) ? 64 : 0;
+
+	/** Every fixture item is only carried; focused rules read no other use. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return hasItem(id) ? {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: NoItemUse,
+			placedBlock: Air
+		} : null;
 }

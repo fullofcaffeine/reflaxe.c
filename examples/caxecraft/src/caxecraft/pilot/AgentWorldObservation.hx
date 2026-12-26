@@ -10,7 +10,7 @@ import caxecraft.content.ContentJsonWriter.appendJsonString;
  * results or keep a second copy of the world.
  *
  * The default report stays small. It includes nearby actors, mechanisms, and a
- * surface-height map. A later live request can ask for a more detailed bounded
+ * list of floor heights. A later live request can ask for a more detailed bounded
  * voxel region without sending the complete level on every frame.
  */
 /** One integer position in thousandths of a block and its containing voxel. */
@@ -67,12 +67,25 @@ typedef AgentNearbyObservation = {
 	final state:String;
 }
 
-/** One column in the bounded surface map around the player. */
+/**
+ * One column in the bounded floor list around the player.
+ *
+ * `floorY` is the floor for a player at the present height. It is not always the
+ * highest block, because a tree crown or a roof can be above the player. The list
+ * knows blocks only. A plank bridge or a gate is an object in `nearby`.
+ */
 typedef AgentTerrainColumn = {
 	final x:Int;
 	final z:Int;
-	final surfaceY:Int;
+
+	/** The first solid block, searched down from one block above the player's feet, or `-1`. */
+	final floorY:Int;
+
+	/** Block at `floorY`, or `air` when the column has no floor. */
 	final material:String;
+
+	/** True when water lies directly on the floor, or at the bottom of the world without one. */
+	final water:Bool;
 }
 
 /**
@@ -110,10 +123,19 @@ typedef AgentWorldObservation = {
 	final screenshot:String;
 }
 
+/**
+ * Version of the JSON object below.
+ *
+ * Raise it when a field changes its name or meaning. Version 2 replaced
+ * `surfaceY`, the highest block of a column, with `floorY`. The Python hosts
+ * accept only the version that they know.
+ */
+private inline final SCHEMA_VERSION:Int = 2;
+
 /** Render one stable JSON object through the closed observation fields. */
 function renderAgentWorldObservation(observation:AgentWorldObservation):String {
 	final output = new StringBuf();
-	output.add('{"schemaVersion":1,"sequence":${observation.sequence},"terminal":${observation.terminal ? "true" : "false"},"frame":${observation.frame},"tick":${observation.tick}');
+	output.add('{"schemaVersion":$SCHEMA_VERSION,"sequence":${observation.sequence},"terminal":${observation.terminal ? "true" : "false"},"frame":${observation.frame},"tick":${observation.tick}');
 	addStringField(output, "screen", observation.screen);
 	addStringField(output, "mode", observation.mode);
 	addStringField(output, "level", observation.level);
@@ -156,8 +178,11 @@ function renderAgentWorldObservation(observation:AgentWorldObservation):String {
 		if (index > 0)
 			output.add(',');
 		final column = observation.terrain[index];
-		output.add('{"x":${column.x},"z":${column.z},"surfaceY":${column.surfaceY},"material":');
+		output.add('{"x":${column.x},"z":${column.z},"floorY":${column.floorY},"material":');
 		appendJsonString(output, column.material);
+		// Most columns are dry, so only a wet one names water.
+		if (column.water)
+			output.add(',"water":true');
 		output.add('}');
 	}
 	output.add('],"events":[');

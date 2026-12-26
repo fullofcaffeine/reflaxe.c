@@ -10,6 +10,7 @@ import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
 import caxecraft.content.ContentPackageRefresh.ContentRefreshError;
 import caxecraft.content.ContentPackageRefresh.ContentRefreshResult;
+import caxecraft.content.ContentPackageRefresh.contentRefreshErrorText;
 import caxecraft.content.ContentPackageRefresh.planLevelContentPackageRefresh;
 import caxecraft.content.ContentRefreshPublisher.ContentRefreshPublication;
 import caxecraft.content.ContentRefreshPublisher.publishContentRefresh;
@@ -73,7 +74,7 @@ function editorPackageErrorMessage(error:EditorPackageError):String
 		case LevelRejected(path, detail): 'level rejected: $path: $detail';
 		case EditorRejected(_): "editor rejected the level";
 		case RevisionRejected(expected, actual): 'revision rejected: expected $expected, received $actual';
-		case RefreshRejected(_): "content refresh rejected";
+		case RefreshRejected(reason): 'content refresh rejected: ${contentRefreshErrorText(reason)}';
 		case PublicationRejected(detail): 'content publication rejected: $detail';
 	};
 

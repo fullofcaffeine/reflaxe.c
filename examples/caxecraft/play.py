@@ -50,11 +50,15 @@ from dev_build_state import (  # noqa: E402
     atomic_write_state,
     build_state,
     canonical_digest,
+    input_identities,
     inventory_inputs,
+    is_link,
     output_snapshot,
+    remove_owned_directory,
+    request_difference,
     request_snapshot,
     sha256_file,
-    validate_request_reuse,
+    touched_input,
     validate_reuse,
 )
 from dev_haxe_server import (  # noqa: E402
@@ -78,13 +82,20 @@ from dev_native_cache import (  # noqa: E402
     NativeCacheFailure,
 )
 from dev_generation import (  # noqa: E402
+    RECEIPT_FILE,
     GenerationFailure,
+    PublishedGeneration,
     VariantLock,
     begin_transaction,
     current_generation,
     discard_transaction,
     finalize_transaction,
+    generation_mismatch,
     publish_pointer,
+    share_generation,
+    shared_store,
+    take_shared_generation,
+    write_generation_receipt,
 )
 from scripts.raygui import provision as raygui_provision  # noqa: E402
 
@@ -124,6 +135,19 @@ EXPECTED = CASE / "expected"
 SNAPSHOT_PLATFORM = "linux"
 OUTPUT_MARKER = ".hxc-caxecraft-play-root.json"
 PLAY_BUILD_STATE = "hxc-play-build-state.json"
+# The exact names of the Raylib and Raygui build folders in the local cache.
+LIBRARY_CACHE_NAME = re.compile(r"[0-9a-f]{16}")
+HAXE_ENVIRONMENT_KEYS = (
+    "HAXE_LIBCACHE",
+    "HAXE_ROOT",
+    "HAXE_STD_PATH",
+    "HAXESHIM_LIBCACHE",
+    "HAXESHIM_ROOT",
+)
+# Ordinary commands keep the short limit. Only a command that prepares the game
+# without starting it may ask for a longer one, for a very busy computer.
+MAX_HAXE_TIMEOUT_SECONDS = 600
+MAX_PREPARE_HAXE_TIMEOUT_SECONDS = 3600
 PLAYABLE_SNAPSHOT_FORMATS = {
     "playable/hxc.manifest.json": "json",
     "playable/hxc.runtime-plan.json": "json",
@@ -134,8 +158,8 @@ PLAYABLE_SNAPSHOT_FORMATS = {
     "playable/include/hxc/modules/caxecraft/app/TerrainChunkLayout.h": "header",
     "playable/include/hxc/modules/caxecraft/app/TerrainRenderer.h": "header",
     "playable/include/hxc/modules/caxecraft/gameplay/InventoryState.h": "header",
-    "playable/include/hxc/modules/caxecraft/gameplay/ItemKind.h": "header",
-    "playable/include/hxc/modules/caxecraft/gameplay/BerryDropState.h": "header",
+    "playable/include/hxc/modules/caxecraft/gameplay/ItemDefinition.h": "header",
+    "playable/include/hxc/modules/caxecraft/gameplay/ItemDropState.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerEvent.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerState.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerTick.h": "header",
@@ -169,7 +193,7 @@ PLAYABLE_SNAPSHOT_FORMATS = {
     "playable/src/modules/caxecraft/content/ActorPublication.c": "c",
     "playable/src/modules/caxecraft/domain/ActorControllerScheduler.c": "c",
     "playable/src/modules/caxecraft/gameplay/Inventory.c": "c",
-    "playable/src/modules/caxecraft/gameplay/BerryDrop.c": "c",
+    "playable/src/modules/caxecraft/gameplay/ItemDrop.c": "c",
     "playable/src/modules/caxecraft/domain/Vitals.c": "c",
     "playable/src/modules/caxecraft/gameplay/Recovery.c": "c",
     "playable/src/modules/caxecraft/gameplay/Mining.c": "c",
@@ -217,6 +241,20 @@ RUNTIME_ASSET_ENTRY_KINDS = frozenset(("asset", "asset-manifest"))
 RUNTIME_GRID_ASSET_KINDS = frozenset(("icon-atlas", "sprite-atlas", "tile-atlas"))
 RUNTIME_PACKAGE_FILES = ("caxecraft.package.json",)
 RUNTIME_LAUNCHER_FILES = ("pilots/active.piloscript",)
+
+
+def refuse_linked_bin(destination: Path) -> None:
+    """Refuse a ``bin`` folder that leads to another place.
+
+    The launcher replaces files there and deletes those that it does not
+    expect. Through a link these could be the player's own files.
+    """
+
+    if is_link(destination):
+        raise PlayFailure(
+            f"{destination} is a link; the launcher replaces and deletes files there, "
+            "so remove the link and run the command again"
+        )
 
 
 def remove_owned_stale_stage_files(
@@ -474,6 +512,7 @@ def stage_runtime_assets(destination: Path) -> None:
     the package report then records the same hashes without host paths.
     """
 
+    refuse_linked_bin(destination)
     source_root = CASE / "assets"
     manifest = load_object(source_root / "manifest.json", "Caxecraft asset manifest")
     if manifest.get("schemaVersion") != 1 or manifest.get("status") != "partially-runtime-integrated":
@@ -607,6 +646,13 @@ def stage_runtime_assets(destination: Path) -> None:
     )
 
 
+# The game reads this name in CreatorWorldFolder.hx.
+USER_FOLDER_FILE = "caxecraft-user-folder.txt"
+# The JSON version that AgentWorldObservation.hx writes. Error replies from this
+# host are a separate record with their own version, still 1.
+AGENT_OBSERVATION_SCHEMA_VERSION = 2
+
+
 def stage_content_catalogs(
     destination: Path,
     *,
@@ -621,6 +667,7 @@ def stage_content_catalogs(
     absent from the compile key.
     """
 
+    refuse_linked_bin(destination)
     runtime_files = runtime_content_files(source_root)
     stage_root = destination / "content"
     expected = set(runtime_files)
@@ -802,7 +849,8 @@ def run(
             phase=label,
             honor_timeout_scale=False,
             cwd=cwd,
-            env={**os.environ, "LC_ALL": "C"},
+            # HaxeShim would let SCOPE_DIR select the libraries of another checkout.
+            env={k: v for k, v in os.environ.items() if k != "SCOPE_DIR"} | {"LC_ALL": "C"},
             check=False,
             capture_output=True,
             text=True,
@@ -979,7 +1027,7 @@ def validate_smoke_screenshot(
     expected_logical_size: tuple[int, int] = (1280, 720),
     expected_title: bool = True,
     expected_drop: bool = False,
-    expected_attack: bool = False,
+    expected_no_warning: bool = False,
     expected_recovery: bool = False,
     expected_inventory_full: bool = False,
     expected_entities: bool = False,
@@ -1105,9 +1153,10 @@ def validate_smoke_screenshot(
             "Caxecraft combat pilot did not present its berry drop "
             f"(berries={berry_pixels})"
         )
-    if expected_attack and damage_pixels < 20:
+    # The last frame shows a defeated enemy, so nothing may warn of an attack.
+    if expected_no_warning and damage_pixels >= 20:
         raise PlayFailure(
-            "Caxecraft combat pilot did not present its telegraphed attack feedback "
+            "Caxecraft combat pilot still warns of an attack after the enemy is defeated "
             f"(damage={damage_pixels})"
         )
     if expected_recovery and recovery_pixels < 20:
@@ -1359,12 +1408,17 @@ def build_pilot_report(
     elif any(signed[index] != 0 for index in range(42, 50)):
         raise PlayFailure("non-editor pilot unexpectedly reported editor Test Play lifecycle state")
     if pilot == "aquatic-gear" and not (
-        aquatic_gear_equipped and submersion_observed and water_exit_observed and sand_mined_observed
+        submersion_observed and water_exit_observed and not aquatic_gear_equipped
     ):
         raise PlayFailure(
-            "aquatic-gear pilot did not complete the real gear/submerge/mine/exit path "
+            "aquatic-gear pilot did not swim the Evergrove stream without a suit "
             f"(gear={aquatic_gear_equipped}, submerged={submersion_observed}, "
-            f"sandMined={sand_mined_observed}, exited={water_exit_observed})"
+            f"exited={water_exit_observed})"
+        )
+    if pilot == "combat-drop" and signed[27] != 5:
+        raise PlayFailure(
+            "combat-drop pilot must lose exactly one half-heart to the warned bite "
+            f"(health={signed[27]})"
         )
     if pilot == "smooth-motion" and (
         not interpolation_observed
@@ -1498,7 +1552,7 @@ def validate_presented_screenshot(
     *,
     platform_name: str,
     expected_drop: bool = False,
-    expected_attack: bool = False,
+    expected_no_warning: bool = False,
     expected_recovery: bool = False,
     expected_inventory_full: bool = False,
     expected_entities: bool = False,
@@ -1512,7 +1566,7 @@ def validate_presented_screenshot(
         platform_name=platform_name,
         expected_title=False,
         expected_drop=expected_drop,
-        expected_attack=expected_attack,
+        expected_no_warning=expected_no_warning,
         expected_recovery=expected_recovery,
         expected_inventory_full=expected_inventory_full,
         expected_entities=expected_entities,
@@ -1770,6 +1824,16 @@ def validate_editor_asset_browser_screenshot(path: Path, *, platform_name: str) 
     return width, height
 
 
+def is_text_color(pixel: tuple[int, int, int], color: tuple[int, int, int]) -> bool:
+    """Tell whether one pixel is the solid middle of a letter in this color.
+
+    The game font has smooth edges, so few pixels hold the exact color. Eight
+    steps of difference in each channel still belong to the letter. Neighboring
+    editor colors are much farther away than that.
+    """
+    return all(abs(found - wanted) <= 8 for found, wanted in zip(pixel, color))
+
+
 def validate_editor_text_screenshot(path: Path, *, platform_name: str) -> tuple[int, int]:
     """Prove native Text kept complete invalid source visible for repair.
 
@@ -1805,15 +1869,15 @@ def validate_editor_text_screenshot(path: Path, *, platform_name: str) -> tuple[
             panel_colors.add((red >> 4) << 8 | (green >> 4) << 4 | (blue >> 4))
             if abs(red - 12) + abs(green - 28) + abs(blue - 36) > 24:
                 panel_changed += 1
-            if (red, green, blue) == (100, 143, 151):
+            if is_text_color((red, green, blue), (100, 143, 151)):
                 row_mark_pixels += 1
-            elif (red, green, blue) == (210, 105, 230):
+            elif is_text_color((red, green, blue), (210, 105, 230)):
                 rule_pixels += 1
-            elif (red, green, blue) == (84, 191, 205):
+            elif is_text_color((red, green, blue), (84, 191, 205)):
                 condition_pixels += 1
-            elif (red, green, blue) == (111, 174, 91):
+            elif is_text_color((red, green, blue), (111, 174, 91)):
                 action_pixels += 1
-            elif (red, green, blue) in ((255, 154, 112), (255, 190, 132)):
+            elif is_text_color((red, green, blue), (255, 154, 112)) or is_text_color((red, green, blue), (255, 190, 132)):
                 invalid_pixels += 1
     minimum_changed = 180_000 * scale * scale
     minimum_rows = 80 * scale * scale
@@ -1947,43 +2011,44 @@ def tool_identity(name: str, command: str, *, report_version: bool) -> dict[str,
 
 
 def haxe_install_inputs() -> list[InputPath]:
-    """Resolve the Lix-pinned Haxe compiler and standard library without running it.
+    """Name the pinned Haxe compiler and standard library without running them.
 
-    Lix stores downloaded compilers below ``HAXESHIM_ROOT`` (or ``~/haxe`` by
-    default). Reading the checked-in ``.haxerc`` and hashing that exact install
-    lets an unchanged launch prove the Haxe identity while still skipping the
-    Haxe process completely.
+    ``HAXE_STD_PATH`` is ignored on purpose. The Haxe shim and the direct client
+    both replace it with the library of the pinned installation, so hashing the
+    caller's value would check files that the compile never reads.
     """
 
-    haxerc = load_object(ROOT / ".haxerc", "pinned Haxe selection")
-    version = haxerc.get("version")
-    if not isinstance(version, str) or not re.fullmatch(r"[A-Za-z0-9._+-]+", version):
-        raise PlayFailure("pinned Haxe selection contains an invalid version")
-    roots: list[Path] = []
-    for variable in ("HAXE_ROOT", "HAXESHIM_ROOT"):
-        configured = os.environ.get(variable)
-        if configured:
-            roots.append(Path(configured).expanduser())
-    roots.append(Path.home() / "haxe")
-
-    executable_name = "haxe.exe" if os.name == "nt" else "haxe"
-    install: Path | None = None
-    for root in roots:
-        for candidate in (root, root / "versions" / version):
-            if (candidate / executable_name).is_file():
-                install = candidate
-                break
-        if install is not None:
-            break
-    if install is None:
-        raise PlayFailure(f"cannot locate the Lix-pinned Haxe {version} install without running Haxe")
-
-    std_override = os.environ.get("HAXE_STD_PATH")
-    standard_library = Path(std_override).expanduser() if std_override else install / "std"
+    installation = pinned_haxe_installation()
     return [
-        InputPath("haxe/compiler", install / executable_name),
-        InputPath("haxe/std", standard_library),
+        InputPath("haxe/compiler", installation.compiler),
+        InputPath("haxe/std", installation.standard_library),
     ]
+
+
+def haxe_working_folder_inputs() -> list[InputPath]:
+    """Name Haxe modules that lie in the folder in which Haxe runs.
+
+    Haxe looks for a module in its working folder after all class paths, so a
+    file such as ``examples/caxecraft/tool/Extra.hx`` is reachable although no
+    class path names it. There is none today. ``src`` has its own input, and no
+    package path in the game or compiler names the other skipped folders.
+
+    A ``.haxerc`` here would select another Haxe version and other libraries.
+    That is never intended, so it stops the build.
+    """
+
+    if (CASE / ".haxerc").exists():
+        raise PlayFailure(f"remove {CASE / '.haxerc'}: the game uses the repository's Haxe version")
+    inputs: list[InputPath] = []
+    for entry in sorted(CASE.iterdir()):
+        if entry.name in ("src", "test", "tools", "_build", "__pycache__"):
+            continue
+        modules = [entry] if entry.suffix == ".hx" else entry.rglob("*.hx") if entry.is_dir() else []
+        inputs.extend(
+            InputPath(f"repo/caxecraft/cwd/{module.relative_to(CASE).as_posix()}", module)
+            for module in modules
+        )
+    return inputs
 
 
 def source_tooling_inputs() -> list[InputPath]:
@@ -2020,6 +2085,45 @@ def source_tooling_inputs() -> list[InputPath]:
     return inputs
 
 
+def haxe_generation_inputs() -> list[InputPath]:
+    """Name every file whose bytes can change the generated C.
+
+    This list is the key of a finished Haxe-to-C compile, so a missing entry
+    could reuse stale C. It holds what Haxe and the haxe.c macros open: the
+    game source, the compiler, its standard library, runtime and licenses, the
+    build files, and the pinned Haxe installation.
+
+    Files outside this list still belong to ``play_build_inputs``. They cannot
+    change the C, for these reasons:
+
+    - the launcher scripts and ``pilot-catalog.json`` act only through the Haxe
+      arguments, which ``play_generation_request`` records as values, and
+      through checks that run again on every reused project;
+    - ``package.json`` and its lock select the Haxe shim, whose bytes are here;
+    - the Raylib and Raygui tools and the native include folder are used only
+      after the C exists.
+    """
+
+    return [
+        InputPath("repo/.haxerc", ROOT / ".haxerc"),
+        InputPath("repo/extraParams.hxml", ROOT / "extraParams.hxml"),
+        InputPath("repo/haxelib.json", ROOT / "haxelib.json"),
+        InputPath("repo/haxe_libraries", ROOT / "haxe_libraries"),
+        InputPath("repo/compiler/src", ROOT / "src"),
+        InputPath("repo/compiler/std", ROOT / "std"),
+        InputPath("repo/compiler/runtime", ROOT / "runtime/hxrt"),
+        InputPath("repo/vendor/reflaxe", ROOT / "vendor/reflaxe/src"),
+        # The compiler opens this policy and the license that it names by itself.
+        InputPath("repo/compiler/output-policy.json", ROOT / "docs/specs/third-party-provenance.json"),
+        InputPath("repo/compiler/licenses", ROOT / "LICENSES"),
+        InputPath("repo/caxecraft/play.hxml", CASE / "play.hxml"),
+        InputPath("repo/caxecraft/src", CASE / "src"),
+        InputPath("tooling/haxeshim.js", resolved_executable(development_tool("haxe"), "Haxe shim")),
+        *haxe_install_inputs(),
+        *haxe_working_folder_inputs(),
+    ]
+
+
 def play_build_inputs(args: argparse.Namespace) -> list[InputPath]:
     """Name every source family whose bytes can change the playable build.
 
@@ -2035,22 +2139,12 @@ def play_build_inputs(args: argparse.Namespace) -> list[InputPath]:
     """
 
     inputs = [
-        InputPath("repo/.haxerc", ROOT / ".haxerc"),
-        InputPath("repo/extraParams.hxml", ROOT / "extraParams.hxml"),
-        InputPath("repo/haxelib.json", ROOT / "haxelib.json"),
+        *haxe_generation_inputs(),
         InputPath("repo/package-lock.json", ROOT / "package-lock.json"),
         InputPath("repo/package.json", ROOT / "package.json"),
-        InputPath("repo/haxe_libraries", ROOT / "haxe_libraries"),
-        InputPath("repo/compiler/src", ROOT / "src"),
-        InputPath("repo/compiler/std", ROOT / "std"),
-        InputPath("repo/compiler/runtime", ROOT / "runtime/hxrt"),
-        InputPath("repo/vendor/reflaxe", ROOT / "vendor/reflaxe/src"),
-        InputPath("repo/caxecraft/play.hxml", CASE / "play.hxml"),
         InputPath("repo/caxecraft/pilot-catalog.json", PILOT_CATALOG_PATH),
-        InputPath("repo/caxecraft/src", CASE / "src"),
+        InputPath("repo/caxecraft/native-include", CAXECRAFT_NATIVE_INCLUDE),
         *source_tooling_inputs(),
-        InputPath("tooling/haxeshim.js", resolved_executable(development_tool("haxe"), "Haxe shim")),
-        *haxe_install_inputs(),
     ]
     if args.source is not None:
         inputs.append(InputPath("user/raylib-source", args.source.resolve()))
@@ -2122,6 +2216,7 @@ def haxe_server_compatibility(
         ),
         InputPath("haxe/compiler", installation.compiler),
         InputPath("haxe/std", installation.standard_library),
+        *haxe_working_folder_inputs(),
     )
     files = inventory_inputs(inputs)
     body: dict[str, object] = {
@@ -2235,14 +2330,7 @@ def play_request_snapshot(
     ]
     environment = {
         name: os.environ[name]
-        for name in (
-            "HAXE_LIBCACHE",
-            "HAXE_ROOT",
-            "HAXE_STD_PATH",
-            "HAXESHIM_LIBCACHE",
-            "HAXESHIM_ROOT",
-            *NATIVE_ENVIRONMENT_KEYS,
-        )
+        for name in (*HAXE_ENVIRONMENT_KEYS, *NATIVE_ENVIRONMENT_KEYS)
         if name in os.environ
     }
     try:
@@ -2251,6 +2339,43 @@ def play_request_snapshot(
             inputs=play_build_inputs(args),
             tools=tools,
             environment=environment,
+        )
+    except BuildStateFailure as error:
+        raise PlayFailure(str(error)) from error
+
+
+def play_generation_request(
+    args: argparse.Namespace,
+    *,
+    platform_name: str,
+    selected_pilot: str | None,
+) -> dict[str, object]:
+    """Describe only what can change the generated C.
+
+    ``play_request_snapshot`` describes the whole playable build. This smaller
+    request leaves out the C compiler, its flags, and the foreign libraries, so
+    one finished compile can be linked in several ways.
+    """
+
+    try:
+        return request_snapshot(
+            configuration={
+                "haxeArguments": haxe_compile_arguments(
+                    layout=args.layout,
+                    platform_name=platform_name,
+                    raylib_configuration=args.raylib_configuration,
+                    pilot=selected_pilot,
+                    renderer=args.renderer,
+                    benchmark_renderer=args.benchmark_renderer,
+                    observe_renderer_interval=args.observe_renderer_interval,
+                    compiler_cache_report=args.compiler_cache_report,
+                ),
+            },
+            inputs=haxe_generation_inputs(),
+            tools=[tool_identity("node", "node", report_version=False)],
+            environment={
+                name: os.environ[name] for name in HAXE_ENVIRONMENT_KEYS if name in os.environ
+            },
         )
     except BuildStateFailure as error:
         raise PlayFailure(str(error)) from error
@@ -2399,8 +2524,7 @@ def validate_terrain_observation(*, pilot: str | None, benchmark_renderer: bool,
         )
 
 
-def compile_haxe(
-    generated: Path,
+def haxe_compile_arguments(
     *,
     layout: str,
     platform_name: str,
@@ -2410,16 +2534,15 @@ def compile_haxe(
     renderer: str = "chunk-cache",
     benchmark_renderer: bool = False,
     observe_renderer_interval: bool = False,
-    server_lease: HaxeServerLease | None = None,
-    server_owner: OwnedHaxeServer | None = None,
-    publish_server_lease: Callable[[HaxeServerLease], None] | None = None,
-    haxe_timeout_seconds: int = 120,
-    source_request_snapshot: dict[str, object] | None = None,
-    compiler_log: TextIO | None = None,
     compiler_cache_report: bool = False,
-) -> dict[str, object]:
-    if compiler_cache_report and compiler_log is None:
-        raise PlayFailure("--compiler-cache-report requires --compiler-log")
+) -> list[str]:
+    """Return every Haxe argument except the output folder.
+
+    The compile and its receipt both use this one list. An option that reaches
+    Haxe therefore cannot be forgotten in the reuse check. The output folder is
+    absent because generated files do not contain its path.
+    """
+
     if raylib_configuration not in RAYLIB_CONFIGURATIONS:
         raise PlayFailure(f"unknown Raylib configuration {raylib_configuration!r}")
     if runtime_report not in ("full", "summary"):
@@ -2464,6 +2587,41 @@ def compile_haxe(
         arguments.extend(
             ["-D", "caxecraft_pilot", "-D", pilot_metadata(pilot).haxe_define]
         )
+    return arguments
+
+
+def compile_haxe(
+    generated: Path,
+    *,
+    layout: str,
+    platform_name: str,
+    raylib_configuration: str,
+    runtime_report: str = "summary",
+    pilot: str | None = None,
+    renderer: str = "chunk-cache",
+    benchmark_renderer: bool = False,
+    observe_renderer_interval: bool = False,
+    server_lease: HaxeServerLease | None = None,
+    server_owner: OwnedHaxeServer | None = None,
+    publish_server_lease: Callable[[HaxeServerLease], None] | None = None,
+    haxe_timeout_seconds: int = 120,
+    source_request_snapshot: dict[str, object] | None = None,
+    compiler_log: TextIO | None = None,
+    compiler_cache_report: bool = False,
+) -> dict[str, object]:
+    if compiler_cache_report and compiler_log is None:
+        raise PlayFailure("--compiler-cache-report requires --compiler-log")
+    arguments = haxe_compile_arguments(
+        layout=layout,
+        platform_name=platform_name,
+        raylib_configuration=raylib_configuration,
+        runtime_report=runtime_report,
+        pilot=pilot,
+        renderer=renderer,
+        benchmark_renderer=benchmark_renderer,
+        observe_renderer_interval=observe_renderer_interval,
+        compiler_cache_report=compiler_cache_report,
+    )
     arguments.extend(["--custom-target", f"c={generated}"])
     print(
         "caxecraft: Haxe-to-C compile started; current stage: Haxe frontend or server startup",
@@ -3055,8 +3213,10 @@ def validate_generated_playable(
     for lookup in ("UiCatalog_text(", "RuntimeLevelPresentation_message("):
         if lookup not in combined:
             raise PlayFailure(f"generated Caxecraft output omitted typed localization lookup {lookup}")
-    if "DrawText(" not in app:
-        raise PlayFailure("generated Caxecraft app omitted localized Raylib text rendering")
+    # UiText is the one owner of the game font. A direct DrawText call would show
+    # the built-in font, which has other widths than the measured text boxes.
+    if "DrawText(" in combined or combined.count("DrawTextEx(") != 1 or "UiText_draw(" not in app:
+        raise PlayFailure("generated Caxecraft text must use the UiText font owner for every word")
     # Pilot builds replace live keyboard and mouse sampling with a deterministic
     # in-process input provider. Requiring GetMouseDelta there would reject the
     # exact dead-code removal that makes the two providers a clean compile-time
@@ -3108,14 +3268,17 @@ def validate_generated_playable(
         "unity": "src/program.c",
     }[layout]
     mining_source = generated.joinpath(mining_relative).read_text(encoding="utf-8")
-    # Start at the last spelling of the helper name: the earlier spelling is
-    # the call from `attempt`, while the last is the helper definition. This
-    # keeps the assertion valid in split, package, and unity layouts.
-    mining_start = mining_source.rfind("hxc_caxecraft_gameplay_Mining_collect(")
+    # Start at the definition, whose line begins with the result type. A call or
+    # prototype can precede it in the package and unity layouts.
+    mining_definitions = [
+        match.start()
+        for match in re.finditer(r"hxc_caxecraft_gameplay_Mining_attempt\([^;{]*\)\s*\{", mining_source)
+    ]
+    mining_start = mining_definitions[-1] if mining_definitions else -1
     mining_section = mining_source[mining_start:] if mining_start >= 0 else ""
     capacity_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_acceptedAmount(")
     removal_index = mining_section.find("hxc_caxecraft_domain_World_remove(")
-    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectBlock(")
+    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectItem(")
     if (
         mining_start < 0
         or min(capacity_index, removal_index, collection_index) < 0
@@ -3149,15 +3312,18 @@ def validate_generated_playable(
             )
     if app.rfind("UnloadTexture(") > app.rfind("CloseWindow("):
         raise PlayFailure("generated Caxecraft app unloads a legacy texture after CloseWindow")
+    if not 0 <= app.rfind("UiText_unload(") < app.rfind("CloseWindow("):
+        raise PlayFailure("generated Caxecraft app must release its font pictures before CloseWindow")
     draw_texture_count = combined.count("DrawTexturePro(")
-    # Title, wordmark, hotbar frame, item, and health-glyph helpers own the
-    # original five sites. The equipped-item badge adds one reviewed branch for
-    # each admitted item atlas. Campaign selection deliberately redraws the
-    # staged panorama and wordmark through the same two typed helpers. The
-    # conversation panel adds one checked legacy-entity portrait path and one
-    # manifest-owned runtime-atlas portrait path. Runtime loops still reuse
-    # those fixed sites; campaign rows and dialogue lines add no texture owner.
-    # The editor's atlas preview adds one shared site for its object icons.
+    # The typed draw helpers are inline, so each caller of a helper is one site:
+    # - title screen and campaign menu: panorama and wordmark, two each (4);
+    # - My Worlds: panorama (1);
+    # - CaxecraftAtlas: entity portrait, HUD glyph, and hotbar frame (3);
+    # - AuthoredItemRenderer: one branch for each built-in item atlas (2), shared
+    #   by the hotbar and the equipped-item badge;
+    # - RuntimeTextureAtlasCatalog: every pack-declared atlas (1);
+    # - the editor's object icons (1).
+    # Hotbar slots, campaign rows, and dialogue lines reuse these fixed sites.
     if draw_texture_count != 12:
         raise PlayFailure(
             f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 12"
@@ -3320,7 +3486,7 @@ def provision_raylib(
         state = load_object(state_path, "Caxecraft Raylib cache state")
         if state.get("schemaVersion") != 1 or state.get("raylibCommit") != provision.PINNED_COMMIT:
             raise PlayFailure(f"cannot rebuild an invalid Raylib cache directory: {build_root}")
-        shutil.rmtree(build_root)
+        remove_owned_directory(build_root.parent, key, LIBRARY_CACHE_NAME)
 
     if state_path.is_file() and not state_path.is_symlink():
         state = load_object(state_path, "Caxecraft Raylib cache state")
@@ -3432,7 +3598,7 @@ def provision_raygui(
         state = load_object(state_path, "Caxecraft Raygui cache state")
         if state.get("schemaVersion") != 1 or state.get("identity") != identity:
             raise PlayFailure(f"cannot rebuild an invalid Raygui cache directory: {build_root}")
-        shutil.rmtree(build_root)
+        remove_owned_directory(build_root.parent, key, LIBRARY_CACHE_NAME)
 
     if state_path.is_file() and not state_path.is_symlink():
         state = load_object(state_path, "Caxecraft Raygui cache state")
@@ -3884,6 +4050,56 @@ def pilot_timeout_seconds(pilot: str) -> int:
     return 15
 
 
+def default_user_folder(platform_name: str) -> Path:
+    """Return the per-user folder that keeps a player's own worlds between builds."""
+
+    home = Path.home()
+    if platform_name == "macos":
+        base = home / "Library" / "Application Support"
+    elif platform_name == "windows":
+        base = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+    else:
+        configured = os.environ.get("XDG_DATA_HOME", "")
+        base = Path(configured) if configured.startswith("/") else home / ".local" / "share"
+    return base / "Caxecraft" / "my-worlds"
+
+
+def stage_user_folder(
+    destination: Path,
+    *,
+    requested: Path | None,
+    platform_name: str,
+    isolated: bool,
+) -> Path:
+    """Select where the game keeps player-made worlds for this launch.
+
+    Ordinary play uses the player's own folder. Pilots and agent sessions get an
+    empty folder beside the executable, so an automatic run can neither read nor
+    change real worlds. `--user-folder` replaces both choices and is never emptied.
+    The game reads the result from one small file and never guesses a folder.
+    """
+
+    if requested is not None:
+        folder = requested.expanduser().absolute()
+    elif isolated:
+        folder = (destination / "pilot-worlds").absolute()
+        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+            raise PlayFailure(f"the isolated pilot world folder is not a real directory: {folder}")
+        if folder.exists():
+            shutil.rmtree(folder)
+    else:
+        folder = default_user_folder(platform_name)
+    text = str(folder)
+    if "\n" in text or len(text.encode("utf-8")) > 4096:
+        raise PlayFailure("the world folder path must be one line of at most 4096 bytes")
+    folder.mkdir(parents=True, exist_ok=True)
+    pointer = destination / USER_FOLDER_FILE
+    if pointer.is_symlink():
+        raise PlayFailure(f"the world folder selection must not be a symbolic link: {pointer}")
+    pointer.write_text(text + "\n", encoding="utf-8", newline="\n")
+    return folder
+
+
 def run_pilot_sample(
     *,
     executable: Path,
@@ -3939,7 +4155,7 @@ def run_pilot_sample(
             observation = json.loads(line[len(observation_prefix) :])
         except json.JSONDecodeError as error:
             raise PlayFailure(f"{label} emitted invalid agent-observation JSON: {error}") from error
-        if not isinstance(observation, dict) or observation.get("schemaVersion") != 1:
+        if not isinstance(observation, dict) or observation.get("schemaVersion") != AGENT_OBSERVATION_SCHEMA_VERSION:
             raise PlayFailure(f"{label} emitted an unknown agent-observation schema")
         sequence = observation.get("sequence")
         if not isinstance(sequence, int) or sequence <= previous_sequence:
@@ -3951,6 +4167,9 @@ def run_pilot_sample(
             f"{label} did not reach its Haxe-owned semantic checkpoint "
             f"(exit={process.returncode}, stdout={process.stdout[-2000:]!r})"
         )
+    # Read the staged script, which is the one that the game just ran.
+    staged_script = executable.parent / "content/pilots/active.piloscript"
+    require_pilot_sounds(pilot_sound_name(pilot, staged_script), process.stdout, label)
     if raylib_configuration == "memory-software":
         normalize_memory_software_capture(state_screenshot)
     report = build_pilot_report(
@@ -4031,15 +4250,17 @@ def run_pilot_sample(
             screenshot,
             platform_name=platform_name,
             expected_drop=pilot == "combat-drop",
-            expected_attack=pilot == "combat-drop",
+            expected_no_warning=pilot == "combat-drop",
             expected_recovery=pilot == "recovery-use",
             expected_inventory_full=pilot == "full-inventory-mining",
             expected_entities=False,
             # Some pilots deliberately finish under terrain or close to their
             # subject. Their semantic owner proves the destination. The host
             # still requires varied terrain, the HUD, and a nonblank scene.
+            # The swimming pilot ends on the stream bank with its view turned
+            # down and away from the sun. Its water flags are the evidence.
             expected_open_sky=pilot
-            not in ("move-jump-edit", "adventure-journey"),
+            not in ("move-jump-edit", "adventure-journey", "aquatic-gear"),
             # Runtime journeys can validly present snow, ash, desert, caves, or
             # modded terrain. Their script owns the level-specific expectation.
             expected_green_terrain=pilot != "adventure-journey",
@@ -4077,6 +4298,35 @@ class AgentResponseState:
 
     pending: bytes = b""
     sequence: int = 0
+
+
+# Sounds that a pilot's own actions must announce, in this order. Others may come between.
+# A runtime journey is listed under the `name` in its own Piloscript.
+PILOT_SOUND_CUES = {"move-jump-edit": ("mine", "place"), "adventure-journey": ("menu", "pick-up", "goal")}
+
+
+def pilot_sound_name(pilot: str, script: Path) -> str:
+    """Name the route whose sounds count: every runtime journey shares one compiled pilot."""
+
+    if pilot != "adventure-journey":
+        return pilot
+    names = [line.split()[1:] for line in script.read_text(encoding="utf-8").splitlines()
+             if line.split()[:1] == ["name"]]
+    if len(names) != 1 or len(names[0]) != 1:
+        raise PlayFailure(f"{script} does not name its journey exactly once")
+    return names[0][0]
+
+
+def require_pilot_sounds(pilot: str, log: str, label: str) -> None:
+    """Check the names that a silent pilot logs, and that it closes sound exactly once."""
+
+    cue_prefix, closed = "caxecraft: sound-cue=", "caxecraft: sound-closed"
+    lines = [line for line in log.splitlines() if line.startswith((cue_prefix, closed))]
+    if lines.count(closed) != 1 or lines[-1] != closed:
+        raise PlayFailure(f"{label} did not close its sound owner once after the last cue")
+    heard = iter(line[len(cue_prefix) :] for line in lines[:-1])
+    if not all(cue in heard for cue in PILOT_SOUND_CUES.get(pilot, ())):
+        raise PlayFailure(f"{label} logged the wrong sound cues: {lines}")
 
 
 def read_agent_line(
@@ -4122,11 +4372,15 @@ def read_agent_response(
 
     observation_prefix = "CAXECRAFT_AGENT_OBSERVATION="
     error_prefix = "CAXECRAFT_AGENT_ERROR="
+    sound_prefix = "caxecraft: sound-cue="
+    sound_cues: list[str] = []
     deadline = time.monotonic() + timeout_seconds
     while True:
         text = read_agent_line(process, selector, state, deadline)
         if text.startswith(error_prefix):
             return {"schemaVersion": 1, "type": "error", "message": text[len(error_prefix) :]}
+        if text.startswith(sound_prefix):
+            sound_cues.append(text[len(sound_prefix) :])
         if not text.startswith(observation_prefix):
             continue
         try:
@@ -4135,7 +4389,7 @@ def read_agent_response(
             raise PlayFailure(f"the live Caxecraft process emitted invalid observation JSON: {error}") from error
         if (not isinstance(observation, dict)
                 or type(observation.get("schemaVersion")) is not int
-                or observation.get("schemaVersion") != 1):
+                or observation.get("schemaVersion") != AGENT_OBSERVATION_SCHEMA_VERSION):
             raise PlayFailure("the live Caxecraft process emitted an unknown observation schema")
         terminal = observation.get("terminal")
         sequence = observation.get("sequence")
@@ -4155,7 +4409,8 @@ def read_agent_response(
             raise PlayFailure("the live Caxecraft observation named an unknown screenshot")
         state.sequence = sequence
         if terminal:
-            return observation
+            # An agent cannot hear the game, so its reply names each sound.
+            return {**observation, "soundCues": sound_cues} if sound_cues else observation
 
 
 def prepare_agent_session_screenshot(
@@ -4287,21 +4542,24 @@ def run_content_feedback(
     output_root = variants / (
         f"{platform_name}{configuration_part}-{args.layout}-{profile}{renderer_part}"
     )
+    selection = "--build-only" if selected_pilot is None else f"--pilot {selected_pilot}"
+    prepare_first = f"run the same command with {selection} instead of the --content-feedback options once"
     if output_root.is_symlink() or not output_root.is_dir():
         raise PlayFailure(
-            f"content feedback needs the existing {profile!r} variant; "
-            "run its ordinary command once after engine changes"
+            f"content feedback needs the existing {profile!r} variant; {prepare_first}"
         )
 
     executable = output_root / "bin" / (
         "caxecraft.exe" if platform_name == "windows" else "caxecraft"
     )
+    refuse_linked_bin(executable.parent)
     with VariantLock(output_root / "hxc-play-build.lock"):
         try:
             generated = current_generation(output_root).generated
         except GenerationFailure as error:
             raise PlayFailure(
-                f"content feedback cannot reuse the selected pilot generation; no build was attempted: {error}"
+                f"content feedback cannot reuse the selected generation; no build was attempted: {error}; "
+                + prepare_first
             ) from error
         requested = play_request_snapshot(
             args,
@@ -4318,9 +4576,15 @@ def run_content_feedback(
         if not decision.hit:
             raise PlayFailure(
                 "content feedback refused compiler or linker fallback; rebuild deliberately first: "
-                + decision.reason
+                f"{decision.reason}; {prepare_first}"
             )
         stage_content_catalogs(executable.parent, runtime_pilot=args.piloscript)
+        stage_user_folder(
+            executable.parent,
+            requested=args.user_folder,
+            platform_name=platform_name,
+            isolated=selected_pilot is not None,
+        )
         print(
             "caxecraft: content-feedback reused the verified executable and restaged current runtime bytes"
         )
@@ -4369,12 +4633,16 @@ def run_content_feedback(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-snapshots", action="store_true", help="compile once and compare the registered playable snapshots")
-    parser.add_argument("--compile-only", action="store_true", help="emit and validate C without provisioning or linking Raylib")
+    parser.add_argument("--compile-only", action="store_true",
+                        help="always run Haxe to C and validate the result, without Raylib or a C compiler; "
+                             "a later play or --build-only uses this C if its inputs did not change")
     parser.add_argument("--compiler-log", type=Path,
                         help="create a new JSONL file outside --output-root with each compiler attempt; empty if no compile runs")
     parser.add_argument("--compiler-cache-report", action="store_true",
                         help="with --compiler-log, request body/control-flow cache counts; changes compiler defines, not full profiling")
-    parser.add_argument("--build-only", action="store_true", help="link the native executable without opening a window")
+    parser.add_argument("--build-only", action="store_true",
+                        help="prepare the game without opening a window: use a finished compile of the current "
+                             "source, or run Haxe if there is none, then build the executable")
     parser.add_argument("--smoke", action="store_true", help="render three real frames, require timely exit, and do not wait for input")
     parser.add_argument(
         "--content-feedback",
@@ -4393,6 +4661,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--pilot",
         choices=PILOT_NAMES,
         help="run one deterministic in-process input script, capture its visual checkpoint, and quit",
+    )
+    parser.add_argument(
+        "--user-folder",
+        type=Path,
+        help=(
+            "folder for player-made worlds; ordinary play uses the player's own folder by default, "
+            "and pilots or agent sessions use an empty isolated folder"
+        ),
     )
     parser.add_argument(
         "--agent-session",
@@ -4456,7 +4732,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--no-build-cache",
         action="store_true",
-        help="bypass the unchanged executable fast path while retaining normal Haxe-server policy",
+        help="compile again even if a finished build matches, while retaining normal Haxe-server policy",
     )
     parser.add_argument(
         "--cold",
@@ -4480,7 +4756,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--haxe-timeout-seconds",
         type=int,
         default=120,
-        help="bounded Haxe-to-C timeout for unusually slow hosts (default: 120)",
+        help=(
+            f"bounded Haxe-to-C timeout for unusually slow hosts (default: 120, at most {MAX_HAXE_TIMEOUT_SECONDS}; "
+            f"with --build-only or --compile-only at most {MAX_PREPARE_HAXE_TIMEOUT_SECONDS})"
+        ),
     )
     parser.add_argument(
         "--stop-haxe-server",
@@ -4505,6 +4784,88 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--prebuilt-raylib-build", type=Path, help="verified build produced by the matching Raylib integration lane")
     parser.add_argument("--prebuilt-raylib-report", type=Path, help="normalized report for the verified prebuilt Raylib library")
     return parser.parse_args(argv)
+
+
+def longer_limit_advice(args: argparse.Namespace) -> str:
+    """Name the longest Haxe limit that the selected kind of command accepts."""
+
+    if args.build_only or args.compile_only:
+        return f"this command accepts --haxe-timeout-seconds up to {MAX_PREPARE_HAXE_TIMEOUT_SECONDS}"
+    if args.pilot is not None or args.smoke or args.agent_session:
+        return (
+            f"a pilot accepts --haxe-timeout-seconds up to {MAX_HAXE_TIMEOUT_SECONDS}; "
+            "above that, wait until the computer is less busy"
+        )
+    return (
+        "to allow more time, prepare the game first with "
+        f"--build-only --haxe-timeout-seconds {MAX_PREPARE_HAXE_TIMEOUT_SECONDS}, then play"
+    )
+
+
+def record_generation_inputs(
+    args: argparse.Namespace,
+    generation: PublishedGeneration,
+    *,
+    before: dict[str, object],
+    identities: dict[str, tuple[int, int, int]],
+    platform_name: str,
+    selected_pilot: str | None,
+    server_lease: HaxeServerLease | None,
+) -> bool:
+    """Write the receipt of a finished compile, unless its origin is uncertain.
+
+    ``before`` holds the content hashes and ``identities`` the change times from
+    the start of the compile. Both must still match. Without a receipt the C
+    stays usable for diagnosis, and the next command compiles again. That is
+    slower but cannot present old C as current. A receipt that cannot be stored
+    has the same effect: it must not discard a finished compile.
+
+    Return false when an input was written during the compile although its
+    content is the same again. A running Haxe server can still hold the
+    temporary text, so the caller must stop a server that it owns.
+    """
+
+    unchanged = True
+
+    if server_lease is not None and not server_lease.owned:
+        reason = "a borrowed Haxe server cannot prove which source it used"
+    else:
+        try:
+            after = play_generation_request(
+                args, platform_name=platform_name, selected_pilot=selected_pilot
+            )
+            reason = request_difference(before, after)
+            if reason is None:
+                touched = touched_input(identities, input_identities(haxe_generation_inputs()))
+                if touched is None:
+                    write_generation_receipt(generation, before)
+                    return True
+                unchanged = False
+                reason = f"file written and restored: {touched}"
+            reason = f"inputs changed during the compile ({reason})"
+        except (OSError, BuildStateFailure, HaxeServerFailure, PlayFailure) as error:
+            reason = f"its inputs could not be recorded ({error})"
+    print(f"caxecraft: the next command will compile again: {reason}")
+    return unchanged
+
+
+def share_finished_compile(
+    generation: PublishedGeneration, platform_name: str, output_root: Path
+) -> None:
+    """Offer a compile to other worktrees. A problem never harms this build."""
+
+    if not (generation.root / RECEIPT_FILE).is_file():
+        return
+    try:
+        share_generation(
+            shared_store(os.environ, platform_name),
+            generation,
+            worktree_paths=(str(ROOT), str(output_root)),
+            home=os.path.expanduser("~"),
+        )
+        print("caxecraft: shared the finished Haxe-to-C compile with other worktrees")
+    except (OSError, GenerationFailure) as error:
+        print(f"caxecraft: did not share the finished compile: {error}")
 
 
 def stop_owned_server_after_failure(
@@ -4576,6 +4937,15 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
         nonlocal server_lease
         server_lease = lease
 
+    # An explicit request for fresh evidence must compile. --haxe-server off
+    # alone only selects how a needed compile runs. --build-only prepares the
+    # game, so an inherited HAXE_NO_SERVER does not make it repeat finished work.
+    fresh_haxe = (
+        args.cold
+        or args.no_build_cache
+        or args.benchmark_renderer
+        or (os.environ.get("HAXE_NO_SERVER") == "1" and not args.build_only)
+    )
     try:
         if args.cold:
             os.environ["HAXE_NO_SERVER"] = "1"
@@ -4586,6 +4956,9 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             raise PlayFailure(
                 "--haxe-server attach requires --haxe-server-endpoint"
             )
+        if args.haxe_server == "attach" and args.benchmark_renderer:
+            # The benchmark needs a build record, and this server cannot give one.
+            raise PlayFailure("--benchmark-renderer cannot use --haxe-server attach")
         if args.haxe_server != "attach" and args.haxe_server_endpoint is not None:
             raise PlayFailure(
                 "--haxe-server-endpoint is accepted only with --haxe-server attach"
@@ -4594,8 +4967,15 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             os.environ["HAXE_NO_SERVER"] = "1"
         if args.native_jobs < 1 or args.native_jobs > 32:
             raise PlayFailure("--native-jobs must be between 1 and 32")
-        if args.haxe_timeout_seconds < 1 or args.haxe_timeout_seconds > 600:
-            raise PlayFailure("--haxe-timeout-seconds must be between 1 and 600")
+        timeout_limit = (
+            MAX_PREPARE_HAXE_TIMEOUT_SECONDS
+            if args.build_only or args.compile_only
+            else MAX_HAXE_TIMEOUT_SECONDS
+        )
+        if args.haxe_timeout_seconds < 1 or args.haxe_timeout_seconds > timeout_limit:
+            raise PlayFailure(
+                f"--haxe-timeout-seconds must be between 1 and {timeout_limit}; {longer_limit_advice(args)}"
+            )
         if args.validate_only and not args.content_feedback:
             raise PlayFailure("--validate-only is available only with --content-feedback")
         if args.agent_session and (args.content_feedback or args.smoke or args.pilot is not None):
@@ -4642,7 +5022,10 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
         if args.smoke and args.pilot is not None:
             raise PlayFailure("--smoke is the launch-smoke pilot alias and cannot be combined with --pilot")
         if (args.smoke or args.pilot is not None or args.agent_session) and (args.check_snapshots or args.compile_only or args.build_only):
-            raise PlayFailure("a running smoke/pilot cannot be combined with a non-running mode")
+            raise PlayFailure(
+                "a running smoke/pilot cannot be combined with a non-running mode; "
+                "run the pilot command alone, because it prepares its own build"
+            )
         if args.sanitizers and args.compile_only:
             raise PlayFailure("--sanitizers requires a native build and cannot be combined with --compile-only")
         if args.sanitizers and args.check_snapshots:
@@ -4726,13 +5109,17 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
         variant_lock.__enter__()
         generated = output_root / "generated"
         executable = output_root / "bin" / ("caxecraft.exe" if platform_name == "windows" else "caxecraft")
+        if not args.compile_only:
+            # Before the compile: the native link already writes into this folder.
+            refuse_linked_bin(executable.parent)
         requested_snapshot: dict[str, object] | None = None
-        build_only_request_matches = False
+        reuse_generation = False
         reusable_profile = not args.sanitizers
         if reusable_profile and not args.compile_only:
             snapshot_started = time.monotonic()
             print("caxecraft: preparing build request and input inventory", flush=True)
             try:
+                requested_identities = input_identities(play_build_inputs(args))
                 requested_snapshot = play_request_snapshot(
                     args,
                     platform_name=platform_name,
@@ -4745,11 +5132,8 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             fast_path_eligible = not args.build_only and (
                 not args.rebuild_raylib
                 and not args.rebuild_raygui
-                and not args.benchmark_renderer
-                and not args.no_build_cache
-                and not args.cold
                 and args.native_cache != "off"
-                and os.environ.get("HAXE_NO_SERVER") != "1"
+                and not fresh_haxe
             )
             if fast_path_eligible:
                 validation_started = time.monotonic()
@@ -4767,6 +5151,12 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                 validation_ms = (time.monotonic() - validation_started) * 1000.0
                 if decision is not None and decision.hit:
                     stage_content_catalogs(executable.parent, runtime_pilot=args.piloscript)
+                    stage_user_folder(
+                        executable.parent,
+                        requested=args.user_folder,
+                        platform_name=platform_name,
+                        isolated=selected_pilot is not None,
+                    )
                     total_ms = snapshot_ms + validation_ms
                     print(
                         "caxecraft: unchanged build hit; reused generated C, native executable, "
@@ -4776,26 +5166,44 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                         print("caxecraft: launching; press Q to quit")
                         return subprocess.run([str(executable)], cwd=executable.parent, check=False).returncode
                     # Keep the graphical assertions below, but skip Haxe. The
-                    # build-only branch revalidates generated structure and the
+                    # reuse branch revalidates generated structure and the
                     # native cache rechecks every compiler dependency before
                     # the two bounded pilot runs.
-                    args.build_only = True
-                if not args.build_only:
+                    reuse_generation = True
+                else:
                     miss_reason = generation_miss if decision is None else decision.reason
                     print(f"caxecraft: unchanged build miss: {miss_reason}")
-        if args.build_only:
-            generated = current_generation(output_root).generated
-            if requested_snapshot is not None:
-                request_decision = validate_request_reuse(
-                    state_path=output_root / PLAY_BUILD_STATE,
-                    current_request=requested_snapshot,
-                )
-                build_only_request_matches = request_decision.hit
-                if not request_decision.hit:
-                    print(
-                        "caxecraft: build-only will not publish reusable state: "
-                        + request_decision.reason
-                    )
+        if not reuse_generation:
+            # The playable build is not complete, but its Haxe-to-C part may be.
+            generation_identities = input_identities(haxe_generation_inputs())
+            generation_request = play_generation_request(
+                args, platform_name=platform_name, selected_pilot=selected_pilot
+            )
+            if not args.compile_only and not fresh_haxe:
+                try:
+                    finished = current_generation(output_root)
+                    generated = finished.generated
+                    mismatch = generation_mismatch(finished, generation_request)
+                except GenerationFailure as error:
+                    mismatch = str(error)
+                if mismatch is None:
+                    reuse_generation = True
+                    print("caxecraft: reusing the finished Haxe-to-C compile of the current source")
+                else:
+                    try:
+                        generated = take_shared_generation(
+                            shared_store(os.environ, platform_name), output_root, generation_request
+                        ).generated
+                        reuse_generation = True
+                        print(
+                            "caxecraft: reusing a finished Haxe-to-C compile from "
+                            "another worktree or an earlier source state"
+                        )
+                    except (OSError, GenerationFailure) as error:
+                        mismatch = f"{mismatch}; {error}"
+                if not reuse_generation:
+                    print(f"caxecraft: Haxe-to-C compile needed: {mismatch}")
+        if reuse_generation:
             manifest = validate_compiled_haxe(
                 generated,
                 layout=args.layout,
@@ -4852,6 +5260,16 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                        if compiler_log is not None else {}),
                 )
                 generation = finalize_transaction(output_root, transaction)
+                if not record_generation_inputs(
+                    args,
+                    generation,
+                    before=generation_request,
+                    identities=generation_identities,
+                    platform_name=platform_name,
+                    selected_pilot=selected_pilot,
+                    server_lease=server_lease,
+                ):
+                    stop_owned_server_after_failure(server_owner, server_lease)
                 generation = publish_pointer(output_root, generation)
                 generated = generation.generated
             except BaseException as failure:
@@ -4870,6 +5288,11 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                         "server termination could not be confirmed",
                         file=sys.stderr,
                     )
+                if isinstance(failure.__cause__, subprocess.TimeoutExpired):
+                    print(
+                        f"caxecraft: an unfinished compile cannot be kept; {longer_limit_advice(args)}",
+                        file=sys.stderr,
+                    )
                 if isinstance(failure, _LeasePublicationFailure):
                     raise failure.failure.with_traceback(failure.failure.__traceback__)
                 raise
@@ -4879,6 +5302,7 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                 finally:
                     server_request_lock = None
             print(f"caxecraft: generated {args.layout} C project at {generated}")
+            share_finished_compile(generation, platform_name, output_base)
         if args.compile_only:
             print("caxecraft: compile-only proof passed (direct C with reviewed selective hxrt plan)")
             return 0
@@ -4965,11 +5389,14 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
         )
         stage_runtime_assets(executable.parent)
         stage_content_catalogs(executable.parent, runtime_pilot=args.piloscript)
-        print(f"caxecraft: built native executable at {executable}")
-        can_publish_reusable_state = requested_snapshot is not None and (
-            not args.build_only or build_only_request_matches
+        stage_user_folder(
+            executable.parent,
+            requested=args.user_folder,
+            platform_name=platform_name,
+            isolated=selected_pilot is not None,
         )
-        if can_publish_reusable_state and requested_snapshot is not None:
+        print(f"caxecraft: built native executable at {executable}")
+        if requested_snapshot is not None:
             final_snapshot = play_request_snapshot(
                 args,
                 platform_name=platform_name,
@@ -4981,6 +5408,14 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                     "Caxecraft build inputs changed while the build was running; "
                     "the executable was not published as reusable"
                 )
+            # The recorded content is current, but a compiler may have read other
+            # bytes. This command can finish; the next one must not trust it.
+            touched = touched_input(requested_identities, input_identities(play_build_inputs(args)))
+            doubt = (
+                "the C came from a borrowed Haxe server"
+                if server_lease is not None and not server_lease.owned
+                else f"written during the build: {touched}" if touched is not None else None
+            )
             try:
                 state = build_state(
                     request=requested_snapshot,
@@ -4992,15 +5427,16 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
                         raygui_library=raygui_library,
                     ),
                 )
-                atomic_write_state(output_root / PLAY_BUILD_STATE, state)
+                if doubt is None:
+                    atomic_write_state(output_root / PLAY_BUILD_STATE, state)
             except BuildStateFailure as error:
                 raise PlayFailure(str(error)) from error
-            print(f"caxecraft: published unchanged-build state at {output_root / PLAY_BUILD_STATE}")
-        elif requested_snapshot is not None and args.build_only:
             print(
-                "caxecraft: build-only kept the prior reusable state because its build request did not match"
+                f"caxecraft: published unchanged-build state at {output_root / PLAY_BUILD_STATE}"
+                if doubt is None
+                else f"caxecraft: unchanged-build state not kept; {doubt}"
             )
-        if args.build_only and selected_pilot is None:
+        if args.build_only:
             return 0
         if args.agent_session:
             print("caxecraft: live agent session ready; send one JSON envelope per line", flush=True)
@@ -5048,11 +5484,14 @@ def run_play(args: argparse.Namespace, *, compiler_log: TextIO | None = None) ->
             height = 0
             repetitions = 7 if args.benchmark_renderer else 2
             for repeat in range(repetitions):
-                # Native editor Save intentionally changes the staged package. Restore the
-                # reviewed source package before each repeat so determinism compares two
-                # independent creator journeys instead of replaying edits on prior output.
-                if selected_pilot == "editor-shell":
-                    stage_content_catalogs(executable.parent, runtime_pilot=args.piloscript)
+                # Each repeat starts without worlds from the previous repeat, so
+                # determinism compares two independent journeys.
+                stage_user_folder(
+                    executable.parent,
+                    requested=args.user_folder,
+                    platform_name=platform_name,
+                    isolated=True,
+                )
                 report, width, height, screenshot_hash, sample_supporting_hashes = run_pilot_sample(
                     executable=executable,
                     pilot=selected_pilot,

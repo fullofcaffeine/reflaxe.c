@@ -291,6 +291,26 @@ class RaylibProvisioningTests(unittest.TestCase):
         with self.assertRaisesRegex(ProvisionFailure, "upstream.release"):
             validate_lock(lock)
 
+    def test_only_the_desktop_configuration_contains_the_audio_module(self) -> None:
+        # A build that renders without a window must never open a sound device.
+        # Leaving the module out makes that a link fact, not a runtime promise.
+        lock = load_lock()
+        for platform_name in ("linux", "macos", "windows"):
+            self.assertIn(
+                "SUPPORT_MODULE_RAUDIO=ON",
+                configuration_definitions(lock, platform_name, "desktop"),
+            )
+            self.assertIn(
+                "SUPPORT_MODULE_RAUDIO=OFF",
+                configuration_definitions(lock, platform_name, "memory-software"),
+            )
+
+        lock = copy.deepcopy(load_lock())
+        definitions = lock["configurations"]["memory-software"]["cmakeDefinitions"]
+        definitions[definitions.index("SUPPORT_MODULE_RAUDIO=OFF")] = "SUPPORT_MODULE_RAUDIO=ON"
+        with self.assertRaisesRegex(ProvisionFailure, "CMake definitions drifted"):
+            validate_lock(lock)
+
     def test_repository_lock_rejects_pin_configuration_and_link_drift(self) -> None:
         cases: list[tuple[str, dict[str, object], str]] = []
 
@@ -307,7 +327,7 @@ class RaylibProvisioningTests(unittest.TestCase):
         self.assertIsInstance(desktop, dict)
         definitions = desktop["cmakeDefinitions"]
         self.assertIsInstance(definitions, list)
-        definitions.remove("SUPPORT_MODULE_RAUDIO=OFF")
+        definitions.remove("SUPPORT_MODULE_RAUDIO=ON")
         cases.append(("configuration", configuration, "CMake definitions drifted"))
 
         link = copy.deepcopy(load_lock())

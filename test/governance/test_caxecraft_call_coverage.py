@@ -8,6 +8,7 @@ receipt in its temporary owner; explicit --evidence-dir retains those files.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import shlex
@@ -35,7 +36,8 @@ class ClosureContracts(unittest.TestCase):
         self.root = (RETAINED_EVIDENCE / self._testMethodName if RETAINED_EVIDENCE
                      else Path(self.temporary.name))
         self.root.mkdir(parents=True, exist_ok=True)
-        compiler = shutil.which("clang")
+        # Name the verified Clang here; the other tests keep the one on PATH.
+        compiler = shutil.which(os.environ.get("HXC_COVERAGE_CLANG", "clang"))
         if compiler is None:
             self.fail("actual C coverage controls require Clang")
         self.compiler = Path(compiler)

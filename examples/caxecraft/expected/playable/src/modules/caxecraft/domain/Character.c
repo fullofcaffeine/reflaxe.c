@@ -31,6 +31,57 @@ struct hxc_caxecraft_domain_Character hxc_caxecraft_domain_Character_empty(void)
   return (struct hxc_caxecraft_domain_Character){ .hxc_aquatic = hxc_l_tmp_call_result_n3, .hxc_aquaticProfile = hxc_l_tmp_load_result_n4, .hxc_body = hxc_l_tmp_call_result_n1, .hxc_id = 0, .hxc_vitals = hxc_l_tmp_call_result_n5 };
 }
 
+bool hxc_caxecraft_domain_Character_ranOnDryGround(struct hxc_caxecraft_domain_Character hxc_l_before, struct hxc_caxecraft_domain_CharacterIntent hxc_l_intent, struct hxc_caxecraft_domain_Character hxc_l_after)
+{
+  bool hxc_l_tmp = { 0 };
+  bool hxc_l_tmp_short_circuit_result_n4 = hxc_l_before.hxc_vitals.hxc_health > 0;
+  if (hxc_l_before.hxc_vitals.hxc_health > 0)
+  {
+    hxc_l_tmp_short_circuit_result_n4 = hxc_l_before.hxc_aquatic.hxc_medium == 0;
+  }
+  bool hxc_l_tmp_short_circuit_load_result_n4 = hxc_l_tmp_short_circuit_result_n4;
+  bool hxc_l_tmp_short_circuit_result_n5 = hxc_l_tmp_short_circuit_load_result_n4;
+  if (hxc_l_tmp_short_circuit_load_result_n4)
+  {
+    hxc_l_tmp_short_circuit_result_n5 = hxc_l_after.hxc_aquatic.hxc_medium == 0;
+  }
+  if (hxc_l_tmp_short_circuit_result_n5)
+  {
+    struct hxc_caxecraft_domain_CharacterBody hxc_l_state = hxc_l_before.hxc_body;
+    struct hxc_caxecraft_domain_StepInput hxc_l_tmp_call_result_n13 = hxc_caxecraft_domain_CharacterPhysics_input(hxc_l_intent.hxc_moveX, hxc_l_intent.hxc_moveZ, hxc_l_intent.hxc_jump, hxc_l_intent.hxc_run);
+    struct hxc_caxecraft_domain_StepInput hxc_l_command = hxc_l_tmp_call_result_n13;
+    bool hxc_l_tmp_record_field_load_result_n14 = hxc_l_command.hxc_run;
+    bool hxc_l_tmp_short_circuit_result_n8 = hxc_l_tmp_record_field_load_result_n14;
+    if (hxc_l_tmp_record_field_load_result_n14)
+    {
+      hxc_l_tmp_short_circuit_result_n8 = hxc_l_state.hxc_grounded;
+    }
+    bool hxc_l_tmp_short_circuit_load_result_n16 = hxc_l_tmp_short_circuit_result_n8;
+    bool hxc_l_tmp_short_circuit_result_n9 = hxc_l_tmp_short_circuit_load_result_n16;
+    if (hxc_l_tmp_short_circuit_load_result_n16)
+    {
+      hxc_l_tmp_short_circuit_result_n9 = !hxc_l_command.hxc_jump;
+    }
+    hxc_l_tmp = hxc_l_tmp_short_circuit_result_n9;
+  }
+  else
+  {
+    hxc_l_tmp = false;
+  }
+  bool hxc_l_tmp_load_result_n19 = hxc_l_tmp;
+  bool hxc_l_tmp_short_circuit_result_n10 = hxc_l_tmp_load_result_n19;
+  if (hxc_l_tmp_load_result_n19)
+  {
+    bool hxc_l_tmp_short_circuit_result_n11 = hxc_l_after.hxc_body.hxc_velocityX != 0.0;
+    if (!(hxc_l_after.hxc_body.hxc_velocityX != 0.0))
+    {
+      hxc_l_tmp_short_circuit_result_n11 = hxc_l_after.hxc_body.hxc_velocityZ != 0.0;
+    }
+    hxc_l_tmp_short_circuit_result_n10 = hxc_l_tmp_short_circuit_result_n11;
+  }
+  return hxc_l_tmp_short_circuit_result_n10;
+}
+
 struct hxc_caxecraft_domain_Character hxc_caxecraft_domain_Character_reviveAt(struct hxc_caxecraft_domain_Character hxc_l_original, struct hxc_caxecraft_domain_CharacterBody hxc_l_body)
 {
   int32_t hxc_l_original1 = hxc_l_original.hxc_id;

@@ -21,14 +21,15 @@ action 8 menu-confirm
 expect 8 objective objective.ask-nia
 
 # Pass beneath the root arch, follow the road west, and meet Nia at its bend.
-# She points out the old ravine winch that Ceesh built into the snow shrine.
+# She points the player to Ceesh's wheel, which opens the stone gate in front
+# of the wooden bridge.
 hold 9 27 forward-jump
 hold 28 93 left
 action 95 interact
 expect 98 objective objective.turn-winch
 
-# Read both lines of Nia's dialogue, continue west into the snow shelf, then
-# climb to the winch. Turning it lowers the timber bridge.
+# Close Nia's message, continue west, then climb to the wheel and turn it. The
+# stone gate opens.
 action 99 interact
 action 105 interact
 hold 106 201 left
@@ -36,10 +37,10 @@ hold 202 243 forward-jump
 action 245 interact
 expect 249 objective objective.reach-overlook
 
-# Close both lines of the winch message and cross the opened bridge. The three
-# signal stones sit on the natural climb in Nia's wave, forge, flame order;
-# land after the last hop and step forward before using the flame stone, and
-# read both lines of the solved message before seeking Ashfall.
+# Close the wheel message and cross the wooden bridge. The three marks stand on
+# the climb in the order of the goal: RIVER, MOON, FLAME. Land after the last
+# hop and step forward before using the FLAME mark. The second gate opens.
+# Close that message, go through the gate and take the gold lantern.
 action 258 interact
 action 264 interact
 hold 265 290 forward-jump
@@ -56,8 +57,8 @@ hold 338 354 forward-jump
 hold 355 359 left
 expect 361 objective objective.seek-ashfall
 
-# Return down the same route. The open bridge must not trap the player at the
-# reward shelf. The final review frame shows the recovered route without
+# Go back down the same way. The open gate must not trap the player beside the
+# lantern. The final review frame shows the recovered route without
 # coupling this content journey to one exact block coordinate.
 hold 364 420 backward-jump
 
