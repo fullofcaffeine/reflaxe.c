@@ -100,6 +100,10 @@ class BodyFunctionReplayCacheProbe {
 		CBodyFunctionReplayCache.beginRequest(false);
 		CBodyFunctionReplayCache.settleProgramRevision("program-b");
 		final disabled = CBodyFunctionReplayCache.resolve("function.demo", identity("input-a"), () -> build("function.demo"));
+		final buildsBeforeMissingKey = builds;
+		final withoutKey = CBodyFunctionReplayCache.resolve("function.demo", null, () -> build("function.demo"));
+		require(!withoutKey.reused && builds == buildsBeforeMissingKey + 1, "disabled replay did not build a function without a key");
+		builds = buildsBeforeMissingKey;
 		require(!disabled.reused && builds == 4, "disabled replay skipped authoritative construction");
 		final disabledStats = CBodyFunctionReplayCache.completeRequest();
 		require(!disabledStats.enabled
@@ -111,6 +115,13 @@ class BodyFunctionReplayCacheProbe {
 
 		CBodyFunctionReplayCache.beginRequest(true);
 		CBodyFunctionReplayCache.settleProgramRevision("program-b");
+		var missingKeyRejected = false;
+		try {
+			CBodyFunctionReplayCache.resolve("function.demo", null, () -> build("unexpected"));
+		} catch (error:haxe.Exception) {
+			missingKeyRejected = error.message.indexOf("requires a canonical typed input") >= 0;
+		}
+		require(missingKeyRejected, "enabled replay accepted a function without a key");
 		final afterDisabled = CBodyFunctionReplayCache.resolve("function.demo", identity("input-a"), () -> build("unexpected"));
 		require(afterDisabled.reused && builds == 4, "disabled request replaced the prior generation");
 		CBodyFunctionReplayCache.completeRequest();

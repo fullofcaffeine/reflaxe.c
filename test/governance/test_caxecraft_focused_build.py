@@ -63,6 +63,23 @@ def is_active(pid: int) -> bool:
     return bool(state) and not state.startswith("Z")
 
 
+def system_compiler() -> str | None:
+    """Return the C compiler for the one real build, or None when there is none.
+
+    On macOS this is the system Clang where it exists, whatever PATH says. A
+    commit can put a separate LLVM first on PATH. Its Clang makes the linker
+    load LLVM's libLTO library, and on a busy Mac that link of five tiny files
+    once took longer than the complete time limit of the build. This test
+    checks the runner and not that library. Everywhere else, and on a Mac
+    without the system Clang, the first clang or gcc on PATH is used.
+    """
+
+    system_clang = Path("/usr/bin/clang")
+    if sys.platform == "darwin" and system_clang.is_file():
+        return str(system_clang)
+    return shutil.which("clang") or shutil.which("gcc")
+
+
 class StageTests(unittest.TestCase):
     """Check the scheduler with real processes."""
 
@@ -297,9 +314,9 @@ class FocusedBuildTests(unittest.TestCase):
         normal, sanitized = ({command[-1] for command in call.args[0][0]} for call in stages.call_args_list)
         self.assertFalse(normal & sanitized)
 
-    @unittest.skipUnless(shutil.which("clang") or shutil.which("gcc"), "needs a C compiler")
+    @unittest.skipUnless(system_compiler(), "needs a C compiler")
     def test_a_real_build_runs_and_reports_the_first_broken_file(self) -> None:
-        compiler = shutil.which("clang") or shutil.which("gcc")
+        compiler = system_compiler()
         result = subprocess.run([str(self.build(compiler, "app"))], check=False, timeout=60)
         self.assertEqual(result.returncode, 2 + 2 + 2 + 5)
         for source in self.sources:

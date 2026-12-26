@@ -2,6 +2,7 @@ package reflaxe.c.frontend;
 
 #if (macro || reflaxe_runtime)
 import reflaxe.c.CContentDigest.sha256Hex;
+import reflaxe.c.CSingleRequestMode;
 import haxe.macro.Context;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type.TypedExpr;
@@ -83,8 +84,13 @@ class TypedFunctionSourceProvenance {
 		The traversal is structural and deterministic. If one cached compiler shape
 		collapses distinct authored ranges onto the same current position, recovery
 		fails instead of choosing a plausible but incorrect source span.
+
+		`CSingleRequestMode` returns an empty plan. The first request of a process
+		always has authoritative positions, and nobody reads the text or the order.
 	**/
 	public function plan(declarationPath:String, fieldName:String, declarationPosition:Position, expression:TypedExpr):TypedFunctionSourcePlan {
+		if (CSingleRequestMode.isActive())
+			return {canonicalTypedExpressionText: "", expressionPositions: [], positionOverrides: []};
 		final positions:Array<Position> = [];
 		function visit(value:TypedExpr):Void {
 			positions.push(value.pos);

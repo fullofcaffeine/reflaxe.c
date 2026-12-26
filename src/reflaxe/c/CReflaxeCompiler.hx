@@ -61,6 +61,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		// expressions now as well: the framework may replace field expressions
 		// during later callback preprocessing.
 		CPhaseTiming.beginRequest();
+		CSingleRequestMode.beginRequest();
 		final capturedModules = moduleTypes.copy();
 		if (Context.defined("reflaxe_c_test_reverse_typed_modules")) {
 			capturedModules.reverse();
@@ -88,10 +89,12 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		final profile = ProfileResolver.resolve();
 		final buildMode = BuildModeResolver.resolve(profile);
 		CPhaseTiming.describeRequest(Std.string(profile), Std.string(buildMode));
-		GeneratedFileDigestCache.beginRequest(!Context.defined(GeneratedFileDigestCache.DISABLE_DEFINE));
-		CBodyControlFlowPlanCache.beginRequest(!Context.defined(CBodyControlFlowPlanCache.DISABLE_DEFINE));
-		CBodyFunctionReplayCache.beginRequest(!Context.defined(CBodyFunctionReplayCache.DISABLE_DEFINE));
-		CSymbolRegistry.beginCacheRequest(!Context.defined(CSymbolRegistry.DISABLE_CACHE_DEFINE));
+		// These caches only help a later request of the same process.
+		final keepsEvidence = !CSingleRequestMode.isActive();
+		GeneratedFileDigestCache.beginRequest(keepsEvidence && !Context.defined(GeneratedFileDigestCache.DISABLE_DEFINE));
+		CBodyControlFlowPlanCache.beginRequest(keepsEvidence && !Context.defined(CBodyControlFlowPlanCache.DISABLE_DEFINE));
+		CBodyFunctionReplayCache.beginRequest(keepsEvidence && !Context.defined(CBodyFunctionReplayCache.DISABLE_DEFINE));
+		CSymbolRegistry.beginCacheRequest(keepsEvidence && !Context.defined(CSymbolRegistry.DISABLE_CACHE_DEFINE));
 		CClassHierarchyMemo.beginRequest(!Context.defined(CClassHierarchyMemo.DISABLE_DEFINE));
 		compilationContext = new CompilationContext(profile, buildMode);
 		generatedFiles = [];
