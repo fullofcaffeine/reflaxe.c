@@ -228,6 +228,25 @@ function togglePause(screen:AppScreen):AppScreen {
 	};
 }
 
+/**
+ * Go from pause to the title when a level cannot go on as planned.
+ *
+ * The caller offers this only for a level with a problem. In a healthy level it
+ * would throw away progress without a question, so other screens and other
+ * reasons do not use it.
+ */
+function leavePausedLevel(screen:AppScreen):AppScreen {
+	return switch screen {
+		case Paused: Title;
+		case Title: Title;
+		case CampaignSelect: CampaignSelect;
+		case Playing: Playing;
+		case Loading: Loading;
+		case Editor: Editor;
+		case EditorTestPlay: EditorTestPlay;
+	};
+}
+
 /** Resume a paused game when the player explicitly recaptures the pointer. */
 function recapture(screen:AppScreen):AppScreen {
 	return switch screen {

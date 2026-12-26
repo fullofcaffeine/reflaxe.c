@@ -1,5 +1,9 @@
 package caxecraft.qa;
 
+import caxecraft.content.ContentPackageStore;
+import caxecraft.qa.KeyDoorProbe.checkKeyDoor;
+import caxecraft.qa.LevelProblemProbe.checkStoppedTestPlay;
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.editor.EditorActionPalette.availableScenarioActions;
 import caxecraft.editor.EditorBuildControls.EditorBuildPointerState;
 import caxecraft.editor.EditorBuildControls.EditorBuildPrompt;
@@ -254,6 +258,7 @@ final class EditorProbe {
 
 	static function main():Void {
 		checkActionPalette();
+		checkContentDefinedKeyDoor();
 		final protocolChecks = checkRevisionedProtocol() + checkTitleProtocol();
 		final focusChecks = checkFocusNavigation();
 		final navigationChecks = checkNavigationInput();
@@ -1987,6 +1992,26 @@ final class EditorProbe {
 				2.0) && close(objects[6].depth, 4.0) && objects[6].origin.x == 2 && objects[6].origin.y == 1 && objects[6].origin.z == 1,
 			"trigger projection changed its exact half-open authored bounds");
 		return 13;
+	}
+
+	/**
+		Play the content-defined key, the door, and full-hotbar gifts through real Test Play.
+
+		This lane runs under Eval only. haxe.c does not yet compile a function that
+		returns `Null<Bytes>`, which `KeyDoorProbe` uses while it extends the pack.
+	**/
+	static function checkContentDefinedKeyDoor():Void {
+		final store = switch ContentPackageStore.open(".", "caxecraft-key-door", ContentPackageStore.MAXIMUM_PACKAGE_BYTES) {
+			case PackageStoreOpened(value): value;
+			case PackageStoreRejected(_): throw "key and door fixture package is unavailable";
+		};
+		final failure = checkKeyDoor(store);
+		if (failure != 0)
+			throw "content-defined key and door failed at step " + failure;
+		final stoppedFailure = checkStoppedTestPlay(store);
+		if (stoppedFailure != 0)
+			throw "Test Play with a faulty rule failed at step " + stoppedFailure;
+		new GiftOverflowProbe(store).run();
 	}
 
 	static function checkActionPalette():Void {
@@ -5288,6 +5313,10 @@ private final class Registry implements ScenarioContentRegistry {
 	public function hasEntity(id:ContentId):Bool
 		return id.text() == "caxecraft:entity";
 
+	/** This fixture defines no companion. */
+	public function isCompanion(id:ContentId):Bool
+		return false;
+
 	public function hasNpc(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";
 
@@ -5311,4 +5340,13 @@ private final class Registry implements ScenarioContentRegistry {
 
 	public function maximumItemQuantity(id:ContentId):Int
 		return 64;
+
+	/** Every fixture item is only carried; focused rules read no other use. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition>
+		return hasItem(id) ? {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: NoItemUse,
+			placedBlock: Air
+		} : null;
 }

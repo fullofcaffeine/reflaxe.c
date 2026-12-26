@@ -109,6 +109,11 @@ function availableEditorAssets(registry:RuntimeContentRegistry, catalog:RuntimeU
 		if (id != null)
 			result.push(contentObjectEntry(registry, catalog, NpcAssets, id, EditorNpc(id), "npc-" + localId(id)));
 	}
+	for (index in 0...registry.companionCount()) {
+		final id = registry.companionIdAt(index);
+		if (id != null)
+			result.push(contentObjectEntry(registry, catalog, NpcAssets, id, EditorEnemy(id), "companion-" + localId(id)));
+	}
 	for (index in 0...registry.enemyCount()) {
 		final id = registry.enemyIdAt(index);
 		if (id != null) {

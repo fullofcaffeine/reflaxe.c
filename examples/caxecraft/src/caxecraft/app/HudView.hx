@@ -84,6 +84,9 @@ typedef HudView = {
 	/** Player-facing meaning of the nearest available authored interaction. */
 	final interactionPrompt:InteractionPrompt;
 
+	/** Localized answer, purr, or request text of a companion, or empty text. It comes after every other notice. */
+	final companionNotice:String;
+
 	/**
 		The warning that the banner announces this frame.
 
@@ -179,4 +182,13 @@ typedef HudFeedbackView = {
 
 	/** Whether the recovery decision should currently be shown. */
 	final recoveryVisible:Bool;
+
+	/** Localized message about a problem in this level, or empty text. */
+	final levelProblem:String;
+
+	/** Localized small sign while the rules are stopped and no message covers it, or empty text. */
+	final stoppedLevelSign:String;
+
+	/** Localized way back to the menu for a level with a problem, or empty text. */
+	final leaveLevelHelp:String;
 }

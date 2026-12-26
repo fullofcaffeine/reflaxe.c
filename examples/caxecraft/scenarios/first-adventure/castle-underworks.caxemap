@@ -8,8 +8,10 @@ locale en
   message adventure_tagline "FOLLOW BLUE WATER NORTH OR ASH SOUTH. STOP ONE POWER LINE. REACH THE ARCHIVE."
   message archive_body "THE FORGE ARCHIVE DOOR IS AHEAD. BROWSER IS PAST IT. THIS AREA IS NOW SAFE."
   message archive_title "THE FORGE ARCHIVE DOOR"
+  message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message cache_body "CEESH STORED EMERGENCY BERRIES BESIDE THE BLUE WATER PATH."
   message cache_title "CEESH'S EMERGENCY BERRIES"
+  message ceesh_archive "BROWSER'S POWER IS OFF. GO EAST THROUGH THE OPEN GATE. THE FORGE ARCHIVE IS THERE."
   message ceesh_briefing "BLUE WATER GOES NORTH. ASH MARKS THE SOUTH PATH. STOP EITHER POWER LINE. BOTH WAYS MEET AT THE ARCHIVE."
   message coolant_ready "THE BLUE WATER SWITCH STOPS BROWSER'S POWER. THE PATH TO THE ARCHIVE OPENS."
   message enemy_alert "EMBER WISP ALERT"
@@ -17,6 +19,7 @@ locale en
   message enemy_hit_warning "ATTACK COMING: DODGE"
   message enemy_windup "EMBER WISP GETS READY: DODGE"
   message guide_talk "E  TALK"
+  message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
   message object_use "E  USE"
   message objective_archive_body "FOLLOW THE WORK PATH TO THE FORGE ARCHIVE DOOR."
   message objective_archive_title "REACH THE FORGE ARCHIVE"
@@ -31,8 +34,10 @@ locale es-mx
   message adventure_tagline "SIGUE EL AGUA AZUL AL NORTE O LA CENIZA AL SUR. CORTA UNA LÍNEA. LLEGA AL ARCHIVO."
   message archive_body "LA PUERTA DEL ARCHIVO ESTÁ ADELANTE. BROWSER ESTÁ DETRÁS. ESTA ZONA YA ES SEGURA."
   message archive_title "LA PUERTA DEL ARCHIVO DE LA FORJA"
+  message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message cache_body "CEESH GUARDÓ BAYAS DE EMERGENCIA JUNTO AL CAMINO DEL AGUA AZUL."
   message cache_title "BAYAS DE EMERGENCIA DE CEESH"
+  message ceesh_archive "BROWSER YA NO TIENE ENERGÍA. VE AL ESTE POR LA PUERTA ABIERTA. AHÍ ESTÁ EL ARCHIVO DE LA FORJA."
   message ceesh_briefing "EL AGUA AZUL VA AL NORTE. LA CENIZA MARCA EL SUR. CORTA UNA LÍNEA. AMBOS CAMINOS LLEGAN AL ARCHIVO."
   message coolant_ready "EL INTERRUPTOR DEL AGUA CORTA LA ENERGÍA DE BROWSER. EL CAMINO AL ARCHIVO SE ABRE."
   message enemy_alert "FUEGO FATUO ALERTA"
@@ -40,6 +45,7 @@ locale es-mx
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL FUEGO FATUO SE PREPARA: ESQUIVA"
   message guide_talk "E  HABLAR"
+  message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
   message object_use "E  USAR"
   message objective_archive_body "SIGUE EL CAMINO DE TRABAJO HASTA LA PUERTA DEL ARCHIVO."
   message objective_archive_title "LLEGA AL ARCHIVO DE LA FORJA"
@@ -1859,6 +1865,9 @@ end dialogue
 dialogue dialogue.cache-found
   line speaker guide.ceesh message cache_body
 end dialogue
+dialogue dialogue.ceesh.archive
+  line speaker guide.ceesh message ceesh_archive
+end dialogue
 dialogue dialogue.ceesh.briefing
   line speaker guide.ceesh message ceesh_briefing
 end dialogue
@@ -1894,6 +1903,11 @@ rule rule.ceesh-briefing priority 90 repeat
   when interact guide.ceesh
   if (objective objective.isolate-wing active)
   do dialogue dialogue.ceesh.briefing
+end rule
+rule rule.ceesh-points-to-the-archive priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.reach-archive active)
+  do dialogue dialogue.ceesh.archive
 end rule
 rule rule.coolant-gallery-isolates-wing priority 100 once
   when interact underworks.coolant-relay

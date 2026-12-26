@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name adventure-journey
-frames 171
+frames 173
 
 # Enter Adventure and launch the campaign's real Evergrove entry level.
 action 0 menu-next
@@ -22,29 +22,32 @@ expect 2 objective objective.prologue
 expect 2 generation 3
 expect 2 publications 1
 
-# Walk to Nia, receive the western-road objective, and close the dialogue.
+# Walk to Nia, receive the western-road objective, and read both lines
+# of the dialogue: each line takes one press to finish and one to go on.
 hold 3 10 forward
 action 11 interact
 expect 15 dialogue dialogue.nia.welcome
 expect 15 objective objective.explore
 action 16 interact
 action 17 interact
+action 18 interact
+action 19 interact
 
 # Leave through Evergrove's authored west gate. This is the only expectation
 # needed for the compact introduction: detailed village tuning remains content.
-hold 18 81 left
-hold 82 97 backward
-hold 98 121 left-jump
-expect 126 screen playing
-expect 126 level western-falls
-expect 126 objective objective.find-fallskeeper
-expect 126 generation 4
-expect 126 publications 2
+hold 20 83 left
+hold 84 99 backward
+hold 100 123 left-jump
+expect 128 screen playing
+expect 128 level western-falls
+expect 128 objective objective.find-fallskeeper
+expect 128 generation 4
+expect 128 publications 2
 
-hold 127 160 turn-left
-action 161 toggle-camera
-action 162 pause
-checkpoint 162 capture final
-expect 162 screen paused
-expect 162 level western-falls
+hold 129 162 turn-left
+action 163 toggle-camera
+action 164 pause
+checkpoint 164 capture final
+expect 164 screen paused
+expect 164 level western-falls
 end

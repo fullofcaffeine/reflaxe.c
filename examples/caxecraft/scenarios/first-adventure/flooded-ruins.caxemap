@@ -10,6 +10,9 @@ locale en
   message air_pocket_title "CEESH'S SAFE AIR"
   message arrival_body "THE NORTH PATH HAS SAFE AIR. THE SOUTH PATH IS FASTER, BUT AN ENEMY GUARDS IT."
   message arrival_title "THE FLOODED MAIN HALL"
+  message attack_hit "COPPER STRIKE"
+  message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
+  message block_stack_full "NO ROOM FOR MORE BLOCKS: USE ONE FIRST"
   message enemy_alert "EMBER WISP ALERT"
   message enemy_dropped_items "THE EMBER WISP DROPPED A LANTERN"
   message enemy_hit_warning "ATTACK COMING: DODGE"
@@ -18,6 +21,7 @@ locale en
   message exit_title "DRY CASTLE TUNNEL"
   message fallskeeper_ruins "TIDEWEAVE GIVES YOU MORE TIME. FIND AIR, OR MOVE FAST."
   message guide_talk "E  TALK"
+  message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
   message object_use "E  USE"
   message objective_descend_body "SWIM INTO THE MAIN HALL. TIDEWEAVE GIVES YOU MORE AIR. THE HIGH NORTH CAVE IS SAFE."
   message objective_descend_title "ENTER THE FLOODED HALL"
@@ -25,6 +29,11 @@ locale en
   message objective_exit_title "REACH THE DRY CASTLE TUNNEL"
   message objective_lock_body "TAKE THE SAFE NORTH PATH OR THE FASTER SOUTH PATH. USE THE GLOWING TIDE SWITCH."
   message objective_lock_title "OPEN THE TIDE GATE"
+  message pickup_many "+2 BERRIES"
+  message pickup_one "+1 BERRY"
+  message player_fallen "HAXIRIO FELL"
+  message recovery_empty "NO BERRIES LEFT"
+  message recovery_used "BERRIES: +1 HEART"
   message scenario_title "Caxecraft: Flooded Ruins"
   message speaker_fallskeeper_name "Fallskeeper"
   message tide_lock_body "TIDEWEAVE STARTS THE SWITCH. THE CASTLE WATER GATE OPENS."
@@ -37,6 +46,9 @@ locale es-mx
   message air_pocket_title "AIRE SEGURO DE CEESH"
   message arrival_body "EL CAMINO NORTE TIENE AIRE. EL CAMINO SUR ES MÁS RÁPIDO, PERO UN ENEMIGO LO CUIDA."
   message arrival_title "LA SALA PRINCIPAL INUNDADA"
+  message attack_hit "GOLPE DE COBRE"
+  message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
+  message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
   message enemy_alert "FUEGO FATUO ALERTA"
   message enemy_dropped_items "EL FUEGO FATUO SOLTÓ UNA LINTERNA"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
@@ -45,6 +57,7 @@ locale es-mx
   message exit_title "TÚNEL SECO DEL CASTILLO"
   message fallskeeper_ruins "TIDEWEAVE TE DA MÁS TIEMPO. BUSCA AIRE O AVANZA RÁPIDO."
   message guide_talk "E  HABLAR"
+  message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
   message object_use "E  USAR"
   message objective_descend_body "NADA HACIA LA SALA PRINCIPAL. TIDEWEAVE TE DA MÁS AIRE. LA CUEVA ALTA DEL NORTE ES SEGURA."
   message objective_descend_title "ENTRA A LA SALA INUNDADA"
@@ -52,6 +65,11 @@ locale es-mx
   message objective_exit_title "LLEGA AL TÚNEL SECO DEL CASTILLO"
   message objective_lock_body "TOMA EL CAMINO NORTE SEGURO O EL CAMINO SUR RÁPIDO. USA EL INTERRUPTOR BRILLANTE."
   message objective_lock_title "ABRE LA PUERTA DE MAREA"
+  message pickup_many "+2 BAYAS"
+  message pickup_one "+1 BAYA"
+  message player_fallen "HAXIRIO CAYÓ"
+  message recovery_empty "NO QUEDAN BAYAS"
+  message recovery_used "BAYAS: +1 CORAZÓN"
   message scenario_title "Caxecraft: Ruinas Inundadas"
   message speaker_fallskeeper_name "Guardián de las Cataratas"
   message tide_lock_body "TIDEWEAVE ACTIVA EL INTERRUPTOR. LA PUERTA DEL AGUA SE ABRE."
@@ -1774,8 +1792,15 @@ end dialogue
 dialogue dialogue.castle-drain
   line narrator message exit_body
 end dialogue
+dialogue dialogue.fallskeeper.castle
+  line speaker guide.fallskeeper message objective_exit_body
+end dialogue
 dialogue dialogue.fallskeeper.ruins
   line speaker guide.fallskeeper message fallskeeper_ruins
+  line speaker guide.fallskeeper message objective_descend_body
+end dialogue
+dialogue dialogue.fallskeeper.tide-gate
+  line speaker guide.fallskeeper message objective_lock_body
 end dialogue
 dialogue dialogue.tide-lock
   line narrator message tide_lock_body
@@ -1810,6 +1835,12 @@ rule rule.air-pocket-found priority 80 once
   do dialogue dialogue.air-pocket
   do journal journal.air-pocket
 end rule
+rule rule.air-pocket-note-read priority 100 repeat
+  when interact landmark.air-pocket-note
+  if (always)
+  do set-object-state landmark.air-pocket-note caxecraft:entered
+  do dialogue dialogue.air-pocket
+end rule
 rule rule.castle-drain-reached priority 100 once
   when enter-zone zone.castle-drain
   if (objective objective.reach-castle active)
@@ -1817,6 +1848,21 @@ rule rule.castle-drain-reached priority 100 once
   do journal journal.castle-drain
   do objective objective.reach-castle complete
   do campaign-exit flooded-ruins-castle-drain
+end rule
+rule rule.fallskeeper-guides-the-dive priority 110 repeat
+  when interact guide.fallskeeper
+  if (objective objective.descend active)
+  do dialogue dialogue.fallskeeper.ruins
+end rule
+rule rule.fallskeeper-guides-the-exit priority 110 repeat
+  when interact guide.fallskeeper
+  if (objective objective.reach-castle active)
+  do dialogue dialogue.fallskeeper.castle
+end rule
+rule rule.fallskeeper-guides-the-tide-gate priority 110 repeat
+  when interact guide.fallskeeper
+  if (objective objective.open-lock active)
+  do dialogue dialogue.fallskeeper.tide-gate
 end rule
 rule rule.nave-arrival priority 100 once
   when enter-zone zone.nave-arrival

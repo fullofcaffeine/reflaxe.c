@@ -134,8 +134,8 @@ PLAYABLE_SNAPSHOT_FORMATS = {
     "playable/include/hxc/modules/caxecraft/app/TerrainChunkLayout.h": "header",
     "playable/include/hxc/modules/caxecraft/app/TerrainRenderer.h": "header",
     "playable/include/hxc/modules/caxecraft/gameplay/InventoryState.h": "header",
-    "playable/include/hxc/modules/caxecraft/gameplay/ItemKind.h": "header",
-    "playable/include/hxc/modules/caxecraft/gameplay/BerryDropState.h": "header",
+    "playable/include/hxc/modules/caxecraft/gameplay/ItemDefinition.h": "header",
+    "playable/include/hxc/modules/caxecraft/gameplay/ItemDropState.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerEvent.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerState.h": "header",
     "playable/include/hxc/modules/caxecraft/domain/ActorControllerTick.h": "header",
@@ -169,7 +169,7 @@ PLAYABLE_SNAPSHOT_FORMATS = {
     "playable/src/modules/caxecraft/content/ActorPublication.c": "c",
     "playable/src/modules/caxecraft/domain/ActorControllerScheduler.c": "c",
     "playable/src/modules/caxecraft/gameplay/Inventory.c": "c",
-    "playable/src/modules/caxecraft/gameplay/BerryDrop.c": "c",
+    "playable/src/modules/caxecraft/gameplay/ItemDrop.c": "c",
     "playable/src/modules/caxecraft/domain/Vitals.c": "c",
     "playable/src/modules/caxecraft/gameplay/Recovery.c": "c",
     "playable/src/modules/caxecraft/gameplay/Mining.c": "c",
@@ -1359,12 +1359,12 @@ def build_pilot_report(
     elif any(signed[index] != 0 for index in range(42, 50)):
         raise PlayFailure("non-editor pilot unexpectedly reported editor Test Play lifecycle state")
     if pilot == "aquatic-gear" and not (
-        aquatic_gear_equipped and submersion_observed and water_exit_observed and sand_mined_observed
+        submersion_observed and water_exit_observed and not aquatic_gear_equipped
     ):
         raise PlayFailure(
-            "aquatic-gear pilot did not complete the real gear/submerge/mine/exit path "
+            "aquatic-gear pilot did not swim the Evergrove stream without a suit "
             f"(gear={aquatic_gear_equipped}, submerged={submersion_observed}, "
-            f"sandMined={sand_mined_observed}, exited={water_exit_observed})"
+            f"exited={water_exit_observed})"
         )
     if pilot == "smooth-motion" and (
         not interpolation_observed
@@ -3108,14 +3108,17 @@ def validate_generated_playable(
         "unity": "src/program.c",
     }[layout]
     mining_source = generated.joinpath(mining_relative).read_text(encoding="utf-8")
-    # Start at the last spelling of the helper name: the earlier spelling is
-    # the call from `attempt`, while the last is the helper definition. This
-    # keeps the assertion valid in split, package, and unity layouts.
-    mining_start = mining_source.rfind("hxc_caxecraft_gameplay_Mining_collect(")
+    # Start at the definition, whose line begins with the result type. A call or
+    # prototype can precede it in the package and unity layouts.
+    mining_definitions = [
+        match.start()
+        for match in re.finditer(r"hxc_caxecraft_gameplay_Mining_attempt\([^;{]*\)\s*\{", mining_source)
+    ]
+    mining_start = mining_definitions[-1] if mining_definitions else -1
     mining_section = mining_source[mining_start:] if mining_start >= 0 else ""
     capacity_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_acceptedAmount(")
     removal_index = mining_section.find("hxc_caxecraft_domain_World_remove(")
-    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectBlock(")
+    collection_index = mining_section.find("hxc_caxecraft_gameplay_Inventory_collectItem(")
     if (
         mining_start < 0
         or min(capacity_index, removal_index, collection_index) < 0
@@ -3150,17 +3153,17 @@ def validate_generated_playable(
     if app.rfind("UnloadTexture(") > app.rfind("CloseWindow("):
         raise PlayFailure("generated Caxecraft app unloads a legacy texture after CloseWindow")
     draw_texture_count = combined.count("DrawTexturePro(")
-    # Title, wordmark, hotbar frame, item, and health-glyph helpers own the
-    # original five sites. The equipped-item badge adds one reviewed branch for
-    # each admitted item atlas. Campaign selection deliberately redraws the
-    # staged panorama and wordmark through the same two typed helpers. The
-    # conversation panel adds one checked legacy-entity portrait path and one
-    # manifest-owned runtime-atlas portrait path. Runtime loops still reuse
-    # those fixed sites; campaign rows and dialogue lines add no texture owner.
-    # The editor's atlas preview adds one shared site for its object icons.
-    if draw_texture_count != 12:
+    # The typed draw helpers are inline, so each caller of a helper is one site:
+    # - title screen and campaign menu: panorama and wordmark, two each (4);
+    # - CaxecraftAtlas: entity portrait, HUD glyph, and hotbar frame (3);
+    # - AuthoredItemRenderer: one branch for each built-in item atlas (2), shared
+    #   by the hotbar and the equipped-item badge;
+    # - RuntimeTextureAtlasCatalog: every pack-declared atlas (1);
+    # - the editor's object icons (1).
+    # Hotbar slots, campaign rows, and dialogue lines reuse these fixed sites.
+    if draw_texture_count != 11:
         raise PlayFailure(
-            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 12"
+            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 11"
         )
     billboard_count = combined.count("DrawBillboardRec(")
     # Actors and entity-backed stateful objects share one explicit 4x5 entity
@@ -4038,8 +4041,10 @@ def run_pilot_sample(
             # Some pilots deliberately finish under terrain or close to their
             # subject. Their semantic owner proves the destination. The host
             # still requires varied terrain, the HUD, and a nonblank scene.
+            # The swimming pilot ends on the stream bank with its view turned
+            # down and away from the sun. Its water flags are the evidence.
             expected_open_sky=pilot
-            not in ("move-jump-edit", "adventure-journey"),
+            not in ("move-jump-edit", "adventure-journey", "aquatic-gear"),
             # Runtime journeys can validly present snow, ash, desert, caves, or
             # modded terrain. Their script owns the level-specific expectation.
             expected_green_terrain=pilot != "adventure-journey",

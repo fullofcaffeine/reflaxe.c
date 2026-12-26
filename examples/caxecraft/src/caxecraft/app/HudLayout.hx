@@ -48,6 +48,12 @@ typedef HudLayout = {
 	/** Ten breath indicators above the action notice. */
 	final breath:HudRectangle;
 
+	/** Message about a problem in the level, between the crosshair and the breath row. */
+	final problem:HudRectangle;
+
+	/** Small sign below the goal that stays while the rules of the level are stopped. */
+	final stoppedSign:HudRectangle;
+
 	/** Crosshair plus its shape-based target ring at the viewport center. */
 	final crosshair:HudRectangle;
 
@@ -86,6 +92,9 @@ typedef HudModalLayout = {
 
 	/** Pause or journal panel selected by the caller's state. */
 	final pause:HudRectangle;
+
+	/** Way back to the menu, directly below the pause panel of a level with a problem. */
+	final leaveLevel:HudRectangle;
 
 	/** Defeat and recovery panel. */
 	final defeat:HudRectangle;
@@ -153,11 +162,15 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 	final alertX = alertFitsTop ? freeLeft + Std.int((freeWidth - alertWidth) / 2) : Std.int((width - alertWidth) / 2);
 	final alertY = alertFitsTop ? margin : topStatusBottom + 8;
 	final alert = rectangle(alertX, alertY, alertWidth, alertHeight);
-	final diagnosticsY = maximum(objective.y + objective.height, alert.y + alert.height) + 8;
+	final signY = maximum(objective.y + objective.height, alert.y + alert.height) + 8;
+	final signHeight = compact ? 48 : 52;
+	final diagnosticsY = signY + signHeight + 8;
 	final crosshairSize = compact ? 20 : 24;
 	final crosshairRingSize = crosshairSize + 6;
 	final breathWidth = 10 * 18 - 4;
 	final breathCenterY = actionY - (compact ? 14 : 18);
+	final problemWidth = compact ? 460 : 620;
+	final problemHeight = compact ? 62 : 78;
 	return {
 		compact: compact,
 		objective: objective,
@@ -167,6 +180,8 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 		alert: alert,
 		action: rectangle(Std.int((width - actionWidth) / 2), actionY, actionWidth, actionHeight),
 		breath: rectangle(Std.int((width - breathWidth) / 2), breathCenterY - 6, breathWidth, 12),
+		problem: rectangle(Std.int((width - problemWidth) / 2), breathCenterY - 14 - problemHeight, problemWidth, problemHeight),
+		stoppedSign: rectangle(margin, signY, objectiveWidth, signHeight),
 		crosshair: rectangle(Std.int((width - crosshairRingSize) / 2), Std.int((height - crosshairRingSize) / 2), crosshairRingSize, crosshairRingSize),
 		hotbar: rectangle(Std.int((width - hotbarWidth) / 2), hotbarY, hotbarWidth, slotSize),
 		slotSize: slotSize,
@@ -204,6 +219,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
 	final pauseHeight = hasJournal ? 220 : 96;
 	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
+	final leaveWidth = 620;
 	final defeatWidth = width - 24 < 500 ? width - 24 : 500;
 	return {
 		conversation: conversation,
@@ -211,6 +227,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 		conversationText: text,
 		conversationHelp: help,
 		pause: pause,
+		leaveLevel: rectangle(Std.int((width - leaveWidth) / 2), pause.y + pause.height + 10, leaveWidth, 56),
 		defeat: rectangle(Std.int((width - defeatWidth) / 2), Std.int((height - 148) / 2), defeatWidth, 148)
 	};
 }

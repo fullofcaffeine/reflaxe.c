@@ -51,7 +51,12 @@ typedef LevelPlayerOptions = {
 	/** Initial health admitted by the current local-player vitals model. */
 	final initialHealth:Int;
 
-	/** Fully validated movement and survival mechanics for this load request. */
+	/**
+		Fully validated movement and survival mechanics without any equipment.
+
+		A worn suit is not passed here. `PlayerBelongings` puts it on after the level
+		is published, because a prepared level can be older than the suit.
+	**/
 	final aquaticProfile:AquaticProfile;
 }
 

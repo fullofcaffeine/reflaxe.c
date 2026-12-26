@@ -538,7 +538,9 @@ outside the panel.
 The shared renderer-independent trace projection bounds and classifies source,
 predicate, action, and deferred-event rows. Native Test Play retains the latest
 non-empty bounded trace and draws it under the selected cards after the creator
-returns. A live overlay while the game screen is still open and polished
+returns. When a rule stops the rules, Test Play names that rule and the reason in
+simple words, and the status line of the editor repeats it after the test. The
+next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
 registry-driven field forms with filters and enabled controls remain planned
 work. The current screen is a complete minimal spatial rule editor, not yet the
 complete child-facing card library.

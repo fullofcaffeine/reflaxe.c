@@ -850,6 +850,41 @@
       }
     },
     {
+      "id": "companion.caxecraft.ivvy.answer-follow",
+      "text": {
+        "en": "MEOW. IVVY COMES WITH YOU.",
+        "es-MX": "MIAU. IVVY VA CONTIGO."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.answer-stay",
+      "text": {
+        "en": "MEW. IVVY WAITS RIGHT HERE.",
+        "es-MX": "MIU. IVVY TE ESPERA AQUÍ."
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-follow",
+      "text": {
+        "en": "E  ASK IVVY TO COME ALONG",
+        "es-MX": "E  PÍDELE A IVVY QUE VENGA"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.ask-stay",
+      "text": {
+        "en": "E  ASK IVVY TO WAIT",
+        "es-MX": "E  PÍDELE A IVVY QUE ESPERE"
+      }
+    },
+    {
+      "id": "companion.caxecraft.ivvy.purr",
+      "text": {
+        "en": "IVVY PURRS. SHE IS HAPPY.",
+        "es-MX": "IVVY RONRONEA. ESTÁ FELIZ."
+      }
+    },
+    {
       "id": "editor.action.add-counter.help",
       "text": {
         "en": "Add this amount to a saved number.",
@@ -1246,6 +1281,13 @@
       "text": {
         "en": "HAXEFORGE",
         "es-MX": "HAXEFORGE"
+      }
+    },
+    {
+      "id": "editor.asset.caxecraft.ivvy.label",
+      "text": {
+        "en": "IVVY",
+        "es-MX": "IVVY"
       }
     },
     {
@@ -1988,6 +2030,146 @@
       "text": {
         "en": "state {0} is {1}",
         "es-MX": "el estado {0} es {1}"
+      }
+    },
+    {
+      "id": "level-problem.chosen-level",
+      "text": {
+        "en": "THIS LEVEL COULD NOT OPEN. TRY AGAIN, OR ASK A GROWN-UP FOR HELP.",
+        "es-MX": "ESTE NIVEL NO PUDO ABRIRSE. INTÉNTALO OTRA VEZ O PIDE AYUDA A UN ADULTO."
+      }
+    },
+    {
+      "id": "level-problem.erases-building",
+      "text": {
+        "en": "STARTING AN ADVENTURE ERASES WHAT YOU BUILT. TO KEEP BUILDING, GO BACK AND CHOOSE CREATIVE MODE.",
+        "es-MX": "SI EMPIEZAS UNA AVENTURA, SE BORRA LO QUE CONSTRUISTE. PARA SEGUIR CONSTRUYENDO, REGRESA Y ELIGE MODO CREATIVO."
+      }
+    },
+    {
+      "id": "level-problem.exit-in-test",
+      "text": {
+        "en": "YOU REACHED THE EXIT \"{0}\". IN TEST PLAY YOU STAY IN THIS LEVEL.",
+        "es-MX": "LLEGASTE A LA SALIDA \"{0}\". EN LA PRUEBA TE QUEDAS EN ESTE NIVEL."
+      }
+    },
+    {
+      "id": "level-problem.leave",
+      "text": {
+        "en": "ENTER  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "ENTER  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
+      }
+    },
+    {
+      "id": "level-problem.leave-creative",
+      "text": {
+        "en": "ENTER  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "ENTER  MENÚ. SI EMPIEZAS AVENTURA, SE BORRA LO QUE CONSTRUISTE"
+      }
+    },
+    {
+      "id": "level-problem.leave-creative-gamepad",
+      "text": {
+        "en": "TOP BUTTON  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ. AVENTURA BORRA LO QUE CONSTRUISTE"
+      }
+    },
+    {
+      "id": "level-problem.leave-gamepad",
+      "text": {
+        "en": "TOP BUTTON  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
+        "es-MX": "BOTÓN SUPERIOR  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
+      }
+    },
+    {
+      "id": "level-problem.next-level",
+      "text": {
+        "en": "THE NEXT PLACE COULD NOT OPEN. YOU ARE SAFE HERE. WALK AWAY AND COME BACK TO TRY AGAIN.",
+        "es-MX": "EL SIGUIENTE LUGAR NO PUDO ABRIRSE. AQUÍ ESTÁS A SALVO. ALÉJATE Y REGRESA PARA INTENTARLO OTRA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.rules-busy",
+      "text": {
+        "en": "TOO MUCH IS HAPPENING HERE. TRY AGAIN, OR TRY IN ANOTHER SPOT.",
+        "es-MX": "AQUÍ PASAN DEMASIADAS COSAS. INTÉNTALO OTRA VEZ O EN OTRO LUGAR."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. PAUSE TO START THE LEVEL AGAIN.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. HAZ PAUSA PARA EMPEZAR EL NIVEL DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.rules-stopped-creative",
+      "text": {
+        "en": "SOME THINGS IN THIS LEVEL STOPPED WORKING. IT IS NOT YOUR FAULT. YOU CAN STILL BUILD AND EXPLORE.",
+        "es-MX": "ALGUNAS COSAS DE ESTE NIVEL YA NO FUNCIONAN. NO ES TU CULPA. TODAVÍA PUEDES CONSTRUIR Y EXPLORAR."
+      }
+    },
+    {
+      "id": "level-problem.sign",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. PAUSE TO START AGAIN.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. HAZ PAUSA PARA EMPEZAR DE NUEVO."
+      }
+    },
+    {
+      "id": "level-problem.sign-creative",
+      "text": {
+        "en": "SOME THINGS HERE STOPPED WORKING. YOU CAN STILL BUILD.",
+        "es-MX": "ALGUNAS COSAS YA NO FUNCIONAN. TODAVÍA PUEDES CONSTRUIR."
+      }
+    },
+    {
+      "id": "level-problem.sign-creator",
+      "text": {
+        "en": "THE RULES STOPPED. GO BACK TO THE EDITOR TO FIX THEM.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. VUELVE AL EDITOR PARA ARREGLARLAS."
+      }
+    },
+    {
+      "id": "level-problem.stopped",
+      "text": {
+        "en": "THE RULES STOPPED. TOO MANY THINGS HAPPENED AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASARON DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.impossible",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT ASKED FOR SOMETHING THAT CANNOT BE DONE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". PIDIÓ ALGO QUE NO SE PUEDE HACER."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.missing",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT NEEDS \"{1}\", BUT THAT IS NOT THERE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". NECESITA \"{1}\", PERO NO ESTÁ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.too-much",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". IT DID TOO MANY THINGS AT ONCE.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HIZO DEMASIADAS COSAS A LA VEZ."
+      }
+    },
+    {
+      "id": "level-problem.stopped-at.waiting",
+      "text": {
+        "en": "THE RULES STOPPED AT \"{0}\". TOO MANY TIMERS ARE WAITING.",
+        "es-MX": "LAS REGLAS SE DETUVIERON EN \"{0}\". HAY DEMASIADOS TEMPORIZADORES EN ESPERA."
+      }
+    },
+    {
+      "id": "level-problem.stopped-unknown",
+      "text": {
+        "en": "THE RULES STOPPED. SOMETHING HAPPENED THAT THEY DO NOT KNOW.",
+        "es-MX": "LAS REGLAS SE DETUVIERON. PASÓ ALGO QUE NO CONOCEN."
       }
     },
     {

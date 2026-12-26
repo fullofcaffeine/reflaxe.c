@@ -464,10 +464,19 @@ and copied value into the compiler's exact closed-record layout; validation
 proves that the fields are aligned, in bounds, and do not overlap before the
 runtime writes them. The iterator and retained Array are released together.
 
-Collector-owned Array cursors remain fail-closed. Their outer Array
-storage is traced rather than reference counted, so retaining that address as a
-normal iterator anchor would use the wrong lifetime protocol. That boundary
-needs a collector-rooted cursor design before it can be admitted.
+An Array whose elements can refer to collected objects belongs to the garbage
+collector. The collector does not count references, so an iterator that only
+increased a count could outlive its Array. Such an iterator also registers the
+Array as one exact root and removes that root when its last alias is released.
+The Array traces its own elements, so elements added later need no second
+registration. The `gc-iterator` feature owns this step; other Arrays use the
+plain iterator and do not link the collector.
+
+The compiler does not yet accept an iterator in a class field or static field.
+Allowing this needs another design, in which the collector traces the iterator
+like any other field. The registered root is not enough: the collector cannot
+remove a root while it finalizes the object that owns the iterator, and it
+refuses to shut down while a root remains, so the program would abort at exit.
 
 Borrowed pointers returned by `hxc_array_at` and `hxc_array_at_const` remain
 valid only while the array stays alive and no mutation can relocate or shift

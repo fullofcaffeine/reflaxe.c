@@ -1,0 +1,56 @@
+CAXEMAP 1
+feature required caxecraft:core
+map qa.runtime-key-door
+asset-pack packs/caxecraft/base
+title literal "Key and door runtime probe"
+mode adventure
+world 32 16 32
+palette 0 caxecraft:air
+palette 1 caxecraft:bedrock
+chunk world.base 0 0 0 32 16 32
+  run 1 512
+  run 0 15872
+end chunk
+fluid water.fixture caxecraft:water volume 30 1 30 1 1 1
+object door.vault
+  tag door
+  placement stateful caxecraft:castle-portcullis caxecraft:sealed 4500 1000 3500 90
+end object
+object guide.nia
+  tag friend
+  placement npc caxecraft:nia dialogue.guide 8500 1000 8500 270
+end object
+object item.spare-key
+  tag key
+  placement item caxecraft:amber-key 1 1500 1000 3500 0
+end object
+object lock.vault
+  tag lock
+  placement stateful caxecraft:gate-winch caxecraft:waiting 1500 1000 5500 0
+end object
+object note.key-giver
+  tag gift
+  placement stateful caxecraft:ceesh-field-note caxecraft:waiting 1500 1000 2500 0
+end object
+object player.start
+  tag player
+  placement player-spawn 1500 1000 3500 0
+end object
+dialogue dialogue.guide
+  line speaker guide.nia literal "A key opens the vault door."
+end dialogue
+objective objective.open-door active title literal "Open the vault"
+  body literal "Use a key on the lock."
+end objective
+rule rule.give-key priority 10 once
+  when interact note.key-giver
+  if (always)
+  do give-item player.start caxecraft:amber-key 1
+end rule
+rule rule.open-door priority 10 repeat
+  when interact lock.vault
+  if (inventory-has player.start caxecraft:amber-key greater-or-equal 1)
+  do take-item player.start caxecraft:amber-key 1
+  do set-object-state door.vault caxecraft:open
+end rule
+end-map
