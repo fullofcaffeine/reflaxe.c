@@ -36,6 +36,14 @@ enum abstract EditorFocusTarget(Int) {
 	var Text = 22;
 	var Advanced = 23;
 	var SaveAndLeave = 24;
+
+	/** Row of blocks above the workbench. It shows only while Blocks is chosen. */
+	var BlockStrip = 25;
+
+	/** Opens the panel with the controls that a child needs less often. */
+	var More = 26;
+
+	var CloseMore = 27;
 }
 
 /**
@@ -55,70 +63,89 @@ enum abstract EditorFocusMove(Int) {
 function initialFocus():EditorFocusTarget
 	return Back;
 
-/**
-	Move exactly once through the editor controls, wrapping at either end.
+/** Controls that are always on the editor screen, in reading order. */
+function mainFocusOrder():Array<EditorFocusTarget>
+	return [
+		Back,
+		Save,
+		WorldName,
+		Play,
+		Undo,
+		Redo,
+		SelectTool,
+		GroundTool,
+		EraseTool,
+		CatalogObjectTool,
+		More,
+		BlockStrip
+	];
 
-	The exhaustive switch makes adding a new focus target deliberate: a
-	contributor must place it in both directions rather than letting it become
-	unreachable from one device.
+/** Controls inside the More panel, row by row. */
+function moreFocusOrder():Array<EditorFocusTarget>
+	return [
+		Environment,
+		CameraMode,
+		Build,
+		Plan,
+		PreviousLayer,
+		NextLayer,
+		WorldList,
+		MoreDetails,
+		CheckpointTool,
+		TriggerZoneTool,
+		Text,
+		Advanced,
+		CloseMore
+	];
+
+/** Answers of the question about unsaved work. The safe one comes first. */
+function leaveFocusOrder():Array<EditorFocusTarget>
+	return [KeepEditing, SaveAndLeave, LeaveWithoutSaving];
+
+/**
+	Move exactly once through the controls of one panel, wrapping at either end.
+
+	Each control belongs to one of the three orders above, so a move never leaves
+	the panel that is open. The row of blocks is left out while it is hidden.
 **/
-function moveFocus(current:EditorFocusTarget, direction:EditorFocusMove):EditorFocusTarget {
-	return switch direction {
-		case Forward:
-			switch current {
-				case Back: Save;
-				case Save: WorldName;
-				case WorldName: Undo;
-				case Undo: Redo;
-				case Redo: Build;
-				case Build: Plan;
-				case Plan: Text;
-				case Text: Advanced;
-				case Advanced: CameraMode;
-				case CameraMode: PreviousLayer;
-				case PreviousLayer: NextLayer;
-				case NextLayer: Environment;
-				case Environment: Play;
-				case Play: SelectTool;
-				case SelectTool: GroundTool;
-				case GroundTool: EraseTool;
-				case EraseTool: CheckpointTool;
-				case CheckpointTool: CatalogObjectTool;
-				case CatalogObjectTool: TriggerZoneTool;
-				case TriggerZoneTool: MoreDetails;
-				case MoreDetails: WorldList;
-				case WorldList: Back;
-				case KeepEditing: SaveAndLeave;
-				case SaveAndLeave: LeaveWithoutSaving;
-				case LeaveWithoutSaving: KeepEditing;
-			}
-		case Backward:
-			switch current {
-				case Back: WorldList;
-				case Save: Back;
-				case WorldName: Save;
-				case Undo: WorldName;
-				case Redo: Undo;
-				case Build: Redo;
-				case Plan: Build;
-				case Play: Environment;
-				case Environment: NextLayer;
-				case NextLayer: PreviousLayer;
-				case PreviousLayer: CameraMode;
-				case CameraMode: Advanced;
-				case Advanced: Text;
-				case Text: Plan;
-				case SelectTool: Play;
-				case GroundTool: SelectTool;
-				case EraseTool: GroundTool;
-				case CheckpointTool: EraseTool;
-				case CatalogObjectTool: CheckpointTool;
-				case MoreDetails: TriggerZoneTool;
-				case TriggerZoneTool: CatalogObjectTool;
-				case WorldList: MoreDetails;
-				case KeepEditing: LeaveWithoutSaving;
-				case LeaveWithoutSaving: SaveAndLeave;
-				case SaveAndLeave: KeepEditing;
-			}
-	};
+function moveFocus(current:EditorFocusTarget, direction:EditorFocusMove, blocksShown:Bool = false):EditorFocusTarget {
+	final order = orderOf(current);
+	var index = order.indexOf(current);
+	do {
+		index += direction == Forward ? 1 : -1;
+		if (index < 0)
+			index = order.length - 1;
+		else if (index >= order.length)
+			index = 0;
+	} while (order[index] == BlockStrip && !blocksShown);
+	return order[index];
+}
+
+/**
+	Return the visible control that stands for the focus.
+
+	The More panel closes after most choices. Its button then stands for the control
+	that is no longer visible, so the next move starts there.
+**/
+function visibleControl(focused:EditorFocusTarget, moreOpen:Bool):EditorFocusTarget
+	return !moreOpen && moreFocusOrder().indexOf(focused) >= 0 ? More : focused;
+
+/**
+	Return the control that gets the ring, or `null` for no ring.
+
+	`placesNow` is true when Enter would place the chosen thing in the world. The ring
+	must not stand on More then, because Enter does not open More.
+**/
+function ringControl(focused:EditorFocusTarget, moreOpen:Bool, placesNow:Bool):Null<EditorFocusTarget> {
+	final visible = visibleControl(focused, moreOpen);
+	return placesNow && visible != focused ? null : visible;
+}
+
+/** Find the one panel that owns a control. */
+private function orderOf(target:EditorFocusTarget):Array<EditorFocusTarget> {
+	final more = moreFocusOrder();
+	if (more.indexOf(target) >= 0)
+		return more;
+	final leave = leaveFocusOrder();
+	return leave.indexOf(target) >= 0 ? leave : mainFocusOrder();
 }

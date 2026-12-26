@@ -78,6 +78,7 @@ REQUIRED_ASSET_IDS = frozenset(
         "hud",
         "items",
         "ivvy",
+        "editor-icons",
         "running-boot",
         "terrain",
         "title-panorama",
@@ -113,6 +114,7 @@ REQUIRED_GENERATION_RECORD_IDS = frozenset(
         "items",
         "ivvy",
         "panorama",
+        "editor-icons",
         "running-boot",
         "terrain",
         "wordmark",
@@ -153,7 +155,11 @@ DETERMINISTIC_VOX_RECORD_IDS = frozenset(
     }
 )
 # Pictures whose dots are written as letters in tools/CaxecraftPictures.hx.
-DETERMINISTIC_PICTURE_RECORD_IDS = frozenset({"running-boot"})
+DETERMINISTIC_PICTURE_RECORD_IDS = frozenset({"editor-icons", "running-boot"})
+EDITOR_ICONS_REFERENCE = (
+    "The approved drawings of the editor supplied only the ideas. "
+    "No pixels were copied and no external game asset was used."
+)
 RUNNING_BOOT_REFERENCE = (
     "The checked-in HUD atlas supplied only the dark outline and the warm palette direction. "
     "No pixels were copied and no external game asset was used."
@@ -208,6 +214,7 @@ EXPECTED_GRID_CELLS = {
         "point-secret", "sniff-drop", "retrieve-drop", "checkpoint-purr",
         "bubble-collar", "cover", "sleep", "victory",
     ),
+    "editor-icons": ("worlds", "save", "rename", "play", "undo", "redo", "hand", "more"),
     "running-boot": ("running-boot",),
     "terrain": (
         "meadow-grass-top", "grass-side", "rich-soil", "slate-stone",
@@ -862,6 +869,8 @@ def validate_generation_records(records: dict[str, Any]) -> None:
             expected_references = [ENTITIES_EDIT_REFERENCE]
         elif record_id in ("forge-relay-model", "gate-winch-model"):
             expected_references = [FORGE_RELAY_REFERENCE]
+        elif record_id == "editor-icons":
+            expected_references = [EDITOR_ICONS_REFERENCE]
         elif record_id == "running-boot":
             expected_references = [RUNNING_BOOT_REFERENCE]
         elif record_id == "field-note-model":
@@ -939,7 +948,8 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         "boundary-boulder-model", "boundary-root-model", "boundary-thicket-model",
         "field-note-model", "field-note-opening-model", "field-note-open-model",
         "forge-relay-model", "forge-relay-switching-model", "forge-relay-active-model",
-        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "running-boot", "terrain",
+        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "editor-icons",
+        "running-boot", "terrain",
         "vault-glyph-flame-model", "vault-glyph-flame-lighting-model", "vault-glyph-flame-active-model",
         "vault-glyph-leaf-model", "vault-glyph-leaf-lighting-model", "vault-glyph-leaf-active-model",
         "vault-glyph-moon-model", "vault-glyph-moon-lighting-model", "vault-glyph-moon-active-model",

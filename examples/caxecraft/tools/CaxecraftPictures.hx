@@ -22,8 +22,8 @@ class CaxecraftPictures {
 	/**
 	 * Width and height of one drawn dot in the file.
 	 *
-	 * The game shows the 24-dot picture 48 pixels wide. Four file pixels for each dot
-	 * keep the edges sharp at that size and at twice that size.
+	 * The game shows each dot of a picture as two, three, or four pixels. Four file
+	 * pixels for each dot keep the edges sharp at these sizes.
 	 */
 	static inline final DOT = 4;
 
@@ -41,6 +41,71 @@ class CaxecraftPictures {
 		".........KSSsKKKKSSSSssK", ".........KKKK....KKKKKK.", "........................", "........................"
 	];
 
+	/** An open way out through a door: back to the list of worlds. */
+	static final DOOR = [
+		"KKKKKKKK....", "KBBBBBBK....", "KBBBBBBK....", "KBBBBBBK..K.", "KBBBBBBK..KK", "KBBBBGBKKKKK",
+		"KBBBBGBKKKKK", "KBBBBBBK..KK", "KBBBBBBK..K.", "KBBBBBBK....", "KBBBBBBK....", "KKKKKKKK...."
+	];
+
+	/** An arrow into a box: keep the world. */
+	static final SAVE = [
+		".....KK.....", ".....KK.....", ".....KK.....", "...KKKKKK...", "....KKKK....", ".....KK.....",
+		"KK........KK", "KK........KK", "KKK......KKK", "KKKKKKKKKKKK", "KKKKKKKKKKKK", "............"
+	];
+
+	/** A pencil: change the name. */
+	static final PENCIL = [
+		"........KKK.", ".......KGGOK", "......KGGOOK", ".....KGGOOK.", "....KGGOOK..", "...KGGOOK...",
+		"..KGGOOK....", ".KGGOOK.....", ".KWOOK......", ".KWWK.......", ".KKK........", "............"
+	];
+
+	/** A triangle: play the world. */
+	static final PLAY = [
+		"..KK........", "..KKKK......", "..KKKKKK....", "..KKKKKKKK..", "..KKKKKKKKK.", "..KKKKKKKKKK",
+		"..KKKKKKKKKK", "..KKKKKKKKK.", "..KKKKKKKK..", "..KKKKKK....", "..KKKK......", "..KK........"
+	];
+
+	/** An arrow that turns back: take the last step back. */
+	static final UNDO = [
+		"............", "...K........", "..KK........", ".KKKKKKKK...", "KKKKKKKKKK..", ".KKKKKKKKKK.",
+		"..KK....KKK.", "...K.....KK.", ".........KK.", "...KKKKKKKK.", "...KKKKKKK..", "............"
+	];
+
+	/** The same arrow the other way: do the step again. */
+	static final REDO = [
+		"............", "........K...", "........KK..", "...KKKKKKKK.", "..KKKKKKKKKK", ".KKKKKKKKKK.",
+		".KKK....KK..", ".KK.....K...", ".KK.........", ".KKKKKKKK...", "..KKKKKKK...", "............"
+	];
+
+	/** A hand that points up: choose things. */
+	static final HAND = [
+		"....KK......", "...KWWK.....", "...KWWK.....", "...KWWKK....", "...KWWKWKK..", "...KWWKWKWK.",
+		".KKKWWWWWWWK", "KWWKWWWWWWWK", ".KWWWWWWWWWK", "..KWWWWWWWK.", "...KWWWWWWK.", "....KKKKKKK."
+	];
+
+	/** Three dots: more buttons. */
+	static final MORE = [
+		"............", "............", "............", "............", "KKK.KKK.KKK.", "KKK.KKK.KKK.",
+		"KKK.KKK.KKK.", "............", "............", "............", "............", "............"
+	];
+
+	/**
+	 * Join small pictures of equal size into one sheet, row by row.
+	 *
+	 * One sheet needs one file and one load. The game picks a picture by its number,
+	 * counted from the left and then from the top.
+	 */
+	static function sheet(pictures:Array<Array<String>>, columns:Int):Array<String> {
+		final result:Array<String> = [];
+		var first = 0;
+		while (first < pictures.length) {
+			for (row in 0...pictures[first].length)
+				result.push([for (index in first...first + columns) pictures[index][row]].join(""));
+			first += columns;
+		}
+		return result;
+	}
+
 	/** Write every picture, or compare the checked-in files with this source. */
 	static function main():Void {
 		final arguments = Sys.args();
@@ -51,6 +116,9 @@ class CaxecraftPictures {
 		}
 		writeOrCheck(arguments[0] + "/running-boot.png", encode(RUNNING_BOOT), checkOnly);
 		Sys.println("running-boot.png: " + RUNNING_BOOT[0].length + "x" + RUNNING_BOOT.length + " dots");
+		final icons = sheet([DOOR, SAVE, PENCIL, PLAY, UNDO, REDO, HAND, MORE], 4);
+		writeOrCheck(arguments[0] + "/editor-icons.png", encode(icons), checkOnly);
+		Sys.println("editor-icons.png: " + icons[0].length + "x" + icons.length + " dots");
 	}
 
 	/** Return the red, green, blue, and alpha bytes that one letter stands for. */

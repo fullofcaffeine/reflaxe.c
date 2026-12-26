@@ -122,8 +122,8 @@
     {
       "id": "editor_asset_browser",
       "text": {
-        "en": "THINGS TO ADD",
-        "es-MX": "COSAS PARA AGREGAR"
+        "en": "Things",
+        "es-MX": "Cosas"
       }
     },
     {
@@ -229,13 +229,6 @@
       "text": {
         "en": "WALK",
         "es-MX": "CAMINAR"
-      }
-    },
-    {
-      "id": "editor_canvas_help",
-      "text": {
-        "en": "CLICK WORLD · WHEEL/1-5 TOOLS · G GRAB · LMB USE/PLACE · RMB BLOCK · ARROWS MOVE · R TURN · ESC · C CAMERA",
-        "es-MX": "CLIC MUNDO · RUEDA/1-5 HERR. · G TOMAR · IZQ USAR/PONER · DER BLOQUE · FLECHAS MOVER · R GIRAR · ESC · C CÁMARA"
       }
     },
     {
@@ -374,15 +367,15 @@
     {
       "id": "editor_erase",
       "text": {
-        "en": "ERASE",
-        "es-MX": "BORRAR"
+        "en": "Dig",
+        "es-MX": "Quitar"
       }
     },
     {
       "id": "editor_ground",
       "text": {
-        "en": "GROUND",
-        "es-MX": "TERRENO"
+        "en": "Blocks",
+        "es-MX": "Bloques"
       }
     },
     {
@@ -395,8 +388,8 @@
     {
       "id": "editor_keep_editing",
       "text": {
-        "en": "KEEP EDITING",
-        "es-MX": "SEGUIR EDITANDO"
+        "en": "Keep building",
+        "es-MX": "Seguir construyendo"
       }
     },
     {
@@ -409,8 +402,8 @@
     {
       "id": "editor_leave_without_saving",
       "text": {
-        "en": "LEAVE WITHOUT SAVING",
-        "es-MX": "SALIR SIN GUARDAR"
+        "en": "Leave without saving",
+        "es-MX": "Salir sin guardar"
       }
     },
     {
@@ -449,17 +442,10 @@
       }
     },
     {
-      "id": "editor_ready",
-      "text": {
-        "en": "READY TO BUILD.",
-        "es-MX": "LISTO PARA CONSTRUIR."
-      }
-    },
-    {
       "id": "editor_redo",
       "text": {
-        "en": "REDO",
-        "es-MX": "REHACER"
+        "en": "Redo",
+        "es-MX": "Rehacer"
       }
     },
     {
@@ -472,15 +458,15 @@
     {
       "id": "editor_save",
       "text": {
-        "en": "SAVE",
-        "es-MX": "GUARDAR"
+        "en": "Save",
+        "es-MX": "Guardar"
       }
     },
     {
       "id": "editor_save_and_leave",
       "text": {
-        "en": "SAVE AND LEAVE",
-        "es-MX": "GUARDAR Y SALIR"
+        "en": "Save and leave",
+        "es-MX": "Guardar y salir"
       }
     },
     {
@@ -514,15 +500,15 @@
     {
       "id": "editor_select",
       "text": {
-        "en": "SELECT",
-        "es-MX": "SELECCIONAR"
+        "en": "Hand",
+        "es-MX": "Mano"
       }
     },
     {
       "id": "editor_test",
       "text": {
-        "en": "TEST PLAY",
-        "es-MX": "PROBAR"
+        "en": "Play",
+        "es-MX": "Jugar"
       }
     },
     {
@@ -530,13 +516,6 @@
       "text": {
         "en": "THE TEST STOPPED BY ITSELF. YOUR WORLD IS SAFE HERE.",
         "es-MX": "LA PRUEBA SE DETUVO SOLA. TU MUNDO ESTÁ A SALVO AQUÍ."
-      }
-    },
-    {
-      "id": "editor_testing",
-      "text": {
-        "en": "TEST PLAY USES A DISPOSABLE COPY",
-        "es-MX": "LA PRUEBA USA UNA COPIA DESECHABLE"
       }
     },
     {
@@ -645,13 +624,6 @@
       }
     },
     {
-      "id": "editor_title",
-      "text": {
-        "en": "CAXECRAFT WORLD EDITOR",
-        "es-MX": "EDITOR DE MUNDOS CAXECRAFT"
-      }
-    },
-    {
       "id": "editor_tool_needs_adjacent_cell",
       "text": {
         "en": "A NEARBY CELL MUST FIT IN THE WORLD",
@@ -696,22 +668,15 @@
     {
       "id": "editor_undo",
       "text": {
-        "en": "UNDO",
-        "es-MX": "DESHACER"
+        "en": "Undo",
+        "es-MX": "Deshacer"
       }
     },
     {
       "id": "editor_unsaved_changes",
       "text": {
-        "en": "YOU HAVE UNSAVED CHANGES.",
-        "es-MX": "HAY CAMBIOS SIN GUARDAR."
-      }
-    },
-    {
-      "id": "editor_valid",
-      "text": {
-        "en": "VALID CAXEMAP. READY TO TEST",
-        "es-MX": "CAXEMAP VÁLIDO. LISTO PARA PROBAR"
+        "en": "Save your world?",
+        "es-MX": "¿Guardar tu mundo?"
       }
     },
     {
@@ -796,13 +761,6 @@
       "text": {
         "en": "THIS WORLD COULD NOT START. NOTHING WAS CHANGED.",
         "es-MX": "ESTE MUNDO NO PUDO EMPEZAR. NADA CAMBIÓ."
-      }
-    },
-    {
-      "id": "no_block_in_reach",
-      "text": {
-        "en": "NO BLOCK IN REACH",
-        "es-MX": "NINGÚN BLOQUE AL ALCANCE"
       }
     },
     {
@@ -2107,6 +2065,104 @@
       "text": {
         "en": "state {0} is {1}",
         "es-MX": "el estado {0} es {1}"
+      }
+    },
+    {
+      "id": "editor.say.blocks.key",
+      "text": {
+        "en": "Press {0} to put a block.",
+        "es-MX": "Pulsa {0} para poner un bloque."
+      }
+    },
+    {
+      "id": "editor.say.blocks.mouse",
+      "text": {
+        "en": "Click to put a block. Right click to dig.",
+        "es-MX": "Clic: pon un bloque. Clic derecho: quítalo."
+      }
+    },
+    {
+      "id": "editor.say.choose.key",
+      "text": {
+        "en": "Press {0} to use the marked button.",
+        "es-MX": "Pulsa {0} para usar el botón marcado."
+      }
+    },
+    {
+      "id": "editor.say.dig.key",
+      "text": {
+        "en": "Press {0} to dig a block.",
+        "es-MX": "Pulsa {0} para quitar un bloque."
+      }
+    },
+    {
+      "id": "editor.say.dig.mouse",
+      "text": {
+        "en": "Click a block to dig it.",
+        "es-MX": "Clic en un bloque: quítalo."
+      }
+    },
+    {
+      "id": "editor.say.hand.key",
+      "text": {
+        "en": "Press {0} to choose a thing.",
+        "es-MX": "Pulsa {0} para elegir una cosa."
+      }
+    },
+    {
+      "id": "editor.say.hand.mouse",
+      "text": {
+        "en": "Click a thing to choose it. Drag to look around.",
+        "es-MX": "Clic: elige una cosa. Arrastra para mirar."
+      }
+    },
+    {
+      "id": "editor.say.move.key",
+      "text": {
+        "en": "Press {0} to put it here.",
+        "es-MX": "Pulsa {0} para ponerlo aquí."
+      }
+    },
+    {
+      "id": "editor.say.move.mouse",
+      "text": {
+        "en": "Click to put it here.",
+        "es-MX": "Clic: ponlo aquí."
+      }
+    },
+    {
+      "id": "editor.say.put.key",
+      "text": {
+        "en": "Press {0} to put it in the world: {1}.",
+        "es-MX": "Pulsa {0} para ponerlo en el mundo: {1}."
+      }
+    },
+    {
+      "id": "editor.say.put.mouse",
+      "text": {
+        "en": "Click to put it in the world: {0}.",
+        "es-MX": "Clic: ponlo en el mundo: {0}."
+      }
+    },
+    {
+      "id": "editor.screen.more",
+      "text": {
+        "en": "More",
+        "es-MX": "Más"
+      }
+    },
+    {
+      "id": "editor.screen.unsaved",
+      "text": {
+        "en": "“{0}” has changes that are not saved.",
+        "es-MX": "“{0}” tiene cambios sin guardar."
+      }
+    },
+    {
+      "id": "editor.screen.worlds",
+      "text": {
+        "en": "Worlds",
+        "es-MX": "Mundos"
       }
     },
     {

@@ -78,6 +78,15 @@ function main():Void {
 	#end
 }
 
+/** True when the map of a new world already names each block that the editor offers. */
+function starterNamesEveryBlock(starter:Bytes, registry:RuntimeContentRegistry):Bool {
+	final text = starter.toString();
+	for (block in registry.editorBlockIds())
+		if (text.indexOf(' ${block.text()}\n') < 0)
+			return false;
+	return true;
+}
+
 /** Return zero, or the stable number of the first broken promise. */
 function selfCheck():Int {
 	final shipped = switch ContentPackageStore.open(".", "shipped", ContentPackageStore.MAXIMUM_PACKAGE_BYTES) {
@@ -92,6 +101,8 @@ function selfCheck():Int {
 	final evergrove = bytesOf(shipped, EVERGROVE);
 	if (starter.length == 0 || evergrove.length == 0)
 		return 3;
+	if (!starterNamesEveryBlock(starter, registry))
+		return 7; // choosing a block would change a new world and clear its Redo
 
 	switch CreatorWorldStore.open(USER_FOLDER + "/missing") {
 		case CreatorWorldStoreRejected(_):

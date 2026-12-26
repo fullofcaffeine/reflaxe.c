@@ -391,8 +391,13 @@ final class CaxecraftApp {
 		if (pilotName == PilotScriptName.EditorShell && onEditor && frameCount == 0) {
 			if (!editorScreen.applyPilotGroundPrompt())
 				rejectedEditCount++;
+			if (!editorScreen.applyPilotEnterName())
+				rejectedEditCount++;
 		}
 		if (pilotName == PilotScriptName.EditorShell && onEditor && frameCount == 1) {
+			// The frame between these two steps is a real one and opens the name.
+			if (!editorScreen.applyPilotSeeNameOpen())
+				rejectedEditCount++;
 			if (!editorScreen.pilotUsesWalkCamera())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotWorldName("Ivvy's Workshop"))
@@ -482,8 +487,10 @@ final class CaxecraftApp {
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotOrbitCamera())
 				rejectedEditCount++;
+			// Choosing the thing marked its tool. More is one step further, and the sky is first there.
 			final environmentCommands = [
-				NavigationCommand.Left,
+				NavigationCommand.Down,
+				NavigationCommand.Confirm,
 				NavigationCommand.Confirm,
 				NavigationCommand.Down,
 				NavigationCommand.Right
@@ -501,9 +508,7 @@ final class CaxecraftApp {
 				case LeaveEditor | StartTestPlay(_):
 					rejectedEditCount++;
 			}
-			if (!editorScreen.applyPilotBuildCapture())
-				rejectedEditCount++;
-			else if (!editorScreen.applyPilotDirectObjectEdits())
+			if (!editorScreen.applyPilotDirectObjectEdits())
 				rejectedEditCount++;
 			else if (!editorScreen.applyPilotFlowAuthoring())
 				rejectedEditCount++;

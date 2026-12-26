@@ -283,10 +283,10 @@ The editor-shell pilot begins on the title screen and calls the same typed
 input so an unattended run can enter the editor; drawing still passes through
 the shipped `CaxecraftEditorScreen`, Haxe raygui wrappers, generated C, pinned
 raygui implementation, Raylib framebuffer, and native window. The screenshot
-check looks for four independently placed regions—the toolbar, canvas,
-sidebar/tool list, and status bar—without demanding byte-identical font
-rasterization. Faster localization and editor-domain tests own exact labels
-and command behavior. Protocol version 8 retains a distinct editor-screen bit
+check looks for the top row, the world with the box of the next block, the
+workbench, the green Play button, and the chosen Blocks tool. It does not demand
+byte-identical font rasterization. Faster localization and editor-domain tests own
+exact labels and command behavior. Protocol version 8 retains a distinct editor-screen bit
 so a title or gameplay frame cannot accidentally satisfy this proof.
 
 Its first Test Play ends with Escape. For the second one, the pilot build injects a

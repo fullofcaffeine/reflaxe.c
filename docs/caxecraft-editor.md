@@ -16,7 +16,7 @@ the same command and history boundary. Tab and Shift-Tab move through one
 device-neutral focus order. Enter or Space activates the focused control. A
 high-contrast ring shows the next target.
 
-The Text button, or `T`, opens the complete canonical CAXEMAP document. Source
+The Text control in the More panel, or `T`, opens the complete canonical CAXEMAP document. Source
 edits stay separate until Apply + Format or Close succeeds. Text with a mistake
 stays open and cannot replace the visual draft or its last playable snapshot.
 
@@ -57,7 +57,7 @@ with a tree, loose blocks, and berries. It is ordinary CAXEMAP data, so its
 shape can change without a rebuild. The new world can be played at once.
 
 A world exists only in the editor until its first Save. Leaving with unsaved
-work asks **Keep editing**, **Save and leave**, or **Leave without saving**.
+work asks **Keep building**, **Save and leave**, or **Leave without saving**.
 Closing the window asks the same question, and also stops Test Play first. The
 letter Q does not close the game in My Worlds, the editor, or Test Play.
 
@@ -89,13 +89,13 @@ looks for the folder again, so it works when the folder is back.
 
 Open text fields belong to the Save. If a typed name is refused, nothing is
 saved, the typed name stays in its field, and the message names that field. If
-the name has a space, a capital, or an accent, a second line lists the allowed
+the name has a space, a capital, or an accent, the message also lists the allowed
 letters. When More Details was closed, it opens again to show the field.
 
 Selecting another object also applies a typed name first. A refused name keeps
 the old object selected, so the creator can repair the name. If the field
-disappears, for example in a smaller window, the typed name is applied. A refused
-name keeps its field visible in every window size.
+disappears, for example when More Details closes, the typed name is applied. A
+refused name keeps its field visible.
 
 Closing the Text workspace applies its changes. If they contain a mistake, the
 workspace stays open. The creator then repairs the marked line, or presses Reset
@@ -310,25 +310,18 @@ immediately. Authored NPCs, enemies, items, and mechanisms use the same
 validated atlas cells as ordinary play. Exact selection bounds appear when an
 object is selected or targeted.
 
-Build has one Ground card because the two mouse buttons select the terrain
-operation. The left button removes terrain. The right button places terrain.
-Plan keeps separate Ground and Erase cards for precise work.
-
-The Things to Add card opens a searchable asset browser. In Build, release the
-pointer with Escape and click its visible hotbar card, or press `4` while
-looking around. Press `B` from either editor view to open or close it. The
+Things opens a searchable list. Click the Things button, press `4`, or press `B`
+from either editor view. The
 browser lists every admitted terrain material, item, character, enemy, and
 editor mechanism. Its rows come from the validated content pack; translated
 names and help come from the UI catalog.
-Choosing terrain selects the Ground tool and adds a normal undoable map-palette
-entry only when the map does not have that material. Choosing another row
-selects the ordinary object-placement tool. In Build, either choice closes the
-browser and returns directly to captured world control, ready for the next
-explicit placement click. It does not place anything by itself, and it ignores
-the first relative mouse movement so the camera does not jump from the modal's
-cursor position. Plan keeps the pointer released for precise desktop editing.
+Choosing terrain selects the Blocks tool and adds a normal undoable map-palette
+entry only when the map does not have that material. The row of blocks above the
+workbench does the same with one click. Choosing another row selects the ordinary
+object-placement tool. Either choice closes the list and returns to the world. It
+does not place anything by itself; the next click in the world does.
 
-The Text button opens advanced source authoring over the same scenario. Press
+The Text control in the More panel opens advanced source authoring over the same scenario. Press
 `T` from Build or Plan to open or close it. Select a numbered row, edit its
 complete line, then use Apply + Format to publish valid source as one undoable
 document change. Add Line and Delete Line change only the isolated source
@@ -377,49 +370,114 @@ the floor of the current edit layer. This path lets a creator paint an empty
 cell. The selected tool converts the typed `VoxelPoint` into the same
 `EditorCommand` that history uses. An invalid pick changes nothing.
 
-Build now starts with the pointer released so the creator can use the toolbar.
-A click inside the 3D world captures the pointer and changes Build to direct
-first-person control. The first click only enters the world; it does not also
-apply a tool. A centered crosshair then owns the target ray. This removes the
-old need to hold the right mouse button while looking.
+## The editor screen
 
-The current controls are:
+The screen shows the world above a wooden workbench. A child of about eight
+years should be able to read and use each part. The approved drawing below is
+the design; the real screen follows it, with small differences.
 
-- use Tab and Shift-Tab to move the visible focus ring through editor controls;
-- press Enter or Space to activate the focused control;
-- while typing in a name, press Enter to apply it or Escape to put the old name
-  back; other keys stay with the text and press no button;
-- use a connected controller's D-pad or left stick to move the same ring;
-- press the south face button to activate or the east face button to return;
-- click inside Build to capture the pointer, then move the mouse to look;
-- press Escape once to release the pointer; press it again to cancel the
-  selected tool or leave through the normal editor flow;
-- press 1 through 5 to use the five visible Build cards; slot 4 opens Things to
-  Add, while mouse-wheel cycling can reuse the selected object without opening
-  the browser;
-- press B to open or close Things to Add;
-- press T to open or close the complete CAXEMAP Text workspace;
-- in Things to Add, use left/right to change category, up/down to choose a row,
-  Enter to use it, and Tab to enter or leave search text;
-- use W/S to move forward/back, A/D to strafe, and Q/E to move vertically;
-- use the wheel to move along the view direction;
-- press F to restore the deterministic whole-world view;
-- use the minus and plus layer controls to move the Build grid and Plan slice;
-  and
-- left-click at the crosshair to remove terrain or use the selected object tool;
-  and
-- right-click at the crosshair to place terrain.
+![Approved drawing: the world above a workbench with four large tools](images/caxecraft-editor-build-1280-en.jpg)
 
-Switching to Plan, opening the environment panel, starting Test Play, leaving
-the editor, or losing window focus also releases the pointer. Plan keeps its
-free pointer because it is the precise overview for hidden layers, trigger
-volumes, logic links, and navigation. Build hotkeys change only the active
-tool. They do not change draft bytes or history until a click is accepted.
+- The top row holds **Worlds**, **Save**, the name of the world, and **Play**.
+- The workbench holds **Undo**, **Redo**, the four tools **Hand**, **Blocks**,
+  **Dig**, and **Things**, and **More**.
+- With Blocks, a row shows all blocks and the name of the chosen one.
+  The field `editorOrder` of each block in the content pack gives its place, and
+  the first block is chosen in a new world. Worlds name their blocks by ID, so a
+  new order never changes a saved world.
+- A light box with dark edges shows where the new block goes, and with Dig it
+  shows the block that goes away.
+- Ivvy says in one sentence what the next click does, or what went wrong.
+- **More** holds everything else: the sky, the camera, Build and Plan, the
+  layers, the list of the world, More Details, checkpoint and trigger, Text, and
+  the advanced rules.
+
+`EditorLayout` computes all places from the window size. The drawing code, the
+pointer, and the tests read the same rectangles, so they cannot disagree. The
+editor probe checks 800x450, 1280x720, and three planned touch sizes. On the main
+screen, the controls, the row of blocks, Ivvy, her sentence, and the details do
+not overlap. No control is too small, and each one has one place. The rows inside
+the details fit at the two mouse sizes; touch sizes still need a design for them.
+The details end above the row of blocks. When that row is hidden, they reach down
+to the workbench. With More Details or the list of the world, the Hand hides its
+plate with the two keys, so that the details get this place.
+
+**Known limit:** at 1280x720, WHEN, IF, and DO of the first rule of a zone fit. At
+800x450 only the button that connects a zone fits, and no rule card does. There, when
+a thing is chosen, the list of the world also has no room while More Details is open or
+Blocks is active. `haxe_c-xge.19.6.14` owns the new rule cards that solve this.
+
+The probe also checks that every pair of letters and surface in `EditorPalette` has a contrast of at
+least 4.5 to 1. The font test measures each word in both languages.
+
+The other approved drawings are the [small window](images/caxecraft-editor-build-800-es.jpg)
+and the [question about unsaved work](images/caxecraft-editor-unsaved-1280-en.jpg).
+Three drawings are planned and not built: [Things](images/caxecraft-editor-things-1280-en.jpg)
+as a page of pictures, a [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg),
+and the final [More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
+`haxe_c-xge.19.6.18`. Until then, More Details and the older panels do that work.
+
+### Pointer, keys, and controller
+
+The mouse is always free. No click captures it, so every button works at once.
+
+- **A tap works when the button is released.** The place shows before, and
+  sliding away takes the tap back.
+- **A drag looks around** and never changes the world. A shake of up to 8 pixels
+  in a small window, or 12 in a large one, is still a tap. Therefore one block is
+  one tap and one Undo step. There is no painting by dragging, so the older rule
+  "one drag is one Undo step" does not apply to this screen.
+- **The right button digs** while Blocks is chosen. This is only a shortcut for Dig.
+- **A long press** in the world while Blocks is chosen, or the middle button,
+  takes the block below the pointer into the row of blocks. Everywhere else a
+  slow press is an ordinary tap, because many children press slowly.
+- **A second click does nothing for 0.3 seconds** after a panel or the details
+  opened or closed. So a double click cannot press what appears below it. The
+  editor and My Worlds also start with this short rest. Typed letters still work.
+- **What covers the world takes the click.** This holds for an open panel, the
+  details, the row of blocks, and Ivvy with her sentence.
+- Tab and Shift-Tab, a D-pad, or the left stick move a ring from control to
+  control. Enter, Space, or the south face button presses the marked control.
+  When it marks the tool that is already chosen, the same key uses the tool at
+  the cross in the middle of the view.
+- Escape or the east face button first drops a held thing, then closes a panel,
+  then returns to the Hand, and at last asks to leave.
+- `1` to `4` choose the four tools; the mouse wheel goes through them.
+- `[` and `]` change the block among those that the map already uses.
+- W, A, S, and D move the camera; Q and E move it up and down in Fly.
+- `C` changes the camera, and `F` shows the chosen thing or the whole world.
+- With the Hand and a chosen thing, `G` holds it until the next tap, the arrow
+  keys move it by one cell, and `R` turns it. Ctrl/Cmd+D copies it, and Backspace
+  removes it.
+- `B` opens and closes Things, and `T` opens and closes Text. In Things, use
+  left/right to change the category, up/down to choose a row, Enter to use it,
+  and Tab to enter or leave the search text.
+- While a name is typed, Enter applies it and Escape puts the old name back; other
+  keys stay with the text and press no button. A click in the world only ends the
+  typing.
+
+Mouse and keys use one path: a click first moves the ring to its control and then
+presses it. Ivvy's sentence speaks about the device that was used last. Only one
+case differs: walking with W while the mouse is in use keeps the mouse sentences.
+A press is lost on purpose when the window loses the focus.
+
+Only one panel is in front, and only that panel gets clicks and keys. The question
+about unsaved work always comes first and closes More. After **Keep building**,
+the ring goes back to its old place. If that was Worlds, it goes to the chosen
+tool, so that the next Enter does not ask again. No ring shows while Enter would
+place a checkpoint or a trigger, because their buttons are hidden in More.
+
+**Known limit:** the view turns only with a mouse drag, and Plan takes clicks only.
+A player with only a keyboard or a controller cannot aim at every block yet.
+`haxe_c-xge.19.6.20` owns this work.
+
+`EditorPointer` holds the rules for taps and drags and knows no device. A touch
+screen can fill the same value later; no touch input exists today.
 
 The focus order is target-neutral: it names editor actions, not Raylib key
 codes, controller brands, or screen coordinates. Keyboard and controller
 adapters produce the same small navigation commands. Up/left move backward,
-down/right move forward, Confirm activates, and Cancel returns to the title.
+down/right move forward, Confirm activates, and Cancel goes back one step.
 The list control then moves its own selected item when it receives activation.
 
 Controller sampling and interaction policy have separate owners:
@@ -447,11 +505,9 @@ activation result. The pinned Raylib integration separately compiles strict
 C11 and C++17 consumers of the exact gamepad ABI. No automated test claims to
 press a particular physical controller through the host operating system.
 
-The localized viewport heading shows these controls in English and
-Mexican Spanish. Camera state and the current hover are presentation values:
-they are not saved in CAXEMAP, do not participate in undo, and cannot mutate
-terrain. Raylib's scissor region clips all 3D drawing to the canvas, so even a
-nearby voxel cannot cover the toolbar, sidebar, or status bar.
+Camera state and the current hover are presentation values: they are not saved in
+CAXEMAP, do not participate in undo, and cannot mutate terrain. The workbench and
+all buttons are drawn after the world, so even a nearby voxel cannot cover them.
 
 The renderer-independent `EditorViewport` module owns exact top-down layer
 projection and pixel-edge mapping. The shipped Plan view uses it directly.
@@ -614,7 +670,7 @@ The shared renderer-independent trace projection bounds and classifies source,
 predicate, action, and deferred-event rows. Native Test Play retains the latest
 non-empty bounded trace and draws it under the selected cards after the creator
 returns. When a rule stops the rules, Test Play names that rule and the reason in
-simple words, and the status line of the editor repeats it after the test. The
+simple words, and Ivvy repeats it in the editor after the test. The
 next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
 registry-driven field forms with filters and enabled controls remain planned
 work. The current screen is a complete minimal spatial rule editor, not yet the
@@ -691,8 +747,8 @@ with a mistake, text followed by a world name, an object name, and a rule name.
 It also selects another object while a name is open, presses Space and Escape
 in every text field, and removes objects whose refused name is still open.
 
-The framebuffer check requires the toolbar, sidebar, scene list, textured
-terrain, sky, and selection outline. It requires enough terrain color variation
+The framebuffer check requires the top row, the workbench, the chosen tool,
+textured terrain, sky, and the box that shows the next block. It requires enough terrain color variation
 to reject the former flat overview. The pilot repeats the journey and requires
 identical reports and screenshots. The headless software renderer has a
 90-second process limit for this complete editor and game journey.

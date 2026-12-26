@@ -1588,16 +1588,16 @@ def validate_presented_screenshot(
 
 
 def validate_editor_screenshot(path: Path, *, platform_name: str) -> tuple[int, int]:
-    """Prove captured Build drew its compact controls and active 3D world.
+    """Prove that Build drew its controls and the active 3D world.
 
     This is a structural framebuffer check, not a pixel golden. It admits small
     driver and font-rendering differences while still rejecting a blank frame,
     a gameplay frame, a flat placeholder canvas, or an editor missing one of
     its direct-editing regions. The pilot paints and selects one real air cell.
     Broad color counts prove that the perspective view contains sky, authored
-    terrain, and its selection outline without prescribing map geometry. The
-    compact top regions prove that help and the current tool remain visible
-    after the desktop controls hide. Faster tests own exact edit semantics.
+    terrain, and the box of the next block without prescribing map geometry. The
+    button colors prove that the top row, the workbench, and the chosen tool are
+    visible. Faster tests own the exact places and the exact edit semantics.
     """
     width, height, pixels = decode_rgba_png(path, "editor")
     logical_width, logical_height = 1280, 720
@@ -1624,12 +1624,12 @@ def validate_editor_screenshot(path: Path, *, platform_name: str) -> tuple[int, 
                     changed += 1
         return changed, len(colors)
 
-    help_strip = region_evidence(26, 26, 1254, 48)
-    hotbar = region_evidence(190, 620, 1090, 672)
-    canvas = region_evidence(16, 16, 1264, 704)
+    top_row = region_evidence(18, 18, 1262, 80)
+    workbench = region_evidence(0, 588, 1280, 720)
+    canvas = region_evidence(16, 170, 1264, 580)
     evidence = (
-        ("help-strip", help_strip, 2_000 * scale * scale, 2),
-        ("hotbar", hotbar, 15_000 * scale * scale, 5),
+        ("top-row", top_row, 20_000 * scale * scale, 5),
+        ("workbench", workbench, 60_000 * scale * scale, 5),
         ("canvas", canvas, 100_000 * scale * scale, 3),
     )
     failures = [
@@ -1641,11 +1641,12 @@ def validate_editor_screenshot(path: Path, *, platform_name: str) -> tuple[int, 
         # Orbit frames the selected actor closely, so terrain owns most of the
         # viewport. This still requires a broad, exact sky region.
         "sky": ((126, 190, 201), 20_000),
-        "selection-outline": ((255, 132, 47), 20),
+        # The light line of the box round the place for a new block.
+        "block-box": ((255, 243, 208), 400),
     }
     for label, (expected, minimum) in canvas_colors.items():
         matching = 0
-        for row in range(16 * scale, 704 * scale):
+        for row in range(170 * scale, 580 * scale):
             row_at = row * width * 4
             for column in range(16 * scale, 1264 * scale):
                 at = row_at + column * 4
@@ -1660,7 +1661,7 @@ def validate_editor_screenshot(path: Path, *, platform_name: str) -> tuple[int, 
     # distinguishes textured faces from the former flat overview rectangles.
     terrain_pixels = 0
     terrain_color_buckets: set[int] = set()
-    for row in range(16 * scale, 704 * scale):
+    for row in range(170 * scale, 580 * scale):
         row_at = row * width * 4
         for column in range(16 * scale, 1264 * scale):
             at = row_at + column * 4
@@ -1720,21 +1721,21 @@ def validate_editor_screenshot(path: Path, *, platform_name: str) -> tuple[int, 
         failures.append(
             f"3d-opaque-trigger-volume=pixels:{opaque_volume_pixels},maximum:{maximum_volume_pixels}"
         )
-    tool_outline_pixels = 0
-    # The exact selection color around one hotbar slot proves that captured
-    # Build still identifies the tool that owns direct input.
-    for row in range(620 * scale, 672 * scale):
-        row_at = row * width * 4
-        for column in range(190 * scale, 1090 * scale):
-            at = row_at + column * 4
-            if tuple(pixels[at : at + 3]) == (255, 132, 47):
-                tool_outline_pixels += 1
-    minimum_tool_outline_pixels = 80 * scale * scale
-    if tool_outline_pixels < minimum_tool_outline_pixels:
-        failures.append(
-            "captured-tool-outline="
-            f"pixels:{tool_outline_pixels},minimum:{minimum_tool_outline_pixels}"
-        )
+    # Exact face colors from `EditorPalette`: Play is green, and the chosen Blocks
+    # tool is yellow. The places come from `EditorLayout` for a 1280x720 window.
+    for label, expected, (left, top, right, bottom) in (
+        ("play-button", (95, 214, 138), (1082, 18, 1262, 80)),
+        ("chosen-blocks", (255, 214, 90), (488, 603, 646, 707)),
+    ):
+        matching = 0
+        for row in range(top * scale, bottom * scale):
+            row_at = row * width * 4
+            for column in range(left * scale, right * scale):
+                at = row_at + column * 4
+                if tuple(pixels[at : at + 3]) == expected:
+                    matching += 1
+        if matching < 2_000 * scale * scale:
+            failures.append(f"{label}=pixels:{matching},minimum:{2_000 * scale * scale}")
     if failures:
         raise PlayFailure(
             "Caxecraft editor framebuffer is blank or missing a working region "
@@ -3350,11 +3351,12 @@ def validate_generated_playable(
     # - AuthoredItemRenderer: one branch for each built-in item atlas (2), shared
     #   by the hotbar and the equipped-item badge;
     # - RuntimeTextureAtlasCatalog: every pack-declared atlas (1);
-    # - the editor's object icons (1).
+    # - the editor's object icons (1), the wood of its workbench (1), and the picture
+    #   on its Things tool (1).
     # Hotbar slots, campaign rows, and dialogue lines reuse these fixed sites.
-    if draw_texture_count != 12:
+    if draw_texture_count != 14:
         raise PlayFailure(
-            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 12"
+            f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 14"
         )
     billboard_count = combined.count("DrawBillboardRec(")
     # Actors and entity-backed stateful objects share one explicit 4x5 entity

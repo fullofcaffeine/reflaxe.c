@@ -42,6 +42,12 @@
     },
     {
       "kind": "asset",
+      "path": "assets/atlases/editor-icons.png",
+      "byteLength": 73990,
+      "sha256": "575799add8f57f94ef0532e678b7ceb5e32c91a20e2461ca238599154515d344"
+    },
+    {
+      "kind": "asset",
       "path": "assets/atlases/entities.png",
       "byteLength": 848379,
       "sha256": "0628f5b0b66a66db2015dce79deba03fff7d4bdb58d0bbded2503f2c3158c973"
@@ -97,8 +103,8 @@
     {
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
-      "byteLength": 46866,
-      "sha256": "43fbc52233f51be4c6504096a33c827c07a43434515fb86ba3cc480aaba8d837"
+      "byteLength": 48119,
+      "sha256": "e9deb0cbda6dd66c17a095c4c62a23d38afa409cda80dc5bc1b6d21d9c455b62"
     },
     {
       "kind": "asset",
@@ -331,20 +337,20 @@
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 67034,
-      "sha256": "983440d31c5ec956eb1ceb4962d195c56c605316f1053ccada5b1e7f23c12e5f"
+      "byteLength": 68226,
+      "sha256": "9987034ee986871741df2a6f296633a9ee7a60d0b0a9c8d485257ac5ff4b5f8b"
     },
     {
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "byteLength": 33119,
-      "sha256": "60ddcc44a1ee9c4edcf28ec67a7f9fd9b286281f38117c44e4bd8147ada13f83"
+      "byteLength": 33359,
+      "sha256": "efdee030a5d2cb25cf72dda23985b10bd6ff1c30240074d35b19d65ea660f96c"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "e7b9f914403dd0921cbfbb204015798a810c2b38d9bb680bba7551b5510684d4"
+      "sha256": "9881e22ed2bf6528ce26c27cb897ba6dd56e28b05b0c4208ce91f7c335fbeeb1"
     },
     {
       "kind": "level",
@@ -403,8 +409,8 @@
     {
       "kind": "level",
       "path": "scenarios/starters/meadow.caxemap",
-      "byteLength": 4114,
-      "sha256": "62217ede05d3ad1f2e6a9fb360b7f9bf23b4b691a20f42bacb6c2e1dbeb2fd83"
+      "byteLength": 4163,
+      "sha256": "07c557c485333a36342cc753b9f0780c81275c944a62cf0a0ae43a96ce5c1a61"
     }
   ],
   "dependencies": []

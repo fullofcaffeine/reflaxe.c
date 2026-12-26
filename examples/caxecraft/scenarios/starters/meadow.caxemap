@@ -20,6 +20,8 @@ palette 4 caxecraft:leaves
 palette 5 caxecraft:sand
 palette 6 caxecraft:stone
 palette 7 caxecraft:wood
+palette 8 caxecraft:snow
+palette 9 caxecraft:ash
 chunk meadow.west 0 0 0 32 16 32
   run 1 32
   run 2 64

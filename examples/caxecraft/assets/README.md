@@ -62,8 +62,9 @@ that the game loads and that the shipped texts use.
 ## Small pictures drawn in Haxe
 
 `atlases/running-boot.png` is the mark that the game shows beside the hotbar while the
-player runs. `tools/CaxecraftPictures.hx` is its editable source: each letter there is
-one dot of the picture. The tool always writes the same bytes. After a change, put the
+player runs. `atlases/editor-icons.png` holds the eight marks on the editor's buttons.
+`tools/CaxecraftPictures.hx` is their editable source: each letter there is
+one dot of a picture. The tool always writes the same bytes. After a change, put the
 new length and digest where the section above says, and use these commands:
 
 ```bash

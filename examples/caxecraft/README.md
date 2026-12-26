@@ -689,7 +689,9 @@ python3 examples/caxecraft/test/ui_text_fit.py  # every text fits its box, in bo
 
 The second check compiles a small program and uses the pinned Raylib. No hook
 starts it, so run it after a change of a text, a panel, or the font. It measures
-the menus and the play interface, not the editor.
+the menus, the play interface, and the main screen of the editor with its More
+panel and its question. It does not measure the older editor panels, such as the
+sky, Things, and the rule cards.
 
 The font files are third-party work under the SIL Open Font License 1.1. Their
 licence text is in [`assets/fonts`](assets/fonts/AtkinsonHyperlegible-OFL.txt)
@@ -1209,24 +1211,21 @@ It creates a complete small map through public typed commands and proves exact
 undo/redo, bounded history and gestures, canonical in-memory reload,
 last-playable recovery, disposable test play, complete-volume projection,
 bounded Walk/Fly/Orbit camera steps, solid and empty-space ray picking, the
-optional top-down projection, direct Build capture/release rules, numbered tool
-slots, and Select/Paint/Erase/Fill translation. It also proves complete Text
+optional top-down projection, the places of all controls, tap and drag rules, numbered
+tools, and Select/Paint/Erase/Fill translation. It also proves complete Text
 round trips, invalid and stale recovery, advanced CaxeFlow data, undo/redo, and
 Test Play. The probe runs under C and a second installed locale (Spanish when
 available). The reusable editor package imports no Raylib or C target API.
 
 The title screen's My Worlds button opens the list of levels that this player
 made. New World starts a small flat level that can be played at once. The editor
-is a native Raylib/Raygui perspective viewport. A creator clicks the world once to enter direct Build control. Mouse
-movement then looks through a centered crosshair without a held button. Build
-starts in Walk, which follows the authored surface at player eye height. The
-Camera button or C cycles through Walk, Fly, and Orbit. Fly adds Q/E movement,
-and Orbit uses the wheel to frame the selected object or the complete world. F
-refocuses the active mode. Keys 1 through 5 select the visible tool cards. Left
-click applies the selected tool. B opens Things to Add for terrain, items,
-NPCs, enemies, and mechanisms. T opens the complete CAXEMAP Text workspace.
-Escape releases the pointer before another cancel can leave the editor. Plan
-keeps a free pointer for precise layer and object work.
+is a native Raylib/Raygui perspective viewport above a workbench with four large
+tools: Hand, Blocks, Dig, and Things. The mouse stays free: a click uses the tool,
+and a drag looks around. Build starts in Walk, which follows the authored surface
+at player eye height. C or the More panel changes between Walk, Fly, and Orbit.
+Keys 1 to 4 choose the tools, B opens Things, and T opens the complete CAXEMAP
+Text workspace. The [editor guide](../../docs/caxecraft-editor.md#the-editor-screen)
+lists every control and shows the approved drawing.
 
 Text edits one selected source line at a time while showing the complete
 bounded document. Apply + Format publishes valid source as one undoable change.
@@ -1261,7 +1260,7 @@ The pilot selects the second edit layer without changing history or dirty
 state, moves the real editor camera, paints and selects one voxel, saves the
 world, and exercises valid and invalid Text edits. It requires visible
 Text diagnostics plus a clipped perspective frame with sky, ground depth, solid
-volume, and a selection outline. It edits a copy of Evergrove in an isolated
+volume, and the box of the next block. It edits a copy of Evergrove in an isolated
 folder, empties that folder before the repeat, and requires the same semantic
 report and screenshots. It also starts two fresh ordinary-engine Test Play runs. This proof
 does not claim that the complete child-friendly event/cutscene tools are

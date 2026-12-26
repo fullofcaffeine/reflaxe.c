@@ -53,6 +53,7 @@
       "vault-wave-dark-model",
       "vault-wave-lit-model",
       "ivvy",
+      "editor-icons",
       "running-boot",
       "terrain",
       "sound-cues",
@@ -242,6 +243,15 @@
         "Private user-provided family-cat photograph used only as visual reference; not included in or distributed from this repository."
       ],
       "processing": "Selected built-in output, removed the flat chroma key with the installed border-key soft-matte/despill helper, and packed to 1024x1024 RGBA."
+    },
+    "editor-icons": {
+      "mode": "repository-haxe-picture-builder",
+      "artifactIds": [],
+      "promptSummary": "Eight original 12x12-dot marks for the editor's buttons: a door, an arrow into a box, a pencil, a play triangle, two turning arrows, a pointing hand, and three dots. No text.",
+      "referenceInputs": [
+        "The approved drawings of the editor supplied only the ideas. No pixels were copied and no external game asset was used."
+      ],
+      "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 192x96 RGBA PNG."
     },
     "running-boot": {
       "mode": "repository-haxe-picture-builder",
@@ -904,6 +914,33 @@
           "cover",
           "sleep",
           "victory"
+        ]
+      }
+    },
+    {
+      "id": "editor-icons",
+      "path": "atlases/editor-icons.png",
+      "kind": "icon-atlas",
+      "width": 192,
+      "height": 96,
+      "alpha": true,
+      "sha256": "575799add8f57f94ef0532e678b7ceb5e32c91a20e2461ca238599154515d344",
+      "generationRecord": "editor-icons",
+      "rights": "caxecraft-original",
+      "grid": {
+        "columns": 4,
+        "rows": 2,
+        "cellWidth": 48,
+        "cellHeight": 48,
+        "cells": [
+          "worlds",
+          "save",
+          "rename",
+          "play",
+          "undo",
+          "redo",
+          "hand",
+          "more"
         ]
       }
     },

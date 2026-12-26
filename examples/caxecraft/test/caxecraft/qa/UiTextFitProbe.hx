@@ -4,13 +4,28 @@ package caxecraft.qa;
 import caxecraft.app.CampaignMenu;
 import caxecraft.app.CampaignMenu.campaignMenuLayout;
 import caxecraft.app.CaxecraftEditorScreen;
+import caxecraft.app.EditorLayout.editorBlockStrip;
+import caxecraft.app.EditorLayout.editorButtonText;
+import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorLeaveLayout;
+import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.ruleNameHelpText;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.ruleNameTitleText;
+import caxecraft.content.RuntimeContentPack;
+import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
+import caxecraft.editor.EditorAssetBrowser.EditorAssetCategory;
+import caxecraft.editor.EditorAssetBrowser.availableEditorAssets;
+import caxecraft.editor.EditorAssetBrowser.editorAssetLabel;
 import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
+import caxecraft.editor.EditorFocus.EditorFocusTarget;
+import caxecraft.editor.EditorFocus.moreFocusOrder;
+import caxecraft.editor.EditorWorldViewport.EditorCameraMode;
 import caxecraft.app.GameplayMessage;
 import caxecraft.app.GameplayMessage.gameplayMessageId;
+import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.hudConversationHelpText;
 import caxecraft.app.HudLayout.hudDefeatHelpText;
@@ -60,6 +75,11 @@ import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
 import caxecraft.input.ControlPrompts.soundMessage;
 import caxecraft.input.ControlPrompts.waterControlsMessage;
+import caxecraft.localization.EditorScreenMessage;
+import caxecraft.localization.EditorScreenMessage.EditorHelpDevice;
+import caxecraft.localization.EditorScreenMessage.allEditorScreenMessages;
+import caxecraft.localization.EditorScreenMessage.editorConfirmKey;
+import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
 import caxecraft.localization.UiTypes.LocaleCursor;
@@ -91,8 +111,10 @@ import raylib.Raylib;
  * renderer, without a window.
  *
  * `test/ui_text_fit.py` stages the files, builds this program, and judges its
- * output. Of the editor, it measures the status line, the name messages,
- * the Text workspace lines and the leave question; the other parts have no text boxes of this kind yet.
+ * output. Of the editor, it measures the main screen, the More panel, the
+ * messages, the Text workspace lines, and the question about unsaved work. The
+ * other words of the details, the list of things, and the rule panels have no text
+ * boxes yet.
  */
 final class UiTextFitProbe {
 	/** Text owner under test. */
@@ -131,7 +153,15 @@ final class UiTextFitProbe {
 			case CampaignPackageReady(value): value;
 			case CampaignPackageRejected(_): null;
 		};
-		if (catalog == null || campaign == null) {
+		final registry = switch store.read("packs/caxecraft/base/content.json") {
+			case PackageBytesRejected(_): null;
+			case PackageBytesRead(content):
+				switch RuntimeContentPack.decode(content.bytes) {
+					case RuntimeContentPackReady(value): value;
+					case RuntimeContentPackRejected(_): null;
+				}
+		};
+		if (catalog == null || campaign == null || registry == null) {
 			Sys.println("ui-text-fit: damaged staged content");
 			return;
 		}
@@ -155,7 +185,7 @@ final class UiTextFitProbe {
 		// Raylib keeps letters back until `EndDrawing`, so take the picture after it.
 		Raylib.TakeScreenshot("samples.png");
 		final probe = new UiTextFitProbe(ui);
-		probe.measureAll(catalog, campaign, store);
+		probe.measureAll(catalog, registry, campaign, store);
 		// Raylib measures a letter that is not loaded as "?".
 		Sys.println('ui-text-fit: accented=${ui.width("ñ", 24)} replacement=${ui.width("?", 24)}');
 		Sys.println('ui-text-fit: measured=${probe.measured} misfits=${probe.misfits}');
@@ -194,11 +224,15 @@ final class UiTextFitProbe {
 	}
 
 	/** Measure both languages on both reference sizes. */
-	function measureAll(catalog:RuntimeUiCatalog, campaign:CampaignManifest, store:ContentPackageStore):Void {
+	function measureAll(catalog:RuntimeUiCatalog, registry:RuntimeContentRegistry, campaign:CampaignManifest, store:ContentPackageStore):Void {
 		final first = catalog.defaultLocale();
 		measureMenus(catalog, first, 800, 450);
 		measureMenus(catalog, first, 1280, 720);
 		final second = catalog.nextLocale(first);
+		for (locale in [first, second]) {
+			measureEditorScreen(catalog, registry, locale, 800, 450);
+			measureEditorScreen(catalog, registry, locale, 1280, 720);
+		}
 		measureMenus(catalog, second, 800, 450);
 		measureMenus(catalog, second, 1280, 720);
 		// A new world starts from the starter level, and Creative opens the first one.
@@ -302,17 +336,90 @@ final class UiTextFitProbe {
 			box("my worlds notice", catalog.format(locale, message.messageId(), [number]), myWorldsNoticeText(list));
 	}
 
-	/** Measure the status line, the name messages and the questions of the editor. Fixed texts must fit in one line. */
+	/**
+	 * Measure every word of the editor screen in the room that its control has.
+	 *
+	 * The screen has two kinds of text: one line on a button, and Ivvy's sentence,
+	 * which wraps. Only names that a player wrote may shrink, so all others must fit.
+	 */
+	function measureEditorScreen(catalog:RuntimeUiCatalog, registry:RuntimeContentRegistry, locale:LocaleCursor, width:Int, height:Int):Void {
+		final layout = editorLayout(width, height);
+		final size = layout.textSize;
+		final worlds = catalog.format(locale, EditorScreenMessage.WorldsMessage.messageId(), []);
+		box("editor button", worlds, editorButtonText(layout.back, size, true));
+		box("editor button", catalog.text(locale, UiMessage.EditorSave), editorButtonText(layout.save, size, true));
+		box("editor button", catalog.text(locale, UiMessage.EditorTest), editorButtonText(layout.play, size + 4, true));
+		box("editor button", catalog.text(locale, UiMessage.EditorUndo), editorButtonText(layout.undo, size, true));
+		box("editor button", catalog.text(locale, UiMessage.EditorRedo), editorButtonText(layout.redo, size, true));
+		// The place of a thing stands on one line behind its word, also with large numbers.
+		final wordEnd = layout.details.x + 24 + ui.width(catalog.text(locale, UiMessage.EditorCoordinates), 14);
+		box("place in the details", "255, 255, 255",
+			textBox(wordEnd, layout.details.y, layout.details.x + layout.details.width - 14 - wordEnd, 22, 18, 22, false));
+		tool(catalog.text(locale, UiMessage.EditorSelect), layout.hand, size);
+		tool(catalog.text(locale, UiMessage.EditorGround), layout.blocks, size);
+		tool(catalog.text(locale, UiMessage.EditorErase), layout.dig, size);
+		tool(catalog.text(locale, UiMessage.EditorAssetBrowser), layout.things, size);
+		tool(catalog.format(locale, EditorScreenMessage.MoreMessage.messageId(), []), layout.more, size);
+		for (target in moreFocusOrder()) {
+			final place = editorMoreArea(target, width, height);
+			if (place != null) {
+				final room = editorButtonText(place, size, false);
+				if (target == EditorFocusTarget.CameraMode)
+					for (mode in [EditorCameraMode.WalkCamera, EditorCameraMode.FlyCamera, EditorCameraMode.OrbitCamera])
+						box("more button", CaxecraftEditorScreen.cameraControlText(catalog, locale, mode), room);
+				else {
+					final layer = target == EditorFocusTarget.PreviousLayer || target == EditorFocusTarget.NextLayer;
+					box("more button", catalog.text(locale, CaxecraftEditorScreen.moreControlMessage(target)) + (layer ? " 999  +" : ""), room);
+				}
+			}
+		}
+		final keys = '${catalog.text(locale, UiMessage.EditorDuplicate)}: CTRL/CMD+D  •  ${catalog.text(locale, UiMessage.EditorDelete)}: BACKSPACE';
+		box("object keys", keys, CaxecraftEditorScreen.objectKeysText(layout));
+		var longest = "";
+		for (entry in availableEditorAssets(registry, catalog)) {
+			final name = editorAssetLabel(entry, locale);
+			if (name.length > longest.length)
+				longest = name;
+			if (entry.category == EditorAssetCategory.TerrainAssets) {
+				box("block name", name, editorBlockStrip(layout, registry.blockCount(), 0).label);
+				// A colon belongs to a technical name such as `caxecraft:grass`.
+				if (name.indexOf(":") >= 0) {
+					misfits++;
+					Sys.println('misfit: technical block name $name');
+				}
+			}
+		}
+		for (message in allEditorScreenMessages()) {
+			final count = editorScreenArgumentCount(message);
+			for (device in [EditorHelpDevice.KeyboardHelp, EditorHelpDevice.PadHelp]) {
+				final values = count == 0 ? [] : message == EditorScreenMessage.SayPutMouse ? [longest] : count == 1 ? [editorConfirmKey(device)] : [editorConfirmKey(device), longest];
+				if (message != EditorScreenMessage.UnsavedMessage)
+					box("editor help", catalog.format(locale, message.messageId(), values), layout.sentence);
+			}
+		}
+		final leave = editorLeaveLayout(width, height, 3);
+		final discard = editorLeaveLayout(width, height, 2);
+		box("leave title", catalog.text(locale, UiMessage.EditorUnsavedChanges), leave.title);
+		final unsaved = catalog.format(locale, EditorScreenMessage.UnsavedMessage.messageId(), ["MMMMMMMMMMMMMMMMMMMM"]);
+		box("leave explanation", unsaved, leave.explanation);
+		box("discard question", catalog.text(locale, UiMessage.EditorTextDiscardQuestion), discard.explanation);
+		box("leave button", catalog.text(locale, UiMessage.EditorKeepEditing), editorButtonText(leave.keep, size + 2, true));
+		box("leave button", catalog.text(locale, UiMessage.EditorSaveAndLeave), editorButtonText(leave.saveAndLeave, size + 2, true));
+		box("leave button", catalog.text(locale, UiMessage.EditorLeaveWithoutSaving), editorButtonText(leave.leave, size + 2, true));
+		box("leave button", catalog.text(locale, UiMessage.EditorTextDiscard), editorButtonText(discard.leave, size + 2, true));
+	}
+
+	/** Measure the word below the picture of one large tool. */
+	function tool(text:String, area:HudRectangle, size:Int):Void
+		line("editor tool", text, area.width - 12, size);
+
+	/** Measure the messages, the name help, and the panels of the editor. */
 	function measureEditorStatus(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
-		final large = CaxecraftEditorScreen.statusText(width, height, false);
+		final sentence = editorLayout(width, height).sentence;
 		for (message in [
-			UiMessage.EditorReady,
-			UiMessage.EditorValid,
 			UiMessage.EditorInvalid,
-			UiMessage.EditorTesting,
 			UiMessage.EditorSaved,
 			UiMessage.EditorSaveFailed,
-			UiMessage.EditorObjectNameRefused,
 			UiMessage.EditorRuleNameRefused,
 			UiMessage.EditorSaveUnreadable,
 			UiMessage.EditorTestStopped,
@@ -320,15 +427,16 @@ final class UiTextFitProbe {
 			UiMessage.EditorToolNeedsDialogue,
 			UiMessage.EditorToolNeedsAdjacentCell,
 			UiMessage.EditorToolNeedsWaveSpace,
-			UiMessage.EditorToolNeedsSelection
+			UiMessage.EditorToolNeedsSelection,
+			UiMessage.PlaceBlocked
 		])
-			box("editor status", catalog.text(locale, message), large);
+			box("editor message", catalog.text(locale, message), sentence);
 		final number = '${CreatorWorldStore.MAXIMUM_WORLDS}';
 		for (message in [WorldUiMessage.SavedAsMessage, WorldUiMessage.FullMessage])
-			box("editor status", catalog.format(locale, message.messageId(), [number]), large);
+			box("editor message", catalog.format(locale, message.messageId(), [number]), sentence);
 		final nameHelp = catalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), []);
-		box("object name refused", catalog.text(locale, UiMessage.EditorObjectNameRefused), CaxecraftEditorScreen.statusLineText(width, height, 0));
-		box("object name help", nameHelp, CaxecraftEditorScreen.statusLineText(width, height, 1));
+		box("object name refused", '${catalog.text(locale, UiMessage.EditorObjectNameRefused)} $nameHelp', sentence);
+		box("pick object", catalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []), sentence);
 		final panel = flowDefinitionPanelArea(width, height);
 		box("rule name title", catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []), ruleNameTitleText(panel));
 		box("rule name help", nameHelp, ruleNameHelpText(panel));
@@ -341,18 +449,16 @@ final class UiTextFitProbe {
 			UiMessage.EditorSaveTextWaiting
 		])
 			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
-		for (message in [UiMessage.EditorUnsavedChanges, UiMessage.EditorTextDiscardQuestion])
-			box("leave question", catalog.text(locale, message), CaxecraftEditorScreen.leaveQuestionText(width, height));
 		// Longer than the longest name that the game shows, so the worst case is here.
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
-		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), CaxecraftEditorScreen.statusText(width, height, true));
+		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);
 		for (diagnostic in [
 			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.ScheduledWork, 1, name),
 			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.FixedTickEpochs, 1, name),
 			FlowRuntimeDiagnostic.InvalidRuntimeReference(name),
 			FlowRuntimeDiagnostic.InvalidRuntimeAction(name)
 		])
-			box("stopped rule", stoppedRuleText(catalog, locale, stoppedAt(diagnostic, name)), CaxecraftEditorScreen.statusText(width, height, true));
+			box("stopped rule", stoppedRuleText(catalog, locale, stoppedAt(diagnostic, name)), sentence);
 	}
 
 	/** Describe a stopped rule. The message uses only the reason and the name. */

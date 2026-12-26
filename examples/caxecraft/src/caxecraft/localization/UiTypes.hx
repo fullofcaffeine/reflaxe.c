@@ -40,18 +40,15 @@ enum abstract UiMessage(String) {
 	var EditorAssetEmpty = "editor_asset_empty";
 	var EditorAssetSearch = "editor_asset_search";
 	var EditorAssetShortcut = "editor_asset_shortcut";
-	var EditorCanvasHelp = "editor_canvas_help";
 	var EditorInvalid = "editor_invalid";
 	var EditorToolNeedsAdjacentCell = "editor_tool_needs_adjacent_cell";
 	var EditorToolNeedsAsset = "editor_tool_needs_asset";
 	var EditorToolNeedsDialogue = "editor_tool_needs_dialogue";
 	var EditorToolNeedsSelection = "editor_tool_needs_selection";
 	var EditorToolNeedsWaveSpace = "editor_tool_needs_wave_space";
-	var EditorReady = "editor_ready";
 	var EditorRedo = "editor_redo";
 	var EditorTest = "editor_test";
 	var EditorTestStopped = "editor_test_stopped";
-	var EditorTesting = "editor_testing";
 	var EditorText = "editor_text";
 	var EditorTextAddLine = "editor_text_add_line";
 	var EditorTextApply = "editor_text_apply";
@@ -67,9 +64,7 @@ enum abstract UiMessage(String) {
 	var EditorTextJump = "editor_text_jump";
 	var EditorTextReset = "editor_text_reset";
 	var EditorTextTitle = "editor_text_title";
-	var EditorTitle = "editor_title";
 	var EditorUndo = "editor_undo";
-	var EditorValid = "editor_valid";
 	var GoalReached = "goal_reached";
 	var HealthFull = "health_full";
 	var InteractionControlGamepad = "interaction_control_gamepad";
@@ -81,7 +76,6 @@ enum abstract UiMessage(String) {
 	var MyWorldsHelp = "my_worlds_help";
 	var MyWorldsNoFolder = "my_worlds_no_folder";
 	var MyWorldsStartFailed = "my_worlds_start_failed";
-	var NoBlockInReach = "no_block_in_reach";
 	var PauseHelp = "pause_help";
 	var PauseHelpGamepad = "pause_help_gamepad";
 	var PauseTitle = "pause_title";

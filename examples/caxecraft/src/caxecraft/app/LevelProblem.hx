@@ -80,6 +80,9 @@ inline final LEAVE_LEVEL_LINE_LENGTH:Int = 60;
 /** Longest rule name that fits on the message panel. */
 private inline final SHOWN_NAME_LENGTH:Int = 40;
 
+/** Longest name in a hint that names two things, in characters. */
+private inline final HINT_NAME_LENGTH = 32;
+
 /** Seconds that one message can be read; long enough for a young reader. */
 private inline final SHOWN_SECONDS:Float = 10.0;
 
@@ -310,13 +313,16 @@ private inline function line(catalog:RuntimeUiCatalog, locale:LocaleCursor, id:S
 	Give the hint that a talk comes too late to be read.
 
 	The advice is the last part of the sentence. Long names are shortened, so that
-	the advice stays inside the two lines of the editor.
+	the advice stays inside the sentence of Ivvy, also in a small window.
 **/
 function lostTalkText(catalog:RuntimeUiCatalog, locale:LocaleCursor, lost:LostTalk):String
-	return catalog.format(locale, lostTalkMessage(lost).message, [shownName(lost.rule), shownName(lost.dialogue)]);
+	return catalog.format(locale, lostTalkMessage(lost).message, [
+		shownName(lost.rule, HINT_NAME_LENGTH),
+		shownName(lost.dialogue, HINT_NAME_LENGTH)
+	]);
 
 /** Shorten a very long name for the screen; the log keeps the full name. */
-private function shownName(id:ScenarioId):String {
+private function shownName(id:ScenarioId, longest:Int = SHOWN_NAME_LENGTH):String {
 	final name = id.text();
-	return name.length <= SHOWN_NAME_LENGTH ? name : name.substring(0, SHOWN_NAME_LENGTH - 3) + "...";
+	return name.length <= longest ? name : name.substring(0, longest - 3) + "...";
 }

@@ -44,6 +44,8 @@ import caxecraft.input.ControlPrompts.menuInstructionsMessage;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
 import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.EditorScreenMessage.allEditorScreenMessages;
+import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
 import caxecraft.localization.WorldUiMessage.allWorldUiMessages;
 import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
 import caxecraft.localization.UiTypes.LocaleCursor;
@@ -245,7 +247,7 @@ function selfCheck():Int {
 		|| registry.blockCount() != 10
 		|| registry.itemCount() != 10
 		|| registry.blockStorageCode(new ContentId("caxecraft:grass")) != 1
-		|| registry.defaultEditorBlockId().text() != "caxecraft:dirt"
+		|| registry.defaultEditorBlockId().text() != "caxecraft:grass"
 		|| registry.blockStorageCode(sand) != 5
 		|| !registry.blockIsCollectable(sand)
 		|| registry.blockDropItemStorageCode(sand) != sandBlockCode
@@ -361,7 +363,7 @@ function selfCheck():Int {
 		|| catalog.messageCount() <= 0
 		|| adventureEn.length == 0
 		|| adventureEsMx.length == 0
-		|| catalog.text(LocaleCursor.Locale1, UiMessage.EditorTitle).length == 0)
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.EditorSave).length == 0)
 		return 8;
 	if (controlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.Controls
 		|| controlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsGamepad
@@ -556,6 +558,18 @@ function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
 		if (catalog.format(Locale0, message.messageId(), ["7"]).indexOf("7") < 0
 			|| catalog.format(Locale1, message.messageId(), ["7"]).indexOf("7") < 0)
 			return false;
+	for (message in allEditorScreenMessages()) {
+		// A text with too few values would show its marks, for example {1}, to the child.
+		final values = [for (index in 0...editorScreenArgumentCount(message)) 'value$index'];
+		for (locale in [Locale0, Locale1]) {
+			final text = catalog.format(locale, message.messageId(), values);
+			if (text.length == 0 || text.indexOf("{") >= 0)
+				return false;
+			for (value in values)
+				if (text.indexOf(value) < 0)
+					return false;
+		}
+	}
 	for (descriptor in allFlowEventDescriptors())
 		if (!catalog.hasTemplate(descriptor.editorLabel) || !catalog.hasTemplate(descriptor.editorHelp))
 			return false;
@@ -737,6 +751,11 @@ function negativeChecks():Int {
 		return 25;
 	if (!rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("storageCode")], JsonNumber("0")), DuplicateStorageCode))
 		return 38;
+	// Each block has its own place in the editor's row, and only air has none.
+	if (!rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("editorOrder")], JsonNumber("2")), InvalidInvariant)
+		|| !rejectsParsedPack(parsed, replaceValue([field("blocks"), index(1), field("editorOrder")], JsonNumber("0")), InvalidInvariant)
+		|| !rejectsParsedPack(parsed, replaceValue([field("blocks"), index(0), field("editorOrder")], JsonNumber("200")), InvalidInvariant))
+		return 40;
 	final prefabs = nodeAt(parsed, [field("prefabs")]);
 	if (prefabs == null
 		|| !rejectsParsedPack(parsed, replaceValue([field("prefabs")], JsonArray([new ContentJsonNode(JsonNull, prefabs.line, prefabs.column)])),
@@ -782,8 +801,10 @@ function minimalPack():String
 		+ '{"id":"entities","cells":["mossling-front"]},'
 		+ '{"id":"items","cells":["berries","grass-block"]},{"id":"terrain","cells":["teal-water"]}],'
 		+ '"airBlock":"caxecraft:air","defaultAquaticProfile":"caxecraft:standard","features":["caxecraft:core"],'
-		+ '"blocks":[{"id":"caxecraft:air","storageCode":0,"collision":"passable","edit":"immutable","dropItem":null,"renderProfile":"air"},'
-		+ '{"id":"caxecraft:dirt","storageCode":1,"collision":"solid","edit":"collectable","dropItem":"caxecraft:block-item","renderProfile":"rich-soil"}],'
+		+ '"blocks":[{"id":"caxecraft:air","storageCode":0,"editorOrder":0,"collision":"passable","edit":"immutable","dropItem":null,"renderProfile":"air"},'
+		+
+		'{"id":"caxecraft:dirt","storageCode":1,"editorOrder":1,"collision":"solid","edit":"collectable","dropItem":"caxecraft:block-item","renderProfile":"rich-soil"},'
+		+ '{"id":"caxecraft:sand","storageCode":2,"editorOrder":2,"collision":"solid","edit":"immutable","dropItem":null,"renderProfile":"river-sand"}],'
 		+ '"fluids":[{"id":"caxecraft:water","simulationProfile":"bounded-water","renderProfile":"translucent-voxel","cameraProfile":"clear-submersion",'
 		+ '"audioProfile":"fresh-water","presentation":{"asset":"terrain","cell":"teal-water"}}],'
 		+ '"aquaticProfiles":[{"id":"caxecraft:standard","maximumBreathTicks":120,"breathRecoveryPerTick":4,"horizontalControlMilli":350,'

@@ -30,6 +30,11 @@ import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.localization.WorldUiMessage;
+import caxecraft.app.EditorPointer;
+import caxecraft.app.EditorPointer.EditorPointerKind;
+import caxecraft.app.EditorPointer.initialEditorPointer;
+import caxecraft.app.EditorPointer.nextEditorPointer;
+import caxecraft.app.EditorPointer.restEditorPointer;
 import raylib.Color;
 import raylib.KeyboardKey;
 import raylib.MouseButton;
@@ -87,8 +92,8 @@ final class MyWorldsScreen {
 	/** Current problem, already in the player's language, or an empty string. */
 	var notice:String = "";
 
-	/** True after a press began here, so an older press cannot open a row. */
-	var pressBegan:Bool = false;
+	/** Mouse of this screen. It starts with a short rest, so an older press cannot open a row. */
+	var pointer:EditorPointer = initialEditorPointer();
 
 	public function new(store:Null<CreatorWorldStore>, content:ContentPackageStore, registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog, ui:UiText,
 			copiedLevel:String) {
@@ -106,7 +111,8 @@ final class MyWorldsScreen {
 		final available = folder != null && folder.isAvailable();
 		worlds = folder == null || !available ? [] : folder.list();
 		selectedRow = 0;
-		pressBegan = false;
+		// The second half of a double click on "Save and leave" must not open a world.
+		pointer = restEditorPointer(initialEditorPointer());
 		notice = available ? "" : catalog.text(locale, UiMessage.MyWorldsNoFolder);
 	}
 
@@ -126,12 +132,19 @@ final class MyWorldsScreen {
 		final layout = myWorldsLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), worlds.length, selectedRow);
 		final mouse = Raylib.GetMousePosition();
 		final moved = Raylib.GetMouseDelta();
-		if (Raylib.IsMouseButtonPressed(MouseButton.Left))
-			pressBegan = true;
+		// The distance is the whole panel, because only the place of the release counts here.
+		pointer = nextEditorPointer(pointer, {
+			kind: MousePointer,
+			x: Std.int(mouse.x.toFloat()),
+			y: Std.int(mouse.y.toFloat()),
+			down: Raylib.IsMouseButtonDown(MouseButton.Left),
+			secondDown: false,
+			otherFinger: false,
+			longPressWorks: false,
+			seconds: Raylib.GetFrameTime().toFloat()
+		}, layout.width);
 		// Opening on release keeps the release away from the editor's buttons.
-		final clicked = pressBegan && Raylib.IsMouseButtonReleased(MouseButton.Left);
-		if (clicked)
-			pressBegan = false;
+		final clicked = pointer.released && !pointer.ignored;
 		final wheel = Raylib.GetMouseWheelMove().toFloat();
 		var command = external != NavigationCommand.None ? external : readKeyboard();
 		if (command == NavigationCommand.None && wheel != 0.0)

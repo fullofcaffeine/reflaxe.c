@@ -214,21 +214,31 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 		return new ContentId(airBlock);
 
 	/**
-	 * Return a useful admitted block for a new editor brush.
+	 * Return the blocks that a creator can put, in the order of the editor's row.
 	 *
-	 * The current schema does not yet name a preferred editor brush. Choosing
-	 * the first canonical collectable block avoids surprising creators with an
-	 * immutable material. A pack without one falls back to its first non-air
-	 * block. A future schema field can replace this bounded policy.
+	 * The list `blocks` stays sorted by ID, because every list of the pack is. The
+	 * order for creators is a separate fact: the field `editorOrder` of each block.
+	 * Worlds name their blocks by ID, so a new order never changes a saved world.
 	 */
+	public function editorBlockIds():Array<ContentId> {
+		final result:Array<ContentId> = [];
+		var last = 0;
+		while (true) {
+			var next:Null<RuntimeBlockDefinition> = null;
+			for (block in blocks)
+				if (block.editorOrder > last && (next == null || block.editorOrder < next.editorOrder))
+					next = block;
+			if (next == null)
+				return result;
+			result.push(new ContentId(next.id));
+			last = next.editorOrder;
+		}
+	}
+
+	/** Return the block that a new editor brush holds: the first one of the row, or air. */
 	public function defaultEditorBlockId():ContentId {
-		for (block in blocks)
-			if (block.id != airBlock && block.collectable)
-				return new ContentId(block.id);
-		for (block in blocks)
-			if (block.id != airBlock)
-				return new ContentId(block.id);
-		return new ContentId(airBlock);
+		final row = editorBlockIds();
+		return row.length == 0 ? new ContentId(airBlock) : row[0];
 	}
 
 	/** Number of admitted item definitions and valid item storage codes. */
@@ -1070,12 +1080,21 @@ final class RuntimeContentPack {
 		final result:Array<RuntimeBlockDefinition> = [];
 		for (index in 0...values.length) {
 			final path = "blocks[" + index + "]";
-			final fields = reader.object(values[index], path, ["id", "storageCode", "collision", "edit", "dropItem", "renderProfile"]);
+			final fields = reader.object(values[index], path, [
+				"id",
+				"storageCode",
+				"editorOrder",
+				"collision",
+				"edit",
+				"dropItem",
+				"renderProfile"
+			]);
 			if (fields == null)
 				return null;
 			final idNode = reader.field(fields, "id");
 			final id = readContentId(reader, idNode, path + ".id");
 			final storage = reader.integer(reader.field(fields, "storageCode"), path + ".storageCode", 0, 255);
+			final editorOrder = reader.integer(reader.field(fields, "editorOrder"), path + ".editorOrder", 0, 255);
 			final collision = readClosed(reader, reader.field(fields, "collision"), path + ".collision", ["passable", "solid"]);
 			final edit = readClosed(reader, reader.field(fields, "edit"), path + ".edit", ["collectable", "immutable"]);
 			final dropItem = reader.nullableContentId(reader.field(fields, "dropItem"), path + ".dropItem");
@@ -1091,13 +1110,14 @@ final class RuntimeContentPack {
 				"slate-stone",
 				"snow-field"
 			]);
-			if (reader.failure != null || id == null || storage == null || collision == null || edit == null || dropItem == null || renderProfile == null)
+			if (reader.failure != null || id == null || storage == null || editorOrder == null || collision == null || edit == null || dropItem == null
+				|| renderProfile == null)
 				return null;
 			if ((edit == "collectable") != (dropItem.value != null)) {
 				reader.reject(values[index], SchemaInvalidInvariant(path + ".dropItem"));
 				return null;
 			}
-			result.push(new RuntimeBlockDefinition(id, idNode.line, idNode.column, storage, collision == "passable", edit == "collectable",
+			result.push(new RuntimeBlockDefinition(id, idNode.line, idNode.column, storage, editorOrder, collision == "passable", edit == "collectable",
 				optionalReference(dropItem), renderProfile));
 		}
 		return validateBlockOrder(reader, "blocks", result) ? result : null;
@@ -1766,6 +1786,17 @@ final class RuntimeContentPack {
 			reader.rejectAt(air.line, air.column, SchemaInvalidInvariant("airBlock"));
 			return false;
 		}
+		for (block in blocks) {
+			// Only air has no place, and two blocks never share one.
+			var placeFree = (block.editorOrder == 0) == (block.id == air.id);
+			for (other in blocks)
+				if (block != other && block.editorOrder == other.editorOrder)
+					placeFree = false;
+			if (!placeFree) {
+				reader.rejectAt(block.line, block.column, SchemaInvalidInvariant("block.editorOrder"));
+				return false;
+			}
+		}
 		if (kindOf(kinds, defaultAquaticReference.id) != "aquatic profile") {
 			return rejectReference(reader, defaultAquaticReference, "defaultAquaticProfile", "aquatic profile", kinds);
 		}
@@ -2092,6 +2123,9 @@ private final class RuntimeBlockDefinition extends RuntimeLocatedId {
 	/** Compact terrain byte stored in level cells. */
 	public final storageCode:Int;
 
+	/** Place in the editor's row of blocks, from 1. Air has 0, because nobody paints it. */
+	public final editorOrder:Int;
+
 	/** Whether actors may move through this terrain. */
 	public final passable:Bool;
 
@@ -2105,10 +2139,11 @@ private final class RuntimeBlockDefinition extends RuntimeLocatedId {
 	public final renderProfile:String;
 
 	/** Construct one fully validated terrain definition. */
-	public function new(id:String, line:Int, column:Int, storageCode:Int, passable:Bool, collectable:Bool, dropItem:RuntimeOptionalReference,
+	public function new(id:String, line:Int, column:Int, storageCode:Int, editorOrder:Int, passable:Bool, collectable:Bool, dropItem:RuntimeOptionalReference,
 			renderProfile:String) {
 		super(id, line, column);
 		this.storageCode = storageCode;
+		this.editorOrder = editorOrder;
 		this.passable = passable;
 		this.collectable = collectable;
 		this.dropItem = dropItem;
