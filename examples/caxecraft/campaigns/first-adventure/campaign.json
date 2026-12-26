@@ -7,8 +7,8 @@
     {
       "id": "ashfall",
       "path": "scenarios/first-adventure/ashfall.caxemap",
-      "byteLength": 17431,
-      "sha256": "32874eaa401803df8b8e651362c30f861348f5ca25bc11eef4ea6fcce2bbb122"
+      "byteLength": 17435,
+      "sha256": "a59487c220a6331d792acc9b36ec6a6f1f1ea707a23187fcb616ff74d4b66990"
     },
     {
       "id": "browser-chamber",
@@ -19,44 +19,44 @@
     {
       "id": "castle-courtyard",
       "path": "scenarios/first-adventure/castle-courtyard.caxemap",
-      "byteLength": 17651,
-      "sha256": "b4b9dd748a481a99ac64bc289fb30d6ae8f4fa0e186d1005efd7efae5e09758d"
+      "byteLength": 17655,
+      "sha256": "7136a6fd023b99e18223cf419ad723092f4eb90c1738ba393cc9224c0eeec388"
     },
     {
       "id": "castle-underworks",
       "path": "scenarios/first-adventure/castle-underworks.caxemap",
-      "byteLength": 26584,
-      "sha256": "272a993f1800fede2bcb3fe2bff1b9b71b2938fa39dfef964b8e011f01a10c13"
+      "byteLength": 26588,
+      "sha256": "f1782da210d8d5fa627d0ad51653163fd35cd3bb6e98d76436fc0eb6929b1f3a"
     },
     {
       "id": "evergrove",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 23105,
-      "sha256": "cb2bcad185946015a8988c152c2f33cb9e13099eea21a72b3d831b6bb4835c2f"
+      "byteLength": 23109,
+      "sha256": "5b385fd2e64532cea54b5f744ab202c5aea47d5e774175ca9e0ec2f8abb974f7"
     },
     {
       "id": "flooded-ruins",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 29155,
-      "sha256": "f88cf5d49e3b8b45590be2b542ddcbae60aa01631028ee63517596666f992976"
+      "byteLength": 29159,
+      "sha256": "844e745ae3a293c0149970f52bd8e13b1078344b8619da66f293ce181ddcf810"
     },
     {
       "id": "forge-archive",
       "path": "scenarios/first-adventure/forge-archive.caxemap",
-      "byteLength": 31155,
-      "sha256": "fd84c4157ea80f14395d41a3b6a7c8c270ee5db0fd14577cbf821e9d04d91905"
+      "byteLength": 31159,
+      "sha256": "252bd6439ab0f3f7a5ffae6e93abc55e01f776d9e0d0dee7ba14cefb58e3feef"
     },
     {
       "id": "frostmere",
       "path": "scenarios/first-adventure/frostmere.caxemap",
-      "byteLength": 36491,
-      "sha256": "983fd57019a988202a4e736af6cccf89a873145613b0c2d0f1ec194244139d62"
+      "byteLength": 36495,
+      "sha256": "bc0adbc0db4eca9bdbf23b973523204744f48079e14a3e578d9b09d89c25a7a6"
     },
     {
       "id": "western-falls",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 53893,
-      "sha256": "8c18dacadd37639a0d94fde993dcb35fb225d765ec8f9e22e5d7006a23965eac"
+      "byteLength": 53897,
+      "sha256": "2413dd1a5115b76e918e5e450dede0af95afa87d4bc222c8a5d50c6253a42dc2"
     }
   ],
   "transitions": [

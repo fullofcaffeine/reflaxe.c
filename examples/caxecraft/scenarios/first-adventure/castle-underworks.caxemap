@@ -42,7 +42,7 @@ locale es-mx
   message ceesh_briefing "EL AGUA AZUL VA AL NORTE. LA CENIZA MARCA EL SUR. CORTA UNA LÍNEA. AMBOS CAMINOS LLEGAN AL ARCHIVO."
   message ceesh_plans "TODOS NUESTROS PLANOS ESTÁN EN EL ARCHIVO DE LA FORJA. ¡VAMOS POR ELLOS!"
   message coolant_ready "EL INTERRUPTOR DEL AGUA CORTA LA ENERGÍA DE BROWSER. EL CAMINO AL ARCHIVO SE ABRE."
-  message enemy_alert "FUEGO FATUO ALERTA"
+  message enemy_alert "FUEGO FATUO A LA VISTA"
   message enemy_dropped_items "EL FUEGO FATUO SOLTÓ UNA LINTERNA"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL FUEGO FATUO SE PREPARA: ESQUIVA"

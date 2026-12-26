@@ -70,7 +70,7 @@ locale es-mx
   message attack_hit "GOLPE DE COBRE"
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
-  message enemy_alert "MUSGUITO ALERTA"
+  message enemy_alert "MUSGUITO A LA VISTA"
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"

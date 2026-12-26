@@ -53,7 +53,7 @@ locale es-mx
   message browser_sign "NADA DE FORJAS. HAGAN ESTE PUENTE A MANO. LUEGO, HÁGANLO TODO OTRA VEZ."
   message ceesh_idea "SOY CEESH. TÚ DIJISTE CON CLARIDAD LO QUE NECESITAS, Y NUESTRA FORJA HIZO CON CUIDADO EL TRABAJO LENTO. ESA ES NUESTRA BUENA IDEA."
   message ceesh_trail "SIGUE MI RASTRO HASTA EL CASTILLO. JUNTOS VAMOS A DETENER A BROWSER."
-  message enemy_alert "MUSGUITO ALERTA"
+  message enemy_alert "MUSGUITO A LA VISTA"
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
