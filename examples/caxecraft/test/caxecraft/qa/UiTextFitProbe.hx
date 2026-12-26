@@ -420,6 +420,19 @@ final class UiTextFitProbe {
 			if (text.length > 0)
 				box("action notice", gamepadInteractionPrompt(text, gamepadKey), action);
 		}
+		// Near an object with a name, the prompt adds the name, as in `drawActionNotice`.
+		final use = messageOf(scenario, gameplayMessageId(GameplayMessage.ObjectUse).text(), language);
+		for (object in scenario.objects)
+			switch object.placement {
+				case StatefulObject(_, _, _):
+					for (speaker in scenario.story.speakerNames)
+						if (speaker.speaker.text() == object.id.text()) {
+							final named = use + ": " + textOf(scenario, speaker.name, language);
+							box("named prompt", named, action);
+							box("named prompt", gamepadInteractionPrompt(named, gamepadKey), action);
+						}
+				case _:
+			}
 	}
 
 	/** Compare one text with its box. Empty text needs no room. */

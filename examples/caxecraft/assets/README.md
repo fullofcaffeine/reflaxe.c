@@ -73,8 +73,11 @@ npm run caxecraft:pictures:check
 
 ## Sounds
 
-`sounds/` holds five short original effects: `place`, `mine`, `pick-up`, `menu`,
-and `goal`. No recording and no other game's sound was used.
+`sounds/` holds eight short original effects. The game itself starts `place`,
+`mine`, `pick-up`, `menu`, and `goal`. A level starts `mark-lights`,
+`marks-go-out`, and `vault-gate-opens` with an `effect` action; the list `effects`
+in `cues.json` connects the content ID of an effect with its sound. No recording and no other
+game's sound was used.
 
 `sounds/cues.json` is the editable authority. For each cue it gives the file, the
 volume, the shortest time between two starts, the visible sign for a player who
@@ -119,9 +122,10 @@ and writes `keep`, `change`, or `remove`. New bytes always reset the review to
 ## Voxel world props
 
 The files below `models/` are original voxel props. They include the forge
-relay, gate winch, field note, four route-glyph stones with illuminated
-interaction states, and three solid boundary treatments: a thicket, root fan,
-and mossy boulder. The `.vox` files
+relay, gate winch, field note, and four route-glyph stones with illuminated
+interaction states. The vault has a gate (`vault-gate-wave.vox`) and a dark and a
+lit wave sign (`vault-wave-dark.vox`, `vault-wave-lit.vox`). Three solid boundary
+treatments follow: a thicket, a root fan, and a mossy boulder. The `.vox` files
 use the MagicaVoxel 150 format. Raylib reads this standard format directly.
 
 The Haxe source in `tools/CaxecraftVoxels.hx` is the editable authority. It

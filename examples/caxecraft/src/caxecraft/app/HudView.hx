@@ -89,6 +89,9 @@ typedef HudView = {
 	/** Player-facing meaning of the nearest available authored interaction. */
 	final interactionPrompt:InteractionPrompt;
 
+	/** Localized name of the object that the player can use, or empty text when its level gives none. */
+	final interactionName:String;
+
 	/** Localized answer, purr, or request text of a companion, or empty text. It comes after every other notice. */
 	final companionNotice:String;
 

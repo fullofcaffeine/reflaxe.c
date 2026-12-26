@@ -234,10 +234,13 @@ fluid <id> <fluid-content-id> volume <x> <y> <z> <width> <height> <depth>
 A `source` continually feeds the bounded fluid simulation. A `volume` fills
 the half-open box once when the level starts; its cells may then flow or drain.
 This distinction prevents every cell in an authored lake from becoming an
-infinite source. Fluid IDs are unique, the content ID must resolve to a fluid
-in the selected pack, and every point or positive-sized box must fit inside the
-world. Version 1 admits at most 4,096 fluid records. A CAXEMAP stores the
-designed starting water; a player save stores later cell and flow-queue state.
+infinite source. A pool that must stay full, such as one that a player dives in,
+needs sources on its whole top layer: water two cells away from a source is
+already shallower. Look at the pool again after ten seconds of play. Fluid IDs are
+unique, the content ID must resolve to a fluid in the selected pack, and every
+point or positive-sized box must fit inside the world. Version 1 admits at most 4,096 fluid records. A CAXEMAP
+stores the designed starting water; a player save stores later cell and flow-queue
+state.
 
 ## Object records
 
@@ -307,6 +310,7 @@ readable name from the object ID.
 
 ```text
 speaker <npc-object-id> name <text>
+speaker <stateful-object-id> name <text>
 speaker <speaker-id> name <text> portrait <character-content-id>
 
 dialogue <id>
@@ -333,11 +337,23 @@ its ID without ambiguity.
 
 Dialogue line and route objective order is semantic. All referenced speakers,
 dialogues, and objectives must exist. A speaker-name record without `portrait`
-must refer to an NPC object, and one speaker can have one name record. The error
-message for a wrong speaker names that speaker and tells how to repair it. The
+must refer to an NPC or a stateful object, and one speaker can have one name
+record. The error message for a wrong speaker names that speaker and tells how to repair it. The
 reader accepts the early `line <speaker-id> <text>` spelling and the canonical
 writer makes it explicit as `line speaker <speaker-id> <text>`. Version 1 admits
 at most 1,024 dialogues, 128 lines per dialogue, 512 objectives, and 64 routes.
+
+### A name for an object that the player can use
+
+A stateful object, such as a mark or a lever, can have the same kind of record:
+
+```text
+speaker vault.glyph-river name message name_mark_river
+```
+
+The prompt then shows the name after the `object_use` text, for example
+`E  USE: RIVER MARK`. Without a record the prompt stays `E  USE`. Use the word
+that the characters say, so that a player who reads "RIVER" finds "RIVER MARK".
 
 ### A speaker who is not in the level
 

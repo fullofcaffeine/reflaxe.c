@@ -34,7 +34,8 @@ follows or stays, catches up, waits beside water, travels between levels, and
 purrs. Her help cues, retrieval, checkpoint comfort, and bubble collar remain
 unimplemented. Broader combat and enemies, persistence, complete localization,
 additional Adventure-cast art, music, and most sounds also remain unimplemented.
-Five short sounds exist: place, mine, pick up, menu, and goal.
+Eight short sounds exist: place, mine, pick up, menu, goal, and three for the
+marks and the gate of the vault in Western Falls.
 
 Evergrove now has one authored west road, and its bridge is broken. The player asks
 the forge beside the river for a safe bridge. The bridge appears, and then the road
@@ -46,10 +47,12 @@ The two routes rejoin near the Fallskeeper. Moss directs the player to that
 distinct character.
 The Fallskeeper gives the four-mark sequence and adds a clue to the journal.
 Each mark has its own control on the wooden bridge by the waterfall.
-Using the controls in order opens the vault. The player can then mine the
-sand inside, collect Tideweave, and dive for the grotto lantern. After the pickup, the player can
-use the flooded relay to reach Flooded Ruins or surface and take the road
-to Frostmere. The [Western Falls map](../examples/caxecraft/scenarios/first-adventure/western-falls.caxemap)
+Using the controls in order opens the vault. Two blue waves light up with it:
+one at the corner of the wall, in sight of the last mark, and one above the
+gate. The player dives, swims through the open gate, and collects Tideweave. The
+walls of the vault are bedrock, so only the marks open it. Then the player dives
+for the grotto lantern. After the pickup, the player can use the flooded relay
+to reach Flooded Ruins, or surface and take the road to Frostmere. The [Western Falls map](../examples/caxecraft/scenarios/first-adventure/western-falls.caxemap)
 owns the dialogue, controls, rewards, and exit rules.
 
 The [pilot guide](caxecraft-game-pilot.md) describes the tested route from

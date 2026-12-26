@@ -55,8 +55,8 @@
     {
       "id": "western-falls",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 47982,
-      "sha256": "d79d3cb55cb8f97a17be7c736863b3bf94949c0b142e6e0ef7a493dcbc1f3f28"
+      "byteLength": 53874,
+      "sha256": "8709e6b528c1b27abf142b0f9571e1dcbb398061baf2d7b8b9b5cb17b517f94a"
     }
   ],
   "transitions": [

@@ -59,18 +59,33 @@ class CaxecraftVoxels {
 		for (index in 0...glyphs.length) {
 			final waitingGlyph:Array<Voxel> = [];
 			addRuneStone(waitingGlyph, glyphs[index]);
+			addSideRunes(waitingGlyph, glyphs[index], false);
+			dimRune(waitingGlyph);
 			writeOrCheck('$modelDirectory/vault-glyph-${glyphNames[index]}.vox', encode(waitingGlyph, false), checkOnly);
 
 			final enteredGlyph:Array<Voxel> = [];
 			addRuneStone(enteredGlyph, glyphs[index]);
 			addEnteredRuneLight(enteredGlyph);
+			addSideRunes(enteredGlyph, glyphs[index], true);
 			writeOrCheck('$modelDirectory/vault-glyph-${glyphNames[index]}-active.vox', encode(enteredGlyph, false), checkOnly);
 
 			final lightingGlyph:Array<Voxel> = [];
 			addRuneStone(lightingGlyph, glyphs[index]);
+			addSideRunes(lightingGlyph, glyphs[index], false);
 			addEnteringRuneLight(lightingGlyph);
 			writeOrCheck('$modelDirectory/vault-glyph-${glyphNames[index]}-lighting.vox', encode(lightingGlyph, false), checkOnly);
 			Sys.println('vault-glyph-${glyphNames[index]}.vox: ${waitingGlyph.length} waiting, ${lightingGlyph.length} lighting, ${enteredGlyph.length} active voxels');
+		}
+
+		final waveNames = ["vault-wave-dark", "vault-wave-lit", "vault-gate-wave"];
+		for (index in 0...waveNames.length) {
+			final wave:Array<Voxel> = [];
+			if (index == 2)
+				addVaultGate(wave);
+			else
+				addWaveSign(wave, index == 1);
+			writeOrCheck('$modelDirectory/${waveNames[index]}.vox', encode(wave, false), checkOnly);
+			Sys.println('${waveNames[index]}.vox: ${wave.length} voxels');
 		}
 
 		final boundaryThicket:Array<Voxel> = [];
@@ -240,6 +255,11 @@ class CaxecraftVoxels {
 			put(voxels, 22, 6, z, 5);
 		}
 
+		addRune(voxels, glyph);
+	}
+
+	/** Raise the picture of one mark from its front panel. */
+	static function addRune(voxels:Array<Voxel>, glyph:RuneGlyph):Void {
 		switch glyph {
 			case River:
 				addRiverRune(voxels);
@@ -250,6 +270,83 @@ class CaxecraftVoxels {
 			case Flame:
 				addFlameRune(voxels);
 		}
+	}
+
+	/** One big breaking wave, 14 cells wide. The sign and the gate show this same picture. */
+	static final WAVE_PICTURE:Array<String> = [
+		"....#####.....", "..#########...", ".####...####..", ".###......###.", "###...##...##.", "###..####..##.", "###..##.#####.", "###...#..###..",
+		"####..........", "#####.........", "######.......#", "########...###", "##############", "##############"
+	];
+
+	/**
+		Build the wave sign in stone. The dark sign has a thin carved line of the wave.
+		The lit sign has the whole wave in thick light, and four rays at the edge.
+		The two shapes differ, so the sign needs no color to be understood.
+	**/
+	static function addWaveSign(voxels:Array<Voxel>, lit:Bool):Void {
+		addSignStone(voxels);
+		for (x in 2...30)
+			for (z in 2...30)
+				if (isWave(x, z)) {
+					if (lit)
+						fill(voxels, x, x, 12, 19, z, z, z > 23 || x % 10 < 2 ? 11 : 10);
+					else if (!isWave(x - 1, z) || !isWave(x + 1, z) || !isWave(x, z - 1) || !isWave(x, z + 1))
+						put(voxels, x, 19, z, 4);
+				}
+		if (lit)
+			for (corner in 0...4) {
+				final x = corner % 2 == 0 ? 0 : 28;
+				final z = corner < 2 ? 0 : 28;
+				fill(voxels, x, x + 3, 8, 19, z, z + 3, 12);
+			}
+	}
+
+	/** Fill the flat stone behind the picture, with a lighter rim. */
+	static function addSignStone(voxels:Array<Voxel>):Void {
+		for (x in 0...SIZE)
+			for (z in 0...SIZE) {
+				final rim = x < 2 || x > 29 || z < 1 || z > 30;
+				voxels.push({
+					x: x,
+					y: 20,
+					z: z,
+					color: rim ? 4 : (x + z * 3) % 13 == 0 ? 3 : 2
+				});
+				if (rim)
+					voxels.push({
+						x: x,
+						y: 31,
+						z: z,
+						color: 3
+					});
+			}
+	}
+
+	/** True when one voxel of the sign belongs to the wave. Two voxels show one picture cell. */
+	static function isWave(x:Int, z:Int):Bool
+		return x >= 2 && x < 30 && z >= 2 && z < 30 && WAVE_PICTURE[Std.int((29 - z) / 2)].charAt(Std.int((x - 2) / 2)) == "#";
+
+	/**
+		Build the closed vault gate: stone blocks with the wave on both sides.
+
+		The gate is 3 blocks wide and 2 high. A bank of sand hides its left third from a
+		diver, so the wave fills the other two thirds. It uses 20 cells for its width and
+		28 for its height, and looks as square as the one on the sign.
+	**/
+	static function addVaultGate(voxels:Array<Voxel>):Void {
+		for (x in 0...SIZE)
+			for (z in 0...SIZE)
+				for (y in [6, 25])
+					voxels.push({
+						x: x,
+						y: y,
+						z: z,
+						color: z % 8 == 0 || (x + Std.int(z / 8) * 4) % 8 == 0 ? 2 : 3});
+		for (x in 0...20)
+			for (z in 2...30)
+				if (isWave(2 + Std.int(x * 14 / 20) * 2, z))
+					for (y in [2, 29])
+						put(voxels, 11 + x, y, z, z > 23 ? 11 : 10);
 	}
 
 	/**
@@ -280,6 +377,48 @@ class CaxecraftVoxels {
 		}
 		for (z in 11...19)
 			put(voxels, 9, 5, z, z % 4 == 0 ? 12 : 11);
+	}
+
+	/**
+		Show the mark on both narrow ends of a stone, and light all four sides when it is lit.
+
+		A player who crosses a bridge walks along the stones and sees only their ends.
+		The bright frame around each picture exists only on a lit stone, so its shape
+		says "done" without any color. The back of a dark stone stays plain.
+	**/
+	static function addSideRunes(voxels:Array<Voxel>, glyph:RuneGlyph, lit:Bool):Void {
+		// The narrow ends get the same dark plate behind the picture as the front.
+		for (voxel in voxels)
+			if (voxel.z > 10 && voxel.z < 25 && voxel.y > 8 && voxel.y < 23 && (voxel.x < 10 || voxel.x > 21))
+				voxel.color = 1;
+		final front:Array<Voxel> = [];
+		if (lit)
+			addEnteredRuneLight(front);
+		addRune(front, glyph);
+		for (voxel in front) {
+			put(voxels, voxel.y + 1, 31 - voxel.x, voxel.z, voxel.color);
+			put(voxels, 30 - voxel.y, voxel.x, voxel.z, voxel.color);
+			if (lit)
+				put(voxels, 31 - voxel.x, 31 - voxel.y, voxel.z, voxel.color);
+		}
+	}
+
+	/**
+		Turn the raised picture of a dark mark into dull bronze.
+
+		Picture and frame must light up together. A child who has never seen a lit mark
+		would otherwise take a bright picture for a mark that is already on. Plain stone
+		is not enough: from two blocks away its picture disappears in the stone core.
+		Two bronze tones keep the lines inside the picture.
+	**/
+	static function dimRune(voxels:Array<Voxel>):Void {
+		for (voxel in voxels)
+			if (voxel.z > 10 && voxel.z < 25 && (voxel.y < 6 || voxel.x < 7 || voxel.x > 24))
+				voxel.color = switch voxel.color {
+					case 7 | 10 | 11 | 12: 15;
+					case 5 | 6 | 8 | 9: 14;
+					case plate: plate;
+				};
 	}
 
 	/** Raise three flowing bands, with highlights that distinguish the river rune. */

@@ -72,6 +72,9 @@ REQUIRED_ASSET_IDS = frozenset(
         "vault-glyph-river-active-model",
         "vault-glyph-river-model",
         "vault-glyph-river-lighting-model",
+        "vault-gate-wave-model",
+        "vault-wave-dark-model",
+        "vault-wave-lit-model",
         "hud",
         "items",
         "ivvy",
@@ -105,6 +108,7 @@ REQUIRED_GENERATION_RECORD_IDS = frozenset(
         "forge-relay-model",
         "gate-winch-model",
         "vault-glyph-models",
+        "vault-wave-models",
         "hud",
         "items",
         "ivvy",
@@ -145,6 +149,7 @@ DETERMINISTIC_VOX_RECORD_IDS = frozenset(
         "forge-relay-model",
         "gate-winch-model",
         "vault-glyph-models",
+        "vault-wave-models",
     }
 )
 # Pictures whose dots are written as letters in tools/CaxecraftPictures.hx.
@@ -939,6 +944,7 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         "vault-glyph-leaf-model", "vault-glyph-leaf-lighting-model", "vault-glyph-leaf-active-model",
         "vault-glyph-moon-model", "vault-glyph-moon-lighting-model", "vault-glyph-moon-active-model",
         "vault-glyph-river-model", "vault-glyph-river-lighting-model", "vault-glyph-river-active-model",
+        "vault-gate-wave-model", "vault-wave-dark-model", "vault-wave-lit-model",
         "ui-font", "ui-font-license",
     }
     sound_ids = required_sound_ids(asset_root)

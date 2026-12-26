@@ -4,7 +4,7 @@ map adventure.western-falls
 asset-pack packs/caxecraft/base
 default-locale en
 locale en
-  message adventure_progress "OPEN THE TIDEWEAVE VAULT"
+  message adventure_progress "GET TIDEWEAVE FROM THE VAULT"
   message adventure_tagline "GO DOWN TO THE ROOT BRIDGE. USE RIVER, LEAF, MOON, THEN FLAME."
   message attack_hit "COPPER STRIKE"
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
@@ -31,6 +31,10 @@ locale en
   message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
   message journal_fallskeeper_body "TIDEWEAVE IS IN THE VAULT BELOW THE SHRINE. USE RIVER, LEAF, MOON, THEN FLAME."
   message journal_fallskeeper_title "THE FOUR MARKS"
+  message name_mark_flame "FLAME MARK"
+  message name_mark_leaf "LEAF MARK"
+  message name_mark_moon "MOON MARK"
+  message name_mark_river "RIVER MARK"
   message object_use "E  USE"
   message objective_fallskeeper_body "MOSS KNOWS THE WAY. THE FALLSKEEPER WAITS WEST OF THE SHRINE."
   message objective_fallskeeper_title "ASK THE FALLSKEEPER FOR THE FOUR MARKS"
@@ -55,11 +59,13 @@ locale en
   message survey_note_title "CEESH'S RIVER MAP"
   message tide_gate_ready "THE WATER GATE IN THE CAVE IS OPEN. SWIM THROUGH IT TO GO TO THE FLOODED RUINS. THE OTHER ROAD IS THE SNOW GATE IN THE WEST MEADOW."
   message tideweave_found "HAXIRIO PUTS ON TIDEWEAVE. HOLD SHIFT TO DIVE. HOLD SPACE TO RISE."
-  message vault_open "THE VAULT IS OPEN. SWIM UNDER THE BRIDGE. MINE THE SAND INSIDE FOR TIDEWEAVE."
-  message vault_reset "THE MARKS TURN OFF. START AGAIN WITH RIVER."
+  message vault_again "STAND AT THE FLAME MARK. JUMP IN THE WATER BY THE BLUE WAVE. DIVE AND SWIM THROUGH THE OPEN GATE."
+  message vault_open "THE VAULT IS OPEN. SEE THE BLUE WAVE BY THE FLAME MARK? DIVE UNDER IT."
+  message vault_reset "THE MARKS TURN OFF. START AGAIN: RIVER, LEAF, MOON, THEN FLAME."
+  message vault_wrong_gate "THIS IS NOT THE VAULT. LOOK FOR THE BLUE WAVE BY THE FLAME MARK."
 end locale
 locale es-mx
-  message adventure_progress "ABRE LA BÓVEDA DE TIDEWEAVE"
+  message adventure_progress "TOMA TIDEWEAVE DE LA BÓVEDA"
   message adventure_tagline "BAJA AL PUENTE DE RAÍCES. USA RÍO, HOJA, LUNA Y LLAMA."
   message attack_hit "GOLPE DE COBRE"
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
@@ -86,6 +92,10 @@ locale es-mx
   message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
   message journal_fallskeeper_body "TIDEWEAVE ESTÁ EN LA BÓVEDA BAJO EL SANTUARIO. USA RÍO, HOJA, LUNA Y LLAMA."
   message journal_fallskeeper_title "LAS CUATRO MARCAS"
+  message name_mark_flame "MARCA DE LA LLAMA"
+  message name_mark_leaf "MARCA DE LA HOJA"
+  message name_mark_moon "MARCA DE LA LUNA"
+  message name_mark_river "MARCA DEL RÍO"
   message object_use "E  USAR"
   message objective_fallskeeper_body "MOSS CONOCE EL CAMINO. EL GUARDIÁN ESPERA AL OESTE DEL SANTUARIO."
   message objective_fallskeeper_title "PIDE LAS CUATRO MARCAS AL GUARDIÁN"
@@ -110,8 +120,10 @@ locale es-mx
   message survey_note_title "MAPA DEL RÍO DE CEESH"
   message tide_gate_ready "LA PUERTA DE AGUA DE LA CUEVA ESTÁ ABIERTA. CRÚZALA NADANDO PARA IR A LAS RUINAS INUNDADAS. EL OTRO CAMINO ES LA PUERTA DE NIEVE DEL PRADO OESTE."
   message tideweave_found "HAXIRIO SE PONE TIDEWEAVE. MANTÉN SHIFT PARA BUCEAR. MANTÉN ESPACIO PARA SUBIR."
-  message vault_open "LA BÓVEDA ESTÁ ABIERTA. NADA BAJO EL PUENTE. EXCAVA LA ARENA DE ADENTRO PARA ENCONTRAR TIDEWEAVE."
-  message vault_reset "LAS MARCAS SE APAGAN. EMPIEZA DE NUEVO CON RÍO."
+  message vault_again "PÁRATE EN LA MARCA DE LA LLAMA. SALTA AL AGUA JUNTO A LA OLA AZUL. BUCEA Y NADA POR LA PUERTA ABIERTA."
+  message vault_open "LA BÓVEDA ESTÁ ABIERTA. ¿VES LA OLA AZUL JUNTO A LA MARCA DE LA LLAMA? BUCEA DEBAJO."
+  message vault_reset "LAS MARCAS SE APAGAN. EMPIEZA DE NUEVO: RÍO, HOJA, LUNA Y LLAMA."
+  message vault_wrong_gate "ESTA NO ES LA BÓVEDA. BUSCA LA OLA AZUL JUNTO A LA MARCA DE LA LLAMA."
 end locale
 title message scenario_title
 mode adventure
@@ -399,11 +411,19 @@ chunk region.western-falls 0 0 0 32 16 32
   run 6 3
   run 0 49
   run 1 32
-  run 9 79
+  run 9 35
+  run 1 4
+  run 9 28
+  run 1 4
+  run 9 8
   run 2 17
-  run 9 15
+  run 9 3
+  run 1 4
+  run 9 8
   run 2 17
-  run 9 15
+  run 9 3
+  run 1 4
+  run 9 8
   run 3 12
   run 5 2
   run 3 3
@@ -449,20 +469,24 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 49
   run 1 32
   run 9 32
-  run 2 36
+  run 2 3
+  run 1 4
+  run 2 28
+  run 1 1
   run 0 2
-  run 9 1
+  run 1 1
   run 2 25
-  run 3 4
+  run 3 3
+  run 1 1
   run 0 2
-  run 9 1
+  run 1 1
   run 3 12
   run 4 8
   run 3 5
   run 0 2
   run 5 1
   run 0 1
-  run 9 2
+  run 1 2
   run 0 1
   run 9 1
   run 0 1
@@ -511,23 +535,29 @@ chunk region.western-falls 0 0 0 32 16 32
   run 6 3
   run 0 49
   run 1 32
-  run 9 36
-  run 2 14
+  run 9 35
+  run 1 5
+  run 2 10
   run 9 5
   run 2 9
-  run 9 4
-  run 4 2
-  run 9 1
-  run 2 25
-  run 9 4
-  run 4 2
-  run 9 1
-  run 4 9
+  run 9 3
+  run 1 1
+  run 0 2
+  run 1 2
+  run 2 24
+  run 9 3
+  run 1 1
+  run 0 2
+  run 1 2
+  run 4 8
   run 3 2
   run 2 5
   run 4 4
   run 3 5
-  run 9 8
+  run 9 3
+  run 1 1
+  run 0 2
+  run 1 2
   run 0 1
   run 9 1
   run 4 6
@@ -536,7 +566,8 @@ chunk region.western-falls 0 0 0 32 16 32
   run 9 1
   run 4 4
   run 0 9
-  run 9 7
+  run 9 3
+  run 1 4
   run 0 10
   run 5 1
   run 0 14
@@ -562,34 +593,34 @@ chunk region.western-falls 0 0 0 32 16 32
   run 1 32
   run 9 5
   run 2 10
-  run 9 21
-  run 2 1
-  run 4 10
+  run 9 20
+  run 1 5
+  run 4 7
   run 2 3
   run 9 5
   run 2 9
-  run 9 4
+  run 9 3
+  run 1 1
   run 0 11
   run 2 17
-  run 9 4
+  run 9 3
+  run 1 1
   run 0 11
   run 4 1
   run 3 2
   run 2 5
   run 3 9
-  run 9 7
+  run 9 3
+  run 1 4
   run 0 8
   run 4 1
   run 0 2
   run 9 5
   run 0 9
   run 9 3
-  run 0 3
-  run 4 1
+  run 1 4
   run 0 25
-  run 9 3
-  run 0 3
-  run 4 1
+  run 9 7
   run 0 9
   run 6 3
   run 0 15
@@ -630,13 +661,9 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 2
   run 9 5
   run 0 9
-  run 9 3
-  run 0 3
-  run 4 1
+  run 9 7
   run 0 25
-  run 9 3
-  run 0 3
-  run 4 1
+  run 9 7
   run 0 27
   run 9 5
   run 0 20
@@ -2090,9 +2117,64 @@ fluid water.evergrove-stream-south caxecraft:water volume 36 3 23 3 2 9
 fluid water.evergrove-stream-under-bridge caxecraft:water volume 36 3 21 3 1 2
 fluid water.evergrove-well caxecraft:water volume 44 5 22 1 1 1
 fluid water.falls-pool caxecraft:water volume 5 3 19 10 2 5
+fluid water.falls-pool-x05-z19 caxecraft:water source 5 4 19
+fluid water.falls-pool-x05-z20 caxecraft:water source 5 4 20
+fluid water.falls-pool-x05-z21 caxecraft:water source 5 4 21
+fluid water.falls-pool-x05-z22 caxecraft:water source 5 4 22
+fluid water.falls-pool-x05-z23 caxecraft:water source 5 4 23
+fluid water.falls-pool-x06-z19 caxecraft:water source 6 4 19
+fluid water.falls-pool-x06-z20 caxecraft:water source 6 4 20
+fluid water.falls-pool-x06-z21 caxecraft:water source 6 4 21
+fluid water.falls-pool-x06-z22 caxecraft:water source 6 4 22
+fluid water.falls-pool-x06-z23 caxecraft:water source 6 4 23
+fluid water.falls-pool-x07-z19 caxecraft:water source 7 4 19
+fluid water.falls-pool-x07-z20 caxecraft:water source 7 4 20
+fluid water.falls-pool-x07-z21 caxecraft:water source 7 4 21
+fluid water.falls-pool-x07-z22 caxecraft:water source 7 4 22
+fluid water.falls-pool-x07-z23 caxecraft:water source 7 4 23
+fluid water.falls-pool-x08-z19 caxecraft:water source 8 4 19
+fluid water.falls-pool-x08-z20 caxecraft:water source 8 4 20
+fluid water.falls-pool-x08-z21 caxecraft:water source 8 4 21
+fluid water.falls-pool-x08-z22 caxecraft:water source 8 4 22
+fluid water.falls-pool-x08-z23 caxecraft:water source 8 4 23
+fluid water.falls-pool-x09-z19 caxecraft:water source 9 4 19
+fluid water.falls-pool-x09-z20 caxecraft:water source 9 4 20
+fluid water.falls-pool-x09-z21 caxecraft:water source 9 4 21
+fluid water.falls-pool-x09-z22 caxecraft:water source 9 4 22
+fluid water.falls-pool-x09-z23 caxecraft:water source 9 4 23
+fluid water.falls-pool-x10-z19 caxecraft:water source 10 4 19
+fluid water.falls-pool-x10-z20 caxecraft:water source 10 4 20
+fluid water.falls-pool-x10-z21 caxecraft:water source 10 4 21
+fluid water.falls-pool-x10-z22 caxecraft:water source 10 4 22
+fluid water.falls-pool-x10-z23 caxecraft:water source 10 4 23
+fluid water.falls-pool-x11-z19 caxecraft:water source 11 4 19
+fluid water.falls-pool-x11-z20 caxecraft:water source 11 4 20
+fluid water.falls-pool-x11-z21 caxecraft:water source 11 4 21
+fluid water.falls-pool-x11-z22 caxecraft:water source 11 4 22
+fluid water.falls-pool-x11-z23 caxecraft:water source 11 4 23
+fluid water.falls-pool-x12-z19 caxecraft:water source 12 4 19
+fluid water.falls-pool-x12-z20 caxecraft:water source 12 4 20
+fluid water.falls-pool-x12-z21 caxecraft:water source 12 4 21
+fluid water.falls-pool-x12-z22 caxecraft:water source 12 4 22
+fluid water.falls-pool-x12-z23 caxecraft:water source 12 4 23
+fluid water.falls-pool-x13-z19 caxecraft:water source 13 4 19
+fluid water.falls-pool-x13-z20 caxecraft:water source 13 4 20
+fluid water.falls-pool-x13-z21 caxecraft:water source 13 4 21
+fluid water.falls-pool-x13-z22 caxecraft:water source 13 4 22
+fluid water.falls-pool-x13-z23 caxecraft:water source 13 4 23
+fluid water.falls-pool-x14-z19 caxecraft:water source 14 4 19
+fluid water.falls-pool-x14-z20 caxecraft:water source 14 4 20
+fluid water.falls-pool-x14-z21 caxecraft:water source 14 4 21
+fluid water.falls-pool-x14-z22 caxecraft:water source 14 4 22
+fluid water.falls-pool-x14-z23 caxecraft:water source 14 4 23
 fluid water.flooded-grotto caxecraft:water volume 11 3 24 3 2 4
 fluid water.flooded-grotto-source caxecraft:water source 12 5 25
 fluid water.tide-tunnel caxecraft:water volume 12 3 28 2 2 3
+fluid water.vault-room caxecraft:water volume 4 3 17 2 2 2
+fluid water.vault-room-x04-z17 caxecraft:water source 4 4 17
+fluid water.vault-room-x04-z18 caxecraft:water source 4 4 18
+fluid water.vault-room-x05-z17 caxecraft:water source 5 4 17
+fluid water.vault-room-x05-z18 caxecraft:water source 5 4 18
 fluid water.waterfall-source caxecraft:water source 8 10 17
 object boundary.east.root-north
   tag boundary
@@ -2240,7 +2322,7 @@ object route.water-gate
 end object
 object vault.gate
   tag vault-gate
-  placement stateful caxecraft:vault-gate caxecraft:sealed 5000 3000 20000 0
+  placement stateful caxecraft:vault-wave-gate caxecraft:sealed 5500 3000 19000 0
 end object
 object vault.glyph-flame
   tag vault-control
@@ -2258,6 +2340,18 @@ object vault.glyph-river
   tag vault-control
   placement stateful caxecraft:vault-glyph-river caxecraft:waiting 14000 6000 22500 0
 end object
+object vault.sign
+  tag landmark
+  placement stateful caxecraft:vault-wave-sign caxecraft:waiting 7150 6050 20000 90
+end object
+object vault.sign-corner
+  tag landmark
+  placement stateful caxecraft:vault-wave-sign caxecraft:waiting 7980 6050 21830 0
+end object
+object vault.sign-inside
+  tag landmark
+  placement stateful caxecraft:vault-wave-mark caxecraft:entered 6500 3500 19100 0
+end object
 object zone.evergrove-entry
   tag entrance
   placement trigger-zone 61 0 16 3 16 8
@@ -2270,12 +2364,20 @@ object zone.frostmere-road
   tag destination
   placement trigger-zone 0 5 25 2 3 2
 end object
+object zone.water-gate
+  tag landmark
+  placement trigger-zone 12 3 27 2 2 1
+end object
 object zone.western-overlook
   tag landmark
   placement trigger-zone 23 0 23 4 16 7
 end object
 speaker guide.fallskeeper name message speaker_fallskeeper_name
 speaker guide.moss name message speaker_moss_name
+speaker vault.glyph-flame name message name_mark_flame
+speaker vault.glyph-leaf name message name_mark_leaf
+speaker vault.glyph-moon name message name_mark_moon
+speaker vault.glyph-river name message name_mark_river
 speaker voice.ceesh name message speaker_ceesh_name portrait caxecraft:ceesh
 dialogue dialogue.fallskeeper.again
   line speaker guide.fallskeeper message fallskeeper_again
@@ -2316,7 +2418,7 @@ dialogue dialogue.moss.roads
   line speaker guide.moss message grotto_complete
 end dialogue
 dialogue dialogue.moss.vault-open
-  line speaker guide.moss message vault_open
+  line speaker guide.moss message vault_again
 end dialogue
 dialogue dialogue.overlook.arrival
   line narrator message overlook_arrival
@@ -2333,11 +2435,17 @@ end dialogue
 dialogue dialogue.tideweave.found
   line narrator message tideweave_found
 end dialogue
+dialogue dialogue.vault.again
+  line speaker guide.fallskeeper message vault_again
+end dialogue
 dialogue dialogue.vault.open
   line speaker guide.fallskeeper message vault_open
 end dialogue
 dialogue dialogue.vault.reset
   line speaker guide.fallskeeper message vault_reset
+end dialogue
+dialogue dialogue.vault.wrong-gate
+  line narrator message vault_wrong_gate
 end dialogue
 journal journal.ceesh-river-survey title message survey_note_title
   body message survey_note_body
@@ -2375,7 +2483,7 @@ end rule
 rule rule.fallskeeper-repeats-the-open-vault priority 110 repeat
   when interact guide.fallskeeper
   if (all (objective objective.find-tideweave active) (object-state vault.gate caxecraft:open))
-  do dialogue dialogue.vault.open
+  do dialogue dialogue.vault.again
 end rule
 rule rule.fallskeeper-repeats-the-roads priority 110 repeat
   when interact guide.fallskeeper
@@ -2395,17 +2503,21 @@ rule rule.flame-accepts-fourth-mark priority 110 repeat
   if (counter quest.vault-progress equal 3)
   do set-object-state vault.glyph-flame caxecraft:entered
   do set-object-state vault.gate caxecraft:open
+  do set-object-state vault.sign caxecraft:entered
+  do set-object-state vault.sign-corner caxecraft:entered
   do set-counter quest.vault-progress 4
+  do effect caxecraft:vault-gate-opens at vault.sign
   do dialogue dialogue.vault.open
 end rule
 rule rule.flame-resets-wrong-code priority 120 repeat
   when interact vault.glyph-flame
-  if (not (counter quest.vault-progress equal 3))
+  if (all (not (counter quest.vault-progress equal 3)) (object-state vault.glyph-flame caxecraft:waiting))
   do set-counter quest.vault-progress 0
   do set-object-state vault.glyph-flame caxecraft:waiting
   do set-object-state vault.glyph-leaf caxecraft:waiting
   do set-object-state vault.glyph-moon caxecraft:waiting
   do set-object-state vault.glyph-river caxecraft:waiting
+  do effect caxecraft:marks-go-out at vault.glyph-flame
   do dialogue dialogue.vault.reset
 end rule
 rule rule.flooded-ruins-road-taken priority 100 once
@@ -2445,15 +2557,17 @@ rule rule.leaf-accepts-second-mark priority 110 repeat
   if (counter quest.vault-progress equal 1)
   do set-object-state vault.glyph-leaf caxecraft:entered
   do set-counter quest.vault-progress 2
+  do effect caxecraft:mark-lights at vault.glyph-leaf
 end rule
 rule rule.leaf-resets-wrong-code priority 120 repeat
   when interact vault.glyph-leaf
-  if (not (counter quest.vault-progress equal 1))
+  if (all (not (counter quest.vault-progress equal 1)) (object-state vault.glyph-leaf caxecraft:waiting))
   do set-counter quest.vault-progress 0
   do set-object-state vault.glyph-flame caxecraft:waiting
   do set-object-state vault.glyph-leaf caxecraft:waiting
   do set-object-state vault.glyph-moon caxecraft:waiting
   do set-object-state vault.glyph-river caxecraft:waiting
+  do effect caxecraft:marks-go-out at vault.glyph-leaf
   do dialogue dialogue.vault.reset
 end rule
 rule rule.moon-accepts-third-mark priority 110 repeat
@@ -2461,15 +2575,17 @@ rule rule.moon-accepts-third-mark priority 110 repeat
   if (counter quest.vault-progress equal 2)
   do set-object-state vault.glyph-moon caxecraft:entered
   do set-counter quest.vault-progress 3
+  do effect caxecraft:mark-lights at vault.glyph-moon
 end rule
 rule rule.moon-resets-wrong-code priority 120 repeat
   when interact vault.glyph-moon
-  if (not (counter quest.vault-progress equal 2))
+  if (all (not (counter quest.vault-progress equal 2)) (object-state vault.glyph-moon caxecraft:waiting))
   do set-counter quest.vault-progress 0
   do set-object-state vault.glyph-flame caxecraft:waiting
   do set-object-state vault.glyph-leaf caxecraft:waiting
   do set-object-state vault.glyph-moon caxecraft:waiting
   do set-object-state vault.glyph-river caxecraft:waiting
+  do effect caxecraft:marks-go-out at vault.glyph-moon
   do dialogue dialogue.vault.reset
 end rule
 rule rule.moss-opens-the-western-route priority 100 once
@@ -2513,16 +2629,7 @@ rule rule.river-accepts-first-mark priority 110 repeat
   if (counter quest.vault-progress equal 0)
   do set-object-state vault.glyph-river caxecraft:entered
   do set-counter quest.vault-progress 1
-end rule
-rule rule.river-resets-and-starts-code priority 120 repeat
-  when interact vault.glyph-river
-  if (not (counter quest.vault-progress equal 0))
-  do set-counter quest.vault-progress 0
-  do set-object-state vault.glyph-flame caxecraft:waiting
-  do set-object-state vault.glyph-leaf caxecraft:waiting
-  do set-object-state vault.glyph-moon caxecraft:waiting
-  do set-object-state vault.glyph-river caxecraft:waiting
-  do dialogue dialogue.vault.reset
+  do effect caxecraft:mark-lights at vault.glyph-river
 end rule
 rule rule.road-reveals-exits priority 80 once
   when objective-changed objective.choose-castle-road
@@ -2565,5 +2672,15 @@ rule rule.tideweave-opens-the-grotto priority 90 once
   do objective objective.find-fallskeeper complete
   do objective objective.find-tideweave complete
   do dialogue dialogue.tideweave.found
+end rule
+rule rule.wrong-gate-while-vault-closed priority 90 once
+  when enter-zone zone.water-gate
+  if (all (objective objective.find-tideweave active) (not (object-state vault.gate caxecraft:open)))
+  do dialogue dialogue.vault.wrong-gate
+end rule
+rule rule.wrong-gate-while-vault-open priority 90 once
+  when enter-zone zone.water-gate
+  if (all (objective objective.find-tideweave active) (object-state vault.gate caxecraft:open))
+  do dialogue dialogue.vault.wrong-gate
 end rule
 end-map

@@ -931,7 +931,7 @@ campaign-specific paths to this one additional semantic owner.
 The graphical campaign claim has its own system owner:
 `test:caxecraft-campaign-graphical`. It compiles the real Raylib application,
 loads the staged manifest and Western Falls at runtime, triggers the one
-unambiguous typed edge, and validates generation 2 plus one publication through
+unambiguous typed edge, and validates generation 3 plus one publication through
 framebuffer telemetry. It also retains a 1280x720 review frame that visibly
 labels `western-falls`. The broader title-to-Adventure journey now pairs a
 third water-render batch with water-texture colors that persist through many

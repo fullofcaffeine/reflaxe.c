@@ -57,8 +57,8 @@ All times are targets to test. They add up to about 22 minutes.
 2. *Hear the clue (1 min).* Today: Moss points to the Fallskeeper, who gives the
    order River, Leaf, Moon, Flame. The clue goes into the journal.
 3. *Open the vault (3 min).* Today: a wrong mark resets all four, at no cost.
-4. *Swim (3 min).* Today: the player mines sand to reach Tideweave, dives for a
-   lantern, and then chooses one of two roads. Each road has its own shut gate
+4. *Swim (3 min).* Today: the player swims through the open gate to Tideweave,
+   dives for a lantern, and then chooses one of two roads. Each road has its own shut gate
    that the player opens: a wheel at the snow gate in the west meadow, or the
    tide switch in the cave.
 

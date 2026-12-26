@@ -426,6 +426,68 @@ def check_native_telemetry_decoder() -> None:
         if not isinstance(evidence, dict) or evidence.get("nativeObservedReviewScreenshot") is not True:
             raise PilotFailure("pilot report omitted its positive native capture observation")
 
+        # Travel by key ends on the third prepared level after one publication.
+        travel = playable.pilot_metadata("campaign-travel")
+        report_words[3] = travel.script_code
+        report_words[5] = travel.frame_limit
+        for generation, publications, accepted in ((3, 1, True), (2, 1, False), (3, 2, False)):
+            report_words[40] = generation
+            report_words[41] = publications
+            write_telemetry_fixture(path, report_words)
+            try:
+                playable.build_pilot_report(
+                    state_path=path,
+                    review_screenshot=Path(temporary) / "review.png",
+                    pilot="campaign-travel",
+                    platform_name="linux",
+                    raylib_configuration="memory-software",
+                    renderer="chunk-cache",
+                    benchmark_renderer=False,
+                    sanitizers=False,
+                    cc="cc",
+                    compiler_version="fixture compiler",
+                )
+            except playable.PlayFailure as error:
+                if accepted or "content generation/publications" not in str(error):
+                    raise
+            else:
+                if not accepted:
+                    raise PilotFailure(
+                        f"campaign-travel accepted generation {generation} with {publications} publications"
+                    )
+
+
+def check_forest_picture_needs_no_sky() -> None:
+    """Accept a drawn forest from the travel pilot, but not from a pilot under open sky."""
+    width, height = 1280, 720
+    row = bytearray()
+    for column in range(width):
+        if column < 100:
+            row += bytes((10, 12, 14, 255))
+        elif column < 120:
+            row += bytes((240, 240, 240, 255))
+        else:
+            # Many greens and browns stand in for textured leaves and trunks.
+            row += bytes((60 + column % 7 * 16, 90 + column % 9 * 16, 20 + column % 4 * 16, 255))
+    with tempfile.TemporaryDirectory(prefix="hxc-caxecraft-forest-picture-") as temporary:
+        path = Path(temporary) / "forest.png"
+        playable.write_rgba_png(path, width, height, bytes(row) * height)
+        for pilot, accepted in (("campaign-travel", True), ("smooth-motion", False)):
+            playable.pilot_metadata(pilot)
+            try:
+                playable.validate_smoke_screenshot(
+                    path,
+                    platform_name="linux",
+                    expected_title=False,
+                    expected_open_sky=playable.pilot_ends_under_open_sky(pilot),
+                )
+            except playable.PlayFailure:
+                if accepted:
+                    raise
+            else:
+                if not accepted:
+                    raise PilotFailure(f"{pilot} accepted a picture without open sky")
+
 
 def check_memory_software_capture_normalization() -> None:
     """Lock the pinned software renderer's vertical and channel conversion."""
@@ -828,6 +890,7 @@ def main() -> int:
         check_motion_interpolation_boundary()
         check_native_telemetry_decoder()
         check_agent_terminal_response()
+        check_forest_picture_needs_no_sky()
         check_memory_software_capture_normalization()
         check_native_sanitizer_profile()
         check_renderer_pilot_compatibility()

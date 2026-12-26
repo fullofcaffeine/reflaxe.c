@@ -65,15 +65,17 @@ final class ScenarioStoryValidator {
 	/**
 		Return the first problem of one speaker record, or null when it is correct.
 
-		A record without a portrait names an NPC of the level. A record with a portrait
-		names a character of the content pack, and its ID must be free: with an object
-		of the same ID, a line would have two possible pictures. An object that cannot
-		talk, such as the player, never shares its ID with a speaker.
+		A record without a portrait names an NPC of the level, or an object with states,
+		such as a mark or a gate. The game shows the name of such an object when the
+		player can use it. A record with a portrait names a character of the content
+		pack, and its ID must be free: with an object of the same ID, a line would have
+		two possible pictures. Another object, such as the player, never has a record.
 	**/
 	function recordProblem(record:ScenarioSpeakerName):Null<ScenarioSpeakerProblem> {
 		final portrait = record.portrait;
 		if (context.hasObject(record.speaker))
-			return portrait == null && context.hasNpc(record.speaker) ? null : IsPlacedObject;
+			return portrait == null
+				&& (context.hasNpc(record.speaker) || context.hasStatefulObject(record.speaker)) ? null : IsPlacedObject;
 		if (portrait == null)
 			return NotInLevel;
 		return context.registry.hasNpc(portrait) || context.registry.hasEntity(portrait) ? null : UnknownCharacter(portrait);

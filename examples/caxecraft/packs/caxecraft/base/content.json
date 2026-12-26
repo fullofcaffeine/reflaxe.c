@@ -509,6 +509,18 @@
     {
       "id": "caxecraft:copper-strike",
       "profile": "melee-feedback"
+    },
+    {
+      "id": "caxecraft:mark-lights",
+      "profile": "pickup-feedback"
+    },
+    {
+      "id": "caxecraft:marks-go-out",
+      "profile": "pickup-feedback"
+    },
+    {
+      "id": "caxecraft:vault-gate-opens",
+      "profile": "pickup-feedback"
     }
   ],
   "editorObjects": [
@@ -916,7 +928,7 @@
       "id": "caxecraft:vault-glyph-flame",
       "interaction": "activate",
       "interactionRadiusMilli": 2500,
-      "bounds": { "widthMilli": 1200, "heightMilli": 1400, "depthMilli": 650 },
+      "bounds": { "widthMilli": 1200, "heightMilli": 1200, "depthMilli": 650 },
       "states": [
         {
           "id": "caxecraft:entered",
@@ -958,7 +970,7 @@
       "id": "caxecraft:vault-glyph-leaf",
       "interaction": "activate",
       "interactionRadiusMilli": 2500,
-      "bounds": { "widthMilli": 1200, "heightMilli": 1400, "depthMilli": 650 },
+      "bounds": { "widthMilli": 1200, "heightMilli": 1200, "depthMilli": 650 },
       "states": [
         {
           "id": "caxecraft:entered",
@@ -1000,7 +1012,7 @@
       "id": "caxecraft:vault-glyph-moon",
       "interaction": "activate",
       "interactionRadiusMilli": 2500,
-      "bounds": { "widthMilli": 1200, "heightMilli": 1400, "depthMilli": 650 },
+      "bounds": { "widthMilli": 1200, "heightMilli": 1200, "depthMilli": 650 },
       "states": [
         {
           "id": "caxecraft:entered",
@@ -1042,7 +1054,7 @@
       "id": "caxecraft:vault-glyph-river",
       "interaction": "activate",
       "interactionRadiusMilli": 2500,
-      "bounds": { "widthMilli": 1200, "heightMilli": 1400, "depthMilli": 650 },
+      "bounds": { "widthMilli": 1200, "heightMilli": 1200, "depthMilli": 650 },
       "states": [
         {
           "id": "caxecraft:entered",
@@ -1074,6 +1086,95 @@
         { "path": "assets/models/vault-glyph-river-lighting.vox", "durationTicks": 3 },
         { "path": "assets/models/vault-glyph-river.vox", "durationTicks": 1 }
         ],
+              "cellsPerAxis": 32
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:vault-wave-gate",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 3000, "heightMilli": 2000, "depthMilli": 500 },
+      "states": [
+        {
+          "id": "caxecraft:open",
+          "collision": "passable",
+          "render": "hidden",
+          "presentation": {
+            "asset": "adventure-items",
+            "cell": "glyph-wave",
+            "model": {
+              "path": "assets/models/vault-gate-wave.vox",
+              "cellsPerAxis": 32
+            }
+          }
+        },
+        {
+          "id": "caxecraft:sealed",
+          "collision": "solid",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-items",
+            "cell": "glyph-wave",
+            "model": {
+              "path": "assets/models/vault-gate-wave.vox",
+              "cellsPerAxis": 32
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:vault-wave-mark",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 900, "heightMilli": 900, "depthMilli": 150 },
+      "states": [
+        {
+          "id": "caxecraft:entered",
+          "collision": "passable",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-items",
+            "cell": "glyph-wave",
+            "model": {
+              "path": "assets/models/vault-wave-lit.vox",
+              "cellsPerAxis": 32
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:vault-wave-sign",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 1900, "heightMilli": 1900, "depthMilli": 300 },
+      "states": [
+        {
+          "id": "caxecraft:entered",
+          "collision": "passable",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-items",
+            "cell": "glyph-wave",
+            "model": {
+              "path": "assets/models/vault-wave-lit.vox",
+              "cellsPerAxis": 32
+            }
+          }
+        },
+        {
+          "id": "caxecraft:waiting",
+          "collision": "passable",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-items",
+            "cell": "glyph-wave",
+            "model": {
+              "path": "assets/models/vault-wave-dark.vox",
               "cellsPerAxis": 32
             }
           }

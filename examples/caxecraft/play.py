@@ -1020,6 +1020,16 @@ def normalize_memory_software_capture(path: Path) -> None:
     write_rgba_png(path, width, height, bytes(normalized))
 
 
+def pilot_ends_under_open_sky(pilot: str) -> bool:
+    """Tell whether the last picture of a pilot must show open sky and the sun.
+
+    The swimming pilot ends on the stream bank with its view turned down and away
+    from the sun. The travel pilot arrives under the trees of the next level.
+    Their other evidence proves the result, and every other picture check stays.
+    """
+    return pilot not in ("move-jump-edit", "adventure-journey", "aquatic-gear", "campaign-travel")
+
+
 def validate_smoke_screenshot(
     path: Path,
     *,
@@ -1351,7 +1361,9 @@ def build_pilot_report(
     elif any(signed[index] != 0 for index in range(36, 40)):
         raise PlayFailure("ordinary pilot unexpectedly retained renderer timing instrumentation")
     if pilot != "adventure-journey":
-        expected_generation = 2 if pilot == "campaign-travel" else 1
+        # Number 2 is the level that the game prepares behind the exit at the start.
+        # The travel key does not use it and loads the level again as number 3.
+        expected_generation = 3 if pilot == "campaign-travel" else 1
         expected_publications = 1 if pilot == "campaign-travel" else 0
         if signed[40] != expected_generation or signed[41] != expected_publications:
             raise PlayFailure(
@@ -3002,7 +3014,7 @@ def validate_generated_playable(
         "DrawCubeWires(",
         "GameSession_actorControllerEventSnapshots(",
         "GameSession_actorControllerStateSnapshots(",
-        "GameSession_actorInteractionAvailable(",
+        "AvailableInteraction_nearestAvailableInteraction(",
         "GameSession_readCharacter(",
         "GameSession_authoredItemsView(",
         "GameSession_collectAuthoredAquaticEquipment(",
@@ -3087,6 +3099,22 @@ def validate_generated_playable(
         if required not in app:
             raise PlayFailure(
                 f"generated Caxecraft app omitted presentation call {required}"
+            )
+    # The app asks this module what the player can use now. The module must ask the
+    # session about people and about objects, not keep its own answer.
+    interaction_relative = {
+        "split": "src/modules/caxecraft/app/AvailableInteraction.c",
+        "package": "src/packages/caxecraft/app/package.c",
+        "unity": "src/program.c",
+    }[layout]
+    interaction_source = generated.joinpath(interaction_relative).read_text(encoding="utf-8")
+    for required in (
+        "GameSession_actorInteractionAvailable(",
+        "GameSession_statefulObjectInteractionAvailable(",
+    ):
+        if required not in interaction_source:
+            raise PlayFailure(
+                f"generated Caxecraft interaction choice omitted required call {required}"
             )
     raycast_call = app.find("VoxelRaycast_trace(")
     interpolation_call = app.find("MotionInterpolation_sample(")
@@ -4257,10 +4285,7 @@ def run_pilot_sample(
             # Some pilots deliberately finish under terrain or close to their
             # subject. Their semantic owner proves the destination. The host
             # still requires varied terrain, the HUD, and a nonblank scene.
-            # The swimming pilot ends on the stream bank with its view turned
-            # down and away from the sun. Its water flags are the evidence.
-            expected_open_sky=pilot
-            not in ("move-jump-edit", "adventure-journey", "aquatic-gear"),
+            expected_open_sky=pilot_ends_under_open_sky(pilot),
             # Runtime journeys can validly present snow, ash, desert, caves, or
             # modded terrain. Their script owns the level-specific expectation.
             expected_green_terrain=pilot != "adventure-journey",

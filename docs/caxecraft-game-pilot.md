@@ -111,7 +111,7 @@ npm run caxecraft:play -- --pilot smooth-motion
 npm run caxecraft:play -- --pilot editor-shell
 
 # Ask the runtime campaign for its sole authored way forward, load Western
-# Falls without recompiling, publish generation 2, render it, and quit.
+# Falls without recompiling, publish generation 3, render it, and quit.
 npm run caxecraft:play -- --pilot campaign-travel
 
 # Begin on the real title screen, highlight Adventure, show and launch the
@@ -298,8 +298,11 @@ The campaign-travel pilot sends one target-neutral “continue” action. The
 manifest supplies the sole outgoing typed edge; the script contains no level
 path or destination name. The app prepares Western Falls through the ordinary
 runtime loader, publishes it through `ActiveContent`, then renders a frame whose
-HUD reads `western-falls`. Telemetry must report generation 2, one publication,
-and a completed transition into the independently authored destination. The
+HUD reads `western-falls`. Telemetry must report generation 3, one publication,
+and a completed transition into the independently authored destination. The start
+level is number 1. Number 2 is the level that the game prepares behind the exit;
+a player who walks through the exit gets that one. The travel key loads the level
+again as number 3. The
 headless campaign tracer remains responsible for malformed manifests, stale
 receipts, missing destinations, and unchanged-state failures. Neither owner
 freezes the destination's spawn coordinates or decoration.
@@ -323,6 +326,12 @@ blocks, equipped Tideweave, and collected the lantern underwater. About
 66 seconds of active simulation elapsed between the first Western Falls
 observation and the lantern pickup. Dialogue and time spent looking at
 paused frames are outside that measure.
+
+The reloadable [`western-falls.piloscript`](../examples/caxecraft/pilots/western-falls.piloscript)
+walks the first part of this level: it asks the Fallskeeper, uses the four marks
+in order, dives through the open vault gate, and takes Tideweave. It fails when the
+gate is open too early or when the way to the suit needs mining. The two sand blocks
+of the live play above are gone.
 
 The flooded relay leads to Flooded Ruins. Players can also surface and
 follow the road to Frostmere. Beads issue `haxe_c-xge.20.1.3` records the

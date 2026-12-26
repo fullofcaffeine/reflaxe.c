@@ -6,6 +6,7 @@
 #include "hxc/modules/caxecraft/app/ActivePlayableLevel.h"
 #include "hxc/modules/caxecraft/app/AppScreen.h"
 #include "hxc/modules/caxecraft/app/AuthoredItemRenderer.h"
+#include "hxc/modules/caxecraft/app/AvailableInteraction.h"
 #include "hxc/modules/caxecraft/app/CampaignMenu.h"
 #include "hxc/modules/caxecraft/app/CampaignMenuFlow.h"
 #include "hxc/modules/caxecraft/app/CampaignPortal.h"

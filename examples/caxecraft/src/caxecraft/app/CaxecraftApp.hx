@@ -8,6 +8,10 @@ import caxecraft.benchmark.TerrainIntervalEvidence.writeTerrainIntervalSnapshot;
 #end
 import caxecraft.audio.SoundCueSheet.SoundCue;
 import caxecraft.content.ActiveRuntimeContent;
+import caxecraft.app.AvailableInteraction.AvailableInteractionTarget;
+import caxecraft.app.AvailableInteraction.nearestAvailableInteraction;
+import caxecraft.app.AvailableInteraction.promptForAvailableInteraction;
+import caxecraft.app.AvailableInteraction.usableObjectName;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelPublicationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelStageResult;
@@ -117,8 +121,6 @@ import caxecraft.app.SpawnCameraHeading.headingForSpawn;
 import caxecraft.app.StatefulObjectRenderer.drawStatefulObjects;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
-import caxecraft.app.InteractionPrompt.InteractionTargetKind;
-import caxecraft.app.InteractionPrompt.interactionPrompt;
 import caxecraft.app.ConversationFlow.ConversationAdvance;
 import caxecraft.app.ConversationFlow.ConversationState;
 import caxecraft.app.ConversationFlow.advanceConversation;
@@ -310,18 +312,6 @@ private typedef EditorPilotFrameResult = {
 	final terrainPatchFallbackCount:Int;
 }
 #end
-
-/** One nearest semantic interaction selected without campaign-specific IDs. */
-private enum AvailableInteractionTarget {
-	/** No authored interaction is currently valid. */
-	NoAvailableInteraction;
-
-	/** A dialogue actor owns the nearest valid interaction. */
-	DialogueInteraction(id:EntityId);
-
-	/** A generic stateful object owns the nearest valid interaction. */
-	StatefulObjectInteraction(id:ScenarioId);
-}
 
 /**
  * Runs Caxecraft's current Raylib application and game loop.
@@ -2281,6 +2271,8 @@ final class CaxecraftApp {
 					conversationPortraitAsset: levelView.dialogueActorPresentationAsset(conversationSpeaker),
 					conversationPortraitCell: levelView.dialogueActorPresentationCell(conversationSpeaker),
 					interactionPrompt: availableInteractionPrompt,
+					interactionName: availableInteractionPrompt == InteractionPrompt.UseInteractionPrompt ? usableObjectName(session, levelView,
+						scenarioLocale(locale)) : "",
 					companionNotice: companionNotice(session, uiCatalog, locale, promptDevice, lookX, lookZ),
 					enemyAlert: alertEnemy(enemies, character.body.x, character.body.z),
 					levelTitle: levelView.scenarioTitle(scenarioLocale(locale)),
@@ -2814,54 +2806,6 @@ final class CaxecraftApp {
 		return {valid: false, phase: fallback};
 	}
 
-	/** Select the nearest available semantic target, with published order as the tie-break. */
-	static function nearestAvailableInteraction(session:GameSession, level:PlayableLevelView):AvailableInteractionTarget {
-		final view = session.view();
-		if (!view.valid)
-			return NoAvailableInteraction;
-		final player = view.localPlayer;
-		var selected:AvailableInteractionTarget = NoAvailableInteraction;
-		var hasSelection = false;
-		var selectedDistance = 0.0;
-		for (index in 0...level.dialogueActorCount()) {
-			final id = level.dialogueActorIdAt(index);
-			if (session.actorInteractionAvailable(id)) {
-				final actor = session.readCharacter(id);
-				final dx = actor.body.x - player.body.x;
-				final dz = actor.body.z - player.body.z;
-				final distance = dx * dx + dz * dz;
-				if (!hasSelection || distance < selectedDistance) {
-					selected = DialogueInteraction(id);
-					hasSelection = true;
-					selectedDistance = distance;
-				}
-			}
-		}
-		for (index in 0...level.statefulObjectCount()) {
-			final id = level.statefulObjectIdAt(index);
-			if (session.statefulObjectInteractionAvailable(id)) {
-				final transform = level.statefulObjectTransformAt(index);
-				final dx = transform.xMilli / 1000.0 - player.body.x;
-				final dz = transform.zMilli / 1000.0 - player.body.z;
-				final distance = dx * dx + dz * dz;
-				if (!hasSelection || distance < selectedDistance) {
-					selected = StatefulObjectInteraction(id);
-					hasSelection = true;
-					selectedDistance = distance;
-				}
-			}
-		}
-		return selected;
-	}
-
-	/** Reduce one identity-bearing target to the prompt meaning needed by the HUD. */
-	static function promptForAvailableInteraction(target:AvailableInteractionTarget):InteractionPrompt
-		return interactionPrompt(switch target {
-			case NoAvailableInteraction: InteractionTargetKind.NoInteractionTarget;
-			case DialogueInteraction(_): InteractionTargetKind.DialogueInteractionTarget;
-			case StatefulObjectInteraction(_): InteractionTargetKind.MechanismInteractionTarget;
-		});
-
 	/**
 		Make sure that each published dialogue actor still has matching session state.
 
@@ -3189,6 +3133,8 @@ final class CaxecraftApp {
 		else if (view.interactionPrompt != InteractionPrompt.NoInteractionPrompt) {
 			final message = view.interactionPrompt == InteractionPrompt.TalkInteractionPrompt ? GameplayMessage.GuideTalk : GameplayMessage.ObjectUse;
 			value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
+			if (view.interactionName.length > 0)
+				value = value + ": " + view.interactionName;
 			if (view.promptDevice == ControlPromptDevice.Gamepad)
 				value = gamepadInteractionPrompt(value, uiCatalog.text(locale, UiMessage.InteractionControlGamepad));
 		} else

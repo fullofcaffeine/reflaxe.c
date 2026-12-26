@@ -45,9 +45,9 @@ action 258 interact
 action 264 interact
 hold 265 290 forward-jump
 action 291 interact
-hold 292 303 forward-jump
-action 304 interact
-hold 305 315 forward-jump
+hold 292 304 forward-jump
+action 305 interact
+hold 306 315 forward-jump
 hold 323 326 forward
 action 328 interact
 expect 330 objective objective.recover-lantern

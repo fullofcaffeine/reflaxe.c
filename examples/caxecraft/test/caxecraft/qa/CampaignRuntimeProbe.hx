@@ -29,6 +29,7 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.qa.ClosingWordsProbe.checkClosingWords;
+import caxecraft.qa.VaultMarksProbe.checkVaultMarks;
 import caxecraft.qa.CompanionProbe.checkCompanion;
 import caxecraft.qa.LevelChangeProbe.checkLevelChange;
 import caxecraft.app.LevelProblem.CampaignExitResolution;
@@ -64,6 +65,8 @@ import haxe.io.Bytes;
  *   keeps playing it; every ordinary action that still works is the oracle.
  * - Given the same map and one shipped level, `ClosingWordsProbe` leaves through
  *   an exit that also speaks; the tick order of talk and exit is the oracle.
+ * - Given the shipped Western Falls, `VaultMarksProbe` presses each mark in each
+ *   state and swims to both gates; lit marks, gates, and talks are the oracle.
  *
  * - Given the same map with one companion, `CompanionProbe` walks the player
  *   through walls, water, level exits, and Test Play; positions are the oracle.
@@ -238,6 +241,9 @@ function selfCheck():Int {
 	final closingWordsFailure = checkClosingWords(levelProblemMap, initial.registry(), store, manifest);
 	if (closingWordsFailure != 0)
 		return closingWordsFailure;
+	final vaultFailure = checkVaultMarks(initial.registry(), store);
+	if (vaultFailure != 0)
+		return vaultFailure;
 
 	final second = switch loadCampaignLevel(store, destination, ContentGenerationId.fromSequence(2), initial.registry(), initial.registry(), player) {
 		case CampaignLevelReady(value): value;

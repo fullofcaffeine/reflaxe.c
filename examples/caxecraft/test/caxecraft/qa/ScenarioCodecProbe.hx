@@ -50,6 +50,14 @@ final class ScenarioCodecProbe {
 		require(ScenarioWriter.write(localizedScenario).compare(localizedCanonical) == 0, "localized fixture did not round-trip byte-identically");
 		require(ScenarioWriter.write(reverseUnordered(localizedScenario)).compare(localizedCanonical) == 0,
 			"reversed locale and message catalogs did not converge on canonical bytes");
+		// A puzzle object can have a name for its prompt. An item cannot.
+		final namedObject = replace(fullCanonical, "end object\ndialogue dialogue.ivvy\n",
+			'end object\nspeaker state.bridge name literal "Bridge"\ndialogue dialogue.ivvy\n');
+		final named = readValid(namedObject);
+		require(ScenarioWriter.write(named).compare(namedObject) == 0, "the name of a stateful object did not round-trip byte-identically");
+		require(named.story.speakerNames.length == 1
+			&& named.story.speakerNames[0].speaker.text() == "state.bridge", "a stateful object lost its name");
+		expectSpeakerProblem(replace(namedObject, "speaker state.bridge", "speaker item.pick"), "name-of-an-item", "item.pick", IsPlacedObject, 53);
 		checkLocalizedCatalog(localizedCanonical, localizedScenario);
 		require(localizedScenario.story.speakerNames.length == 1 && localizedScenario.story.speakerNames[0].speaker.text() == "guide.ivvy",
 			"localized fixture lost its authored speaker identity");

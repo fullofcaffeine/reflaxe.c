@@ -504,6 +504,19 @@ final class ProblemPlay {
 		return result;
 	}
 
+	/**
+		Swim one tick in one direction, and dive or rise.
+
+		The water moves here as in the game, so a pool without a lasting source runs dry.
+	**/
+	public function swim(moveX:Float, moveZ:Float, dive:Bool):Void
+		hotbar = session.tick({
+			intent: aquaticInput(moveX, moveZ, !dive, dive),
+			damagePolicy: CharacterDamagePolicy.Invulnerable,
+			waterUpdateBudget: 64,
+			inventory: hotbar
+		}).inventory;
+
 	/** Run some ticks and count the requests for one exit; another exit counts as many. */
 	public function countExitRequests(exit:ScenarioId, ticks:Int):Int {
 		var count = 0;
