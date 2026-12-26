@@ -34,6 +34,9 @@ enum abstract EditorScreenMessage(String) {
 	/** A deleted thing is still a part of a rule. */
 	var SayStillInRule = "editor.say.still-in-rule";
 
+	/** A world keeps exactly one player start, so a delete or a copy of it is refused. */
+	var SayOneStart = "editor.say.one-start";
+
 	/** Narrow one closed key to the catalog boundary. */
 	public inline function messageId():MessageId
 		return new MessageId(this);
@@ -108,7 +111,7 @@ function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolF
 /** Return the number of values that a text takes: a key, a name, or both. */
 function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
-		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse: 0;
+		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
 		case SayPutKey: 2;
 	};
@@ -131,5 +134,6 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayMoveKey,
 		SayChooseKey,
 		SayStillInTalk,
-		SayStillInRule
+		SayStillInRule,
+		SayOneStart
 	];

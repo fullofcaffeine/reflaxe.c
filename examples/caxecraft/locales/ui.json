@@ -2131,6 +2131,13 @@
       }
     },
     {
+      "id": "editor.say.one-start",
+      "text": {
+        "en": "Every world has just one start, but you can move it.",
+        "es-MX": "Cada mundo tiene un solo inicio, pero puedes moverlo."
+      }
+    },
+    {
       "id": "editor.say.put.key",
       "text": {
         "en": "Press {0} to put it in the world: {1}.",

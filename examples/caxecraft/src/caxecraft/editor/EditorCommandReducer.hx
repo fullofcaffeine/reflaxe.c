@@ -114,7 +114,7 @@ function apply(scenario:Scenario, command:EditorCommand, context:EditorReduction
 		case StampPrefab(id, prefabType, tags, transform):
 			stampPrefab(scenario, id, prefabType, tags, transform);
 		case PutObject(object):
-			ready(withObjects(scenario, putObject(scenario.objects, object)), Placement);
+			putPlacedObject(scenario, object);
 		case MoveObjectBy(id, delta):
 			moveObjectBy(scenario, id, delta);
 		case RotateObjectBy(id, degrees):
@@ -318,16 +318,50 @@ private function stampPrefab(scenario:Scenario, id:ScenarioId, prefabType:Conten
 	A name without its object makes the level invalid, and a creator cannot see that
 	record in the world. A record with a portrait belongs to a speaker without an
 	object, so it stays.
+
+	The only player start also stays, because a level without it cannot be played and
+	the visible tools cannot place a new one.
 **/
 private function removePlacedObject(scenario:Scenario, id:ScenarioId):EditorReductionResult {
 	if (!hasObject(scenario, id))
 		return ReductionRejected(MissingObject(id));
+	if (isPlayerStart(scenario.objects, id) && !hasOtherPlayerStart(scenario.objects, id))
+		return ReductionRejected(OnlyPlayerStart(id));
 	final without = withObjects(scenario, removeObject(scenario.objects, id));
 	final names = [
 		for (speakerName in scenario.story.speakerNames)
 			if (speakerName.portrait != null || !same(speakerName.speaker, id)) speakerName
 	];
 	return ready(withSpeakerNames(without, names), Placement);
+}
+
+/**
+	Add one object, or replace the object with the same ID.
+
+	A new player start is refused while another one exists. A start that is already in
+	the level can still change, so a level with two starts stays repairable.
+**/
+private function putPlacedObject(scenario:Scenario, object:ScenarioObject):EditorReductionResult {
+	final makesNewStart = object.placement.match(PlayerSpawn(_)) && !isPlayerStart(scenario.objects, object.id);
+	if (makesNewStart && hasOtherPlayerStart(scenario.objects, object.id))
+		return ReductionRejected(SecondPlayerStart(object.id));
+	return ready(withObjects(scenario, putObject(scenario.objects, object)), Placement);
+}
+
+/** True when the level has a player start with this ID. */
+private function isPlayerStart(objects:Array<ScenarioObject>, id:ScenarioId):Bool {
+	for (object in objects)
+		if (same(object.id, id) && object.placement.match(PlayerSpawn(_)))
+			return true;
+	return false;
+}
+
+/** True when the level has a player start with another ID. */
+private function hasOtherPlayerStart(objects:Array<ScenarioObject>, id:ScenarioId):Bool {
+	for (object in objects)
+		if (!same(object.id, id) && object.placement.match(PlayerSpawn(_)))
+			return true;
+	return false;
 }
 
 /** Move one object while preserving every placement-specific payload field. */

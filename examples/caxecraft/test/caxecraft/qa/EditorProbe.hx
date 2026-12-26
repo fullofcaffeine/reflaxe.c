@@ -313,6 +313,8 @@ final class EditorProbe {
 		checkObjectRename();
 		checkUnseenSpeakerEditing();
 		checkNamedObjectDelete();
+		checkOnePlayerStart();
+		checkTwoPlayerStarts();
 		checkTriggerResize();
 		checkCheckpointPlacement();
 		checkTriggerPlacement();
@@ -5120,6 +5122,71 @@ final class EditorProbe {
 		require(deleteForUse(session, IVVY).match(DeletedObjectInTalk), "the delete hides that a talk still uses the character");
 	}
 
+	/**
+		A level keeps exactly one player start, but the start can move.
+
+		Without a start, or with two, the level is not playable. So the delete of the only
+		one, a copy, and the change of another thing into a start are all refused.
+	**/
+	static function checkOnePlayerStart():Void {
+		final session = switch EditorSession.open(baseScenario(), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'level for the player start did not open: $error';
+		};
+		expectApplied(session.apply(ResizeWorld({width: 4, height: 2, depth: 4})), WorldShape, "make room to move");
+		final before = expectValid(session, "level with one player start");
+		final revision = session.revision();
+		final plan = deleteObjectWithConnectedRules(PLAYER, session.draftSnapshot().flow.rules);
+		require(session.mutate({baseRevision: revision, mutation: ApplyBatch(plan.commands)}).match(MutationRejected(OnlyPlayerStart(_), _)),
+			"the only player start was deleted");
+		require(session.revision() == revision && expectValid(session, "level after the refused delete").compare(before) == 0,
+			"the refused delete changed the level");
+		expectApplied(session.apply(MoveObjectBy(PLAYER, {x: 1, y: 0, z: 0})), Placement, "move the player start");
+		require(expectValid(session, "level with a moved player start").compare(before) != 0, "the player start did not move");
+		// Every caller that makes a new start uses the same command as the copy.
+		final draft = session.draftSnapshot();
+		final copy = duplicateObjectWithConnectedRules(PLAYER, draft.objects, draft.flow.rules);
+		require(copy != null, "the copy of the player start has no plan");
+		final moved = session.canonicalDraft();
+		require(session.mutate({baseRevision: session.revision(), mutation: ApplyBatch(copy.commands)}).match(MutationRejected(SecondPlayerStart(_), _)),
+			"the copy made a second player start");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "place another thing");
+		final second:ScenarioObject = {id: IVVY, tags: [], placement: PlayerSpawn(transform(500, 0, 500))};
+		expectRejected(session.apply(PutObject(second)), error -> error.match(SecondPlayerStart(_)), "another thing became a second player start");
+		expectHistory(session.undo(), Placement, "undo the other thing");
+		require(session.canonicalDraft().compare(moved) == 0, "a refused second start changed the level");
+		final same:ScenarioObject = {id: PLAYER, tags: [], placement: PlayerSpawn(transform(500, 0, 500))};
+		expectApplied(session.apply(PutObject(same)), Placement, "put the same player start in another place");
+	}
+
+	/** A level that already has two player starts can be repaired: either one can go. */
+	static function checkTwoPlayerStarts():Void {
+		final base = baseScenario();
+		final second = id("player.second");
+		for (removed in [PLAYER, second]) {
+			final session = switch EditorSession.open(withObjects(base,
+				base.objects.concat([{id: second, tags: [], placement: PlayerSpawn(transform(500, 0, 500))}])), new Registry(),
+				defaultEditorSettings()) {
+				case EditorOpened(value): value;
+				case EditorOpenRejected(error): throw 'level with two player starts did not open: $error';
+			};
+			requireValidationFailure(session, "a level with two player starts is valid");
+			final changed:ScenarioObject = {
+				id: second,
+				tags: [],
+				placement: PlayerSpawn({
+					xMilli: 500,
+					yMilli: 0,
+					zMilli: 500,
+					yawDegrees: 90
+				})
+			};
+			expectApplied(session.apply(PutObject(changed)), Placement, "change one of two player starts");
+			require(deleteForUse(session, removed).match(DeletedObjectUnused), 'the delete of ${removed.text()} failed');
+			expectValid(session, "level after the delete of one of two player starts");
+		}
+	}
+
 	/** Delete one object as the editor screen does, and return what still uses it. */
 	static function deleteForUse(session:EditorSession, object:ScenarioId):EditorDeletedObjectUse {
 		final plan = deleteObjectWithConnectedRules(object, session.draftSnapshot().flow.rules);
@@ -5155,6 +5222,25 @@ final class EditorProbe {
 				objectives: source.story.objectives,
 				routes: source.story.routes
 			},
+			flow: source.flow,
+			extensions: source.extensions
+		};
+
+	/** Copy one document with other objects. */
+	static function withObjects(source:Scenario, objects:Array<ScenarioObject>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: objects,
+			story: source.story,
 			flow: source.flow,
 			extensions: source.extensions
 		};
@@ -5213,7 +5299,8 @@ final class EditorProbe {
 	}
 
 	static function checkInvalidRecovery(session:EditorSession, lastValid:Bytes):Void {
-		expectApplied(session.apply(RemoveObject(PLAYER)), Placement, "remove required spawn");
+		// The start cannot be removed, so another kind of thing takes its place.
+		expectApplied(session.apply(PutObject({id: PLAYER, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement, "replace required spawn");
 		final diagnostics = switch session.validate() {
 			case ValidationFailed(values): values;
 			case _: throw "draft without a player spawn unexpectedly validated";

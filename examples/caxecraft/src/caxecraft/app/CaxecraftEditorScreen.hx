@@ -303,6 +303,9 @@ private enum EditorNotice {
 
 	/** The delete worked, but a talk or a rule still needs the deleted thing. */
 	StillUsed(message:EditorScreenMessage, deleted:ScenarioId);
+
+	/** A world keeps one player start: it cannot go or be copied, but it can move. */
+	OneStart;
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -1208,6 +1211,7 @@ final class CaxecraftEditorScreen {
 			case SaveFailed: uiCatalog.text(locale, UiMessage.EditorSaveFailed);
 			case NoRoomToSave: uiCatalog.format(locale, WorldUiMessage.FullMessage.messageId(), ['${CreatorWorldStore.MAXIMUM_WORLDS}']);
 			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
+			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1281,7 +1285,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function forgetNews():Void {
 		notice = switch notice {
-			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _): Ready;
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart: Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
 			case kept: kept;
 		};
@@ -3974,6 +3978,8 @@ final class CaxecraftEditorScreen {
 				refreshProjection(false, KeepTerrain);
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(OnlyPlayerStart(_), _):
+				notice = OneStart;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -4018,6 +4024,8 @@ final class CaxecraftEditorScreen {
 				selectObject(duplicate.id);
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(SecondPlayerStart(_), _):
+				notice = OneStart;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}

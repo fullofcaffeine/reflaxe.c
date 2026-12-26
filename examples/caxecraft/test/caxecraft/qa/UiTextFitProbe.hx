@@ -454,6 +454,7 @@ final class UiTextFitProbe {
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
 		for (message in [EditorScreenMessage.SayStillInTalk, EditorScreenMessage.SayStillInRule])
 			box("still used", stillUsedText(catalog, locale, message, name), sentence);
+		box("one start", catalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []), sentence);
 		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);
 		for (diagnostic in [
 			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.ScheduledWork, 1, name),

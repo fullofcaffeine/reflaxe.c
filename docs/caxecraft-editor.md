@@ -446,10 +446,13 @@ The mouse is always free. No click captures it, so every button works at once.
 - `[` and `]` change the block among those that the map already uses.
 - W, A, S, and D move the camera; Q and E move it up and down in Fly.
 - `C` changes the camera, and `F` shows the chosen thing or the whole world.
-- With the Hand and a chosen thing, `G` holds it until the next tap, the arrow
-  keys move it by one cell, and `R` turns it. Ctrl/Cmd+D copies it, and Backspace
+- With the Hand and a chosen thing, the arrow keys move it by one cell, and `R` turns
+  it. `G` holds it instead, and the next tap puts it there; the arrow keys do not
+  move a held thing. Ctrl/Cmd+D copies the chosen thing, and Backspace
   removes it. The name of the thing goes in the same step, and one Undo brings both
-  back. When a talk or a rule still needs the thing, Ivvy says so at once.
+  back. When a talk or a rule still needs the thing, Ivvy says so at once. The only
+  player start can move, but it cannot be removed or copied, because every world has
+  exactly one start.
 - `B` opens and closes Things, and `T` opens and closes Text. In Things, use
   left/right to change the category, up/down to choose a row, Enter to use it,
   and Tab to enter or leave the search text.
