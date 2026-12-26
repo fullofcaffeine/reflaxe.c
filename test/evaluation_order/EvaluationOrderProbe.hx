@@ -18,10 +18,15 @@ import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowCompletion;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowNode;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlan;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanner;
+import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanningResult;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowRegion;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanVerifier;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowWorkReport;
+import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowSwitchArm;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyDeferredBreakReason;
+import reflaxe.c.lowering.CBodyControlFlow.CBodySwitchLabel;
+import reflaxe.c.lowering.CBodyControlFlow.CBodySwitchProof;
+import reflaxe.c.lowering.CBodyControlFlowPlanCache.CBodyControlFlowPlanResolution;
 import reflaxe.c.lowering.CBodyEmitter;
 import reflaxe.c.lowering.CBodyEmissionError;
 import reflaxe.c.lowering.CBodyValueCoalescing.CBodyValueCoalescingPlanner;
@@ -123,6 +128,7 @@ class EvaluationOrderProbe {
 	}
 
 	static function run():Void {
+		verifyArmScopes();
 		verifyValueTypeLookup();
 		verifySpanLengthLookup();
 		final fixture = switch Context.getType("EvaluationFixture") {
@@ -1326,6 +1332,132 @@ class EvaluationOrderProbe {
 			}
 		}
 		return count;
+	}
+
+	/**
+		Keep the code of a nested case in its case (haxe_c-oogu.114).
+
+		Only one arm of the outer switch continues, and only one arm of the switch
+		inside it. The planner once took the innermost block as the place where the
+		outer arms meet, so C read `middle` after the block that declares it. The
+		first check pins the smallest correct C. The next ones hand the old plan to
+		the verifier and to the emitter, and each must refuse it by itself.
+	**/
+	static function verifyArmScopes():Void {
+		final source = new HxcSourceSpan("test/evaluation_order/arm-scopes.hx", 1, 1, 1, 2);
+		final localSource = new HxcSourceSpan("test/evaluation_order/arm-scopes.hx", 7, 3, 7, 9);
+		final i32:HxcIRTypeRef = IRTInt(32, true);
+		function equal(label:String, actual:String, expected:String):Void {
+			if (actual != expected)
+				throw new haxe.Exception(label + " mismatch\nactual=" + haxe.Json.stringify(actual) + "\nexpected=" + haxe.Json.stringify(expected));
+		}
+		function choose(caseTarget:String):HxcIRTerminatorKind
+			return IRTSwitch("selector", [{value: IRCInt("1"), edge: plainEdge(caseTarget)}], plainEdge("tail"));
+		function consume(id:String, valueId:String):HxcIRInstruction
+			return effectInstruction(id, IRIOCall({
+				dispatch: IRCDDirect("consume"),
+				arguments: [valueId],
+				returnType: IRTVoid,
+				failure: null
+			}), source);
+		final fn = syntheticValueFunction("synthetic.nested-case-scope", IRTVoid, [{id: "selector", type: i32, source: source}],
+			[syntheticLocal("middle", i32, localSource)], [
+				syntheticBlock("entry", choose("outer-case"), source),
+				syntheticBlock("outer-case", choose("inner-case"), source, [
+					effectInstruction("declare-middle", IRIOInitialize(IRPLocal("middle"), "selector", IRISUninitialized, IRISInitialized), source)
+				]),
+				syntheticBlock("inner-case", IRTSwitch("selector", [
+					{
+						value: IRCInt("1"),
+						edge: plainEdge("first-return")
+					}
+				], plainEdge("second-return")), source,
+					[
+						valueInstruction("read-middle", "read", i32, IRIOLoad(IRPLocal("middle")), source),
+						consume("use-middle", "read")
+					]),
+				syntheticBlock("first-return", IRTReturn(null, []), source),
+				syntheticBlock("second-return", IRTReturn(null, []), source, [consume("use-second", "selector")]),
+				syntheticBlock("tail", IRTReturn(null, []), source, [consume("use-tail", "selector")])
+			], source);
+		function emit(plan:Null<CBodyControlFlowPlan>):String {
+			final labels:Map<String, CIdentifier> = [];
+			for (index => block in fn.blocks)
+				labels.set(block.id, new CIdentifier('label_$index'));
+			final resolution = plan == null ? null : new CBodyControlFlowPlanResolution(new CBodyControlFlowPlanningResult(plan,
+				CBodyControlFlowWorkReport.zero()), false);
+			return new CASTPrinter().printStmt(new CBodyEmitter().emitBody(fn, ["selector" => new CIdentifier("selector")],
+				["middle" => new CIdentifier("middle")], ["read" => new CIdentifier("read")], ["consume" => new CIdentifier("consume")], [], [], false, [],
+				labels, null, [], new CIdentifier("abort"), resolution));
+		}
+		equal("nested case", emit(null),
+			"{\n  switch (selector) {\n    case 1:\n      {\n        int32_t middle = selector;\n        switch (selector) {\n"
+			+ "          case 1:\n            {\n              consume(middle);\n              switch (selector) {\n"
+			+ "                case 1:\n                  {\n                    break;\n                  }\n"
+			+ "                default:\n                  {\n                    consume(selector);\n                    return;\n"
+			+ "                  }\n              }\n              return;\n            }\n"
+			+ "          default:\n            {\n              break;\n            }\n        }\n        break;\n      }\n"
+			+ "    default:\n      {\n        break;\n      }\n  }\n  consume(selector);\n  return;\n}");
+
+		function arm(target:String, label:CBodySwitchLabel, body:CBodyControlFlowRegion):CBodyControlFlowSwitchArm
+			return new CBodyControlFlowSwitchArm(target, [label], body);
+		function leave(owner:String, target:String, label:CBodySwitchLabel):CBodyControlFlowSwitchArm
+			return arm(target, label, new CBodyControlFlowRegion([], CFCSharedAbrupt(owner, target)));
+		final moved = CCFStructured(new CBodyControlFlowRegion([
+			CFNSwitch("entry", "selector", [
+				arm("outer-case", CSLValue(IRCInt("1")), new CBodyControlFlowRegion([
+					CFNSwitch("outer-case", "selector", [
+						arm("inner-case", CSLValue(IRCInt("1")), CBodyControlFlowRegion.empty()),
+						leave("outer-case", "tail", CSLDefault)
+					],
+						CSPNormalJoin("inner-case"))
+				], CFCFallthrough)),
+				leave("entry", "tail", CSLDefault)
+			], CSPNormalJoin("inner-case")),
+			CFNSwitch("inner-case", "selector", [
+				leave("inner-case", "first-return", CSLValue(IRCInt("1"))),
+				leave("inner-case", "second-return", CSLDefault)
+			], CSPClosed)
+		], CFCClosed), []);
+		requirePlanFailure("code moved out of its case", () -> new CBodyControlFlowPlanVerifier().requireValid(fn, moved));
+		var refusal = "no error";
+		try {
+			emit(moved);
+		} catch (error:CBodyEmissionError) {
+			refusal = error.message;
+		}
+		equal("moved code", refusal,
+			"HXC9000: generated C for `synthetic.nested-case-scope` uses local `middle` outside the block that declares it; " +
+			"the Haxe source of the local is test/evaluation_order/arm-scopes.hx:7:3-7:9");
+
+		// The innermost case here reads nothing from its arms, so only the common
+		// `tail` of three arms shows that the outer switch must not meet in it.
+		final commonTail = syntheticFunction("synthetic.common-tail", [{id: "selector", type: i32, source: source}], "entry", [
+			syntheticBlock("entry", choose("outer-case"), source),
+			syntheticBlock("outer-case", IRTSwitch("selector", [
+				{value: IRCInt("1"), edge: plainEdge("inner-case")},
+				{value: IRCInt("2"), edge: plainEdge("second-exit")}
+			],
+				plainEdge("exit")),
+				source),
+			syntheticBlock("inner-case", IRTSwitch("selector", [{value: IRCInt("1"), edge: plainEdge("first-return")}], plainEdge("second-return")), source),
+			syntheticBlock("first-return", IRTReturn(null, []), source),
+			syntheticBlock("second-return", IRTReturn(null, []), source),
+			syntheticBlock("second-exit", IRTJump(plainEdge("exit")), source),
+			syntheticBlock("exit", IRTJump(plainEdge("tail")), source),
+			syntheticBlock("tail", IRTReturn(null, []), source)
+		], source);
+		final commonPlan = new CBodyControlFlowPlanner().plan(commonTail);
+		new CBodyControlFlowPlanVerifier().requireValid(commonTail, commonPlan);
+		switch commonPlan {
+			case CCFStructured(root, _):
+				switch root.nodes[0] {
+					case CFNSwitch("entry", _, _, CSPNormalJoin("tail")):
+					case _: throw new haxe.Exception("the outer switch does not meet at the common tail of its arms");
+				}
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("the common-tail function selected the graph fallback");
+		}
 	}
 
 	/**

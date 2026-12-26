@@ -1,5 +1,6 @@
 import reflaxe.c.ast.CAST;
 import reflaxe.c.ast.CASTPrinter;
+import reflaxe.c.ast.CLocalScopeCheck;
 
 /** Builds the strict-C11 declarator corpus exclusively through structural AST nodes. */
 class CASTGolden {
@@ -116,6 +117,7 @@ class CASTGolden {
 
 	public static function verifyModelGuards():Void {
 		StatementGolden.verify();
+		verifyLocalScopes();
 		final strict = new CASTPrinter();
 		assertEqual("int32_t (*callback)(int32_t value)",
 			strict.printTypedDeclarator(i32(), DFunction(DGroup(DPointer(name("callback"), [])), FPPrototype([param(i32(), name("value"))], false))));
@@ -150,6 +152,62 @@ class CASTGolden {
 			initializer: null,
 			attributes: [ASection("fast"), AUsed]
 		})));
+	}
+
+	/**
+		Break the scope of one local in each kind of C block, and keep the valid neighbour.
+
+		A name that the body never declares, such as a function, is not an error. The
+		last check pins the cost: one visit for each statement and expression.
+	**/
+	static function verifyLocalScopes():Void {
+		function use(value:String):CStmt
+			return SExpr(ECall(EIdentifier(id("consume")), [EIdentifier(id(value))]));
+		function declare(value:String, ?initializer:CExpr):CStmt
+			return SDecl({
+				storage: [],
+				alignments: [],
+				type: i32(),
+				declarator: name(value),
+				initializer: initializer == null ? null : IExpr(initializer),
+				attributes: []
+			});
+		function expect(label:String, statements:Array<CStmt>, misplaced:Null<String>):Void {
+			final actual = new CLocalScopeCheck().firstUseOutsideScope(SBlock(statements));
+			if (actual != misplaced)
+				throw new haxe.Exception('local scope check `$label` reported `$actual`, expected `$misplaced`');
+		}
+		final one = integer("1");
+		final inner = SBlock([declare("value", one), use("value")]);
+		final arms:Array<CCase> = [{values: [one], isDefault: false, body: [declare("value", one), use("value")]}];
+		expect("same block", [declare("value", one), use("value"), SIf(one, use("value"), null)], null);
+		expect("own initializer", [declare("value", EUnary(SizeOfExpr, EIdentifier(id("value"))))], null);
+		expect("before declaration", [use("value"), declare("value", one)], "value");
+		expect("after block", [inner, use("value")], "value");
+		expect("after if", [SIf(one, inner, null), use("value")], "value");
+		expect("other arm", [SIf(one, inner, use("value"))], "value");
+		expect("after while", [SWhile(one, inner), use("value")], "value");
+		expect("do condition", [SDoWhile(inner, EIdentifier(id("value")))], "value");
+		expect("for scope", [SFor(declare("index", one), EIdentifier(id("index")), null, use("index"))], null);
+		expect("after for", [SFor(declare("index", one), null, null, SEmpty), use("index")], "index");
+		expect("after switch", [SSwitch(one, arms), use("value")], "value");
+		expect("next case", [SSwitch(one, arms.concat([{values: [], isDefault: true, body: [use("value")]}]))], "value");
+		expect("repeated name", [inner, inner, declare("value", one), use("value")], null);
+		expect("outer name", [declare("value", one), inner, use("value")], null);
+		expect("compound literal", [
+			inner,
+			SReturn(ECompoundLiteral(i32(), abstractName(), IList([{designators: [], value: IExpr(EIdentifier(id("value")))}])))
+		], "value");
+		expect("labeled statement", [
+			SLabel(id("resume"), inner),
+			SReturn(EMember(EIdentifier(id("value")), id("field"), false))
+		], "value");
+
+		final check = new CLocalScopeCheck();
+		check.firstUseOutsideScope(SBlock([declare("value", one), use("value")]));
+		// Block, declaration, its literal, call statement, call, function name, argument.
+		if (check.visitedNodes != 7)
+			throw new haxe.Exception('local scope check visited ${check.visitedNodes} nodes, expected 7');
 	}
 
 	static function id(value:String):CIdentifier

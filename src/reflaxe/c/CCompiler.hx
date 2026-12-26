@@ -408,7 +408,7 @@ class CCompiler {
 			// the compiler invariant.
 			CDiagnostic.fatal(diagnostic.id, diagnostic.compilerDetail(), input.expression.pos, context.profile);
 		} catch (error:CBodyEmissionError) {
-			CDiagnostic.fatal(error.diagnosticId, error.detail, input.expression.pos, context.profile);
+			CDiagnostic.fatal(error.diagnosticId, error.detail, error.position == null ? input.expression.pos : error.position, context.profile);
 		} catch (error:RuntimeFeatureError) {
 			CDiagnostic.fatal(error.diagnosticId, error.message, input.expression.pos, context.profile);
 		} catch (error:ProjectEmissionError) {

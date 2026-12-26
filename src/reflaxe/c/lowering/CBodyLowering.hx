@@ -875,7 +875,8 @@ class CBodyLowering {
 		final lowered:Array<CLoweredBodyFunction> = [];
 		for (item in built) {
 			validatedProgram.requireOwnedFunction(item.ir);
-			final controlFlow = CBodyEmitter.resolveControlFlow(item.ir, canonicalFunctions.get(item.ir.id));
+			final position = item.prepared.sourcePosition;
+			final controlFlow = atSourceFunction(position, () -> CBodyEmitter.resolveControlFlow(item.ir, canonicalFunctions.get(item.ir.id)));
 			final parameterNames:Map<String, CIdentifier> = [];
 			for (parameterId => request in item.prepared.parameterRequests) {
 				parameterNames.set(parameterId, context.symbols.identifierFor(request));
@@ -901,10 +902,11 @@ class CBodyLowering {
 				labelNames.set(blockId, context.symbols.identifierFor(request));
 			}
 			final preparedFunction = item.prepared;
-			final body = emitter.emitBody(item.ir, parameterNames, localNames, temporaryNames, functionNames, globalNames, helperNames, false,
-				tailArgumentNames, labelNames, null, spanLengthNames, boundsAbortName, controlFlow);
-			final lineMappedBody = sourceMappingMode == CBSMNormalAndLineMapped ? emitter.emitBody(item.ir, parameterNames, localNames, temporaryNames,
-				functionNames, globalNames, helperNames, true, tailArgumentNames, labelNames, null, spanLengthNames, boundsAbortName, controlFlow) : null;
+			final emitVariant = (lineDirectives:Bool) -> atSourceFunction(position,
+				() -> emitter.emitBody(item.ir, parameterNames, localNames, temporaryNames, functionNames, globalNames, helperNames, lineDirectives,
+					tailArgumentNames, labelNames, null, spanLengthNames, boundsAbortName, controlFlow));
+			final body = emitVariant(false);
+			final lineMappedBody = sourceMappingMode == CBSMNormalAndLineMapped ? emitVariant(true) : null;
 			lowered.push(new CLoweredBodyFunction(preparedFunction.modulePath, preparedFunction.declarationPath, preparedFunction.displayName, item.ir,
 				context.symbols.identifierFor(item.prepared.functionRequest), parameterNames, localNames, spanLengthNames, temporaryNames, tailArgumentNames,
 				labelNames, emitter.requiredHeaders(item.ir), body, lineMappedBody));
@@ -989,6 +991,20 @@ class CBodyLowering {
 			retainedIterators, preparedIntMaps, loweredStringMaps, loweredTypedMaps, preparedBytes, loweredOptionals, loweredDynamicPlan, loweredConstructors,
 			loweredDispatch, loweredImports, helpers, helperSelection.buildFacts().concat(loweredImports.buildFacts), symbolTable, boundsAbortName,
 			runtimeRequirements, managedProgram, completeHxcIRDump);
+	}
+
+	/**
+		Run one step of a body's emission and point its internal error at the function.
+
+		Without this, a Haxe author sees the error at `main`, whatever function the
+		compiler could not finish.
+	**/
+	static function atSourceFunction<T>(position:Position, emit:() -> T):T {
+		try {
+			return emit();
+		} catch (error:CBodyEmissionError) {
+			throw error.position == null ? new CBodyEmissionError(error.detail, position) : error;
+		}
 	}
 
 	/** Collect the planned Dynamic operations that the finished functions name. */
