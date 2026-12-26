@@ -109,6 +109,8 @@ class NativeWorkflowContract(unittest.TestCase):
                 commands = [json.loads(line) for line in log.read_text().splitlines()]
                 self.assertEqual(len(commands), 3)
                 self.assertIn("--compile-only", commands[0])
+                # One compile needs no compile server; a fresh process skips its evidence.
+                self.assertEqual(commands[0][commands[0].index("--haxe-server") + 1], "off")
                 self.assertIn("--build-only", commands[1])
                 self.assertEqual(commands[1][commands[1].index("--optimization") + 1], "0")
                 self.assertEqual(commands[2][commands[2].index("--optimization") + 1], "2")

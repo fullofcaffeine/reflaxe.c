@@ -2470,12 +2470,18 @@ def compile_haxe(
         flush=True,
     )
     if server_lease is None:
+        # A fresh process ends after this compile, so evidence for a later request
+        # is wasted work. Never send this define to a compile server: the compiler
+        # refuses a repeated request that carries it. Without HAXE_NO_SERVER a
+        # launcher could use a server.
+        single_request = os.environ.get("HAXE_NO_SERVER") == "1"
         run(
             [
                 development_tool("haxe"),
                 "--cwd",
                 str(CASE),
                 *arguments,
+                *(("-D", "reflaxe_c_single_request") if single_request else ()),
             ],
             cwd=ROOT,
             timeout=haxe_timeout_seconds,

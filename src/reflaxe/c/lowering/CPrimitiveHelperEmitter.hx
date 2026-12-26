@@ -179,7 +179,11 @@ class CPrimitiveHelperSelection {
 			owners = [];
 			ownersById.set(helperId, owners);
 		}
-		addUnique(owners, ownerModule);
+		// A known owner already selected this helper and its fixed dependencies.
+		// Stopping here keeps the sort to once per new owner, not once per use.
+		if (owners.indexOf(ownerModule) != -1)
+			return;
+		owners.push(ownerModule);
 		owners.sort(compareStrings);
 		for (dependency in CPrimitiveSemantics.helperDependencies(kind)) {
 			select(dependency, ownerModule);

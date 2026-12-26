@@ -912,6 +912,10 @@ future `hxc dev`/`hxc watch` command may extract this proven lifecycle from the
 Caxecraft runner; it must preserve the same cold/server byte parity and fresh
 request-local compiler state.
 
+A fresh process compiles once and exits. The launcher therefore tells the
+compiler not to store evidence for a later request
+(`-D reflaxe_c_single_request`). The generated files are the same.
+
 Map, pack, and UI source files are now runtime inputs rather than code-build
 inputs. After one verified build, editing any of those files keeps the exact
 executable, stages the new bytes, and lets the compiled Haxe loader validate

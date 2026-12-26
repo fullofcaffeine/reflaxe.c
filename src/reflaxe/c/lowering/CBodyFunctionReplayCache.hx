@@ -111,13 +111,22 @@ class CBodyFunctionReplayCache {
 		create a hit. Source positions remain request-local: persisted runtime
 		requirements retain only their stable HxcIR range, then recover the current
 		Haxe `Position` from `identity` for diagnostics.
+
+		`identity` is null only in `CSingleRequestMode`, where no request can read
+		it. An enabled cache refuses null, so a missing key can never look like a miss.
 	**/
-	public static function resolve(functionId:String, identity:CBodyFunctionReplayIdentity, build:() -> CBodyFunctionReplayData):CBodyFunctionReplayResolution {
+	public static function resolve(functionId:String, identity:Null<CBodyFunctionReplayIdentity>,
+			build:() -> CBodyFunctionReplayData):CBodyFunctionReplayResolution {
 		final request = activeRequest;
 		if (request == null)
 			return new CBodyFunctionReplayResolution(build(), false);
 		if (request.programRevision == null)
 			throw new haxe.Exception("body-function replay lookup ran before the program revision was settled");
+		if (identity == null) {
+			if (request.enabled)
+				throw new haxe.Exception("enabled body-function replay requires a canonical typed input");
+			return new CBodyFunctionReplayResolution(build(), false);
+		}
 		if (functionId == "" || identity.canonicalInput == "")
 			throw new haxe.Exception("body-function replay requires a function identity and canonical typed input");
 		if (request.candidateByFunction.exists(functionId))

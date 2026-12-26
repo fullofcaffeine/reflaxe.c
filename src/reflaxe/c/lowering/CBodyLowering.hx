@@ -24,6 +24,7 @@ import reflaxe.c.CPhaseTiming.CProfileCounterId;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
 import reflaxe.c.CPhaseTiming.CProfileFunctionBuildWork;
 import reflaxe.c.CPhaseTiming.CPhaseTimingId;
+import reflaxe.c.CSingleRequestMode;
 import reflaxe.c.ast.CAST;
 import reflaxe.c.contract.TypedCContract.TypedCBuildFact;
 import reflaxe.c.contract.TypedCContract.TypedCContractSnapshot;
@@ -676,8 +677,11 @@ class CBodyLowering {
 			dynamicRegistry.plan());
 		CPhaseTiming.stopDetail(representationCanonicalExportTimer);
 		final representationReplayRevisionTimer = CPhaseTiming.startDetail(CDTHxcIRRepresentationReplayRevision);
-		CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById, fieldReplacement,
-			escapingThrows));
+		if (!CSingleRequestMode.isActive())
+			CBodyFunctionReplayCache.settleProgramRevision(functionReplayProgramRevision(sharedProgram, preparedById, constructorSignaturesById,
+				fieldReplacement, escapingThrows));
+		else
+			CBodyFunctionReplayCache.settleProgramRevision(CSingleRequestMode.DEFINE);
 		CPhaseTiming.stopDetail(representationReplayRevisionTimer);
 		CPhaseTiming.stopDetail(representationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRRepresentationPlanning));
@@ -6605,7 +6609,8 @@ private class FunctionBuilder {
 		collision resolution remains identical to a cold build.
 	**/
 	public function buildWithReplay():BuiltBodyFunctionReplayResolution {
-		final resolution = CBodyFunctionReplayCache.resolve(prepared.irId, replayIdentity(), () -> {
+		final identity = CSingleRequestMode.isActive() ? null : replayIdentity();
+		final resolution = CBodyFunctionReplayCache.resolve(prepared.irId, identity, () -> {
 			final reasonsBefore = aggregateRegistry.enumReasonCheckpoint();
 			final built = build();
 			final enumReasons = enumReplayReasons(aggregateRegistry.enumReasonsSince(reasonsBefore));
@@ -6675,6 +6680,8 @@ private class FunctionBuilder {
 		final functionSpan = sourceSpans.resolve(prepared.sourcePosition);
 		positionsBySource.set(functionSpan.display(), prepared.sourcePosition);
 		final sourcePlan = prepared.functionSourcePlan;
+		if (sourcePlan != null && sourcePlan.canonicalTypedExpressionText == "")
+			throw new CBodyEmissionError('function `${prepared.irId}` has no typed text for its replay key');
 		final expressionPositions = if (sourcePlan == null) {
 			final positions:Array<Position> = [];
 			function visit(expression:TypedExpr):Void {

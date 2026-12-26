@@ -779,6 +779,7 @@ jobs:
           raygui_cache="$RUNNER_TEMP/raygui-desktop-cache"
           python3 examples/caxecraft/play.py \
             --compile-only \
+            --haxe-server off \
             --output-root "$RUNNER_TEMP/caxecraft-playable-o0"
           python3 examples/caxecraft/play.py \
             --build-only \

@@ -408,6 +408,21 @@ class CompilerEvidenceTests(unittest.TestCase):
             self.assertEqual(existing.read_text(), "keep")
             self.assertFalse((root / "output").exists())
 
+    def test_only_a_fresh_process_promises_a_single_request(self):
+        define = "reflaxe_c_single_request"
+        cases = (
+            ("fresh process", {"HAXE_NO_SERVER": "1"}, {}, 1),
+            ("launcher may start a server", {}, {}, 0),
+            ("borrowed server", {"HAXE_NO_SERVER": "1"}, {"connected": True}, 0),
+            ("owned server", {}, {"connected": True, "owned": True}, 0),
+        )
+        for label, environment, options, expected in cases:
+            with self.subTest(label), mock.patch.dict(self.play.os.environ, environment):
+                if not environment:
+                    self.play.os.environ.pop("HAXE_NO_SERVER", None)
+                calls = self.compile(**options)
+                self.assertEqual([call.args[0].count(define) for call in calls], [expected])
+
     def test_cache_flags_on_cold_request_and_missing_sink_rejection(self):
         log = io.StringIO()
         calls = self.compile(log=log, cache=True)
