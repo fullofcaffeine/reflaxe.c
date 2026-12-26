@@ -83,8 +83,13 @@ buoyancy, breath, drowning requests, and generic equipment capabilities. Both
 focused lanes pass Eval/native parity and sanitizer checks. Evergrove's stream
 is two blocks deep with a persistent surface source and a sand bed. Holding
 Space supplies upward swim intent across fixed ticks, and either Shift key
-supplies downward swim intent; on dry ground the same key runs. Rising into a clear one-block shore performs one
-collision-checked swim step instead of trapping the player at the waterline.
+supplies downward swim intent; on dry ground the same key runs. A
+swimmer whose head is above water climbs onto an edge when the player holds Space
+and pushes against it. The edge can be at most one block above the water, and the
+body must fit there; a ceiling, a closed gate, or a two-block wall stops the climb.
+Minecraft also lets a player at the surface climb out in this way. The wiki
+pages checked for this rule give no greatest height for the edge, so the limit of
+one block is Caxecraft's own decision.
 Sand is a normal finite Adventure block item, so
 mining a bank is lossless when inventory has room and leaves the world unchanged
 when its stack is full. Underwater mining still requires an equipped capability.

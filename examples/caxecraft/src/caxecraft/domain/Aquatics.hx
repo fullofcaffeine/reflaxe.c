@@ -2,6 +2,9 @@ package caxecraft.domain;
 
 import caxecraft.domain.CharacterPhysics.FIXED_SECONDS;
 import caxecraft.domain.CharacterPhysics.HEIGHT;
+import caxecraft.domain.CharacterPhysics.JUMP_SPEED;
+import caxecraft.domain.CharacterPhysics.canClimbOut;
+import caxecraft.domain.CharacterPhysics.canClimbOutWithCollisions;
 import caxecraft.domain.CharacterPhysics.input as landInput;
 import caxecraft.domain.CharacterPhysics.resolveVelocity;
 import caxecraft.domain.CharacterPhysics.resolveVelocityWithCollisions;
@@ -182,6 +185,8 @@ function step(cells:WorldView, original:CharacterBody, aquatic:AquaticState, com
 			final stepped = tryStepUp(cells, original, velocityX, velocityZ);
 			if (stepped.x != original.x || stepped.y != original.y || stepped.z != original.z)
 				moved = stepped;
+			else if (!before.headWet && canClimbOut(cells, original, climbableLedge(cells, original), command.moveX, command.moveZ))
+				moved = resolveVelocity(cells, original, velocityX, JUMP_SPEED, velocityZ);
 		}
 	}
 	final after = observe(cells, moved);
@@ -231,6 +236,9 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 			final stepped = tryStepUpWithCollisions(cells, collisions, original, velocityX, velocityZ);
 			if (stepped.x != original.x || stepped.y != original.y || stepped.z != original.z)
 				moved = stepped;
+			else if (!before.headWet
+				&& canClimbOutWithCollisions(cells, collisions, original, climbableLedge(cells, original), command.moveX, command.moveZ))
+				moved = resolveVelocityWithCollisions(cells, collisions, original, velocityX, JUMP_SPEED, velocityZ);
 		}
 	}
 
@@ -279,6 +287,21 @@ private function advanceBreath(previous:AquaticState, immersion:Immersion, capab
 		drowningTicks = capability.drowningIntervalTicks;
 	}
 	return {remaining: remaining, drowningTicks: drowningTicks, damage: damage};
+}
+
+/**
+	Return the height of the highest edge that a swimmer may climb from here.
+
+	The edge is at most one block above the real surface of the water, so a wall of two
+	blocks stays a wall. Moving water beside its source is one eighth of a block lower
+	than still water. That eighth is allowed too, because a child cannot see it. A
+	lower edge needs no climb: `tryStepUp` already lifts the body by one block.
+**/
+private function climbableLedge(cells:WorldView, body:CharacterBody):Float {
+	var cellY = floorToInt(body.y);
+	while (waterSurface(cells, body.x, cellY + 1, body.z) > cellY + 1)
+		cellY++;
+	return floorToInt(waterSurface(cells, body.x, cellY, body.z) + 1.125 + EPSILON);
 }
 
 private function waterSurface(cells:WorldView, x:Float, y:Int, z:Float):Float {

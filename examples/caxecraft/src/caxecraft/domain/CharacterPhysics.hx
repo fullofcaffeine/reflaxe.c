@@ -26,8 +26,12 @@ private inline final WALK_SPEED:Float = 4.0;
 private inline final RUN_SPEED:Float = 5.6;
 
 private inline final GRAVITY:Float = -18.0;
-private inline final JUMP_SPEED:Float = 6.5;
+inline final JUMP_SPEED:Float = 6.5;
 private inline final MAX_SUBSTEP:Float = 0.20;
+
+/** Distance in blocks at which a swimmer touches the edge that stops the push. */
+private inline final CLIMB_REACH:Float = 0.35;
+
 private inline final EPSILON:Float = 0.0001;
 
 /**
@@ -72,6 +76,59 @@ function tryStepUpWithCollisions(cells:WorldView, collisions:Array<DynamicCollis
 	};
 	final advanced = resolveVelocityWithCollisions(cells, collisions, raised, velocityX, 0.0, velocityZ);
 	return advanced.x != original.x || advanced.z != original.z ? advanced : original;
+}
+
+/**
+	Tell whether a swimmer can climb onto the edge in front, with its top at `ledgeY`.
+
+	The body must fit all the way up, must fit on the edge, and must find ground
+	there. A ceiling, a higher wall, or a narrow gap therefore stops the climb. `pushX`
+	and `pushZ` are the directions that the player pushes. In a corner one free
+	direction is enough. The function only answers; `Aquatics` owns the speed.
+**/
+function canClimbOut(cells:WorldView, state:CharacterBody, ledgeY:Float, pushX:Float, pushZ:Float):Bool {
+	if (ledgeY <= state.y)
+		return false;
+	var height = state.y;
+	while (height < ledgeY) {
+		if (overlaps(cells, state.x, height, state.z))
+			return false;
+		height += HEIGHT * 0.5;
+	}
+	if (overlaps(cells, state.x, ledgeY, state.z))
+		return false;
+	final sideX = pushX > 0.0 ? CLIMB_REACH : pushX < 0.0 ? -CLIMB_REACH : 0.0;
+	final sideZ = pushZ > 0.0 ? CLIMB_REACH : pushZ < 0.0 ? -CLIMB_REACH : 0.0;
+	final overX = sideX != 0.0
+		&& !overlaps(cells, state.x + sideX, ledgeY, state.z)
+		&& overlaps(cells, state.x + sideX, ledgeY - 0.02, state.z);
+	return overX
+		|| (sideZ != 0.0
+			&& !overlaps(cells, state.x, ledgeY, state.z + sideZ)
+			&& overlaps(cells, state.x, ledgeY - 0.02, state.z + sideZ));
+}
+
+/** Answer `canClimbOut` against terrain and runtime-authored solid boxes. */
+function canClimbOutWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, ledgeY:Float, pushX:Float, pushZ:Float):Bool {
+	if (ledgeY <= state.y)
+		return false;
+	var height = state.y;
+	while (height < ledgeY) {
+		if (overlapsWithCollisions(cells, collisions, state.x, height, state.z))
+			return false;
+		height += HEIGHT * 0.5;
+	}
+	if (overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z))
+		return false;
+	final sideX = pushX > 0.0 ? CLIMB_REACH : pushX < 0.0 ? -CLIMB_REACH : 0.0;
+	final sideZ = pushZ > 0.0 ? CLIMB_REACH : pushZ < 0.0 ? -CLIMB_REACH : 0.0;
+	final overX = sideX != 0.0
+		&& !overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY, state.z)
+		&& overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY - 0.02, state.z);
+	return overX
+		|| (sideZ != 0.0
+			&& !overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z + sideZ)
+			&& overlapsWithCollisions(cells, collisions, state.x, ledgeY - 0.02, state.z + sideZ));
 }
 
 /** Create one stationary character body at a feet-center position. */
