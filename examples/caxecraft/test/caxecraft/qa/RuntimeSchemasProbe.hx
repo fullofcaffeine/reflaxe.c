@@ -37,6 +37,7 @@ import caxecraft.gameplay.ItemUse;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
 import caxecraft.input.ControlPrompts.menuInstructionsMessage;
@@ -238,7 +239,7 @@ function selfCheck():Int {
 	final mosslingDrop = registry.dropItemById(new ContentId("caxecraft:mossling-berries"));
 	final minedSand = registry.itemDroppedByBlock(BlockKind.Sand);
 	final sandPresentation = registry.itemPresentation(sandBlockCode);
-	if (tracePack != 132089
+	if (tracePack != 132889
 		|| registry.packId() != "caxecraft:base"
 		|| registry.packVersion() != 1
 		|| registry.blockCount() != 10
@@ -364,12 +365,16 @@ function selfCheck():Int {
 		return 8;
 	if (controlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.Controls
 		|| controlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsGamepad
+		|| waterControlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.ControlsWater
+		|| waterControlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsWaterGamepad
 		|| menuInstructionsMessage(ControlPromptDevice.Gamepad) != UiMessage.MenuInstructionsGamepad
 		|| capturePromptMessage(ControlPromptDevice.Gamepad) != UiMessage.CapturePromptGamepad
 		|| pauseHelpMessage(ControlPromptDevice.Gamepad) != UiMessage.PauseHelpGamepad
 		|| returnPromptMessage(ControlPromptDevice.Gamepad) != UiMessage.ReturnPromptGamepad
 		|| conversationHelpMessage(ControlPromptDevice.Gamepad) != UiMessage.ConversationHelpGamepad
 		|| catalog.text(LocaleCursor.Locale0, UiMessage.ControlsGamepad).length == 0
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.ControlsWater).length == 0
+		|| catalog.text(LocaleCursor.Locale1, UiMessage.ControlsWaterGamepad).length == 0
 		|| catalog.text(LocaleCursor.Locale1, UiMessage.ConversationHelpGamepad).length == 0
 		|| catalog.text(LocaleCursor.Locale1, UiMessage.InteractionControlGamepad).length == 0)
 		return 77;
@@ -382,6 +387,11 @@ function selfCheck():Int {
 		UiMessage.EditorSaved,
 		UiMessage.EditorSaveFailed,
 		UiMessage.EditorSaveTextWaiting,
+		UiMessage.EditorTextInvalid,
+		UiMessage.EditorTextDiscard,
+		UiMessage.EditorTextDiscardQuestion,
+		UiMessage.EditorObjectNameRefused,
+		UiMessage.EditorRuleNameRefused,
 		UiMessage.EditorSaveUnreadable,
 		UiMessage.EditorTestStopped,
 		UiMessage.MyWorldsNoFolder,
@@ -838,7 +848,51 @@ function uiNegativeChecks(ui:String):Int {
 		return 32;
 	if (!rejectsUi(replaceOnce(ui, '"en":"CAXECRAFT  //  C + HAXE"', '"en":""'), InvalidText))
 		return 33;
-	return 0;
+	return uiSizeChecks();
+}
+
+/** Accept a catalog with exactly the largest number of texts, and refuse one more of each kind. */
+function uiSizeChecks():Int {
+	final messages = RuntimeUiCatalog.MAXIMUM_MESSAGES;
+	final templates = RuntimeUiCatalog.MAXIMUM_TEMPLATES;
+	switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(messages, templates))) {
+		case RuntimeUiCatalogReady(catalog):
+			if (catalog.messageCount() != messages || catalog.templateCount() != templates)
+				return 197;
+		case RuntimeUiCatalogRejected(_):
+			return 198;
+	}
+	switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(messages + 1, 1))) {
+		case RuntimeUiCatalogRejected({kind: SchemaListSize("messages", 1, maximum, actual)}) if (maximum == messages && actual == messages + 1):
+		case _:
+			return 199;
+	}
+	// The template limit equals the list limit of the JSON reader, so the reader stops first.
+	return switch RuntimeUiCatalog.decode(Bytes.ofString(sizedUiCatalog(1, templates + 1))) {
+		case RuntimeUiCatalogRejected({kind: SchemaJsonSyntax(JsonCollectionLimitExceeded(maximum))}) if (maximum == templates): 0;
+		case _: 200;
+	}
+}
+
+/** Write a valid catalog with ordered IDs and the given number of texts. */
+function sizedUiCatalog(messages:Int, templates:Int):String
+	return '{"schemaVersion":1,"catalogId":"caxecraft.ui","defaultLocale":"en","locales":["en","es-MX"],"messages":['
+		+ sizedUiEntries(messages)
+		+ '],"templates":['
+		+ sizedUiEntries(templates)
+		+ "]}";
+
+/** Write ordered entries; numbers from 1000 on keep text order equal to number order. */
+function sizedUiEntries(count:Int):String {
+	final output = new StringBuf();
+	for (index in 0...count) {
+		if (index > 0)
+			output.add(",");
+		output.add('{"id":"text-');
+		output.add(Std.string(1000 + index));
+		output.add('","text":{"en":"X","es-MX":"Y"}}');
+	}
+	return output.toString();
 }
 
 /** One exact traversal step through the parser's closed JSON tree. */

@@ -29,8 +29,9 @@ import caxecraft.scenario.ScenarioContentRegistry;
 /**
  * Supplies the smallest manually reviewed content oracle used by focused tests.
  *
- * Product tests that prove JSON loading use `RuntimeContentRegistry` and the
- * real packaged files. Lower-level actor, level, and session tests need only a
+ * Product tests that prove JSON loading, and tests that load a shipped level,
+ * use `RuntimeContentRegistry` and the real packaged files. Do not add facts of
+ * a shipped level here. Lower-level actor, level, and session tests need only a
  * few stable mechanics facts, so this module states those expectations by hand
  * and avoids making file I/O or schema decoding part of their failure surface.
  */
@@ -127,30 +128,30 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		}
 	}
 
-	/** Admit the enemy of the focused maps, and Browser, who only speaks in Evergrove. */
+	/** Admit the one enemy of the focused maps. */
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:mossling" || id.text() == "caxecraft:browser" || isCompanion(id);
+		return id.text() == "caxecraft:mossling";
 
-	/** Admit the one companion that the shipped Evergrove level places. */
+	/** The focused maps have no companion. */
 	public function isCompanion(id:ContentId):Bool
-		return id.text() == "caxecraft:ivvy";
+		return false;
 
-	/** Admit the guide of the focused maps, and Ceesh, who only speaks in Evergrove. */
+	/** Admit the one guide of the focused maps. */
 	public function hasNpc(id:ContentId):Bool
-		return id.text() == "caxecraft:nia" || id.text() == "caxecraft:ceesh";
+		return id.text() == "caxecraft:nia";
 
 	/** Prefab definitions are outside this fixture's admitted slice. */
 	public function hasPrefab(id:ContentId):Bool
 		return false;
 
-	/** Admit the generic test control and the objects that the shipped Evergrove level places. */
+	/** Admit the generic test control. */
 	public function hasStatefulObject(id:ContentId):Bool
 		return statefulObjectStates(id).length > 0;
 
-	/** Admit every state that one of the known objects can have. */
+	/** Admit every state of the generic test control. */
 	public function hasState(id:ContentId):Bool
 		return switch id.text() {
-			case "caxecraft:active" | "caxecraft:idle" | "caxecraft:raised" | "caxecraft:lowered" | "caxecraft:waiting" | "caxecraft:entered": true;
+			case "caxecraft:active" | "caxecraft:idle": true;
 			case _: false;
 		};
 
@@ -225,7 +226,6 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		return switch id.text() {
 			case "caxecraft:nia": ActorPresentationResolved("fixture-actors", 4);
 			case "caxecraft:mossling": ActorPresentationResolved("entities", 8);
-			case "caxecraft:browser" | "caxecraft:ceesh": ActorPresentationResolved("fixture-actors", 5);
 			case _: UnknownActorPresentation;
 		}
 	}
@@ -252,17 +252,6 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 					{state: new ContentId("caxecraft:active"), collision: StatefulObjectSolid, visible: true},
 					{state: new ContentId("caxecraft:idle"), collision: StatefulObjectPassable, visible: false}
 				];
-			case "caxecraft:plank-bridge": [
-					{state: new ContentId("caxecraft:lowered"), collision: StatefulObjectSolid, visible: true},
-					{state: new ContentId("caxecraft:raised"), collision: StatefulObjectPassable, visible: false}
-				];
-			case "caxecraft:gate-relay": [
-					{state: new ContentId("caxecraft:waiting"), collision: StatefulObjectSolid, visible: true},
-					{state: new ContentId("caxecraft:entered"), collision: StatefulObjectSolid, visible: true}
-				];
-			case "caxecraft:sign-board" | "caxecraft:sign-browser": [
-					{state: new ContentId("caxecraft:waiting"), collision: StatefulObjectPassable, visible: true}
-				];
 			case _: [];
 		};
 	}
@@ -278,9 +267,9 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		return id.text() == "caxecraft:mossling" ? WrongActorContentKind(EnemyContent) : UnknownActorContent;
 	}
 
-	/** Resolve the admitted companion with a reviewed reach. */
+	/** The focused maps have no companion. */
 	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
-		return isCompanion(id) ? {type: id, reach: 3.0} : null;
+		return null;
 
 	/** Resolve Mossling's manually reviewed mechanics or report exact kind/absence. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
@@ -292,8 +281,8 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 					noticeRadiusMilli: 6000,
 					strikeRadiusMilli: 3000,
 					attackRadiusMilli: 1400,
-					windupTicks: 8,
-					recoveryTicks: 12,
+					windupTicks: 16,
+					recoveryTicks: 28,
 					stepMilli: 80,
 					drop: new ContentId("caxecraft:mossling-berries")
 				})

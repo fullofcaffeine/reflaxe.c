@@ -66,6 +66,8 @@ function main():Void {
 	Sys.println(traceUi);
 	Sys.println(traceWorldState);
 	Sys.println(traceSourceBytes);
+	if (status != 0)
+		Sys.exit(1);
 	#end
 }
 
@@ -115,7 +117,7 @@ function selfCheck():Int {
 	if (active.publicationCount() != 1)
 		return 16;
 	if (candidate.generationId().value() != 1
-		|| candidate.registry().semanticProof() != 132089
+		|| candidate.registry().semanticProof() != 132889
 		|| candidate.catalog().text(LocaleCursor.Locale1, UiMessage.MenuAdventure).length == 0
 		|| candidate.level().generation().semanticTrace().worldState != 175015373)
 		return 17;
@@ -133,7 +135,7 @@ function selfCheck():Int {
 	traceWorldState = selected.level().generation().semanticTrace().worldState;
 	traceSourceBytes = receipt.content.byteLength + receipt.ui.byteLength + receipt.map.byteLength;
 	return traceGenerationId == 2
-		&& tracePack == 132089
+		&& tracePack == 132889
 		&& traceUi > selected.catalog().localeCount() * 10
 		&& traceWorldState == 175015373
 		&& traceSourceBytes > 0 ? 0 : 10;

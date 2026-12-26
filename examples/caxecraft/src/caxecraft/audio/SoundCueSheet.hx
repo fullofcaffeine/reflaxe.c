@@ -80,6 +80,9 @@ private typedef SoundEffectBinding = {
 	final cue:String;
 }
 
+/** Package path of the one sheet that describes all sounds. */
+inline final SOUND_CUE_SHEET_PATH = "assets/sounds/cues.json";
+
 /** Hard limit for one cue; the sheet can choose a smaller number. */
 inline final MAXIMUM_VOICES_PER_CUE = 2;
 

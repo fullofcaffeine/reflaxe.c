@@ -50,13 +50,16 @@
       "vault-glyph-river-lighting-model",
       "vault-glyph-river-model",
       "ivvy",
+      "running-boot",
       "terrain",
       "sound-cues",
       "sound-goal",
       "sound-menu",
       "sound-mine",
       "sound-pick-up",
-      "sound-place"
+      "sound-place",
+      "ui-font",
+      "ui-font-license"
     ],
     "designOnlyAssets": [
       "cutscene-editor"
@@ -70,6 +73,11 @@
       "kind": "repository-original-reviewed-source-art",
       "licenseExpression": "GPL-3.0-only",
       "notice": "Original Caxecraft visual and sound design contributed under the repository license; no Minecraft or other game asset was used as an input."
+    },
+    "atkinson-hyperlegible": {
+      "kind": "third-party-font",
+      "licenseExpression": "OFL-1.1",
+      "notice": "Copyright 2020 Braille Institute of America, Inc. The font bytes are unmodified, and the licence text ships beside them. docs/specs/third-party-provenance.json holds the exact source."
     }
   },
   "generationRecords": {
@@ -221,6 +229,15 @@
         "Private user-provided family-cat photograph used only as visual reference; not included in or distributed from this repository."
       ],
       "processing": "Selected built-in output, removed the flat chroma key with the installed border-key soft-matte/despill helper, and packed to 1024x1024 RGBA."
+    },
+    "running-boot": {
+      "mode": "repository-haxe-picture-builder",
+      "artifactIds": [],
+      "promptSummary": "Original 24x24-dot leather boot with a cream cuff, copper laces, a steel sole, and three orange lines of wind: the mark that shows while the player runs. No text.",
+      "referenceInputs": [
+        "The checked-in HUD atlas supplied only the dark outline and the warm palette direction. No pixels were copied and no external game asset was used."
+      ],
+      "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 96x96 RGBA PNG."
     },
     "terrain": {
       "mode": "openai-built-in-imagegen",
@@ -845,6 +862,26 @@
       }
     },
     {
+      "id": "running-boot",
+      "path": "atlases/running-boot.png",
+      "kind": "icon-atlas",
+      "width": 96,
+      "height": 96,
+      "alpha": true,
+      "sha256": "e3b1af8003742c7d83e4172e601afb6a3f0738bcaa2283ee735fb852f7399cf3",
+      "generationRecord": "running-boot",
+      "rights": "caxecraft-original",
+      "grid": {
+        "columns": 1,
+        "rows": 1,
+        "cellWidth": 96,
+        "cellHeight": 96,
+        "cells": [
+          "running-boot"
+        ]
+      }
+    },
+    {
       "id": "terrain",
       "path": "atlases/terrain.png",
       "kind": "tile-atlas",
@@ -900,6 +937,20 @@
       "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f",
       "generationRecord": "panorama",
       "rights": "caxecraft-original"
+    },
+    {
+      "id": "ui-font",
+      "path": "fonts/AtkinsonHyperlegible-Regular.ttf",
+      "kind": "font",
+      "sha256": "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+      "rights": "atkinson-hyperlegible"
+    },
+    {
+      "id": "ui-font-license",
+      "path": "fonts/AtkinsonHyperlegible-OFL.txt",
+      "kind": "license-text",
+      "sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143",
+      "rights": "atkinson-hyperlegible"
     },
     {
       "id": "sound-cues",

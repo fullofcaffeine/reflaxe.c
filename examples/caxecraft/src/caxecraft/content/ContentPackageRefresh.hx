@@ -1,8 +1,15 @@
 package caxecraft.content;
 
+import caxecraft.audio.SoundCueSheet;
+import caxecraft.audio.SoundCueSheet.SOUND_CUE_SHEET_PATH;
+import caxecraft.audio.SoundCueSheet.SoundCueSheetResult;
 import caxecraft.content.CampaignManifest.CampaignManifestReadResult;
 import caxecraft.content.CampaignManifest.decodeCampaignManifest;
 import caxecraft.content.CampaignManifest.writeCampaignManifest;
+import caxecraft.content.ContentPackageAssetClosure.ContentPackageAssetClosureError;
+import caxecraft.content.ContentPackageAssetClosure.ContentPackageAssetClosureResult;
+import caxecraft.content.ContentPackageAssetClosure.verifyContentPackageAssetClosure;
+import caxecraft.content.ContentJson.ContentJsonErrorKind;
 import caxecraft.content.ContentPackageManifest.ContentPackageEntry;
 import caxecraft.content.ContentPackageManifest.ContentPackageEntryKind;
 import caxecraft.content.ContentPackageManifest.ContentPackageLoadError;
@@ -25,6 +32,8 @@ import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.scenario.ScenarioDiagnostic;
+import caxecraft.scenario.LostTalk.firstLostTalk;
+import caxecraft.scenario.LostTalk.lostTalkMessage;
 import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
 import caxecraft.scenario.ScenarioLexer;
@@ -97,7 +106,13 @@ enum ContentRefreshError {
 	PackageGraphRejected(detail:String);
 	ContentPackRejected(detail:String);
 	LevelRejected(logicalPath:String, detail:String);
+
+	/** A UI catalog, asset list, or sound sheet that the game would refuse. */
+	ContentFileRejected(logicalPath:String, detail:String);
+
+	/** A map that the campaign or the caller names, but the package does not list. */
 	UnknownLevel(logicalPath:String);
+
 	ReplacementNeedsLevel;
 }
 
@@ -109,10 +124,10 @@ enum ContentRefreshResult {
 
 /** Closed refresh intent; impossible nullable parameter pairs cannot enter planning. */
 private enum RefreshLevelSelection {
-	/** Canonicalize every campaign level from package bytes. */
+	/** Canonicalize every map of the package, also one outside the campaign. */
 	RefreshEveryLevel;
 
-	/** Canonicalize one campaign level from package bytes. */
+	/** Canonicalize one map from package bytes. */
 	RefreshSelectedLevel(logicalPath:String);
 
 	/** Canonicalize one editor-owned draft instead of its current package bytes. */
@@ -153,9 +168,13 @@ private final class RefreshOverlaySource implements ContentPackageSource {
 		};
 }
 
-/** Compute a package refresh for one exact editor-owned level draft. */
+/**
+	Compute a package refresh for one exact editor-owned level draft.
+
+	The editor saves every level that can be played. A lost talk is only a hint there.
+**/
 function planLevelContentPackageRefresh(source:ContentPackageSource, manifestPath:String, levelPath:String, replacement:Bytes):ContentRefreshResult
-	return planSelectedContentPackageRefresh(source, manifestPath, RefreshReplacementLevel(levelPath, replacement));
+	return planSelectedContentPackageRefresh(source, manifestPath, RefreshReplacementLevel(levelPath, replacement), false);
 
 /**
 	Compute one package refresh without filesystem write authority.
@@ -164,19 +183,22 @@ function planLevelContentPackageRefresh(source:ContentPackageSource, manifestPat
 	callers should use a precise non-null operation such as
 	`planLevelContentPackageRefresh`; the closed internal selection prevents an
 	invalid nullable pair from entering package logic.
+
+	The command guards shipped levels, so it also refuses a talk that no player can read.
 **/
 function planContentPackageRefresh(source:ContentPackageSource, manifestPath:String, levelPath:Null<String>, replacement:Null<Bytes>):ContentRefreshResult {
 	if (replacement != null && levelPath == null)
 		return ContentRefreshRejected(ReplacementNeedsLevel);
 	if (levelPath == null)
-		return planSelectedContentPackageRefresh(source, manifestPath, RefreshEveryLevel);
+		return planSelectedContentPackageRefresh(source, manifestPath, RefreshEveryLevel, true);
 	if (replacement == null)
-		return planSelectedContentPackageRefresh(source, manifestPath, RefreshSelectedLevel(levelPath));
-	return planSelectedContentPackageRefresh(source, manifestPath, RefreshReplacementLevel(levelPath, replacement));
+		return planSelectedContentPackageRefresh(source, manifestPath, RefreshSelectedLevel(levelPath), true);
+	return planSelectedContentPackageRefresh(source, manifestPath, RefreshReplacementLevel(levelPath, replacement), true);
 }
 
 /** Plan one already-disambiguated refresh operation. */
-private function planSelectedContentPackageRefresh(source:ContentPackageSource, manifestPath:String, selection:RefreshLevelSelection):ContentRefreshResult {
+private function planSelectedContentPackageRefresh(source:ContentPackageSource, manifestPath:String, selection:RefreshLevelSelection,
+		refuseLostTalk:Bool):ContentRefreshResult {
 	final packageBytes = switch readRefreshBytes(source, manifestPath) {
 		case RefreshBytesRejected(error): return ContentRefreshRejected(error);
 		case RefreshBytesReady(bytes): bytes;
@@ -204,12 +226,20 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 		case CampaignManifestRejected(diagnostic): return ContentRefreshRejected(CampaignRejected(campaignPath, schemaDiagnosticText(diagnostic)));
 		case CampaignManifestReady(manifest): manifest;
 	};
-	switch selection {
-		case RefreshEveryLevel:
-		case RefreshSelectedLevel(levelPath) | RefreshReplacementLevel(levelPath, _):
-			if (!campaignHasLevel(campaign, levelPath))
-				return ContentRefreshRejected(UnknownLevel(levelPath));
+	final packageMaps = packageMapPaths(packageManifest);
+	for (index in 0...campaign.levelCount()) {
+		final path = campaign.levelAt(index).logicalPath;
+		// Without this, the refresh would write a package without a campaign map.
+		if (packageMaps.indexOf(path) < 0)
+			return ContentRefreshRejected(UnknownLevel(path));
 	}
+	final selectedMaps = switch selection {
+		case RefreshEveryLevel: packageMaps;
+		case RefreshSelectedLevel(levelPath) | RefreshReplacementLevel(levelPath, _):
+			if (packageMaps.indexOf(levelPath) < 0)
+				return ContentRefreshRejected(UnknownLevel(levelPath));
+			[levelPath];
+	};
 
 	final contentBytes = switch readRefreshBytes(source, contentEntry.logicalPath.text()) {
 		case RefreshBytesRejected(error): return ContentRefreshRejected(error);
@@ -224,38 +254,40 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 		case RefreshBytesRejected(error): return ContentRefreshRejected(error);
 		case RefreshBytesReady(bytes): bytes;
 	};
-	// A broken catalog must not hide a map error, so its absence only shortens the text.
-	final catalog = switch RuntimeUiCatalog.decode(uiBytes) {
-		case RuntimeUiCatalogReady(value): value;
-		case RuntimeUiCatalogRejected(_): null;
-	};
+	// A broken catalog must not hide a map error: here it only shortens the text of
+	// that error. After the maps, the same diagnostic stops the refresh.
+	var catalog:Null<RuntimeUiCatalog> = null;
+	var catalogProblem:Null<String> = null;
+	switch RuntimeUiCatalog.decode(uiBytes) {
+		case RuntimeUiCatalogReady(value):
+			catalog = value;
+		case RuntimeUiCatalogRejected(diagnostic):
+			catalogProblem = schemaDiagnosticText(diagnostic);
+	}
 
 	final files:Array<ContentRefreshFile> = [];
 	final mapReceipts:Array<ContentReceipt> = [];
-	for (index in 0...campaign.levelCount()) {
-		final level = campaign.levelAt(index);
-		final selected = switch selection {
-			case RefreshEveryLevel: true;
-			case RefreshSelectedLevel(levelPath) | RefreshReplacementLevel(levelPath, _): level.logicalPath == levelPath;
-		};
-		if (!selected)
-			continue;
-		final sourceBytes = switch readRefreshBytes(source, level.logicalPath) {
+	for (mapPath in selectedMaps) {
+		final sourceBytes = switch readRefreshBytes(source, mapPath) {
 			case RefreshBytesRejected(error): return ContentRefreshRejected(error);
 			case RefreshBytesReady(bytes): bytes;
 		};
 		final candidate = switch selection {
-			case RefreshReplacementLevel(levelPath, replacement) if (level.logicalPath == levelPath): replacement;
+			case RefreshReplacementLevel(_, replacement): replacement;
 			case _: sourceBytes;
 		};
-		final canonical = switch canonicalLevel(candidate, registry, catalog, level.logicalPath) {
+		final canonical = switch canonicalLevel(candidate, registry, catalog, mapPath, refuseLostTalk) {
 			case ContentRefreshRejected(error): return ContentRefreshRejected(error);
 			case ContentRefreshReady(plan): plan.fileAt(0).next;
 		};
-		files.push(new ContentRefreshFile(level.logicalPath, sourceBytes, canonical));
-		mapReceipts.push(receipt(level.logicalPath, canonical));
+		files.push(new ContentRefreshFile(mapPath, sourceBytes, canonical));
+		mapReceipts.push(receipt(mapPath, canonical));
 	}
 
+	if (catalogProblem != null)
+		return ContentRefreshRejected(ContentFileRejected(uiEntry.logicalPath.text(), catalogProblem));
+
+	// The campaign takes only the receipts of its own maps; the package takes all.
 	final nextCampaign = writeCampaignManifest(campaign, mapReceipts);
 	files.push(new ContentRefreshFile(campaignPath, campaignBytes, nextCampaign));
 	final packageUpdates = mapReceipts.copy();
@@ -295,13 +327,21 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 	switch loadContentPackage(overlay, manifestPath) {
 		case ContentPackageRejected(error):
 			return ContentRefreshRejected(PackageGraphRejected(packageLoadErrorText(error)));
-		case ContentPackageReady(_):
+		case ContentPackageReady(loaded):
+			switch verifyContentPackageAssetClosure(loaded.manifest, assetBytes) {
+				case AssetClosureRejected(error): return ContentRefreshRejected(ContentFileRejected(assetEntry.logicalPath.text(), assetErrorText(error)));
+				case AssetClosureReady(_):
+			}
 	}
+	final soundProblem = soundSheetProblem(source);
+	if (soundProblem != null)
+		return ContentRefreshRejected(soundProblem);
 	return ContentRefreshReady(new ContentRefreshPlan(files));
 }
 
 /** Canonicalize one map through the same typed parser and content registry as play. */
-private function canonicalLevel(bytes:Bytes, registry:RuntimeContentRegistry, catalog:Null<RuntimeUiCatalog>, logicalPath:String):ContentRefreshResult {
+private function canonicalLevel(bytes:Bytes, registry:RuntimeContentRegistry, catalog:Null<RuntimeUiCatalog>, logicalPath:String,
+		refuseLostTalk:Bool):ContentRefreshResult {
 	final scenario = switch ScenarioLexer.read(bytes) {
 		case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0], catalog)));
 		case ReadOk(records):
@@ -314,13 +354,92 @@ private function canonicalLevel(bytes:Bytes, registry:RuntimeContentRegistry, ca
 					}
 			}
 	};
+	final lost = refuseLostTalk ? firstLostTalk(scenario.flow) : null;
+	if (lost != null) {
+		final message = lostTalkMessage(lost);
+		final text = catalog == null ? "" : catalog.format(LocaleCursor.Locale0, message.message, message.arguments);
+		return ContentRefreshRejected(LevelRejected(logicalPath, text != "" ? text : 'rule ${lost.rule.text()} talks after the exit'));
+	}
 	final canonical = ScenarioWriter.write(scenario);
 	return ContentRefreshReady(new ContentRefreshPlan([new ContentRefreshFile(logicalPath, bytes, canonical)]));
 }
 
-/** Describe one typed JSON-schema rejection without generic record reflection. */
-private function schemaDiagnosticText(diagnostic:RuntimeSchemaDiagnostic):String
-	return 'schema rejected at line ${diagnostic.line}, column ${diagnostic.column}';
+/**
+ * Return why the game would refuse the sound sheet.
+ *
+ * Only an absent sheet means a package without sounds. Any other read error is a
+ * damaged file, and the author must see it.
+ */
+private function soundSheetProblem(source:ContentPackageSource):Null<ContentRefreshError>
+	return switch source.read(SOUND_CUE_SHEET_PATH) {
+		case PackageBytesRejected(EntryMissing): null;
+		case PackageBytesRejected(error): SourceRejected(SOUND_CUE_SHEET_PATH, error);
+		case PackageBytesRead(value):
+			switch SoundCueSheet.read(value.bytes) {
+				case SoundCueSheetReady(_): null;
+				case SoundCueSheetRejected(line): ContentFileRejected(SOUND_CUE_SHEET_PATH, 'sound sheet rejected at line $line');
+			}
+	};
+
+/**
+ * Say which file stopped the refresh, and why.
+ *
+ * The command line and the editor show the same sentence. Every case has its own
+ * words, because `Std.string` of an enum value differs between Haxe targets.
+ */
+function contentRefreshErrorText(error:ContentRefreshError):String
+	return switch error {
+		case SourceRejected(path, reason): '$path could not be read: ${sourceErrorText(reason)}';
+		case PackageRejected(detail): 'the package manifest is invalid: $detail';
+		case CampaignRejected(path, detail): '$path is invalid: $detail';
+		case PackageGraphRejected(detail): 'the package graph is inconsistent: $detail';
+		case ContentPackRejected(detail): 'the content pack is invalid: $detail';
+		case LevelRejected(path, detail) | ContentFileRejected(path, detail): '$path is invalid: $detail';
+		case UnknownLevel(path): 'the package does not list $path; a new map needs an entry in the package manifest';
+		case ReplacementNeedsLevel: "an in-memory replacement requires one level path";
+	};
+
+/** Give one file error in plain words. */
+private function sourceErrorText(error:ContentPackageError):String
+	return switch error {
+		case InvalidLogicalPath(_): "the path is not a valid package path";
+		case InvalidByteLimit: "the size limit is not valid";
+		case RootUnavailable: "the package folder is not available";
+		case RootNotDirectory: "the package root is not a folder";
+		case RootChanged: "the package folder changed during the read";
+		case EntryMissing: "the file is missing";
+		case EntryIsSymlink: "the file is a symbolic link";
+		case EntryNotFile: "the path is not a file";
+		case EntryTooLarge(maximumBytes): 'the file is larger than $maximumBytes bytes';
+		case EntryChangedDuringRead: "the file changed during the read";
+		case ReadFailed: "the read failed";
+		case CloseFailed: "the file could not be closed";
+		case UnsupportedCapability: "this system cannot read packages";
+	};
+
+/** Name the asset that is wrong, so its author can find it. */
+private function assetErrorText(error:ContentPackageAssetClosureError):String
+	return switch error {
+		case AssetInventorySchemaRejected(diagnostic): schemaDiagnosticText(diagnostic);
+		case AssetManifestEntryMissing: "the package has no asset list";
+		case MultipleAssetManifestEntries: "the package has more than one asset list";
+		case SelectedAssetUnknown(id): 'the selected asset $id has no record';
+		case SelectedAssetEntryMissing(path): 'the package does not list $path';
+		case SelectedAssetReceiptMismatch(path): 'the hash of $path differs from the package';
+		case UnselectedAssetEntry(path): 'the package lists $path, but the asset list does not select it';
+	};
+
+/** Name the place of a JSON problem, and the count and the limit when a file is too large. */
+private function schemaDiagnosticText(diagnostic:RuntimeSchemaDiagnostic):String {
+	final reason = switch diagnostic.kind {
+		case SchemaListSize(path, minimum, maximum, actual): '$path has $actual entries, but must have $minimum to $maximum';
+		case SchemaJsonSyntax(JsonFileTooLarge(maximum)): 'the file is larger than $maximum bytes';
+		case SchemaJsonSyntax(JsonNodeLimitExceeded(maximum)): 'the file has more than $maximum values';
+		case SchemaJsonSyntax(JsonCollectionLimitExceeded(maximum)): 'one list has more than $maximum entries';
+		case _: "schema rejected";
+	};
+	return '$reason at line ${diagnostic.line}, column ${diagnostic.column}';
+}
 
 /**
 	Tell the author of a map what is wrong and how to repair it.
@@ -382,12 +501,20 @@ private function packageKindRank(kind:ContentPackageEntryKind):Int
 		case RuntimeContent: 6;
 	};
 
-/** True when the campaign owns one exact map path. */
-private function campaignHasLevel(manifest:CampaignManifest.CampaignManifest, logicalPath:String):Bool {
-	for (index in 0...manifest.levelCount())
-		if (manifest.levelAt(index).logicalPath == logicalPath)
-			return true;
-	return false;
+/**
+ * List every map of the package in file order.
+ *
+ * A starter map for "New world" belongs to the package and to no campaign. It needs
+ * the same check and the same new receipt.
+ */
+private function packageMapPaths(manifest:ContentPackageManifest.ContentPackageManifest):Array<String> {
+	final paths:Array<String> = [];
+	for (index in 0...manifest.entryCount()) {
+		final entry = manifest.entryAt(index);
+		if (sameKind(entry.kind, Level))
+			paths.push(entry.logicalPath.text());
+	}
+	return paths;
 }
 
 /** Compute one receipt with the repository-owned digest worker. */

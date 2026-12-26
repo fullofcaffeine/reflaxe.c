@@ -11,8 +11,9 @@ locale en
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message cache_body "CEESH STORED EMERGENCY BERRIES BESIDE THE BLUE WATER PATH."
   message cache_title "CEESH'S EMERGENCY BERRIES"
-  message ceesh_archive "BROWSER'S POWER IS OFF. GO EAST THROUGH THE OPEN GATE. ALL OUR PLANS ARE IN THE FORGE ARCHIVE."
+  message ceesh_archive "BROWSER'S POWER IS OFF. GO EAST THROUGH THE OPEN GATE."
   message ceesh_briefing "BLUE WATER GOES NORTH. ASH MARKS THE SOUTH PATH. STOP EITHER POWER LINE. BOTH WAYS MEET AT THE ARCHIVE."
+  message ceesh_plans "ALL OUR PLANS ARE IN THE FORGE ARCHIVE. LET'S GET THEM BACK!"
   message coolant_ready "THE BLUE WATER SWITCH STOPS BROWSER'S POWER. THE PATH TO THE ARCHIVE OPENS."
   message enemy_alert "EMBER WISP ALERT"
   message enemy_dropped_items "THE EMBER WISP DROPPED A LANTERN"
@@ -37,8 +38,9 @@ locale es-mx
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message cache_body "CEESH GUARDÓ BAYAS DE EMERGENCIA JUNTO AL CAMINO DEL AGUA AZUL."
   message cache_title "BAYAS DE EMERGENCIA DE CEESH"
-  message ceesh_archive "BROWSER YA NO TIENE ENERGÍA. VE AL ESTE POR LA PUERTA ABIERTA. TODOS NUESTROS PLANOS ESTÁN EN EL ARCHIVO DE LA FORJA."
+  message ceesh_archive "BROWSER YA NO TIENE ENERGÍA. VE AL ESTE POR LA PUERTA ABIERTA."
   message ceesh_briefing "EL AGUA AZUL VA AL NORTE. LA CENIZA MARCA EL SUR. CORTA UNA LÍNEA. AMBOS CAMINOS LLEGAN AL ARCHIVO."
+  message ceesh_plans "TODOS NUESTROS PLANOS ESTÁN EN EL ARCHIVO DE LA FORJA. ¡VAMOS POR ELLOS!"
   message coolant_ready "EL INTERRUPTOR DEL AGUA CORTA LA ENERGÍA DE BROWSER. EL CAMINO AL ARCHIVO SE ABRE."
   message enemy_alert "FUEGO FATUO ALERTA"
   message enemy_dropped_items "EL FUEGO FATUO SOLTÓ UNA LINTERNA"
@@ -1873,9 +1875,11 @@ dialogue dialogue.ceesh.briefing
 end dialogue
 dialogue dialogue.coolant-ready
   line speaker guide.ceesh message coolant_ready
+  line speaker guide.ceesh message ceesh_plans
 end dialogue
 dialogue dialogue.vent-ready
   line speaker guide.ceesh message vent_ready
+  line speaker guide.ceesh message ceesh_plans
 end dialogue
 journal journal.archive-antechamber title message archive_title
   body message archive_body

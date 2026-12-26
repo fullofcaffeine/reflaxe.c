@@ -130,6 +130,22 @@ final class RuntimePilotScriptProbe {
 				throw 'explicit quit was rejected at ${diagnostic.line}: ${diagnostic.message}';
 		};
 		require(explicitQuit.actionAt(0) == PilotAction.Quit, "the explicit live-session quit action changed");
+		final runner = switch RuntimePilotScript.read(Bytes.ofString("PILOSCRIPT 1\nname runner\nframes 5\nhold 0 1 forward-run\naction 2 forward\naction 3 run\nend\n"),
+			"runner.piloscript") {
+			case RuntimePilotReady(value): value;
+			case RuntimePilotRejected(diagnostic):
+				throw 'the run action was rejected at ${diagnostic.line}: ${diagnostic.message}';
+		};
+		final run = runner.actionAt(1);
+		require(run == PilotAction.ForwardRun && PilotScript.runHeld(run) && PilotScript.moveForward(run) == 1.0, "the run action changed");
+		require(!PilotScript.descendHeld(run) && !PilotScript.jumpPressed(run), "the run action asks for something else, too");
+		require(!PilotScript.runHeld(runner.actionAt(2)) && !PilotScript.runHeld(PilotAction.ForwardDescend), "an older action runs now");
+		final waiting = runner.actionAt(3);
+		require(PilotScript.runHeld(waiting)
+			&& !PilotScript.descendHeld(waiting)
+			&& PilotScript.moveForward(waiting) == 0.0
+			&& PilotScript.moveRight(waiting) == 0.0,
+			"the held run key alone changed");
 		require(explicitQuit.inspectionRadius() == 5, "the bounded live-session inspection radius changed");
 		return 0;
 	}

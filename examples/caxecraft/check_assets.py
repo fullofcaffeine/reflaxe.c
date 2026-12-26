@@ -28,6 +28,11 @@ CASE = Path(__file__).resolve().parent
 ASSET_ROOT = CASE / "assets"
 PACKAGE_MANIFEST = CASE / "caxecraft.package.json"
 RUNTIME_CONTENT = CASE / "packs/caxecraft/base/content.json"
+FONT_CHARACTERS = CASE / "src/caxecraft/app/UiFontFile.hx"
+FONT_RANGE_RE = re.compile(r"addRange\(characters, 0x([0-9A-F]+), 0x([0-9A-F]+)\);")
+# Every file with words that a player can read. The game draws them with one font.
+TEXT_PATTERNS = ("locales/*.json", "campaigns/**/*.json", "packs/**/*.json", "scenarios/**/*.caxemap")
+FONT_RIGHTS = "atkinson-hyperlegible"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 VOX_SIGNATURE = b"VOX "
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -70,8 +75,11 @@ REQUIRED_ASSET_IDS = frozenset(
         "hud",
         "items",
         "ivvy",
+        "running-boot",
         "terrain",
         "title-panorama",
+        "ui-font",
+        "ui-font-license",
     }
 )
 SOUND_TOOL = CASE / "tools/CaxecraftSounds.hx"
@@ -101,6 +109,7 @@ REQUIRED_GENERATION_RECORD_IDS = frozenset(
         "items",
         "ivvy",
         "panorama",
+        "running-boot",
         "terrain",
         "wordmark",
     }
@@ -137,6 +146,12 @@ DETERMINISTIC_VOX_RECORD_IDS = frozenset(
         "gate-winch-model",
         "vault-glyph-models",
     }
+)
+# Pictures whose dots are written as letters in tools/CaxecraftPictures.hx.
+DETERMINISTIC_PICTURE_RECORD_IDS = frozenset({"running-boot"})
+RUNNING_BOOT_REFERENCE = (
+    "The checked-in HUD atlas supplied only the dark outline and the warm palette direction. "
+    "No pixels were copied and no external game asset was used."
 )
 EXPECTED_GRID_CELLS = {
     "adventure-characters": (
@@ -188,6 +203,7 @@ EXPECTED_GRID_CELLS = {
         "point-secret", "sniff-drop", "retrieve-drop", "checkpoint-purr",
         "bubble-collar", "cover", "sleep", "victory",
     ),
+    "running-boot": ("running-boot",),
     "terrain": (
         "meadow-grass-top", "grass-side", "rich-soil", "slate-stone",
         "river-sand", "teal-water", "bark-side", "log-top",
@@ -717,6 +733,83 @@ def minimal_dimension_exif(width: int, height: int) -> bytes:
     )
 
 
+def font_characters(path: Path, asset_root: Path) -> set[int]:
+    """Return the characters that a TrueType file has a glyph for.
+
+    Raylib trusts the tables of a font file. This check therefore reads the
+    table directory and the character map with strict bounds before the file can
+    become a reviewed asset. The game later accepts only these exact bytes.
+    """
+    payload = path.read_bytes()
+    rendered = path.relative_to(asset_root).as_posix()
+    try:
+        signature, table_count = struct.unpack_from(">IH", payload, 0)
+        if signature != 0x00010000:
+            fail(f"asset is not a TrueType font: {rendered}")
+        tables: dict[bytes, tuple[int, int]] = {}
+        for index in range(table_count):
+            tag, _checksum, offset, length = struct.unpack_from(">4sIII", payload, 12 + 16 * index)
+            if offset + length > len(payload):
+                fail(f"font table leaves the file: {rendered}")
+            tables[tag] = (offset, length)
+        missing = {b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp"} - set(tables)
+        if missing:
+            fail(f"font lost a required table: {rendered}")
+        cmap = tables[b"cmap"][0]
+        characters: set[int] = set()
+        for index in range(struct.unpack_from(">H", payload, cmap + 2)[0]):
+            platform, _encoding, offset = struct.unpack_from(">HHI", payload, cmap + 4 + 8 * index)
+            start = cmap + offset
+            if platform not in (0, 3) or struct.unpack_from(">H", payload, start)[0] != 4:
+                continue
+            doubled = struct.unpack_from(">H", payload, start + 6)[0]
+            for segment in range(0, doubled, 2):
+                last = struct.unpack_from(">H", payload, start + 14 + segment)[0]
+                first = struct.unpack_from(">H", payload, start + 16 + doubled + segment)[0]
+                delta = struct.unpack_from(">H", payload, start + 16 + 2 * doubled + segment)[0]
+                position = start + 16 + 3 * doubled + segment
+                indirect = struct.unpack_from(">H", payload, position)[0]
+                for character in range(first, min(last, 0xFFFE) + 1):
+                    glyph = character
+                    if indirect:
+                        glyph = struct.unpack_from(">H", payload, position + indirect + 2 * (character - first))[0]
+                        if glyph == 0:
+                            continue
+                    if (glyph + delta) & 0xFFFF:
+                        characters.add(character)
+    except struct.error:
+        fail(f"truncated font: {rendered}")
+    return characters
+
+
+def validate_font_text(text_root: Path = CASE) -> int:
+    """Prove that the game font can show every word that a player can read.
+
+    `UiFontFile.hx` owns the list of characters that the game loads. This check
+    reads that list and the shipped texts, so a new letter in a translation
+    fails here instead of becoming a question mark on the screen.
+    """
+    manifest = json.loads((ASSET_ROOT / "manifest.json").read_text(encoding="utf-8"))
+    path = next(asset["path"] for asset in manifest["assets"] if asset["kind"] == "font")
+    available = font_characters(ASSET_ROOT / path, ASSET_ROOT)
+    ranges = FONT_RANGE_RE.findall(FONT_CHARACTERS.read_text(encoding="utf-8"))
+    loaded = {character for first, last in ranges for character in range(int(first, 16), int(last, 16) + 1)}
+    if not loaded:
+        fail("UiFontFile.hx no longer lists the characters of the game font")
+    if loaded - available:
+        fail(f"the game loads characters that its font does not have: {sorted(map(hex, loaded - available))}")
+    for pattern in TEXT_PATTERNS:
+        files = sorted(text_root.glob(pattern))
+        if not files:
+            fail(f"no player text matches {pattern}")
+        for file in files:
+            used = {ord(character) for character in file.read_text(encoding="utf-8")} - {0x09, 0x0A}
+            if used - loaded:
+                shown = "".join(map(chr, sorted(used - loaded)))
+                fail(f"the game font does not load these characters of {file.relative_to(text_root)}: {shown}")
+    return len(loaded)
+
+
 def validate_generation_records(records: dict[str, Any]) -> None:
     if not REQUIRED_GENERATION_RECORD_IDS.issubset(records):
         missing = ", ".join(sorted(REQUIRED_GENERATION_RECORD_IDS - set(records)))
@@ -749,6 +842,9 @@ def validate_generation_records(records: dict[str, Any]) -> None:
         if record_id in DETERMINISTIC_VOX_RECORD_IDS:
             if artifact_ids or record.get("mode") != "repository-haxe-vox-builder":
                 fail(f"{record_id} must retain its deterministic Haxe source")
+        elif record_id in DETERMINISTIC_PICTURE_RECORD_IDS:
+            if artifact_ids or record.get("mode") != "repository-haxe-picture-builder":
+                fail(f"{record_id} must retain its deterministic Haxe source")
         elif not artifact_ids or not str(record.get("mode")).startswith("openai-built-in-imagegen"):
             fail(f"generated art record {record_id} lost its generation identity")
         if record_id == "ivvy":
@@ -761,6 +857,8 @@ def validate_generation_records(records: dict[str, Any]) -> None:
             expected_references = [ENTITIES_EDIT_REFERENCE]
         elif record_id in ("forge-relay-model", "gate-winch-model"):
             expected_references = [FORGE_RELAY_REFERENCE]
+        elif record_id == "running-boot":
+            expected_references = [RUNNING_BOOT_REFERENCE]
         elif record_id == "field-note-model":
             expected_references = [FIELD_NOTE_REFERENCE]
         elif record_id == "vault-glyph-models":
@@ -836,11 +934,12 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         "boundary-boulder-model", "boundary-root-model", "boundary-thicket-model",
         "field-note-model", "field-note-opening-model", "field-note-open-model",
         "forge-relay-model", "forge-relay-switching-model", "forge-relay-active-model",
-        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "terrain",
+        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "running-boot", "terrain",
         "vault-glyph-flame-model", "vault-glyph-flame-lighting-model", "vault-glyph-flame-active-model",
         "vault-glyph-leaf-model", "vault-glyph-leaf-lighting-model", "vault-glyph-leaf-active-model",
         "vault-glyph-moon-model", "vault-glyph-moon-lighting-model", "vault-glyph-moon-active-model",
         "vault-glyph-river-model", "vault-glyph-river-lighting-model", "vault-glyph-river-active-model",
+        "ui-font", "ui-font-license",
     }
     sound_ids = required_sound_ids(asset_root)
     required_runtime_ids |= sound_ids
@@ -855,14 +954,24 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         require_string(runtime.get(field), f"runtimeIntegration.{field}")
 
     rights = require_object(manifest.get("rights"), "rights")
-    if set(rights) != {"caxecraft-original"}:
-        fail("the initial pack must contain only repository-original reviewed source art")
+    if set(rights) != {"caxecraft-original", FONT_RIGHTS}:
+        fail("the pack must contain only repository-original art and the reviewed font")
     original_rights = require_object(rights.get("caxecraft-original"), "rights.caxecraft-original")
     if (
         original_rights.get("kind") != "repository-original-reviewed-source-art"
         or original_rights.get("licenseExpression") != "GPL-3.0-only"
     ):
         fail("original Caxecraft art must retain the repository license expression")
+    font_rights = require_object(rights.get(FONT_RIGHTS), f"rights.{FONT_RIGHTS}")
+    if (
+        font_rights.get("kind") != "third-party-font"
+        or font_rights.get("licenseExpression") != "OFL-1.1"
+        or "Copyright 2020 Braille Institute of America, Inc." not in str(font_rights.get("notice"))
+    ):
+        fail("the game font must retain its own licence and copyright notice")
+    # The licence permits redistribution only together with its text.
+    if ("ui-font" in packaged_ids) != ("ui-font-license" in packaged_ids):
+        fail("the game font and its licence text must ship together")
 
     records = require_object(manifest.get("generationRecords"), "generationRecords")
     validate_generation_records(records)
@@ -881,7 +990,7 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
 
         relative = require_safe_path(asset.get("path"), f"{label}.path")
         rendered_path = relative.as_posix()
-        if (relative.suffix not in (".png", ".vox", ".wav") and rendered_path != SOUND_CUE_SHEET_PATH) or (
+        if (relative.suffix not in (".png", ".vox", ".wav", ".ttf", ".txt") and rendered_path != SOUND_CUE_SHEET_PATH) or (
             rendered_path in paths
         ):
             fail(f"asset path is duplicate or unsupported: {rendered_path}")
@@ -906,6 +1015,24 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
             if relative.suffix == ".wav":
                 sound_paths.add(rendered_path)
             continue
+        rights_id = require_id(asset.get("rights"), f"{label}.rights")
+        if rights_id not in rights:
+            fail(f"asset {asset_id} references unknown rights record {rights_id}")
+        if relative.suffix in (".ttf", ".txt"):
+            expected_kind = "font" if relative.suffix == ".ttf" else "license-text"
+            if (
+                set(asset) != {"id", "path", "kind", "sha256", "rights"}
+                or asset.get("kind") != expected_kind
+                or rights_id != FONT_RIGHTS
+            ):
+                fail(f"third-party asset has the wrong record shape: {rendered_path}")
+            if expected_kind == "font":
+                font_characters(path, asset_root)
+            elif "SIL OPEN FONT LICENSE Version 1.1" not in path.read_text(encoding="utf-8"):
+                fail(f"licence text lost its content: {rendered_path}")
+            continue
+        if rights_id == FONT_RIGHTS:
+            fail(f"art cannot use the font licence: {rendered_path}")
         width = require_positive_int(asset.get("width"), f"{label}.width")
         height = require_positive_int(asset.get("height"), f"{label}.height")
         if relative.suffix == ".vox":
@@ -929,9 +1056,6 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         generation_record = require_id(asset.get("generationRecord"), f"{label}.generationRecord")
         if generation_record not in records:
             fail(f"asset {asset_id} references unknown generation record {generation_record}")
-        rights_id = require_id(asset.get("rights"), f"{label}.rights")
-        if rights_id not in rights:
-            fail(f"asset {asset_id} references unknown rights record {rights_id}")
 
         raw_grid = asset.get("grid")
         if raw_grid is not None:
@@ -1155,6 +1279,36 @@ def negative_contracts() -> None:
                 break
         write_manifest(asset_root, manifest)
 
+    def cut_font(asset_root: Path) -> None:
+        manifest = json.loads((asset_root / "manifest.json").read_text(encoding="utf-8"))
+        font = next(asset for asset in manifest["assets"] if asset["kind"] == "font")
+        path = asset_root / font["path"]
+        path.write_bytes(path.read_bytes()[:4096])
+        font["sha256"] = sha256(path)
+        write_manifest(asset_root, manifest)
+
+    def relicense_font(asset_root: Path) -> None:
+        manifest = json.loads((asset_root / "manifest.json").read_text(encoding="utf-8"))
+        for asset in manifest["assets"]:
+            if asset["kind"] == "font":
+                asset["rights"] = "caxecraft-original"
+        write_manifest(asset_root, manifest)
+
+    expect_rejected("truncated font", cut_font)
+    expect_rejected("font under the repository licence", relicense_font)
+    with tempfile.TemporaryDirectory(prefix="caxecraft-text-negative-") as temporary:
+        text_root = Path(temporary)
+        for pattern in TEXT_PATTERNS:
+            sample = text_root / pattern.replace("**", "sample").replace("*", "sample")
+            sample.parent.mkdir(parents=True, exist_ok=True)
+            sample.write_text("Hello Žofie\n", encoding="utf-8")
+        try:
+            validate_font_text(text_root)
+        except AssetValidationError as error:
+            if "Ž" not in str(error):
+                fail("a text with an unknown letter failed for another reason")
+        else:
+            fail("a text with a letter outside the game font was accepted")
     expect_rejected("unlisted private sidecar", add_sidecar)
     try:
         expect_rejected("dangling private-reference symlink", add_dangling_symlink)
@@ -1176,6 +1330,7 @@ def main() -> int:
             refresh_sound_records()
         count = validate_asset_pack()
         runtime_count = validate_runtime_cells()
+        character_count = validate_font_text()
         negative_contracts()
         negative_sound_contracts()
     except (AssetValidationError, OSError, UnicodeError, ValueError) as error:
@@ -1183,7 +1338,7 @@ def main() -> int:
         return 1
     print(
         "caxecraft-assets: OK: "
-        f"{count} exact offline primary-source assets, {runtime_count} runtime atlas bindings, semantic atlas grids, complete file inventory, "
+        f"{count} exact offline primary-source assets, {runtime_count} runtime atlas bindings, {character_count} font characters, semantic atlas grids, complete file inventory, "
         "minimal metadata, bounded sounds, repository-scoped privacy records, and negative mutations passed"
     )
     return 0

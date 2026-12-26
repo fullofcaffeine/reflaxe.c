@@ -82,8 +82,8 @@ continuous submersion, wading/floating/submerged states, swimming forces,
 buoyancy, breath, drowning requests, and generic equipment capabilities. Both
 focused lanes pass Eval/native parity and sanitizer checks. Evergrove's stream
 is two blocks deep with a persistent surface source and a sand bed. Holding
-Space supplies upward swim intent across fixed ticks, and Left Shift supplies
-downward swim intent. Rising into a clear one-block shore performs one
+Space supplies upward swim intent across fixed ticks, and either Shift key
+supplies downward swim intent; on dry ground the same key runs. Rising into a clear one-block shore performs one
 collision-checked swim step instead of trapping the player at the waterline.
 Sand is a normal finite Adventure block item, so
 mining a bank is lossless when inventory has room and leaves the world unchanged
@@ -504,7 +504,11 @@ When no project is published, an input changed, or a stored file is damaged,
 another source state. A project that an older launcher made has no receipt, so
 it is compiled one more time.
 
-Use `WASD` to move, the mouse to look, Space to jump, and left click to use the
+Use `WASD` to move, the mouse to look, Space to jump, and either Shift key to run. In water,
+Shift dives and Space rises. A gamepad runs when its left stick is pushed far, in any direction.
+While the player really runs, a small boot stands beside the hotbar. It is absent when
+Shift is held but the player stands, is in the air, or is in water.
+Left click uses the
 selected item's primary action: remove a block normally or strike while the
 Copper Sword is selected. Right click uses the selected item's secondary
 action: it places a selected block or eats selected berries when health is not
@@ -662,6 +666,34 @@ broader consumable catalog, complete editor workflow, persistence, complete
 localization, music, cached chunk meshes, or controller support.
 Passing this slice is integrated evidence, not a claim that the planned game
 is complete.
+
+## The game font
+
+All words on the screen use Atkinson Hyperlegible, a font made for easy reading.
+[`UiText`](src/caxecraft/app/UiText.hx) is the one owner: it loads, draws,
+measures, wraps, and releases text. New code asks it for a line (`draw`), for a
+text in a box (`drawIn`), or for a width (`width`). A direct `DrawText` call
+would show another font, so the build refuses it.
+
+The game reads the font file once and compares its bytes with the reviewed
+digest. It makes every size from these bytes, so a later change of the file has
+no effect. If the file is missing or damaged, the game writes one log line and
+uses Raylib's built-in font.
+
+Two checks protect the texts:
+
+```bash
+python3 examples/caxecraft/check_assets.py      # every shipped letter is in the font
+python3 examples/caxecraft/test/ui_text_fit.py  # every text fits its box, in both languages
+```
+
+The second check compiles a small program and uses the pinned Raylib. No hook
+starts it, so run it after a change of a text, a panel, or the font. It measures
+the menus and the play interface, not the editor.
+
+The font files are third-party work under the SIL Open Font License 1.1. Their
+licence text is in [`assets/fonts`](assets/fonts/AtkinsonHyperlegible-OFL.txt)
+and goes into each game package.
 
 ## Localization and authored dialogue
 

@@ -117,6 +117,9 @@ import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionPanelAc
 import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionRenameTarget;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionRow;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.drawFlowDefinitionPanel;
+#if caxecraft_pilot
+import caxecraft.app.CaxecraftFlowDefinitionPanel.finishedNameAction;
+#end
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionActionAt;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionRows;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
@@ -193,18 +196,23 @@ import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
+import caxecraft.app.LevelProblem.lostTalkText;
 import caxecraft.app.LevelProblem.stoppedRuleText;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioEnvironment.ScenarioHorizonEdge;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioDiagnostic;
+import caxecraft.scenario.LostTalk;
 import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioText;
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.EditorObjectRenderer.drawEditorObject;
 import caxecraft.app.EditorObjectRenderer.drawEditorAssetThumbnail;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
@@ -247,12 +255,24 @@ private enum EditorNotice {
 	NoRoomToSave;
 }
 
+/** The one visible text field that receives the keys, or none. */
+private enum EditorOpenField {
+	NoOpenField;
+	WorldNameField;
+	ObjectNameField;
+	RuleNameField;
+	AssetSearchField;
+	TextLineField;
+}
+
 /** Visible state of the isolated advanced-text draft. */
 private enum EditorTextNotice {
 	TextClean;
 	TextDirty;
 	TextInvalid;
-	TextStale;
+
+	/** The rest of the world is on disk, but this text still has a mistake. */
+	TextNotSaved;
 }
 
 /** One editable view over the same canonical editor draft. */
@@ -306,6 +326,25 @@ private typedef EditorCameraFocus = {
 final class CaxecraftEditorScreen {
 	final contentRegistry:RuntimeContentRegistry;
 	final uiCatalog:RuntimeUiCatalog;
+
+	/** Borrowed text owner. The application creates it and releases it after the last frame. */
+	final ui:UiText;
+
+	/** Free space beside the tool shelf. */
+	static inline final SHELF_MARGIN:Int = 32;
+
+	/** Distance from the top of the tool shelf to the lower window edge. */
+	static inline final SHELF_FROM_BOTTOM:Int = 154;
+
+	/** Height of the tool shelf, with the cards and the status line. */
+	static inline final SHELF_HEIGHT:Int = 112;
+
+	/** Width of the panel that asks before unsaved work is left. */
+	static inline final LEAVE_PANEL_WIDTH:Int = 480;
+
+	/** Height of the panel that asks before unsaved work is left. */
+	static inline final LEAVE_PANEL_HEIGHT:Int = 262;
+
 	final world:CreatorWorldSession;
 	final terrainPresentation:EditorTerrainPresentation;
 	var session:Null<EditorSession>;
@@ -322,6 +361,7 @@ final class CaxecraftEditorScreen {
 	var flowRules:Array<EditorFlowRuleProjection>;
 	var zoneRuleLinks:Array<EditorZoneRuleProjection>;
 	var flowOverlaps:Array<EditorTriggerOverlap>;
+	var lostTalk:Null<LostTalk>;
 	var flowTrace:EditorFlowTraceProjection;
 	var flowWorldPickMode:EditorFlowWorldPickMode;
 	var flowCardLibraryTarget:CaxecraftFlowCardPanelTarget;
@@ -375,6 +415,9 @@ final class CaxecraftEditorScreen {
 	/** True when the open question came from closing the game window. */
 	var leavingClosesGame:Bool;
 
+	/** True while the same question asks about discarding typed text instead of leaving. */
+	var discardingText:Bool;
+
 	var previewPoint:Null<VoxelPoint>;
 	var previewRevision:Int;
 	var previewTool:EditorTool;
@@ -425,11 +468,18 @@ final class CaxecraftEditorScreen {
 	/** Temporary native buffer for the selected object's canonical identity. */
 	final objectName:Null<GuiTextBoxState>;
 
+	/** True while the object name field shows a name that the world refused. */
+	var objectNameRefused:Bool;
+
+	/** Rule name that the world refused last, or empty text. */
+	var refusedRuleName:String;
+
 	/** Stable object whose identity currently appears in `objectName`. */
 	var objectNameTarget:Null<ScenarioId>;
 
 	/** Start with one world that the player owns; the shipped levels stay out of reach. */
-	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, world:CreatorWorldSession) {
+	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, ui:UiText, world:CreatorWorldSession) {
+		this.ui = ui;
 		this.contentRegistry = contentRegistry;
 		this.uiCatalog = uiCatalog;
 		this.world = world;
@@ -448,6 +498,7 @@ final class CaxecraftEditorScreen {
 		flowRules = [];
 		zoneRuleLinks = [];
 		flowOverlaps = [];
+		lostTalk = null;
 		flowTrace = {rows: [], truncated: false};
 		flowWorldPickMode = NoFlowWorldPick;
 		flowCardLibraryTarget = NoFlowCardPanel;
@@ -458,6 +509,8 @@ final class CaxecraftEditorScreen {
 		flowDefinitionSelection = 0;
 		flowDefinitionName = GuiTextBoxState.create(96);
 		flowDefinitionRenameTarget = NoFlowDefinitionRename;
+		objectNameRefused = false;
+		refusedRuleName = "";
 		flowContentChoices = editorFlowContentChoices(contentRegistry);
 		camera = null;
 		selection = null;
@@ -496,6 +549,7 @@ final class CaxecraftEditorScreen {
 		leavePromptOpen = false;
 		movedNumber = 0;
 		leavingClosesGame = false;
+		discardingText = false;
 		previewPoint = null;
 		previewRevision = -1;
 		previewTool = SelectTool;
@@ -521,38 +575,16 @@ final class CaxecraftEditorScreen {
 		final height = Raylib.GetScreenHeight();
 		if (!Raylib.IsWindowFocused())
 			setBuildPointerState(nextPointerState(buildPointerState, workspaceView == BuildView, false, false, false));
-		final editedName = worldName;
-		final editedObjectName = objectName;
-		final editedAssetSearch = assetSearch;
-		final editedTextLine = textLineEditor;
-		if (!leavePromptOpen
-			&& !environmentPanelOpen
-			&& !assetBrowserOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing())
-			&& (editedAssetSearch == null || !editedAssetSearch.isEditing())
-			&& (editedTextLine == null || !editedTextLine.isEditing())
-			&& !shortcutModifierDown()
-			&& Raylib.IsKeyPressed(KeyboardKey.T)) {
+		finishHiddenObjectName(width);
+		if (!leavePromptOpen && !environmentPanelOpen && !assetBrowserOpen && !flowCardLibraryOpen() && !flowDocumentPickerOpen() && !flowDefinitionsOpen
+			&& openField() == NoOpenField && !shortcutModifierDown() && Raylib.IsKeyPressed(KeyboardKey.T)) {
 			if (textWorkspaceOpen)
 				closeTextWorkspace();
 			else
 				openTextWorkspace();
 		}
-		if (!leavePromptOpen
-			&& !environmentPanelOpen
-			&& !textWorkspaceOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing())
-			&& (editedAssetSearch == null || !editedAssetSearch.isEditing())
-			&& !shortcutModifierDown()
-			&& Raylib.IsKeyPressed(KeyboardKey.B)) {
+		if (!leavePromptOpen && !environmentPanelOpen && !textWorkspaceOpen && !flowCardLibraryOpen() && !flowDocumentPickerOpen() && !flowDefinitionsOpen
+			&& openField() == NoOpenField && !shortcutModifierDown() && Raylib.IsKeyPressed(KeyboardKey.B)) {
 			if (assetBrowserOpen)
 				closeAssetBrowser();
 			else
@@ -568,15 +600,8 @@ final class CaxecraftEditorScreen {
 			case LeaveEditor | StartTestPlay(_):
 				return navigationAction;
 		}
-		final shortcutInputAvailable = !leavePromptOpen
-			&& !environmentPanelOpen
-			&& !assetBrowserOpen
-			&& !textWorkspaceOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing());
+		final shortcutInputAvailable = !leavePromptOpen && !environmentPanelOpen && !assetBrowserOpen && !textWorkspaceOpen && !flowCardLibraryOpen()
+			&& !flowDocumentPickerOpen() && !flowDefinitionsOpen && openField() == NoOpenField;
 		switch objectShortcutAction({
 			inputAvailable: shortcutInputAvailable,
 			buildActive: workspaceView == BuildView,
@@ -620,7 +645,7 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowCardSelection = movePaletteSelection(flowCardSelection, flowCardPanelChoiceCount(flowCardLibraryTarget, draft, flowContentChoices),
 						wheel > 0.0 ? -1 : 1);
-				applyFlowCardPanelAction(drawFlowCardPanel(uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection, width,
+				applyFlowCardPanelAction(drawFlowCardPanel(ui, uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection, width,
 					height));
 			}
 			return StayInEditor;
@@ -634,7 +659,7 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowDocumentSelection = movePaletteSelection(flowDocumentSelection, flowDocumentPanelChoiceCount(flowDocumentPickMode, draft),
 						wheel > 0.0 ? -1 : 1);
-				applyFlowDocumentPanelAction(drawFlowDocumentPanel(uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentSelection, width, height));
+				applyFlowDocumentPanelAction(drawFlowDocumentPanel(ui, uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentSelection, width, height));
 			}
 			return StayInEditor;
 		}
@@ -647,8 +672,8 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowDefinitionSelection = movePaletteSelection(flowDefinitionSelection, flowDefinitionRows(draft, flowContentChoices.states).length,
 						wheel > 0.0 ? -1 : 1);
-				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(uiCatalog, locale, draft, flowContentChoices.states, flowDefinitionSelection,
-					flowDefinitionRenameTarget, flowDefinitionName, width, height));
+				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(ui, uiCatalog, locale, draft, flowContentChoices.states, flowDefinitionSelection,
+					flowDefinitionRenameTarget, flowDefinitionName, refusedRuleName, width, height));
 			}
 			return StayInEditor;
 		}
@@ -729,10 +754,8 @@ final class CaxecraftEditorScreen {
 		}
 
 		final canvasTop = 116;
-		final shelfTop = height - 154;
-		final hasSelection = selection != null || selectedObjectIndex() >= 0;
-		final inspectorVisible = shouldShowInspector(workspaceView == BuildView, hasSelection, detailsOpen, worldListOpen);
-		final inspectorWidth = inspectorVisible && width >= 900 ? 250 : 0;
+		final shelfTop = height - SHELF_FROM_BOTTOM;
+		final inspectorWidth = inspectorWidthFor(width);
 		final canvasLeft = 32;
 		final canvasWidth = width - 64 - inspectorWidth - (inspectorWidth > 0 ? 12 : 0);
 		final canvasHeight = shelfTop - canvasTop - 12;
@@ -750,7 +773,7 @@ final class CaxecraftEditorScreen {
 			drawPlanViewport(innerLeft, innerTop, innerWidth, innerHeight);
 		if (inspectorWidth > 0)
 			drawInspector(locale, canvasLeft + canvasWidth + 12, canvasTop, inspectorWidth, canvasHeight);
-		drawCreationShelf(locale, 32, shelfTop, width - 64, 112);
+		drawCreationShelf(locale, SHELF_MARGIN, shelfTop, width - SHELF_MARGIN * 2, SHELF_HEIGHT);
 
 		if (environmentPanelOpen) {
 			drawEnvironmentPanel(locale, width, height);
@@ -781,12 +804,12 @@ final class CaxecraftEditorScreen {
 					applyBuildHotbarAction(buildHotbarAction(slot));
 				Raylib.DrawRectangle(slotLeft, layout.top, layout.slotWidth, layout.slotHeight, Color.rgba(8, 20, 24));
 				Raylib.DrawRectangle(slotLeft + 6, layout.top + 7, 28, 28, immersiveToolColor(slot));
-				Raylib.DrawTextString(Std.string(slot), slotLeft + 16, layout.top + 13, 16, Color.rgba(10, 24, 30));
+				ui.draw(Std.string(slot), slotLeft + 16, layout.top + 13, 16, Color.rgba(10, 24, 30));
 				final labelTop = tool == EditorTool.CatalogObjectTool ? layout.top + 5 : layout.top + 13;
 				final labelSize = tool == EditorTool.CatalogObjectTool ? 13 : 16;
-				Raylib.DrawTextString(immersiveToolLabel(locale, tool), slotLeft + 42, labelTop, labelSize, CaxecraftPalette.hudText());
+				ui.draw(immersiveToolLabel(locale, tool), slotLeft + 42, labelTop, labelSize, CaxecraftPalette.hudText());
 				if (tool == EditorTool.CatalogObjectTool)
-					Raylib.DrawTextString(selectedObjectAssetLabel(locale), slotLeft + 42, layout.top + 24, 12, Color.rgba(126, 205, 209));
+					ui.draw(selectedObjectAssetLabel(locale), slotLeft + 42, layout.top + 24, 12, Color.rgba(126, 205, 209));
 				if (activeTool == tool) {
 					Raylib.DrawRectangleLines(slotLeft, layout.top, layout.slotWidth, layout.slotHeight, CaxecraftPalette.selection());
 					Raylib.DrawRectangleLines(slotLeft + 1, layout.top + 1, layout.slotWidth - 2, layout.slotHeight - 2, CaxecraftPalette.selection());
@@ -867,7 +890,7 @@ final class CaxecraftEditorScreen {
 			case value: value.height;
 		};
 		final label = '${uiCatalog.text(locale, UiMessage.EditorLayer)} ${editLayerY + 1} / $height';
-		Raylib.DrawTextString(label, left + 42, top + 7, 14, CaxecraftPalette.hudText());
+		ui.draw(label, left + 42, top + 7, 14, CaxecraftPalette.hudText());
 		if (focusedButtonSized(EditorFocusTarget.NextLayer, left + 154, top, 34.0, 28.0, "+"))
 			selectEditLayer(editLayerY + 1);
 	}
@@ -880,6 +903,42 @@ final class CaxecraftEditorScreen {
 		Raylib.DrawRectangleLines(x + 2, y + 2, width - 4, height - 4, color);
 		Raylib.DrawRectangleLines(x + 3, y + 3, width - 6, height - 6, color);
 	}
+
+	/**
+	 * Place the status line below the tool cards.
+	 *
+	 * A message about a rule can hold two long names. Then the smaller
+	 * letters get two lines, so that the creator still reads every word.
+	 */
+	public static function statusText(screenWidth:Int, screenHeight:Int, small:Bool):HudTextBox {
+		final bottom = screenHeight - SHELF_FROM_BOTTOM + SHELF_HEIGHT;
+		final left = SHELF_MARGIN + 12;
+		final width = screenWidth - left * 2;
+		return small ? textBox(left, bottom - 31, width, 28, 12, 14, true) : textBox(left, bottom - 24, width, 16, 14, 16, false);
+	}
+
+	/**
+	 * Place one of two status lines, counted from zero.
+	 *
+	 * A refused name needs both: the first line says what is wrong, and the second
+	 * line says which letters are allowed.
+	 */
+	public static function statusLineText(screenWidth:Int, screenHeight:Int, line:Int):HudTextBox {
+		final both = statusText(screenWidth, screenHeight, true);
+		return textBox(both.x, both.y + line * both.lineHeight, both.width, both.lineHeight, both.size, both.lineHeight, false);
+	}
+
+	/** Place one line of help or status text in the Text workspace, at the height `y`. */
+	public static function textWorkspaceLine(screenWidth:Int, y:Int):HudTextBox
+		return textBox(44, y, screenWidth - 80, 16, 14, 16, false);
+
+	/** Place the question in the panel that asks before unsaved work is left. */
+	public static function leaveQuestionText(screenWidth:Int, screenHeight:Int):HudTextBox
+		return textBox(Std.int((screenWidth - LEAVE_PANEL_WIDTH) / 2)
+			+ 28, Std.int((screenHeight - LEAVE_PANEL_HEIGHT) / 2)
+			+ 44, LEAVE_PANEL_WIDTH
+			- 56, 22,
+			20, 22, false);
 
 	/** Draw the large creation actions and small workspace disclosures. */
 	function drawCreationShelf(locale:LocaleCursor, left:Int, top:Int, width:Int, height:Int):Void {
@@ -916,9 +975,10 @@ final class CaxecraftEditorScreen {
 		drawActiveControl(detailsOpen
 			&& (selection != null || selectedObjectIndex() >= 0), disclosureLeft, cardTop + 38, Std.int(disclosureWidth), 30);
 
+		final hint = lostTalkHint(locale);
 		final status = switch notice {
-			case Ready: uiCatalog.text(locale, UiMessage.EditorReady);
-			case Valid: uiCatalog.text(locale, UiMessage.EditorValid);
+			case Ready: hint == null ? uiCatalog.text(locale, UiMessage.EditorReady) : hint;
+			case Valid: hint == null ? uiCatalog.text(locale, UiMessage.EditorValid) : hint;
 			case Invalid: uiCatalog.text(locale, UiMessage.EditorInvalid);
 			case InvalidReason(message): uiCatalog.text(locale, message);
 			case Testing: uiCatalog.text(locale, UiMessage.EditorTesting);
@@ -930,9 +990,35 @@ final class CaxecraftEditorScreen {
 		};
 		final invalid = switch notice {
 			case Invalid | InvalidReason(_) | RulesStoppedInTest(_) | SaveFailed | NoRoomToSave: true;
-			case Ready | Valid | Testing | Saved | SavedAsNumber(_): false;
+			case Ready | Valid: hint != null;
+			case Testing | Saved | SavedAsNumber(_): false;
 		};
-		Raylib.DrawTextString(status, left + 12, top + height - 24, 14, invalid ? Color.rgba(166, 48, 16) : CaxecraftPalette.panelText());
+		final statusColor = invalid ? Color.rgba(166, 48, 16) : CaxecraftPalette.panelText();
+		final name = objectName;
+		final needsNameHelp = switch notice {
+			case InvalidReason(UiMessage.EditorObjectNameRefused): name != null && !isValidScenarioIdText(name.text());
+			case _: false;
+		};
+		final screenWidth = Raylib.GetScreenWidth();
+		final screenHeight = Raylib.GetScreenHeight();
+		final large = statusText(screenWidth, screenHeight, false);
+		if (needsNameHelp) {
+			ui.drawIn(status, statusLineText(screenWidth, screenHeight, 0), statusColor);
+			ui.drawIn(uiCatalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), []), statusLineText(screenWidth, screenHeight, 1), statusColor);
+		} else {
+			ui.drawIn(status, ui.fits(status, large) ? large : statusText(screenWidth, screenHeight, true), statusColor);
+		}
+	}
+
+	/**
+		Say in one sentence that a talk of this world comes too late to be read.
+
+		This is only a hint. The world still saves, opens, and plays, because a mistake
+		must never close a child's world.
+	**/
+	function lostTalkHint(locale:LocaleCursor):Null<String> {
+		final lost = lostTalk;
+		return lost == null ? null : lostTalkText(uiCatalog, locale, lost);
 	}
 
 	/** Draw one large tool card with a non-text color mark and selected border. */
@@ -950,8 +1036,8 @@ final class CaxecraftEditorScreen {
 		}
 		Raylib.DrawRectangle(left + 12, top + 14, 36, 36, color);
 		Raylib.DrawRectangleLines(left + 12, top + 14, 36, 36, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
-		Raylib.DrawTextString(text, left + 58, top + 23, 17, CaxecraftPalette.hudText());
+		ui.draw(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
+		ui.draw(text, left + 58, top + 23, 17, CaxecraftPalette.hudText());
 		drawFocusRing(focus, left, top, width, height);
 		drawActiveControl(activeTool == tool, left, top, width, height);
 	}
@@ -965,9 +1051,9 @@ final class CaxecraftEditorScreen {
 		}
 		Raylib.DrawRectangle(left + 12, top + 14, 36, 36, Color.rgba(226, 151, 72));
 		Raylib.DrawRectangleLines(left + 12, top + 14, 36, 36, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetBrowser), left + 58, top + 16, 16, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(selectedObjectAssetLabel(locale), left + 58, top + 39, 13, Color.rgba(126, 205, 209));
+		ui.draw(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetBrowser), left + 58, top + 16, 16, CaxecraftPalette.hudText());
+		ui.draw(selectedObjectAssetLabel(locale), left + 58, top + 39, 13, Color.rgba(126, 205, 209));
 		drawFocusRing(EditorFocusTarget.CatalogObjectTool, left, top, width, height);
 		drawActiveControl(activeTool == EditorTool.CatalogObjectTool, left, top, width, height);
 	}
@@ -993,7 +1079,7 @@ final class CaxecraftEditorScreen {
 				drawActiveControl(true, categoryLeft, top + 46, categoryWidth, 38);
 		}
 
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 102, 15, Color.rgba(126, 205, 209));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 102, 15, Color.rgba(126, 205, 209));
 		final search = assetSearch;
 		if (search != null) {
 			search.draw(Rectangle.fromFloat(left + 168, top + 94, panelWidth - 192, 34));
@@ -1018,7 +1104,7 @@ final class CaxecraftEditorScreen {
 		if (firstRow + rowCount > visible.length)
 			firstRow = visible.length - rowCount < 0 ? 0 : visible.length - rowCount;
 		if (visible.length == 0)
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetEmpty), left + 28, listTop + 18, 19, CaxecraftPalette.hudText());
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetEmpty), left + 28, listTop + 18, 19, CaxecraftPalette.hudText());
 		else {
 			final lastRow = firstRow + rowCount < visible.length ? firstRow + rowCount : visible.length;
 			for (index in firstRow...lastRow) {
@@ -1030,14 +1116,14 @@ final class CaxecraftEditorScreen {
 				}
 				if (!drawEditorAssetThumbnail(entry.thumbnail, left + 36, rowTop + 10, 34, resources))
 					drawAssetMark(entry.category, left + 36, rowTop + 10, 34);
-				Raylib.DrawTextString(editorAssetLabel(entry, locale), left + 84, rowTop + 8, 19, CaxecraftPalette.hudText());
-				Raylib.DrawTextString(editorAssetHelp(entry, locale), left + 84, rowTop + 32, 13, Color.rgba(126, 205, 209));
+				ui.draw(editorAssetLabel(entry, locale), left + 84, rowTop + 8, 19, CaxecraftPalette.hudText());
+				ui.draw(editorAssetHelp(entry, locale), left + 84, rowTop + 32, 13, Color.rgba(126, 205, 209));
 				if (assetSelection == index)
 					drawActiveControl(true, left + 24, rowTop, panelWidth - 48, rowHeight);
 			}
 		}
 
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetShortcut), left + 24, top + panelHeight - 40, 14, Color.rgba(126, 205, 209));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetShortcut), left + 24, top + panelHeight - 40, 14, Color.rgba(126, 205, 209));
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 132, top + panelHeight - 48, 108, 30),
 			uiCatalog.text(locale, UiMessage.EditorAssetClose))
 			.has(GuiResult.Pressed))
@@ -1062,7 +1148,7 @@ final class CaxecraftEditorScreen {
 		final panelWidth = width - 48;
 		final panelHeight = height - 48;
 		Raygui.PanelString(Rectangle.fromFloat(panelLeft, panelTop, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTextTitle));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorTextHelp), panelLeft + 20, panelTop + 38, 14, Color.rgba(126, 205, 209));
+		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorTextHelp), textWorkspaceLine(width, panelTop + 38), Color.rgba(126, 205, 209));
 
 		final buttonTop = panelTop + 64;
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 20, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextApply))
@@ -1070,7 +1156,7 @@ final class CaxecraftEditorScreen {
 			applyTextWorkspace();
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 184, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextReset))
 			.has(GuiResult.Pressed))
-			resetTextWorkspace();
+			requestTextReset();
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 348, buttonTop, 126, 32), uiCatalog.text(locale, UiMessage.EditorTextAddLine))
 			.has(GuiResult.Pressed))
 			insertTextLine();
@@ -1106,16 +1192,16 @@ final class CaxecraftEditorScreen {
 				Raylib.DrawRectangle(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1, Color.rgba(71, 35, 24));
 			if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1), "").has(GuiResult.Pressed))
 				selectTextLine(lineIndex);
-			Raylib.DrawTextString('${lineIndex + 1}', panelLeft + 24, rowTop + 5, 13, diagnostic ? Color.rgba(255, 154, 112) : Color.rgba(100, 143, 151));
+			ui.draw('${lineIndex + 1}', panelLeft + 24, rowTop + 5, 13, diagnostic ? Color.rgba(255, 154, 112) : Color.rgba(100, 143, 151));
 			final line = document.lineAt(lineIndex);
 			final visible = line == null ? "" : visibleTextLine(line);
-			Raylib.DrawTextString(visible, panelLeft + 82, rowTop + 5, 13, textLineColor(visible));
+			ui.draw(visible, panelLeft + 82, rowTop + 5, 13, textLineColor(visible));
 		}
 		Raylib.EndScissorMode();
 
 		final lineEditor = textLineEditor;
 		if (lineEditor != null) {
-			Raylib.DrawTextString('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 14, Color.rgba(126, 205, 209));
+			ui.draw('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 14, Color.rgba(126, 205, 209));
 			final result = lineEditor.draw(Rectangle.fromFloat(panelLeft + 68, editorTop, panelWidth - 350, 34));
 			if (result.has(GuiResult.Pressed) && !lineEditor.isEditing())
 				commitTextLine();
@@ -1131,28 +1217,32 @@ final class CaxecraftEditorScreen {
 			case TextClean: UiMessage.EditorTextClean;
 			case TextDirty: UiMessage.EditorTextDirty;
 			case TextInvalid: UiMessage.EditorTextInvalid;
-			case TextStale: UiMessage.EditorTextStale;
+			case TextNotSaved: UiMessage.EditorSaveTextWaiting;
 		};
-		final statusColor = textNotice == TextInvalid || textNotice == TextStale ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText();
-		Raylib.DrawTextString(uiCatalog.text(locale, statusMessage), panelLeft + 20, statusTop, 14, statusColor);
+		final statusColor = textNotice == TextInvalid
+			|| textNotice == TextNotSaved ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText();
+		ui.drawIn(uiCatalog.text(locale, statusMessage), textWorkspaceLine(width, statusTop), statusColor);
 		if (textDiagnostics.length > 0) {
 			final diagnostic = scenarioDiagnosticMessage(textDiagnostics[0]);
-			Raylib.DrawTextString(visibleTextLine(uiCatalog.format(locale, diagnostic.message, diagnostic.arguments)), panelLeft + 20, statusTop + 24, 13,
+			ui.draw(visibleTextLine(uiCatalog.format(locale, diagnostic.message, diagnostic.arguments)), panelLeft + 20, statusTop + 24, 13,
 				Color.rgba(255, 190, 132));
 		}
 	}
 
-	/** Open a retained source draft, refreshing clean source after visual edits. */
+	/**
+		Open the text of the current draft.
+
+		Names that are still open are applied first. The text therefore holds them,
+		and nothing can change the draft while the text is open. That is why typed
+		text never belongs to an older draft.
+	**/
 	function openTextWorkspace():Void {
 		final current = session;
-		if (current == null)
+		if (current == null || textWorkspaceOpen || !commitOpenNames())
 			return;
-		final retained = textDocument;
-		if (retained == null || (!retained.isDirty() && textBaseRevision != current.revision()))
-			resetTextWorkspace();
-		else if (textBaseRevision != current.revision())
-			textNotice = TextStale;
-		textWorkspaceOpen = textDocument != null;
+		if ((textDocument == null || textBaseRevision != current.revision()) && !resetTextWorkspace())
+			return;
+		textWorkspaceOpen = true;
 		assetBrowserOpen = false;
 		environmentPanelOpen = false;
 		flowCardLibraryTarget = NoFlowCardPanel;
@@ -1161,14 +1251,39 @@ final class CaxecraftEditorScreen {
 		focusedControl = EditorFocusTarget.Text;
 	}
 
-	/** Keep unapplied invalid source in memory while returning to visual editing. */
-	function closeTextWorkspace():Void {
-		commitTextLine();
+	/**
+		Apply the typed text and close it. False keeps text with a mistake open.
+
+		A later change of the world would make waiting text impossible to apply. So
+		the creator decides here: repair the marked line, or use Reset to discard.
+		Keeping both would need a merge of the text and the world, which is not
+		worth its size while this simple rule loses nothing.
+	**/
+	function closeTextWorkspace():Bool {
+		final document = textDocument;
 		final lineEditor = textLineEditor;
 		if (lineEditor != null)
 			lineEditor.setEditing(false);
+		if (document != null && (!commitTextLine() || (document.isDirty() && !applyTextWorkspace())))
+			return false;
 		textWorkspaceOpen = false;
 		focusedControl = EditorFocusTarget.Text;
+		return true;
+	}
+
+	/** Ask before Reset discards typed text, because Undo cannot bring it back. */
+	function requestTextReset():Void {
+		final document = textDocument;
+		final lineEditor = textLineEditor;
+		if (lineEditor != null)
+			lineEditor.setEditing(false);
+		if (document != null && commitTextLine() && !document.isDirty()) {
+			resetTextWorkspace();
+			return;
+		}
+		leavePromptOpen = true;
+		discardingText = true;
+		focusedControl = EditorFocusTarget.KeepEditing;
 	}
 
 	/** Discard source-only edits and copy the current canonical visual draft. */
@@ -1206,11 +1321,6 @@ final class CaxecraftEditorScreen {
 				notice = Ready;
 				refreshProjection(false, RefreshAllTerrain);
 				resetTextWorkspace();
-			case MutationRejected(RevisionConflict(_, _), _):
-				textDiagnostics = [];
-				textNotice = TextStale;
-				notice = Invalid;
-				false;
 			case MutationRejected(SnapshotRejected(diagnostics), _):
 				textDiagnostics = diagnostics.copy();
 				textNotice = TextInvalid;
@@ -1235,7 +1345,7 @@ final class CaxecraftEditorScreen {
 		return switch document.replaceLine(textSelectedLine, lineEditor.text()) {
 			case TextEditApplied:
 				textDiagnostics = [];
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				true;
 			case TextEditUnchanged:
 				true;
@@ -1243,6 +1353,15 @@ final class CaxecraftEditorScreen {
 				textNotice = TextInvalid;
 				false;
 		}
+	}
+
+	/** Finish the line that is being typed; false means that it was refused. */
+	function commitOpenTextLine():Bool {
+		final line = textLineEditor;
+		if (!textWorkspaceOpen || line == null)
+			return true;
+		line.setEditing(false);
+		return commitTextLine();
 	}
 
 	/** Complete the final source token from the shared registries or typed draft. */
@@ -1272,9 +1391,8 @@ final class CaxecraftEditorScreen {
 		if (line == null)
 			return false;
 		final references = editorTextWorldReferences(line, draft);
-		if (references.length == 0)
+		if (references.length == 0 || !closeTextWorkspace())
 			return false;
-		closeTextWorkspace();
 		selectObject(references[0]);
 		return selectedObjectIndex() >= 0;
 	}
@@ -1287,7 +1405,7 @@ final class CaxecraftEditorScreen {
 		switch document.insertLineAfter(textSelectedLine) {
 			case TextEditApplied:
 				textSelectedLine++;
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				syncTextLineEditor();
 				final editor = textLineEditor;
 				if (editor != null)
@@ -1307,7 +1425,7 @@ final class CaxecraftEditorScreen {
 			case TextEditApplied:
 				if (textSelectedLine >= document.lineCount())
 					textSelectedLine = document.lineCount() - 1;
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				syncTextLineEditor();
 			case TextEditUnchanged:
 			case TextEditRejected(_):
@@ -1392,12 +1510,6 @@ final class CaxecraftEditorScreen {
 		return CaxecraftPalette.hudText();
 	}
 
-	/** Current revision without leaking the mutable session into text helpers. */
-	function currentSessionRevision():Int {
-		final current = session;
-		return current == null ? -1 : current.revision();
-	}
-
 	/** Give every category a stable shape and color without duplicating asset art. */
 	static function drawAssetMark(category:EditorAssetCategory, left:Int, top:Int, size:Int):Void {
 		final color = switch category {
@@ -1420,21 +1532,20 @@ final class CaxecraftEditorScreen {
 		final selected = selection;
 		if (selected != null) {
 			final point = selected.origin;
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
 			cursorTop += 22;
-			Raylib.DrawTextString('${point.x}, ${point.y}, ${point.z}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
+			ui.draw('${point.x}, ${point.y}, ${point.z}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
 			cursorTop += 34;
 			final current = projection;
 			final paletteCode = current == null ? -1 : paletteCodeAtWorld(current, point.x, point.y, point.z);
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorMaterial), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorMaterial), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
 			cursorTop += 22;
-			Raylib.DrawTextString(paletteCode < 0 ? "-" : '$paletteCode', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
+			ui.draw(paletteCode < 0 ? "-" : '$paletteCode', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
 			cursorTop += 34;
 			if (detailsOpen) {
-				Raylib.DrawTextString('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left + 14, cursorTop, 15,
-					CaxecraftPalette.hudText());
+				ui.draw('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
 				cursorTop += 28;
-				Raylib.DrawTextString('${objectGizmos.length} / $flowRuleCount', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
+				ui.draw('${objectGizmos.length} / $flowRuleCount', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
 				cursorTop += 34;
 			}
 		}
@@ -1448,11 +1559,11 @@ final class CaxecraftEditorScreen {
 				if (result.has(GuiResult.Pressed) && !selectedName.isEditing())
 					commitObjectName(selectedName.text());
 			} else
-				Raylib.DrawTextString(gizmo.id.text(), left + 14, cursorTop, 16, CaxecraftPalette.selection());
+				ui.draw(gizmo.id.text(), left + 14, cursorTop, 16, CaxecraftPalette.selection());
 			cursorTop += 36;
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
 			cursorTop += 22;
-			Raylib.DrawTextString('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
+			ui.draw('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
 			cursorTop += 34;
 			drawObjectMoveControls(left + 14, cursorTop, width - 28);
 			cursorTop += 34;
@@ -1479,13 +1590,13 @@ final class CaxecraftEditorScreen {
 				deleteSelectedObject();
 			cursorTop += 38;
 			if (detailsOpen) {
-				Raylib.DrawTextString('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
+				ui.draw('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
 				cursorTop += 28;
 				cursorTop = drawSelectedObjectFlowCards(locale, gizmo.id, gizmo.kind == TriggerZoneGizmo, left + 14, cursorTop, width - 28, top + height - 12);
 			}
 		}
 		if (worldListOpen) {
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorWorldList), left + 14, cursorTop, 15, CaxecraftPalette.selection());
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorWorldList), left + 14, cursorTop, 15, CaxecraftPalette.selection());
 			cursorTop += 24;
 			final listHeight = height - (cursorTop - top) - 14;
 			if (listHeight > 40) {
@@ -1512,15 +1623,15 @@ final class CaxecraftEditorScreen {
 				if (cursor + 26 >= bottom)
 					return cursor;
 				Raylib.DrawRectangle(left, cursor, width, 22, Color.rgba(71, 48, 15));
-				Raylib.DrawTextString(uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]),
-					left + 5, cursor + 4, 11, Color.rgba(255, 211, 103));
+				ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]), left + 5,
+					cursor + 4, 11, Color.rgba(255, 211, 103));
 				cursor += 26;
 			}
 		for (rule in flowRules) {
 			if (!flowRuleReferencesObject(rule, objectId))
 				continue;
 			if (cursor + 20 < bottom) {
-				Raylib.DrawTextString(rule.ruleId.text(), left, cursor, 13, Color.rgba(236, 114, 255));
+				ui.draw(rule.ruleId.text(), left, cursor, 13, Color.rgba(236, 114, 255));
 				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, cursor - 3, 24, 20), "+").has(GuiResult.Pressed)) {
 					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
 					return cursor + 20;
@@ -1538,8 +1649,8 @@ final class CaxecraftEditorScreen {
 				final visual = flowCardVisual(locale, card);
 				Raylib.DrawRectangle(left, cursor, width, 30, Color.rgba(14, 31, 38));
 				Raylib.DrawRectangle(left + 6, cursor + 6, 18, 18, visual.color);
-				Raylib.DrawTextString(visual.keyword, left + 30, cursor + 7, 13, visual.color);
-				Raylib.DrawTextString(visual.summary, left + 88, cursor + 7, 13, CaxecraftPalette.hudText());
+				ui.draw(visual.keyword, left + 30, cursor + 7, 13, visual.color);
+				ui.draw(visual.summary, left + 88, cursor + 7, 13, CaxecraftPalette.hudText());
 				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, cursor, width))
 					return cursor + 34;
 				drawFlowReferencePickers(objectId, rule.ruleId, card, left, cursor, width, flowCardControlWidth(card));
@@ -1559,11 +1670,11 @@ final class CaxecraftEditorScreen {
 		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, stepWidth, 22), "-").has(GuiResult.Pressed))
 			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, -1)));
 		final priorityWidth = 126;
-		Raylib.DrawTextString(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
+		ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
 			+ stepWidth
-			+ 4,
-			top
-			+ 6, 11, Color.rgba(160, 190, 194));
+			+ 4, top
+			+ 6, 11,
+			Color.rgba(160, 190, 194));
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + priorityWidth - stepWidth, top, stepWidth, 22), "+").has(GuiResult.Pressed))
 			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, 1)));
 		final repeatLeft = left + priorityWidth + 5;
@@ -1582,8 +1693,8 @@ final class CaxecraftEditorScreen {
 			final visual = nestedFlowCardVisual(locale, card);
 			final inset = visual.depth * 12;
 			Raylib.DrawRectangle(left + inset, cursor, width - inset, 26, Color.rgba(11, 25, 31));
-			Raylib.DrawTextString("↳", left + inset + 5, cursor + 5, 13, visual.color);
-			Raylib.DrawTextString(visual.summary, left + inset + 24, cursor + 5, 12, CaxecraftPalette.hudText());
+			ui.draw("↳", left + inset + 5, cursor + 5, 13, visual.color);
+			ui.draw(visual.summary, left + inset + 24, cursor + 5, 12, CaxecraftPalette.hudText());
 			if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 50, cursor + 2, 47, 22),
 				uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
 				.has(GuiResult.Pressed)) {
@@ -1607,11 +1718,11 @@ final class CaxecraftEditorScreen {
 			if (cursor + 20 >= bottom)
 				return cursor;
 			Raylib.DrawRectangle(left, cursor, width, 18, Color.rgba(9, 23, 29));
-			Raylib.DrawTextString(flowTraceText(locale, row), left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
+			ui.draw(flowTraceText(locale, row), left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
 			cursor += 20;
 		}
 		if (flowTrace.truncated && cursor + 20 < bottom) {
-			Raylib.DrawTextString("…", left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
+			ui.draw("…", left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
 			cursor += 20;
 		}
 		return cursor;
@@ -1818,8 +1929,10 @@ final class CaxecraftEditorScreen {
 		switch action {
 			case KeepFlowDefinitionPanel:
 			case CloseFlowDefinitionPanel:
+				// Done keeps a typed name. Only Cancel and Escape discard it.
+				if (!commitOpenRuleName())
+					return;
 				flowDefinitionsOpen = false;
-				cancelFlowDefinitionRename();
 				focusedControl = EditorFocusTarget.Advanced;
 			case ApplyFlowDefinition(command):
 				commitFlowDefinition(command);
@@ -1847,6 +1960,7 @@ final class CaxecraftEditorScreen {
 		if (!name.replace(value))
 			return;
 		name.setEditing(true);
+		refusedRuleName = "";
 		flowDefinitionRenameTarget = target;
 	}
 
@@ -1872,8 +1986,11 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return false;
 		}
-		if (!commitFlowDefinition(command))
+		if (!commitFlowDefinition(command)) {
+			refusedRuleName = value;
+			notice = InvalidReason(UiMessage.EditorRuleNameRefused);
 			return false;
+		}
 		cancelFlowDefinitionRename();
 		return true;
 	}
@@ -1910,11 +2027,12 @@ final class CaxecraftEditorScreen {
 
 	/** Open Advanced Flow declarations at the first deterministic row. */
 	function openFlowDefinitions():Void {
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
 		flowDefinitionsOpen = true;
 		flowDefinitionSelection = 0;
 		cancelFlowDefinitionRename();
 		assetBrowserOpen = false;
-		textWorkspaceOpen = false;
 		focusedControl = EditorFocusTarget.Advanced;
 	}
 
@@ -2023,7 +2141,7 @@ final class CaxecraftEditorScreen {
 
 	/** Draw one label, current value, and pointer decrement/increment actions. */
 	function drawEnvironmentRow(locale:LocaleCursor, control:EditorEnvironmentControl, left:Int, top:Int, width:Int):Void {
-		Raylib.DrawTextString(environmentControlLabel(locale, control), left + 4, top + 4, 14, CaxecraftPalette.hudText());
+		ui.draw(environmentControlLabel(locale, control), left + 4, top + 4, 14, CaxecraftPalette.hudText());
 		final buttonWidth = 32;
 		final valueWidth = 72;
 		final decreaseLeft = left + width - buttonWidth * 2 - valueWidth - 8;
@@ -2031,7 +2149,7 @@ final class CaxecraftEditorScreen {
 			environmentControl = control;
 			applyEnvironmentControl(control, EditorEnvironmentDirection.Decrease);
 		}
-		Raylib.DrawTextString(environmentControlValue(locale, control), decreaseLeft + buttonWidth + 6, top + 8, 15, CaxecraftPalette.selection());
+		ui.draw(environmentControlValue(locale, control), decreaseLeft + buttonWidth + 6, top + 8, 15, CaxecraftPalette.selection());
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + width - buttonWidth, top, buttonWidth, 34), "+").has(GuiResult.Pressed)) {
 			environmentControl = control;
 			applyEnvironmentControl(control, EditorEnvironmentDirection.Increase);
@@ -2165,7 +2283,7 @@ final class CaxecraftEditorScreen {
 		final buttonWidth = Std.int((width - valueWidth - gap * 2) / 2);
 		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, buttonWidth, 26), "-90").has(GuiResult.Pressed))
 			rotateSelectedObject(-90);
-		Raylib.DrawTextString('${yawDegrees} deg', left + buttonWidth + gap + 8, top + 6, 14, CaxecraftPalette.selection());
+		ui.draw('${yawDegrees} deg', left + buttonWidth + gap + 8, top + 6, 14, CaxecraftPalette.selection());
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + buttonWidth + gap * 2 + valueWidth, top, buttonWidth, 26), "+90").has(GuiResult.Pressed))
 			rotateSelectedObject(90);
 	}
@@ -2196,107 +2314,138 @@ final class CaxecraftEditorScreen {
 	 */
 	function drawLeavePrompt(locale:LocaleCursor, width:Int, height:Int):EditorScreenAction {
 		Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 210));
-		final panelWidth = 480;
-		final panelHeight = 262;
+		final panelWidth = LEAVE_PANEL_WIDTH;
+		final panelHeight = LEAVE_PANEL_HEIGHT;
 		final left = Std.int((width - panelWidth) / 2);
 		final top = Std.int((height - panelHeight) / 2);
 		Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTitle));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), left + 28, top + 44, 20, CaxecraftPalette.panelText());
+		ui.drawIn(uiCatalog.text(locale, discardingText ? UiMessage.EditorTextDiscardQuestion : UiMessage.EditorUnsavedChanges),
+			leaveQuestionText(width, height), CaxecraftPalette.panelText());
 		final buttonLeft = left + 28.0;
 		final buttonWidth = panelWidth - 56.0;
 		if (focusedButtonSized(EditorFocusTarget.KeepEditing, buttonLeft, top + 84, buttonWidth, 46.0, uiCatalog.text(locale, UiMessage.EditorKeepEditing)))
 			focusedControl = EditorFocusTarget.KeepEditing;
-		else if (focusedButtonSized(EditorFocusTarget.SaveAndLeave, buttonLeft, top + 140, buttonWidth, 46.0,
-			uiCatalog.text(locale, UiMessage.EditorSaveAndLeave)))
+		else if (!discardingText
+			&& focusedButtonSized(EditorFocusTarget.SaveAndLeave, buttonLeft, top + 140, buttonWidth, 46.0,
+				uiCatalog.text(locale, UiMessage.EditorSaveAndLeave)))
 			focusedControl = EditorFocusTarget.SaveAndLeave;
 		else if (focusedButtonSized(EditorFocusTarget.LeaveWithoutSaving, buttonLeft, top + 196, buttonWidth, 46.0,
-			uiCatalog.text(locale, UiMessage.EditorLeaveWithoutSaving)))
+			uiCatalog.text(locale, discardingText ? UiMessage.EditorTextDiscard : UiMessage.EditorLeaveWithoutSaving)))
 			focusedControl = EditorFocusTarget.LeaveWithoutSaving;
 		else
 			return StayInEditor;
 		return activateFocusedControl();
 	}
 
+	/** Read one device-neutral keyboard command without stealing text-box input. */
+	function readKeyboardNavigation():NavigationCommand {
+		if (Raylib.IsKeyPressed(KeyboardKey.Tab))
+			return navigationForKey(KeyboardKey.Tab);
+		if (Raylib.IsKeyPressed(KeyboardKey.Up))
+			return navigationForKey(KeyboardKey.Up);
+		if (Raylib.IsKeyPressed(KeyboardKey.Down))
+			return navigationForKey(KeyboardKey.Down);
+		if (Raylib.IsKeyPressed(KeyboardKey.Left))
+			return navigationForKey(KeyboardKey.Left);
+		if (Raylib.IsKeyPressed(KeyboardKey.Right))
+			return navigationForKey(KeyboardKey.Right);
+		if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+			return navigationForKey(KeyboardKey.Escape);
+		if (Raylib.IsKeyPressed(KeyboardKey.Enter))
+			return navigationForKey(KeyboardKey.Enter);
+		if (Raylib.IsKeyPressed(KeyboardKey.Space))
+			return navigationForKey(KeyboardKey.Space);
+		return NavigationCommand.None;
+	}
+
 	/**
-	 * Read one device-neutral keyboard command without stealing text-box input.
+	 * Translate one pressed key for the panel that is open.
 	 *
 	 * Tab moves forward and Shift-Tab moves backward. Enter or Space activates
-	 * the focused control. While the World Name buffer is editing, Raygui keeps
-	 * those keys so Enter can finish text entry instead of pressing a toolbar
-	 * action in the same frame.
+	 * the focused control. While a text field is open, every key belongs to that
+	 * field and the result is `None`.
 	 */
-	function readKeyboardNavigation():NavigationCommand {
-		if (textWorkspaceOpen) {
-			final lineEditor = textLineEditor;
-			if (lineEditor != null && lineEditor.isEditing()) {
-				if (Raylib.IsKeyPressed(KeyboardKey.Enter)
-					|| Raylib.IsKeyPressed(KeyboardKey.Escape)
-					|| Raylib.IsKeyPressed(KeyboardKey.Tab)) {
-					lineEditor.setEditing(false);
-					commitTextLine();
-				}
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-				return NavigationCommand.Cancel;
-			if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-				return NavigationCommand.Confirm;
+	function navigationForKey(key:KeyboardKey):NavigationCommand {
+		final field = openField();
+		if (field != NoOpenField) {
+			applyFieldKey(field, key);
 			return NavigationCommand.None;
 		}
-		if (assetBrowserOpen) {
+		if (assetBrowserOpen && key == KeyboardKey.Tab) {
 			final search = assetSearch;
-			if (search != null && search.isEditing()) {
-				if (Raylib.IsKeyPressed(KeyboardKey.Enter)
-					|| Raylib.IsKeyPressed(KeyboardKey.Escape)
-					|| Raylib.IsKeyPressed(KeyboardKey.Tab))
-					search.setEditing(false);
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
+			if (search != null)
+				search.setEditing(true);
+			return NavigationCommand.None;
+		}
+		final sideways = assetBrowserOpen || environmentPanelOpen;
+		return switch key {
+			case Tab if (!textWorkspaceOpen):
+				final backward = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+				backward ? NavigationCommand.Up : NavigationCommand.Down;
+			case Up if (textWorkspaceOpen || sideways): NavigationCommand.Up;
+			case Down if (textWorkspaceOpen || sideways): NavigationCommand.Down;
+			case Left if (sideways): NavigationCommand.Left;
+			case Right if (sideways): NavigationCommand.Right;
+			case Escape: NavigationCommand.Cancel;
+			case Enter | Space: NavigationCommand.Confirm;
+			case _: NavigationCommand.None;
+		};
+	}
+
+	/**
+	 * Name the visible text field that is being typed in.
+	 *
+	 * This is the one answer to "does a key belong to text?". A field behind an
+	 * open panel does not count, because the creator cannot see it.
+	 */
+	function openField():EditorOpenField {
+		if (leavePromptOpen)
+			return NoOpenField;
+		if (textWorkspaceOpen)
+			return isTyping(textLineEditor) ? TextLineField : NoOpenField;
+		if (assetBrowserOpen)
+			return isTyping(assetSearch) ? AssetSearchField : NoOpenField;
+		if (flowDefinitionsOpen)
+			return isTyping(flowDefinitionName) ? RuleNameField : NoOpenField;
+		if (environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen())
+			return NoOpenField;
+		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : NoOpenField;
+	}
+
+	static function isTyping(field:Null<GuiTextBoxState>):Bool
+		return field != null && field.isEditing();
+
+	/**
+	 * Handle the keys that end typing. Raygui itself handles Enter in a name.
+	 *
+	 * Escape puts the last accepted name back. A text line and the asset search
+	 * have no such older value, so Enter, Escape, and Tab all just finish them.
+	 */
+	function applyFieldKey(field:EditorOpenField, key:KeyboardKey):Void {
+		final finishes = key == KeyboardKey.Enter || key == KeyboardKey.Escape || key == KeyboardKey.Tab;
+		switch field {
+			case TextLineField if (finishes):
+				final line = textLineEditor;
+				if (line != null)
+					line.setEditing(false);
+				commitTextLine();
+			case AssetSearchField if (finishes):
+				final search = assetSearch;
 				if (search != null)
-					search.setEditing(true);
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Left))
-				return NavigationCommand.Left;
-			if (Raylib.IsKeyPressed(KeyboardKey.Right))
-				return NavigationCommand.Right;
-			if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-				return NavigationCommand.Cancel;
-			if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-				return NavigationCommand.Confirm;
-			return NavigationCommand.None;
+					search.setEditing(false);
+			case RuleNameField if (key == KeyboardKey.Escape):
+				cancelFlowDefinitionRename();
+			case ObjectNameField if (key == KeyboardKey.Escape):
+				restoreObjectName();
+			case WorldNameField if (key == KeyboardKey.Escape):
+				final name = worldName;
+				final draft = presentationDraft;
+				if (name != null)
+					name.setEditing(false);
+				if (draft != null)
+					syncWorldName(draft.title);
+			case _:
 		}
-		final name = worldName;
-		if (name != null && name.isEditing())
-			return NavigationCommand.None;
-		if (environmentPanelOpen) {
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Left))
-				return NavigationCommand.Left;
-			if (Raylib.IsKeyPressed(KeyboardKey.Right))
-				return NavigationCommand.Right;
-		}
-		if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
-			final backward = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-			return backward ? NavigationCommand.Up : NavigationCommand.Down;
-		}
-		if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-			return NavigationCommand.Cancel;
-		if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-			return NavigationCommand.Confirm;
-		return NavigationCommand.None;
 	}
 
 	/** True for one platform save chord without consuming ordinary text input. */
@@ -2328,6 +2477,9 @@ final class CaxecraftEditorScreen {
 	public function applyNavigation(command:NavigationCommand):EditorScreenAction {
 		if (leavePromptOpen) {
 			switch command {
+				case Up | Left | Right | Down if (discardingText):
+					// This question has two answers, so every direction reaches the other one.
+					focusedControl = focusedControl == EditorFocusTarget.KeepEditing ? EditorFocusTarget.LeaveWithoutSaving : EditorFocusTarget.KeepEditing;
 				case Up | Left:
 					focusedControl = moveFocus(focusedControl, Backward);
 				case Right | Down:
@@ -2557,7 +2709,10 @@ final class CaxecraftEditorScreen {
 			case SaveAndLeave:
 				return saveAndLeave();
 			case LeaveWithoutSaving:
-				return LeaveEditor;
+				if (!discardingText)
+					return LeaveEditor;
+				keepEditing();
+				resetTextWorkspace();
 		}
 		return StayInEditor;
 	}
@@ -2565,19 +2720,19 @@ final class CaxecraftEditorScreen {
 	/**
 	 * Save this world in the player's folder.
 	 *
-	 * A save first takes the changes from the Text workspace and from the text
-	 * boxes that are still open. Text that cannot be applied does not stop the
-	 * save, because the rest of the world is safe on disk then. The status line
-	 * says that the text is not included, and the result is false. Rejection
-	 * keeps the draft, its history, and the file from the last good save.
+	 * A save first takes the changes from an open Text workspace and from name
+	 * fields that are still open. Text with a mistake does not stop the save,
+	 * because the rest of the world is safe on disk then. The Text workspace says
+	 * that this text is not saved, and the result is false. A refused name stops
+	 * the save, and the message names the field. Rejection keeps the draft, its
+	 * history, and the file from the last good save.
 	 */
 	function requestSave():Bool {
 		final document = textDocument;
-		final textIncluded = document == null || !document.isDirty() || applyTextWorkspace();
-		if (!commitOpenNames()) {
-			notice = SaveFailed;
+		final lineKept = commitOpenTextLine();
+		final textIncluded = document == null || (lineKept && !document.isDirty()) || (applyTextWorkspace() && lineKept);
+		if (!commitOpenNames())
 			return false;
-		}
 		final shownNumber = world.worldNumber();
 		return switch world.save() {
 			case CreatorWorldSaved(number, manifestCurrent):
@@ -2587,7 +2742,9 @@ final class CaxecraftEditorScreen {
 				focusedControl = EditorFocusTarget.Save;
 				if (number != shownNumber)
 					movedNumber = number;
-				notice = !textIncluded ? InvalidReason(UiMessage.EditorSaveTextWaiting) : number == shownNumber ? Saved : SavedAsNumber(number);
+				notice = number == shownNumber ? Saved : SavedAsNumber(number);
+				if (!textIncluded)
+					textNotice = TextNotSaved;
 				textIncluded;
 			case CreatorWorldUnreadable:
 				Sys.println("caxecraft: world save refused: the draft does not open again");
@@ -2603,20 +2760,81 @@ final class CaxecraftEditorScreen {
 		};
 	}
 
-	/** Finish typing in every open name field, so visible text is never left behind. */
+	/**
+		Finish typing in every open name field, so visible text is never left behind.
+
+		False means that a name was refused. Its text stays in the field, and
+		`notice` names that field.
+	**/
 	function commitOpenNames():Bool {
 		final name = worldName;
 		if (name != null && name.isEditing()) {
 			name.setEditing(false);
-			if (!commitWorldName(name.text()))
+			if (!commitWorldName(name.text())) {
+				notice = SaveFailed;
 				return false;
+			}
 		}
-		final selectedName = objectName;
-		if (selectedName != null && selectedName.isEditing()) {
-			selectedName.setEditing(false);
-			if (!commitObjectName(selectedName.text()))
-				return false;
-		}
+		return commitOpenObjectName() && commitOpenRuleName();
+	}
+
+	/** True while the object field holds text that the world has not accepted. */
+	function objectNameIsOpen():Bool
+		return isTyping(objectName) || objectNameRefused;
+
+	/** Apply the object name that is being typed; false keeps it in its field. */
+	function commitOpenObjectName():Bool {
+		final name = objectName;
+		if (name == null || !objectNameIsOpen())
+			return true;
+		name.setEditing(false);
+		return commitObjectName(name.text());
+	}
+
+	/** Drop the open text and its refusal. The next drawn object fills the field. */
+	function forgetObjectName():Void {
+		final name = objectName;
+		if (name != null)
+			name.setEditing(false);
+		objectNameTarget = null;
+		objectNameRefused = false;
+	}
+
+	/**
+	 * Return the inspector width for this window, or zero while it is hidden.
+	 *
+	 * A narrow window keeps its space for the world. A refused name is the
+	 * exception, because the creator must see the field to repair it.
+	 */
+	function inspectorWidthFor(width:Int):Int {
+		final hasSelection = selection != null || selectedObjectIndex() >= 0;
+		final wanted = shouldShowInspector(workspaceView == BuildView, hasSelection, detailsOpen, worldListOpen);
+		return wanted && (width >= 900 || objectNameRefused) ? 250 : 0;
+	}
+
+	/**
+	 * Apply a typed object name when its field is no longer drawn.
+	 *
+	 * A smaller window or another view can hide the field while text is open. A
+	 * hidden field must not take the keys. A refused name opens the field again.
+	 */
+	function finishHiddenObjectName(width:Int):Void {
+		final hidden = buildPointerState == EditorBuildPointerState.Captured || inspectorWidthFor(width) == 0;
+		if (hidden && isTyping(objectName))
+			commitOpenObjectName();
+	}
+
+	/** Discard typed text and show the object's accepted name again. */
+	function restoreObjectName():Void {
+		final id = objectNameTarget;
+		forgetObjectName();
+		if (id != null)
+			syncObjectName(id);
+		notice = Ready;
+	}
+
+	/** Apply the rule name that is being typed; false keeps its field open. */
+	function commitOpenRuleName():Bool {
 		final ruleName = flowDefinitionName;
 		return switch flowDefinitionRenameTarget {
 			case NoFlowDefinitionRename: true;
@@ -2624,8 +2842,9 @@ final class CaxecraftEditorScreen {
 		};
 	}
 
-	/** Close the question and stay with the same draft. */
+	/** Close the question and stay with the same draft and the same typed text. */
 	function keepEditing():Void {
+		discardingText = false;
 		leavePromptOpen = false;
 		leavingClosesGame = false;
 		focusedControl = EditorFocusTarget.Back;
@@ -2638,14 +2857,25 @@ final class CaxecraftEditorScreen {
 			final reason = notice;
 			keepEditing();
 			notice = reason;
-			final document = textDocument;
-			// The Text workspace shows which line must be repaired first.
-			if (document != null && document.isDirty())
-				textWorkspaceOpen = true;
+			showSaveProblem();
 			return StayInEditor;
 		}
 		leavingClosesGame = closesGame;
 		return LeaveEditor;
+	}
+
+	/** Close panels that hide the reason, but keep one that holds unfinished typing. */
+	function showSaveProblem():Void {
+		final document = textDocument;
+		textWorkspaceOpen = textWorkspaceOpen && document != null && (document.isDirty() || textNotice == TextNotSaved);
+		assetBrowserOpen = false;
+		environmentPanelOpen = false;
+		flowCardLibraryTarget = NoFlowCardPanel;
+		flowDocumentPickMode = NoFlowDocumentPanel;
+		flowDefinitionsOpen = switch flowDefinitionRenameTarget {
+			case NoFlowDefinitionRename: false;
+			case _: flowDefinitionsOpen;
+		};
 	}
 
 	/** Close the nearest presentation layer before offering to leave the draft. */
@@ -2664,6 +2894,10 @@ final class CaxecraftEditorScreen {
 		}
 		if (activeTool != EditorTool.SelectTool) {
 			setActiveTool(EditorTool.SelectTool);
+			return StayInEditor;
+		}
+		if (objectNameIsOpen()) {
+			restoreObjectName();
 			return StayInEditor;
 		}
 		if (detailsOpen) {
@@ -2763,8 +2997,8 @@ final class CaxecraftEditorScreen {
 
 	/** Open asset discovery and release the mouse from direct world control. */
 	function openAssetBrowser():Void {
-		if (textWorkspaceOpen)
-			closeTextWorkspace();
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
 		setBuildPointerState(EditorBuildPointerState.Released);
 		assetBrowserOpen = true;
 		focusedControl = EditorFocusTarget.CatalogObjectTool;
@@ -2965,8 +3199,8 @@ final class CaxecraftEditorScreen {
 
 	/** Open the environment modal at its explicit enabled control. */
 	function openEnvironmentPanel():Void {
-		if (textWorkspaceOpen)
-			closeTextWorkspace();
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
 		setBuildPointerState(EditorBuildPointerState.Released);
 		environmentPanelOpen = true;
 		environmentControl = firstEnvironmentControl();
@@ -3059,15 +3293,12 @@ final class CaxecraftEditorScreen {
 	/** Leave immediately only when nothing would be lost. */
 	function requestLeave():EditorScreenAction {
 		setBuildPointerState(EditorBuildPointerState.Released);
-		final line = textLineEditor;
-		if (line != null && line.isEditing()) {
-			line.setEditing(false);
-			commitTextLine();
-		}
-		// A refused name is still on the screen, so leaving would lose it silently.
-		if (commitOpenNames() && !isDirty())
+		// A refused name or line is still on the screen, so leaving would lose it silently.
+		final lineKept = commitOpenTextLine();
+		if (commitOpenNames() && lineKept && !isDirty())
 			return LeaveEditor;
 		leavePromptOpen = true;
+		discardingText = false;
 		focusedControl = EditorFocusTarget.KeepEditing;
 		return StayInEditor;
 	}
@@ -3107,25 +3338,40 @@ final class CaxecraftEditorScreen {
 		selectObject(objectGizmos[index].id);
 	}
 
-	/** Select one authored object through the shared semantic workspace target. */
-	function selectObject(id:ScenarioId):Void {
+	/**
+	 * Change what is selected. Every way of selecting must come through here.
+	 *
+	 * The name field belongs to the selected object, and the next selection fills
+	 * it again. So a typed name is applied first. A refused name keeps the old
+	 * selection, because the creator could not see or repair the name otherwise.
+	 */
+	function changeSelection(target:EditorSelection):Bool {
 		final current = session;
-		final index = objectIndex(id);
-		if (current == null || index < 0)
-			return;
-		objectGrab = NoObjectGrab;
-		switch current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(id))}) {
+		if (current == null || !commitOpenObjectName())
+			return false;
+		return switch current.select({baseRevision: current.revision(), selection: target}) {
 			case SelectionApplied(_, _) | SelectionUnchanged(_, _):
 				syncSelection(current.selectedBounds());
-				objectList = new GuiListViewState(index);
-				final world = projection;
-				final currentCamera = camera;
-				if (world != null && currentCamera != null && cameraMode(currentCamera) == EditorCameraMode.OrbitCamera)
-					camera = retargetOrbitCamera(currentCamera, cameraFocus(world).target);
 				notice = Ready;
+				true;
 			case SelectionRejected(_, _):
 				notice = Invalid;
-		}
+				false;
+		};
+	}
+
+	/** Select one authored object through the shared semantic workspace target. */
+	function selectObject(id:ScenarioId):Void {
+		if (objectIndex(id) < 0)
+			return;
+		objectGrab = NoObjectGrab;
+		if (!changeSelection(NodeSelection(ObjectNode(id))))
+			return;
+		objectList = new GuiListViewState(objectIndex(id));
+		final world = projection;
+		final currentCamera = camera;
+		if (world != null && currentCamera != null && cameraMode(currentCamera) == EditorCameraMode.OrbitCamera)
+			camera = retargetOrbitCamera(currentCamera, cameraFocus(world).target);
 	}
 
 	/**
@@ -3404,7 +3650,6 @@ final class CaxecraftEditorScreen {
 		switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(plan.commands)}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
-				objectNameTarget = null;
 				syncSelection(current.selectedBounds());
 				objectList = new GuiListViewState(-1);
 				detailsOpen = false;
@@ -3625,20 +3870,23 @@ final class CaxecraftEditorScreen {
 		return switch current.mutate({baseRevision: current.revision(), mutation: Apply(RenameObject(before, after))}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
-				objectNameTarget = after;
+				objectNameRefused = false;
 				notice = Ready;
 				refreshProjection(false, KeepTerrain);
 				selectObject(after);
+				objectNameTarget = after;
 				true;
 			case MutationUnchanged(_, _):
-				objectNameTarget = before;
-				syncObjectName(before);
+				objectNameRefused = false;
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
-				objectNameTarget = null;
-				syncObjectName(before);
-				notice = Invalid;
+				// The typed name stays in the field, so the creator can repair it.
+				objectNameRefused = true;
+				// Build hides the field while the pointer looks around or the details are closed.
+				detailsOpen = true;
+				setBuildPointerState(EditorBuildPointerState.Released);
+				notice = InvalidReason(UiMessage.EditorObjectNameRefused);
 				false;
 		};
 	}
@@ -3732,7 +3980,7 @@ final class CaxecraftEditorScreen {
 					final cellTop = grid.top + bounds.origin.z * grid.cellSize;
 					Raylib.DrawRectangleLines(cellLeft + 2, cellTop + 2, bounds.size.width * grid.cellSize - 4, bounds.size.depth * grid.cellSize - 4,
 						Color.rgba(236, 114, 255));
-					Raylib.DrawTextString(ruleId.text(), cellLeft + 4, cellTop + 4, 10, Color.rgba(255, 210, 255));
+					ui.draw(ruleId.text(), cellLeft + 4, cellTop + 4, 10, Color.rgba(255, 210, 255));
 				case ResolvedZoneRule(_, _, _) | UnresolvedZoneRule(_, _):
 			}
 		if (hover != null) {
@@ -3870,8 +4118,9 @@ final class CaxecraftEditorScreen {
 		final inside = mouseX >= left && mouseY >= top && mouseX < left + width && mouseY < top + height;
 		final overHotbar = buildPointerState == EditorBuildPointerState.Released
 			&& buildHotbarSlotAt(buildHotbarLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), 16), mouseX, mouseY) != 0;
-		final name = worldName;
-		final pointerAvailable = inside && !overHotbar && Raylib.IsWindowFocused() && (name == null || !name.isEditing());
+		// The click that ends typing does not also grab the pointer or pick a tool.
+		final typing = openField() != NoOpenField;
+		final pointerAvailable = inside && !overHotbar && Raylib.IsWindowFocused() && !typing;
 		final leftPressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
 		final rightPressed = Raylib.IsMouseButtonPressed(MouseButton.Right);
 		final capturePressed = buildPointerState == EditorBuildPointerState.Released && pointerAvailable && (leftPressed || rightPressed);
@@ -3879,12 +4128,10 @@ final class CaxecraftEditorScreen {
 			setBuildPointerState(nextPointerState(buildPointerState, true, true, true, false));
 		final captureFrame = buildPointerState == EditorBuildPointerState.Captured && buildCaptureFramePending;
 		buildCaptureFramePending = false;
-		final cameraInputEnabled = buildPointerState == EditorBuildPointerState.Captured
-			&& Raylib.IsWindowFocused()
-			&& (name == null || !name.isEditing());
+		final cameraInputEnabled = buildPointerState == EditorBuildPointerState.Captured && Raylib.IsWindowFocused() && !typing;
 		final wheel = cameraInputEnabled ? Raylib.GetMouseWheelMove().toFloat() : 0.0;
 		final wheelDirection = wheel > 0.0 ? -1 : wheel < 0.0 ? 1 : 0;
-		final hotbarInputEnabled = Raylib.IsWindowFocused() && (name == null || !name.isEditing());
+		final hotbarInputEnabled = Raylib.IsWindowFocused() && !typing;
 		if (hotbarInputEnabled)
 			selectBuildHotbarTool(wheelDirection);
 		if (cameraInputEnabled && activeTool == PaintTool) {
@@ -4118,12 +4365,12 @@ final class CaxecraftEditorScreen {
 		if (aiming && selectedObjectIndex() >= 0) {
 			final shortcutText = '${uiCatalog.text(locale, UiMessage.EditorDuplicate)}: CTRL/CMD+D  ·  ${uiCatalog.text(locale, UiMessage.EditorDelete)}: BACKSPACE';
 			Raylib.DrawRectangle(left + 8, top + height - 28, width - 16, 22, Color.rgba(8, 20, 24));
-			Raylib.DrawTextString(shortcutText, left + 14, top + height - 24, 14, CaxecraftPalette.hudText());
+			ui.draw(shortcutText, left + 14, top + height - 24, 14, CaxecraftPalette.hudText());
 		}
 		if (flowWorldPickActive()) {
 			final pickText = uiCatalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []);
 			Raylib.DrawRectangle(left + 8, top + height - 54, width - 16, 22, Color.rgba(8, 20, 24));
-			Raylib.DrawTextString(pickText, left + 14, top + height - 50, 14, CaxecraftPalette.selection());
+			ui.draw(pickText, left + 14, top + height - 50, 14, CaxecraftPalette.selection());
 		}
 		if (aiming) {
 			final centerX = left + Std.int(width / 2);
@@ -4163,9 +4410,7 @@ final class CaxecraftEditorScreen {
 		Raylib.DrawRectangle(left, centerY + 20, width, 30, Color.rgba(8, 20, 24));
 		Raylib.DrawRectangleLines(left, centerY + 20, width, 30, CaxecraftPalette.selection());
 		final tool = immersiveToolLabel(locale, activeTool);
-		Raylib.DrawTextString('${uiCatalog.text(locale, UiMessage.EditorBuild)}  ·  $tool  ·  $label', left
-			+ 12, centerY
-			+ 27, 16, CaxecraftPalette.hudText());
+		ui.draw('${uiCatalog.text(locale, UiMessage.EditorBuild)}  ·  $tool  ·  $label', left + 12, centerY + 27, 16, CaxecraftPalette.hudText());
 	}
 
 	/** Draw a compact high-contrast target at the captured Build ray origin. */
@@ -4299,17 +4544,12 @@ final class CaxecraftEditorScreen {
 				notice = toolErrorNotice(error);
 				false;
 			case ToolSelectionReady(bounds):
-				switch current.select({baseRevision: current.revision(), selection: VoxelSelection(bounds)}) {
-					case SelectionApplied(_, _) | SelectionUnchanged(_, _):
-						syncSelection(current.selectedBounds());
-						detailsOpen = false;
-						invalidatePreview();
-						notice = Ready;
-						true;
-					case SelectionRejected(_, _):
-						notice = Invalid;
-						false;
+				final selected = changeSelection(VoxelSelection(bounds));
+				if (selected) {
+					detailsOpen = false;
+					invalidatePreview();
 				}
+				selected;
 			case ToolCommandReady(value):
 				switch current.mutate({baseRevision: current.revision(), mutation: Apply(value)}) {
 					case MutationApplied(_, _, _, _, _, _):
@@ -4381,6 +4621,7 @@ final class CaxecraftEditorScreen {
 			flowRules = [];
 			zoneRuleLinks = [];
 			flowOverlaps = [];
+			lostTalk = null;
 			environment = null;
 			camera = null;
 			syncSelection(null);
@@ -4475,6 +4716,7 @@ final class CaxecraftEditorScreen {
 			flowRules = draft.flowRules;
 			zoneRuleLinks = draft.zoneRuleLinks;
 			flowOverlaps = draft.flowOverlaps;
+			lostTalk = draft.lostTalk;
 			final labels:Array<String> = [];
 			for (gizmo in objectGizmos)
 				labels.push(gizmo.id.text());
@@ -4527,6 +4769,10 @@ final class CaxecraftEditorScreen {
 					case NoEditorSelection | VoxelSelection(_) | NodeSelection(_): -1;
 				};
 		};
+		// Delete, Undo, and Redo can take away the object whose name is open.
+		final named = objectNameTarget;
+		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
+			forgetObjectName();
 	}
 
 	/** Combine copied non-terrain details with the retained world projection. */
@@ -4543,7 +4789,8 @@ final class CaxecraftEditorScreen {
 			flowRuleCount: details.flowRuleCount,
 			flowRules: details.flowRules,
 			zoneRuleLinks: details.zoneRuleLinks,
-			flowOverlaps: details.flowOverlaps
+			flowOverlaps: details.flowOverlaps,
+			lostTalk: details.lostTalk
 		};
 	}
 
@@ -4563,6 +4810,7 @@ final class CaxecraftEditorScreen {
 			case Literal(value):
 				name.replace(value);
 			case Message(_):
+				name.clear();
 		}
 	}
 
@@ -4575,6 +4823,7 @@ final class CaxecraftEditorScreen {
 		if (current != null && current.text() == id.text())
 			return;
 		objectNameTarget = id;
+		objectNameRefused = false;
 		name.setEditing(false);
 		name.replace(id.text());
 	}
@@ -4702,38 +4951,329 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
-	 * Save as a child does, with changes that wait in the closed Text workspace.
+	 * Save as a child does, with typing that was not confirmed in each kind of field.
 	 *
-	 * `applyPilotTextAuthoring` leaves one broken line there. The first save must
-	 * say that this text is missing. After Reset, a good line must reach the saved
-	 * world without a visit to the Text workspace.
+	 * Every part starts from a clean saved world and leaves one. A failed part
+	 * prints its name, and the others still run.
 	 */
 	public function applyPilotSave():Bool {
-		final current = session;
-		final lineEditor = textLineEditor;
-		if (current == null || lineEditor == null || requestSave() || world.hasUnsavedChanges())
-			return false;
-		final saidSo = switch notice {
-			case InvalidReason(UiMessage.EditorSaveTextWaiting): true;
-			case _: false;
-		};
-		if (!saidSo || !resetTextWorkspace())
-			return false;
 		// The last picture of this pilot shows the card library, so keep it open.
 		final openCards = flowCardLibraryTarget;
+		final selectedIndex = selectedObjectIndex();
+		var passed = pilotSavePart("text with a mistake", pilotSavesAroundBrokenText());
+		passed = pilotSavePart("text, then a world name", pilotSavesTextAndWorldName()) && passed;
+		passed = pilotSavePart("object name", pilotSavesObjectName()) && passed;
+		passed = pilotSavePart("rule name", pilotSavesRuleName()) && passed;
+		passed = pilotSavePart("another object", pilotKeepsNameOfOtherObject()) && passed;
+		passed = pilotSavePart("typed keys", pilotKeepsKeysInFields()) && passed;
+		passed = pilotSavePart("hidden names", pilotFreesHiddenNames()) && passed;
+		flowCardLibraryTarget = openCards;
+		if (selectedIndex >= 0)
+			selectObject(objectGizmos[selectedIndex].id);
+		focusedControl = EditorFocusTarget.Save;
+		return passed;
+	}
+
+	/** Name one failed part, then return to an ordinary screen for the next one. */
+	function pilotSavePart(name:String, passed:Bool):Bool {
+		if (!passed)
+			Sys.println('caxecraft: editor save pilot failed: $name');
+		resetTextWorkspace();
+		textWorkspaceOpen = false;
+		flowDefinitionsOpen = false;
+		cancelFlowDefinitionRename();
+		keepEditing();
+		return passed;
+	}
+
+	/** Replace the end of one source line without confirming it, as before a click on Close. */
+	function pilotTypeTextLine(prefix:String, removed:Int, suffix:String):Bool {
 		openTextWorkspace();
 		final document = textDocument;
-		if (document == null)
+		final lineEditor = textLineEditor;
+		if (!textWorkspaceOpen || document == null || lineEditor == null)
 			return false;
-		selectTextLine(pilotTextLineStartingWith(document, "title "));
-		if (!lineEditor.replace('title literal "Saved from text"'))
+		final index = pilotTextLineStartingWith(document, prefix);
+		final line = document.lineAt(index);
+		if (line == null)
 			return false;
-		closeTextWorkspace();
-		flowCardLibraryTarget = openCards;
-		return document.isDirty()
-			&& requestSave()
-			&& !isDirty()
-			&& current.canonicalDraft().toString().indexOf('title literal "Saved from text"') >= 0;
+		selectTextLine(index);
+		if (!lineEditor.replace(line.substr(0, line.length - removed) + suffix))
+			return false;
+		lineEditor.setEditing(true);
+		return true;
+	}
+
+	/** Text with a mistake cannot close, and only the rest reaches the disk. */
+	function pilotSavesAroundBrokenText():Bool {
+		if (!requestSave() || !pilotTypeTextLine("end-map", 0, " broken"))
+			return false;
+		cancelEditorAction();
+		openAssetBrowser();
+		final document = textDocument;
+		if (!textWorkspaceOpen || assetBrowserOpen || document == null || !document.isDirty() || textNotice != TextInvalid)
+			return false;
+		final staysOpen = switch saveAndLeave() {
+			case StayInEditor: textWorkspaceOpen && document.isDirty();
+			case LeaveEditor | StartTestPlay(_): false;
+		};
+		if (!staysOpen || textNotice != TextNotSaved || world.hasUnsavedChanges())
+			return false;
+		// Reset is the way out that the message names. It asks, and Escape keeps the text.
+		requestTextReset();
+		applyNavigation(NavigationCommand.Cancel);
+		if (leavePromptOpen || !document.isDirty())
+			return false;
+		requestTextReset();
+		if (!leavePromptOpen || !document.isDirty())
+			return false;
+		applyNavigation(NavigationCommand.Down);
+		applyNavigation(NavigationCommand.Confirm);
+		return textWorkspaceOpen && !isDirty() && closeTextWorkspace() && !textWorkspaceOpen;
+	}
+
+	/** Valid text is applied at Close, so a name typed later cannot replace it. */
+	function pilotSavesTextAndWorldName():Bool {
+		final current = session;
+		final name = worldName;
+		if (current == null || name == null || !name.replace("Typed first"))
+			return false;
+		name.setEditing(true);
+		// Opening the text applies the open name, so the text already holds it.
+		if (!pilotTypeTextLine("  sun ", 1, "1") || name.isEditing() || current.canonicalDraft().toString().indexOf('"Typed first"') < 0)
+			return false;
+		final document = textDocument;
+		final sun = document == null ? null : document.lineAt(textSelectedLine);
+		if (sun == null || !closeTextWorkspace() || !name.replace("Typed at last"))
+			return false;
+		name.setEditing(true);
+		if (!requestSave() || isDirty() || name.text() != "Typed at last")
+			return false;
+		final saved = current.canonicalDraft().toString();
+		return saved.indexOf('title literal "Typed at last"') >= 0 && saved.indexOf(sun.substr(0, sun.length - 1) + "1\n") >= 0;
+	}
+
+	/** A refused object name stays visible and stops every Save until it is repaired. */
+	function pilotSavesObjectName():Bool {
+		final name = objectName;
+		if (name == null || !applyPilotSelectFirstObject())
+			return false;
+		final before = objectGizmos[0].id;
+		syncObjectName(before);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		if (requestSave() || requestSave() || name.text() != "wrong name")
+			return false;
+		final named = switch notice {
+			case InvalidReason(UiMessage.EditorObjectNameRefused): true;
+			case _: false;
+		};
+		if (!named || !name.replace("repaired.name"))
+			return false;
+		name.setEditing(true);
+		if (!requestSave() || objectIndex(new ScenarioId("repaired.name")) < 0 || !name.replace(before.text()))
+			return false;
+		name.setEditing(true);
+		return requestSave() && objectIndex(before) >= 0;
+	}
+
+	/** Selecting another object applies a typed name first, and a refused name stops it. */
+	function pilotKeepsNameOfOtherObject():Bool {
+		final name = objectName;
+		if (name == null || objectGizmos.length < 2)
+			return false;
+		final before = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		selectObject(before);
+		syncObjectName(before);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		selectObject(other);
+		detailsOpen = false;
+		// The next Save shows the field again, although More Details was closed.
+		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name")
+			return false;
+		if (!name.replace("typed.name"))
+			return false;
+		name.setEditing(true);
+		selectObject(other);
+		if (objectIndex(new ScenarioId("typed.name")) < 0 || selectedObjectIndex() != objectIndex(other))
+			return false;
+		selectObject(new ScenarioId("typed.name"));
+		syncObjectName(new ScenarioId("typed.name"));
+		if (!name.replace(before.text()))
+			return false;
+		name.setEditing(true);
+		return requestSave() && objectIndex(before) >= 0;
+	}
+
+	/** A key that means "confirm" elsewhere stays with the text in every field. */
+	function pilotKeepsKeysInFields():Bool {
+		final draft = currentDraftScenario();
+		final current = session;
+		final rule = flowDefinitionName;
+		if (draft == null || current == null || rule == null || draft.flow.variables.length == 0 || !applyPilotSelectFirstObject())
+			return false;
+		syncObjectName(objectGizmos[0].id);
+		final revision = current.revision();
+		var passed = pilotFieldKeepsKeys(worldName, "typed world") && pilotFieldKeepsKeys(objectName, "typed.object");
+		openAssetBrowser();
+		passed = pilotFieldKeepsKeys(assetSearch, "typed search", false) && passed;
+		closeAssetBrowser();
+		openTextWorkspace();
+		passed = pilotFieldKeepsKeys(textLineEditor, "typed line", false) && passed;
+		resetTextWorkspace();
+		textWorkspaceOpen = false;
+		openFlowDefinitions();
+		final target = VariableDefinitionRename(draft.flow.variables[0].id);
+		beginFlowDefinitionRename(target);
+		passed = pilotFieldKeepsKeys(rule, "typed.rule") && passed;
+		// A mouse press outside the field ends typing. Cancel must still discard the name.
+		beginFlowDefinitionRename(target);
+		if (!rule.replace("typed.rule"))
+			return false;
+		rule.setEditing(false);
+		applyFlowDefinitionPanelAction(finishedNameAction(target, rule.text(), false));
+		applyFlowDefinitionPanelAction(CancelFlowDefinitionRename);
+		return passed && pilotCoveredFieldsKeepNoKeys() && current.revision() == revision;
+	}
+
+	/** A field behind a panel or behind the leave question gets no keys. */
+	function pilotCoveredFieldsKeepNoKeys():Bool {
+		final world = worldName;
+		if (world == null)
+			return false;
+		flowDefinitionsOpen = false;
+		world.setEditing(true);
+		environmentPanelOpen = true;
+		final panel = navigationForKey(KeyboardKey.Space) == NavigationCommand.Confirm;
+		environmentPanelOpen = false;
+		leavePromptOpen = true;
+		final question = navigationForKey(KeyboardKey.Space) == NavigationCommand.Confirm;
+		leavePromptOpen = false;
+		world.setEditing(false);
+		return panel && question;
+	}
+
+	/** An object that goes away, or a field that is not drawn, leaves no open name behind. */
+	function pilotFreesHiddenNames():Bool {
+		final name = objectName;
+		if (name == null || objectGizmos.length < 2 || !applyPilotSelectFirstObject())
+			return false;
+		final before = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		final wide = 1280;
+		final narrow = 800;
+		duplicateSelectedObject();
+		if (!pilotRefuseSelectedName())
+			return false;
+		// Undo removes the copy together with its refused name.
+		undo();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		// Delete does the same.
+		selectObject(before);
+		duplicateSelectedObject();
+		if (!pilotRefuseSelectedName())
+			return false;
+		deleteSelectedObject();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		// Redo removes an object that was open again after an Undo.
+		selectObject(before);
+		duplicateSelectedObject();
+		final copy = objectGizmos[selectedObjectIndex()].id;
+		deleteSelectedObject();
+		undo();
+		selectObject(copy);
+		if (!pilotRefuseSelectedName())
+			return false;
+		redo();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		selectObject(before);
+		syncObjectName(before);
+		detailsOpen = true;
+		if (!name.replace("typed.name"))
+			return false;
+		name.setEditing(true);
+		finishHiddenObjectName(wide);
+		if (!name.isEditing())
+			return false;
+		finishHiddenObjectName(narrow);
+		final applied = objectIndex(new ScenarioId("typed.name"));
+		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		finishHiddenObjectName(narrow);
+		// A refused name brings its field back, even in the narrow window.
+		if (inspectorWidthFor(narrow) == 0 || name.text() != "wrong name" || !name.replace(before.text()))
+			return false;
+		return requestSave() && objectIndex(before) >= 0 && inspectorWidthFor(narrow) == 0;
+	}
+
+	/** Type a name that cannot be accepted, and try to save it. */
+	function pilotRefuseSelectedName():Bool {
+		final name = objectName;
+		final index = selectedObjectIndex();
+		if (name == null || index < 0)
+			return false;
+		syncObjectName(objectGizmos[index].id);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		return !requestSave() && objectNameRefused;
+	}
+
+	/** Select one object while its field is hidden. This must work, and so must Save. */
+	function pilotSelectsAndSaves(id:ScenarioId):Bool {
+		selectObject(id);
+		detailsOpen = false;
+		return selectedObjectIndex() == objectIndex(id) && requestSave();
+	}
+
+	/** Press the keys that work elsewhere in one field, then leave it with Escape. */
+	function pilotFieldKeepsKeys(field:Null<GuiTextBoxState>, value:String, escapeRestores:Bool = true):Bool {
+		if (field == null || !field.replace(value))
+			return false;
+		field.setEditing(true);
+		final keeps = navigationForKey(KeyboardKey.Space) == NavigationCommand.None && field.isEditing() && field.text() == value;
+		final escapes = navigationForKey(KeyboardKey.Escape) == NavigationCommand.None && !field.isEditing();
+		return keeps && escapes && (!escapeRestores || flowDefinitionsOpen || field.text() != value);
+	}
+
+	/** A half-typed rule name opens the leave question, and is saved when repaired. */
+	function pilotSavesRuleName():Bool {
+		final draft = currentDraftScenario();
+		final name = flowDefinitionName;
+		if (draft == null || name == null || draft.flow.variables.length == 0)
+			return false;
+		final before = draft.flow.variables[0].id;
+		openFlowDefinitions();
+		beginFlowDefinitionRename(VariableDefinitionRename(before));
+		if (!name.replace("mi regla"))
+			return false;
+		final asked = switch requestLeave() {
+			case StayInEditor: leavePromptOpen;
+			case LeaveEditor | StartTestPlay(_): false;
+		};
+		applyFlowDefinitionPanelAction(CloseFlowDefinitionPanel);
+		if (!asked || !flowDefinitionsOpen || requestSave() || name.text() != "mi regla")
+			return false;
+		final named = switch notice {
+			case InvalidReason(UiMessage.EditorRuleNameRefused): true;
+			case _: false;
+		};
+		if (!named || !name.replace("repaired.rule") || !requestSave())
+			return false;
+		final saved = currentDraftScenario();
+		if (saved != null)
+			for (variable in saved.flow.variables)
+				if (variable.id.text() == "repaired.rule")
+					return !isDirty();
+		return false;
 	}
 
 	/**
@@ -4868,7 +5408,8 @@ final class CaxecraftEditorScreen {
 	/** Open and search the browser while leaving its real modal visible to the pilot. */
 	public function applyPilotCatalogSearch():Bool {
 		final search = assetSearch;
-		if (projection == null || search == null)
+		// The picture before this step shows text with a mistake, which cannot close.
+		if (projection == null || search == null || !resetTextWorkspace())
 			return false;
 		search.clear();
 		assetQuery = "";

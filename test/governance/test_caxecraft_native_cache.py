@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CASE = ROOT / "examples/caxecraft"
 sys.path.insert(0, str(CASE))
+sys.path.insert(0, str(ROOT))
 
 from dev_native_cache import (  # noqa: E402
     DependencyRoot,
@@ -25,12 +26,40 @@ from dev_native_cache import (  # noqa: E402
     NativeCacheFailure,
 )
 import dev_native_cache as native
+from scripts.test.bounded_process import native_tool_timeout  # noqa: E402
+
+
+REAL_RUN = subprocess.run
 
 
 class CaxecraftNativeCacheTests(unittest.TestCase):
-    """Prove exact depfile hits/misses, corruption recovery, and link reuse."""
+    """Prove exact depfile hits/misses, corruption recovery, and link reuse.
+
+    These tests run real compilers. After the first command that reaches its
+    limit, the other tests here are skipped: that test has already failed, and
+    one hang must not cost the full limit again in every following test.
+    """
+
+    # Filled by ``run_or_stop`` with the first command that reached its limit.
+    stopped_by: list[str] = []
+
+    @classmethod
+    def run_or_stop(cls, *arguments, **options):
+        """Run one command and remember the first one that reaches its limit."""
+        try:
+            return REAL_RUN(*arguments, **options)
+        except subprocess.TimeoutExpired as error:
+            cls.stopped_by.append(str(error))
+            raise
 
     def setUp(self) -> None:
+        if self.stopped_by:
+            self.skipTest(f"an earlier native command reached its limit: {self.stopped_by[0]}")
+        watched = mock.patch.object(native.subprocess, "run", side_effect=self.run_or_stop)
+        watched.start()
+        self.addCleanup(watched.stop)
+        self.command_timeout = native_tool_timeout(
+            "native cache command", native.NATIVE_COMMAND_TIMEOUT_SECONDS)
         self.temporary = tempfile.TemporaryDirectory(prefix="hxc-native-cache-")
         self.root = Path(self.temporary.name)
         self.generated = self.root / "generated"
@@ -67,6 +96,9 @@ class CaxecraftNativeCacheTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
+        # An expected compiler error must not hide a command that never finished.
+        if self.stopped_by:
+            self.fail(f"a native command reached its limit: {self.stopped_by[0]}")
 
     def native_cache(
         self,
@@ -85,6 +117,7 @@ class CaxecraftNativeCacheTests(unittest.TestCase):
             dependency_roots=(DependencyRoot("generated", self.generated),),
             jobs=3,
             enabled=enabled,
+            command_timeout=self.command_timeout,
         )
 
     def sources(self):
@@ -250,6 +283,86 @@ class CaxecraftNativeCacheTests(unittest.TestCase):
         self.assertTrue(all(not item.cache_hit for item in objects))
         self.assertEqual(list((self.cache_root / "objects").iterdir()), [])
         self.assertEqual(list((self.cache_root / "links").iterdir()), [])
+
+
+@unittest.skipIf(os.name == "nt", "the slow linker fixture is a POSIX shell script")
+class SlowNativeLinkTests(unittest.TestCase):
+    """A slow link fails at the normal limit and passes only with the local scale."""
+
+    def link(
+        self, factors: dict[str, str], *, scaled: bool = True, compile_first: bool = False,
+    ) -> None:
+        with tempfile.TemporaryDirectory(prefix="hxc-slow-link-") as temporary:
+            root = Path(temporary)
+            compiler = root / "slow-cc"
+            compiler.write_text(
+                "#!/bin/sh\n"
+                "case \"$1\" in --version|-dumpmachine) echo fixture; exit 0;; esac\n"
+                "sleep 2\n"
+                "while [ \"$1\" != -o ]; do shift; done\n"
+                "echo linked > \"$2\"\n",
+                encoding="utf-8",
+            )
+            compiler.chmod(0o755)
+            (root / "main.o").write_bytes(b"object")
+            item = native.NativeObject("main.c", "key", root / "main.o",
+                                       native.sha256_file(root / "main.o"), False)
+            environment = {k: v for k, v in os.environ.items() if not k.endswith("_TIMEOUT_SCALE")}
+            with mock.patch.dict(os.environ, environment | factors, clear=True):
+                limit = native_tool_timeout("slow link fixture", 1) if scaled else 1
+                cache = NativeCache(root / "cache", compiler=str(compiler), compile_flags=(),
+                                    include_roots=(), dependency_roots=(), jobs=1,
+                                    command_timeout=limit)
+                if compile_first:
+                    (root / "main.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
+                    cache.objects((("main.c", root / "main.c"),))
+                cache.link((item,), output=root / "program",
+                           arguments_after_objects=(), libraries=())
+            self.assertEqual((root / "program").read_text(), "linked\n")
+
+    def test_normal_limit_stops_the_slow_link_and_names_the_limit(self) -> None:
+        with self.assertRaisesRegex(NativeCacheFailure, "timed out after 1 seconds"):
+            self.link({})
+
+    def test_normal_limit_also_stops_a_slow_compile(self) -> None:
+        with self.assertRaisesRegex(NativeCacheFailure, "native compile.*timed out after 1 seconds"):
+            self.link({}, compile_first=True)
+
+    def test_native_tests_use_the_hook_scale_and_report_a_hidden_timeout(self) -> None:
+        """Drive one real-compiler test by hand, without starting its compiler."""
+        owner = CaxecraftNativeCacheTests
+        environment = {k: v for k, v in os.environ.items() if not k.endswith("_TIMEOUT_SCALE")}
+        with (
+            mock.patch.dict(os.environ, environment | {"HXC_LOCAL_TIMEOUT_SCALE": "4"}, clear=True),
+            mock.patch.object(owner, "stopped_by", []),
+            mock.patch.object(native, "compiler_identity", return_value={}),
+        ):
+            probe = owner("test_failed_compile_never_publishes_an_index")
+            probe.setUp()
+            self.addCleanup(probe.doCleanups)
+            self.assertEqual(probe.native_cache().command_timeout, 720)
+            owner.stopped_by.append("fixture command timed out")
+            with self.assertRaisesRegex(AssertionError, "reached its limit: fixture command"):
+                probe.tearDown()
+
+    def test_direct_and_hook_scale_both_reach_a_test_link(self) -> None:
+        for name in ("HXC_TEST_TIMEOUT_SCALE", "HXC_LOCAL_TIMEOUT_SCALE"):
+            with self.subTest(name=name):
+                self.link({name: "12"})
+
+    def test_a_game_build_ignores_a_factor_in_its_environment(self) -> None:
+        with self.assertRaisesRegex(NativeCacheFailure, "timed out after 1 seconds"):
+            self.link({"HXC_TEST_TIMEOUT_SCALE": "12"}, scaled=False)
+
+    def test_first_command_at_its_limit_stops_the_other_native_tests(self) -> None:
+        owner = CaxecraftNativeCacheTests
+        with mock.patch.object(owner, "stopped_by", []):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                owner.run_or_stop([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.2)
+            result = unittest.TestResult()
+            owner("test_exact_second_build_hits_every_object_and_link").run(result)
+            self.assertEqual(len(result.skipped), 1)
+            self.assertIn("reached its limit", result.skipped[0][1])
 
 
 class NativeObjectProofTests(unittest.TestCase):

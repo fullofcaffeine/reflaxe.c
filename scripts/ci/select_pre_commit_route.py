@@ -211,13 +211,16 @@ AFFECTED_OWNER_RULES = (
             r"^examples/caxecraft/(?:"
             r"content-refresh(?:-test)?\.hxml"
             r"|src/caxecraft/content/(?:ContentJsonWriter|ContentPackageRefresh|ContentReceipt|RuntimeContentReceiptWriter)\.hx"
-            r"|src/caxecraft/tools/ContentRefreshMain\.hx"
-            r"|test/caxecraft/qa/ContentPackageRefreshProbe\.hx"
+            r"|src/caxecraft/tools/(?:ContentRefreshMain|UiCatalogUse|UiTextUse|UiTextUseMain)\.hx"
+            r"|src/caxecraft/localization/(?:RuntimeUiCatalog|UiTypes)\.hx"
+            r"|locales/ui\.json"
+            r"|scenarios/starters/[^/]+\.caxemap"
+            r"|test/caxecraft/qa/(?:ContentPackageRefreshProbe|UiTextUseProbe)\.hx"
             r")$"
         ),
         AffectedOwner(
             "test:caxecraft-content-refresh",
-            "content canonicalization or the package receipt dependency graph changed",
+            "content canonicalization, text limits, or the package receipt dependency graph changed",
         ),
     ),
     (

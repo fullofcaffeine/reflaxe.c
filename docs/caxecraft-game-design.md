@@ -14,8 +14,9 @@ content-owned dialogue and berries, and renders Nia and one fixed-step Mossling 
 their reviewed original entity-atlas cells, with code-drawn fallbacks if the
 GPU texture cannot load. The Mossling has bounded rest/wander/notice/chase/
 return behavior. Adventure now adds the first complete
-combat exchange. A nearby Mossling shows a red warning for eight 50 ms game
-ticks, produces at most one impact, then recovers for twelve ticks. Leaving its
+combat exchange. A nearby Mossling shows a red warning for sixteen
+50 ms game ticks (0.8 s), produces at most one impact, then rests for 28 ticks
+(1.4 s). Leaving its
 marked range cancels the pending hit. The Copper Sword likewise consumes queued
 input on that fixed game clock and has a four-tick cooldown; three aimed hits
 defeat the Mossling and create a visible berry drop. Health uses three

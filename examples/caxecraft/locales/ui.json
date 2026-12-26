@@ -38,15 +38,29 @@
     {
       "id": "controls",
       "text": {
-        "en": "WASD MOVE  1-9 ITEMS  SPACE JUMP/RISE  SHIFT DIVE  E INTERACT  LMB MINE  RMB USE",
-        "es-MX": "WASD MOVER  1-9 OBJETOS  ESPACIO SALTAR/SUBIR  SHIFT BUCEAR  E INTERACTUAR  IZQ MINAR  DER USAR"
+        "en": "WASD MOVE  SHIFT RUN  SPACE JUMP  1-9 ITEMS  E INTERACT  LMB MINE  RMB USE",
+        "es-MX": "WASD MOVER  SHIFT CORRER  ESPACIO SALTAR  1-9 OBJETOS  E INTERACTUAR  IZQ MINAR  DER USAR"
       }
     },
     {
       "id": "controls_gamepad",
       "text": {
-        "en": "LEFT STICK MOVE  RIGHT STICK LOOK  BOTTOM JUMP/RISE  RIGHT DIVE  LEFT INTERACT  RT ATTACK  LT USE  LB/RB ITEMS",
-        "es-MX": "PALANCA IZQ MOVER  PALANCA DER MIRAR  ABAJO SALTAR/SUBIR  DERECHA BUCEAR  IZQUIERDA INTERACTUAR  RT ATACAR  LT USAR  LB/RB OBJETOS"
+        "en": "LEFT STICK MOVE, FULL PUSH RUN  RIGHT STICK LOOK  BOTTOM JUMP  LEFT INTERACT  RT ATTACK  LT USE  LB/RB ITEMS",
+        "es-MX": "PALANCA IZQ MOVER, A FONDO CORRER  PALANCA DER MIRAR  ABAJO SALTAR  IZQUIERDA INTERACTUAR  RT ATACAR  LT USAR  LB/RB OBJETOS"
+      }
+    },
+    {
+      "id": "controls_water",
+      "text": {
+        "en": "IN WATER: SPACE RISE  SHIFT DIVE",
+        "es-MX": "EN EL AGUA: ESPACIO SUBIR  SHIFT BUCEAR"
+      }
+    },
+    {
+      "id": "controls_water_gamepad",
+      "text": {
+        "en": "IN WATER: BOTTOM RISE  RIGHT DIVE",
+        "es-MX": "EN EL AGUA: ABAJO SUBIR  DERECHA BUCEAR"
       }
     },
     {
@@ -68,13 +82,6 @@
       "text": {
         "en": "STORY",
         "es-MX": "HISTORIA"
-      }
-    },
-    {
-      "id": "debug_cells",
-      "text": {
-        "en": "CELLS",
-        "es-MX": "CELDAS"
       }
     },
     {
@@ -421,17 +428,17 @@
       }
     },
     {
-      "id": "editor_name",
-      "text": {
-        "en": "WORLD NAME",
-        "es-MX": "NOMBRE DEL MUNDO"
-      }
-    },
-    {
       "id": "editor_new_world",
       "text": {
         "en": "NEW WORLD",
         "es-MX": "MUNDO NUEVO"
+      }
+    },
+    {
+      "id": "editor_object_name_refused",
+      "text": {
+        "en": "CHANGE THE OBJECT NAME, THEN SAVE. THIS NAME IS ALREADY USED OR NOT ALLOWED.",
+        "es-MX": "CAMBIA EL NOMBRE DEL OBJETO Y GUARDA. YA SE USA O NO ESTÁ PERMITIDO."
       }
     },
     {
@@ -453,6 +460,13 @@
       "text": {
         "en": "REDO",
         "es-MX": "REHACER"
+      }
+    },
+    {
+      "id": "editor_rule_name_refused",
+      "text": {
+        "en": "CHANGE THE RULE NAME, THEN SAVE. THIS NAME IS ALREADY USED OR NOT ALLOWED.",
+        "es-MX": "CAMBIA EL NOMBRE DE LA REGLA Y GUARDA. YA SE USA O NO ESTÁ PERMITIDO."
       }
     },
     {
@@ -479,8 +493,8 @@
     {
       "id": "editor_save_text_waiting",
       "text": {
-        "en": "SAVED WITHOUT YOUR TEXT CHANGES. PRESS TEXT TO FINISH THEM.",
-        "es-MX": "GUARDADO SIN TUS CAMBIOS DE TEXTO. PULSA TEXTO PARA TERMINARLOS."
+        "en": "THE REST IS SAVED, THIS TEXT IS NOT. FIX THE MARKED LINE, OR PRESS 'RESET FROM VISUAL'.",
+        "es-MX": "EL RESTO SE GUARDÓ, ESTE TEXTO NO. CORRIGE LA LÍNEA MARCADA, O PULSA 'RESTABLECER'."
       }
     },
     {
@@ -498,24 +512,10 @@
       }
     },
     {
-      "id": "editor_scene",
-      "text": {
-        "en": "OBJECTS / RULES",
-        "es-MX": "OBJETOS / REGLAS"
-      }
-    },
-    {
       "id": "editor_select",
       "text": {
         "en": "SELECT",
         "es-MX": "SELECCIONAR"
-      }
-    },
-    {
-      "id": "editor_stop_test",
-      "text": {
-        "en": "STOP TEST",
-        "es-MX": "DETENER PRUEBA"
       }
     },
     {
@@ -596,17 +596,31 @@
       }
     },
     {
+      "id": "editor_text_discard",
+      "text": {
+        "en": "YES, THROW THEM AWAY",
+        "es-MX": "SÍ, BORRARLOS"
+      }
+    },
+    {
+      "id": "editor_text_discard_question",
+      "text": {
+        "en": "THROW AWAY YOUR TEXT CHANGES?",
+        "es-MX": "SE BORRARÁN TUS CAMBIOS DE TEXTO."
+      }
+    },
+    {
       "id": "editor_text_help",
       "text": {
         "en": "EDIT A LINE; RIGHT COMPLETES AND LEFT JUMPS TO ITS OBJECT. INVALID TEXT STAYS HERE.",
-        "es-MX": "EDITA UNA LÍNEA; DERECHA COMPLETA E IZQUIERDA VA A SU OBJETO. EL TEXTO INVÁLIDO SE QUEDA AQUÍ."
+        "es-MX": "EDITA UNA LÍNEA. DERECHA COMPLETA, IZQUIERDA VA AL OBJETO. EL ERROR QUEDA AQUÍ."
       }
     },
     {
       "id": "editor_text_invalid",
       "text": {
-        "en": "FIX THE MARKED SOURCE; THE VISUAL DRAFT DID NOT CHANGE",
-        "es-MX": "CORRIGE EL CÓDIGO MARCADO; EL BORRADOR VISUAL NO CAMBIÓ"
+        "en": "FIX THE MARKED LINE, OR PRESS 'RESET FROM VISUAL' TO THROW AWAY YOUR TEXT CHANGES.",
+        "es-MX": "CORRIGE LA LÍNEA MARCADA, O PULSA 'RESTABLECER' PARA BORRAR TUS CAMBIOS."
       }
     },
     {
@@ -620,14 +634,7 @@
       "id": "editor_text_reset",
       "text": {
         "en": "RESET FROM VISUAL",
-        "es-MX": "RESTABLECER DESDE LO VISUAL"
-      }
-    },
-    {
-      "id": "editor_text_stale",
-      "text": {
-        "en": "THE VISUAL DRAFT CHANGED; RESET OR REVIEW BEFORE APPLYING",
-        "es-MX": "EL BORRADOR VISUAL CAMBIÓ; RESTABLECE O REVISA ANTES DE APLICAR"
+        "es-MX": "RESTABLECER"
       }
     },
     {
@@ -642,13 +649,6 @@
       "text": {
         "en": "CAXECRAFT WORLD EDITOR",
         "es-MX": "EDITOR DE MUNDOS CAXECRAFT"
-      }
-    },
-    {
-      "id": "editor_tool_list",
-      "text": {
-        "en": "SELECT;PAINT;ERASE;FILL",
-        "es-MX": "SELECCIONAR;PINTAR;BORRAR;RELLENAR"
       }
     },
     {
@@ -712,13 +712,6 @@
       "text": {
         "en": "VALID CAXEMAP. READY TO TEST",
         "es-MX": "CAXEMAP VÁLIDO. LISTO PARA PROBAR"
-      }
-    },
-    {
-      "id": "editor_validate",
-      "text": {
-        "en": "VALIDATE",
-        "es-MX": "VALIDAR"
       }
     },
     {
@@ -787,8 +780,8 @@
     {
       "id": "my_worlds_help",
       "text": {
-        "en": "ARROWS OR MOUSE: CHOOSE   ENTER: OPEN   ESC: BACK   L: ESPAÑOL",
-        "es-MX": "FLECHAS O RATÓN: ELEGIR   ENTER: ABRIR   ESC: VOLVER   L: ENGLISH"
+        "en": "ARROWS: CHOOSE   ENTER: OPEN   ESC: BACK   L: ESPAÑOL",
+        "es-MX": "FLECHAS: ELEGIR   ENTER: ABRIR   ESC: VOLVER   L: ENGLISH"
       }
     },
     {
@@ -865,14 +858,14 @@
       "id": "sound_off",
       "text": {
         "en": "SOUND OFF  //  M TO TURN ON",
-        "es-MX": "SIN SONIDO  //  M PARA ACTIVAR"
+        "es-MX": "SIN SONIDO  //  M: ACTIVAR"
       }
     },
     {
       "id": "sound_on",
       "text": {
         "en": "SOUND ON  //  M TO TURN OFF",
-        "es-MX": "CON SONIDO  //  M PARA APAGAR"
+        "es-MX": "CON SONIDO  //  M: APAGAR"
       }
     },
     {
@@ -1777,7 +1770,7 @@
       "id": "editor.flow.name-help",
       "text": {
         "en": "USE SMALL LETTERS a TO z. NUMBERS AND DASHES MAY FOLLOW A LETTER.",
-        "es-MX": "USA LETRAS MINÚSCULAS DE LA a A LA z. TRAS UNA LETRA PUEDES PONER NÚMEROS Y GUIONES."
+        "es-MX": "EMPIEZA CON UNA LETRA MINÚSCULA. LUEGO USA LETRAS, NÚMEROS Y GUIONES."
       }
     },
     {
@@ -2506,6 +2499,13 @@
       "text": {
         "en": "Reference {0} does not point to an existing record. Check line {1}, column {2}.",
         "es-MX": "La referencia {0} no apunta a un registro existente. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.talk-after-exit",
+      "text": {
+        "en": "Rule {0} shows the talk {1} when the player is already leaving. Put the talk in the rule that opens the exit.",
+        "es-MX": "La regla {0} muestra la charla {1} cuando el jugador ya se va. Pon la charla en la regla que abre la salida."
       }
     },
     {

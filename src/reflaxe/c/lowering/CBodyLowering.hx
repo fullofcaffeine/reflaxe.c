@@ -506,7 +506,9 @@ class CBodyLowering {
 		// Fail closed before lowering: a throw cannot yet travel from a called
 		// body to a caller's catch in every case Haxe allows, so such a call
 		// would compile to C that aborts where Haxe catches (haxe_c-53k.10).
+		final throwAnalysisTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationThrowAnalysis);
 		final escapingThrows = analyzeEscapingThrows(inputs, constructorInputs, initializers);
+		CPhaseTiming.stopDetail(throwAnalysisTimer);
 		final crossFunctionCatch = escapingThrows.unsupported;
 		if (crossFunctionCatch != null) {
 			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile), crossFunctionCatch.node,
@@ -514,9 +516,14 @@ class CBodyLowering {
 				crossFunctionCatch.position);
 		}
 		final dispatchGraph = inputDispatch == null ? CBodyDispatchGraph.empty() : inputDispatch;
-		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract,
-			programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile));
+		final stringScanTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationStringScan);
+		final createsStrings = programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile);
+		CPhaseTiming.stopDetail(stringScanTimer);
+		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract, createsStrings);
+		final recordBorrowTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationRecordBorrows);
 		final mutableAggregateBorrowPlan = MutableAggregateBorrowPlanner.plan(context, inputs, constructorInputs, dispatchGraph);
+		CPhaseTiming.stopDetail(recordBorrowTimer);
+		final functionSignatureTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFunctions);
 		final prepared:Array<PreparedBodyFunction> = [];
 		final preparedById:Map<String, PreparedBodyFunction> = [];
 		for (input in inputs) {
@@ -527,7 +534,11 @@ class CBodyLowering {
 			prepared.push(fn);
 			preparedById.set(fn.irId, fn);
 		}
+		CPhaseTiming.stopDetail(functionSignatureTimer);
+		final dispatchTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationDispatch);
 		final preparedDispatch:CPreparedBodyDispatch = new CBodyDispatchPreparer(context, dispatchGraph, aggregateRegistry).prepare();
+		CPhaseTiming.stopDetail(dispatchTimer);
+		final constructorTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationConstructors);
 		final constructorSignaturesById:Map<String, PreparedConstructorSignature> = [];
 		for (input in constructorInputs) {
 			final constructorPreparer = new ConstructorPreparer(context, input, aggregateRegistry);
@@ -562,9 +573,13 @@ class CBodyLowering {
 			prepared.push(fn);
 			preparedById.set(fn.irId, fn);
 		}
+		CPhaseTiming.stopDetail(constructorTimer);
 		final globalRegistry = new BodyGlobalRegistry(context, inputGlobals == null ? [] : inputGlobals, deferredInitializersByGlobal);
 		final dynamicRegistry = new CBodyDynamicRegistry(context);
+		final borrowRefinementTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationBorrowRefinement);
 		BorrowContractRefiner.refine(prepared, preparedById);
+		CPhaseTiming.stopDetail(borrowRefinementTimer);
+		final functionLiteralTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFunctionLiterals);
 		final functionLiterals = new FunctionLiteralRegistry(context, aggregateRegistry);
 		for (fn in prepared.copy())
 			functionLiterals.discover(fn, preparedById);
@@ -586,6 +601,8 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("synchronous callback adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		CPhaseTiming.stopDetail(functionLiteralTimer);
+		final enumAdapterTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationEnumAdapters);
 		final enumConstructorAdapters = new EnumConstructorAdapterRegistry(context, aggregateRegistry);
 		for (fn in prepared)
 			enumConstructorAdapters.discover(fn, functionLiterals);
@@ -594,13 +611,18 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("enum-constructor adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		CPhaseTiming.stopDetail(enumAdapterTimer);
+		final fieldReplacementTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFieldReplacement);
 		final fieldReplacement = new CBodyFieldReplacement();
 		for (fn in prepared)
 			fieldReplacement.discover(fn.bodyExpression, fn.role.match(PBRConstructor(_)));
+		CPhaseTiming.stopDetail(fieldReplacementTimer);
+		final builderTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationBuilders);
 		final builders:Array<FunctionBuilder> = [];
 		for (fn in prepared)
 			builders.push(new FunctionBuilder(context, fn, preparedById, constructorSignaturesById, globalRegistry, aggregateRegistry, dynamicRegistry,
 				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement, throwCanLeave(fn, escapingThrows)));
+		CPhaseTiming.stopDetail(builderTimer);
 		CPhaseTiming.stopDetail(functionPreparationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionPreparation));
 		// Representation is a whole-program decision. Discover local typed containers
@@ -1127,9 +1149,11 @@ class CBodyLowering {
 	static function typedExpressionReplayText(expression:TypedExpr, fallbackPath:String):String {
 		final spans:Array<String> = [];
 		function visit(value:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			spans.push(HaxeSourceSpan.fromPosition(value.pos, fallbackPath).display());
 			TypedExprTools.iter(value, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(expression);
 		return replayPart(canonicalTypedExpressionText(expression)) + replayPart(spans.join("\n"));
 	}
@@ -1773,6 +1797,7 @@ class CBodyLowering {
 		function visit(expression:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			final creates = switch expression.expr {
 				case TCall(callee, arguments):
 					isStringFromCharCode(callee)
@@ -1794,6 +1819,7 @@ class CBodyLowering {
 			}
 			TypedExprTools.iter(expression, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(root);
 		return found;
 	}
@@ -2575,6 +2601,7 @@ private class EnumConstructorAdapterRegistry {
 	/** Discover constructor values with the callback context proven by the source prepass. */
 	public function discover(owner:PreparedBodyFunction, functionLiterals:FunctionLiteralRegistry):Void {
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TCall(callee, arguments):
 					if (enumConstructor(callee) == null)
@@ -2587,6 +2614,7 @@ private class EnumConstructorAdapterRegistry {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(owner.bodyExpression);
 	}
 
@@ -2928,6 +2956,7 @@ private class FunctionLiteralRegistry {
 	**/
 	public function discover(owner:PreparedBodyFunction, functionsById:Map<String, PreparedBodyFunction>):Void {
 		function visit(expression:TypedExpr, expected:Null<CBodyValueType>):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 					require(expression, owner, expected);
@@ -2954,6 +2983,7 @@ private class FunctionLiteralRegistry {
 					TypedExprTools.iter(expression, child -> visit(child, null));
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(owner.bodyExpression, null);
 	}
 
@@ -3358,6 +3388,7 @@ private class FunctionLiteralRegistry {
 			owned.set(argument.v.id, true);
 		var nested = false;
 		function collect(current:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch current.expr {
 				case TFunction(_):
 					nested = true;
@@ -3386,6 +3417,7 @@ private class FunctionLiteralRegistry {
 		final positionsById:Map<Int, Position> = [];
 		var capturesSelf = false;
 		function inspect(current:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch current.expr {
 				case TFunction(_):
 				case TLocal(variable) if (!owned.exists(variable.id)):
@@ -3643,8 +3675,10 @@ private class MutableAggregateBorrowPlanner {
 		for (input in constructors)
 			add(functionInfo(input.id, input, input.declarationPath + ".new", input.baseConstructorId));
 
-		for (info in ordered)
+		for (info in ordered) {
+			CPhaseTiming.recordBodyWalk();
 			discoverAliases(info.input, info.body, info.aliases);
+		}
 		for (info in ordered)
 			discoverFacts(context, info, byId, dispatch);
 
@@ -3836,6 +3870,7 @@ private class MutableAggregateBorrowPlanner {
 
 	/** Build exact local-alias components in source order and ignore nested bodies. */
 	static function discoverAliases(input:MutableAggregateBorrowInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
+		CPhaseTiming.recordNodeVisit();
 		switch expression.expr {
 			case TFunction(_):
 			case TVar(variable, initializer):
@@ -3924,6 +3959,7 @@ private class MutableAggregateBorrowPlanner {
 				});
 		}
 		visit = function(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 					for (captured in capturedRoots(expression, info.aliases))
@@ -3993,6 +4029,7 @@ private class MutableAggregateBorrowPlanner {
 					TypedExprTools.iter(expression, visit);
 			}
 		};
+		CPhaseTiming.recordBodyWalk();
 		visit(info.body);
 	}
 
@@ -4094,6 +4131,7 @@ private class MutableAggregateBorrowPlanner {
 	static function capturedRoots(expression:TypedExpr, aliases:Map<Int, Int>):Array<Int> {
 		final found:Array<Int> = [];
 		function visit(value:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch value.expr {
 				case TLocal(variable):
 					final root = aliases.get(variable.id);
@@ -4440,6 +4478,7 @@ private class FunctionPreparer {
 		function visit(expression:TypedExpr):Void {
 			if (!safe)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TCall(callee, arguments) if (isDirectParameterValue(callee, compilerId)):
 					callCount++;
@@ -4453,6 +4492,7 @@ private class FunctionPreparer {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return safe && callCount > 0;
 	}
@@ -4475,6 +4515,7 @@ private class FunctionPreparer {
 		function visit(expression:TypedExpr):Void {
 			if (!safe)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TVar(_, initializer) if (initializer != null && isDirectParameterValue(initializer, compilerId)):
 					safe = false;
@@ -4505,6 +4546,7 @@ private class FunctionPreparer {
 			if (safe)
 				TypedExprTools.iter(expression, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return safe && (retained || forwardedToConstructor);
 	}
@@ -4536,6 +4578,7 @@ private class FunctionPreparer {
 		function visit(value:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch value.expr {
 				case TLocal(variable) if (variable.id == compilerId):
 					found = true;
@@ -5410,6 +5453,7 @@ private class FunctionBuilder {
 				case _:
 			}
 		function visit(expression:TypedExpr, inCallback:Bool):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TBinop(OpAssign | OpAssignOp(_), target, _) | TUnop(OpIncrement | OpDecrement, _, target) if (inCallback):
 					record(target, expression.pos);
@@ -5418,6 +5462,7 @@ private class FunctionBuilder {
 			final nested = inCallback || expression.expr.match(TFunction(_));
 			TypedExprTools.iter(expression, child -> visit(child, nested));
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body, false);
 		return found;
 	}
@@ -5434,6 +5479,7 @@ private class FunctionBuilder {
 	static function directParameterMutations(body:TypedExpr, parameterIds:Map<Int, Bool>):Map<Int, TypedExpr> {
 		final found:Map<Int, TypedExpr> = [];
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 				case TBinop(OpAssign, target, _) | TBinop(OpAssignOp(_), target, _):
@@ -5446,6 +5492,7 @@ private class FunctionBuilder {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return found;
 	}
@@ -5547,6 +5594,7 @@ private class FunctionBuilder {
 		}
 
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TVar(variable, initializer):
 					if (initializer != null) {
@@ -5662,6 +5710,7 @@ private class FunctionBuilder {
 			}
 		}
 
+		CPhaseTiming.recordBodyWalk();
 		visit(prepared.bodyExpression);
 		for (comparison in comparisons) {
 			final leftTypes = possibleDynamicTypes(comparison.left, comparison.leftAdapter);
@@ -6216,8 +6265,10 @@ private class FunctionBuilder {
 		order: all uses of one nominal class see the same direct or collector-backed
 		representation.
 	**/
-	public function discoverManagedRepresentations():Void
+	public function discoverManagedRepresentations():Void {
+		CPhaseTiming.recordBodyWalk();
 		discoverManagedExpression(prepared.bodyExpression);
+	}
 
 	/**
 		Remove stack-borrow restrictions after a class gains collector ownership.
@@ -6261,6 +6312,7 @@ private class FunctionBuilder {
 			case PBRFunction | PBRConstructor(_) | PBRClassInitializer:
 		}
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			// `trace(value)` includes compiler-created source metadata whose Array
 			// is not application data. Match the representation prepass and inspect
 			// only the user value that ordinary trace lowering consumes.
@@ -6390,6 +6442,7 @@ private class FunctionBuilder {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(prepared.bodyExpression);
 	}
 
@@ -6501,6 +6554,7 @@ private class FunctionBuilder {
 	}
 
 	function discoverManagedExpression(expression:TypedExpr):Void {
+		CPhaseTiming.recordNodeVisit();
 		// `trace(value)` arrives from Haxe as `haxe.Log.trace(value, info)`. The
 		// second argument is compiler-built source metadata; custom trace values are
 		// nested inside it as an Array. The trace lowerer validates that metadata and
@@ -6670,9 +6724,11 @@ private class FunctionBuilder {
 		final expressionPositions = if (sourcePlan == null) {
 			final positions:Array<Position> = [];
 			function visit(expression:TypedExpr):Void {
+				CPhaseTiming.recordNodeVisit();
 				positions.push(expression.pos);
 				TypedExprTools.iter(expression, visit);
 			}
+			CPhaseTiming.recordBodyWalk();
 			visit(prepared.sourceExpression);
 			positions;
 		} else {
@@ -8135,6 +8191,7 @@ private class FunctionBuilder {
 		function visit(candidate:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch candidate.expr {
 				case TLocal(variable) if (variable.id == compilerId):
 					found = true;

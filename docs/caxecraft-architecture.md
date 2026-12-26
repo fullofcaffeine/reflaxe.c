@@ -315,6 +315,16 @@ into one short message from `locales/ui.json` and one full line for the log.
   broken exit of a level waits by itself. The
   rule that opened the exit does not run twice, so its gifts cannot come twice.
 
+An exit also waits when its tick opens a talk, so that the closing words of a level
+are read. `WaitingExit` keeps both kinds in one list with a closed reason:
+`AfterTalk` or `AfterReturn`. No tick runs while a talk is open, so the first tick
+after it asks for the exit, wherever the player stands. A talk that starts only in
+that tick does not hold the exit, so a level that never stops talking still ends. The
+application does not report that a talk closed. A defeat covers a talk; the player
+stands up first, then reads it, and then leaves. An exit that waits for a talk is not a level problem, so
+Pause offers no way out for it. `GameSessionFlowSnapshot` holds the list, because
+the rule of a waiting exit is already used up.
+
 A rule event that does not fit in the current tick also gives a message. The
 action did not happen, and the player can try it again. Test Play never leaves its
 level, so an exit there gives a message with the name of the exit.

@@ -4,6 +4,7 @@ import caxecraft.app.PackagedFile.readPackagedFile;
 import caxecraft.audio.GameAudio;
 import caxecraft.audio.SilentSoundOutput;
 import caxecraft.audio.SoundCueSheet;
+import caxecraft.audio.SoundCueSheet.SOUND_CUE_SHEET_PATH;
 import caxecraft.audio.SoundOutput;
 
 /**
@@ -21,7 +22,7 @@ function openGameAudio():GameAudio {
 	#else
 	final output:SoundOutput = new SilentSoundOutput();
 	#end
-	return GameAudio.open(readCueSheet("assets/sounds/cues.json"), output);
+	return GameAudio.open(readCueSheet(SOUND_CUE_SHEET_PATH), output);
 }
 
 /** Read the sheet beside the executable. A bad sheet gives one log line and a quiet game. */

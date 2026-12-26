@@ -1,6 +1,7 @@
 # Caxecraft art pack
 
-This directory contains the first original Caxecraft visual-design pack. The
+This directory contains the first original Caxecraft visual-design pack and the
+third-party game font. The
 native game now packages and loads the title panorama, wordmark, HUD atlas,
 base and Adventure item atlases, entity atlas, base and Adventure terrain
 atlases, and voxel world props. Props can use separate model files for their
@@ -21,7 +22,7 @@ rights record. Validate it offline with:
 python3 examples/caxecraft/check_assets.py
 ```
 
-The raster originals were produced with the built-in OpenAI image-generation
+The larger raster originals were produced with the built-in OpenAI image-generation
 workflow and selected through human review. The checked-in PNGs are explicitly
 classified as primary design-source inputs, licensed under the repository's
 `GPL-3.0-only` license; their interactive creation history is provenance, not a
@@ -47,6 +48,28 @@ those derived-asset tools, runtime sampling/lifetime decisions, visual goldens,
 Git/LFS growth policy, and human review before these assets can be called
 shipped art. The primary runtime files need no regeneration recipe because
 packaging copies the hash-verified primary bytes without changing them.
+
+## The game font
+
+`fonts/` holds the only third-party work in this pack: the regular weight of
+Atkinson Hyperlegible and its licence text (SIL Open Font License 1.1). The font
+bytes are unmodified. `docs/specs/third-party-provenance.json` records the exact
+source, and the manifest gives both files their own rights record. The licence
+permits sharing the font only together with its text, so both files are packaged.
+`check_assets.py` reads the font tables and proves that the font has every letter
+that the game loads and that the shipped texts use.
+
+## Small pictures drawn in Haxe
+
+`atlases/running-boot.png` is the mark that the game shows beside the hotbar while the
+player runs. `tools/CaxecraftPictures.hx` is its editable source: each letter there is
+one dot of the picture. The tool always writes the same bytes. After a change, put the
+new length and digest where the section above says, and use these commands:
+
+```bash
+npm run caxecraft:pictures:refresh
+npm run caxecraft:pictures:check
+```
 
 ## Sounds
 

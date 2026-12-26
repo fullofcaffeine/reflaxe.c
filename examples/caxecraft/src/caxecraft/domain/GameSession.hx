@@ -30,9 +30,10 @@ import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
 import caxecraft.domain.PlayerAgent.bind as bindPlayerAgent;
+import caxecraft.domain.WaitingExit.exitAfterReturn;
 import caxecraft.domain.WaitingExit.observeWaitingExit;
-import caxecraft.domain.WaitingExit.waitingExitAt;
 import caxecraft.domain.WaitingExit.waitingExitCalls;
+import caxecraft.domain.WaitingExit.waitsForTalk;
 import caxecraft.domain.WaterCellCodec.isSolidCode as isSolidStorageCode;
 import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
@@ -134,7 +135,8 @@ typedef GameTickResult = {
 		The exit through which the player asks to leave now, or null.
 
 		It comes from an authored rule, or from the player who returns to an exit that
-		could not open before. Only the first exit of one tick counts.
+		could not open before. Only the first exit of one tick counts. When the same tick
+		opens a talk, this is null, and the exit comes in the first tick after the talk.
 	**/
 	final exitRequest:Null<ScenarioId>;
 
@@ -356,7 +358,7 @@ final class GameSession extends SessionStorageBase {
 	/** The exit of the latest request, so a failed level change can keep it open. */
 	var requestedExit:Null<ScenarioId> = null;
 
-	/** Exits that could not open and that the player may try again, at most one for each exit. */
+	/** Exits that did not open yet, at most one for each exit. `WaitingExit` explains the two reasons. */
 	var waitingExits:Array<WaitingExit> = [];
 
 	/** Semantic events waiting for the next successfully committed fixed tick. */
@@ -624,7 +626,8 @@ final class GameSession extends SessionStorageBase {
 			executor: executor.snapshot(),
 			pendingEvents: pendingFlowEvents.copy(),
 			actors: actors,
-			memberships: memberships
+			memberships: memberships,
+			waitingExits: waitingExits.copy()
 		};
 	}
 
@@ -655,6 +658,9 @@ final class GameSession extends SessionStorageBase {
 		for (event in snapshot.pendingEvents)
 			if (!executor.acceptsRuntimeEvent(event))
 				return false;
+		for (waiting in snapshot.waitingExits)
+			if (!executor.acceptsRuntimeEvent(flowEventOccurrence(FlowEvent.CampaignExitRequested(waiting.exit))))
+				return false;
 		if (!executor.restore(snapshot.executor))
 			return false;
 		final restoredPrevious:Array<Int> = [];
@@ -675,6 +681,7 @@ final class GameSession extends SessionStorageBase {
 		}
 		final restoredInside:Array<Int> = [for (membership in snapshot.memberships) membership.inside ? 1 : 0];
 		pendingFlowEvents = snapshot.pendingEvents.copy();
+		waitingExits = snapshot.waitingExits.copy();
 		triggerActorPrevious = restoredPrevious;
 		triggerActorPreviousValid = restoredPreviousValid;
 		triggerZoneInside = restoredInside;
@@ -695,8 +702,27 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/** True when the level cannot go on as its author planned, so the menu must be in reach. */
-	public function hasLevelProblem():Bool
-		return ruleFailure() != null || waitingExits.length > 0;
+	public function hasLevelProblem():Bool {
+		if (ruleFailure() != null)
+			return true;
+		for (waiting in waitingExits)
+			if (!waitsForTalk(waiting))
+				return true;
+		return false;
+	}
+
+	/**
+		True while the player reads the closing words of this level.
+
+		The next tick then leaves the level. The caller keeps the last goal on the screen
+		until that happens, so the way out is not empty for a moment.
+	**/
+	public function exitWaitsForTalk():Bool {
+		for (waiting in waitingExits)
+			if (waitsForTalk(waiting))
+				return true;
+		return false;
+	}
 
 	/**
 		Keep the latest requested exit open after the next level could not load.
@@ -710,7 +736,7 @@ final class GameSession extends SessionStorageBase {
 		if (exit == null)
 			return;
 		requestedExit = null;
-		waitingExits.push(waitingExitAt(exit, readLocalPlayer().body, exitZoneBounds(exit)));
+		waitingExits.push(exitAfterReturn(exit, readLocalPlayer().body, exitZoneBounds(exit)));
 	}
 
 	/** Bounds of the trigger zone that opens this exit, or null when no zone does. */
@@ -731,23 +757,40 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
-		Join a new request of the rules with the exits that still wait for the player.
+		Decide which exit, if any, the player takes in this tick.
 
-		One tick asks for one exit, and the rules go first. The requested exit leaves the
+		A request waits when its own tick opens a talk. The caller runs no tick until that
+		talk and all others of the tick are closed, so the exit opens in the next tick. A
+		talk that starts only then does not hold it: a level that speaks in every tick
+		would otherwise keep the player for good.
+
+		One tick asks for one exit. An exit whose words were read goes first, then the
+		rules, then an exit to which the player came back. The chosen exit leaves the
 		list; `keepExitOpen` puts it back when its level cannot load. The other exits stay.
 	**/
-	function settleExitRequest(fromRules:Null<ScenarioId>):Null<ScenarioId> {
+	function settleExitRequest(fromRules:Null<ScenarioId>, talkOpened:Bool):Null<ScenarioId> {
 		if (fromRules == null && waitingExits.length == 0)
 			return null;
 		final body = readLocalPlayer().body;
-		var request = fromRules;
-		final others:Array<WaitingExit> = [];
-		for (waiting in waitingExits) {
-			if (request == null && waitingExitCalls(waiting, body))
+		var request:Null<ScenarioId> = null;
+		for (waiting in waitingExits)
+			if (request == null && waitsForTalk(waiting))
 				request = waiting.exit;
-			if (request == null || waiting.exit != request)
-				others.push(observeWaitingExit(waiting, body));
+		if (!talkOpened) {
+			if (request == null)
+				request = fromRules;
+			for (waiting in waitingExits)
+				if (request == null && waitingExitCalls(waiting, body))
+					request = waiting.exit;
 		}
+		final others:Array<WaitingExit> = [];
+		for (waiting in waitingExits)
+			if (waiting.exit != request && waiting.exit != fromRules)
+				others.push(talkOpened
+					&& waitingExitCalls(waiting, body) ? {exit: waiting.exit, reason: AfterTalk} : observeWaitingExit(waiting, body));
+		// Words keep the new request closed, or another exit was first. Both end with the next tick.
+		if (fromRules != null && fromRules != request)
+			others.push({exit: fromRules, reason: AfterTalk});
 		waitingExits = others;
 		if (request != null)
 			requestedExit = request;
@@ -764,6 +807,18 @@ final class GameSession extends SessionStorageBase {
 					case _:
 				}
 		return null;
+	}
+
+	/** True when one successful rule tick opens a talk, which then stops the game until it is closed. */
+	static function opensTalk(result:FlowTickResult):Bool {
+		if (result.failure == null)
+			for (event in result.presentation)
+				switch event {
+					case FlowPresentationEvent.DialogueRequested(_):
+						return true;
+					case _:
+				}
+		return false;
 	}
 
 	/**
@@ -1702,6 +1757,7 @@ final class GameSession extends SessionStorageBase {
 		var inventory = input.inventory;
 		var itemDrops:Array<ItemDropState> = [];
 		var exitRequest:Null<ScenarioId> = null;
+		var talkOpened = false;
 		if (committed) {
 			final executor = flowExecutor;
 			// The tick of a rule fault still reports it. Later ticks have no rules.
@@ -1714,8 +1770,9 @@ final class GameSession extends SessionStorageBase {
 				refreshStatefulCollision();
 				itemDrops = dropGifts(executor.currentHotbarOverflow());
 				exitRequest = firstExitRequest(flowResult);
+				talkOpened = opensTalk(flowResult);
 			}
-			exitRequest = settleExitRequest(exitRequest);
+			exitRequest = settleExitRequest(exitRequest, talkOpened);
 		}
 		return {
 			tickIndex: tickIndex,

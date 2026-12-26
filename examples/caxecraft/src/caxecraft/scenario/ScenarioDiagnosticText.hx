@@ -90,6 +90,7 @@ function requiredScenarioDiagnosticMessageIds():Array<MessageId>
 		new MessageId("scenario.diagnostic.speaker-undeclared"),
 		new MessageId("scenario.diagnostic.speaker-unknown-character"),
 		new MessageId("scenario.diagnostic.stale-reference"),
+		new MessageId("scenario.diagnostic.talk-after-exit"),
 		new MessageId("scenario.diagnostic.unexpected-record"),
 		new MessageId("scenario.diagnostic.unknown-feature"),
 		new MessageId("scenario.diagnostic.unknown-translation"),

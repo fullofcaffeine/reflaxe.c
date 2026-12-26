@@ -7,6 +7,7 @@ import haxe.macro.Context;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type.TypedExpr;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 import sys.io.File;
 
 private typedef CachedTypedFunctionPosition = {
@@ -93,9 +94,11 @@ class TypedFunctionSourceProvenance {
 			return {canonicalTypedExpressionText: "", expressionPositions: [], positionOverrides: []};
 		final positions:Array<Position> = [];
 		function visit(value:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			positions.push(value.pos);
 			TypedExprTools.iter(value, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(expression);
 		final canonicalText = canonicalTypedExpressionText(expression);
 		final declarationInfo = Context.getPosInfos(declarationPosition);

@@ -2181,7 +2181,7 @@ object boundary.west.thicket-south
 end object
 object enemy.mossling
   tag enemy
-  placement entity caxecraft:mossling 50500 5000 25500 180
+  placement entity caxecraft:mossling 50500 5000 29500 0
 end object
 object guide.fallskeeper
   tag friend

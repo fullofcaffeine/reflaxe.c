@@ -17,8 +17,8 @@ device-neutral focus order. Enter or Space activates the focused control. A
 high-contrast ring shows the next target.
 
 The Text button, or `T`, opens the complete canonical CAXEMAP document. Source
-edits stay separate until Apply + Format succeeds. Invalid or stale text stays
-editable and cannot replace the visual draft or its last playable snapshot.
+edits stay separate until Apply + Format or Close succeeds. Text with a mistake
+stays open and cannot replace the visual draft or its last playable snapshot.
 
 The native screen can select and edit each horizontal voxel layer. The minus
 and plus controls change only presentation state; they do not create history,
@@ -87,9 +87,23 @@ the next free number, keeps both, and shows the new number. If the player's fold
 was moved or deleted, Save says "not saved" and the draft stays open. Each Save
 looks for the folder again, so it works when the folder is back.
 
-Open text fields belong to the Save. Changes in a closed Text workspace are
-applied first. If they contain a mistake, the rest of the world is saved, and the
-message says that the text is missing from it.
+Open text fields belong to the Save. If a typed name is refused, nothing is
+saved, the typed name stays in its field, and the message names that field. If
+the name has a space, a capital, or an accent, a second line lists the allowed
+letters. When More Details was closed, it opens again to show the field.
+
+Selecting another object also applies a typed name first. A refused name keeps
+the old object selected, so the creator can repair the name. If the field
+disappears, for example in a smaller window, the typed name is applied. A refused
+name keeps its field visible in every window size.
+
+Closing the Text workspace applies its changes. If they contain a mistake, the
+workspace stays open. The creator then repairs the marked line, or presses Reset
+from Visual to discard the text. Reset asks first, because Undo cannot bring the
+text back. So text never waits behind a closed panel,
+where a later change of the world would make it impossible to apply. The window
+can close while such text is open. Save and Leave then saves the rest of the
+world, stays in the editor, and says that the text is not saved.
 
 The world files are the authority, and the package manifest is derived from them.
 A damaged manifest is moved to `caxecraft.package.damaged.json` and written
@@ -318,7 +332,8 @@ The Text button opens advanced source authoring over the same scenario. Press
 `T` from Build or Plan to open or close it. Select a numbered row, edit its
 complete line, then use Apply + Format to publish valid source as one undoable
 document change. Add Line and Delete Line change only the isolated source
-draft. Reset from Visual discards those source-only edits.
+draft. Reset from Visual discards those source-only edits. Close
+applies valid text too, and does not close while the text has a mistake.
 
 Complete replaces only the final bare token on the selected line. Event,
 condition, and action words come from the same typed registries used by the
@@ -331,7 +346,7 @@ as object references.
 
 Apply runs the public UTF-8 decoder, lexer, parser, semantic validator, and
 canonical writer. A source-located diagnostic selects the first failing line.
-Malformed, incomplete, oversized, stale, or semantically invalid source stays
+Malformed, incomplete, oversized, or semantically invalid source stays
 in Text and leaves the visual model, history, selection, and Test Play snapshot
 unchanged. A successful Apply refreshes every visual view from the one typed
 scenario. Syntax colors distinguish structural records, flow events,
@@ -372,6 +387,8 @@ The current controls are:
 
 - use Tab and Shift-Tab to move the visible focus ring through editor controls;
 - press Enter or Space to activate the focused control;
+- while typing in a name, press Enter to apply it or Escape to put the old name
+  back; other keys stay with the text and press no button;
 - use a connected controller's D-pad or left stick to move the same ring;
 - press the south face button to activate or the east face button to return;
 - click inside Build to capture the pointer, then move the mouse to look;
@@ -669,6 +686,10 @@ title, selects layer 2, moves the production camera, paints the first available
 air cell, and saves the resulting package. It applies one valid Text edit, then
 keeps one invalid closing record isolated with its visible diagnostic. It then
 selects the painted cell through `CaxecraftEditorScreen` and `EditorSession`.
+Before Test Play it saves with unconfirmed typing in each kind of field: text
+with a mistake, text followed by a world name, an object name, and a rule name.
+It also selects another object while a name is open, presses Space and Escape
+in every text field, and removes objects whose refused name is still open.
 
 The framebuffer check requires the toolbar, sidebar, scene list, textured
 terrain, sky, and selection outline. It requires enough terrain color variation

@@ -1,6 +1,7 @@
 package caxecraft.app;
 
 #if c
+import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.MyWorldsFlow.MyWorldsHit;
 import caxecraft.app.MyWorldsFlow.NEW_WORLD_HEIGHT;
 import caxecraft.app.MyWorldsFlow.BACK_HEIGHT;
@@ -9,8 +10,13 @@ import caxecraft.app.MyWorldsFlow.PANEL_INSET;
 import caxecraft.app.MyWorldsFlow.ROW_HEIGHT;
 import caxecraft.app.MyWorldsFlow.advanceMyWorldsFrame;
 import caxecraft.app.MyWorldsFlow.isCopyRow;
+import caxecraft.app.MyWorldsFlow.myWorldsBackText;
+import caxecraft.app.MyWorldsFlow.myWorldsHelpText;
 import caxecraft.app.MyWorldsFlow.myWorldsHitAt;
 import caxecraft.app.MyWorldsFlow.myWorldsLayout;
+import caxecraft.app.MyWorldsFlow.myWorldsNameText;
+import caxecraft.app.MyWorldsFlow.myWorldsNewWorldText;
+import caxecraft.app.MyWorldsFlow.myWorldsNoticeText;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
 import caxecraft.content.ContentPackageStore;
 import caxecraft.content.CreatorWorldStore;
@@ -69,6 +75,9 @@ final class MyWorldsScreen {
 	final registry:RuntimeContentRegistry;
 	final catalog:RuntimeUiCatalog;
 
+	/** Borrowed text owner; the application releases it after the last frame. */
+	final ui:UiText;
+
 	/** Shipped level offered as the last row; its bytes are only read. */
 	final copiedLevel:String;
 
@@ -81,12 +90,13 @@ final class MyWorldsScreen {
 	/** True after a press began here, so an older press cannot open a row. */
 	var pressBegan:Bool = false;
 
-	public function new(store:Null<CreatorWorldStore>, content:ContentPackageStore, registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog,
+	public function new(store:Null<CreatorWorldStore>, content:ContentPackageStore, registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog, ui:UiText,
 			copiedLevel:String) {
 		this.store = store;
 		this.content = content;
 		this.registry = registry;
 		this.catalog = catalog;
+		this.ui = ui;
 		this.copiedLevel = copiedLevel;
 	}
 
@@ -160,38 +170,33 @@ final class MyWorldsScreen {
 		final rowWidth = layout.width - PANEL_INSET * 2;
 		Raylib.DrawRectangle(layout.left, layout.top, layout.width, layout.height, Color.rgba(6, 26, 36, 238));
 		Raylib.DrawRectangleLines(layout.left, layout.top, layout.width, layout.height, Color.rgba(92, 194, 188));
-		Raylib.DrawTextString(catalog.text(locale, UiMessage.MenuEditor), left, layout.top + 20, 28, Color.rgba(255, 190, 55));
+		ui.draw(catalog.text(locale, UiMessage.MenuEditor), left, layout.top + 20, 28, Color.rgba(255, 190, 55));
 
 		drawRow(left, layout.newWorldTop, rowWidth, NEW_WORLD_HEIGHT, selectedRow == 0);
-		drawText("+ " + catalog.text(locale, UiMessage.EditorNewWorld), left + 20, layout.newWorldTop + 17, 26, rowWidth - 40);
+		drawText("+ " + catalog.text(locale, UiMessage.EditorNewWorld), myWorldsNewWorldText(layout));
 		for (offset in 0...layout.visibleRows) {
 			final row = layout.firstVisibleRow + offset;
 			final top = layout.rowsTop + offset * ROW_HEIGHT;
 			drawRow(left, top, rowWidth, ROW_HEIGHT - 6, selectedRow == row);
 			if (isCopyRow(row, worlds.length))
-				drawText(template(locale, WorldUiMessage.CopyMessage, copiedTitle), left + 64, top + 8, 20, rowWidth - 80);
+				drawText(template(locale, WorldUiMessage.CopyMessage, copiedTitle), myWorldsNameText(layout, top));
 			else {
 				final world = worlds[row - 1];
 				// The number tells two worlds with the same name apart.
-				Raylib.DrawTextString('${world.number}', left + 20, top + 8, 20, Color.rgba(255, 205, 91));
-				drawText(worldLabel(world, locale), left + 64, top + 8, 20, rowWidth - 80);
+				ui.draw('${world.number}', left + 20, top + 8, 20, Color.rgba(255, 205, 91));
+				drawText(worldLabel(world, locale), myWorldsNameText(layout, top));
 			}
 		}
 		if (layout.firstVisibleRow > 1)
-			Raylib.DrawTextString("^", left + rowWidth - 16, layout.rowsTop - 14, 18, Color.rgba(255, 205, 91));
+			ui.draw("^", left + rowWidth - 16, layout.rowsTop - 14, 18, Color.rgba(255, 205, 91));
 		if (layout.firstVisibleRow + layout.visibleRows < worlds.length + 2)
-			Raylib.DrawTextString("v", left + rowWidth - 16, layout.rowsTop + layout.visibleRows * ROW_HEIGHT - 8, 18, Color.rgba(255, 205, 91));
+			ui.draw("v", left + rowWidth - 16, layout.rowsTop + layout.visibleRows * ROW_HEIGHT - 8, 18, Color.rgba(255, 205, 91));
 
 		if (notice.length > 0)
-			drawText(notice, left, layout.noticeTop + 4, 18, rowWidth);
+			drawText(notice, myWorldsNoticeText(layout));
 		drawRow(left, layout.backTop, BACK_WIDTH, BACK_HEIGHT, false);
-		drawText(catalog.text(locale, UiMessage.EditorBack), left + 20, layout.backTop + 10, 20, BACK_WIDTH - 40);
-		drawText(catalog.text(locale, UiMessage.MyWorldsHelp), left
-			+ BACK_WIDTH
-			+ 16, layout.backTop
-			+ 13, 14, rowWidth
-			- BACK_WIDTH
-			- 16);
+		drawText(catalog.text(locale, UiMessage.EditorBack), myWorldsBackText(layout));
+		drawText(catalog.text(locale, UiMessage.MyWorldsHelp), myWorldsHelpText(layout));
 	}
 
 	/** Open the selected row. A failure stays here and says what happened. */
@@ -210,7 +215,7 @@ final class MyWorldsScreen {
 		return switch opened {
 			case CreatorWorldOpened(world):
 				notice = "";
-				EditWorld(new CaxecraftEditorScreen(registry, catalog, world));
+				EditWorld(new CaxecraftEditorScreen(registry, catalog, ui, world));
 			case CreatorWorldOpenRejected(error):
 				notice = switch error {
 					case NoRoomForWorld: template(locale, WorldUiMessage.FullMessage, '${CreatorWorldStore.MAXIMUM_WORLDS}');
@@ -265,16 +270,15 @@ final class MyWorldsScreen {
 	}
 
 	/**
-	 * Make long names smaller, down to a readable limit, instead of cutting them.
+	 * Draw one line, and make a long name smaller instead of cutting it.
 	 *
-	 * The checked Raylib binding has no text measurement. Letters of its default
-	 * font use at most about 13/20 of the font size, so that ratio is safe here.
+	 * Ten pixels is the smallest size that a player can still read.
 	 */
-	static function drawText(text:String, left:Int, top:Int, size:Int, width:Int):Void {
-		var fitted = size;
-		while (fitted > 10 && text.length * fitted * 13 > width * 20)
-			fitted--;
-		Raylib.DrawTextString(text, left, top + Std.int((size - fitted) / 2), fitted, Color.rgba(242, 249, 245));
+	function drawText(text:String, area:HudTextBox):Void {
+		var size = area.size;
+		while (size > 10 && ui.width(text, size) > area.width)
+			size--;
+		ui.draw(text, area.x, area.y + Std.int((area.size - size) / 2), size, Color.rgba(242, 249, 245));
 	}
 }
 #end

@@ -2,12 +2,15 @@ package caxecraft.qa;
 
 import caxecraft.gameplay.Inventory;
 import caxecraft.domain.AquaticProfile;
+import caxecraft.domain.AquaticState;
 import caxecraft.domain.CaxecraftTrace;
 import caxecraft.domain.Character.applyAttack as applyCharacterAttack;
 import caxecraft.domain.Character.empty as emptyCharacter;
 import caxecraft.domain.Character.isValid as isValidCharacter;
+import caxecraft.domain.Character.ranOnDryGround;
 import caxecraft.domain.Character.start as startCharacter;
 import caxecraft.domain.Character.step as stepCharacter;
+import caxecraft.domain.Character;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.EntityStore;
@@ -195,6 +198,286 @@ function selfCheck():Int {
 	final sharedCharacterResult = sharedCharacterCheck(view, basic);
 	if (sharedCharacterResult != 0)
 		return 25 + sharedCharacterResult;
+	final landResult = runningOnLandCheck(cells, view, basic);
+	if (landResult != 0)
+		return 100 + landResult;
+	final waterResult = runningAndWaterCheck(cells, view, enhanced);
+	if (waterResult != 0)
+		return 130 + waterResult;
+	final signResult = runningSignCheck(view, enhanced);
+	if (signResult != 0)
+		return 140 + signResult;
+	return 0;
+}
+
+/**
+	Prove when the game may tell the player "you are running".
+
+	The answer must follow the speed that the last tick really used. A held key alone
+	is not enough: a player who stands, pushes into a wall, flies through the air, or
+	swims does not run. The course is the one that `runningOnLandCheck` built.
+**/
+private function runningSignCheck(cells:WorldView, capability:AquaticProfile):Int {
+	final id = EntityId.fromValidatedStorageCode(1);
+	final standing = signedStep(cells, startCharacter(id, createPlayer(20.5, 1.0, 20.5), capability, 6), 0.0, 0.0, false, true);
+	if (standing.ran || !standing.character.body.grounded)
+		return 1;
+	if (signedStep(cells, standing.character, 0.0, 0.0, false, true).ran
+		|| signedStep(cells, standing.character, 1.0, 0.0, false, false).ran)
+		return 2;
+	final running = signedStep(cells, standing.character, 1.0, 0.0, false, true);
+	if (!running.ran || !signedStep(cells, running.character, 0.0, -1.0, false, true).ran)
+		return 3;
+	if (signedStep(cells, running.character, 1.0, 0.0, false, false).ran)
+		return 4;
+
+	// A defeated player stays where he fell, although his last speed is still in the body.
+	if (signedStep(cells, startCharacter(id, running.character.body, capability, 0), 1.0, 0.0, false, true).ran)
+		return 10;
+
+	// The jump and the whole flight use the walking speed. The tick after the landing runs.
+	var flight = signedStep(cells, running.character, 1.0, 0.0, true, true);
+	var ticks = 0;
+	while (!flight.character.body.grounded && ticks < 60) {
+		if (flight.ran)
+			return 5;
+		flight = signedStep(cells, flight.character, 1.0, 0.0, false, true);
+		ticks++;
+	}
+	if (flight.ran || ticks < 10 || !signedStep(cells, flight.character, 1.0, 0.0, false, true).ran)
+		return 6;
+
+	// A wall stops the run. A run along the same wall is still a run.
+	var blocked = signedStep(cells, startCharacter(id, createPlayer(29.0, 1.0, 14.0), capability, 6), 0.0, 0.0, false, true);
+	ticks = 0;
+	while (ticks < 10) {
+		blocked = signedStep(cells, blocked.character, 1.0, 0.0, false, true);
+		ticks++;
+	}
+	if (blocked.ran || !signedStep(cells, blocked.character, 0.7071067811865476, -0.7071067811865476, false, true).ran)
+		return 7;
+
+	// Run into the shallow pool: the sign ends with the first wet tick, although Shift stays held.
+	var swimmer = signedStep(cells, startCharacter(id, createPlayer(8.0, 1.0, 4.5), capability, 6), 0.0, 0.0, false, true);
+	var landTicks = 0;
+	var wetTicks = 0;
+	ticks = 0;
+	while (ticks < 20) {
+		swimmer = signedStep(cells, swimmer.character, -1.0, 0.0, false, true);
+		if (swimmer.character.aquatic.medium == AquaticMedium.Dry) {
+			if (swimmer.ran)
+				landTicks++;
+		} else {
+			if (swimmer.ran)
+				return 8;
+			wetTicks++;
+		}
+		ticks++;
+	}
+	return landTicks >= 4 && wetTicks >= 4 ? 0 : 9;
+}
+
+/** One committed tick and the answer to "did this tick run?". */
+private typedef SignedStep = {
+	final character:Character;
+	final ran:Bool;
+}
+
+/** Move one character for one tick with the keys that a keyboard player holds. */
+private function signedStep(cells:WorldView, before:Character, moveX:Float, moveZ:Float, jump:Bool, shift:Bool):SignedStep {
+	final intent = aquaticInput(moveX, moveZ, jump, shift, shift);
+	final after = stepCharacter(cells, before, intent, CharacterDamagePolicy.Survival).character;
+	return {character: after, ran: ranOnDryGround(before, intent, after)};
+}
+
+/**
+	Prove the rule "running changes how fast, never where".
+
+	The first half reads the speed of single ticks. The second half jumps five times
+	from one exact place, with the run wish in a different part of each jump, and
+	demands the same landing place. The last part runs into walls from many starting
+	places, because a longer tick could stop in a different place in front of a block.
+**/
+private function runningOnLandCheck(cells:WorldCells, view:WorldView, capability:AquaticProfile):Int {
+	final dry = startAquatics(capability);
+	final standing = stepAquatics(view, createPlayer(20.5, 1.0, 20.5), dry, aquaticInput(0.0, 0.0, false, false, true), capability);
+	if (!standing.body.grounded || standing.body.x != 20.5 || standing.body.z != 20.5)
+		return 1;
+	final walked = stepAquatics(view, standing.body, dry, aquaticInput(1.0, 0.0, false, false, false), capability);
+	if (!near(walked.body.x, 20.70))
+		return 2;
+	final ran = stepAquatics(view, standing.body, dry, aquaticInput(1.0, 0.0, false, false, true), capability);
+	if (!near(ran.body.x, 20.78) || !near(ran.body.velocityX, 5.6))
+		return 3;
+	final back = stepAquatics(view, standing.body, dry, aquaticInput(0.0, -1.0, false, false, true), capability);
+	if (!near(back.body.z, 20.22) || back.body.x != 20.5)
+		return 4;
+	// The application gives a diagonal wish the length one, so its run has it too.
+	final diagonal = stepAquatics(view, standing.body, dry, aquaticInput(0.7071067811865476, 0.7071067811865476, false, false, true), capability);
+	if (!near(diagonal.body.x, 20.5 + 0.28 * 0.7071067811865476) || !near(diagonal.body.z, diagonal.body.x))
+		return 5;
+	// Letting go ends the run on the next tick. No speed is remembered.
+	final slowed = stepAquatics(view, ran.body, dry, aquaticInput(1.0, 0.0, false, false, false), capability);
+	if (!near(slowed.body.x - ran.body.x, 0.20))
+		return 6;
+	final stopped = stepAquatics(view, ran.body, dry, aquaticInput(0.0, 0.0, false, false, true), capability);
+	if (stopped.body.x != ran.body.x || stopped.body.velocityX != 0.0)
+		return 7;
+
+	final landedWalking = landingAfterJump(view, ran.body, dry, capability, 99, 99);
+	if (landedWalking.ticks != 16 || !near(landedWalking.x - ran.body.x, 3.2))
+		return 8;
+	var variant = 0;
+	while (variant < 4) {
+		final from = variant == 1 ? 1 : variant == 2 ? 6 : 0;
+		final until = variant == 3 ? 6 : 99;
+		final landed = landingAfterJump(view, ran.body, dry, capability, from, until);
+		if (landed.ticks != landedWalking.ticks || landed.x != landedWalking.x)
+			return 9 + variant;
+		variant++;
+	}
+
+	buildRunningCourse(cells);
+	var phase = 0;
+	while (phase < 28) {
+		final result = runningCourseCheck(view, dry, capability, phase * 0.01);
+		if (result != 0)
+			return 13 + result;
+		phase++;
+	}
+	return 0;
+}
+
+/** Where one jump ends, and how many ticks it took. */
+private typedef JumpLanding = {
+	final x:Float;
+	final ticks:Int;
+}
+
+/** Jump toward positive X and hold the run wish from one tick until another. */
+private function landingAfterJump(view:WorldView, takeOff:CharacterBody, dry:AquaticState, capability:AquaticProfile, runFrom:Int, runUntil:Int):JumpLanding {
+	var body = takeOff;
+	var ticks = 0;
+	do {
+		body = stepAquatics(view, body, dry, aquaticInput(1.0, 0.0, ticks == 0, false, ticks >= runFrom && ticks < runUntil), capability).body;
+		ticks++;
+	} while (!body.grounded && ticks < 60);
+	return {x: body.x, ticks: ticks};
+}
+
+/** A wall at x 30, a one-block step at x 40, and a doorway at x 50 in a wall along z 24. */
+private function buildRunningCourse(cells:WorldCells):Void {
+	var z = 12;
+	while (z < 16) {
+		World.replace(cells, World.coord(30, 1, z), caxecraft.domain.BlockKind.Stone);
+		World.replace(cells, World.coord(30, 2, z), caxecraft.domain.BlockKind.Stone);
+		World.replace(cells, World.coord(40, 1, z), caxecraft.domain.BlockKind.Stone);
+		World.replace(cells, World.coord(41, 1, z), caxecraft.domain.BlockKind.Stone);
+		z++;
+	}
+	var x = 44;
+	while (x < 56) {
+		if (x != 50) {
+			World.replace(cells, World.coord(x, 1, 24), caxecraft.domain.BlockKind.Stone);
+			World.replace(cells, World.coord(x, 2, 24), caxecraft.domain.BlockKind.Stone);
+		}
+		x++;
+	}
+}
+
+/** Run through the whole course from one starting offset. */
+private function runningCourseCheck(view:WorldView, dry:AquaticState, capability:AquaticProfile, offset:Float):Int {
+	final toward = aquaticInput(1.0, 0.0, false, false, true);
+	var body = createPlayer(27.0 + offset, 1.0, 14.0);
+	var tick = 0;
+	while (tick < 30) {
+		body = stepAquatics(view, body, dry, toward, capability).body;
+		if (body.x > 29.7001)
+			return 1;
+		tick++;
+	}
+	if (body.x < 29.5 || body.velocityX != 0.0)
+		return 2;
+	// A player who pushes against a wall can still run along it and away from it.
+	final along = stepAquatics(view, body, dry, aquaticInput(1.0, -1.0, false, false, true), capability).body;
+	if (!near(body.z - along.z, 0.28))
+		return 3;
+	final away = stepAquatics(view, body, dry, aquaticInput(-1.0, 0.0, false, false, true), capability).body;
+	if (!near(body.x - away.x, 0.28))
+		return 4;
+
+	// A step needs a jump, as it does for a walking player.
+	body = createPlayer(37.0 + offset, 1.0, 14.0);
+	tick = 0;
+	while (tick < 20) {
+		body = stepAquatics(view, body, dry, toward, capability).body;
+		tick++;
+	}
+	if (body.y > 1.0001 || body.x > 39.7001)
+		return 5;
+	body = stepAquatics(view, body, dry, aquaticInput(1.0, 0.0, true, false, true), capability).body;
+	tick = 0;
+	while (!body.grounded && tick < 30) {
+		body = stepAquatics(view, body, dry, toward, capability).body;
+		tick++;
+	}
+	if (!near(body.y, 2.0) && body.y < 2.0)
+		return 6;
+
+	// Slide along a wall and push into it: the player must find the one-block doorway.
+	body = createPlayer(46.0 + offset, 1.0, 23.6);
+	tick = 0;
+	while (tick < 40 && body.z < 25.4) {
+		body = stepAquatics(view, body, dry, aquaticInput(1.0, 1.0, false, false, true), capability).body;
+		tick++;
+	}
+	if (body.z < 25.4)
+		return 7;
+	return 0;
+}
+
+/**
+	Prove that water keeps its own movement while the run wish is held.
+
+	The same key means "run" and "dive", so the wish is present in every wet tick of
+	a keyboard player. Wet ticks with and without it must be exactly equal, and the
+	first dry tick on the shore runs again without a new key press.
+**/
+private function runningAndWaterCheck(cells:WorldCells, view:WorldView, capability:AquaticProfile):Int {
+	// The shallow pool covers x 3 to 5 and z 3 to 5. Run in from the east with Shift held.
+	var body = createPlayer(8.0, 1.0, 4.5);
+	var aquatic = startAquatics(capability);
+	var landTicks = 0;
+	var wetTicks = 0;
+	var shoreTicks = 0;
+	var tick = 0;
+	while (tick < 80 && shoreTicks < 3) {
+		final wasDry = aquatic.medium == AquaticMedium.Dry;
+		final before = body;
+		final held = stepAquatics(view, body, aquatic, aquaticInput(-1.0, 0.0, false, true, true), capability);
+		final diving = stepAquatics(view, body, aquatic, aquaticInput(-1.0, 0.0, false, true, false), capability);
+		if (wasDry && before.grounded && classifyMedium(aquatic.medium, observe(view, before)) == AquaticMedium.Dry) {
+			if (!near(before.x - held.body.x, 0.28))
+				return 1;
+			if (wetTicks == 0)
+				landTicks++;
+			else
+				shoreTicks++;
+		} else if (!wasDry) {
+			if (held.body.x != diving.body.x || held.body.y != diving.body.y || held.aquatic.medium != diving.aquatic.medium)
+				return 2;
+			wetTicks++;
+		}
+		body = held.body;
+		aquatic = held.aquatic;
+		tick++;
+		if (body.x < 1.2)
+			break;
+	}
+	if (landTicks < 4 || wetTicks < 6)
+		return 3;
+	if (shoreTicks < 1)
+		return 4;
 	return 0;
 }
 

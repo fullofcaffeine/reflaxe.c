@@ -648,6 +648,9 @@ def stage_runtime_assets(destination: Path) -> None:
 
 # The game reads this name in CreatorWorldFolder.hx.
 USER_FOLDER_FILE = "caxecraft-user-folder.txt"
+# The JSON version that AgentWorldObservation.hx writes. Error replies from this
+# host are a separate record with their own version, still 1.
+AGENT_OBSERVATION_SCHEMA_VERSION = 2
 
 
 def stage_content_catalogs(
@@ -1024,7 +1027,7 @@ def validate_smoke_screenshot(
     expected_logical_size: tuple[int, int] = (1280, 720),
     expected_title: bool = True,
     expected_drop: bool = False,
-    expected_attack: bool = False,
+    expected_no_warning: bool = False,
     expected_recovery: bool = False,
     expected_inventory_full: bool = False,
     expected_entities: bool = False,
@@ -1150,9 +1153,10 @@ def validate_smoke_screenshot(
             "Caxecraft combat pilot did not present its berry drop "
             f"(berries={berry_pixels})"
         )
-    if expected_attack and damage_pixels < 20:
+    # The last frame shows a defeated enemy, so nothing may warn of an attack.
+    if expected_no_warning and damage_pixels >= 20:
         raise PlayFailure(
-            "Caxecraft combat pilot did not present its telegraphed attack feedback "
+            "Caxecraft combat pilot still warns of an attack after the enemy is defeated "
             f"(damage={damage_pixels})"
         )
     if expected_recovery and recovery_pixels < 20:
@@ -1411,6 +1415,11 @@ def build_pilot_report(
             f"(gear={aquatic_gear_equipped}, submerged={submersion_observed}, "
             f"exited={water_exit_observed})"
         )
+    if pilot == "combat-drop" and signed[27] != 5:
+        raise PlayFailure(
+            "combat-drop pilot must lose exactly one half-heart to the warned bite "
+            f"(health={signed[27]})"
+        )
     if pilot == "smooth-motion" and (
         not interpolation_observed
         or completed_ticks <= 0
@@ -1543,7 +1552,7 @@ def validate_presented_screenshot(
     *,
     platform_name: str,
     expected_drop: bool = False,
-    expected_attack: bool = False,
+    expected_no_warning: bool = False,
     expected_recovery: bool = False,
     expected_inventory_full: bool = False,
     expected_entities: bool = False,
@@ -1557,7 +1566,7 @@ def validate_presented_screenshot(
         platform_name=platform_name,
         expected_title=False,
         expected_drop=expected_drop,
-        expected_attack=expected_attack,
+        expected_no_warning=expected_no_warning,
         expected_recovery=expected_recovery,
         expected_inventory_full=expected_inventory_full,
         expected_entities=expected_entities,
@@ -1815,6 +1824,16 @@ def validate_editor_asset_browser_screenshot(path: Path, *, platform_name: str) 
     return width, height
 
 
+def is_text_color(pixel: tuple[int, int, int], color: tuple[int, int, int]) -> bool:
+    """Tell whether one pixel is the solid middle of a letter in this color.
+
+    The game font has smooth edges, so few pixels hold the exact color. Eight
+    steps of difference in each channel still belong to the letter. Neighboring
+    editor colors are much farther away than that.
+    """
+    return all(abs(found - wanted) <= 8 for found, wanted in zip(pixel, color))
+
+
 def validate_editor_text_screenshot(path: Path, *, platform_name: str) -> tuple[int, int]:
     """Prove native Text kept complete invalid source visible for repair.
 
@@ -1850,15 +1869,15 @@ def validate_editor_text_screenshot(path: Path, *, platform_name: str) -> tuple[
             panel_colors.add((red >> 4) << 8 | (green >> 4) << 4 | (blue >> 4))
             if abs(red - 12) + abs(green - 28) + abs(blue - 36) > 24:
                 panel_changed += 1
-            if (red, green, blue) == (100, 143, 151):
+            if is_text_color((red, green, blue), (100, 143, 151)):
                 row_mark_pixels += 1
-            elif (red, green, blue) == (210, 105, 230):
+            elif is_text_color((red, green, blue), (210, 105, 230)):
                 rule_pixels += 1
-            elif (red, green, blue) == (84, 191, 205):
+            elif is_text_color((red, green, blue), (84, 191, 205)):
                 condition_pixels += 1
-            elif (red, green, blue) == (111, 174, 91):
+            elif is_text_color((red, green, blue), (111, 174, 91)):
                 action_pixels += 1
-            elif (red, green, blue) in ((255, 154, 112), (255, 190, 132)):
+            elif is_text_color((red, green, blue), (255, 154, 112)) or is_text_color((red, green, blue), (255, 190, 132)):
                 invalid_pixels += 1
     minimum_changed = 180_000 * scale * scale
     minimum_rows = 80 * scale * scale
@@ -3194,8 +3213,10 @@ def validate_generated_playable(
     for lookup in ("UiCatalog_text(", "RuntimeLevelPresentation_message("):
         if lookup not in combined:
             raise PlayFailure(f"generated Caxecraft output omitted typed localization lookup {lookup}")
-    if "DrawText(" not in app:
-        raise PlayFailure("generated Caxecraft app omitted localized Raylib text rendering")
+    # UiText is the one owner of the game font. A direct DrawText call would show
+    # the built-in font, which has other widths than the measured text boxes.
+    if "DrawText(" in combined or combined.count("DrawTextEx(") != 1 or "UiText_draw(" not in app:
+        raise PlayFailure("generated Caxecraft text must use the UiText font owner for every word")
     # Pilot builds replace live keyboard and mouse sampling with a deterministic
     # in-process input provider. Requiring GetMouseDelta there would reject the
     # exact dead-code removal that makes the two providers a clean compile-time
@@ -3291,6 +3312,8 @@ def validate_generated_playable(
             )
     if app.rfind("UnloadTexture(") > app.rfind("CloseWindow("):
         raise PlayFailure("generated Caxecraft app unloads a legacy texture after CloseWindow")
+    if not 0 <= app.rfind("UiText_unload(") < app.rfind("CloseWindow("):
+        raise PlayFailure("generated Caxecraft app must release its font pictures before CloseWindow")
     draw_texture_count = combined.count("DrawTexturePro(")
     # The typed draw helpers are inline, so each caller of a helper is one site:
     # - title screen and campaign menu: panorama and wordmark, two each (4);
@@ -4132,7 +4155,7 @@ def run_pilot_sample(
             observation = json.loads(line[len(observation_prefix) :])
         except json.JSONDecodeError as error:
             raise PlayFailure(f"{label} emitted invalid agent-observation JSON: {error}") from error
-        if not isinstance(observation, dict) or observation.get("schemaVersion") != 1:
+        if not isinstance(observation, dict) or observation.get("schemaVersion") != AGENT_OBSERVATION_SCHEMA_VERSION:
             raise PlayFailure(f"{label} emitted an unknown agent-observation schema")
         sequence = observation.get("sequence")
         if not isinstance(sequence, int) or sequence <= previous_sequence:
@@ -4144,7 +4167,9 @@ def run_pilot_sample(
             f"{label} did not reach its Haxe-owned semantic checkpoint "
             f"(exit={process.returncode}, stdout={process.stdout[-2000:]!r})"
         )
-    require_pilot_sounds(pilot, process.stdout, label)
+    # Read the staged script, which is the one that the game just ran.
+    staged_script = executable.parent / "content/pilots/active.piloscript"
+    require_pilot_sounds(pilot_sound_name(pilot, staged_script), process.stdout, label)
     if raylib_configuration == "memory-software":
         normalize_memory_software_capture(state_screenshot)
     report = build_pilot_report(
@@ -4225,7 +4250,7 @@ def run_pilot_sample(
             screenshot,
             platform_name=platform_name,
             expected_drop=pilot == "combat-drop",
-            expected_attack=pilot == "combat-drop",
+            expected_no_warning=pilot == "combat-drop",
             expected_recovery=pilot == "recovery-use",
             expected_inventory_full=pilot == "full-inventory-mining",
             expected_entities=False,
@@ -4276,7 +4301,20 @@ class AgentResponseState:
 
 
 # Sounds that a pilot's own actions must announce, in this order. Others may come between.
+# A runtime journey is listed under the `name` in its own Piloscript.
 PILOT_SOUND_CUES = {"move-jump-edit": ("mine", "place"), "adventure-journey": ("menu", "pick-up", "goal")}
+
+
+def pilot_sound_name(pilot: str, script: Path) -> str:
+    """Name the route whose sounds count: every runtime journey shares one compiled pilot."""
+
+    if pilot != "adventure-journey":
+        return pilot
+    names = [line.split()[1:] for line in script.read_text(encoding="utf-8").splitlines()
+             if line.split()[:1] == ["name"]]
+    if len(names) != 1 or len(names[0]) != 1:
+        raise PlayFailure(f"{script} does not name its journey exactly once")
+    return names[0][0]
 
 
 def require_pilot_sounds(pilot: str, log: str, label: str) -> None:
@@ -4351,7 +4389,7 @@ def read_agent_response(
             raise PlayFailure(f"the live Caxecraft process emitted invalid observation JSON: {error}") from error
         if (not isinstance(observation, dict)
                 or type(observation.get("schemaVersion")) is not int
-                or observation.get("schemaVersion") != 1):
+                or observation.get("schemaVersion") != AGENT_OBSERVATION_SCHEMA_VERSION):
             raise PlayFailure("the live Caxecraft process emitted an unknown observation schema")
         terminal = observation.get("terminal")
         sequence = observation.get("sequence")

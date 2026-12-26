@@ -65,6 +65,7 @@ function checkCompanion(map:Bytes, registry:RuntimeContentRegistry):Int {
 		checkWaitAndAsk(maps, registry),
 		checkFollowAroundCorner(maps, registry),
 		checkGiveWay(maps, registry),
+		checkFollowRunner(maps, registry),
 		checkDoorway(maps, registry),
 		checkStay(maps, registry),
 		checkNeverTarget(maps, registry),
@@ -164,6 +165,35 @@ private function checkFollowAroundCorner(maps:CompanionMaps, registry:RuntimeCon
 	if (walk.friend().body.z > 19.0 || walk.distance() > 3.5)
 		return 423;
 	return walk.distance() >= 1.0 && walk.friend().activity == Resting ? 0 : 424;
+}
+
+/**
+	A companion keeps up with a player who runs across the whole level and back.
+
+	The player moves through `GameSession`, so this also proves that the run wish reaches
+	the movement of a real level.
+**/
+private function checkFollowRunner(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 16.5, 23.5);
+	if (walk == null)
+		return 425;
+	for (x in 10...21)
+		walk.block(x, 20, 3);
+	walk.running = true;
+	walk.wait(2);
+	final from = walk.player().x;
+	walk.tick(1.0, 0.0);
+	final step = walk.player().x - from;
+	if (step < 0.2799 || step > 0.2801)
+		return 426;
+	walk.farthest = 0.0;
+	for (_ in 0...4)
+		if (!walk.walkTo(28.5, 23.5) || !walk.walkTo(28.5, 16.5) || !walk.walkTo(4.5, 16.5) || !walk.walkTo(4.5, 23.5))
+			return 427;
+	if (walk.caughtUp || walk.wasInsideSolid || walk.farthest > 8.0)
+		return 428;
+	walk.wait(80);
+	return walk.distance() <= 3.5 && walk.friend().activity == Resting ? 0 : 429;
 }
 
 /** The companion never slows the player, leaves the player's place, and leaves the line of work. */
@@ -993,6 +1023,12 @@ private final class CompanionWalk {
 	public var lookZ:Float = -1.0;
 	public var working:Bool = false;
 
+	/** True while the player holds the run key. */
+	public var running:Bool = false;
+
+	/** Greatest distance to the companion so far. */
+	public var farthest:Float = 0.0;
+
 	/** False leaves out the companion call, to prove that it changes nothing for a level without one. */
 	public var stepsCompanion:Bool = true;
 
@@ -1074,9 +1110,9 @@ private final class CompanionWalk {
 		return false;
 	}
 
-	function tick(moveX:Float, moveZ:Float):Void {
+	public function tick(moveX:Float, moveZ:Float):Void {
 		session.tick({
-			intent: aquaticInput(moveX, moveZ, false, false),
+			intent: aquaticInput(moveX, moveZ, false, running, running),
 			damagePolicy: CharacterDamagePolicy.Survival,
 			waterUpdateBudget: 0,
 			inventory: Inventory.empty()
@@ -1087,6 +1123,8 @@ private final class CompanionWalk {
 		final found = session.view().companion;
 		if (found == null)
 			return;
+		if (distance() > farthest)
+			farthest = distance();
 		if (found.activity == CatchingUp)
 			caughtUp = true;
 		if (found.activity == Purring)

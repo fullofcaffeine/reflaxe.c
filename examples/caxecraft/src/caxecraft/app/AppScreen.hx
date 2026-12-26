@@ -188,9 +188,10 @@ function stopsEditorTestPlay(screen:AppScreen, focused:Bool, pausePressed:Bool):
 /**
  * Tell whether an impossible level state may close the game.
  *
- * The engine cannot go on with a level whose own facts disagree. In a campaign
- * no unsaved work exists, so the game closes. In the editor an open world would
- * be lost: Test Play stops instead and returns to the draft, and the level that
+ * The engine cannot go on with a level whose own facts disagree. Outside the
+ * editor the game closes, and the progress and buildings of this run are lost,
+ * because no save of a run exists yet. In the editor an open world would be
+ * lost: Test Play stops instead and returns to the draft, and the level that
  * waits behind the editor does not matter there.
  */
 function levelFaultClosesGame(screen:AppScreen):Bool {

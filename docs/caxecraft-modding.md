@@ -115,6 +115,25 @@ npm run caxecraft:content -- --pilot adventure-journey --raylib-configuration me
 npm run caxecraft:content
 ```
 
+Both commands print how many messages, templates, JSON values, and bytes the
+text catalog `locales/ui.json` uses, with the limit of each. They warn from 90
+percent on. They stop when the game would refuse the catalog, the content pack,
+the campaign, a map, the asset list, or the sound sheet. This includes maps
+outside the campaign, for example the starter map of a new world. The check
+compares the size and hash of sounds, models, images, and fonts, but it does not
+decode them: a damaged file with a matching receipt still passes. Run the check
+after each merge: two branches can each stay below a limit and pass it together.
+
+The check also looks for texts that nothing uses (`npm run
+caxecraft:texts:check`). It searches the Haxe sources and the content files, and
+it knows template IDs that the game builds from parts. A comment is not a use.
+It only reports such a text, because a search can miss a use. It fails when a
+name in `UiTypes.hx` has no text.
+
+A new map needs its own entry in `caxecraft.package.json`; no command adds it. Both
+commands stop when the campaign names a map without an entry. They print a hint
+when a map file lies beside the listed maps and has none.
+
 The refresh command processes the complete package by default. During one-map
 work, pass its package-relative path:
 

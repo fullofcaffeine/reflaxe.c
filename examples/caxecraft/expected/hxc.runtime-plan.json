@@ -31,11 +31,11 @@
     ],
     "reachability": {
       "typeInstances": 6,
-      "functions": 45,
-      "blocks": 472,
+      "functions": 46,
+      "blocks": 479,
       "modules": 13,
       "runtimeIntents": 0,
-      "instructions": 2286,
+      "instructions": 2313,
       "cleanupActions": 0
     },
     "programLocalHelpers": [

@@ -196,6 +196,13 @@ The records have these meanings:
 
 The renderer derives terrain material and starting height from each selected
 edge. Therefore, a river can continue into the distance without a second map.
+The scenery continues the ground of each edge column: the first unbroken run of
+solid blocks, counted from the bottom. A tree crown or a roof that hangs over
+the edge does not change it when there is ground below it. A bush or trunk that
+stands on the edge does. A tunnel or cave under the edge lowers the scenery to
+its floor, not to the hill above it. Water continues only when it stands on this
+ground, so water on a bridge above a gap stops at the edge, and a waterfall
+continues as a flat sheet at its top height.
 The level author still controls which edges use this effect.
 
 World dimensions are positive and no larger than 128 by 64
@@ -475,10 +482,22 @@ call <sequence-id> [<argument> ...]
 choose <seed-variable-id> <choice-count>
 ```
 
-`campaign-exit` asks the campaign for the next level. If that level cannot load,
-the player stays here and can walk back to the same place to ask again. The rule
-itself does not run again, so a `once` rule is safe and its other actions happen
-only once.
+`campaign-exit` asks the campaign for the next level. A rule may speak and leave
+together: when the same tick shows a `dialogue`, the player reads or skips the
+whole talk first, and then the next level opens. A talk that starts later does not
+hold the player. The old goal stays on the screen
+until then. An exit without a talk opens at once. When one tick shows several talks,
+the player reads them one after the other. Eight can wait; more are not shown.
+
+If the next level cannot load, the player stays here and can walk back to the same
+place to ask again. The rule itself does not run again, so a `once` rule is safe
+and its other actions happen only once.
+
+Do not show a `dialogue` in a rule on `campaign-exit-requested`. The player is
+already leaving, also when the exit rule itself speaks, so nobody reads it. Such a
+level still opens and plays. The editor gives a hint, and
+`caxecraft:content:refresh` refuses it in a shipped level. A talk that `schedule`
+starts some ticks after the exit is lost too, and no check reports it.
 
 For the player spawn, `give-item` and `take-item` change the visible hotbar in
 the same tick. The hotbar has nine slots. A new item uses a free slot, or the

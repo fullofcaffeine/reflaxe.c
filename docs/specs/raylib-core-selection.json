@@ -4,6 +4,7 @@
     "BoundingBox",
     "Camera3D",
     "Color",
+    "Font",
     "Model",
     "Ray",
     "RayCollision",
@@ -13,6 +14,7 @@
     "Vector3"
   ],
   "headerCompleteRecords": [
+    "Font",
     "Model"
   ],
   "aliases": {
@@ -53,6 +55,7 @@
     "DrawSphere",
     "DrawSphereWires",
     "DrawText",
+    "DrawTextEx",
     "DrawTexturePro",
     "EnableCursor",
     "EndDrawing",
@@ -61,8 +64,10 @@
     "FileExists",
     "GetColor",
     "GetFPS",
+    "GetFontDefault",
     "GetFrameTime",
     "GetGamepadAxisMovement",
+    "GetGlyphIndex",
     "GetMouseDelta",
     "GetMousePosition",
     "GetMouseWheelMove",
@@ -74,6 +79,7 @@
     "GetTime",
     "InitWindow",
     "IsCursorHidden",
+    "IsFontValid",
     "IsGamepadAvailable",
     "IsGamepadButtonDown",
     "IsGamepadButtonPressed",
@@ -88,8 +94,10 @@
     "IsWindowFocused",
     "IsWindowReady",
     "IsWindowResized",
+    "LoadFontFromMemory",
     "LoadModel",
     "LoadTexture",
+    "MeasureTextEx",
     "SetConfigFlags",
     "SetExitKey",
     "SetTargetFPS",
@@ -97,6 +105,7 @@
     "SetWindowMinSize",
     "SetWindowSize",
     "TakeScreenshot",
+    "UnloadFont",
     "UnloadModel",
     "UnloadTexture",
     "WindowShouldClose"
@@ -127,6 +136,21 @@
       "ownership": "A successful load creates one caller-owned model and its mesh resources; copying the value aliases those resources and never creates another owner.",
       "thread": "Load, validation, drawing, and unload run on the main render thread while the Raylib window and graphics device remain alive.",
       "failure": "LoadModel may return an invalid value; callers check IsModelValid before drawing and do not unload a value that never became valid.",
+      "semanticStatus": "raw-only-until-explicit-cleanup-edges"
+    },
+    {
+      "resource": "Font",
+      "load": "LoadFontFromMemory",
+      "validate": "IsFontValid",
+      "borrow": [
+        "DrawTextEx",
+        "GetGlyphIndex",
+        "MeasureTextEx"
+      ],
+      "unload": "UnloadFont",
+      "ownership": "A successful load creates one caller-owned font: its glyph tables in main memory and one GPU atlas texture; copying the value aliases those resources and never creates another owner.",
+      "thread": "Load, validation, measuring, drawing, and unload run on the main render thread while the Raylib window and graphics device remain alive.",
+      "failure": "LoadFontFromMemory returns Raylib's own built-in font when it cannot parse the bytes, and IsFontValid accepts that font; callers also ask GetGlyphIndex for a character that only their font has. Raylib trusts the bytes, so callers verify exactly these bytes first. UnloadFont ignores the built-in font.",
       "semanticStatus": "raw-only-until-explicit-cleanup-edges"
     }
   ],
@@ -165,6 +189,11 @@
           "g": 1,
           "r": 0
         }
+      },
+      "Font": {
+        "size": 48,
+        "alignment": 8,
+        "offsets": {}
       },
       "Model": {
         "size": 136,
@@ -247,7 +276,7 @@
     },
     {
       "family": "remaining-resource-owning-apis",
-      "reason": "The selected raw Texture2D and Model load/draw/unload families have explicit owner contracts; images, fonts, shaders, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof. Short sound effects have their own optional selection in raylib-audio-selection.json.",
+      "reason": "The selected raw Texture2D, Model, and Font load/draw/unload families have explicit owner contracts; images, shaders, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof. Short sound effects have their own optional selection in raylib-audio-selection.json.",
       "owner": "haxe_c-xge.10"
     },
     {

@@ -1,0 +1,478 @@
+package caxecraft.qa;
+
+#if c
+import caxecraft.app.CampaignMenu;
+import caxecraft.app.CampaignMenu.campaignMenuLayout;
+import caxecraft.app.CaxecraftEditorScreen;
+import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
+import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
+import caxecraft.app.CaxecraftFlowDefinitionPanel.ruleNameHelpText;
+import caxecraft.app.CaxecraftFlowDefinitionPanel.ruleNameTitleText;
+import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
+import caxecraft.app.GameplayMessage;
+import caxecraft.app.GameplayMessage.gameplayMessageId;
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.hudConversationHelpText;
+import caxecraft.app.HudLayout.hudDefeatHelpText;
+import caxecraft.app.HudLayout.hudDefeatTitleText;
+import caxecraft.app.HudLayout.hudDialogueText;
+import caxecraft.app.HudLayout.hudJournalBodyText;
+import caxecraft.app.HudLayout.hudJournalTitleText;
+import caxecraft.app.HudLayout.hudLayout;
+import caxecraft.app.HudLayout.hudLevelTitleText;
+import caxecraft.app.HudLayout.hudModalLayout;
+import caxecraft.app.HudLayout.hudNoticeText;
+import caxecraft.app.HudLayout.hudObjectiveText;
+import caxecraft.app.HudLayout.hudPauseHelpText;
+import caxecraft.app.HudLayout.hudSoundText;
+import caxecraft.app.HudLayout.hudSpeakerText;
+import caxecraft.app.LevelProblem;
+import caxecraft.app.LevelProblem.LevelProblemReader;
+import caxecraft.app.LevelProblem.leaveLevelText;
+import caxecraft.app.LevelProblem.levelProblemText;
+import caxecraft.app.LevelProblem.stoppedLevelSign;
+import caxecraft.app.LevelProblem.stoppedRuleText;
+import caxecraft.app.LevelProblem.lostTalkText;
+import caxecraft.app.MyWorldsFlow.myWorldsBackText;
+import caxecraft.app.MyWorldsFlow.myWorldsHelpText;
+import caxecraft.app.MyWorldsFlow.myWorldsLayout;
+import caxecraft.app.MyWorldsFlow.myWorldsNameText;
+import caxecraft.app.MyWorldsFlow.myWorldsNewWorldText;
+import caxecraft.app.MyWorldsFlow.myWorldsNoticeText;
+import caxecraft.app.TitleMenu;
+import caxecraft.app.UiText;
+import caxecraft.content.CampaignManifest.CampaignManifest;
+import caxecraft.content.CampaignRuntime.CampaignPackageLoadResult;
+import caxecraft.content.CampaignRuntime.loadCampaignManifest;
+import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
+import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
+import caxecraft.content.ContentPackageStore;
+import caxecraft.audio.GameAudio.SoundStatus;
+import caxecraft.content.CreatorWorldStore;
+import caxecraft.gameplay.Inventory;
+import caxecraft.input.ControlPrompts.ControlPromptDevice;
+import caxecraft.input.ControlPrompts.capturePromptMessage;
+import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.conversationHelpMessage;
+import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
+import caxecraft.input.ControlPrompts.menuInstructionsMessage;
+import caxecraft.input.ControlPrompts.pauseHelpMessage;
+import caxecraft.input.ControlPrompts.returnPromptMessage;
+import caxecraft.input.ControlPrompts.soundMessage;
+import caxecraft.input.ControlPrompts.waterControlsMessage;
+import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
+import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.UiMessage;
+import caxecraft.localization.WorldUiMessage;
+import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailureDisposition;
+import caxecraft.scenario.CaxeFlowRuntime.FlowRuntimeDiagnostic;
+import caxecraft.scenario.LocaleId;
+import caxecraft.scenario.MessageId;
+import caxecraft.scenario.Scenario;
+import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
+import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioLexer;
+import caxecraft.scenario.ScenarioMessages.resolveScenarioMessage;
+import caxecraft.scenario.ScenarioParser;
+import caxecraft.scenario.ScenarioText;
+import raylib.Color;
+import raylib.Raylib;
+
+/**
+ * Measures the shipped texts with the real game font and reports each misfit.
+ *
+ * The probe loads the same staged files as the game: the font, the menu texts,
+ * and every level of the campaign. It compares each text with the box from the
+ * drawing code, in both languages and on both reference window sizes. It needs
+ * the native font code, so it exists only for C and runs with Raylib's memory
+ * renderer, without a window.
+ *
+ * `test/ui_text_fit.py` stages the files, builds this program, and judges its
+ * output. Of the editor, it measures the status line, the name messages,
+ * the Text workspace lines and the leave question; the other parts have no text boxes of this kind yet.
+ */
+final class UiTextFitProbe {
+	/** Text owner under test. */
+	final ui:UiText;
+
+	/** Number of measured texts, so that an empty run cannot pass. */
+	var measured:Int;
+
+	/** Number of texts outside their box. */
+	var misfits:Int;
+
+	/** Borrow the open text owner and start both counts. */
+	function new(ui:UiText) {
+		this.ui = ui;
+		measured = 0;
+		misfits = 0;
+	}
+
+	/** Load the staged content, measure everything, and print one summary. */
+	public static function main():Void {
+		final store = switch ContentPackageStore.open("content", "ui-text-fit", ContentPackageStore.MAXIMUM_PACKAGE_BYTES) {
+			case PackageStoreOpened(value): value;
+			case PackageStoreRejected(_):
+				Sys.println("ui-text-fit: no staged content");
+				return;
+		};
+		final catalog = switch store.read("locales/ui.json") {
+			case PackageBytesRejected(_): null;
+			case PackageBytesRead(content):
+				switch RuntimeUiCatalog.decode(content.bytes) {
+					case RuntimeUiCatalogReady(value): value;
+					case RuntimeUiCatalogRejected(_): null;
+				}
+		};
+		final campaign = switch loadCampaignManifest(store, "campaigns/first-adventure/campaign.json") {
+			case CampaignPackageReady(value): value;
+			case CampaignPackageRejected(_): null;
+		};
+		if (catalog == null || campaign == null) {
+			Sys.println("ui-text-fit: damaged staged content");
+			return;
+		}
+		final ui = UiText.open("assets/caxecraft-runtime-assets.json");
+		Raylib.InitWindow(1280, 720, "ui-text-fit");
+		if (!Raylib.IsWindowReady()) {
+			Sys.println("ui-text-fit: no render context");
+			return;
+		}
+		// The font is checked now, and no size exists yet. While the file `hold`
+		// exists, the test changes the font file; the program must not notice.
+		Sys.println("ui-text-fit: font checked");
+		while (Raylib.FileExists("hold")) {}
+		ui.styleEditorControls();
+		// Draw as well as measure: a damaged font must not stop the program here.
+		Raylib.BeginDrawing();
+		Raylib.ClearBackground(Color.rgba(0, 0, 0));
+		ui.draw("¿Niño? ¡Sí!", 20, 20, 24, Color.rgba(255, 255, 255));
+		drawSamples(ui);
+		Raylib.EndDrawing();
+		// Raylib keeps letters back until `EndDrawing`, so take the picture after it.
+		Raylib.TakeScreenshot("samples.png");
+		final probe = new UiTextFitProbe(ui);
+		probe.measureAll(catalog, campaign, store);
+		// Raylib measures a letter that is not loaded as "?".
+		Sys.println('ui-text-fit: accented=${ui.width("ñ", 24)} replacement=${ui.width("?", 24)}');
+		Sys.println('ui-text-fit: measured=${probe.measured} misfits=${probe.misfits}');
+		ui.unload();
+		// A second call and a late draw must do nothing.
+		ui.unload();
+		ui.draw("late", 0, 0, 18, Color.rgba(255, 255, 255));
+		Raylib.CloseWindow();
+	}
+
+	/**
+	 * Draw one letter and one box that is too small for its text.
+	 *
+	 * Widths and line counts cannot show where letters land. The test therefore
+	 * reads this picture. The letter is alone in the right half of the window, and
+	 * the box is alone in the lower half; the printed line gives their places.
+	 */
+	static function drawSamples(ui:UiText):Void {
+		final white = Color.rgba(255, 255, 255);
+		final letterTop = 100;
+		ui.draw("H", 900, letterTop, 24, white);
+		final area:HudTextBox = {
+			x: 20,
+			y: 400,
+			width: 120,
+			height: 60,
+			size: 24,
+			lineHeight: 30,
+			centered: false
+		};
+		final long = "HHHH HHHH HHHH HHHH";
+		ui.drawIn(long, area, white);
+		final lines = ui.wrap(long, area.size, area.width).length;
+		final fits = ui.fits(long, area) ? 1 : 0;
+		Sys.println('ui-text-fit: letter=$letterTop size=${area.size} box=${area.y}+${area.height} lines=$lines fits=$fits');
+	}
+
+	/** Measure both languages on both reference sizes. */
+	function measureAll(catalog:RuntimeUiCatalog, campaign:CampaignManifest, store:ContentPackageStore):Void {
+		final first = catalog.defaultLocale();
+		measureMenus(catalog, first, 800, 450);
+		measureMenus(catalog, first, 1280, 720);
+		final second = catalog.nextLocale(first);
+		measureMenus(catalog, second, 800, 450);
+		measureMenus(catalog, second, 1280, 720);
+		// A new world starts from the starter level, and Creative opens the first one.
+		final paths = ["scenarios/first-playable/map.caxemap", "scenarios/starters/meadow.caxemap"];
+		for (index in 0...campaign.levelCount()) {
+			final path = campaign.levelAt(index).logicalPath;
+			if (paths.indexOf(path) < 0)
+				paths.push(path);
+		}
+		for (path in paths) {
+			final scenario = readScenario(store, path);
+			if (scenario == null) {
+				Sys.println("ui-text-fit: cannot read " + path);
+				misfits++;
+			} else {
+				measureLevel(scenario, catalog, first, "en", 800, 450);
+				measureLevel(scenario, catalog, first, "en", 1280, 720);
+				measureLevel(scenario, catalog, second, "es-mx", 800, 450);
+				measureLevel(scenario, catalog, second, "es-mx", 1280, 720);
+				Sys.println("ui-text-fit: level " + path);
+			}
+		}
+	}
+
+	/** Measure the texts that belong to the interface and not to a level. */
+	function measureMenus(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
+		final hud = hudLayout(width, height, Inventory.SLOT_COUNT);
+		final modal = hudModalLayout(width, height, false);
+		final journal = hudModalLayout(width, height, true);
+		final noticeSize = hud.compact ? 13 : 15;
+		final action = hudNoticeText(hud.action, noticeSize);
+		final screenWidth = width - TitleMenu.SIDE_MARGIN * 2;
+		for (message in [UiMessage.MenuCreative, UiMessage.MenuAdventure, UiMessage.MenuEditor])
+			line("title button", catalog.text(locale, message), TitleMenu.BUTTON_TEXT_WIDTH, TitleMenu.BUTTON_TEXT_SIZE);
+		for (message in [UiMessage.MenuAdventure, UiMessage.EditorBack])
+			line("campaign button", catalog.text(locale, message), CampaignMenu.BUTTON_TEXT_WIDTH, CampaignMenu.BUTTON_TEXT_SIZE);
+		line("campaign heading", catalog.text(locale, UiMessage.MenuAdventure), CampaignMenu.CARD_TEXT_WIDTH, CampaignMenu.HEADING_TEXT_SIZE);
+		for (device in [ControlPromptDevice.KeyboardMouse, ControlPromptDevice.Gamepad]) {
+			line("menu help", catalog.text(locale, menuInstructionsMessage(device)), screenWidth, TitleMenu.HELP_TEXT_SIZE);
+			box("controls", catalog.text(locale, controlsMessage(device)), TitleMenu.controlsText(width, height));
+			box("water controls", catalog.text(locale, waterControlsMessage(device)), TitleMenu.waterControlsText(width, height));
+			box("pause help", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(modal.pause));
+			box("pause help with note", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(journal.pause));
+			box("defeat help", catalog.text(locale, returnPromptMessage(device)), hudDefeatHelpText(modal.defeat));
+			box("conversation help", catalog.text(locale, conversationHelpMessage(device)), hudConversationHelpText(modal));
+			box("capture notice", catalog.text(locale, capturePromptMessage(device)), action);
+		}
+		for (status in [SoundStatus.SoundOn, SoundStatus.SoundOff, SoundStatus.SoundUnavailable]) {
+			box("sound line", catalog.text(locale, soundMessage(status)), hudSoundText(modal.pause));
+			box("sound notice", catalog.text(locale, soundMessage(status)), action);
+		}
+		measureMyWorlds(catalog, locale, width, height);
+		measureEditorStatus(catalog, locale, width, height);
+		box("defeat title", catalog.text(locale, UiMessage.PlayerFallen), hudDefeatTitleText(modal.defeat));
+		box("narrator", catalog.text(locale, UiMessage.ConversationNarrator), hudSpeakerText(modal));
+		for (message in [UiMessage.PlaceBlocked, UiMessage.HealthFull, UiMessage.AquaticGearEquipped])
+			box("action notice", catalog.text(locale, message), action);
+		final gamepadKey = catalog.text(locale, UiMessage.InteractionControlGamepad);
+		for (name in ["answer-follow", "answer-stay", "ask-follow", "ask-stay", "purr"]) {
+			final text = catalog.format(locale, new MessageId("companion.caxecraft.ivvy." + name), []);
+			box("companion notice", text, action);
+			if (StringTools.startsWith(name, "ask"))
+				box("companion notice", gamepadInteractionPrompt(text, gamepadKey), action);
+		}
+		final sign = hudNoticeText(hud.stoppedSign, noticeSize);
+		final problem = hudNoticeText(hud.problem, hud.compact ? 13 : 18);
+		final leave = hudNoticeText(modal.leaveLevel, 16);
+		final menuProblem = hudNoticeText(campaignMenuLayout(width, height, 1, 0).problem, 18);
+		for (reader in [LevelProblemReader.AdventurePlayer, LevelProblemReader.CreativePlayer]) {
+			box("stopped sign", stoppedLevelSign(catalog, locale, reader), sign);
+			box("leave level", leaveLevelText(catalog, locale, false, reader), leave);
+			box("leave level", leaveLevelText(catalog, locale, true, reader), leave);
+			box("level problem", levelProblemText(catalog, locale, RulesBusy, reader), problem);
+			box("level problem", levelProblemText(catalog, locale, NextLevelUnavailable("detail"), reader), problem);
+			box("menu problem", levelProblemText(catalog, locale, ChosenLevelUnavailable("detail"), reader), menuProblem);
+		}
+	}
+
+	/** Measure the list of the player's worlds. Only a name may shrink there, so fixed texts must fit. */
+	function measureMyWorlds(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
+		final list = myWorldsLayout(width, height, 1, 0);
+		// Every number below the limit is as wide as this one, or less.
+		final number = '${CreatorWorldStore.MAXIMUM_WORLDS}';
+		box("my worlds new", "+ " + catalog.text(locale, UiMessage.EditorNewWorld), myWorldsNewWorldText(list));
+		box("my worlds back", catalog.text(locale, UiMessage.EditorBack), myWorldsBackText(list));
+		box("my worlds help", catalog.text(locale, UiMessage.MyWorldsHelp), myWorldsHelpText(list));
+		for (message in [WorldUiMessage.DefaultNameMessage, WorldUiMessage.NeedsRepairMessage])
+			box("my worlds name", catalog.format(locale, message.messageId(), [number]), myWorldsNameText(list, 0));
+		for (message in [UiMessage.MyWorldsNoFolder, UiMessage.MyWorldsStartFailed])
+			box("my worlds notice", catalog.text(locale, message), myWorldsNoticeText(list));
+		for (message in [
+			WorldUiMessage.FullMessage,
+			WorldUiMessage.NeedsRepairMessage,
+			WorldUiMessage.SavedAsMessage
+		])
+			box("my worlds notice", catalog.format(locale, message.messageId(), [number]), myWorldsNoticeText(list));
+	}
+
+	/** Measure the status line, the name messages and the questions of the editor. Fixed texts must fit in one line. */
+	function measureEditorStatus(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
+		final large = CaxecraftEditorScreen.statusText(width, height, false);
+		for (message in [
+			UiMessage.EditorReady,
+			UiMessage.EditorValid,
+			UiMessage.EditorInvalid,
+			UiMessage.EditorTesting,
+			UiMessage.EditorSaved,
+			UiMessage.EditorSaveFailed,
+			UiMessage.EditorObjectNameRefused,
+			UiMessage.EditorRuleNameRefused,
+			UiMessage.EditorSaveUnreadable,
+			UiMessage.EditorTestStopped,
+			UiMessage.EditorToolNeedsAsset,
+			UiMessage.EditorToolNeedsDialogue,
+			UiMessage.EditorToolNeedsAdjacentCell,
+			UiMessage.EditorToolNeedsWaveSpace,
+			UiMessage.EditorToolNeedsSelection
+		])
+			box("editor status", catalog.text(locale, message), large);
+		final number = '${CreatorWorldStore.MAXIMUM_WORLDS}';
+		for (message in [WorldUiMessage.SavedAsMessage, WorldUiMessage.FullMessage])
+			box("editor status", catalog.format(locale, message.messageId(), [number]), large);
+		final nameHelp = catalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), []);
+		box("object name refused", catalog.text(locale, UiMessage.EditorObjectNameRefused), CaxecraftEditorScreen.statusLineText(width, height, 0));
+		box("object name help", nameHelp, CaxecraftEditorScreen.statusLineText(width, height, 1));
+		final panel = flowDefinitionPanelArea(width, height);
+		box("rule name title", catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []), ruleNameTitleText(panel));
+		box("rule name help", nameHelp, ruleNameHelpText(panel));
+		box("rule name refused", catalog.text(locale, UiMessage.EditorRuleNameRefused), refusedRuleNameText(panel));
+		for (message in [
+			UiMessage.EditorTextHelp,
+			UiMessage.EditorTextClean,
+			UiMessage.EditorTextDirty,
+			UiMessage.EditorTextInvalid,
+			UiMessage.EditorSaveTextWaiting
+		])
+			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
+		for (message in [UiMessage.EditorUnsavedChanges, UiMessage.EditorTextDiscardQuestion])
+			box("leave question", catalog.text(locale, message), CaxecraftEditorScreen.leaveQuestionText(width, height));
+		// Longer than the longest name that the game shows, so the worst case is here.
+		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
+		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), CaxecraftEditorScreen.statusText(width, height, true));
+		for (diagnostic in [
+			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.ScheduledWork, 1, name),
+			FlowRuntimeDiagnostic.LimitExceeded(FlowExecutionLimit.FixedTickEpochs, 1, name),
+			FlowRuntimeDiagnostic.InvalidRuntimeReference(name),
+			FlowRuntimeDiagnostic.InvalidRuntimeAction(name)
+		])
+			box("stopped rule", stoppedRuleText(catalog, locale, stoppedAt(diagnostic, name)), CaxecraftEditorScreen.statusText(width, height, true));
+	}
+
+	/** Describe a stopped rule. The message uses only the reason and the name. */
+	static function stoppedAt(diagnostic:FlowRuntimeDiagnostic, rule:ScenarioId):FlowFailure
+		return {
+			diagnostic: diagnostic,
+			rule: rule,
+			disposition: FlowFailureDisposition.TerminalFaultRetainedPrefix,
+			attempted: 0,
+			completedRules: 0,
+			completedActions: 0,
+			presentationEvents: 0,
+			traceEntries: 0
+		};
+
+	/** Measure every text that one level can show. */
+	function measureLevel(scenario:Scenario, catalog:RuntimeUiCatalog, locale:LocaleCursor, localeName:String, width:Int, height:Int):Void {
+		final language = new LocaleId(localeName);
+		final hud = hudLayout(width, height, Inventory.SLOT_COUNT);
+		final modal = hudModalLayout(width, height, false);
+		final pause = hudModalLayout(width, height, true).pause;
+		final noticeSize = hud.compact ? 13 : 15;
+		final action = hudNoticeText(hud.action, noticeSize);
+		final alert = hudNoticeText(hud.alert, noticeSize);
+		final title = textOf(scenario, scenario.title, language);
+		box("level title", title, hudLevelTitleText(hud));
+		box("copied level", catalog.format(locale, WorldUiMessage.CopyMessage.messageId(), [title]), myWorldsNameText(myWorldsLayout(width, height, 1, 0), 0));
+		line("campaign level", title, CampaignMenu.CARD_TEXT_WIDTH, CampaignMenu.LEVEL_TEXT_SIZE);
+		final tagline = messageOf(scenario, "adventure_tagline", language);
+		line("title tagline", tagline, width - TitleMenu.SIDE_MARGIN * 2, TitleMenu.TAGLINE_TEXT_SIZE);
+		box("campaign tagline", tagline, CampaignMenu.taglineText(campaignMenuLayout(width, height, 1, 0)));
+		for (objective in scenario.story.objectives)
+			box("goal", textOf(scenario, objective.title, language), hudObjectiveText(hud));
+		for (entry in scenario.story.journal) {
+			box("note title", textOf(scenario, entry.title, language), hudJournalTitleText(pause));
+			box("note", textOf(scenario, entry.body, language), hudJournalBodyText(pause));
+		}
+		for (speaker in scenario.story.speakerNames)
+			box("speaker", textOf(scenario, speaker.name, language), hudSpeakerText(modal));
+		for (dialogue in scenario.story.dialogues)
+			for (spoken in dialogue.lines) {
+				final text = textOf(scenario, spoken.text, language);
+				// The game takes the smaller letters when the normal ones do not fit.
+				box("dialogue", text, hudDialogueText(modal, !ui.fits(text, hudDialogueText(modal, false))));
+			}
+		for (message in [
+			GameplayMessage.EnemyAlert,
+			GameplayMessage.EnemyWindup,
+			GameplayMessage.EnemyHitWarning,
+			GameplayMessage.EnemyVulnerable
+		])
+			box("enemy alert", messageOf(scenario, gameplayMessageId(message).text(), language), alert);
+		for (message in [
+			GameplayMessage.BerryStackFull,
+			GameplayMessage.BlockStackFull,
+			GameplayMessage.ItemOnGround,
+			GameplayMessage.EnemyDroppedItems,
+			GameplayMessage.AttackHit,
+			GameplayMessage.PickupOne,
+			GameplayMessage.PickupMany,
+			GameplayMessage.RecoveryUsed,
+			GameplayMessage.RecoveryEmpty,
+			GameplayMessage.GuideTalk,
+			GameplayMessage.ObjectUse
+		])
+			box("action notice", messageOf(scenario, gameplayMessageId(message).text(), language), action);
+		final gamepadKey = catalog.text(locale, UiMessage.InteractionControlGamepad);
+		for (message in [GameplayMessage.GuideTalk, GameplayMessage.ObjectUse]) {
+			final text = messageOf(scenario, gameplayMessageId(message).text(), language);
+			if (text.length > 0)
+				box("action notice", gamepadInteractionPrompt(text, gamepadKey), action);
+		}
+	}
+
+	/** Compare one text with its box. Empty text needs no room. */
+	function box(place:String, text:String, area:HudTextBox):Void {
+		if (text.length == 0)
+			return;
+		measured++;
+		if (!ui.fits(text, area)) {
+			misfits++;
+			Sys.println('misfit: $place size=${area.size} box=${area.width}x${area.height} lines=${ui.wrap(text, area.size, area.width).length} width=${ui.width(text, area.size)} text=$text');
+		}
+	}
+
+	/** Compare one single line with a width. */
+	function line(place:String, text:String, width:Int, size:Int):Void
+		box(place, text, {
+			x: 0,
+			y: 0,
+			width: width,
+			height: size,
+			size: size,
+			lineHeight: size,
+			centered: false
+		});
+
+	/** Read one level without starting its rules. */
+	static function readScenario(store:ContentPackageStore, path:String):Null<Scenario> {
+		return switch store.read(path) {
+			case PackageBytesRejected(_): null;
+			case PackageBytesRead(content):
+				switch ScenarioLexer.read(content.bytes) {
+					case ReadError(_): null;
+					case ReadOk(records):
+						switch ScenarioParser.parse(records) {
+							case ReadError(_): null;
+							case ReadOk(parsed): parsed.candidate;
+						}
+				}
+		};
+	}
+
+	/** Resolve one authored text in one language. */
+	static function textOf(scenario:Scenario, value:ScenarioText, language:LocaleId):String {
+		return switch value {
+			case Literal(text): text;
+			case Message(id): messageOf(scenario, id.text(), language);
+		};
+	}
+
+	/** Resolve one message, or empty text when the level does not have it. */
+	static function messageOf(scenario:Scenario, id:String, language:LocaleId):String {
+		final text = resolveScenarioMessage(scenario.messages, language, new MessageId(id));
+		return text == null ? "" : text;
+	}
+}
+#end

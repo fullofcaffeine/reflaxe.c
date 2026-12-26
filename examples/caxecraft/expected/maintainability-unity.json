@@ -41,8 +41,8 @@
     "fileOverrides": [
       {
         "path": "src/program.c",
-        "maxFileLines": 2258,
-        "reason": "Unity layout intentionally amalgamates the same reviewed split program into one translation unit. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged."
+        "maxFileLines": 2285,
+        "reason": "Unity layout intentionally amalgamates the same reviewed split program into one translation unit. Five exhaustive World enum switches each carry a four-line defensive default that aborts if foreign C supplies an invalid enum value; valid Haxe behavior and the per-function control-flow limits remain unchanged. The rule that lets a character run adds 27 lines: one short speed function and one more input value, with no new branch in an existing function."
       }
     ],
     "functionOverrides": [
@@ -55,35 +55,35 @@
         "reason": "The QA-only self-check is a deliberate aggregate oracle. Two added lines hold the reviewed read-only world view beside mutable fixture storage; production domain functions remain under the ordinary budget."
       }
     ],
-    "sha256": "501a54df9231b9ea36eed82e370cfd6cc13ed91b6e1f81d281e785ee287ff47a"
+    "sha256": "90366d7050eec92cbb916f22287b375485afccec9d58bf62816d807330322f2f"
   },
   "inputs": [
     {
       "path": "include/hxc/program.h",
-      "sha256": "225b80f9cd47f08c88c91b58d6fb2580d3bd14dc76528d072b190743397c2db4"
+      "sha256": "012eb44fc131be78f9ec9c993a9fd0e2a06e4d7994ce59a04ee5e405b5eabd86"
     },
     {
       "path": "src/program.c",
-      "sha256": "7bade6c10bab0fa9036a0de416cb88dd7104e437629163e7d3f95b43be188170"
+      "sha256": "305d66bb6d3b6ff61f8b830f4381c33bbc737c09b67dda9116cc688a71a7ab4c"
     }
   ],
   "summary": {
     "artifactCount": 2,
-    "physicalLineCount": 2498,
-    "codeLineCount": 2315,
+    "physicalLineCount": 2528,
+    "codeLineCount": 2341,
     "lineDirectiveCount": 0,
     "mappedPathCount": 0,
     "mappedPaths": [],
-    "functionCount": 57,
-    "functionIdentityMappedCount": 57,
+    "functionCount": 58,
+    "functionIdentityMappedCount": 58,
     "functionIdentityMappedBasisPoints": 10000,
-    "sourceSpanMappedFunctionCount": 45,
-    "sourceSpanMappedFunctionBasisPoints": 7894,
+    "sourceSpanMappedFunctionCount": 46,
+    "sourceSpanMappedFunctionBasisPoints": 7931,
     "lineMappedFunctionCount": 0,
     "lineMappedFunctionBasisPoints": 0,
     "ownerMappedArtifactCount": 2,
     "ownerMappedArtifactBasisPoints": 10000,
-    "branchCount": 275,
+    "branchCount": 278,
     "temporaryDeclarationCount": 0,
     "temporaryReferenceCount": 0,
     "temporaryDeclarationsPerKFunctionCodeLines": 0,
@@ -92,7 +92,7 @@
       "bytes": 53,
       "coordinate": {
         "path": "include/hxc/program.h",
-        "line": 224,
+        "line": 227,
         "column": 43,
         "functionId": null
       }
@@ -128,23 +128,23 @@
   "files": [
     {
       "path": "include/hxc/program.h",
-      "sha256": "225b80f9cd47f08c88c91b58d6fb2580d3bd14dc76528d072b190743397c2db4",
+      "sha256": "012eb44fc131be78f9ec9c993a9fd0e2a06e4d7994ce59a04ee5e405b5eabd86",
       "owner": {
         "kind": "compiler-support",
         "modulePath": null,
         "source": null
       },
-      "physicalLineCount": 240,
-      "codeLineCount": 176,
+      "physicalLineCount": 243,
+      "codeLineCount": 178,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 663,
+      "identifierCount": 675,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
-        "line": 224,
+        "line": 227,
         "column": 43
       },
       "temporaryDeclarationCount": 0,
@@ -407,23 +407,23 @@
     },
     {
       "path": "src/program.c",
-      "sha256": "7bade6c10bab0fa9036a0de416cb88dd7104e437629163e7d3f95b43be188170",
+      "sha256": "305d66bb6d3b6ff61f8b830f4381c33bbc737c09b67dda9116cc688a71a7ab4c",
       "owner": {
         "kind": "amalgamation",
         "modulePath": null,
         "source": null
       },
-      "physicalLineCount": 2258,
-      "codeLineCount": 2139,
+      "physicalLineCount": 2285,
+      "codeLineCount": 2163,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 5283,
+      "identifierCount": 5361,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
-        "line": 1499,
+        "line": 1524,
         "column": 43
       },
       "temporaryDeclarationCount": 0,
@@ -451,8 +451,8 @@
             "endLine": 108,
             "endColumn": 3
           },
-          "startLine": 149,
-          "endLine": 185,
+          "startLine": 153,
+          "endLine": 189,
           "physicalLineCount": 37,
           "codeLineCount": 37,
           "bodyCodeLineCount": 34,
@@ -486,8 +486,8 @@
             "endLine": 56,
             "endColumn": 3
           },
-          "startLine": 187,
-          "endLine": 205,
+          "startLine": 191,
+          "endLine": 209,
           "physicalLineCount": 19,
           "codeLineCount": 19,
           "bodyCodeLineCount": 16,
@@ -521,8 +521,8 @@
             "endLine": 177,
             "endColumn": 3
           },
-          "startLine": 207,
-          "endLine": 235,
+          "startLine": 211,
+          "endLine": 239,
           "physicalLineCount": 29,
           "codeLineCount": 29,
           "bodyCodeLineCount": 26,
@@ -556,8 +556,8 @@
             "endLine": 181,
             "endColumn": 3
           },
-          "startLine": 237,
-          "endLine": 240,
+          "startLine": 241,
+          "endLine": 244,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
@@ -591,8 +591,8 @@
             "endLine": 152,
             "endColumn": 3
           },
-          "startLine": 242,
-          "endLine": 328,
+          "startLine": 246,
+          "endLine": 332,
           "physicalLineCount": 87,
           "codeLineCount": 87,
           "bodyCodeLineCount": 84,
@@ -626,8 +626,8 @@
             "endLine": 80,
             "endColumn": 3
           },
-          "startLine": 330,
-          "endLine": 367,
+          "startLine": 334,
+          "endLine": 371,
           "physicalLineCount": 38,
           "codeLineCount": 38,
           "bodyCodeLineCount": 35,
@@ -661,8 +661,8 @@
             "endLine": 165,
             "endColumn": 3
           },
-          "startLine": 369,
-          "endLine": 399,
+          "startLine": 373,
+          "endLine": 403,
           "physicalLineCount": 31,
           "codeLineCount": 31,
           "bodyCodeLineCount": 28,
@@ -696,8 +696,8 @@
             "endLine": 38,
             "endColumn": 3
           },
-          "startLine": 401,
-          "endLine": 409,
+          "startLine": 405,
+          "endLine": 413,
           "physicalLineCount": 9,
           "codeLineCount": 9,
           "bodyCodeLineCount": 6,
@@ -731,8 +731,8 @@
             "endLine": 86,
             "endColumn": 3
           },
-          "startLine": 411,
-          "endLine": 418,
+          "startLine": 415,
+          "endLine": 422,
           "physicalLineCount": 8,
           "codeLineCount": 8,
           "bodyCodeLineCount": 5,
@@ -766,8 +766,8 @@
             "endLine": 82,
             "endColumn": 3
           },
-          "startLine": 420,
-          "endLine": 428,
+          "startLine": 424,
+          "endLine": 432,
           "physicalLineCount": 9,
           "codeLineCount": 9,
           "bodyCodeLineCount": 6,
@@ -801,8 +801,8 @@
             "endLine": 104,
             "endColumn": 3
           },
-          "startLine": 430,
-          "endLine": 433,
+          "startLine": 434,
+          "endLine": 437,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
@@ -836,8 +836,8 @@
             "endLine": 121,
             "endColumn": 3
           },
-          "startLine": 435,
-          "endLine": 438,
+          "startLine": 439,
+          "endLine": 442,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
@@ -871,8 +871,8 @@
             "endLine": 77,
             "endColumn": 3
           },
-          "startLine": 440,
-          "endLine": 798,
+          "startLine": 444,
+          "endLine": 802,
           "physicalLineCount": 359,
           "codeLineCount": 359,
           "bodyCodeLineCount": 356,
@@ -906,8 +906,8 @@
             "endLine": 35,
             "endColumn": 3
           },
-          "startLine": 800,
-          "endLine": 832,
+          "startLine": 804,
+          "endLine": 836,
           "physicalLineCount": 33,
           "codeLineCount": 33,
           "bodyCodeLineCount": 30,
@@ -941,8 +941,8 @@
             "endLine": 31,
             "endColumn": 3
           },
-          "startLine": 834,
-          "endLine": 837,
+          "startLine": 838,
+          "endLine": 841,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
@@ -976,8 +976,8 @@
             "endLine": 181,
             "endColumn": 3
           },
-          "startLine": 839,
-          "endLine": 924,
+          "startLine": 843,
+          "endLine": 928,
           "physicalLineCount": 86,
           "codeLineCount": 86,
           "bodyCodeLineCount": 83,
@@ -1011,8 +1011,8 @@
             "endLine": 48,
             "endColumn": 3
           },
-          "startLine": 926,
-          "endLine": 934,
+          "startLine": 930,
+          "endLine": 938,
           "physicalLineCount": 9,
           "codeLineCount": 9,
           "bodyCodeLineCount": 6,
@@ -1046,8 +1046,8 @@
             "endLine": 92,
             "endColumn": 3
           },
-          "startLine": 936,
-          "endLine": 961,
+          "startLine": 940,
+          "endLine": 965,
           "physicalLineCount": 26,
           "codeLineCount": 26,
           "bodyCodeLineCount": 23,
@@ -1081,8 +1081,8 @@
             "endLine": 85,
             "endColumn": 3
           },
-          "startLine": 963,
-          "endLine": 988,
+          "startLine": 967,
+          "endLine": 992,
           "physicalLineCount": 26,
           "codeLineCount": 26,
           "bodyCodeLineCount": 23,
@@ -1116,8 +1116,8 @@
             "endLine": 63,
             "endColumn": 3
           },
-          "startLine": 990,
-          "endLine": 1039,
+          "startLine": 994,
+          "endLine": 1043,
           "physicalLineCount": 50,
           "codeLineCount": 50,
           "bodyCodeLineCount": 47,
@@ -1151,8 +1151,8 @@
             "endLine": 78,
             "endColumn": 3
           },
-          "startLine": 1041,
-          "endLine": 1086,
+          "startLine": 1045,
+          "endLine": 1090,
           "physicalLineCount": 46,
           "codeLineCount": 46,
           "bodyCodeLineCount": 43,
@@ -1186,8 +1186,8 @@
             "endLine": 149,
             "endColumn": 3
           },
-          "startLine": 1088,
-          "endLine": 1124,
+          "startLine": 1092,
+          "endLine": 1128,
           "physicalLineCount": 37,
           "codeLineCount": 37,
           "bodyCodeLineCount": 34,
@@ -1221,8 +1221,8 @@
             "endLine": 112,
             "endColumn": 3
           },
-          "startLine": 1126,
-          "endLine": 1141,
+          "startLine": 1130,
+          "endLine": 1145,
           "physicalLineCount": 16,
           "codeLineCount": 16,
           "bodyCodeLineCount": 13,
@@ -1256,8 +1256,8 @@
             "endLine": 139,
             "endColumn": 3
           },
-          "startLine": 1143,
-          "endLine": 1175,
+          "startLine": 1147,
+          "endLine": 1179,
           "physicalLineCount": 33,
           "codeLineCount": 33,
           "bodyCodeLineCount": 30,
@@ -1291,8 +1291,8 @@
             "endLine": 121,
             "endColumn": 3
           },
-          "startLine": 1177,
-          "endLine": 1193,
+          "startLine": 1181,
+          "endLine": 1197,
           "physicalLineCount": 17,
           "codeLineCount": 17,
           "bodyCodeLineCount": 14,
@@ -1326,8 +1326,8 @@
             "endLine": 223,
             "endColumn": 3
           },
-          "startLine": 1195,
-          "endLine": 1215,
+          "startLine": 1199,
+          "endLine": 1219,
           "physicalLineCount": 21,
           "codeLineCount": 21,
           "bodyCodeLineCount": 18,
@@ -1361,8 +1361,8 @@
             "endLine": 229,
             "endColumn": 3
           },
-          "startLine": 1217,
-          "endLine": 1224,
+          "startLine": 1221,
+          "endLine": 1228,
           "physicalLineCount": 8,
           "codeLineCount": 8,
           "bodyCodeLineCount": 5,
@@ -1396,8 +1396,8 @@
             "endLine": 29,
             "endColumn": 3
           },
-          "startLine": 1226,
-          "endLine": 1236,
+          "startLine": 1230,
+          "endLine": 1240,
           "physicalLineCount": 11,
           "codeLineCount": 11,
           "bodyCodeLineCount": 8,
@@ -1431,8 +1431,8 @@
             "endLine": 37,
             "endColumn": 3
           },
-          "startLine": 1238,
-          "endLine": 1248,
+          "startLine": 1242,
+          "endLine": 1252,
           "physicalLineCount": 11,
           "codeLineCount": 11,
           "bodyCodeLineCount": 8,
@@ -1453,21 +1453,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 403,
+              "startLine": 434,
               "startColumn": 9,
-              "endLine": 405,
+              "endLine": 436,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 403,
+            "startLine": 434,
             "startColumn": 9,
-            "endLine": 405,
+            "endLine": 436,
             "endColumn": 2
           },
-          "startLine": 1250,
-          "endLine": 1257,
+          "startLine": 1254,
+          "endLine": 1261,
           "physicalLineCount": 8,
           "codeLineCount": 8,
           "bodyCodeLineCount": 5,
@@ -1488,21 +1488,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 68,
+              "startLine": 78,
               "startColumn": 1,
-              "endLine": 78,
+              "endLine": 88,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 68,
+            "startLine": 78,
             "startColumn": 1,
-            "endLine": 78,
+            "endLine": 88,
             "endColumn": 2
           },
-          "startLine": 1259,
-          "endLine": 1262,
+          "startLine": 1263,
+          "endLine": 1266,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
@@ -1523,21 +1523,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 102,
+              "startLine": 113,
               "startColumn": 1,
-              "endLine": 123,
+              "endLine": 134,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 102,
+            "startLine": 113,
             "startColumn": 1,
-            "endLine": 123,
+            "endLine": 134,
             "endColumn": 2
           },
-          "startLine": 1264,
-          "endLine": 1298,
+          "startLine": 1268,
+          "endLine": 1302,
           "physicalLineCount": 35,
           "codeLineCount": 35,
           "bodyCodeLineCount": 32,
@@ -1558,21 +1558,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 398,
+              "startLine": 429,
               "startColumn": 9,
-              "endLine": 401,
+              "endLine": 432,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 398,
+            "startLine": 429,
             "startColumn": 9,
-            "endLine": 401,
+            "endLine": 432,
             "endColumn": 2
           },
-          "startLine": 1300,
-          "endLine": 1308,
+          "startLine": 1304,
+          "endLine": 1312,
           "physicalLineCount": 9,
           "codeLineCount": 9,
           "bodyCodeLineCount": 6,
@@ -1593,27 +1593,62 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 81,
+              "startLine": 91,
               "startColumn": 1,
-              "endLine": 87,
+              "endLine": 98,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 81,
+            "startLine": 91,
             "startColumn": 1,
-            "endLine": 87,
+            "endLine": 98,
             "endColumn": 2
           },
-          "startLine": 1310,
-          "endLine": 1313,
+          "startLine": 1314,
+          "endLine": 1317,
           "physicalLineCount": 4,
           "codeLineCount": 4,
           "bodyCodeLineCount": 1,
           "mappedBodyLineCount": 0,
           "mappedPaths": [],
           "branchCount": 0,
+          "maxNestingDepth": 1,
+          "temporaryDeclarationCount": 0,
+          "temporaryReferenceCount": 0,
+          "temporaryDeclarationsPerKCodeLines": 0
+        },
+        {
+          "functionId": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.levelSpeed",
+          "cName": "hxc_caxecraft_domain_CharacterPhysics_levelSpeed",
+          "identityMapped": true,
+          "owner": {
+            "kind": "source-module",
+            "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
+            "source": {
+              "path": "caxecraft/domain/CharacterPhysics.hx",
+              "startLine": 191,
+              "startColumn": 9,
+              "endLine": 192,
+              "endColumn": 62
+            }
+          },
+          "source": {
+            "path": "caxecraft/domain/CharacterPhysics.hx",
+            "startLine": 191,
+            "startColumn": 9,
+            "endLine": 192,
+            "endColumn": 62
+          },
+          "startLine": 1319,
+          "endLine": 1338,
+          "physicalLineCount": 20,
+          "codeLineCount": 20,
+          "bodyCodeLineCount": 17,
+          "mappedBodyLineCount": 0,
+          "mappedPaths": [],
+          "branchCount": 3,
           "maxNestingDepth": 1,
           "temporaryDeclarationCount": 0,
           "temporaryReferenceCount": 0,
@@ -1628,21 +1663,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 297,
+              "startLine": 328,
               "startColumn": 9,
-              "endLine": 336,
+              "endLine": 367,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 297,
+            "startLine": 328,
             "startColumn": 9,
-            "endLine": 336,
+            "endLine": 367,
             "endColumn": 2
           },
-          "startLine": 1315,
-          "endLine": 1404,
+          "startLine": 1340,
+          "endLine": 1429,
           "physicalLineCount": 90,
           "codeLineCount": 90,
           "bodyCodeLineCount": 87,
@@ -1663,21 +1698,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 338,
+              "startLine": 369,
               "startColumn": 9,
-              "endLine": 361,
+              "endLine": 392,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 338,
+            "startLine": 369,
             "startColumn": 9,
-            "endLine": 361,
+            "endLine": 392,
             "endColumn": 2
           },
-          "startLine": 1406,
-          "endLine": 1471,
+          "startLine": 1431,
+          "endLine": 1496,
           "physicalLineCount": 66,
           "codeLineCount": 66,
           "bodyCodeLineCount": 63,
@@ -1698,21 +1733,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 126,
+              "startLine": 137,
               "startColumn": 1,
-              "endLine": 142,
+              "endLine": 153,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 126,
+            "startLine": 137,
             "startColumn": 1,
-            "endLine": 142,
+            "endLine": 153,
             "endColumn": 2
           },
-          "startLine": 1473,
-          "endLine": 1497,
+          "startLine": 1498,
+          "endLine": 1522,
           "physicalLineCount": 25,
           "codeLineCount": 25,
           "bodyCodeLineCount": 22,
@@ -1733,21 +1768,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 198,
+              "startLine": 229,
               "startColumn": 1,
-              "endLine": 224,
+              "endLine": 255,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 198,
+            "startLine": 229,
             "startColumn": 1,
-            "endLine": 224,
+            "endLine": 255,
             "endColumn": 2
           },
-          "startLine": 1499,
-          "endLine": 1552,
+          "startLine": 1524,
+          "endLine": 1577,
           "physicalLineCount": 54,
           "codeLineCount": 54,
           "bodyCodeLineCount": 51,
@@ -1768,24 +1803,24 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 170,
+              "startLine": 199,
               "startColumn": 1,
-              "endLine": 178,
+              "endLine": 208,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 170,
+            "startLine": 199,
             "startColumn": 1,
-            "endLine": 178,
+            "endLine": 208,
             "endColumn": 2
           },
-          "startLine": 1554,
-          "endLine": 1591,
-          "physicalLineCount": 38,
-          "codeLineCount": 38,
-          "bodyCodeLineCount": 35,
+          "startLine": 1579,
+          "endLine": 1618,
+          "physicalLineCount": 40,
+          "codeLineCount": 40,
+          "bodyCodeLineCount": 37,
           "mappedBodyLineCount": 0,
           "mappedPaths": [],
           "branchCount": 3,
@@ -1816,8 +1851,8 @@
             "endLine": 24,
             "endColumn": 2
           },
-          "startLine": 1593,
-          "endLine": 1608,
+          "startLine": 1620,
+          "endLine": 1635,
           "physicalLineCount": 16,
           "codeLineCount": 16,
           "bodyCodeLineCount": 13,
@@ -1851,8 +1886,8 @@
             "endLine": 16,
             "endColumn": 2
           },
-          "startLine": 1610,
-          "endLine": 1620,
+          "startLine": 1637,
+          "endLine": 1647,
           "physicalLineCount": 11,
           "codeLineCount": 11,
           "bodyCodeLineCount": 8,
@@ -1886,8 +1921,8 @@
             "endLine": 210,
             "endColumn": 3
           },
-          "startLine": 1622,
-          "endLine": 1642,
+          "startLine": 1649,
+          "endLine": 1669,
           "physicalLineCount": 21,
           "codeLineCount": 21,
           "bodyCodeLineCount": 18,
@@ -1921,8 +1956,8 @@
             "endLine": 50,
             "endColumn": 3
           },
-          "startLine": 1644,
-          "endLine": 1649,
+          "startLine": 1671,
+          "endLine": 1676,
           "physicalLineCount": 6,
           "codeLineCount": 6,
           "bodyCodeLineCount": 3,
@@ -1956,8 +1991,8 @@
             "endLine": 215,
             "endColumn": 3
           },
-          "startLine": 1651,
-          "endLine": 1664,
+          "startLine": 1678,
+          "endLine": 1691,
           "physicalLineCount": 14,
           "codeLineCount": 14,
           "bodyCodeLineCount": 11,
@@ -1991,8 +2026,8 @@
             "endLine": 202,
             "endColumn": 3
           },
-          "startLine": 1666,
-          "endLine": 2252,
+          "startLine": 1693,
+          "endLine": 2279,
           "physicalLineCount": 587,
           "codeLineCount": 587,
           "bodyCodeLineCount": 584,
@@ -2014,8 +2049,8 @@
             "source": null
           },
           "source": null,
-          "startLine": 2254,
-          "endLine": 2258,
+          "startLine": 2281,
+          "endLine": 2285,
           "physicalLineCount": 5,
           "codeLineCount": 5,
           "bodyCodeLineCount": 2,

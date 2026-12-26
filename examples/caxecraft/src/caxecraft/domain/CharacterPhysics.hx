@@ -14,7 +14,17 @@ inline final FIXED_SECONDS:Float = 0.05;
 
 inline final HEIGHT:Float = 1.80;
 private inline final HALF_WIDTH:Float = 0.30;
-private inline final MOVE_SPEED:Float = 4.0;
+private inline final WALK_SPEED:Float = 4.0;
+
+/**
+	Speed of a run on dry ground: 5.6 blocks per second, 0.28 block in each tick.
+
+	This is 1.4 times the walk. A child notices the difference at once, one tick still
+	covers less than the 0.4 block of free room in a one-block doorway, and a companion
+	who hurries at 6.0 blocks per second still catches up.
+**/
+private inline final RUN_SPEED:Float = 5.6;
+
 private inline final GRAVITY:Float = -18.0;
 private inline final JUMP_SPEED:Float = 6.5;
 private inline final MAX_SUBSTEP:Float = 0.20;
@@ -78,11 +88,12 @@ function body(x:Float, y:Float, z:Float):CharacterBody {
 }
 
 /** Create ordinary land input for one fixed simulation tick. */
-function input(moveX:Float, moveZ:Float, jump:Bool):StepInput {
+function input(moveX:Float, moveZ:Float, jump:Bool, run:Bool = false):StepInput {
 	return {
 		moveX: moveX,
 		moveZ: moveZ,
-		jump: jump
+		jump: jump,
+		run: run
 	};
 }
 
@@ -166,13 +177,32 @@ function groundBelow(cells:WorldView, collisions:Array<DynamicCollisionBox>, sta
 	return ground;
 }
 
+/**
+	Choose the level speed of one dry tick: running changes how fast, never where.
+
+	Only a body that stands on the ground at the start of the tick can run. The tick
+	that jumps and every tick in the air use the walking speed. A jump from one place
+	therefore always covers the same distance, with or without the run wish, so no
+	bridge or gap puzzle becomes easier. A longer running jump is a plausible other
+	rule, but then every level needs a new check of its gaps.
+
+	The rule keeps no state: when the wish ends, the next tick walks again.
+**/
+private function levelSpeed(state:CharacterBody, command:StepInput):Float
+	return usesRunSpeed(state, command) ? RUN_SPEED : WALK_SPEED;
+
+/** The one test that separates a running tick from a walking one; `levelSpeed` explains it. */
+inline function usesRunSpeed(state:CharacterBody, command:StepInput):Bool
+	return command.run && state.grounded && !command.jump;
+
 /** Advance exactly one 50 ms simulation tick. */
 function step(cells:WorldView, original:CharacterBody, command:StepInput):CharacterBody {
 	var state = original;
 	if (overlaps(cells, original.x, original.y, original.z))
 		state = recoverSpawn(cells, original);
-	final velocityX = command.moveX * MOVE_SPEED;
-	final velocityZ = command.moveZ * MOVE_SPEED;
+	final speed = levelSpeed(state, command);
+	final velocityX = command.moveX * speed;
+	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
 	return resolveVelocity(cells, state, velocityX, velocityY, velocityZ);
 }
@@ -182,8 +212,9 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	var state = original;
 	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z))
 		state = recoverSpawnWithCollisions(cells, collisions, original);
-	final velocityX = command.moveX * MOVE_SPEED;
-	final velocityZ = command.moveZ * MOVE_SPEED;
+	final speed = levelSpeed(state, command);
+	final velocityX = command.moveX * speed;
+	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
 	return resolveVelocityWithCollisions(cells, collisions, state, velocityX, velocityY, velocityZ);
 }

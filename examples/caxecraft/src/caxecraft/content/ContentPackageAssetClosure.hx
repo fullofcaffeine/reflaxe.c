@@ -236,12 +236,13 @@ private function decodeAssetInventory(input:Bytes):ContentPackageAssetInventoryR
 }
 
 /**
-	Admit one of the exact asset-record shapes.
-
-	A picture says how large it is, and may own a grid. A sound record has no size
-	and says who made the file, from what, and who reviewed it. Its `madeBy` field
-	selects that shape. Unknown or missing fields stay an error in every shape.
-**/
+ * Admit one of the exact asset-record shapes.
+ *
+ * A sound says who made it, from what, and who reviewed it; its `madeBy` field
+ * selects that shape. Art has a size, a creation record, and maybe a grid or a depth. A third-party
+ * file (the font or its licence text) has none of these: the rights record names
+ * its owner. `check_assets.py` checks which kind may use which shape.
+ */
 private function assetFields(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String):Null<Array<ContentJsonField>> {
 	if (hasField(node, "madeBy"))
 		return reader.object(node, path, [
@@ -258,10 +259,15 @@ private function assetFields(reader:RuntimeSchemaReader, node:ContentJsonNode, p
 			"review",
 			"details"
 		]);
-	final names = ["id", "path", "kind", "width", "height", "sha256", "generationRecord", "rights"];
-	names.push(hasField(node, "depth") ? "depth" : "alpha");
-	if (hasField(node, "grid"))
-		names.push("grid");
+	final names = ["id", "path", "kind", "sha256", "rights"];
+	if (hasField(node, "generationRecord")) {
+		names.push("generationRecord");
+		names.push("width");
+		names.push("height");
+		names.push(hasField(node, "depth") ? "depth" : "alpha");
+		if (hasField(node, "grid"))
+			names.push("grid");
+	}
 	return reader.object(node, path, names);
 }
 
@@ -288,16 +294,17 @@ private function validSoundDetails(reader:RuntimeSchemaReader, node:ContentJsonN
 private function validDetail(reader:RuntimeSchemaReader, fields:Array<ContentJsonField>, path:String, name:String, minimum:Int, maximum:Int):Bool
 	return reader.integer(reader.field(fields, name), path + "." + name, minimum, maximum) != null;
 
-/** Find out if a record has one named field. */
+/** Say if one JSON object has a field with this name. */
 private function hasField(node:ContentJsonNode, name:String):Bool {
-	switch node.value {
+	return switch node.value {
 		case JsonObject(fields):
+			var found = false;
 			for (field in fields)
 				if (field.name == name)
-					return true;
-		case _:
-	}
-	return false;
+					found = true;
+			found;
+		case _: false;
+	};
 }
 
 /** Match the package manifest's lowercase SHA-256 spelling exactly. */

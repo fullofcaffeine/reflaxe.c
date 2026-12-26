@@ -7,6 +7,7 @@ as a measured call, marker owner, or reviewed foreign leaf.
 from pathlib import Path
 import copy
 import json
+import os
 import random
 import re
 import shutil
@@ -328,7 +329,8 @@ class ForwardingContracts(unittest.TestCase):
         self.root = (RETAINED_EVIDENCE / self._testMethodName if RETAINED_EVIDENCE
                      else Path(self.temporary.name))
         self.root.mkdir(parents=True, exist_ok=True)
-        compiler = shutil.which("clang")
+        # Name the verified Clang here; the other tests keep the one on PATH.
+        compiler = shutil.which(os.environ.get("HXC_COVERAGE_CLANG", "clang"))
         self.assertIsNotNone(compiler, "native coverage controls require Clang")
         self.compiler = Path(compiler)
 

@@ -149,6 +149,9 @@ typedef HudCharacterView = {
 	/** Whether the recent-equipment message is still visible. */
 	final aquaticEquipmentVisible:Bool;
 
+	/** Whether the latest tick moved the player at the running speed on dry ground. */
+	final running:Bool;
+
 	/** Whether the committed eye position is underwater. */
 	final headSubmerged:Bool;
 
@@ -169,9 +172,6 @@ typedef HudFeedbackView = {
 
 	/** Whether an enemy was defeated during the feedback window. */
 	final enemyDefeated:Bool;
-
-	/** Whether an enemy attack connected during the feedback window. */
-	final enemyAttacked:Bool;
 
 	/** Short sign for a reached goal or for the sound key, or null. */
 	final shortSign:Null<UiMessage>;

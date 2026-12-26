@@ -2,15 +2,17 @@ package caxecraft.app;
 
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
 import caxecraft.app.CompanionPresentation.companionActivityName;
+import caxecraft.app.WaterSurfaceGeometry.isWater;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.Character;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
 import caxecraft.domain.RaycastHit;
+import caxecraft.domain.WaterCellCodec.stateInView as waterStateAt;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
-import caxecraft.domain.WorldRead.surfaceY as worldSurfaceY;
+import caxecraft.domain.WorldRead.floorY as worldFloorY;
 import caxecraft.domain.WorldView;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
@@ -147,20 +149,28 @@ private function enemyPhase(session:GameSession, enemyId:EntityId):String {
 	return "missing";
 }
 
-/** Build one clipped surface map with the parser-validated radius. */
-function agentTerrain(world:WorldView, playerCellX:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
+/**
+ * List the floor of each column around the player, clipped at the map edge.
+ *
+ * The search goes down from one block above the player's feet. A tree crown or a
+ * roof higher than that is therefore not a floor. A step of one block, which the
+ * player can jump on, still shows its own height. A wall shows a floor two blocks
+ * above the ground that the player stands on, because the search starts inside it.
+ */
+function agentTerrain(world:WorldView, playerCellX:Int, playerCellY:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
 	final terrain:Array<AgentTerrainColumn> = [];
 	var z = playerCellZ - radius;
 	while (z <= playerCellZ + radius) {
 		var x = playerCellX - radius;
 		while (x <= playerCellX + radius) {
 			if (x >= 0 && x < World.WIDTH && z >= 0 && z < World.DEPTH) {
-				final surfaceY = worldSurfaceY(world, x, z);
+				final floorY = worldFloorY(world, x, playerCellY + 1, z);
 				terrain.push({
 					x: x,
 					z: z,
-					surfaceY: surfaceY,
-					material: surfaceY < 0 ? "air" : blockName(queryWorld(world, World.coord(x, surfaceY, z)))
+					floorY: floorY,
+					material: floorY < 0 ? "air" : blockName(queryWorld(world, World.coord(x, floorY, z))),
+					water: isWater(waterStateAt(world, World.coord(x, floorY + 1, z)))
 				});
 			}
 			x++;

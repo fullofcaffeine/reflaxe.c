@@ -42,6 +42,15 @@ INCLUDE_PLACEHOLDER = "${RAYLIB_INCLUDE}"
 CALL_SCOPED_CSTRING_PARAMETERS = frozenset(
     {("LoadModel", "fileName"), ("LoadSound", "fileName"), ("LoadTexture", "fileName")}
 )
+# Raylib reads these caller-owned arrays only while LoadFontFromMemory executes,
+# and never writes to them. Every size makes its own copy of what it needs.
+# `c.Ref` borrows the address of the first element for that one call. Any other
+# read-only array parameter still needs its own review.
+CALL_SCOPED_ARRAY_PARAMETERS = {
+    ("LoadFontFromMemory", "fileData"): "c.UInt8",
+    ("LoadFontFromMemory", "codepoints"): "c.Int32",
+}
+BORROWABLE_ARRAY_TYPES = frozenset({"c.ConstPtr<c.UInt8>", "c.ConstPtr<c.Int32>"})
 
 
 class BindingFailure(RuntimeError):
@@ -436,6 +445,8 @@ def type_fact(type_node: object, label: str) -> dict[str, str]:
         "float": "c.Float32",
         "double": "Float",
         "const char *": "c.CString",
+        "const int *": "c.ConstPtr<c.Int32>",
+        "const unsigned char *": "c.ConstPtr<c.UInt8>",
     }
     haxe_type = haxe_types.get(spelling)
     if haxe_type is None and spelling.startswith("struct "):
@@ -1120,6 +1131,31 @@ def raylib_metadata() -> list[str]:
     ]
 
 
+def render_function_declaration(name: str, parameters: Sequence[str], result: str) -> str:
+    """Write one extern function exactly as the repository's Haxe formatter does.
+
+    The commit hook formats generated files too. A long line that the generator
+    wraps in another way would make the checked file stale. The formatter fills
+    each line up to 160 columns (a tab counts as four) and keeps two of them free
+    while more parameters follow. `scripts/lint/raw_binding_format_guard.py`
+    compares this rule with the real formatter.
+    """
+
+    lines: list[str] = []
+    line = f"\tpublic static function {name}("
+    for index, parameter in enumerate(parameters):
+        last = index == len(parameters) - 1
+        piece = parameter + (f"):{result};" if last else ",")
+        candidate = line + (" " if index else "") + piece
+        if index and len(candidate.expandtabs(4)) > (160 if last else 158):
+            lines.append(line)
+            candidate = "\t\t" + piece
+        line = candidate
+    if not parameters:
+        line += f"):{result};"
+    return "\n".join([*lines, line])
+
+
 def render_raylib(
     functions: object,
     resource_contracts: object,
@@ -1203,17 +1239,20 @@ def render_raylib(
                         f"call-scoped text override {name}.{parameter_name} no longer has const-char ABI"
                     )
                 parameter_type = "c.CStringRef"
+            if parameter_type in BORROWABLE_ARRAY_TYPES:
+                element = CALL_SCOPED_ARRAY_PARAMETERS.get((name, parameter_name))
+                if parameter_type != f"c.ConstPtr<{element}>":
+                    raise BindingFailure(
+                        f"array parameter {name}.{parameter_name} has no reviewed call-scoped borrow"
+                    )
+                parameter_type = f"c.Ref<{element}>"
             rendered_parameters.append(f"{parameter_name}:{parameter_type}")
         if index:
             lines.append("")
         documentation = resource_docs.get(name)
         if documentation is not None:
             lines.extend(["\t/**", *(f"\t * {line}" for line in documentation), "\t */"])
-        lines.extend(
-            [
-                f"\tpublic static function {name}({', '.join(rendered_parameters)}):{haxe_type(function.get('returnType'))};",
-            ]
-        )
+        lines.append(render_function_declaration(name, rendered_parameters, haxe_type(function.get("returnType"))))
     lines.extend(["}", ""])
     return "\n".join(lines)
 

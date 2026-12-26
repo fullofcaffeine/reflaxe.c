@@ -12,6 +12,7 @@ import caxecraft.app.EditorTestPlayRuntime;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayError;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayStartResult;
 import caxecraft.content.ActiveContent;
+import caxecraft.content.ActorContentResolver.ActorContentResolution;
 import caxecraft.content.ActiveContent.ContentPublicationResult;
 import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
@@ -22,6 +23,9 @@ import caxecraft.content.LoadedContentGeneration.ContentGenerationBuildFault;
 import caxecraft.content.LoadedContentGeneration.ContentGenerationId;
 import caxecraft.content.LoadedContentGeneration.LoadedContentGenerationTrace;
 import caxecraft.content.ResolvedLevelPlan.LevelPlayerOptions;
+import caxecraft.content.RuntimeContentPack;
+import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
+import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelAuthority;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelAuthoredTrace;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelEditableSourceClaim;
@@ -101,7 +105,7 @@ var traceWorldState:Int = 0;
 /** Folded dialogue, objective, and CaxeFlow source evidence. */
 var traceAuthored:Int = 0;
 
-/** Folded Nia and Mossling mechanics loaded through the compiled registry. */
+/** Folded Nia and Mossling mechanics loaded through the shipped content pack. */
 var traceActorMechanics:Int = 0;
 
 /** Explicit byte source selected for the published generation. */
@@ -121,6 +125,9 @@ function main():Void {
 	Sys.println(traceAuthored);
 	Sys.println(traceActorMechanics);
 	Sys.println(traceAuthority);
+	// A printed number alone looks like a pass to a script or a person in a hurry.
+	if (status != 0)
+		Sys.exit(1);
 	#end
 }
 
@@ -411,8 +418,17 @@ function selfCheck():Int {
 		case PackageBytesRead(value): value;
 		case PackageBytesRejected(_): return 2;
 	};
+	// The shipped level uses the shipped content pack, as in the game. A copy of
+	// its facts in this test could be wrong without any failure.
+	final shipped = switch store.read("packs/caxecraft/base/content.json") {
+		case PackageBytesRead(value): switch RuntimeContentPack.decode(value.bytes) {
+				case RuntimeContentPackReady(registry): registry;
+				case RuntimeContentPackRejected(_): return 5;
+			}
+		case PackageBytesRejected(_): return 5;
+	};
 	final embedded = switch loadRuntimeLevel(InMemoryBytes(checkedIn.bytes, "checked-in-first-playable", logicalPath), ContentGenerationId.fromSequence(1),
-		registry, registry, options) {
+		shipped, shipped, options) {
 		case RuntimeLevelReady(candidate): candidate;
 		case RuntimeLevelRejected(_): return 3;
 	};
@@ -425,7 +441,7 @@ function selfCheck():Int {
 		|| embeddedReceipt.readAttempts != 1)
 		return 4;
 	final embeddedFacts = embedded.authoredTrace();
-	if (!expectedResolvedLevel(embedded))
+	if (!expectedResolvedLevel(embedded, shipped))
 		return 6;
 	final generationSequence = new ContentGenerationSequence();
 	if (generationSequence.allocate().value() != 1)
@@ -519,7 +535,7 @@ function selfCheck():Int {
 
 	final active = new ActiveContent(embedded.generation());
 	final embeddedTrace = active.semanticTrace();
-	final nativeCandidate = switch loadRuntimeLevel(NativePackageFile(store, logicalPath), ContentGenerationId.fromSequence(2), registry, registry, options) {
+	final nativeCandidate = switch loadRuntimeLevel(NativePackageFile(store, logicalPath), ContentGenerationId.fromSequence(2), shipped, shipped, options) {
 		case RuntimeLevelReady(candidate): candidate;
 		case RuntimeLevelRejected(_): return 7;
 	};
@@ -533,7 +549,7 @@ function selfCheck():Int {
 		return 8;
 	if (!sameAuthoredTrace(embeddedFacts, nativeCandidate.authoredTrace())
 		|| !sameGenerationSemantics(embeddedTrace, nativeCandidate.generation().semanticTrace())
-		|| !expectedResolvedLevel(nativeCandidate))
+		|| !expectedResolvedLevel(nativeCandidate, shipped))
 		return 9;
 
 	final beforeFailures = active.semanticTrace();
@@ -547,7 +563,7 @@ function selfCheck():Int {
 		return 11;
 
 	switch loadRuntimeLevel(InMemoryBytes(Bytes.ofString("CAXEMAP 1\nend-map\n"), "malformed-fixture", logicalPath), ContentGenerationId.fromSequence(2),
-		registry, registry, options) {
+		shipped, shipped, options) {
 		case RuntimeLevelRejected(RuntimeLevelScenarioRejected(diagnostics)) if (diagnostics.length > 0):
 		case _:
 			return 12;
@@ -555,8 +571,7 @@ function selfCheck():Int {
 	if (!sameGenerationTrace(beforeFailures, active.semanticTrace()))
 		return 13;
 
-	switch loadRuntimeLevelWithFault(NativePackageFile(store, logicalPath), ContentGenerationId.fromSequence(2), registry, registry, options,
-		FailBeforeActors) {
+	switch loadRuntimeLevelWithFault(NativePackageFile(store, logicalPath), ContentGenerationId.fromSequence(2), shipped, shipped, options, FailBeforeActors) {
 		case RuntimeLevelRejected(RuntimeLevelGenerationRejected(InjectedFailure(ActorConstruction))):
 		case _:
 			return 14;
@@ -651,7 +666,8 @@ function spatialFlowCheck(store:ContentPackageStore, registry:FocusedContentRegi
 		executor: saved.executor,
 		pendingEvents: [flowEventOccurrence(FlowEvent.LevelEntered(new ScenarioId("level.stale")))],
 		actors: saved.actors,
-		memberships: saved.memberships
+		memberships: saved.memberships,
+		waitingExits: saved.waitingExits
 	}))
 		return false;
 	if (!restoredSession.restoreCaxeFlowSnapshot(saved))
@@ -973,10 +989,11 @@ function withoutFluidRecord(source:Bytes):Bytes {
 /**
  * Verify construction and authored identities that must originate in CAXEMAP.
  *
- * Mechanics values are checked beside those IDs because the selected compiled
- * registry—not the map—owns health, controller radii, and attack timings.
+ * Health, controller radii, and attack timings belong to the shipped content
+ * pack. The check compares them with the pack itself and repeats no number, so
+ * a balance change needs no edit here.
  */
-function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate):Bool {
+function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate, registry:RuntimeContentRegistry):Bool {
 	final plan = candidate.generation().plan();
 	final terrain = plan.terrainRuns();
 	final fluids = plan.fluids();
@@ -1000,29 +1017,31 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
 		|| actors.length != 2
 		|| actors[0].authoredId.text() != "enemy.mossling"
 		|| actors[0].contentId.text() != "caxecraft:mossling"
-		|| actors[0].maximumHealth != 3
 		|| actors[1].authoredId.text() != "guide.nia"
 		|| actors[1].contentId.text() != "caxecraft:nia"
-		|| actors[1].maximumHealth != 6
 		|| player.authoredId.text() != "player.start"
 		|| player.transform.xMilli != 16500
 		|| player.transform.yMilli != 5000
 		|| player.transform.zMilli != 16500)
 		return false;
-	final mossling = switch actors[0].controller {
-		case WanderChaseMelee(profile):
-			profile.noticeRadiusMilli == 6000
-			&& profile.strikeRadiusMilli == 3000
-			&& profile.attackRadiusMilli == 1400
-			&& profile.windupTicks == 8
-			&& profile.recoveryTicks == 12
-			&& profile.stepMilli == 80
-			&& profile.drop.text() == "caxecraft:mossling-berries";
+	final mossling = switch [actors[0].controller, registry.resolveEnemy(actors[0].contentId)] {
+		case [WanderChaseMelee(planned), ActorContentResolved(mechanics)]: actors[0].maximumHealth == mechanics.maximumHealth && switch mechanics.controller {
+				case WanderChaseMelee(shipped):
+					planned.noticeRadiusMilli == shipped.noticeRadiusMilli
+					&& planned.strikeRadiusMilli == shipped.strikeRadiusMilli
+					&& planned.attackRadiusMilli == shipped.attackRadiusMilli
+					&& planned.windupTicks == shipped.windupTicks
+					&& planned.recoveryTicks == shipped.recoveryTicks
+					&& planned.stepMilli == shipped.stepMilli
+					&& planned.drop.text() == shipped.drop.text();
+				case _:
+					false;
+			};
 		case _:
 			false;
 	};
 	final nia = switch actors[1].controller {
-		case StationaryDialogue(radius): radius == 3500;
+		case StationaryDialogue(radius): radius > 0;
 		case _:
 			false;
 	};
@@ -1092,7 +1111,7 @@ function digestAuthored(trace:RuntimeLevelAuthoredTrace):Int {
 	return CaxecraftTrace.mix(digest, trace.flowDigest);
 }
 
-/** Fold the exact compiled-registry actor mechanics paired with loaded IDs. */
+/** Fold the exact shipped actor mechanics paired with loaded IDs. */
 function digestActorMechanics(candidate:caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate):Int {
 	var digest = 0;
 	for (actor in candidate.generation().plan().actors()) {

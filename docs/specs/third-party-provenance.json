@@ -66,6 +66,10 @@
       {
         "path": "vendor/reflaxe/LICENSE",
         "sha256": "091dcef3e01fc680736f7e8c28a10e2e65224cc0fda7ba8a614f2daa9b10702d"
+      },
+      {
+        "path": "examples/caxecraft/assets/fonts/AtkinsonHyperlegible-OFL.txt",
+        "sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143"
       }
     ]
   },
@@ -239,6 +243,29 @@
       "bundled": false,
       "paths": [],
       "localLicenseFiles": []
+    },
+    {
+      "id": "atkinson-hyperlegible-font",
+      "name": "Atkinson Hyperlegible",
+      "role": "caxecraft-game-font",
+      "usage": "bundled-unmodified-application-asset",
+      "selectionStatus": "version-revision-and-content-pinned",
+      "version": "1.006",
+      "sourceRevision": "5e5a3e04a1af8effa6e5708e4e963a49faff93ab",
+      "observedRevision": "5e5a3e04a1af8effa6e5708e4e963a49faff93ab",
+      "upstreamUrl": "https://github.com/google/fonts",
+      "licenseExpression": "OFL-1.1",
+      "licenseUrl": "https://github.com/google/fonts/blob/5e5a3e04a1af8effa6e5708e4e963a49faff93ab/ofl/atkinsonhyperlegible/OFL.txt",
+      "bundled": true,
+      "paths": [
+        "examples/caxecraft/assets/fonts"
+      ],
+      "localLicenseFiles": [
+        {
+          "path": "examples/caxecraft/assets/fonts/AtkinsonHyperlegible-OFL.txt",
+          "sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143"
+        }
+      ]
     },
     {
       "id": "raylib-miniaudio",
@@ -418,6 +445,7 @@
     "vendor",
     "third_party",
     "runtime/vendor",
-    "runtime/third_party"
+    "runtime/third_party",
+    "examples/caxecraft/assets/fonts"
   ]
 }

@@ -11,6 +11,8 @@ import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowRuntimeDiagnostic;
 import caxecraft.scenario.MessageId;
+import caxecraft.scenario.LostTalk;
+import caxecraft.scenario.LostTalk.lostTalkMessage;
 import caxecraft.scenario.ScenarioId;
 
 /**
@@ -66,13 +68,13 @@ enum CampaignExitResolution {
 	ExitUnavailable(detail:String);
 }
 
-/** Characters on one line of the message panel; three lines fit. */
+/** Estimated letters on one line of the message panel, for the early text check; three lines fit. */
 inline final LEVEL_PROBLEM_LINE_LENGTH:Int = 56;
 
-/** Characters on one line of the small sign; two lines fit. */
+/** Estimated letters on one line of the small sign, for the early text check; two lines fit. */
 inline final STOPPED_SIGN_LINE_LENGTH:Int = 36;
 
-/** Characters on one line below the pause panel; two lines fit. */
+/** Estimated letters on one line below the pause panel, for the early text check; two lines fit. */
 inline final LEAVE_LEVEL_LINE_LENGTH:Int = 60;
 
 /** Longest rule name that fits on the message panel. */
@@ -303,6 +305,15 @@ private function sameKind(left:LevelProblem, right:LevelProblem):Bool
 
 private inline function line(catalog:RuntimeUiCatalog, locale:LocaleCursor, id:String, arguments:Array<String>):String
 	return catalog.format(locale, new MessageId(id), arguments);
+
+/**
+	Give the hint that a talk comes too late to be read.
+
+	The advice is the last part of the sentence. Long names are shortened, so that
+	the advice stays inside the two lines of the editor.
+**/
+function lostTalkText(catalog:RuntimeUiCatalog, locale:LocaleCursor, lost:LostTalk):String
+	return catalog.format(locale, lostTalkMessage(lost).message, [shownName(lost.rule), shownName(lost.dialogue)]);
 
 /** Shorten a very long name for the screen; the log keeps the full name. */
 private function shownName(id:ScenarioId):String {

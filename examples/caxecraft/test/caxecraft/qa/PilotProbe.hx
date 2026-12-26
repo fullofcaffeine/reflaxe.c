@@ -1,6 +1,7 @@
 package caxecraft.qa;
 
 import caxecraft.app.AgentWorldProjection.horizontalDistanceSquaredMilliBlocks;
+import caxecraft.qa.AgentTerrainChecks.checkAgentTerrain;
 import caxecraft.pilot.GameInputFrame;
 import caxecraft.pilot.GameInputFrame.GameInputFrames;
 import caxecraft.pilot.GameInputSource;
@@ -44,6 +45,7 @@ final class PilotProbe {
 		checkpoints += checkCampaignTravel();
 		checkpoints += checkCapturePlan();
 		checkpoints += checkAgentDistance();
+		checkpoints += checkAgentTerrain();
 		checkSharedInterface();
 
 		Sys.println('caxecraft-pilot: $scripts compiled scripts, $sampledFrames deterministic frames, $checkpoints checkpoints; bounded quit and shared input interface');
@@ -115,16 +117,16 @@ final class PilotProbe {
 
 	static function checkCombat():Int {
 		final name = PilotScriptName.CombatDrop;
-		require(PilotScript.sample(name, 75).hotbarSelection == 4, "combat script lost semantic sword selection");
-		require(PilotScript.sample(name, 94).primaryPressed
-			&& PilotScript.sample(name, 98).primaryPressed
-			&& PilotScript.sample(name, 102).primaryPressed,
+		require(PilotScript.sample(name, 63).hotbarSelection == 4, "combat script lost semantic sword selection");
+		require(PilotScript.sample(name, 120).primaryPressed
+			&& PilotScript.sample(name, 125).primaryPressed
+			&& PilotScript.sample(name, 130).primaryPressed,
 			"combat script lost its three fixed-step strikes");
-		require(!PilotScript.sample(name, 95).primaryPressed, "combat script stopped respecting the sword cooldown");
-		require(PilotScript.sample(name, 70).lookYaw > 0.0, "combat script no longer turns to face the Mossling");
+		require(!PilotScript.sample(name, 121).primaryPressed, "combat script stopped respecting the sword cooldown");
+		require(PilotScript.sample(name, 57).lookYaw < 0.0, "combat script no longer turns to face the Mossling");
 		// A drop within 1.5 blocks is collected before it can be drawn.
-		require(PilotScript.sample(name, 93).moveForward < 0.0, "combat script no longer steps out of pickup range before it strikes");
-		final screenshot = PilotScript.checkpoint(name, 131);
+		require(PilotScript.sample(name, 118).moveForward < 0.0, "combat script no longer steps out of pickup range before it strikes");
+		final screenshot = PilotScript.checkpoint(name, 147);
 		require(screenshot != null && screenshot.kind == CaptureScreenshot && screenshot.label == "combat-drop.frame",
 			"combat drop screenshot checkpoint changed");
 		return 1;

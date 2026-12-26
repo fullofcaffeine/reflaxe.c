@@ -103,6 +103,11 @@ class CaxecraftTimingTests(unittest.TestCase):
                                   for name in profiler.DETAIL_PHASES if name != detail)
             with self.assertRaisesRegex(profiler.CompilerProfileFailure, "omitted"):
                 profiler.parse_detail_records(remaining)
+        for detail in ("analysis reachable graph traversal", "HxcIR preparation function signatures"):
+            remaining = "\n".join(f"HXC_DETAIL_TIMING\t{name}\t1"
+                                  for name in profiler.DETAIL_PHASES if name != detail)
+            with self.assertRaisesRegex(profiler.CompilerProfileFailure, "omitted"):
+                profiler.parse_detail_records(remaining)
         with self.assertRaises(profiler.CompilerProfileFailure):
             profiler.parse_detail_records("HXC_DETAIL_TIMING\tHxcIR representation unknown\t1")
 
@@ -208,6 +213,8 @@ class CaxecraftTimingTests(unittest.TestCase):
             "inclusiveCpuMicroseconds": 60.0,
             "exclusiveCpuMicroseconds": 60.0,
             "allocatedBytesDelta": 12.0,
+            "typedBodyWalksDelta": 1,
+            "typedNodeVisitsDelta": 4,
             "residentBytesAtEnd": 1024.0,
         }
         parent = {
@@ -227,6 +234,8 @@ class CaxecraftTimingTests(unittest.TestCase):
             "inclusiveCpuMicroseconds": 80.0,
             "exclusiveCpuMicroseconds": 20.0,
             "allocatedBytesDelta": 20.0,
+            "typedBodyWalksDelta": 1,
+            "typedNodeVisitsDelta": 4,
             "residentBytesAtEnd": 1024.0,
         }
         counter = {
@@ -256,6 +265,21 @@ class CaxecraftTimingTests(unittest.TestCase):
         )
         parsed = profiler.parse_profile_records(stream, expected_status="ok")
         self.assertEqual(parsed.request.span_count, 2)
+        for field, wrong in (
+            ("typedBodyWalksDelta", -1),
+            ("typedNodeVisitsDelta", 1.5),
+            ("typedNodeVisitsDelta", None),
+        ):
+            with self.subTest(field=field, wrong=wrong), self.assertRaises(
+                profiler.CompilerProfileFailure
+            ):
+                profiler.parse_profile_records(
+                    "\n".join(
+                        (record({**child, field: wrong}), record(parent),
+                         record(counter), record(request))
+                    ),
+                    expected_status="ok",
+                )
         self.assertEqual(parsed.counters, (("runtime.requirements", 3.0),))
         wall, cpu = profiler.exclusive_accounting(150, parsed)
         self.assertEqual(wall["runtime planning"], 60.0)
@@ -659,6 +683,8 @@ class CaxecraftTimingTests(unittest.TestCase):
             "inclusiveCpuMicroseconds": 8,
             "exclusiveCpuMicroseconds": 8,
             "allocatedBytesDelta": None,
+            "typedBodyWalksDelta": 1,
+            "typedNodeVisitsDelta": 4,
             "residentBytesAtEnd": None,
         }
         request = {

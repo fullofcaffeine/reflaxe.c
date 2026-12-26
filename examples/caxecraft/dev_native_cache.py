@@ -44,6 +44,8 @@ INDEX_KIND = "caxecraft-native-object-index"
 # The exact names of private folders that this module creates with ``mkdtemp``.
 TRANSACTION_NAME = re.compile(r"(?:object|link)-[a-z0-9_]{8}")
 NATIVE_SCHEMA_VERSION = 1
+# One compile or link normally takes less than a second; this stops a real hang.
+NATIVE_COMMAND_TIMEOUT_SECONDS = 180
 ENVIRONMENT_KEYS = (
     "CPATH",
     "C_INCLUDE_PATH",
@@ -547,6 +549,7 @@ class NativeCache:
         dependency_roots: Sequence[DependencyRoot],
         jobs: int,
         enabled: bool = True,
+        command_timeout: float = NATIVE_COMMAND_TIMEOUT_SECONDS,
     ):
         if jobs < 1 or jobs > 32:
             raise NativeCacheFailure("native job count must be between 1 and 32")
@@ -557,6 +560,9 @@ class NativeCache:
         self.dependency_roots = tuple(dependency_roots)
         self.jobs = jobs
         self.enabled = enabled
+        # Only a test passes another limit. Game builds always use the default
+        # and do not read a timeout factor from the environment.
+        self.command_timeout = command_timeout
         self.compiler_facts = compiler_identity(compiler)
         self.include_inventory = include_path_inventory(include_roots)
         _real_directory(cache_root, "native cache", create=True)
@@ -642,7 +648,7 @@ class NativeCache:
                 check=False,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=self.command_timeout,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             _quarantine(self.cache_root, transaction)
@@ -841,7 +847,7 @@ class NativeCache:
                 check=False,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                timeout=self.command_timeout,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             _quarantine(self.cache_root, transaction)

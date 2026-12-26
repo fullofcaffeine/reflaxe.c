@@ -70,9 +70,6 @@ import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.CampaignExitResolution;
 import caxecraft.app.LevelProblem.LevelProblemBoard;
 import caxecraft.app.LevelProblem.leaveLevelText;
-import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
-import caxecraft.app.LevelProblem.STOPPED_SIGN_LINE_LENGTH;
-import caxecraft.app.LevelProblem.LEAVE_LEVEL_LINE_LENGTH;
 import caxecraft.app.LevelProblem.campaignMenuNotice;
 import caxecraft.app.LevelProblem.levelProblemIsVisible;
 import caxecraft.app.LevelProblem.levelProblemLog;
@@ -104,9 +101,18 @@ import caxecraft.app.HudLayout.hudLayout;
 import caxecraft.app.HudLayout.hudBreathGlyph;
 import caxecraft.app.HudLayout.hudModalLayout;
 import caxecraft.app.HudLayout.hudReplacementState;
-import caxecraft.app.HudLayout.hudWrappedCharacterLimit;
-import caxecraft.app.HudLayout.hudWrappedLineLimit;
-import caxecraft.app.HudLayout.hudWrappedTextFits;
+import caxecraft.app.HudLayout.hudLevelTitleText;
+import caxecraft.app.HudLayout.hudObjectiveText;
+import caxecraft.app.HudLayout.hudNoticeText;
+import caxecraft.app.HudLayout.hudJournalTitleText;
+import caxecraft.app.HudLayout.hudJournalBodyText;
+import caxecraft.app.HudLayout.hudPauseHelpText;
+import caxecraft.app.HudLayout.hudSoundText;
+import caxecraft.app.HudLayout.hudDefeatTitleText;
+import caxecraft.app.HudLayout.hudDefeatHelpText;
+import caxecraft.app.HudLayout.hudSpeakerText;
+import caxecraft.app.HudLayout.hudDialogueText;
+import caxecraft.app.HudLayout.hudConversationHelpText;
 import caxecraft.app.SpawnCameraHeading.headingForSpawn;
 import caxecraft.app.StatefulObjectRenderer.drawStatefulObjects;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
@@ -117,9 +123,11 @@ import caxecraft.app.ConversationFlow.ConversationAdvance;
 import caxecraft.app.ConversationFlow.ConversationState;
 import caxecraft.app.ConversationFlow.advanceConversation;
 import caxecraft.app.ConversationFlow.beginConversation;
+import caxecraft.app.ConversationFlow.queueTalk;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.CharacterDamagePolicy;
 import caxecraft.domain.Character;
+import caxecraft.domain.Character.ranOnDryGround;
 import caxecraft.app.EnemyRoster.EnemyObservation;
 import caxecraft.app.EnemyRoster.alertEnemy;
 import caxecraft.app.EnemyRoster.anyEnemyStanding;
@@ -192,6 +200,7 @@ import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.soundMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
+import caxecraft.input.MoveDirection.worldDirection;
 import caxecraft.editor.EditorFocus.EditorFocusTarget;
 import caxecraft.editor.EditorFocus.initialFocus;
 import caxecraft.editor.EditorFocus.moveFocus;
@@ -248,6 +257,7 @@ private typedef EditorTestPlayShellSnapshot = {
 	final inventory:InventoryState;
 	final conversation:Null<ConversationState>;
 	final activeDialogue:Null<ScenarioId>;
+	final waitingTalks:Array<ScenarioId>;
 	final latestJournalId:Null<ScenarioId>;
 	final currentObjectiveId:Null<ScenarioId>;
 	final availableInteractionPrompt:InteractionPrompt;
@@ -266,7 +276,6 @@ private typedef EditorTestPlayShellSnapshot = {
 	final placementBlockedFrames:Int;
 	final strikeHitFrames:Int;
 	final enemyDefeatedFrames:Int;
-	final enemyAttackFrames:Int;
 	final pickupFrames:Int;
 	final pickupAmount:Int;
 	final inventoryFullFrames:Int;
@@ -619,9 +628,10 @@ final class CaxecraftApp {
 		final contentRegistry = runtimeContent.registry();
 		final uiCatalog = runtimeContent.catalog();
 		final loadedCandidate = runtimeContent.level();
+		final ui = UiText.open("assets/caxecraft-runtime-assets.json");
 		// The editor changes only worlds in the player's folder. A shipped level can
 		// be copied from here, but no save can reach the game's own content.
-		final myWorlds = new MyWorldsScreen(openCreatorWorldFolder("."), contentStore, contentRegistry, uiCatalog, loadedCandidate.receipt().logicalPath);
+		final myWorlds = new MyWorldsScreen(openCreatorWorldFolder("."), contentStore, contentRegistry, uiCatalog, ui, loadedCandidate.receipt().logicalPath);
 		var editorScreen:Null<CaxecraftEditorScreen> = null;
 		final activeLevel = switch ActivePlayableLevel.create(loadedCandidate) {
 			case PlayableLevelCreated(value): value;
@@ -666,6 +676,19 @@ final class CaxecraftApp {
 		Sys.println("caxecraft: content-path=" + receipt.logicalPath);
 		Sys.println("caxecraft: content-input-hash=" + Std.string(receipt.inputHash));
 		Sys.println("caxecraft: content-generation=" + Std.string(runtimeContent.generationId().value()));
+		// Refuse an unusable level before the window opens. A return then has no
+		// texture, font, or window to release.
+		var initialActorPhases = initialSession.actorControllerStateSnapshots();
+		final initialEnemies = observeEnemies(initialSession, initialLevel, initialActorPhases);
+		if (!dialogueActorsAreValid(initialSession, initialLevel, initialActorPhases) || initialEnemies == null) {
+			Sys.println("caxecraft: first level rejected: an actor or enemy has no valid state");
+			return;
+		}
+		final initialPresentation = initialSession.view();
+		if (!initialPresentation.valid) {
+			Sys.println("caxecraft: first level rejected: the player has no valid state");
+			return;
+		}
 		var windowFlags = ConfigFlags.VsyncHint | ConfigFlags.WindowResizable;
 		#if !raylib_platform_macos
 		windowFlags |= ConfigFlags.WindowHighDpi;
@@ -686,6 +709,7 @@ final class CaxecraftApp {
 		Raylib.SetExitKey(KeyboardKey.Null);
 		Raylib.SetTargetFPS(120);
 		Raylib.EnableCursor();
+		ui.styleEditorControls();
 
 		// Texture ownership stays explicit until haxe.c can prove automatic
 		// cleanup on every exit. Invalid loads use the code-drawn fallback and
@@ -734,6 +758,7 @@ final class CaxecraftApp {
 				CaxecraftTextures.unload(wordmarkTexture);
 			if (titleTextureReady)
 				CaxecraftTextures.unload(titleTexture);
+			ui.unload();
 			Raylib.CloseWindow();
 			return;
 		}
@@ -752,13 +777,11 @@ final class CaxecraftApp {
 		#end
 		var conversation:Null<ConversationState> = null;
 		var activeDialogue:Null<ScenarioId> = null;
+		// Talks of the same tick wait here, so that the player reads each one in turn.
+		var waitingTalks:Array<ScenarioId> = [];
 		var latestJournalId:Null<ScenarioId> = null;
 		var currentObjectiveId = initialLevel.initialObjectiveId();
 		var availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(initialSession, initialLevel));
-		var initialActorPhases = initialSession.actorControllerStateSnapshots();
-		final initialEnemies = observeEnemies(initialSession, initialLevel, initialActorPhases);
-		if (!dialogueActorsAreValid(initialSession, initialLevel, initialActorPhases) || initialEnemies == null)
-			return;
 		// Every combat enemy of the active level, possibly none. Each observation
 		// replaces the whole list, so a saved snapshot can share it safely.
 		var enemies:Array<EnemyObservation> = initialEnemies;
@@ -780,11 +803,13 @@ final class CaxecraftApp {
 		// authoritative fixed simulation steps. The remainder selects a visual
 		// position between the last two committed bodies; it never changes gameplay.
 		var accumulator = 0.0;
-		final initialPresentation = initialSession.view();
-		if (!initialPresentation.valid)
-			return;
 		var motionHistory = startMotion(initialPresentation.localPlayer.body);
 		var preparedPortal:Null<PreparedCampaignPortal> = null;
+		#if caxecraft_pilot
+		// What the last played frame showed; the check for a flashing way out compares with it.
+		var goalWasShown = false;
+		var doorwayWasShown = false;
+		#end
 		final initialCampaign = campaign;
 		final initialCampaignLevel = campaignLevel;
 		if (initialCampaign != null && initialCampaignLevel != null) {
@@ -863,7 +888,6 @@ final class CaxecraftApp {
 		var placementBlockedFrames = 0;
 		var strikeHitFrames = 0;
 		var enemyDefeatedFrames = 0;
-		var enemyAttackFrames = 0;
 		var pickupFrames = 0;
 		var pickupAmount = 0;
 		var inventoryFullFrames = 0;
@@ -871,6 +895,10 @@ final class CaxecraftApp {
 		var recoveryFeedback = RecoveryDecision.NotRecoveryItem;
 		var recoveryFeedbackFrames = 0;
 		var aquaticEquipmentFrames = 0;
+		var running = false;
+		#if !caxecraft_pilot
+		var stickRan = false;
+		#end
 		final levelProblems = new LevelProblemBoard();
 		final shortSigns = new ShortSigns();
 		// True while another short message uses the panel of the goal sign.
@@ -1039,12 +1067,14 @@ final class CaxecraftApp {
 			final menuConfirmPressed = PilotScript.menuConfirmPressed(pilotAction);
 			final languagePressed = PilotScript.changeLanguagePressed(pilotAction);
 			final descendHeld = PilotScript.descendHeld(pilotAction);
+			final runHeld = PilotScript.runHeld(pilotAction);
 			final cameraTogglePressed = PilotScript.cameraTogglePressed(pilotAction);
 			final leaveLevelPressed = menuConfirmPressed;
 			final promptDevice = ControlPromptDevice.KeyboardMouse;
 			#else
 			final focused = Raylib.IsWindowFocused();
-			final realInput = sampleGameInput(screenCapturesPointer(screen), screenPausesSimulation(screen), focused, frameSeconds);
+			final realInput = sampleGameInput(screenCapturesPointer(screen), screenPausesSimulation(screen), focused, stickRan, frameSeconds);
+			stickRan = realInput.stickRan;
 			final frameInput:GameInputFrame = realInput.frame;
 			final promptDevice = realInput.promptDevice;
 			if (togglesSound(screen, focused, Raylib.IsKeyPressed(KeyboardKey.M))) {
@@ -1080,6 +1110,7 @@ final class CaxecraftApp {
 			final menuConfirmPressed = frameInput.menuConfirmPressed;
 			final languagePressed = Raylib.IsKeyPressed(KeyboardKey.L);
 			final descendHeld = frameInput.descendHeld;
+			final runHeld = frameInput.runHeld;
 			final cameraTogglePressed = cameraToggleFromDevices(screenCapturesPointer(screen));
 			final leaveLevelPressed = focused && leaveLevelFromDevices();
 			#end
@@ -1090,9 +1121,7 @@ final class CaxecraftApp {
 			{
 				final defeated = characterIsDefeated(character.vitals);
 				levelProblems.advance(frameSeconds, levelProblemIsVisible(screen, defeated, conversation != null));
-				// The warning about an enemy uses the same panel and is more urgent.
-				shortSigns.advance(frameSeconds, enemyAttackFrames == 0
-					&& stoppedSignIsVisible(screen, defeated, conversation != null), noticePanelIsBusy);
+				shortSigns.advance(frameSeconds, stoppedSignIsVisible(screen, defeated, conversation != null), noticePanelIsBusy);
 			}
 			// Escape and focus loss are a stop barrier. Dispose the test owner and
 			// restore the exact ordinary shell before any campaign, tick, or input
@@ -1122,6 +1151,7 @@ final class CaxecraftApp {
 					inventory = saved.inventory;
 					conversation = saved.conversation;
 					activeDialogue = saved.activeDialogue;
+					waitingTalks = saved.waitingTalks;
 					latestJournalId = saved.latestJournalId;
 					currentObjectiveId = saved.currentObjectiveId;
 					availableInteractionPrompt = saved.availableInteractionPrompt;
@@ -1140,7 +1170,6 @@ final class CaxecraftApp {
 					placementBlockedFrames = saved.placementBlockedFrames;
 					strikeHitFrames = saved.strikeHitFrames;
 					enemyDefeatedFrames = saved.enemyDefeatedFrames;
-					enemyAttackFrames = saved.enemyAttackFrames;
 					pickupFrames = saved.pickupFrames;
 					pickupAmount = saved.pickupAmount;
 					inventoryFullFrames = saved.inventoryFullFrames;
@@ -1347,6 +1376,7 @@ final class CaxecraftApp {
 								character = initialView.localPlayer;
 								conversation = null;
 								activeDialogue = null;
+								waitingTalks = [];
 								latestJournalId = null;
 								currentObjectiveId = levelView.initialObjectiveId();
 								availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(session, levelView));
@@ -1369,7 +1399,6 @@ final class CaxecraftApp {
 								placementBlockedFrames = 0;
 								strikeHitFrames = 0;
 								enemyDefeatedFrames = 0;
-								enemyAttackFrames = 0;
 								pickupFrames = 0;
 								inventoryFullFrames = 0;
 								inventoryFullReason = InventoryFullReason.None;
@@ -1412,6 +1441,7 @@ final class CaxecraftApp {
 							}
 					}
 				if (requestedCampaignPortal != null && !destinationPublished) {
+					preparedPortal = null;
 					pendingCampaignLevel = destination;
 					pendingCampaignLabel = destination.id.text();
 					loadingFramePresented = false;
@@ -1443,7 +1473,8 @@ final class CaxecraftApp {
 				inventory = Inventory.cycle(inventory, hotbarCycle);
 			var conversationOwnedInput = false;
 			final openConversation = conversation;
-			if (screenIsPlaying(screen) && openConversation != null && activeDialogue != null) {
+			// A defeat covers the talk. The player stands up first, and then nothing of it is lost.
+			if (screenIsPlaying(screen) && openConversation != null && activeDialogue != null && !characterIsDefeated(character.vitals)) {
 				conversationOwnedInput = true;
 				final line = levelView.presentation().dialogueLine(activeDialogue, openConversation.lineIndex, scenarioLocale(locale));
 				final lineCount = levelView.presentation().dialogueLineCount(activeDialogue);
@@ -1451,8 +1482,8 @@ final class CaxecraftApp {
 					case ConversationContinues(next):
 						conversation = next;
 					case ConversationCloses:
-						conversation = null;
-						activeDialogue = null;
+						activeDialogue = waitingTalks.shift();
+						conversation = activeDialogue == null ? null : beginConversation();
 				}
 				accumulator = 0.0;
 				jumpQueued = false;
@@ -1653,26 +1684,25 @@ final class CaxecraftApp {
 			#if caxecraft_render_benchmark
 			final updateStarted = Raylib.GetTime();
 			#end
+			if (screenPausesSimulation(screen) || conversation != null)
+				running = false;
 			// Inner fixed-step loop: a slow rendered frame may need several gameplay
 			// ticks, while a fast frame may need none. Every tick receives the same
 			// documented duration, so game rules never depend on frame rate.
 			while (!levelFault && !screenPausesSimulation(screen) && conversation == null && accumulator >= FIXED_SECONDS) {
 				// Water owns a bounded amount of work per game tick. A large leak
 				// therefore continues over later ticks without freezing a frame.
-				var moveX = moveForward * lookX - moveRight * lookZ;
-				var moveZ = moveForward * lookZ + moveRight * lookX;
-				if (moveForward != 0.0 && moveRight != 0.0) {
-					moveX *= 0.7071067811865476;
-					moveZ *= 0.7071067811865476;
-				}
+				final direction = worldDirection(moveForward, moveRight, lookX, lookZ);
 				final damagePolicy = selectedMode == GameMode.Adventure ? CharacterDamagePolicy.Survival : CharacterDamagePolicy.Invulnerable;
 				final rising = jumpQueued || (character.aquatic.medium != AquaticMedium.Dry && riseHeld);
+				final intent = aquaticInput(direction.x, direction.z, rising, descendHeld, runHeld);
 				final gameTick = session.tick({
-					intent: aquaticInput(moveX, moveZ, rising, descendHeld),
+					intent: intent,
 					damagePolicy: damagePolicy,
 					waterUpdateBudget: 64,
 					inventory: inventory
 				});
+				running = ranOnDryGround(character, intent, gameTick.character);
 				character = gameTick.character;
 				inventory = gameTick.inventory;
 				for (drop in gameTick.itemDrops)
@@ -1695,8 +1725,11 @@ final class CaxecraftApp {
 						for (event in flow.presentation)
 							switch event {
 								case FlowPresentationEvent.DialogueRequested(id):
-									activeDialogue = id;
-									conversation = beginConversation();
+									if (conversation == null) {
+										activeDialogue = id;
+										conversation = beginConversation();
+									} else if (!queueTalk(waitingTalks, id))
+										Sys.println('caxecraft: too many talks at once; ${id.text()} is not shown');
 								case FlowPresentationEvent.JournalAdded(id):
 									latestJournalId = id;
 								case FlowPresentationEvent.EffectRequested(effect, _):
@@ -1714,7 +1747,9 @@ final class CaxecraftApp {
 							|| (beforeObjective != null && afterObjective != null && beforeObjective.text() != afterObjective.text()))
 							objectiveChangeObserved = true;
 						#end
-						currentObjectiveId = flow.activeObjective;
+						// On the way out the old goal stays, because the next level brings its own.
+						if (gameTick.exitRequest == null && !session.exitWaitsForTalk())
+							currentObjectiveId = flow.activeObjective;
 					}
 				}
 				final exit = gameTick.exitRequest;
@@ -1731,8 +1766,8 @@ final class CaxecraftApp {
 							case ExitLeadsTo(transition, nextLevel):
 								final portal = preparedPortal;
 								if (portal != null && portal.matches(transition)) {
+									// Its picture stays in the doorway until the level itself opens.
 									pendingCampaignPortal = portal;
-									preparedPortal = null;
 								} else {
 									pendingCampaignLevel = nextLevel;
 									pendingCampaignLabel = nextLevel.id.text();
@@ -1802,8 +1837,7 @@ final class CaxecraftApp {
 										case NoControllerEvent:
 										case InteractionAvailable(source):
 											if (levelView.hasDialogueActor(source)) availableInteractionPrompt = InteractionPrompt.TalkInteractionPrompt;
-										case LocalPlayerAttack(source):
-											if (levelView.hasEnemyActor(source)) enemyAttackFrames = 120;
+										case LocalPlayerAttack(_):
 										case DropRequested(source, drop):
 											final dropItem = contentRegistry.dropItemById(drop);
 											final quantity = contentRegistry.dropQuantityById(drop);
@@ -1988,8 +2022,6 @@ final class CaxecraftApp {
 				strikeHitFrames--;
 			if (enemyDefeatedFrames > 0)
 				enemyDefeatedFrames--;
-			if (enemyAttackFrames > 0)
-				enemyAttackFrames--;
 			if (pickupFrames > 0)
 				pickupFrames--;
 			if (inventoryFullFrames > 0) {
@@ -2060,21 +2092,22 @@ final class CaxecraftApp {
 			// must observe committed state and must not advance simulation itself.
 			Raylib.BeginDrawing();
 			if (onTitle) {
-				TitleMenu.draw(titleTexture, titleTextureReady, wordmarkTexture, wordmarkTextureReady, selectedMode, myWorldsHighlighted, locale, uiCatalog,
-					levelView.adventureTagline(scenarioLocale(locale)), promptDevice);
+				TitleMenu.draw(ui, titleTexture, titleTextureReady, wordmarkTexture, wordmarkTextureReady, selectedMode, myWorldsHighlighted, locale,
+					uiCatalog, levelView.adventureTagline(scenarioLocale(locale)), promptDevice);
 			} else if (onCampaignSelect) {
 				final selectedCampaign = campaign;
 				if (selectedCampaign == null)
 					screen = closeCampaignSelection(screen);
 				else
-					CampaignMenu.draw(titleTexture, titleTextureReady, wordmarkTexture, wordmarkTextureReady, selectedCampaign, locale, uiCatalog,
+					CampaignMenu.draw(ui, titleTexture, titleTextureReady, wordmarkTexture, wordmarkTextureReady, selectedCampaign, locale, uiCatalog,
 						selectedCampaignLevelIndex, levelView.scenarioTitle(scenarioLocale(locale)), levelView.adventureTagline(scenarioLocale(locale)),
 						promptDevice);
-				drawLevelProblem(campaignMenuLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-					selectedCampaign == null ? 0 : selectedCampaign.levelCount(), 0).problem,
+				drawLevelProblem(ui,
+					campaignMenuLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), selectedCampaign == null ? 0 : selectedCampaign.levelCount(),
+						0).problem,
 					18, campaignMenuNotice(uiCatalog, locale, levelProblems, hasCreativeBuilding));
 			} else if (onLoading) {
-				drawCampaignLoading(pendingCampaignLabel, locale, uiCatalog);
+				drawCampaignLoading(ui, pendingCampaignLabel, locale, uiCatalog);
 			} else if (onMyWorlds) {
 				final copiedTitle = levelView.scenarioTitle(scenarioLocale(locale));
 				if (languagePressed)
@@ -2213,6 +2246,7 @@ final class CaxecraftApp {
 						vitals: character.vitals,
 						aquaticEquipmentCode: wornEquipment == null ? -1 : contentRegistry.itemStorageCode(wornEquipment.item),
 						aquaticEquipmentVisible: aquaticEquipmentFrames > 0,
+						running: running,
 						headSubmerged: character.aquatic.headSubmerged,
 						breathTicks: character.aquatic.breathTicks,
 						maximumBreathTicks: character.aquaticProfile.maximumBreathTicks
@@ -2221,7 +2255,6 @@ final class CaxecraftApp {
 						placementBlocked: placementBlockedFrames > 0,
 						strikeHit: strikeHitFrames > 0,
 						enemyDefeated: enemyDefeatedFrames > 0,
-						enemyAttacked: enemyAttackFrames > 0,
 						shortSign: shortSigns.current(noticePanelIsBusy),
 						pickedUp: pickupFrames > 0,
 						pickupAmount: pickupAmount,
@@ -2256,7 +2289,18 @@ final class CaxecraftApp {
 					journalBody: latestJournalId == null ? "" : levelView.presentation().journalBody(latestJournalId, scenarioLocale(locale)),
 					presentation: levelView.presentation()
 				};
-				drawHud(hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);
+				drawHud(ui, hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);
+				#if caxecraft_pilot
+				// The way out must never flash: a goal and a next level that the last frame
+				// showed stay until the switch. A door out of view, or no goal, is no flash.
+				if ((goalWasShown && hudView.objectiveTitle.length == 0 && (pendingCampaignPortal != null || session.exitWaitsForTalk()))
+					|| (doorwayWasShown && pendingCampaignPortal != null && !portalVisible)) {
+					Sys.println("caxecraft: the way out was empty before the next level opened");
+					quit = true;
+				}
+				goalWasShown = hudView.objectiveTitle.length > 0;
+				doorwayWasShown = portalVisible;
+				#end
 			}
 			#if caxecraft_pilot
 			#if caxecraft_pilot_runtime
@@ -2325,7 +2369,7 @@ final class CaxecraftApp {
 					recentEvents.push("strike-hit");
 				if (enemyDefeatedFrames > 0)
 					recentEvents.push("enemy-defeated");
-				if (enemyAttackFrames > 0)
+				if (character.vitals.safeTicks > 0)
 					recentEvents.push("player-attacked");
 				if (pickupFrames > 0)
 					recentEvents.push("item-collected");
@@ -2383,7 +2427,7 @@ final class CaxecraftApp {
 					target: agentTarget(hit, session.worldView()),
 					nearby: agentNearby(session, levelView, character, lookX, lookZ),
 					terrainRadius: runtimePilot.inspectionRadius(),
-					terrain: agentTerrain(session.worldView(), playerCellX, playerCellZ, runtimePilot.inspectionRadius()),
+					terrain: agentTerrain(session.worldView(), playerCellX, playerCellY, playerCellZ, runtimePilot.inspectionRadius()),
 					events: recentEvents,
 					screenshot: reviewScreenshotObserved ? observationScreenshot : "none"
 				}));
@@ -2470,6 +2514,7 @@ final class CaxecraftApp {
 										inventory: inventory,
 										conversation: conversation,
 										activeDialogue: activeDialogue,
+										waitingTalks: waitingTalks,
 										latestJournalId: latestJournalId,
 										currentObjectiveId: currentObjectiveId,
 										availableInteractionPrompt: availableInteractionPrompt,
@@ -2488,7 +2533,6 @@ final class CaxecraftApp {
 										placementBlockedFrames: placementBlockedFrames,
 										strikeHitFrames: strikeHitFrames,
 										enemyDefeatedFrames: enemyDefeatedFrames,
-										enemyAttackFrames: enemyAttackFrames,
 										pickupFrames: pickupFrames,
 										pickupAmount: pickupAmount,
 										inventoryFullFrames: inventoryFullFrames,
@@ -2519,6 +2563,7 @@ final class CaxecraftApp {
 									inventory = starterInventory(contentRegistry);
 									conversation = null;
 									activeDialogue = null;
+									waitingTalks = [];
 									latestJournalId = null;
 									currentObjectiveId = testLevel.initialObjectiveId();
 									availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(testSession, testLevel));
@@ -2538,7 +2583,6 @@ final class CaxecraftApp {
 									placementBlockedFrames = 0;
 									strikeHitFrames = 0;
 									enemyDefeatedFrames = 0;
-									enemyAttackFrames = 0;
 									pickupFrames = 0;
 									pickupAmount = 0;
 									inventoryFullFrames = 0;
@@ -2590,6 +2634,7 @@ final class CaxecraftApp {
 			CaxecraftTextures.unload(wordmarkTexture);
 		if (titleTextureReady)
 			CaxecraftTextures.unload(titleTexture);
+		ui.unload();
 		Raylib.CloseWindow();
 	}
 
@@ -2847,7 +2892,7 @@ final class CaxecraftApp {
 	 * deliberately has no progress bar because the next frame performs one bounded
 	 * checked load rather than an asynchronous operation with measurable progress.
 	 */
-	static function drawCampaignLoading(destinationLabel:String, locale:LocaleCursor, catalog:RuntimeUiCatalog):Void {
+	static function drawCampaignLoading(ui:UiText, destinationLabel:String, locale:LocaleCursor, catalog:RuntimeUiCatalog):Void {
 		final width = Raylib.GetScreenWidth();
 		final height = Raylib.GetScreenHeight();
 		final panelWidth = 460;
@@ -2857,8 +2902,8 @@ final class CaxecraftApp {
 		Raylib.ClearBackground(CaxecraftPalette.sky());
 		Raylib.DrawRectangle(panelX, panelY, panelWidth, panelHeight, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panelX, panelY, panelWidth, panelHeight, CaxecraftPalette.selection());
-		drawUiText(catalog, locale, UiMessage.MenuAdventure, panelX + 28, panelY + 24, 22, CaxecraftPalette.selection());
-		Raylib.DrawTextString(destinationLabel, panelX + 28, panelY + 76, 30, CaxecraftPalette.hudText());
+		drawUiText(ui, catalog, locale, UiMessage.MenuAdventure, panelX + 28, panelY + 24, 22, CaxecraftPalette.selection());
+		ui.draw(destinationLabel, panelX + 28, panelY + 76, 30, CaxecraftPalette.hudText());
 	}
 
 	/**
@@ -2962,7 +3007,7 @@ final class CaxecraftApp {
 	}
 
 	/** Draw one immutable post-simulation HUD snapshot using borrowed textures. */
-	static function drawHud(view:HudView, resources:HudResources, runtimeTextures:RuntimeTextureAtlasCatalog,
+	static function drawHud(ui:UiText, view:HudView, resources:HudResources, runtimeTextures:RuntimeTextureAtlasCatalog,
 			contentRegistry:caxecraft.content.RuntimeContentPack.RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog):Void {
 		final paused = view.paused;
 		final mode = view.mode;
@@ -2989,63 +3034,65 @@ final class CaxecraftApp {
 		final text = CaxecraftPalette.hudText();
 		switch hudReplacementState(characterIsDefeated(vitals), paused, conversation != null) {
 			case DefeatedHud:
-				drawDefeat(view, uiCatalog, width, height, text);
+				drawDefeat(ui, view, uiCatalog, width, height, text);
 			case PausedHud:
-				drawPause(view, uiCatalog, width, height, text);
+				drawPause(ui, view, uiCatalog, width, height, text);
 			case ConversationHud:
-				drawConversation(view, resources, runtimeTextures, uiCatalog, locale, width, height, text);
+				drawConversation(ui, view, resources, runtimeTextures, uiCatalog, locale, width, height, text);
 			case NormalHud:
 				final targetAvailable = view.hit.hit || view.interactionPrompt != InteractionPrompt.NoInteractionPrompt;
 				drawCrosshair(layout, hudTexture, hudTextureReady, centerX, centerY, targetAvailable, text);
 				if (mode == GameMode.Adventure && view.objectiveTitle.length > 0)
-					drawObjective(layout, view.levelTitle, view.objectiveTitle, hudTexture, hudTextureReady, text);
+					drawObjective(ui, layout, view.levelTitle, view.objectiveTitle, hudTexture, hudTextureReady, text);
 				drawHotbar(inventory, contentRegistry, hudTexture, hudTextureReady, itemTexture, itemTextureReady, adventureItemTexture,
 					adventureItemTextureReady, runtimeTextures, layout);
+				// A package without this picture only loses the mark; running itself does not change.
+				if (view.character.running)
+					runtimeTextures.drawCell("running-boot", 0, layout.runningMark.x, layout.runningMark.y, layout.runningMark.width,
+						layout.runningMark.height);
 				drawHealth(vitals, hudTexture, hudTextureReady, layout);
 				if (aquaticEquipmentCode >= 0)
 					AuthoredItemRenderer.drawItemIcon(contentRegistry, aquaticEquipmentCode, itemTexture, itemTextureReady, adventureItemTexture,
 						adventureItemTextureReady, runtimeTextures, layout.equipment.x, layout.equipment.y, layout.equipment.width);
 				if (headSubmerged)
 					drawBreath(breathTicks, maximumBreathTicks, layout, width);
-				drawEnemyAlert(view, layout, locale, text);
-				drawActionNotice(view, layout, uiCatalog, locale, text);
-				drawLevelProblem(layout.problem, layout.compact ? 13 : 18, view.feedback.levelProblem);
+				drawEnemyAlert(ui, view, layout, locale, text);
+				drawActionNotice(ui, view, layout, uiCatalog, locale, text);
+				drawLevelProblem(ui, layout.problem, layout.compact ? 13 : 18, view.feedback.levelProblem);
 				if (view.feedback.stoppedLevelSign.length > 0)
-					drawNoticePanel(layout.stoppedSign, view.feedback.stoppedLevelSign, layout.compact ? 13 : 15, text, CaxecraftPalette.selection(),
-						STOPPED_SIGN_LINE_LENGTH);
+					drawNoticePanel(ui, layout.stoppedSign, view.feedback.stoppedLevelSign, layout.compact ? 13 : 15, text, CaxecraftPalette.selection());
 				if (view.debugMetricsVisible)
-					drawDiagnostics(view, layout, uiCatalog, locale, text);
+					drawDiagnostics(ui, view, layout, uiCatalog, locale, text);
 				if (vitals.safeTicks > 15)
 					Raylib.DrawRectangleLines(4, 4, width - 8, height - 8, CaxecraftPalette.damage());
 		}
 	}
 
 	/** Draw the defeat panel as the highest-priority replacement state. */
-	static function drawDefeat(view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
+	static function drawDefeat(ui:UiText, view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
 		final panel = hudModalLayout(width, height, false).defeat;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.damage());
-		drawUiText(uiCatalog, view.locale, UiMessage.PlayerFallen, panel.x + 28, panel.y + 32, 24, color);
-		drawUiText(uiCatalog, view.locale, returnPromptMessage(view.promptDevice), panel.x + 28, panel.y + 84, 18, CaxecraftPalette.selection());
+		ui.drawIn(uiCatalog.text(view.locale, UiMessage.PlayerFallen), hudDefeatTitleText(panel), color);
+		ui.drawIn(uiCatalog.text(view.locale, returnPromptMessage(view.promptDevice)), hudDefeatHelpText(panel), CaxecraftPalette.selection());
 	}
 
 	/** Draw pause or journal content as one replacement state. */
-	static function drawPause(view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
+	static function drawPause(ui:UiText, view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
 		final hasJournal = view.journalTitle.length > 0 || view.journalBody.length > 0;
 		final panel = hudModalLayout(width, height, hasJournal).pause;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
-		drawUiText(uiCatalog, view.locale, UiMessage.PauseTitle, panel.x + 30, panel.y + 18, 24, color);
+		drawUiText(ui, uiCatalog, view.locale, UiMessage.PauseTitle, panel.x + 30, panel.y + 18, 24, color);
 		// A child who does not hear a sound can see here why the game is quiet.
-		drawUiText(uiCatalog, view.locale, soundMessage(view.soundStatus), panel.x + 30, panel.y + 46, 16, CaxecraftPalette.selection());
+		ui.drawIn(uiCatalog.text(view.locale, soundMessage(view.soundStatus)), hudSoundText(panel), CaxecraftPalette.selection());
 		if (hasJournal) {
-			Raylib.DrawTextString(view.journalTitle, panel.x + 30, panel.y + 68, 18, CaxecraftPalette.selection());
-			drawWrappedText(view.journalBody, panel.x + 30, panel.y + 104, 16, Std.int((panel.width - 60) / 8), 22, 3, color);
+			ui.drawIn(view.journalTitle, hudJournalTitleText(panel), CaxecraftPalette.selection());
+			ui.drawIn(view.journalBody, hudJournalBodyText(panel), color);
 		}
-		drawUiText(uiCatalog, view.locale, pauseHelpMessage(view.promptDevice), panel.x + 30, panel.y + panel.height - 34, 16, color);
+		ui.drawIn(uiCatalog.text(view.locale, pauseHelpMessage(view.promptDevice)), hudPauseHelpText(panel), color);
 		if (view.feedback.leaveLevelHelp.length > 0)
-			drawNoticePanel(hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection(),
-				LEAVE_LEVEL_LINE_LENGTH);
+			drawNoticePanel(ui, hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection());
 	}
 
 	/** Draw the reviewed crosshair cell, or a line fallback when the atlas is unavailable. */
@@ -3068,18 +3115,19 @@ final class CaxecraftApp {
 	}
 
 	/** Keep the current authored objective visible without covering the world target. */
-	static function drawObjective(layout:HudLayout, levelLabel:String, objectiveTitle:String, hudTexture:Texture2D, hudTextureReady:Bool, color:Color):Void {
+	static function drawObjective(ui:UiText, layout:HudLayout, levelLabel:String, objectiveTitle:String, hudTexture:Texture2D, hudTextureReady:Bool,
+			color:Color):Void {
 		final panel = layout.objective;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
 		if (hudTextureReady)
 			CaxecraftAtlas.drawHudGlyph(hudTexture, HudGlyph.QuestMarker, panel.x + 9, panel.y + 9, layout.compact ? 34 : 44);
-		Raylib.DrawTextString(levelLabel, panel.x + 56, panel.y + 8, layout.compact ? 12 : 14, CaxecraftPalette.selection());
-		drawWrappedText(objectiveTitle, panel.x + 56, panel.y + 27, layout.compact ? 13 : 14, layout.compact ? 31 : 42, 16, 2, color);
+		ui.drawIn(levelLabel, hudLevelTitleText(layout), CaxecraftPalette.selection());
+		ui.drawIn(objectiveTitle, hudObjectiveText(layout), color);
 	}
 
 	/** Show one urgent enemy state in the reserved upper notice region. */
-	static function drawEnemyAlert(view:HudView, layout:HudLayout, locale:LocaleCursor, color:Color):Void {
+	static function drawEnemyAlert(ui:UiText, view:HudView, layout:HudLayout, locale:LocaleCursor, color:Color):Void {
 		var message = GameplayMessage.EnemyAlert;
 		var border = CaxecraftPalette.selection();
 		switch view.enemyAlert {
@@ -3098,21 +3146,18 @@ final class CaxecraftApp {
 		final value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
 		if (value.length == 0)
 			return;
-		drawNoticePanel(layout.alert, value, layout.compact ? 13 : 15, color, border, layout.compact ? 34 : 40);
+		drawNoticePanel(ui, layout.alert, value, layout.compact ? 13 : 15, color, border);
 	}
 
 	/** Select one short action or result so feedback never stacks over the target. */
-	static function drawActionNotice(view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
+	static function drawActionNotice(ui:UiText, view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
 		var value = "";
 		var noticeColor = color;
 		final feedback = view.feedback;
 		final shortSign = feedback.shortSign;
 		if (!view.pointerCaptured)
 			value = uiCatalog.text(locale, capturePromptMessage(view.promptDevice));
-		else if (feedback.enemyAttacked) {
-			value = view.presentation.message(gameplayMessageId(GameplayMessage.EnemyHitWarning), scenarioLocale(locale));
-			noticeColor = CaxecraftPalette.damage();
-		} else if (shortSign != null)
+		else if (shortSign != null)
 			value = uiCatalog.text(locale, shortSign);
 		else if (feedback.inventoryFullReason == InventoryFullReason.BerryStack) {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.BerryStackFull), scenarioLocale(locale));
@@ -3149,37 +3194,36 @@ final class CaxecraftApp {
 		} else
 			value = view.companionNotice;
 		if (value.length > 0)
-			drawNoticePanel(layout.action, value, layout.compact ? 13 : 15, noticeColor, CaxecraftPalette.selection(), layout.compact ? 31 : 38);
+			drawNoticePanel(ui, layout.action, value, layout.compact ? 13 : 15, noticeColor, CaxecraftPalette.selection());
 	}
 
 	/** Draw developer-only counters after the player explicitly presses F3. */
-	static function drawDiagnostics(view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
+	static function drawDiagnostics(ui:UiText, view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
 		final panel = layout.diagnostics;
 		final metrics = view.metrics;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
-		drawUiText(uiCatalog, locale, UiMessage.DebugVisible, panel.x + 10, panel.y + 8, 12, color);
+		drawUiText(ui, uiCatalog, locale, UiMessage.DebugVisible, panel.x + 10, panel.y + 8, 12, color);
 		HudDigits.drawNumber(metrics.visibleBlocks, panel.x + 76, panel.y + 7, 5, CaxecraftPalette.selection());
-		drawUiText(uiCatalog, locale, UiMessage.DebugDraws, panel.x + 162, panel.y + 8, 12, color);
+		drawUiText(ui, uiCatalog, locale, UiMessage.DebugDraws, panel.x + 162, panel.y + 8, 12, color);
 		HudDigits.drawNumber(metrics.drawCalls, panel.x + 214, panel.y + 7, 5, CaxecraftPalette.selection());
-		drawUiText(uiCatalog, locale, UiMessage.DebugFrame, panel.x + 10, panel.y + 32, 12, color);
+		drawUiText(ui, uiCatalog, locale, UiMessage.DebugFrame, panel.x + 10, panel.y + 32, 12, color);
 		HudDigits.drawNumber(metrics.renderedFrames, panel.x + 62, panel.y + 31, 6, color);
-		drawUiText(uiCatalog, locale, UiMessage.DebugTick, panel.x + 164, panel.y + 32, 12, color);
+		drawUiText(ui, uiCatalog, locale, UiMessage.DebugTick, panel.x + 164, panel.y + 32, 12, color);
 		HudDigits.drawNumber(metrics.completedTicks, panel.x + 206, panel.y + 31, 6, color);
 	}
 
 	/** Draw one compact notice with bounded wrapping inside its assigned region. */
-	static function drawNoticePanel(panel:HudRectangle, value:String, fontSize:Int, color:Color, border:Color, maximumCharacters:Int,
-			maximumLines:Int = 2):Void {
+	static function drawNoticePanel(ui:UiText, panel:HudRectangle, value:String, fontSize:Int, color:Color, border:Color):Void {
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, border);
-		drawWrappedText(value, panel.x + 12, panel.y + 9, fontSize, maximumCharacters, fontSize + 2, maximumLines, color);
+		ui.drawIn(value, hudNoticeText(panel, fontSize), color);
 	}
 
 	/** Draw the message about a problem in the level, or nothing for empty text. */
-	static function drawLevelProblem(panel:HudRectangle, fontSize:Int, value:String):Void
+	static function drawLevelProblem(ui:UiText, panel:HudRectangle, fontSize:Int, value:String):Void
 		if (value.length > 0)
-			drawNoticePanel(panel, value, fontSize, CaxecraftPalette.hudText(), CaxecraftPalette.selection(), LEVEL_PROBLEM_LINE_LENGTH, 3);
+			drawNoticePanel(ui, panel, value, fontSize, CaxecraftPalette.hudText(), CaxecraftPalette.selection());
 
 	/** Put one problem on the screen and write a new one to the log with every detail. */
 	static function showLevelProblem(board:LevelProblemBoard, problem:LevelProblem, level:String, catalog:RuntimeUiCatalog):Void
@@ -3187,7 +3231,7 @@ final class CaxecraftApp {
 			Sys.println(levelProblemLog(catalog, level, problem));
 
 	/** Draw the blocking conversation as a responsive lower-screen panel. */
-	static function drawConversation(view:HudView, resources:HudResources, runtimeTextures:RuntimeTextureAtlasCatalog, uiCatalog:RuntimeUiCatalog,
+	static function drawConversation(ui:UiText, view:HudView, resources:HudResources, runtimeTextures:RuntimeTextureAtlasCatalog, uiCatalog:RuntimeUiCatalog,
 			locale:LocaleCursor, width:Int, height:Int, color:Color):Void {
 		final conversation = view.conversation;
 		final activeDialogue = view.activeDialogue;
@@ -3196,8 +3240,6 @@ final class CaxecraftApp {
 		final layout = hudModalLayout(width, height, false);
 		final panel = layout.conversation;
 		final portrait = layout.conversationPortrait;
-		final textArea = layout.conversationText;
-		final help = layout.conversationHelp;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
 
@@ -3214,31 +3256,20 @@ final class CaxecraftApp {
 		}
 
 		if (view.conversationSpeaker == null)
-			drawUiText(uiCatalog, locale, UiMessage.ConversationNarrator, textArea.x, panel.y + 18, 20, CaxecraftPalette.selection());
+			ui.drawIn(uiCatalog.text(locale, UiMessage.ConversationNarrator), hudSpeakerText(layout), CaxecraftPalette.selection());
 		else
-			Raylib.DrawTextString(view.conversationSpeakerName.length == 0 ? conversationSpeakerLabel(view.conversationSpeaker) : view.conversationSpeakerName,
-				textArea.x,
-				panel.y
-				+ 18, 20, CaxecraftPalette.selection());
+			ui.drawIn(view.conversationSpeakerName.length == 0 ? conversationSpeakerLabel(view.conversationSpeaker) : view.conversationSpeakerName,
+				hudSpeakerText(layout), CaxecraftPalette.selection());
 		final source = view.presentation.dialogueLine(activeDialogue, conversation.lineIndex, scenarioLocale(locale));
 		final visibleCount = conversation.visibleCharacters < source.length ? conversation.visibleCharacters : source.length;
 		final visibleText = source.substring(0, visibleCount);
-		var bodySize = 18;
-		var lineHeight = 25;
-		var characterLimit = hudWrappedCharacterLimit(textArea, bodySize);
-		var lineLimit = hudWrappedLineLimit(textArea, lineHeight);
-		if (!hudWrappedTextFits(source, characterLimit < 70 ? characterLimit : 70, lineLimit)) {
-			bodySize = 16;
-			lineHeight = 22;
-			characterLimit = hudWrappedCharacterLimit(textArea, bodySize);
-			lineLimit = hudWrappedLineLimit(textArea, lineHeight);
-		}
-		drawWrappedText(visibleText, textArea.x, textArea.y, bodySize, characterLimit < 70 ? characterLimit : 70, lineHeight, lineLimit, color);
+		// The complete line chooses the size, so letters do not change while the text appears.
+		ui.drawIn(visibleText, hudDialogueText(layout, !ui.fits(source, hudDialogueText(layout, false))), color);
 		final lineCount = view.presentation.dialogueLineCount(activeDialogue);
 		HudDigits.drawNumber(conversation.lineIndex + 1, panel.x + panel.width - 76, panel.y + 17, 1, color);
-		Raylib.DrawTextString("/", panel.x + panel.width - 52, panel.y + 18, 14, color);
+		ui.draw("/", panel.x + panel.width - 52, panel.y + 18, 14, color);
 		HudDigits.drawNumber(lineCount, panel.x + panel.width - 34, panel.y + 17, 1, color);
-		drawUiText(uiCatalog, locale, conversationHelpMessage(view.promptDevice), help.x, help.y, 14, color);
+		ui.drawIn(uiCatalog.text(locale, conversationHelpMessage(view.promptDevice)), hudConversationHelpText(layout), color);
 	}
 
 	/** Turn one authored speaker ID into a readable fallback without campaign mappings. */
@@ -3257,41 +3288,9 @@ final class CaxecraftApp {
 		return output.toString();
 	}
 
-	/**
-	 * Draw a short authored paragraph inside a fixed panel without clipping words.
-	 *
-	 * The caller supplies a conservative character width and line limit selected
-	 * for its panel. This is presentation-only wrapping: it does not change or
-	 * truncate the validated journal text stored by the active level.
-	 */
-	static function drawWrappedText(value:String, x:Int, y:Int, fontSize:Int, maximumCharacters:Int, lineHeight:Int, maximumLines:Int, color:Color):Void {
-		final words = value.split(" ");
-		var line = "";
-		var lineIndex = 0;
-		for (word in words) {
-			final candidate = line.length == 0 ? word : line + " " + word;
-			if (line.length > 0 && candidate.length > maximumCharacters) {
-				if (lineIndex >= maximumLines)
-					return;
-				Raylib.DrawTextString(line, x, y + lineIndex * lineHeight, fontSize, color);
-				lineIndex++;
-				line = word;
-			} else {
-				line = candidate;
-			}
-		}
-		if (line.length > 0 && lineIndex < maximumLines)
-			Raylib.DrawTextString(line, x, y + lineIndex * lineHeight, fontSize, color);
-	}
-
 	/** Keep native drawing in the UI layer; the catalog only chooses text. */
-	static inline function drawUiText(catalog:RuntimeUiCatalog, locale:LocaleCursor, message:UiMessage, x:Int, y:Int, fontSize:Int, color:Color):Void
-		Raylib.DrawTextString(catalog.text(locale, message), x, y, fontSize, color);
-
-	/** Draw one gameplay notice from the active map's validated runtime catalog. */
-	static inline function drawScenarioText(presentation:caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation, locale:LocaleCursor,
-			message:GameplayMessage, x:Int, y:Int, fontSize:Int, color:Color):Void
-		Raylib.DrawTextString(presentation.message(gameplayMessageId(message), scenarioLocale(locale)), x, y, fontSize, color);
+	static inline function drawUiText(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, message:UiMessage, x:Int, y:Int, fontSize:Int, color:Color):Void
+		ui.draw(catalog.text(locale, message), x, y, fontSize, color);
 
 	/** Tell the editor that its Test Play ended; without an editor nothing waits. */
 	static function finishEditorScreenTest(editor:Null<CaxecraftEditorScreen>, started:Bool, failure:Null<FlowFailure> = null,

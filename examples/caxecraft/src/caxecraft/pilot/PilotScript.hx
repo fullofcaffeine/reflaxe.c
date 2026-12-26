@@ -70,6 +70,10 @@ enum abstract PilotAction(Int) to Int {
 	var RightRise = 37;
 	var ToggleCamera = 38;
 	var ChangeLanguage = 39;
+	var ForwardRun = 40;
+
+	/** Hold the run key alone, as a player does who stands still with Shift held. */
+	var Run = 41;
 }
 
 /**
@@ -152,13 +156,14 @@ final class PilotScript {
 		final action = actionAt(name, frameNumber);
 		return GameInputFrames.make(moveForward(action), moveRight(action), lookYaw(action), lookPitch(action), jumpPressed(action), primaryPressed(action),
 			secondaryPressed(action), interactPressed(action), travelPressed(action), pausePressed(action), capturePressed(action), quitPressed(action),
-			hotbarSelection(action), hotbarCycle(action), descendHeld(action), menuNextPressed(action), menuConfirmPressed(action), riseHeld(action));
+			hotbarSelection(action), hotbarCycle(action), descendHeld(action), menuNextPressed(action), menuConfirmPressed(action), riseHeld(action),
+			runHeld(action));
 	}
 
 	public static inline function moveForward(action:PilotAction):Float
 		return action == Backward
 			|| action == BackwardJump ? -1.0 : action == Forward || action == ForwardTurn || action == ForwardJump || action == ForwardLeft
-			|| action == ForwardRise || action == ForwardDescend ? 1.0 : 0.0;
+			|| action == ForwardRise || action == ForwardDescend || action == ForwardRun ? 1.0 : 0.0;
 
 	public static inline function moveRight(action:PilotAction):Float
 		return action == RightLook
@@ -182,6 +187,10 @@ final class PilotScript {
 	/** Hold the same downward-swim intent supplied by interactive Shift input. */
 	public static inline function descendHeld(action:PilotAction):Bool
 		return action == ForwardDescend || action == LeftDescend || action == Descend;
+
+	/** Hold the same run intent that interactive Shift gives on dry ground. */
+	public static inline function runHeld(action:PilotAction):Bool
+		return action == ForwardRun || action == Run;
 
 	public static inline function primaryPressed(action:PilotAction):Bool
 		return action == Mine || action == Strike;
@@ -240,7 +249,7 @@ final class PilotScript {
 			case PauseRecapture:
 				pauseCheckpoint(frameNumber);
 			case CombatDrop:
-				frameNumber == 131 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
+				frameNumber == 147 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
 			case RecoveryUse:
 				frameNumber == 2 ? new PilotCheckpoint("recovery-use.frame", CaptureScreenshot, PilotScreenshot.Recovery) : null;
 			case FullInventoryMining:
@@ -350,30 +359,32 @@ final class PilotScript {
 	/**
 	 * Stage one complete fight that a player would recognize.
 	 *
-	 * The pilot walks to the south meadow, turns to face the Mossling, and
-	 * takes one bite. It then steps back before it strikes. That distance
+	 * The pilot walks to the south meadow and waits there until the Mossling
+	 * comes and takes one bite. It then steps back before it strikes. That distance
 	 * matters: the game collects a drop within 1.5 blocks at once, before it
-	 * can be drawn, and a Mossling must come within 1.4 blocks to bite. After
-	 * the third strike the pilot walks around the drop, turns north, and looks
-	 * up a little, so the captured frame shows the berries on the ground under
-	 * the sun.
+	 * can be drawn, and a Mossling must come within 1.4 blocks to bite. The
+	 * step back starts a few frames after the bite, because a step taken
+	 * during the warning would cancel the bite. The Mossling then rests long
+	 * enough for all three strikes. They are five frames apart, one more than
+	 * the four-tick sword cooldown. After the third strike the pilot steps
+	 * back, turns north, and looks up, so the captured frame shows the berries
+	 * on the ground and the sun.
 	 */
 	static function combatAction(frameNumber:Int):PilotAction {
-		if (frameNumber < 60)
+		if (frameNumber < 56)
 			return Backward;
-		if (frameNumber < 71)
-			return TurnLeft;
-		if (frameNumber >= 84 && frameNumber < 94)
-			return Backward;
-		if (frameNumber >= 104 && frameNumber < 119)
-			return Left;
-		if (frameNumber >= 119 && frameNumber < 127)
+		if (frameNumber < 62)
 			return TurnRight;
-		if (frameNumber >= 127 && frameNumber < 131)
-			return RightLook;
+		if (frameNumber >= 109 && frameNumber < 119)
+			return Backward;
+		if (frameNumber >= 131 && frameNumber < 140)
+			return Backward;
+		if (frameNumber >= 140 && frameNumber < 146)
+			return TurnLeft;
 		return switch frameNumber {
-			case 75: SelectSword;
-			case 94 | 98 | 102: Strike;
+			case 63: SelectSword;
+			case 120 | 125 | 130: Strike;
+			case 146: LookUp;
 			case _: Idle;
 		};
 	}

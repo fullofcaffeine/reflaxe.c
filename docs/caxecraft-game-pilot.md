@@ -120,6 +120,15 @@ npm run caxecraft:play -- --pilot campaign-travel
 npm run caxecraft:play -- --pilot adventure-journey
 ```
 
+One more journey walks for a second, runs for a second, and jumps out of the run. It
+checks the three places where the player must then stand. `forward-run` is the
+Piloscript action for a player who goes forward and holds the run key; `run` holds that
+key alone, for a player who stands still:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/run.piloscript
+```
+
 Three more journeys use a small level with a faulty rule and a damaged next level.
 They prove message, pause, menu, restart, and the warning about a Creative building in
 the real program. They need a built game. They refuse an older one, and one that was
@@ -193,19 +202,22 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 133
-fixed frames walk to the Mossling in the south meadow and turn to face it. The
-Mossling warns and lands one bounded attack. The pilot then steps back and
-spaces three sword actions across the four-tick cooldown. Finally, it walks
-around the drop, turns north, and looks up a little.
+The combat pilot intentionally has a different actor check. Its 149
+fixed frames walk to the south meadow and wait there. The Mossling comes, warns,
+and lands one bounded attack. The pilot then steps back and
+makes three sword strikes, five frames apart, so that each one
+comes after the four-tick cooldown. Finally, it steps
+back, turns north, and looks up.
 
 The step back is necessary. The game collects a drop within 1.5 blocks at once,
 before it draws the frame, and a Mossling bites from within 1.4 blocks. If the
 player defeats it at that distance, the berries go directly into the hotbar and
 nobody sees them on the ground.
 
-The picture check requires the exact damage-feedback and berry-drop colors and
-a broad area of open sky with the sun. This makes the screenshot a small state
+The picture check requires the exact berry-drop color and a broad area of open sky
+with the sun. The warning color must be absent, because the enemy is defeated and
+nothing attacks any more. The state check requires one lost half-heart, which
+proves the bite. This makes the screenshot a small state
 assertion rather than merely another nonblack frame.
 
 The recovery pilot begins at two of three hearts through a typed fixture fact,
@@ -558,7 +570,39 @@ gameplay results.
 The object reports the current screen, level, objective, dialogue, journal,
 player position, heading, health, breath, hotbar, crosshair target, and recent
 events. It also reports nearby actors, companions, and mechanisms within 12 blocks. A
-clipped 7-by-7 surface map gives the agent a small navigation view.
+clipped 7-by-7 floor list gives the agent a small navigation view.
+
+### The floor list
+
+Each entry of `terrain` describes one column of blocks near the player:
+
+```json
+{"x":11,"z":5,"floorY":4,"material":"grass"}
+```
+
+`floorY` is the first solid block, searched down from one block above the
+player's feet. A tree crown or a roof above the player is therefore not reported
+as the floor. In this table, the player's feet are in the cell `y = 5`:
+
+| Place | `floorY` | Meaning |
+| --- | --- | --- |
+| Level ground, also below a tree or roof | 4 | The player can walk there. |
+| One step up | 5 | The player can jump there. |
+| Wall | 6 | The search starts inside a solid block. |
+| On a bridge made of blocks | 4 | The deck. For a player in the river below it, the list shows the river bed. |
+| Water | the bed | The entry also has `"water":true`. |
+| No solid block | -1 | Open drop; `material` is `air`. |
+
+`"water":true` means that water lies directly on the floor. Dry entries do not
+have this field.
+
+The list has two limits. It knows blocks only: a plank bridge or a gate is an
+object, so look for it in `nearby`, which also gives its state. The list also
+shows the floor behind a wall, although the player cannot see it.
+
+Observations have `schemaVersion` 2. Version 1 had `surfaceY`, the highest block
+of the column, which was often a tree crown. An error reply is a separate record
+and still has `schemaVersion` 1.
 
 Each checkpoint JSON object names its matching framebuffer capture. The JSON
 explains what the game knows. The image remains the authority for appearance,
@@ -611,7 +655,7 @@ The JSON observation schema and Piloscript meaning do not depend on this
 carrier.
 
 Add `inspect-radius 0` through `inspect-radius 6` to a request for a smaller or
-larger surface map. The radius remains bounded and never requests the complete
+larger floor list. The radius remains bounded and never requests the complete
 world. Use `action 0 quit` in the final batch to close the game through its
 normal input path.
 

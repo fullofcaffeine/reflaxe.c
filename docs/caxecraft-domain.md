@@ -428,7 +428,7 @@ available memory and undefined-behavior sanitizers. Its small C harness only
 prints returned scalar results.
 
 The playable window now advances the bounded scheduler on the fixed clock,
-supports rising and Shift-to-descend swimming, draws the authored pond, blends
+supports rising and Shift-to-descend swimming (both Shift keys, and they run on dry ground), draws the authored pond, blends
 the underwater camera, and presents breath bubbles. Focused Eval/native tests
 still own the detailed rules; the real-Raylib pilot owns presentation when a
 desktop display is available. Audio, Tideweave pickup/equipment, the underwater
@@ -491,8 +491,17 @@ possible in-world path without permitting an accidental infinite loop.
 `CharacterBody` stores a feet-center position, three velocities, and grounded
 state. The controller advances exactly 50 ms per call; wall clock and render
 delta never enter the domain. Input is a small record containing horizontal
-movement and a jump request. The Raylib shell samples real input and feeds a
-fixed-step accumulator rather than changing these semantics.
+movement, a jump request, and a run wish. The Raylib shell samples real input and
+feeds a fixed-step accumulator rather than changing these semantics.
+
+A walk covers 0.20 block in one tick (4.0 blocks per second), a run 0.28 block
+(5.6 blocks per second). Running changes how fast the player moves, never where the
+player can go: only a body that stands on dry ground at the start of a tick runs. The
+tick that jumps and all ticks in the air use the walking speed, so a jump from one
+place always lands in the same place, 3.2 blocks away on level ground. Water ignores
+the run wish. `CharacterPhysics` owns this rule and its two numbers.
+`ranOnDryGround` in `Character.hx` answers whether one tick really used the running
+speed. The boot mark beside the hotbar shows that answer and never the held key.
 
 The character body is an upright axis-aligned bounding box (AABB) with
 half-width 0.30 and height 1.80. Movement is

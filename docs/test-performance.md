@@ -673,8 +673,9 @@ When a local timeout occurs under unusual load:
 
 After that diagnosis, a correctness run may use the shared bounded slowdown
 factor. Set `HXC_TEST_TIMEOUT_SCALE` to an integer from `1` through `30`. The
-factor multiplies deadlines owned by `bounded_process.py`; it does not remove
-process-tree cleanup or change the checked-in defaults. For example:
+factor multiplies deadlines owned by `bounded_process.py`, but it never raises
+one command's limit above 15 minutes. It does not remove process-tree cleanup
+or change the checked-in defaults. For example:
 
 ```sh
 HXC_TEST_TIMEOUT_SCALE=4 taskpolicy -b nice -n 10 npm run test:all-sources
@@ -686,8 +687,12 @@ starts. Do not use scaled results as performance evidence. CI does not set the
 factor. A successful local-gate receipt remains reusable without the factor
 because the deadline changes only how long the runner waits, not its semantic
 inputs or passing output. The pre-commit hook removes the factor from its own
-environment and forwards it only to reusable bounded compiler owners. Short
-governance timeout fixtures therefore keep their ordinary deadlines.
+environment and forwards it only to the reusable compiler owners and
+`test:hello`. The governance suite receives the number under a second name,
+`HXC_LOCAL_TIMEOUT_SCALE`. Only tests that start real native tools and call
+`native_tool_timeout` use it; they print the limit that applies. Short
+governance timeout fixtures therefore keep their ordinary deadlines. Game
+builds also ignore the factor for their native compile and link commands.
 
 Correctness evidence that completes under contention remains valid. A timeout
 alone is inconclusive, and wall times collected on a saturated host are not
@@ -730,7 +735,8 @@ Local commits now have three explicit routes:
 2. A known compiler semantic layer or Caxecraft change runs governance plus a
    fixed four-owner smoke set. The sentinels type-check all target-owned Haxe,
    validate HxcIR, compile and run the small Hello product, and verify snapshot
-   ownership. During implementation, contributors still run the relevant
+   ownership. Hello runs before governance, because it is short and quickly
+   shows a native toolchain that does not respond. During implementation, contributors still run the relevant
    focused owner—such as body lowering, runtime planning, spans, or
    Caxecraft—before the change reaches the hook.
 3. An unknown compiler subdirectory or cross-cutting test/CI input runs
@@ -3135,6 +3141,41 @@ so its 34.593-second median and 35.335-second p95 remain contended diagnostic
 evidence rather than a second budget claim. It agrees with, but does not replace,
 the representative cold-prime distribution.
 
+### Walks over typed function bodies
+
+Before the compiler builds a function, several passes read the same typed body.
+Each pass answers one question, for example "does this body throw?". Every
+profile span therefore also counts complete body walks (`typedBodyWalksDelta`)
+and visited expression nodes (`typedNodeVisitsDelta`). Like allocated bytes, a
+span's count includes its nested spans. The counts do not depend on machine
+load. The profiling define compiles the counters in; an ordinary build does not
+contain them.
+
+One playable profile on 2026-12-25 (commit `691ff553` plus these counters, one
+sample on a busy Mac, so the CPU times are shares and not a speed claim) had
+2,208 function bodies. The compile allocated 161.0 GB in total:
+
+| Pass | Node visits | Allocated | CPU cold |
+| --- | ---: | ---: | ---: |
+| Reachable graph traversal | 177,469 | 10.59 GB | 8.2 s |
+| Shared-body discovery | 190,834 | 10.53 GB | 6.6 s |
+| Function signatures | 76,048 | 7.58 GB | 4.6 s |
+| Managed discovery | 191,370 | 4.94 GB | 3.4 s |
+| Field-replacement discovery | 191,386 | 0.21 GB | 0.13 s |
+
+Field-replacement discovery does almost nothing at a node, so its row is the
+price of the walk itself. All passes together make about 14 walks per body. At
+that price, merging every walk saves at most about 2 s and 3 GB. The cost is the
+work at each node, mostly questions about types. Do not merge passes to save
+walks (haxe_c-wlap.55).
+
+Compare the artifact digest of a profile only with the digest of another profile
+from the same kind of computer. A playable profile compiles for the desktop
+platform it runs on and writes a summary runtime report. The committed playable
+snapshot always compiles for Linux and writes the full report, so the two can
+never have the same digest. To compare with the snapshot, run
+`npm run snapshots:check -- --suite caxecraft-domain`.
+
 ### Function-build contribution inventory
 
 The first prerequisite for a safe function-body cache is knowing what a
@@ -3143,7 +3184,7 @@ function changes outside its own returned HxcIR. Returning only an old
 introduced a collection or optional representation, created a late adapter, or
 added names that later phases expect to find.
 
-Profile schema 11 therefore wraps every ordinary function build with two
+The profile therefore wraps every ordinary function build with two
 shallow inventories. It first counts the shared facts, builds the function, and
 then counts the same closed set again. The difference is attributed to that
 function. The record separately counts function-owned HxcIR, runtime

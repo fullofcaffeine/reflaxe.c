@@ -28,6 +28,7 @@ import caxecraft.content.RuntimeLevelLoader.RuntimeLevelLoadError;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.Vitals.MAX_HEALTH;
+import caxecraft.qa.ClosingWordsProbe.checkClosingWords;
 import caxecraft.qa.CompanionProbe.checkCompanion;
 import caxecraft.qa.LevelChangeProbe.checkLevelChange;
 import caxecraft.app.LevelProblem.CampaignExitResolution;
@@ -61,6 +62,8 @@ import haxe.io.Bytes;
  *   one player between them; the items that the player had are the oracle.
  * - Given a small synthetic map with a rule that must fail, `LevelProblemProbe`
  *   keeps playing it; every ordinary action that still works is the oracle.
+ * - Given the same map and one shipped level, `ClosingWordsProbe` leaves through
+ *   an exit that also speaks; the tick order of talk and exit is the oracle.
  *
  * - Given the same map with one companion, `CompanionProbe` walks the player
  *   through walls, water, level exits, and Test Play; positions are the oracle.
@@ -232,6 +235,9 @@ function selfCheck():Int {
 	final levelProblemFailure = checkLevelProblems(levelProblemMap, initial.registry(), store, destination, [missingDestination, staleHashDestination]);
 	if (levelProblemFailure != 0)
 		return levelProblemFailure;
+	final closingWordsFailure = checkClosingWords(levelProblemMap, initial.registry(), store, manifest);
+	if (closingWordsFailure != 0)
+		return closingWordsFailure;
 
 	final second = switch loadCampaignLevel(store, destination, ContentGenerationId.fromSequence(2), initial.registry(), initial.registry(), player) {
 		case CampaignLevelReady(value): value;

@@ -66,6 +66,16 @@ class Raygui {
 	public static inline function LoadStyleDefault():Void
 		raygui.raw.Raygui.GuiLoadStyleDefault();
 
+	/**
+		Draw later controls with one loaded font.
+
+		raygui keeps a copy of the handle, not ownership. The font's owner must
+		keep it loaded until the last control is drawn. Do not call
+		`LoadStyleDefault` afterward: that call unloads a custom font itself.
+	**/
+	public static inline function SetFont(font:raylib.raw.Font):Void
+		raygui.raw.Raygui.GuiSetFont(font);
+
 	/** Sets global opacity, explicitly rounding Haxe's Float to C binary32. */
 	public static inline function SetAlpha(alpha:Float):Void
 		raygui.raw.Raygui.GuiSetAlpha(c.Float32.fromFloat(alpha));

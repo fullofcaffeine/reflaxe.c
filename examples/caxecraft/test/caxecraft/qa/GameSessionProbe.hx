@@ -56,6 +56,9 @@ function selfCheck():Int {
 	final sandFailure = checkSandMining();
 	if (sandFailure != 0)
 		return sandFailure;
+	final jumpFailure = checkRunningJump();
+	if (jumpFailure != 0)
+		return jumpFailure;
 
 	final grass = testItem("grass", PlaceBlock, Grass);
 	final berries = testItem("berries", ConsumeOneHeart, Air);
@@ -267,6 +270,66 @@ function selfCheck():Int {
 	if (!committedView.valid || committedView.localPlayer.id != localId || committedView.completedTicks != 3)
 		return 14;
 	return 0;
+}
+
+/**
+	Prove in a real session that a run never makes a jump longer.
+
+	The game moves its player through `GameSession`, which uses the collision path with
+	authored solid objects. The jump tests in `AquaticsProbe` use the path without them,
+	so a fault in only this path would stay hidden there.
+**/
+function checkRunningJump():Int {
+	if (!isWalkedJump(jumpInSession(false, false, false)))
+		return 60;
+	if (!isWalkedJump(jumpInSession(true, true, true)))
+		return 61;
+	// The wish alone in the first tick, and the wish alone in the air.
+	if (!isWalkedJump(jumpInSession(false, true, false)))
+		return 62;
+	if (!isWalkedJump(jumpInSession(false, false, true)))
+		return 63;
+	return 0;
+}
+
+/** Sixteen ticks at the walking speed; one running tick would add 0.08 block. */
+private function isWalkedJump(length:Float):Bool
+	return length > 3.1999 && length < 3.2001;
+
+/** Return how far one jump goes; a run before it must first move at its own speed. */
+private function jumpInSession(runBefore:Bool, runTakeOff:Bool, runInAir:Bool):Float {
+	final session = new GameSession();
+	if (session.writeTerrainRunDuringLoad(0, 0, World.VOLUME) != World.VOLUME)
+		return -1.0;
+	for (x in 2...26)
+		if (!session.replaceTerrainDuringLoad(World.coord(x, 4, 16), Grass))
+			return -1.0;
+	if (!session.bindLocalPlayer(startCharacter(EntityId.fromValidatedStorageCode(1), createBody(4.5, 5.0, 16.5), standardAquaticProfile(), 6)))
+		return -1.0;
+	moveInSession(session, 0.0, false, false);
+	final before = session.readLocalPlayer().body.x;
+	moveInSession(session, 1.0, false, runBefore);
+	final from = session.readLocalPlayer().body.x;
+	final step = from - before;
+	if (step < (runBefore ? 0.2799 : 0.1999) || step > (runBefore ? 0.2801 : 0.2001))
+		return -2.0;
+	moveInSession(session, 1.0, true, runTakeOff);
+	var ticks = 1;
+	while (!session.readLocalPlayer().body.grounded && ticks < 60) {
+		moveInSession(session, 1.0, false, runInAir);
+		ticks++;
+	}
+	return session.readLocalPlayer().body.x - from;
+}
+
+/** Commit one tick toward positive X. */
+private function moveInSession(session:GameSession, moveX:Float, jump:Bool, run:Bool):Void {
+	session.tick({
+		intent: aquaticInput(moveX, 0.0, jump, false, run),
+		damagePolicy: CharacterDamagePolicy.Invulnerable,
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
+	});
 }
 
 /**

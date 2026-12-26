@@ -6,6 +6,8 @@ import caxecraft.domain.Aquatics.start as startAquatics;
 import caxecraft.domain.Aquatics.step as stepAquatics;
 import caxecraft.domain.Aquatics.stepWithCollisions as stepAquaticsWithCollisions;
 import caxecraft.domain.CharacterPhysics.body as createBody;
+import caxecraft.domain.CharacterPhysics.input as landInput;
+import caxecraft.domain.CharacterPhysics.usesRunSpeed;
 import caxecraft.domain.Vitals.applyAttack as applyVitalsAttack;
 import caxecraft.domain.Vitals.applyDamage as applyVitalsDamage;
 import caxecraft.domain.Vitals.isDefeated as vitalsAreDefeated;
@@ -162,6 +164,26 @@ function reviveAt(original:Character, body:CharacterBody):Character {
 		vitals: reviveVitals(original.vitals)
 	};
 }
+
+/**
+	True when one committed tick really moved a character at the running speed.
+
+	The run wish alone is not enough. A character who stands still, pushes straight
+	into a wall, flies through the air, or touches water does not run. The answer uses the
+	speed test of the movement. It is wrong for one tick when an object becomes solid
+	inside a running character: that tick lifts the character out at the walking speed.
+
+	This is a question about two snapshots and not a field of `Character`: the answer
+	belongs to one tick, and a stored copy would have to be kept true by every system
+	that replaces a character. A field would be the better home if several systems
+	needed the answer later in the same tick.
+**/
+function ranOnDryGround(before:Character, intent:CharacterIntent, after:Character):Bool
+	return !vitalsAreDefeated(before.vitals)
+		&& before.aquatic.medium == AquaticMedium.Dry
+		&& after.aquatic.medium == AquaticMedium.Dry
+		&& usesRunSpeed(before.body, landInput(intent.moveX, intent.moveZ, intent.jump, intent.run))
+		&& (after.body.velocityX != 0.0 || after.body.velocityZ != 0.0);
 
 /** Replace only health/safe-time after another shared mechanic resolves it. */
 function withVitals(original:Character, vitals:VitalsState):Character {

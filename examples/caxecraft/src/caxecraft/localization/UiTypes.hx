@@ -22,6 +22,8 @@ enum abstract UiMessage(String) {
 	var CapturePromptGamepad = "capture_prompt_gamepad";
 	var Controls = "controls";
 	var ControlsGamepad = "controls_gamepad";
+	var ControlsWater = "controls_water";
+	var ControlsWaterGamepad = "controls_water_gamepad";
 	var DebugDraws = "debug_draws";
 	var DebugFrame = "debug_frame";
 	var DebugTick = "debug_tick";
@@ -57,12 +59,13 @@ enum abstract UiMessage(String) {
 	var EditorTextClose = "editor_text_close";
 	var EditorTextComplete = "editor_text_complete";
 	var EditorTextDeleteLine = "editor_text_delete_line";
+	var EditorTextDiscard = "editor_text_discard";
+	var EditorTextDiscardQuestion = "editor_text_discard_question";
 	var EditorTextDirty = "editor_text_dirty";
 	var EditorTextHelp = "editor_text_help";
 	var EditorTextInvalid = "editor_text_invalid";
 	var EditorTextJump = "editor_text_jump";
 	var EditorTextReset = "editor_text_reset";
-	var EditorTextStale = "editor_text_stale";
 	var EditorTextTitle = "editor_text_title";
 	var EditorTitle = "editor_title";
 	var EditorUndo = "editor_undo";
@@ -121,6 +124,8 @@ enum abstract UiMessage(String) {
 	var EditorSave = "editor_save";
 	var EditorSaveAndLeave = "editor_save_and_leave";
 	var EditorSaveFailed = "editor_save_failed";
+	var EditorObjectNameRefused = "editor_object_name_refused";
+	var EditorRuleNameRefused = "editor_rule_name_refused";
 	var EditorSaveTextWaiting = "editor_save_text_waiting";
 	var EditorSaveUnreadable = "editor_save_unreadable";
 	var EditorSaved = "editor_saved";

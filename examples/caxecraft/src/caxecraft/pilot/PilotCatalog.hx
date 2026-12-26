@@ -102,7 +102,7 @@ function pilotFrameLimit(script:PilotScriptName):Int {
 		case EditorShell: 11;
 		case MoveJumpEdit: 14;
 		case PauseRecapture | FullInventoryMining: 7;
-		case CombatDrop: 133;
+		case CombatDrop: 149;
 		case ResizeLayout: 6;
 		case AquaticGear: 150;
 		case SmoothMotion: 12;

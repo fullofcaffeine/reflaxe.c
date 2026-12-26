@@ -1168,7 +1168,7 @@ object companion.ivvy
 end object
 object enemy.mossling
   tag enemy
-  placement entity caxecraft:mossling 12500 5000 29500 0
+  placement entity caxecraft:mossling 19500 5000 29500 0
 end object
 object forge.river
   tag mechanism

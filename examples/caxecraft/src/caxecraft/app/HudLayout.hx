@@ -22,6 +22,35 @@ typedef HudRectangle = {
 	final height:Int;
 }
 
+/**
+ * One area for text, with the text size that belongs to it.
+ *
+ * The drawing code and the fit test use the same boxes. A changed panel can
+ * therefore not keep a text that no longer fits.
+ */
+typedef HudTextBox = {
+	/** Left edge of every line. */
+	final x:Int;
+
+	/** Top edge of the first line, or of the whole area when `centered` is true. */
+	final y:Int;
+
+	/** Longest line that fits. */
+	final width:Int;
+
+	/** Room for all lines together. */
+	final height:Int;
+
+	/** Text size as `UiText` uses it. */
+	final size:Int;
+
+	/** Distance between the tops of two lines. */
+	final lineHeight:Int;
+
+	/** True when fewer lines go to the vertical middle of the area. */
+	final centered:Bool;
+}
+
 /** Complete responsive geometry for one normal play frame. */
 typedef HudLayout = {
 	/** True when the viewport needs smaller icons and tighter spacing. */
@@ -59,6 +88,9 @@ typedef HudLayout = {
 
 	/** Bounded inventory row along the lower edge. */
 	final hotbar:HudRectangle;
+
+	/** Square picture left of the hotbar while the player runs. */
+	final runningMark:HudRectangle;
 
 	/** Pixel size of one hotbar slot. */
 	final slotSize:Int;
@@ -100,6 +132,14 @@ typedef HudModalLayout = {
 	final defeat:HudRectangle;
 }
 
+/**
+ * Width and height of the running mark in every window.
+ *
+ * The picture has 24 drawn dots in each direction. Two screen pixels for each dot keep
+ * its edges sharp, and the square also fits the row of the compact hotbar.
+ */
+private inline final RUNNING_MARK_SIZE = 48;
+
 /** One mutually exclusive full-screen HUD presentation state. */
 enum HudReplacementState {
 	/** Draw the ordinary play interface. */
@@ -139,6 +179,7 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 	final slotSize = compact ? 48 : 64;
 	final slotGap = compact ? 3 : 4;
 	final hotbarWidth = slots * slotSize + (slots - 1) * slotGap;
+	final hotbarX = Std.int((width - hotbarWidth) / 2);
 	final hotbarY = height - slotSize - (compact ? 12 : 24);
 	final actionWidth = compact ? 260 : 320;
 	final actionHeight = compact ? 36 : 42;
@@ -183,7 +224,8 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 		problem: rectangle(Std.int((width - problemWidth) / 2), breathCenterY - 14 - problemHeight, problemWidth, problemHeight),
 		stoppedSign: rectangle(margin, signY, objectiveWidth, signHeight),
 		crosshair: rectangle(Std.int((width - crosshairRingSize) / 2), Std.int((height - crosshairRingSize) / 2), crosshairRingSize, crosshairRingSize),
-		hotbar: rectangle(Std.int((width - hotbarWidth) / 2), hotbarY, hotbarWidth, slotSize),
+		hotbar: rectangle(hotbarX, hotbarY, hotbarWidth, slotSize),
+		runningMark: rectangle(hotbarX - 10 - RUNNING_MARK_SIZE, hotbarY + Std.int((slotSize - RUNNING_MARK_SIZE) / 2), RUNNING_MARK_SIZE, RUNNING_MARK_SIZE),
 		slotSize: slotSize,
 		slotGap: slotGap,
 		heartSize: heartSize,
@@ -215,7 +257,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final textRight = conversation.x + conversation.width - 92;
 	final textY = conversation.y + 52;
 	final text = rectangle(textX, textY, textRight - textX, help.y - 8 - textY);
-	final pauseDesiredWidth = hasJournal ? 660 : 340;
+	final pauseDesiredWidth = hasJournal ? 660 : 440;
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
 	final pauseHeight = hasJournal ? 220 : 120;
 	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
@@ -253,19 +295,68 @@ function hudReplacementState(defeated:Bool, paused:Bool, conversationVisible:Boo
 function hudBreathGlyph(index:Int, filledCount:Int):HudBreathGlyph
 	return index >= 0 && index < filledCount ? FilledBreath : DepletedBreath;
 
-/** Return the maximum conservative line count for one text rectangle. */
-function hudWrappedLineLimit(text:HudRectangle, lineHeight:Int):Int
-	return lineHeight < 1 ? 0 : Std.int(text.height / lineHeight);
+/** Return how many lines one box can show. */
+function hudTextLineLimit(box:HudTextBox):Int
+	return Std.int(box.height / box.lineHeight);
 
-/** Return the conservative character count for one default-font text rectangle. */
-function hudWrappedCharacterLimit(text:HudRectangle, fontSize:Int):Int {
-	if (fontSize < 1)
-		return 0;
-	final averageCharacterWidth = Std.int(fontSize / 2);
-	return averageCharacterWidth < 1 ? 0 : Std.int(text.width / averageCharacterWidth);
+/** Place the level name on the goal panel, beside the marker. */
+function hudLevelTitleText(layout:HudLayout):HudTextBox
+	return textLine(layout.objective.x + 56, layout.objective.y + 8, layout.objective.width - 64, layout.compact ? 12 : 14);
+
+/** Place the two lines of the goal below the level name. */
+function hudObjectiveText(layout:HudLayout):HudTextBox {
+	final panel = layout.objective;
+	return textBox(panel.x + 56, panel.y + 27, panel.width - 64, panel.height - 28, layout.compact ? 13 : 14, layout.compact ? 15 : 17, false);
 }
 
-/** True when space-delimited text fits the same conservative wrapper as the renderer. */
+/** Place a message in the middle of its panel. */
+function hudNoticeText(panel:HudRectangle, size:Int):HudTextBox
+	return textBox(panel.x + 12, panel.y + 2, panel.width - 24, panel.height - 4, size, size + 2, true);
+
+/** Place the title of the found note on the pause panel. */
+function hudJournalTitleText(panel:HudRectangle):HudTextBox
+	return textLine(panel.x + 30, panel.y + 68, panel.width - 60, 18);
+
+/** Place the found note between its title and the pause help. */
+function hudJournalBodyText(panel:HudRectangle):HudTextBox
+	return textBox(panel.x + 30, panel.y + 104, panel.width - 60, 66, 16, 22, false);
+
+/** Place the line that says if sound is on below the pause title. */
+function hudSoundText(panel:HudRectangle):HudTextBox
+	return textLine(panel.x + 30, panel.y + 46, panel.width - 60, 16);
+
+/** Place the control help on the lower edge of the pause panel. */
+function hudPauseHelpText(panel:HudRectangle):HudTextBox
+	return textLine(panel.x + 30, panel.y + panel.height - 34, panel.width - 60, 16);
+
+/** Place the first line of the defeat panel. */
+function hudDefeatTitleText(panel:HudRectangle):HudTextBox
+	return textLine(panel.x + 28, panel.y + 32, panel.width - 56, 24);
+
+/** Place the way back on the defeat panel. */
+function hudDefeatHelpText(panel:HudRectangle):HudTextBox
+	return textLine(panel.x + 28, panel.y + 84, panel.width - 56, 18);
+
+/** Place the name of the speaker above the spoken text. */
+function hudSpeakerText(layout:HudModalLayout):HudTextBox
+	return textLine(layout.conversationText.x, layout.conversation.y + 18, layout.conversationText.width, 20);
+
+/** Place the spoken text. A long line of dialogue uses the smaller letters. */
+function hudDialogueText(layout:HudModalLayout, small:Bool):HudTextBox {
+	final area = layout.conversationText;
+	return textBox(area.x, area.y, area.width, area.height, small ? 16 : 18, small ? 22 : 25, false);
+}
+
+/** Place the control help of a conversation. */
+function hudConversationHelpText(layout:HudModalLayout):HudTextBox
+	return textLine(layout.conversationHelp.x, layout.conversationHelp.y, layout.conversationHelp.width, 14);
+
+/**
+ * Estimate from the number of letters if a text fits.
+ *
+ * Eval has no font, so this is only an early check for a text that is much too
+ * long. `UiTextFitProbe` measures the same texts with the real font.
+ */
 function hudWrappedTextFits(value:String, maximumCharacters:Int, maximumLines:Int):Bool {
 	if (maximumCharacters < 1 || maximumLines < 1)
 		return value.length == 0;
@@ -302,6 +393,22 @@ function hudRectanglesOverlap(left:HudRectangle, right:HudRectangle):Bool
 /** Return the larger of two integer pixel positions. */
 private inline function maximum(left:Int, right:Int):Int
 	return left > right ? left : right;
+
+/** Build the box of one line. */
+private function textLine(x:Int, y:Int, width:Int, size:Int):HudTextBox
+	return textBox(x, y, width, size + 2, size, size + 2, false);
+
+/** Build one text box. */
+function textBox(x:Int, y:Int, width:Int, height:Int, size:Int, lineHeight:Int, centered:Bool):HudTextBox
+	return {
+		x: x,
+		y: y,
+		width: width,
+		height: height,
+		size: size,
+		lineHeight: lineHeight,
+		centered: centered
+	};
 
 /** Construct one immutable pixel rectangle after its dimensions are known. */
 private inline function rectangle(x:Int, y:Int, width:Int, height:Int):HudRectangle

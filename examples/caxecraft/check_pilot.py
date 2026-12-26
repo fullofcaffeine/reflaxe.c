@@ -94,11 +94,11 @@ def check_agent_terminal_response() -> None:
                 )
 
     checkpoint = {
-        "schemaVersion": 1, "sequence": 1, "terminal": False,
+        "schemaVersion": playable.AGENT_OBSERVATION_SCHEMA_VERSION, "sequence": 1, "terminal": False,
         "screenshot": "caxecraft-pilot-runtime-final.png",
     }
     terminal = {
-        "schemaVersion": 1, "sequence": 2, "terminal": True,
+        "schemaVersion": playable.AGENT_OBSERVATION_SCHEMA_VERSION, "sequence": 2, "terminal": True,
         "screenshot": "caxecraft-agent-session.png", "level": "synthetic-é",
     }
     state = playable.AgentResponseState()
@@ -118,6 +118,7 @@ def check_agent_terminal_response() -> None:
 
     missing_marker = {key: value for key, value in terminal.items() if key != "terminal"}
     malformed = (
+        ([{**terminal, "schemaVersion": 1}], "unknown observation schema"),
         ([missing_marker], "terminal marker"),
         ([{**terminal, "terminal": "true"}], "terminal marker"),
         ([{**terminal, "sequence": True}], "strictly ordered"),
@@ -186,6 +187,26 @@ def check_pilot_sound_log() -> None:
                 raise PilotFailure(f"pilot sound log failed for the wrong reason: {error}") from error
         else:
             raise PilotFailure(f"pilot sound log admitted a wrong log: {log!r}")
+
+    # Each journey owns its cues. A route without expected cues must still close its sound.
+    menu_only = f"{cue}menu\n{cue}menu\n"
+    for script in ("run", "flooded-ruins"):
+        name = playable.pilot_sound_name("adventure-journey", CASE / f"pilots/{script}.piloscript")
+        playable.require_pilot_sounds(name, menu_only + closed, "fixture")
+        try:
+            playable.require_pilot_sounds(name, menu_only, "fixture")
+        except playable.PlayFailure:
+            pass
+        else:
+            raise PilotFailure(f"{script} may leave its sound owner open")
+    default = playable.pilot_sound_name("adventure-journey", CASE / "pilots/active.piloscript")
+    playable.require_pilot_sounds(default, f"{cue}menu\n{cue}pick-up\n{cue}goal\n{closed}", "fixture")
+    try:
+        playable.require_pilot_sounds(default, menu_only + closed, "fixture")
+    except playable.PlayFailure:
+        pass
+    else:
+        raise PilotFailure("the default journey lost its sound check")
 
 
 def check_pilot_catalog_authority() -> None:
@@ -606,8 +627,8 @@ def check_hud_presentation_boundary() -> None:
     resources = HUD_RESOURCES.read_text(encoding="utf-8")
     for required in (
         "final hudView:HudView = {",
-        "drawHud(hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);",
-        "static function drawHud(view:HudView, resources:HudResources,",
+        "drawHud(ui, hudView, hudResources, runtimeTextures, contentRegistry, uiCatalog);",
+        "static function drawHud(ui:UiText, view:HudView, resources:HudResources,",
     ):
         if required not in app:
             raise PilotFailure(f"CaxecraftApp lost the immutable HUD boundary marker {required!r}")

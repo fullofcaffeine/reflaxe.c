@@ -615,6 +615,8 @@ REQUIRED_GATE_FILES = (
     "examples/caxecraft/assets/atlases/ivvy.png",
     "examples/caxecraft/assets/atlases/terrain.png",
     "examples/caxecraft/assets/branding/caxecraft-wordmark.png",
+    "examples/caxecraft/assets/fonts/AtkinsonHyperlegible-OFL.txt",
+    "examples/caxecraft/assets/fonts/AtkinsonHyperlegible-Regular.ttf",
     "examples/caxecraft/assets/showcase/title-panorama.png",
     "examples/caxecraft/build.hxml",
     "examples/caxecraft/play.hxml",

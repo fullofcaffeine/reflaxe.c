@@ -89,7 +89,7 @@
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/CharacterPhysics.h",
-      "sha256": "a45e53b996f0abaf9f4cd90a54d153344b0f09d8acf511c9a26878160094608b"
+      "sha256": "267ced2d50758712e4b27a77d084a10444037e527dee1a21d46ccc26fcc76b54"
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/RaycastHit.h",
@@ -97,7 +97,7 @@
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/StepInput.h",
-      "sha256": "351f03f466158bda55711d622a0c256812c1f8efc94b32490ff41b3e2f309fa9"
+      "sha256": "19c50a1eeca3ac3d9b121bc72ac50542284ddd98fd6f63b043441f9a8b9ecc6a"
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/VoxelRaycast.h",
@@ -129,15 +129,15 @@
     },
     {
       "path": "src/hxc/support.c",
-      "sha256": "fc1b40b4d3bed52e2dd4444102e2fc20e0b8de3037279daafde9a6811c91e9af"
+      "sha256": "c0ad23c5034029c24293b36af81571296257e8da9954f6b01851a1ac1de53461"
     },
     {
       "path": "src/modules/caxecraft/domain/CaxecraftTrace.c",
-      "sha256": "536f5df39fed9c573b28340a3c630203bb620fe163183f8f607d28acf08b9a6d"
+      "sha256": "2ff31b3bfae330154f3282aaf05a45edbb1584c6300daa68db4a778054b9d983"
     },
     {
       "path": "src/modules/caxecraft/domain/CharacterPhysics.c",
-      "sha256": "cb0f67c8d9264c8718f352b7a985a749ec9a69cb0376d2ddc013d2f92415de0f"
+      "sha256": "97c96f2c78b13c369342f2ddb22afc1426af57a406cc41d0ce12af45708e6fa8"
     },
     {
       "path": "src/modules/caxecraft/domain/VoxelRaycast.c",
@@ -157,26 +157,26 @@
     },
     {
       "path": "src/modules/caxecraft/qa/DomainProbe.c",
-      "sha256": "1d12a051f13c632e57f510b3cf838b8cc3cfe6e3c6c33a1fa75382ddc7fe47b4"
+      "sha256": "1ee7faee92a26fa76cbed0e3f7e9b089924d365cb5c7243d0505c3675ce98f52"
     }
   ],
   "summary": {
     "artifactCount": 24,
-    "physicalLineCount": 2612,
-    "codeLineCount": 2396,
+    "physicalLineCount": 2642,
+    "codeLineCount": 2422,
     "lineDirectiveCount": 0,
     "mappedPathCount": 0,
     "mappedPaths": [],
-    "functionCount": 57,
-    "functionIdentityMappedCount": 57,
+    "functionCount": 58,
+    "functionIdentityMappedCount": 58,
     "functionIdentityMappedBasisPoints": 10000,
-    "sourceSpanMappedFunctionCount": 45,
-    "sourceSpanMappedFunctionBasisPoints": 7894,
+    "sourceSpanMappedFunctionCount": 46,
+    "sourceSpanMappedFunctionBasisPoints": 7931,
     "lineMappedFunctionCount": 0,
     "lineMappedFunctionBasisPoints": 0,
     "ownerMappedArtifactCount": 24,
     "ownerMappedArtifactBasisPoints": 10000,
-    "branchCount": 275,
+    "branchCount": 278,
     "temporaryDeclarationCount": 0,
     "temporaryReferenceCount": 0,
     "temporaryDeclarationsPerKFunctionCodeLines": 0,
@@ -185,7 +185,7 @@
       "bytes": 53,
       "coordinate": {
         "path": "include/hxc/modules/caxecraft/domain/CharacterPhysics.h",
-        "line": 22,
+        "line": 24,
         "column": 43,
         "functionId": null
       }
@@ -625,23 +625,23 @@
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/CharacterPhysics.h",
-      "sha256": "a45e53b996f0abaf9f4cd90a54d153344b0f09d8acf511c9a26878160094608b",
+      "sha256": "267ced2d50758712e4b27a77d084a10444037e527dee1a21d46ccc26fcc76b54",
       "owner": {
         "kind": "source-module",
         "modulePath": "caxecraft.domain.CharacterPhysics",
         "source": null
       },
-      "physicalLineCount": 26,
-      "codeLineCount": 14,
+      "physicalLineCount": 28,
+      "codeLineCount": 15,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 113,
+      "identifierCount": 123,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
-        "line": 22,
+        "line": 24,
         "column": 43
       },
       "temporaryDeclarationCount": 0,
@@ -675,19 +675,19 @@
     },
     {
       "path": "include/hxc/modules/caxecraft/domain/StepInput.h",
-      "sha256": "351f03f466158bda55711d622a0c256812c1f8efc94b32490ff41b3e2f309fa9",
+      "sha256": "19c50a1eeca3ac3d9b121bc72ac50542284ddd98fd6f63b043441f9a8b9ecc6a",
       "owner": {
         "kind": "source-module",
         "modulePath": "caxecraft.domain.StepInput",
         "source": null
       },
-      "physicalLineCount": 12,
-      "codeLineCount": 9,
+      "physicalLineCount": 13,
+      "codeLineCount": 10,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 14,
+      "identifierCount": 16,
       "maxIdentifier": {
         "name": "HXC_CAXECRAFT_DOMAIN_STEP_INPUT_H_INCLUDED",
         "bytes": 42,
@@ -899,23 +899,23 @@
     },
     {
       "path": "src/hxc/support.c",
-      "sha256": "fc1b40b4d3bed52e2dd4444102e2fc20e0b8de3037279daafde9a6811c91e9af",
+      "sha256": "c0ad23c5034029c24293b36af81571296257e8da9954f6b01851a1ac1de53461",
       "owner": {
         "kind": "compiler-support",
         "modulePath": null,
         "source": null
       },
-      "physicalLineCount": 147,
-      "codeLineCount": 74,
+      "physicalLineCount": 151,
+      "codeLineCount": 76,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 534,
+      "identifierCount": 551,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_BlockKind_Bedrock",
         "bytes": 38,
-        "line": 137,
+        "line": 141,
         "column": 16
       },
       "temporaryDeclarationCount": 0,
@@ -924,7 +924,7 @@
     },
     {
       "path": "src/modules/caxecraft/domain/CaxecraftTrace.c",
-      "sha256": "536f5df39fed9c573b28340a3c630203bb620fe163183f8f607d28acf08b9a6d",
+      "sha256": "2ff31b3bfae330154f3282aaf05a45edbb1584c6300daa68db4a778054b9d983",
       "owner": {
         "kind": "source-module",
         "modulePath": "caxecraft.domain.CaxecraftTrace",
@@ -936,7 +936,7 @@
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 739,
+      "identifierCount": 742,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CaxecraftTrace_collisionTrace",
         "bytes": 50,
@@ -1230,23 +1230,23 @@
     },
     {
       "path": "src/modules/caxecraft/domain/CharacterPhysics.c",
-      "sha256": "cb0f67c8d9264c8718f352b7a985a749ec9a69cb0376d2ddc013d2f92415de0f",
+      "sha256": "97c96f2c78b13c369342f2ddb22afc1426af57a406cc41d0ce12af45708e6fa8",
       "owner": {
         "kind": "source-module",
         "modulePath": "caxecraft.domain.CharacterPhysics",
         "source": null
       },
-      "physicalLineCount": 344,
-      "codeLineCount": 334,
+      "physicalLineCount": 367,
+      "codeLineCount": 356,
       "lineDirectiveCount": 0,
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 884,
+      "identifierCount": 933,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
-        "line": 252,
+        "line": 273,
         "column": 43
       },
       "temporaryDeclarationCount": 0,
@@ -1261,17 +1261,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 403,
+              "startLine": 434,
               "startColumn": 9,
-              "endLine": 405,
+              "endLine": 436,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 403,
+            "startLine": 434,
             "startColumn": 9,
-            "endLine": 405,
+            "endLine": 436,
             "endColumn": 2
           },
           "startLine": 3,
@@ -1296,17 +1296,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 68,
+              "startLine": 78,
               "startColumn": 1,
-              "endLine": 78,
+              "endLine": 88,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 68,
+            "startLine": 78,
             "startColumn": 1,
-            "endLine": 78,
+            "endLine": 88,
             "endColumn": 2
           },
           "startLine": 12,
@@ -1331,17 +1331,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 102,
+              "startLine": 113,
               "startColumn": 1,
-              "endLine": 123,
+              "endLine": 134,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 102,
+            "startLine": 113,
             "startColumn": 1,
-            "endLine": 123,
+            "endLine": 134,
             "endColumn": 2
           },
           "startLine": 17,
@@ -1366,17 +1366,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 398,
+              "startLine": 429,
               "startColumn": 9,
-              "endLine": 401,
+              "endLine": 432,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 398,
+            "startLine": 429,
             "startColumn": 9,
-            "endLine": 401,
+            "endLine": 432,
             "endColumn": 2
           },
           "startLine": 53,
@@ -1401,17 +1401,17 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 81,
+              "startLine": 91,
               "startColumn": 1,
-              "endLine": 87,
+              "endLine": 98,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 81,
+            "startLine": 91,
             "startColumn": 1,
-            "endLine": 87,
+            "endLine": 98,
             "endColumn": 2
           },
           "startLine": 63,
@@ -1428,6 +1428,41 @@
           "temporaryDeclarationsPerKCodeLines": 0
         },
         {
+          "functionId": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.levelSpeed",
+          "cName": "hxc_caxecraft_domain_CharacterPhysics_levelSpeed",
+          "identityMapped": true,
+          "owner": {
+            "kind": "source-module",
+            "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
+            "source": {
+              "path": "caxecraft/domain/CharacterPhysics.hx",
+              "startLine": 191,
+              "startColumn": 9,
+              "endLine": 192,
+              "endColumn": 62
+            }
+          },
+          "source": {
+            "path": "caxecraft/domain/CharacterPhysics.hx",
+            "startLine": 191,
+            "startColumn": 9,
+            "endLine": 192,
+            "endColumn": 62
+          },
+          "startLine": 68,
+          "endLine": 87,
+          "physicalLineCount": 20,
+          "codeLineCount": 20,
+          "bodyCodeLineCount": 17,
+          "mappedBodyLineCount": 0,
+          "mappedPaths": [],
+          "branchCount": 3,
+          "maxNestingDepth": 1,
+          "temporaryDeclarationCount": 0,
+          "temporaryReferenceCount": 0,
+          "temporaryDeclarationsPerKCodeLines": 0
+        },
+        {
           "functionId": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.moveAxis",
           "cName": "hxc_caxecraft_domain_CharacterPhysics_moveAxis",
           "identityMapped": true,
@@ -1436,21 +1471,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 297,
+              "startLine": 328,
               "startColumn": 9,
-              "endLine": 336,
+              "endLine": 367,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 297,
+            "startLine": 328,
             "startColumn": 9,
-            "endLine": 336,
+            "endLine": 367,
             "endColumn": 2
           },
-          "startLine": 68,
-          "endLine": 157,
+          "startLine": 89,
+          "endLine": 178,
           "physicalLineCount": 90,
           "codeLineCount": 90,
           "bodyCodeLineCount": 87,
@@ -1471,21 +1506,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 338,
+              "startLine": 369,
               "startColumn": 9,
-              "endLine": 361,
+              "endLine": 392,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 338,
+            "startLine": 369,
             "startColumn": 9,
-            "endLine": 361,
+            "endLine": 392,
             "endColumn": 2
           },
-          "startLine": 159,
-          "endLine": 224,
+          "startLine": 180,
+          "endLine": 245,
           "physicalLineCount": 66,
           "codeLineCount": 66,
           "bodyCodeLineCount": 63,
@@ -1506,21 +1541,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 126,
+              "startLine": 137,
               "startColumn": 1,
-              "endLine": 142,
+              "endLine": 153,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 126,
+            "startLine": 137,
             "startColumn": 1,
-            "endLine": 142,
+            "endLine": 153,
             "endColumn": 2
           },
-          "startLine": 226,
-          "endLine": 250,
+          "startLine": 247,
+          "endLine": 271,
           "physicalLineCount": 25,
           "codeLineCount": 25,
           "bodyCodeLineCount": 22,
@@ -1541,21 +1576,21 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 198,
+              "startLine": 229,
               "startColumn": 1,
-              "endLine": 224,
+              "endLine": 255,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 198,
+            "startLine": 229,
             "startColumn": 1,
-            "endLine": 224,
+            "endLine": 255,
             "endColumn": 2
           },
-          "startLine": 252,
-          "endLine": 305,
+          "startLine": 273,
+          "endLine": 326,
           "physicalLineCount": 54,
           "codeLineCount": 54,
           "bodyCodeLineCount": 51,
@@ -1576,24 +1611,24 @@
             "modulePath": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_",
             "source": {
               "path": "caxecraft/domain/CharacterPhysics.hx",
-              "startLine": 170,
+              "startLine": 199,
               "startColumn": 1,
-              "endLine": 178,
+              "endLine": 208,
               "endColumn": 2
             }
           },
           "source": {
             "path": "caxecraft/domain/CharacterPhysics.hx",
-            "startLine": 170,
+            "startLine": 199,
             "startColumn": 1,
-            "endLine": 178,
+            "endLine": 208,
             "endColumn": 2
           },
-          "startLine": 307,
-          "endLine": 344,
-          "physicalLineCount": 38,
-          "codeLineCount": 38,
-          "bodyCodeLineCount": 35,
+          "startLine": 328,
+          "endLine": 367,
+          "physicalLineCount": 40,
+          "codeLineCount": 40,
+          "bodyCodeLineCount": 37,
           "mappedBodyLineCount": 0,
           "mappedPaths": [],
           "branchCount": 3,
@@ -2515,7 +2550,7 @@
     },
     {
       "path": "src/modules/caxecraft/qa/DomainProbe.c",
-      "sha256": "1d12a051f13c632e57f510b3cf838b8cc3cfe6e3c6c33a1fa75382ddc7fe47b4",
+      "sha256": "1ee7faee92a26fa76cbed0e3f7e9b089924d365cb5c7243d0505c3675ce98f52",
       "owner": {
         "kind": "source-module",
         "modulePath": "caxecraft.qa.DomainProbe",
@@ -2527,7 +2562,7 @@
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 1439,
+      "identifierCount": 1448,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_recoverSpawn",
         "bytes": 50,

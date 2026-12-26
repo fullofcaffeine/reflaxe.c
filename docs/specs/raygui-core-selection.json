@@ -18,6 +18,7 @@
     "GuiLock",
     "GuiPanel",
     "GuiSetAlpha",
+    "GuiSetFont",
     "GuiSetState",
     "GuiSetStyle",
     "GuiStatusBar",

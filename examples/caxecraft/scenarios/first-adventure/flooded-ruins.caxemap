@@ -7,6 +7,7 @@ locale en
   message adventure_progress "CROSS THE FLOODED RUINS"
   message adventure_tagline "PUT ON TIDEWEAVE. FIND AIR. OPEN THE CASTLE WATER GATE."
   message air_pocket_body "I MARKED THIS HIGH CAVE FOR YOU. BREATHE HERE. THEN CROSS THE MAIN HALL."
+  message air_pocket_journal "CEESH MARKED THIS HIGH CAVE FOR YOU. BREATHE HERE. THEN CROSS THE MAIN HALL."
   message air_pocket_title "CEESH'S SAFE AIR"
   message arrival_body "THE NORTH PATH HAS SAFE AIR. THE SOUTH PATH IS FASTER, BUT AN ENEMY GUARDS IT."
   message arrival_title "THE FLOODED MAIN HALL"
@@ -44,6 +45,7 @@ locale es-mx
   message adventure_progress "CRUZA LAS RUINAS INUNDADAS"
   message adventure_tagline "USA TIDEWEAVE. BUSCA AIRE. ABRE LA PUERTA DEL AGUA DEL CASTILLO."
   message air_pocket_body "MARQUÉ ESTA CUEVA ALTA PARA TI. RESPIRA AQUÍ. DESPUÉS CRUZA LA SALA PRINCIPAL."
+  message air_pocket_journal "CEESH MARCÓ ESTA CUEVA ALTA PARA TI. RESPIRA AQUÍ. DESPUÉS CRUZA LA SALA PRINCIPAL."
   message air_pocket_title "AIRE SEGURO DE CEESH"
   message arrival_body "EL CAMINO NORTE TIENE AIRE. EL CAMINO SUR ES MÁS RÁPIDO, PERO UN ENEMIGO LO CUIDA."
   message arrival_title "LA SALA PRINCIPAL INUNDADA"
@@ -1812,7 +1814,7 @@ dialogue dialogue.tideweave-station
   line speaker guide.fallskeeper message tideweave_station
 end dialogue
 journal journal.air-pocket title message air_pocket_title
-  body message air_pocket_body
+  body message air_pocket_journal
 end journal
 journal journal.castle-drain title message exit_title
   body message exit_body

@@ -113,6 +113,8 @@ function selfCheck():Int {
 	if (status == 0)
 		status = copyOfAShippedLevel(store, evergrove, registry);
 	if (status == 0)
+		status = lostTalkStaysPlayable(store, evergrove, registry);
+	if (status == 0)
 		status = damageIsContained(store, starter, registry);
 	if (status == 0)
 		status = unreadableDraftIsRefused(store, starter, registry);
@@ -238,6 +240,48 @@ private function copyOfAShippedLevel(store:CreatorWorldStore, evergrove:Bytes, r
 	if (world == null || !playable(world, registry) || !savedAs(world.save(), 7))
 		return 50;
 	return store.list()[6].title == "My Evergrove" ? 0 : 51;
+}
+
+/**
+ * A mistake in a rule must never close a child's world.
+ *
+ * The new rule talks after the exit, when nobody can read it any more. The editor
+ * finds it and can give a hint, but the world still saves, opens, and plays.
+ */
+private function lostTalkStaysPlayable(store:CreatorWorldStore, evergrove:Bytes, registry:RuntimeContentRegistry):Int {
+	final world = opened(store, 7, registry);
+	if (world == null)
+		return 52;
+	final text = world.workspace().canonicalDraft().toString();
+	final late = StringTools.replace(text, "rule rule.broken-bridge",
+		"rule rule.aaa-late priority 100 repeat\n  when campaign-exit-requested evergrove-west\n  if (always)\n  do dialogue dialogue.nia.again\nend rule\nrule rule.broken-bridge");
+	if (late == text)
+		return 53;
+	switch world.workspace().mutate({baseRevision: world.workspace().revision(), mutation: ApplyText(Bytes.ofString(late))}) {
+		case MutationApplied(_, _, _, _, _, _):
+		case MutationUnchanged(_, _) | MutationRejected(_, _):
+			return 56;
+	}
+	if (!playable(world, registry) || !savedAs(world.save(), 7))
+		return 54;
+	final again = opened(store, 7, registry);
+	if (firstLostTalkOf(again) != "rule.aaa-late")
+		return 57;
+	if (again == null || again.workspace().canonicalDraft().toString().indexOf("rule.aaa-late") < 0 || !playable(again, registry))
+		return 55;
+	return 0;
+}
+
+/** Ask as the editor does, and return the rule that its hint names. */
+private function firstLostTalkOf(world:Null<CreatorWorldSession>):String {
+	if (world == null)
+		return "";
+	return switch world.workspace().query(InspectPresentationDetails) {
+		case PresentationDetailsObserved(_, details):
+			final lost = details.lostTalk;
+			lost == null ? "" : lost.rule.text();
+		case _: "";
+	};
 }
 
 /** Damaged files stay in place, and other programs cannot lose their version. */

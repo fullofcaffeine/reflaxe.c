@@ -659,7 +659,7 @@ final class RuntimeContentRegistry implements ScenarioContentRegistry implements
 	/**
 	 * Fold independent reviewed facts into the tracer's manually expected scalar.
 	 *
-	 * This is not a hash oracle. The test owns the literal 132089 and checks
+	 * This is not a hash oracle. The test owns the literal 132889 and checks
 	 * individual lookups too; this compact value makes Eval/native comparison
 	 * inexpensive for the complete real package path.
 	 */

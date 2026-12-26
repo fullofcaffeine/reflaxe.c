@@ -90,7 +90,8 @@ function selfCheck():Int {
 				moveX: 1.0,
 				moveZ: 0.0,
 				jump: false,
-				descend: false
+				descend: false,
+				run: false
 			},
 			damagePolicy: CharacterDamagePolicy.Invulnerable,
 			waterUpdateBudget: 0,
@@ -248,7 +249,8 @@ function selfCheck():Int {
 		moveX: 0.0,
 		moveZ: 0.0,
 		jump: false,
-		descend: false
+		descend: false,
+		run: false
 	}, CharacterDamagePolicy.Invulnerable);
 	if (rejectedStep.resolved || unbound.receiveLocalPlayerAttack().resolved)
 		return 28;

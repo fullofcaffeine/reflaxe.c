@@ -66,6 +66,12 @@
     },
     {
       "kind": "asset",
+      "path": "assets/atlases/running-boot.png",
+      "byteLength": 37121,
+      "sha256": "e3b1af8003742c7d83e4172e601afb6a3f0738bcaa2283ee735fb852f7399cf3"
+    },
+    {
+      "kind": "asset",
       "path": "assets/atlases/terrain.png",
       "byteLength": 1028911,
       "sha256": "21244d9dc689ce52db1bfd7448763a17cf078b3537e62934a44e323fc0dd5b7f"
@@ -77,10 +83,22 @@
       "sha256": "91f6c87e990f8563c2339f17c4bd98d4a9578338d5af6acd6fa83a8adb86a1a2"
     },
     {
+      "kind": "asset",
+      "path": "assets/fonts/AtkinsonHyperlegible-OFL.txt",
+      "byteLength": 4352,
+      "sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/fonts/AtkinsonHyperlegible-Regular.ttf",
+      "byteLength": 54348,
+      "sha256": "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669"
+    },
+    {
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
-      "byteLength": 40107,
-      "sha256": "7dfbf95c1512602e1ed4fa496d75f68a74fadb4b398cd272ef55f3fe694a0a0c"
+      "byteLength": 42093,
+      "sha256": "092ea63e8082d16c1547004597517fca82dbf8faf792bbdc413872dba4a37a6b"
     },
     {
       "kind": "asset",
@@ -272,25 +290,25 @@
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "73882d49dacdaf281c44732ea0bcf4c1f2da752019caf20d9d62a37e23bc077c"
+      "sha256": "8b3d3f9444905dce4a069913209e9746577e527d4b8fce72796ab20960e4b0a1"
     },
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 66502,
-      "sha256": "ab489e5a59e1f0ea3e116500ae5e7c46a6845b8195341ba7fb2522cc7f2ed6ca"
+      "byteLength": 67034,
+      "sha256": "983440d31c5ec956eb1ceb4962d195c56c605316f1053ccada5b1e7f23c12e5f"
     },
     {
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "byteLength": 30365,
-      "sha256": "83f7012cda189c4dc71e0e7b1054868d72c7f7025be259c7bb84728c7e8b01cd"
+      "byteLength": 30366,
+      "sha256": "ab43d40c2726a106c3d89628cc2c2703a860f41bc4ef24bdaed8471fc5ce5838"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "144a50840045937119d0fd5a63a73b5bc0aa06fb04e32b0db995bc91e728ee72"
+      "sha256": "800c2b7182992a210006ddd396a3d5968aae1a3b5a50adf3361df35d9837b91c"
     },
     {
       "kind": "level",
@@ -301,8 +319,8 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/browser-chamber.caxemap",
-      "byteLength": 17033,
-      "sha256": "c32f3ef69bb929e5299a097695e36e22c2097e0bdf3c4a679a73719fcaa90021"
+      "byteLength": 17281,
+      "sha256": "ae7a541e673ff63548a35a8b4f5a258140d0faad95749241edee89a2d3abb11f"
     },
     {
       "kind": "level",
@@ -313,14 +331,14 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/castle-underworks.caxemap",
-      "byteLength": 26402,
-      "sha256": "c0c13d9c394427ac05d3e827f88ca6b655a9503cdb7a900ebd60c23f4489d80a"
+      "byteLength": 26584,
+      "sha256": "272a993f1800fede2bcb3fe2bff1b9b71b2938fa39dfef964b8e011f01a10c13"
     },
     {
       "kind": "level",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 28926,
-      "sha256": "981b40df5d1f52e3e009fbf41b9a47066a02e96e124bac9edf284dd2bd1a269e"
+      "byteLength": 29155,
+      "sha256": "f88cf5d49e3b8b45590be2b542ddcbae60aa01631028ee63517596666f992976"
     },
     {
       "kind": "level",
@@ -337,14 +355,14 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 47984,
-      "sha256": "1ef7919df54c5b9c372e7fe59143561b36f83f8c1dca394b386a41a0223101a1"
+      "byteLength": 47982,
+      "sha256": "d79d3cb55cb8f97a17be7c736863b3bf94949c0b142e6e0ef7a493dcbc1f3f28"
     },
     {
       "kind": "level",
       "path": "scenarios/first-playable/map.caxemap",
       "byteLength": 23105,
-      "sha256": "679fdf6de719e570c10d8090a8fcd523186a8b9da802153e00078ad46cf6927c"
+      "sha256": "cb2bcad185946015a8988c152c2f33cb9e13099eea21a72b3d831b6bb4835c2f"
     },
     {
       "kind": "level",

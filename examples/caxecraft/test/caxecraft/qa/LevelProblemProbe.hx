@@ -4,6 +4,7 @@ import caxecraft.app.ActivePlayableLevel;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelPublicationResult;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelStageResult;
+import caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate;
 import caxecraft.app.EditorTestPlayRuntime;
 import caxecraft.app.EditorTestPlayRuntime.EditorTestPlayStartResult;
 import caxecraft.content.CampaignManifest.CampaignLevel;
@@ -154,7 +155,7 @@ private enum ExitKind {
 
 /** A full event queue refuses an action but does not stop the level. */
 private function checkBusyRules(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 2);
+	final active = openProbeLevel(map, registry, 2);
 	if (active == null)
 		return 330;
 	final session = active.session();
@@ -187,7 +188,7 @@ private function checkBusyRules(map:Bytes, registry:RuntimeContentRegistry):Int 
 /** A failed level change keeps the player here, and the exit works again later. */
 private function checkExitRetry(map:Bytes, registry:RuntimeContentRegistry, store:ContentPackageStore, broken:Null<CampaignLevel>, good:CampaignLevel,
 		kind:ExitKind):Int {
-	final active = open(map, registry, 3);
+	final active = openProbeLevel(map, registry, 3);
 	if (active == null)
 		return 341;
 	final session = active.session();
@@ -233,7 +234,7 @@ private function checkExitRetry(map:Bytes, registry:RuntimeContentRegistry, stor
 
 /** An exit that waits for the player still works after the rules stopped. */
 private function checkRetryAfterRuleFault(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 4);
+	final active = openProbeLevel(map, registry, 4);
 	if (active == null)
 		return 360;
 	final session = active.session();
@@ -256,7 +257,7 @@ private function checkRetryAfterRuleFault(map:Bytes, registry:RuntimeContentRegi
 	in the same tick goes first, and the exit that waits then still answers.
 **/
 private function checkTwoBrokenExits(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 5);
+	final active = openProbeLevel(map, registry, 5);
 	if (active == null)
 		return 380;
 	final session = active.session();
@@ -288,7 +289,7 @@ private function checkTwoBrokenExits(map:Bytes, registry:RuntimeContentRegistry)
 
 /** An exit that waits covers its whole zone, and a small step is not a departure. */
 private function checkExitPlace(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 6);
+	final active = openProbeLevel(map, registry, 6);
 	if (active == null)
 		return 390;
 	final session = active.session();
@@ -331,7 +332,7 @@ private function checkExitPlace(map:Bytes, registry:RuntimeContentRegistry):Int 
 
 /** A fault inside a sequence that a timer started names that sequence. */
 private function checkFaultInSequence(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 7);
+	final active = openProbeLevel(map, registry, 7);
 	if (active == null)
 		return 400;
 	final session = active.session();
@@ -346,8 +347,8 @@ private function checkFaultInSequence(map:Bytes, registry:RuntimeContentRegistry
 
 /** A restart gives back what the player had on arrival, not what the broken run left. */
 private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 8);
-	final next = open(map, registry, 9);
+	final active = openProbeLevel(map, registry, 8);
+	final next = openProbeLevel(map, registry, 9);
 	final berries = registry.itemDefinition(new ContentId("caxecraft:berries"));
 	final suit = registry.itemAquaticEquipment(registry.itemStorageCode(new ContentId("caxecraft:tideweave-suit")));
 	if (active == null || next == null || berries == null || suit == null)
@@ -389,7 +390,7 @@ private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
 
 /** Give the level loader a file that is not a level; it must reject it. */
 private function loadsText(registry:RuntimeContentRegistry):Bool
-	return open(Bytes.ofString("CAXEMAP 1\nthis is not a level\n"), registry, 8) != null;
+	return openProbeLevel(Bytes.ofString("CAXEMAP 1\nthis is not a level\n"), registry, 8) != null;
 
 /** Load one campaign level and make it the active one, as the application does. */
 private function loadsLevel(store:ContentPackageStore, level:CampaignLevel, registry:RuntimeContentRegistry, active:ActivePlayableLevel):Bool
@@ -412,7 +413,7 @@ private function loadsLevel(store:ContentPackageStore, level:CampaignLevel, regi
 
 /** Every ordinary action still works after the rules of the level stopped. */
 private function checkPlayAfterRuleFault(map:Bytes, registry:RuntimeContentRegistry):Int {
-	final active = open(map, registry, 1);
+	final active = openProbeLevel(map, registry, 1);
 	final bread = registry.itemDefinition(new ContentId("caxecraft:bread"));
 	final berries = registry.itemDefinition(new ContentId("caxecraft:berries"));
 	final sand = registry.itemDroppedByBlock(BlockKind.Sand);
@@ -481,7 +482,7 @@ private function checkPlayAfterRuleFault(map:Bytes, registry:RuntimeContentRegis
 }
 
 /** One player in one level, with the hotbar that `CaxecraftApp` keeps between ticks. */
-private final class ProblemPlay {
+final class ProblemPlay {
 	public var hotbar:InventoryState;
 
 	final session:GameSession;
@@ -529,19 +530,39 @@ private final class ProblemPlay {
 		}).resolved;
 }
 
-/** Load the map as one fresh level. */
-private function open(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<ActivePlayableLevel> {
-	final candidate = switch loadRuntimeLevel(InMemoryBytes(map, "level-problem", "test/level-problem.caxemap"), ContentGenerationId.fromSequence(generation),
-		registry, registry, {
-			entityId: EntityId.fromValidatedStorageCode(1),
-			initialHealth: MAX_HEALTH,
-			aquaticProfile: registry.defaultAquaticProfile()
-		}) {
-			case RuntimeLevelReady(value): value;
-			case RuntimeLevelRejected(_): return null;
-		};
+/** Load the map as one fresh level. `ClosingWordsProbe` opens its maps in the same way. */
+function openProbeLevel(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<ActivePlayableLevel> {
+	final candidate = loadProbeCandidate(map, registry, generation);
+	if (candidate == null)
+		return null;
 	return switch ActivePlayableLevel.create(candidate) {
 		case PlayableLevelCreated(value): value;
 		case PlayableLevelCreationRejected(_): null;
 	};
 }
+
+/** Start the level again in the same owner, as the level menu of the game does. */
+function restartProbeLevel(active:ActivePlayableLevel, map:Bytes, registry:RuntimeContentRegistry, generation:Int):Bool {
+	final candidate = loadProbeCandidate(map, registry, generation);
+	if (candidate == null)
+		return false;
+	return switch ActivePlayableLevel.stage(candidate) {
+		case PlayableLevelStageRejected(_): false;
+		case PlayableLevelStaged(staged):
+			switch active.publishStaged(staged) {
+				case PlayableLevelPublished(_, _): true;
+				case PlayableLevelPublicationRejected(_): false;
+			}
+	};
+}
+
+private function loadProbeCandidate(map:Bytes, registry:RuntimeContentRegistry, generation:Int):Null<RuntimeLevelCandidate>
+	return switch loadRuntimeLevel(InMemoryBytes(map, "level-problem", "test/level-problem.caxemap"), ContentGenerationId.fromSequence(generation), registry,
+		registry, {
+			entityId: EntityId.fromValidatedStorageCode(1),
+			initialHealth: MAX_HEALTH,
+			aquaticProfile: registry.defaultAquaticProfile()
+		}) {
+			case RuntimeLevelReady(value): value;
+			case RuntimeLevelRejected(_): null;
+		};

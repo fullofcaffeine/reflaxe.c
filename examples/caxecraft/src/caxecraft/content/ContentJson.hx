@@ -169,30 +169,37 @@ final class ContentJson {
 	/**
 	 * Whole-document value bound, independent of source byte length.
 	 *
-	 * This leaves headroom above the validated UI and content catalogs while
-	 * keeping a limit-edge parse inside the native feedback budget.
+	 * The UI catalog needs most: 5 values for each text in two languages. Its
+	 * 192 messages and 384 templates need 2,889 values, so 3,072 leaves a small
+	 * reserve. The bound costs nothing by itself; only values in a file use memory
+	 * and time. The next largest shipped file has about 1,060 values.
 	 * Changes require a representative generated-C timing and memory check.
 	 */
-	public static inline final MAXIMUM_NODES:Int = 2048;
+	public static inline final MAXIMUM_NODES:Int = 3072;
 
 	/**
 	 * Per-object and per-array entry bound with room above shipped catalogs.
 	 *
-	 * The child-facing editor templates make the UI catalog the largest current
-	 * collection at 235 entries. The 256-entry ceiling retains some headroom
-	 * while the byte and whole-document node budgets still bound total work.
+	 * It equals the template limit of the UI catalog, the longest list. It is also
+	 * safe for files that a player can edit: the byte and value bounds still limit
+	 * the whole file, and each schema keeps its own, mostly stricter, list limit,
+	 * for example 128 blocks. Levels are CAXEMAP files and do not use this bound.
 	 */
-	public static inline final MAXIMUM_COLLECTION_ENTRIES:Int = 256;
+	public static inline final MAXIMUM_COLLECTION_ENTRIES:Int = 384;
 
 	final scalars:Array<Int>;
+	final maximumNodes:Int;
+	final maximumEntries:Int;
 	var index:Int = 0;
 	var line:Int = 1;
 	var column:Int = 1;
 	var nodes:Int = 0;
 	var failure:Null<ContentJsonDiagnostic> = null;
 
-	private function new(scalars:Array<Int>) {
+	private function new(scalars:Array<Int>, maximumNodes:Int, maximumEntries:Int) {
 		this.scalars = scalars;
+		this.maximumNodes = maximumNodes;
+		this.maximumEntries = maximumEntries;
 	}
 
 	/**
@@ -202,15 +209,24 @@ final class ContentJson {
 	 * tree; rejection owns only a scalar/string diagnostic and exposes no partial
 	 * parser state.
 	 */
-	public static function read(input:Bytes):ContentJsonReadResult {
-		if (input.length > MAXIMUM_BYTES)
-			return ContentJsonRejected({line: 1, column: 1, kind: JsonFileTooLarge(MAXIMUM_BYTES)});
-		final scalars = switch Utf8Decoder.decode(input, MAXIMUM_BYTES) {
+	public static function read(input:Bytes):ContentJsonReadResult
+		return readWithin(input, MAXIMUM_BYTES, MAXIMUM_NODES, MAXIMUM_COLLECTION_ENTRIES);
+
+	/**
+	 * Parse with other size bounds.
+	 *
+	 * Only the authoring tools need this: they must count how far a file is above
+	 * the limits of the game. The game itself always calls `read`.
+	 */
+	public static function readWithin(input:Bytes, maximumBytes:Int, maximumNodes:Int, maximumEntries:Int):ContentJsonReadResult {
+		if (input.length > maximumBytes)
+			return ContentJsonRejected({line: 1, column: 1, kind: JsonFileTooLarge(maximumBytes)});
+		final scalars = switch Utf8Decoder.decode(input, maximumBytes) {
 			case Utf8Decoded(_, value): value;
 			case Utf8Rejected(byteOffset):
 				return ContentJsonRejected({line: 1, column: 1, kind: JsonMalformedUtf8(byteOffset)});
 		};
-		return new ContentJson(scalars).parse();
+		return new ContentJson(scalars, maximumNodes, maximumEntries).parse();
 	}
 
 	/** Parse one root and reject any trailing non-whitespace text. */
@@ -238,8 +254,8 @@ final class ContentJson {
 			return null;
 		}
 		nodes++;
-		if (nodes > MAXIMUM_NODES) {
-			setFailure(JsonNodeLimitExceeded(MAXIMUM_NODES));
+		if (nodes > maximumNodes) {
+			setFailure(JsonNodeLimitExceeded(maximumNodes));
 			return null;
 		}
 		final startLine = line;
@@ -307,8 +323,8 @@ final class ContentJson {
 			if (value == null)
 				return null;
 			fields.push(new ContentJsonField(name, value, fieldLine, fieldColumn));
-			if (fields.length > MAXIMUM_COLLECTION_ENTRIES) {
-				setFailure(JsonCollectionLimitExceeded(MAXIMUM_COLLECTION_ENTRIES));
+			if (fields.length > maximumEntries) {
+				setFailure(JsonCollectionLimitExceeded(maximumEntries));
 				return null;
 			}
 			skipWhitespace();
@@ -339,8 +355,8 @@ final class ContentJson {
 			if (value == null)
 				return null;
 			values.push(value);
-			if (values.length > MAXIMUM_COLLECTION_ENTRIES) {
-				setFailure(JsonCollectionLimitExceeded(MAXIMUM_COLLECTION_ENTRIES));
+			if (values.length > maximumEntries) {
+				setFailure(JsonCollectionLimitExceeded(maximumEntries));
 				return null;
 			}
 			skipWhitespace();

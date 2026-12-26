@@ -280,8 +280,8 @@ function validMossling(plan:CharacterSpawnPlan, expected:ScenarioTransform):Bool
 			profile.noticeRadiusMilli == 6000
 			&& profile.strikeRadiusMilli == 3000
 			&& profile.attackRadiusMilli == 1400
-			&& profile.windupTicks == 8
-			&& profile.recoveryTicks == 12
+			&& profile.windupTicks == 16
+			&& profile.recoveryTicks == 28
 			&& profile.stepMilli == 80
 			&& profile.drop.text() == "caxecraft:mossling-berries";
 		case StationaryDialogue(_) | TelegraphedCharge(_): false;

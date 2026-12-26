@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.textBox;
 import caxecraft.input.NavigationInput.NavigationCommand;
 
 /**
@@ -157,3 +159,27 @@ function myWorldsHitAt(layout:MyWorldsLayout, x:Float, y:Float):MyWorldsHit {
 		return BackHit;
 	return NothingHit;
 }
+
+/** Place the words on the New World card. */
+function myWorldsNewWorldText(layout:MyWorldsLayout):HudTextBox
+	return line(layout.left + PANEL_INSET + 20, layout.newWorldTop + 17, layout.width - PANEL_INSET * 2 - 40, 26);
+
+/** Place the name of the world in the row that starts at `rowTop`. */
+function myWorldsNameText(layout:MyWorldsLayout, rowTop:Int):HudTextBox
+	return line(layout.left + PANEL_INSET + 64, rowTop + 8, layout.width - PANEL_INSET * 2 - 80, 20);
+
+/** Place the message about a problem or a new number. */
+function myWorldsNoticeText(layout:MyWorldsLayout):HudTextBox
+	return line(layout.left + PANEL_INSET, layout.noticeTop + 4, layout.width - PANEL_INSET * 2, 18);
+
+/** Place the word on the Back button. */
+function myWorldsBackText(layout:MyWorldsLayout):HudTextBox
+	return line(layout.left + PANEL_INSET + 20, layout.backTop + 10, BACK_WIDTH - 40, 20);
+
+/** Place the help line beside the Back button. */
+function myWorldsHelpText(layout:MyWorldsLayout):HudTextBox
+	return line(layout.left + PANEL_INSET + BACK_WIDTH + 16, layout.backTop + 13, layout.width - PANEL_INSET * 2 - BACK_WIDTH - 16, 14);
+
+/** Make room for one line of text. */
+private function line(x:Int, y:Int, width:Int, size:Int):HudTextBox
+	return textBox(x, y, width, size + 2, size, size + 2, false);

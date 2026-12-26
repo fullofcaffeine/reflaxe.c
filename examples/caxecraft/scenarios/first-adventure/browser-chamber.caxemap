@@ -36,6 +36,7 @@ locale en
   message scenario_title "Caxecraft: Browser's Last Stand"
   message speaker_ceesh_name "Ceesh"
   message victory_body "THE ARCHIVE IS ALIVE AGAIN. ITS DOOR STAYS OPEN FOR EVERY CREATOR."
+  message victory_plans "LOOK, HAXIRIO: ALL OUR PLANS ARE HERE. NOW WE CAN BUILD AGAIN!"
   message victory_title "THE ARCHIVE IS FREE"
   message west_ready "THE WEST SWITCH IS READY. TURN ON THE EAST SWITCH. THEN I WILL OPEN THE GATE."
 end locale
@@ -72,6 +73,7 @@ locale es-mx
   message scenario_title "Caxecraft: La última batalla de Browser"
   message speaker_ceesh_name "Ceesh"
   message victory_body "EL ARCHIVO VIVE DE NUEVO. SU PUERTA QUEDA ABIERTA PARA QUE TODOS PUEDAN CREAR."
+  message victory_plans "MIRA, HAXIRIO: AQUÍ ESTÁN TODOS NUESTROS PLANOS. ¡YA PODEMOS CONSTRUIR OTRA VEZ!"
   message victory_title "EL ARCHIVO ES LIBRE"
   message west_ready "EL INTERRUPTOR OESTE ESTÁ LISTO. ENCIENDE EL INTERRUPTOR ESTE. DESPUÉS ABRIRÉ LA PUERTA."
 end locale
@@ -716,6 +718,7 @@ dialogue dialogue.east-ready
   line speaker guide.ceesh message east_ready
 end dialogue
 dialogue dialogue.victory
+  line speaker guide.ceesh message victory_plans
   line speaker guide.ceesh message victory_body
 end dialogue
 dialogue dialogue.west-ready

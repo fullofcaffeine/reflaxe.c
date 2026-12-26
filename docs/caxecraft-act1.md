@@ -44,7 +44,8 @@ All times are targets to test. They add up to about 22 minutes.
    bridge, and the whole bridge appears. Then Ceesh's message names what the
    player just did. The journal keeps it. The forge repeats the message.
 4. *Small fight, by choice.* Today: one Mossling lives in the south meadow and
-   warns before it hits. It does not notice a player at the forge.
+   warns before it hits. It does not notice a player who stands
+   at the forge or anywhere near the sign.
 5. *Go west.* Today: only the new bridge opens the way to the next level. A
    player who crosses the water without it hears where the forge is. Each result
    belongs to the rule, not to the pages, so a skipped talk loses nothing.
