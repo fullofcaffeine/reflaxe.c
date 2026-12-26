@@ -43,7 +43,8 @@ function renameScenarioObject(scenario:Scenario, before:ScenarioId, after:Scenar
 				for (speaker in scenario.story.speakerNames)
 					{
 						speaker: replace(speaker.speaker, before, after),
-						name: speaker.name
+						name: speaker.name,
+						portrait: speaker.portrait
 					}
 			],
 			dialogues: [

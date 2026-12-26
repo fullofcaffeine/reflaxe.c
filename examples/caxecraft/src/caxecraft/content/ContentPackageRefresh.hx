@@ -21,7 +21,11 @@ import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
 import caxecraft.content.RuntimeContentReceiptWriter.writeRuntimeContentReceipt;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaDiagnostic;
+import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
+import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.scenario.ScenarioDiagnostic;
+import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
 import caxecraft.scenario.ScenarioLexer;
 import caxecraft.scenario.ScenarioParser;
@@ -216,6 +220,16 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 		case RuntimeContentPackReady(value): value;
 	};
 
+	final uiBytes = switch readRefreshBytes(source, uiEntry.logicalPath.text()) {
+		case RefreshBytesRejected(error): return ContentRefreshRejected(error);
+		case RefreshBytesReady(bytes): bytes;
+	};
+	// A broken catalog must not hide a map error, so its absence only shortens the text.
+	final catalog = switch RuntimeUiCatalog.decode(uiBytes) {
+		case RuntimeUiCatalogReady(value): value;
+		case RuntimeUiCatalogRejected(_): null;
+	};
+
 	final files:Array<ContentRefreshFile> = [];
 	final mapReceipts:Array<ContentReceipt> = [];
 	for (index in 0...campaign.levelCount()) {
@@ -234,7 +248,7 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 			case RefreshReplacementLevel(levelPath, replacement) if (level.logicalPath == levelPath): replacement;
 			case _: sourceBytes;
 		};
-		final canonical = switch canonicalLevel(candidate, registry, level.logicalPath) {
+		final canonical = switch canonicalLevel(candidate, registry, catalog, level.logicalPath) {
 			case ContentRefreshRejected(error): return ContentRefreshRejected(error);
 			case ContentRefreshReady(plan): plan.fileAt(0).next;
 		};
@@ -256,10 +270,6 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 	final runtimeMapPath = "scenarios/first-playable/map.caxemap";
 	final runtimeMapBytes = switch plannedOrSource(files, source, runtimeMapPath) {
 		case RefreshBytesRejected(_): return ContentRefreshRejected(PackageGraphRejected('the runtime map is missing: $runtimeMapPath'));
-		case RefreshBytesReady(bytes): bytes;
-	};
-	final uiBytes = switch readRefreshBytes(source, uiEntry.logicalPath.text()) {
-		case RefreshBytesRejected(error): return ContentRefreshRejected(error);
 		case RefreshBytesReady(bytes): bytes;
 	};
 	// UI text is creator-owned runtime content. Its receipt must advance with
@@ -291,15 +301,15 @@ private function planSelectedContentPackageRefresh(source:ContentPackageSource, 
 }
 
 /** Canonicalize one map through the same typed parser and content registry as play. */
-private function canonicalLevel(bytes:Bytes, registry:RuntimeContentRegistry, logicalPath:String):ContentRefreshResult {
+private function canonicalLevel(bytes:Bytes, registry:RuntimeContentRegistry, catalog:Null<RuntimeUiCatalog>, logicalPath:String):ContentRefreshResult {
 	final scenario = switch ScenarioLexer.read(bytes) {
-		case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0])));
+		case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0], catalog)));
 		case ReadOk(records):
 			switch ScenarioParser.parse(records) {
-				case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0])));
+				case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0], catalog)));
 				case ReadOk(parsed):
 					switch ScenarioValidator.validate(parsed, registry) {
-						case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0])));
+						case ReadError(diagnostics): return ContentRefreshRejected(LevelRejected(logicalPath, scenarioDiagnosticText(diagnostics[0], catalog)));
 						case ReadOk(value): value;
 					}
 			}
@@ -313,13 +323,17 @@ private function schemaDiagnosticText(diagnostic:RuntimeSchemaDiagnostic):String
 	return 'schema rejected at line ${diagnostic.line}, column ${diagnostic.column}';
 
 /**
-	Describe one early CAXEMAP rejection before the UI catalog is available.
+	Tell the author of a map what is wrong and how to repair it.
 
-	This one-language bootstrap fallback owns no translated alternative. Normal
-	editor presentation resolves the typed diagnostic through locale data.
+	The command line speaks the first language of the package's UI catalog, the
+	same text as the editor. The short fallback covers only a package whose
+	catalog cannot be read; it has no translated alternative.
 **/
-private function scenarioDiagnosticText(diagnostic:ScenarioDiagnostic):String
-	return 'scenario rejected at line ${diagnostic.coordinate.line}, column ${diagnostic.coordinate.column}';
+private function scenarioDiagnosticText(diagnostic:ScenarioDiagnostic, catalog:Null<RuntimeUiCatalog>):String {
+	final message = scenarioDiagnosticMessage(diagnostic);
+	final text = catalog == null ? "" : catalog.format(LocaleCursor.Locale0, message.message, message.arguments);
+	return text != "" ? text : 'scenario rejected at line ${diagnostic.coordinate.line}, column ${diagnostic.coordinate.column}';
+}
 
 /** Keep package verification failures useful without target-dependent enum text. */
 private function packageLoadErrorText(error:ContentPackageLoadError):String

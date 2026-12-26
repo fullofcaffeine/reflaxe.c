@@ -5,6 +5,7 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.gameplay.Recovery.BERRY_HEALTH;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.StarterKit.starterStacks;
 import caxecraft.pilot.GameInputFrame.GameInputFrames;
 import caxecraft.pilot.PilotCheckpoint.PilotCheckpointKind;
 import caxecraft.pilot.PilotCatalog.pilotFrameLimit;
@@ -68,6 +69,7 @@ enum abstract PilotAction(Int) to Int {
 	var LeftDescend = 36;
 	var RightRise = 37;
 	var ToggleCamera = 38;
+	var ChangeLanguage = 39;
 }
 
 /**
@@ -102,17 +104,9 @@ final class PilotScript {
 			frame++;
 		}
 		hash = mix(hash, initialHealth(name));
-		final inventory = initialInventory(name);
-		hash = mix(hash, inventory.selected);
-		hash = mix(hash, inventory.grass);
-		hash = mix(hash, inventory.dirt);
-		hash = mix(hash, inventory.stone);
-		hash = mix(hash, inventory.haxeforge);
-		hash = mix(hash, inventory.sword);
-		hash = mix(hash, inventory.berries);
-		hash = mix(hash, inventory.bread);
-		hash = mix(hash, inventory.lantern);
-		return mix(hash, inventory.sand);
+		for (stack in starterStacks())
+			hash = mix(hash, stack.quantity);
+		return mix(hash, fillsBlockStacks(name) ? 1 : 0);
 	}
 
 	public static function frameLimit(name:PilotScriptName):Int
@@ -139,16 +133,16 @@ final class PilotScript {
 				return ForwardLeft;
 			if (frameNumber < 94)
 				return LookLeft;
-			if (frameNumber == 94)
-				return Mine;
 			if (frameNumber < 130)
 				return ForwardRise;
 			return frameNumber < 146 ? Rise : Idle;
 		}
 		if (name == SmoothMotion)
 			return frameNumber == 8 ? ForwardJump : Forward;
+		// Escape ends the first editor test. The application injects a level fault to
+		// end the second one, so both ways back to the draft run in the real game.
 		if (name == EditorShell)
-			return frameNumber == 3 || frameNumber == 6 ? Pause : frameNumber == 2 || frameNumber == 5 ? SelectNext : Idle;
+			return frameNumber == 3 ? Pause : frameNumber == 2 || frameNumber == 5 ? SelectNext : Idle;
 		if (name == CampaignTravel)
 			return frameNumber == 0 ? Travel : Idle;
 		return fullInventoryMiningAction(frameNumber);
@@ -216,6 +210,10 @@ final class PilotScript {
 	public static inline function capturePressed(action:PilotAction):Bool
 		return action == Capture;
 
+	/** Request the next menu language, like the letter L. */
+	public static inline function changeLanguagePressed(action:PilotAction):Bool
+		return action == ChangeLanguage;
+
 	/** Request the same first-/third-person camera transition as interactive F5. */
 	public static inline function cameraTogglePressed(action:PilotAction):Bool
 		return action == ToggleCamera;
@@ -242,7 +240,7 @@ final class PilotScript {
 			case PauseRecapture:
 				pauseCheckpoint(frameNumber);
 			case CombatDrop:
-				frameNumber == 38 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
+				frameNumber == 131 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
 			case RecoveryUse:
 				frameNumber == 2 ? new PilotCheckpoint("recovery-use.frame", CaptureScreenshot, PilotScreenshot.Recovery) : null;
 			case FullInventoryMining:
@@ -301,17 +299,17 @@ final class PilotScript {
 	/**
 	 * Initial state owned by a deterministic native pilot, never release play.
 	 *
-	 * Exact full stacks make rejection paths reproducible. The mining pilot fills
-	 * all three collectable block stacks because terrain material is a world fact,
-	 * not something an input script should duplicate or guess.
+	 * The caller supplies the ordinary starter kit, already resolved through its
+	 * content pack. Exact full stacks make rejection paths reproducible. The mining
+	 * pilot fills every stack that places terrain, because terrain material is a
+	 * world fact, not something an input script should duplicate or guess.
 	 */
-	public static function initialInventory(name:PilotScriptName):InventoryState {
-		final starter = Inventory.starter();
-		if (name == FullInventoryMining)
-			return Inventory.make(starter.selected, Inventory.MAX_STACK, Inventory.MAX_STACK, Inventory.MAX_STACK, starter.haxeforge, starter.sword,
-				starter.berries, starter.bread, starter.lantern, Inventory.MAX_STACK);
-		return starter;
-	}
+	public static function initialInventory(name:PilotScriptName, starter:InventoryState):InventoryState
+		return fillsBlockStacks(name) ? Inventory.fillPlaceable(starter) : starter;
+
+	/** True for the one pilot that starts with no room for another block. */
+	static inline function fillsBlockStacks(name:PilotScriptName):Bool
+		return name == FullInventoryMining;
 
 	public static inline function complete(name:PilotScriptName, frameNumber:Int):Bool
 		return frameNumber >= frameLimit(name) - 1;
@@ -349,10 +347,33 @@ final class PilotScript {
 		};
 	}
 
+	/**
+	 * Stage one complete fight that a player would recognize.
+	 *
+	 * The pilot walks to the south meadow, turns to face the Mossling, and
+	 * takes one bite. It then steps back before it strikes. That distance
+	 * matters: the game collects a drop within 1.5 blocks at once, before it
+	 * can be drawn, and a Mossling must come within 1.4 blocks to bite. After
+	 * the third strike the pilot walks around the drop, turns north, and looks
+	 * up a little, so the captured frame shows the berries on the ground under
+	 * the sun.
+	 */
 	static function combatAction(frameNumber:Int):PilotAction {
+		if (frameNumber < 60)
+			return Backward;
+		if (frameNumber < 71)
+			return TurnLeft;
+		if (frameNumber >= 84 && frameNumber < 94)
+			return Backward;
+		if (frameNumber >= 104 && frameNumber < 119)
+			return Left;
+		if (frameNumber >= 119 && frameNumber < 127)
+			return TurnRight;
+		if (frameNumber >= 127 && frameNumber < 131)
+			return RightLook;
 		return switch frameNumber {
-			case 28: SelectSword;
-			case 29 | 33 | 37: Strike;
+			case 75: SelectSword;
+			case 94 | 98 | 102: Strike;
 			case _: Idle;
 		};
 	}

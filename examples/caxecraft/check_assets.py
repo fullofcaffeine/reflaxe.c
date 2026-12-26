@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Validate the pinned Caxecraft design art pack without image dependencies."""
+"""Validate Caxecraft's pictures, models, and sounds without extra libraries.
+
+With ``--refresh-sounds`` the program first writes the present file digests into
+the sound records of the manifest. ``npm run caxecraft:sounds:refresh`` uses it
+after the synthesizer wrote new files.
+"""
 
 from __future__ import annotations
 
+import cmath
 import hashlib
 import json
+import math
 import re
 import shutil
 import struct
@@ -12,12 +19,14 @@ import sys
 import tempfile
 import zlib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 
 CASE = Path(__file__).resolve().parent
 ASSET_ROOT = CASE / "assets"
+PACKAGE_MANIFEST = CASE / "caxecraft.package.json"
 RUNTIME_CONTENT = CASE / "packs/caxecraft/base/content.json"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 VOX_SIGNATURE = b"VOX "
@@ -65,6 +74,17 @@ REQUIRED_ASSET_IDS = frozenset(
         "title-panorama",
     }
 )
+SOUND_TOOL = CASE / "tools/CaxecraftSounds.hx"
+SOUND_CUE_SHEET_PATH = "sounds/cues.json"
+# One record shape for each file that a tool or a person made. ``path`` is this
+# manifest's name for the file. Facts of one kind of file go under ``details``.
+PROVENANCE_FIELDS = frozenset(
+    {
+        "id", "purpose", "kind", "path", "sha256", "madeBy", "input",
+        "reproducible", "createdAt", "rights", "review", "details",
+    }
+)
+REVIEW_DECISIONS = frozenset({"pending", "keep", "change", "remove"})
 REQUIRED_GENERATION_RECORD_IDS = frozenset(
     {
         "adventure-characters",
@@ -380,6 +400,312 @@ def vox_info(path: Path, asset_root: Path) -> VoxInfo:
     return VoxInfo(dimensions[0], dimensions[2], dimensions[1], voxel_count)
 
 
+@dataclass(frozen=True)
+class SoundLimits:
+    """The accepted limits for one short sound.
+
+    They protect a child's ears and small speakers. They are a project choice and
+    not a hearing standard. ``dBFS`` counts decibels below the loudest value that
+    the file format can hold, so a smaller number is quieter.
+    """
+
+    peak: float = -8.0
+    loudest_window: float = -12.0
+    quietest_window: float = -26.0
+    attack_milliseconds: float = 4.0
+    above_4_khz_percent: float = 10.0
+    below_200_hz_percent: float = 60.0
+
+
+# A sound that a player hears very often must be quieter.
+SOUND_LIMITS = {"menu": SoundLimits(peak=-12.0)}
+SOUND_SAMPLE_RATE = 22_050
+
+
+@dataclass(frozen=True)
+class SoundMeasurement:
+    """What one sound file contains, in the units of ``SoundLimits``."""
+
+    samples: int
+    first: int
+    last: int
+    peak: float
+    loudest_window: float
+    attack_milliseconds: float
+    above_4_khz_percent: float
+    below_200_hz_percent: float
+
+
+def decibels(value: float) -> float:
+    return 20.0 * math.log10(max(value, 1e-9))
+
+
+def frequency_powers(samples: list[float]) -> list[float]:
+    """Return the power at each frequency with a plain fast Fourier transform."""
+
+    size = 1
+    while size < len(samples):
+        size *= 2
+
+    def transform(values: list[complex]) -> list[complex]:
+        count = len(values)
+        if count == 1:
+            return values
+        even = transform(values[::2])
+        odd = transform(values[1::2])
+        half = count // 2
+        result = [0j] * count
+        for index in range(half):
+            turned = cmath.exp(-2j * math.pi * index / count) * odd[index]
+            result[index] = even[index] + turned
+            result[index + half] = even[index] - turned
+        return result
+
+    padded = [complex(value) for value in samples] + [0j] * (size - len(samples))
+    return [abs(value) ** 2 for value in transform(padded)[: size // 2]]
+
+
+def measure_sound(payload: bytes, label: str) -> SoundMeasurement:
+    """Read one WAV file of the only admitted format and measure it."""
+
+    if len(payload) < 44 or payload[:4] != b"RIFF" or payload[8:16] != b"WAVEfmt ":
+        fail(f"sound is not a plain WAV file: {label}")
+    riff_size = struct.unpack_from("<I", payload, 4)[0]
+    format_size, encoding, channels, rate, byte_rate, frame_bytes, bits = struct.unpack_from(
+        "<IHHIIHH", payload, 16
+    )
+    if (format_size, encoding, channels, rate, byte_rate, frame_bytes, bits) != (
+        16, 1, 1, SOUND_SAMPLE_RATE, SOUND_SAMPLE_RATE * 2, 2, 16
+    ):
+        fail(f"sound must be mono, 16-bit, and {SOUND_SAMPLE_RATE} Hz: {label}")
+    data_size = struct.unpack_from("<I", payload, 40)[0]
+    if (
+        payload[36:40] != b"data"
+        or data_size == 0
+        or data_size % 2
+        or 44 + data_size != len(payload)
+        or riff_size + 8 != len(payload)
+    ):
+        fail(f"sound has extra or missing bytes: {label}")
+    raw = struct.unpack_from(f"<{data_size // 2}h", payload, 44)
+    samples = [value / 32768.0 for value in raw]
+    peak = max(abs(value) for value in samples)
+    if peak == 0.0:
+        fail(f"sound is silent: {label}")
+
+    # The ear judges loudness over a short time, so take the loudest 50 ms.
+    window = min(len(samples), SOUND_SAMPLE_RATE // 20)
+    step = max(1, window // 10)
+    loudest = max(
+        math.sqrt(sum(value * value for value in samples[start : start + window]) / window)
+        for start in range(0, len(samples) - window + 1, step)
+    )
+
+    # Time from one tenth to nine tenths of the peak, seen through a 2 ms window.
+    envelope = [
+        max(abs(value) for value in samples[max(0, start - 22) : start + 22])
+        for start in range(0, len(samples), 11)
+    ]
+    begins = next(index for index, value in enumerate(envelope) if value >= 0.1 * peak)
+    arrives = next(index for index, value in enumerate(envelope) if value >= 0.9 * peak)
+
+    powers = frequency_powers(samples)
+    total = sum(powers)
+    hertz_per_step = SOUND_SAMPLE_RATE / (2 * len(powers))
+    above = sum(power for index, power in enumerate(powers) if index * hertz_per_step >= 4_000)
+    below = sum(power for index, power in enumerate(powers) if index * hertz_per_step < 200)
+    return SoundMeasurement(
+        samples=len(samples),
+        first=raw[0],
+        last=raw[-1],
+        peak=decibels(peak),
+        loudest_window=decibels(loudest),
+        attack_milliseconds=(arrives - begins) * 11 * 1000 / SOUND_SAMPLE_RATE,
+        above_4_khz_percent=100 * above / total,
+        below_200_hz_percent=100 * below / total,
+    )
+
+
+def check_sound(payload: bytes, cue: str) -> SoundMeasurement:
+    """Measure one sound and reject it when it breaks a limit."""
+
+    limits = SOUND_LIMITS.get(cue, SoundLimits())
+    found = measure_sound(payload, cue)
+    problems = {
+        "does not start and end at zero": found.first != 0 or found.last != 0,
+        f"peak is above {limits.peak} dBFS": found.peak > limits.peak,
+        f"loudest 50 ms are above {limits.loudest_window} dBFS": (
+            found.loudest_window > limits.loudest_window
+        ),
+        f"loudest 50 ms are below {limits.quietest_window} dBFS": (
+            found.loudest_window < limits.quietest_window
+        ),
+        f"starts faster than {limits.attack_milliseconds} ms": (
+            found.attack_milliseconds < limits.attack_milliseconds
+        ),
+        f"more than {limits.above_4_khz_percent}% of the energy is above 4 kHz": (
+            found.above_4_khz_percent > limits.above_4_khz_percent
+        ),
+        f"more than {limits.below_200_hz_percent}% of the energy is below 200 Hz": (
+            found.below_200_hz_percent > limits.below_200_hz_percent
+        ),
+    }
+    for problem, present in problems.items():
+        if present:
+            fail(f"sound {cue} {problem}: {found}")
+    return found
+
+
+def validate_provenance(asset: dict[str, Any], label: str, asset_root: Path) -> None:
+    """Check the fields that say who made a file, from what, and who reviewed it."""
+
+    if set(asset) != PROVENANCE_FIELDS:
+        fail(f"{label} must have exactly the agreed provenance fields")
+    require_string(asset["purpose"], f"{label}.purpose")
+    made_by = require_object(asset["madeBy"], f"{label}.madeBy")
+    if set(made_by) != {"tool", "version", "toolSha256"}:
+        fail(f"{label}.madeBy must name tool, version, and toolSha256")
+    tool = require_string(made_by["tool"], f"{label}.madeBy.tool")
+    require_string(made_by["version"], f"{label}.madeBy.version")
+    source = require_object(asset["input"], f"{label}.input")
+    if set(source) not in ({"path", "sha256"}, {"text", "sha256"}):
+        fail(f"{label}.input must be one path or one text with its digest")
+    if "path" in source:
+        relative = require_safe_path(source["path"], f"{label}.input.path")
+        input_path = asset_root.joinpath(*relative.parts)
+        if input_path.is_symlink() or not input_path.is_file():
+            fail(f"{label}.input.path is missing: {relative.as_posix()}")
+        input_digest = sha256(input_path)
+    else:
+        text = require_string(source["text"], f"{label}.input.text")
+        input_digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if source["sha256"] != input_digest:
+        fail(f"{label}.input.sha256 is stale")
+    if not isinstance(asset["reproducible"], bool):
+        fail(f"{label}.reproducible must be true or false")
+    if asset["reproducible"] and (
+        tool != SOUND_TOOL.relative_to(CASE).as_posix() or made_by["toolSha256"] != sha256(SOUND_TOOL)
+    ):
+        fail(f"{label}.madeBy.toolSha256 is stale")
+    require_date(asset["createdAt"], f"{label}.createdAt")
+    review = require_object(asset["review"], f"{label}.review")
+    if set(review) != {"by", "decision", "date"} or review["decision"] not in REVIEW_DECISIONS:
+        fail(f"{label}.review must have by, a known decision, and date")
+    if review["decision"] == "pending":
+        if review["by"] is not None or review["date"] is not None:
+            fail(f"{label}.review is pending, so it has no reviewer and no date")
+    else:
+        require_string(review["by"], f"{label}.review.by")
+        require_date(review["date"], f"{label}.review.date")
+    if review["decision"] == "remove":
+        fail(f"{label} still ships although its review says remove")
+
+
+def require_date(value: Any, label: str) -> None:
+    try:
+        date.fromisoformat(require_string(value, label))
+    except ValueError:
+        fail(f"{label} must be a date like 2026-12-24")
+
+
+def validate_sound_asset(asset: dict[str, Any], label: str, asset_root: Path, path: Path) -> None:
+    """Check one sound file or the cue sheet that describes all sounds."""
+
+    validate_provenance(asset, label, asset_root)
+    details = require_object(asset["details"], f"{label}.details")
+    if path.suffix == ".json":
+        if asset["kind"] != "sound-cue-sheet" or asset["path"] != SOUND_CUE_SHEET_PATH or details:
+            fail(f"{label} is not the one sound cue sheet")
+        return
+    cue = path.stem
+    if asset["kind"] != "sound-effect" or asset["id"] != f"sound-{cue}":
+        fail(f"{label} has the wrong kind or ID for {asset['path']}")
+    if asset["input"].get("path") != SOUND_CUE_SHEET_PATH or asset["reproducible"] is not True:
+        fail(f"{label} must be reproducible from {SOUND_CUE_SHEET_PATH}")
+    found = check_sound(path.read_bytes(), cue)
+    if details != sound_details(found):
+        fail(f"{label}.details differs from the file")
+
+
+def sound_details(found: SoundMeasurement) -> dict[str, int]:
+    return {
+        "sampleRateHertz": SOUND_SAMPLE_RATE,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": found.samples,
+    }
+
+
+def read_cue_sheet(asset_root: Path) -> dict[str, Any]:
+    return require_object(
+        json.loads((asset_root / SOUND_CUE_SHEET_PATH).read_text(encoding="utf-8")), "cue sheet"
+    )
+
+
+def required_sound_ids(asset_root: Path) -> set[str]:
+    """The sheet names the sounds, and each one needs a record. The game code checks the sheet."""
+
+    cues = require_array(read_cue_sheet(asset_root).get("cues"), "cue sheet.cues")
+    return {"sound-cues"} | {
+        "sound-" + require_string(require_object(cue, "cue").get("id"), "cue.id") for cue in cues
+    }
+
+
+def validate_sound_closure(asset_root: Path, sound_paths: set[str]) -> None:
+    """Every cue has one file, every file has one cue, and every effect exists."""
+
+    sheet = read_cue_sheet(asset_root)
+    cue_paths = {
+        require_string(require_object(cue, "cue").get("file"), "cue.file")
+        for cue in require_array(sheet.get("cues"), "cue sheet.cues")
+    }
+    if cue_paths != sound_paths:
+        fail(f"cue sheet and sound files differ: {sorted(cue_paths ^ sound_paths)}")
+    content = require_object(json.loads(RUNTIME_CONTENT.read_text(encoding="utf-8")), "runtime content")
+    known = {effect["id"] for effect in require_array(content.get("effects"), "content.effects")}
+    for binding in require_array(sheet.get("effects"), "cue sheet.effects"):
+        effect = require_object(binding, "cue sheet.effect").get("effect")
+        if effect not in known:
+            fail(f"cue sheet names an effect that the content pack lacks: {effect}")
+
+
+def refresh_sound_records() -> None:
+    """Write present digests into the sound records.
+
+    A review is about exact bytes. A changed file therefore gets a new date and
+    waits for a new review; an unchanged file keeps both.
+    """
+
+    asset_root = ASSET_ROOT
+    manifest = json.loads((asset_root / "manifest.json").read_text(encoding="utf-8"))
+    sheet_digest = sha256(asset_root / SOUND_CUE_SHEET_PATH)
+    for asset in manifest["assets"]:
+        if asset["kind"] not in ("sound-effect", "sound-cue-sheet"):
+            continue
+        path = asset_root / asset["path"]
+        digest = sha256(path)
+        if digest != asset["sha256"]:
+            asset["sha256"] = digest
+            asset["createdAt"] = date.today().isoformat()
+            asset["review"] = {"by": None, "decision": "pending", "date": None}
+        if asset["kind"] == "sound-effect":
+            asset["madeBy"]["toolSha256"] = sha256(SOUND_TOOL)
+            asset["input"]["sha256"] = sheet_digest
+            asset["details"] = sound_details(measure_sound(path.read_bytes(), asset["id"]))
+    write_manifest(asset_root, manifest)
+
+    # The package manifest repeats length and digest of each file that travels.
+    package = json.loads(PACKAGE_MANIFEST.read_text(encoding="utf-8"))
+    for entry in package["entries"]:
+        if entry["path"].startswith("assets/sounds/"):
+            path = CASE / entry["path"]
+            entry["byteLength"] = path.stat().st_size
+            entry["sha256"] = sha256(path)
+    PACKAGE_MANIFEST.write_text(
+        json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def minimal_dimension_exif(width: int, height: int) -> bytes:
     """Exact big-endian TIFF payload produced by the reviewed pack normalizer."""
     return bytes.fromhex(
@@ -510,18 +836,19 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         "boundary-boulder-model", "boundary-root-model", "boundary-thicket-model",
         "field-note-model", "field-note-opening-model", "field-note-open-model",
         "forge-relay-model", "forge-relay-switching-model", "forge-relay-active-model",
-        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "terrain",
+        "gate-winch-model", "gate-winch-turning-model", "gate-winch-active-model", "ivvy", "terrain",
         "vault-glyph-flame-model", "vault-glyph-flame-lighting-model", "vault-glyph-flame-active-model",
         "vault-glyph-leaf-model", "vault-glyph-leaf-lighting-model", "vault-glyph-leaf-active-model",
         "vault-glyph-moon-model", "vault-glyph-moon-lighting-model", "vault-glyph-moon-active-model",
         "vault-glyph-river-model", "vault-glyph-river-lighting-model", "vault-glyph-river-active-model",
     }
+    sound_ids = required_sound_ids(asset_root)
+    required_runtime_ids |= sound_ids
     if not required_runtime_ids.issubset(packaged_ids):
         missing = ", ".join(sorted(required_runtime_ids - set(packaged_ids)))
         fail(f"required runtime assets are missing: {missing}")
     if runtime.get("designOnlyAssets") != [
         "cutscene-editor",
-        "ivvy",
     ]:
         fail("design-only atlas inventory drifted without runtime review")
     for field in ("pathPolicy", "lifetimePolicy", "derivation"):
@@ -543,6 +870,7 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
     raw_assets = require_array(manifest.get("assets"), "assets")
     ids: set[str] = set()
     paths: set[str] = set()
+    sound_paths: set[str] = set()
     for index, raw_asset in enumerate(raw_assets):
         label = f"assets[{index}]"
         asset = require_object(raw_asset, label)
@@ -553,7 +881,9 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
 
         relative = require_safe_path(asset.get("path"), f"{label}.path")
         rendered_path = relative.as_posix()
-        if relative.suffix not in (".png", ".vox") or rendered_path in paths:
+        if (relative.suffix not in (".png", ".vox", ".wav") and rendered_path != SOUND_CUE_SHEET_PATH) or (
+            rendered_path in paths
+        ):
             fail(f"asset path is duplicate or unsupported: {rendered_path}")
         paths.add(rendered_path)
         path = asset_root.joinpath(*relative.parts)
@@ -569,6 +899,13 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
             fail(f"{label}.sha256 must be a lowercase SHA-256 digest")
         if sha256(path) != expected_hash:
             fail(f"asset hash mismatch: {rendered_path}")
+        if relative.suffix in (".wav", ".json"):
+            validate_sound_asset(asset, label, asset_root, path)
+            if asset["rights"] not in rights:
+                fail(f"asset {asset_id} references unknown rights record {asset['rights']}")
+            if relative.suffix == ".wav":
+                sound_paths.add(rendered_path)
+            continue
         width = require_positive_int(asset.get("width"), f"{label}.width")
         height = require_positive_int(asset.get("height"), f"{label}.height")
         if relative.suffix == ".vox":
@@ -614,9 +951,11 @@ def validate_asset_pack(asset_root: Path = ASSET_ROOT) -> int:
         elif asset_id in EXPECTED_GRID_CELLS:
             fail(f"atlas lost its semantic grid: {rendered_path}")
 
-    if not REQUIRED_ASSET_IDS.issubset(ids):
-        missing = ", ".join(sorted(REQUIRED_ASSET_IDS - ids))
+    required_ids = REQUIRED_ASSET_IDS | sound_ids
+    if not required_ids.issubset(ids):
+        missing = ", ".join(sorted(required_ids - ids))
         fail(f"required asset inventory is missing: {missing}")
+    validate_sound_closure(asset_root, sound_paths)
     if not set(packaged_ids).issubset(ids):
         missing = ", ".join(sorted(set(packaged_ids) - ids))
         fail(f"packaged runtime assets are absent from the asset inventory: {missing}")
@@ -687,6 +1026,88 @@ def expect_rejected(label: str, mutate: Callable[[Path], None]) -> None:
         fail(f"negative asset contract unexpectedly accepted {label}")
 
 
+def test_wave(samples: list[int], *, rate: int = SOUND_SAMPLE_RATE, channels: int = 1, bits: int = 16) -> bytes:
+    """Write a WAV file for a test; a wrong header value is the point of some tests."""
+
+    data = struct.pack(f"<{len(samples)}h", *samples)
+    frame = channels * bits // 8
+    return (
+        b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt "
+        + struct.pack("<IHHIIHH", 16, 1, channels, rate, rate * frame, frame, bits)
+        + b"data" + struct.pack("<I", len(data)) + data
+    )
+
+
+def test_tone(*, hertz: float = 600.0, peak: float = 9_000.0, attack: int = 300, quiet_tail: bool = True) -> list[int]:
+    """Return a 100 ms tone that keeps every limit unless one argument breaks it."""
+
+    count = 2_205
+    samples = []
+    for index in range(count):
+        strength = min(1.0, index / attack)
+        if quiet_tail:
+            strength *= (1.0 - index / count) ** 2
+        samples.append(round(peak * strength * math.sin(2 * math.pi * hertz * index / SOUND_SAMPLE_RATE)))
+    samples[0] = samples[-1] = 0
+    return samples
+
+
+def negative_sound_contracts() -> None:
+    """One bad file for each limit. The good file proves that nothing else is wrong."""
+
+    good = test_tone()
+    check_sound(test_wave(good), "mine")
+    bad: dict[str, tuple[bytes, str, str]] = {
+        "stereo": (test_wave(good + [0], channels=2), "mine", "must be mono"),
+        "other sample rate": (test_wave(good, rate=44_100), "mine", "must be mono"),
+        "8-bit": (test_wave(good, bits=8), "mine", "must be mono"),
+        "extra bytes": (test_wave(good) + b"LIST", "mine", "extra or missing bytes"),
+        "silence": (test_wave([0] * 100), "mine", "is silent"),
+        "first sample": (test_wave([40, *good[1:]]), "mine", "start and end at zero"),
+        "last sample": (test_wave([*good[:-1], 40]), "mine", "start and end at zero"),
+        "peak": (test_wave(test_tone(peak=19_000)), "mine", "peak is above -8.0"),
+        "menu peak": (test_wave(test_tone(peak=12_000)), "menu", "peak is above -12.0"),
+        "too loud": (
+            test_wave(test_tone(peak=12_500, quiet_tail=False)), "mine", "are above -12.0"
+        ),
+        "too quiet": (test_wave(test_tone(peak=1_500)), "mine", "are below -26.0"),
+        "sudden start": (test_wave(test_tone(attack=20)), "mine", "starts faster than 4.0"),
+        "sharp": (test_wave(test_tone(hertz=6_000)), "mine", "above 4 kHz"),
+        "dull": (test_wave(test_tone(hertz=100, attack=500)), "mine", "below 200 Hz"),
+    }
+    for name, (payload, cue, reason) in bad.items():
+        try:
+            check_sound(payload, cue)
+        except AssetValidationError as error:
+            if reason not in str(error):
+                fail(f"bad sound {name!r} failed for another reason: {error}")
+        else:
+            fail(f"bad sound {name!r} was accepted")
+
+    def change_record(change: Callable[[dict[str, Any]], None]) -> Callable[[Path], None]:
+        def mutate(asset_root: Path) -> None:
+            manifest = json.loads((asset_root / "manifest.json").read_text(encoding="utf-8"))
+            change(next(asset for asset in manifest["assets"] if asset["id"] == "sound-mine"))
+            write_manifest(asset_root, manifest)
+
+        return mutate
+
+    def forget_recipe(asset_root: Path) -> None:
+        path = asset_root / SOUND_CUE_SHEET_PATH
+        path.write_text(path.read_text(encoding="utf-8").replace('"noise": 190', '"noise": 191'), encoding="utf-8")
+
+    expect_rejected("sound without a purpose", change_record(lambda asset: asset.pop("purpose")))
+    expect_rejected("sound with an unknown field", change_record(lambda asset: asset.update(note="x")))
+    expect_rejected("stale synthesizer digest", change_record(lambda asset: asset["madeBy"].update(toolSha256="0" * 64)))
+    expect_rejected("stale recipe digest", change_record(lambda asset: asset["input"].update(sha256="0" * 64)))
+    expect_rejected("review without a reviewer", change_record(lambda asset: asset["review"].update(decision="keep")))
+    expect_rejected(
+        "sound that the owner removed",
+        change_record(lambda asset: asset.update(review={"by": "owner", "decision": "remove", "date": "2026-12-24"})),
+    )
+    expect_rejected("changed recipe without new records", forget_recipe)
+
+
 def negative_contracts() -> None:
     def add_sidecar(asset_root: Path) -> None:
         (asset_root / "private-family-photo.jpg").write_bytes(b"not admitted\n")
@@ -747,17 +1168,23 @@ def negative_contracts() -> None:
 
 
 def main() -> int:
+    if sys.argv[1:] not in ([], ["--refresh-sounds"]):
+        print("usage: check_assets.py [--refresh-sounds]", file=sys.stderr)
+        return 2
     try:
+        if sys.argv[1:]:
+            refresh_sound_records()
         count = validate_asset_pack()
         runtime_count = validate_runtime_cells()
         negative_contracts()
+        negative_sound_contracts()
     except (AssetValidationError, OSError, UnicodeError, ValueError) as error:
         print(f"caxecraft-assets: ERROR: {error}", file=sys.stderr)
         return 1
     print(
         "caxecraft-assets: OK: "
         f"{count} exact offline primary-source assets, {runtime_count} runtime atlas bindings, semantic atlas grids, complete file inventory, "
-        "minimal metadata, repository-scoped privacy records, and negative mutations passed"
+        "minimal metadata, bounded sounds, repository-scoped privacy records, and negative mutations passed"
     )
     return 0
 

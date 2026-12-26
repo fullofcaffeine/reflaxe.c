@@ -460,9 +460,9 @@ class CBodyStringMapRegistry {
 	/** Recover the exact key/value arguments from Map or concrete StringMap typing. */
 	public static function mapParameters(type:Type):Null<Array<Type>>
 		return switch type {
-			case TAbstract(reference, parameters) if (isMapAbstract(reference.get())):
+			case TAbstract(reference, parameters) if (isMapAbstract(reference)):
 				parameters.length == 1 ? [ContextStringType.value(), parameters[0]] : parameters;
-			case TInst(reference, parameters) if (isPath(reference.get().pack, reference.get().name, ["haxe", "ds"], "StringMap")):
+			case TInst(reference, parameters) if (reference.toString() == "haxe.ds.StringMap"):
 				[ContextStringType.value()].concat(parameters);
 			case TMono(reference):
 				final resolved = reference.get();
@@ -478,16 +478,13 @@ class CBodyStringMapRegistry {
 
 	static function isString(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TInst(reference, _): isPath(reference.get().pack, reference.get().name, [], "String");
-			case TAbstract(reference, _): isPath(reference.get().pack, reference.get().name, [], "String");
+			case TInst(reference, _): reference.toString() == "String";
+			case TAbstract(reference, _): reference.toString() == "String";
 			case _: false;
 		};
 
-	static function isPath(pack:Array<String>, name:String, expectedPack:Array<String>, expectedName:String):Bool
-		return name == expectedName && pack.join(".") == expectedPack.join(".");
-
-	static function isMapAbstract(value:AbstractType):Bool
-		return value.name == "Map" && (value.pack.length == 0 || value.pack.join(".") == "haxe.ds");
+	static function isMapAbstract(reference:Ref<AbstractType>):Bool
+		return reference.toString() == "Map" || reference.toString() == "haxe.ds.Map";
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
@@ -517,8 +514,7 @@ private class ContextStringType {
 class CBodyStringMapRecognition {
 	/** True only for Haxe's concrete `haxe.ds.StringMap` implementation class. */
 	public static function isStringMap(reference:Ref<ClassType>):Bool {
-		final value = reference.get();
-		return value.pack.join(".") == "haxe.ds" && value.name == "StringMap";
+		return reference.toString() == "haxe.ds.StringMap";
 	}
 
 	/**
@@ -531,7 +527,7 @@ class CBodyStringMapRecognition {
 	**/
 	public static function isIMapType(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TInst(reference, _): final value = reference.get(); value.pack.join(".") == "haxe" && value.name == "IMap";
+			case TInst(reference, _): reference.toString() == "haxe.IMap";
 			case _: false;
 		};
 }

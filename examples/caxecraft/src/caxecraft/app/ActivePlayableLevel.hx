@@ -10,6 +10,7 @@ import caxecraft.content.LoadedContentGeneration.LoadedContentGenerationTrace;
 import caxecraft.content.LoadedContentGeneration.LoadedActorBinding;
 import caxecraft.content.LoadedContentGeneration.LoadedStatefulObjectBinding;
 import caxecraft.content.LevelContentResolver.StatefulObjectBounds;
+import caxecraft.content.ResolvedLevelPlan.ResolvedSpeakerPresentation;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
 import caxecraft.domain.EntityId;
@@ -34,12 +35,6 @@ import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 **/
 /** Why a complete runtime level cannot satisfy the current playable shell. */
 enum PlayableLevelPreparationError {
-	/** The current fixed HUD has no dialogue actor to present. */
-	DialogueActorMissing;
-
-	/** The admitted playable renderer currently requires one water presentation. */
-	FluidPresentationMissing;
-
 	/** The first renderer can draw only one connected presentation cell. */
 	FluidPresentationAmbiguous(firstCell:Int, otherCell:Int);
 }
@@ -163,6 +158,7 @@ final class PlayableLevelView {
 	final levelPresentation:RuntimeLevelPresentation;
 	final sourcePath:String;
 	final dialogueActors:Array<PlayableDialogueActor>;
+	final absentSpeakers:Array<ResolvedSpeakerPresentation>;
 	final statefulObjects:Array<LoadedStatefulObjectBinding>;
 	final enemies:Array<PlayableEnemyActor>;
 	final items:Array<LoadedWorldItem>;
@@ -177,6 +173,7 @@ final class PlayableLevelView {
 		levelPresentation = candidate.presentation();
 		sourcePath = candidate.receipt().logicalPath;
 		dialogueActors = loadedDialogueActors.copy();
+		absentSpeakers = loadedGeneration.presentation().speakerRequests();
 		statefulObjects = loadedStatefulObjects.copy();
 		enemies = loadedEnemies.copy();
 		items = loadedItems.copy();
@@ -328,21 +325,34 @@ final class PlayableLevelView {
 	public inline function dialogueActorPresentationCellAt(index:Int):Int
 		return dialogueActors[index].presentationCellIndex;
 
-	/** Find the atlas selected for one authored dialogue speaker, or empty text when absent. */
+	/**
+		Find the atlas for one dialogue speaker, or empty text when it has none.
+
+		A placed actor answers first. A speaker without an object answers from the
+		character that its speaker record names.
+	**/
 	public function dialogueActorPresentationAsset(id:Null<ScenarioId>):String {
 		if (id != null)
 			for (actor in dialogueActors)
 				if (actor.authoredId.text() == id.text())
 					return actor.presentationAsset;
+		if (id != null)
+			for (speaker in absentSpeakers)
+				if (speaker.authoredId.text() == id.text())
+					return speaker.asset;
 		return "";
 	}
 
-	/** Find the atlas cell selected for one authored speaker, or -1 when absent. */
+	/** Find the atlas cell for the same speaker, or -1 when it has none. */
 	public function dialogueActorPresentationCell(id:Null<ScenarioId>):Int {
 		if (id != null)
 			for (actor in dialogueActors)
 				if (actor.authoredId.text() == id.text())
 					return actor.presentationCellIndex;
+		if (id != null)
+			for (speaker in absentSpeakers)
+				if (speaker.authoredId.text() == id.text())
+					return speaker.cellIndex;
 		return -1;
 	}
 
@@ -515,13 +525,11 @@ final class ActivePlayableLevel {
 		final actorBindings = candidate.generation().actorBindings();
 		final dialogueActors = collectDialogueActors(actorBindings);
 		final enemies = collectEnemyActors(actorBindings);
-		if (dialogueActors.length == 0)
-			return PlayableLevelNotPrepared(DialogueActorMissing);
 
 		final fluidPresentation = candidate.generation().presentation().fluidRequests();
-		if (fluidPresentation.length == 0)
-			return PlayableLevelNotPrepared(FluidPresentationMissing);
-		final waterPresentationCell = fluidPresentation[0].cellIndex;
+		// A dry level has no water to draw, so it needs no atlas cell. Characters
+		// are optional too: a child may start with an empty meadow.
+		final waterPresentationCell = fluidPresentation.length == 0 ? -1 : fluidPresentation[0].cellIndex;
 		for (request in fluidPresentation)
 			if (request.cellIndex != waterPresentationCell)
 				return PlayableLevelNotPrepared(FluidPresentationAmbiguous(waterPresentationCell, request.cellIndex));

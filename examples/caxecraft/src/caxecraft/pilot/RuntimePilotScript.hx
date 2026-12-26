@@ -577,6 +577,8 @@ final class RuntimePilotScript {
 			return KnownRuntimePilotAction(PilotAction.MenuNext);
 		if (value == "menu-confirm")
 			return KnownRuntimePilotAction(PilotAction.MenuConfirm);
+		if (value == "change-language")
+			return KnownRuntimePilotAction(PilotAction.ChangeLanguage);
 		if (value == "quit")
 			return KnownRuntimePilotAction(PilotAction.Quit);
 		return UnknownRuntimePilotAction;

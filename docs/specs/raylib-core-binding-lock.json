@@ -3273,7 +3273,7 @@
       {
         "family": "remaining-resource-owning-apis",
         "owner": "haxe_c-xge.10",
-        "reason": "The selected raw Texture2D and Model load/draw/unload families have explicit owner contracts; images, fonts, shaders, audio, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof."
+        "reason": "The selected raw Texture2D and Model load/draw/unload families have explicit owner contracts; images, fonts, shaders, file buffers, and semantic owned-resource helpers still need their own paired lifetime and cleanup proof. Short sound effects have their own optional selection in raylib-audio-selection.json."
       },
       {
         "family": "compound-literal-color-macros",
@@ -3316,7 +3316,7 @@
         "validate": "IsModelValid"
       }
     ],
-    "sha256": "1f9d85342b052321af386c4dca27fdf28fc0492e86b492fdfdf050d9f9d12326"
+    "sha256": "1012c5cd8eba096dace8eecde5eed4b39a29773e215406853545ae8757e263af"
   },
   "upstream": {
     "apiVersion": 600,

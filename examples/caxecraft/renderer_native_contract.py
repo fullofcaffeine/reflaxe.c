@@ -26,9 +26,11 @@ from typing import Mapping
 from scripts.raylib import provision
 
 # Canonical JSON identity of the reviewed lock; formatting is not policy.
-REVIEWED_LOCK_SHA256 = "1c127fc0a393497d9d278e79448fbfd3950bce35b15c619a162e62acf3aaeba9"
+REVIEWED_LOCK_SHA256 = "773be12bd462677eefec3535c3d5bc1186230997f78bab0ea4bffc3fedc4f6d7"
 # Reviewed rcore recipe at locked dbc56a87; all six library units share this
-# vector. Changes require reviewing the software draw closure again.
+# vector. Changes require reviewing the software draw closure again. The software
+# library contains no audio: SUPPORT_MODULE_RAUDIO is absent here on purpose, and
+# raudio.c therefore compiles to an empty unit. Only the desktop library has it.
 REVIEWED_DEFINES = (
     '-DEXTERNAL_CONFIG_FLAGS',
     '-DGRAPHICS_API_OPENGL_SOFTWARE',

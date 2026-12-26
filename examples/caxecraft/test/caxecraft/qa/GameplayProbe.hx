@@ -20,11 +20,17 @@ import caxecraft.domain.Vitals.revive as reviveVitals;
 import caxecraft.domain.Vitals.start as startVitals;
 import caxecraft.domain.Vitals.startAt as startVitalsAt;
 import caxecraft.domain.Vitals.step as stepVitals;
-import caxecraft.gameplay.BerryDrop.collectAmount as collectBerryDropAmount;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.isInRange as berryDropIsInRange;
+import caxecraft.gameplay.ItemDrop.collectAmount as collectItemDropAmount;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.isInRange as itemDropIsInRange;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
 import caxecraft.gameplay.Inventory;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.ItemUse;
+import caxecraft.gameplay.StarterKit.starterInventory;
+import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
+import caxecraft.qa.FocusedContentFixture.holding;
+import caxecraft.qa.FocusedContentFixture.testItem;
+import caxecraft.scenario.ContentId;
 import caxecraft.gameplay.Mossling;
 import caxecraft.gameplay.MosslingMode;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
@@ -62,27 +68,31 @@ final class GameplayProbe {
 		// The same operation runs here under Eval and in the native Raylib pilot.
 		// Checking capacity before removal is what makes a rejected mine lossless.
 		final minedCoordinate = World.coord(16, 4, 16);
-		var miningInventory = Inventory.starter();
-		final grassBeforeMining = miningInventory.grass;
-		var mining = attemptMining(cells, minedCoordinate, miningInventory);
+		final registry = new FocusedContentRegistry();
+		final grass = testItem("grass", PlaceBlock, Grass);
+		final berries = registry.itemDefinition(new ContentId("caxecraft:berries"));
+		require(berries != null, "fixture defines its recovery item");
+		var miningInventory = holding(grass, 16);
+		final grassBeforeMining = Inventory.countItem(miningInventory, grass.id);
+		var mining = attemptMining(cells, minedCoordinate, miningInventory, grass);
 		miningInventory = mining.inventory;
 		require(mining.outcome == MiningOutcome.Collected
 			&& World.query(cells, minedCoordinate) == caxecraft.domain.BlockKind.Air
-			&& miningInventory.grass == grassBeforeMining + 1,
+			&& Inventory.countItem(miningInventory, grass.id) == grassBeforeMining + 1,
 			"available capacity moves exactly one block into its matching stack");
 		require(World.replace(cells, minedCoordinate, caxecraft.domain.BlockKind.Grass), "mining fixture restores its grass block");
-		final fullMiningInventory = Inventory.make(0, Inventory.MAX_STACK, 0, 0, 0, 0, 0, 0, 0);
-		mining = attemptMining(cells, minedCoordinate, fullMiningInventory);
+		final fullMiningInventory = holding(grass, grass.maximumStack);
+		mining = attemptMining(cells, minedCoordinate, fullMiningInventory, grass);
 		require(mining.outcome == MiningOutcome.InventoryFull
 			&& mining.inventory == fullMiningInventory
 			&& World.query(cells, minedCoordinate) == caxecraft.domain.BlockKind.Grass,
 			"full matching stack leaves both the block and inventory unchanged");
-		final bedrockMining = attemptMining(cells, World.coord(16, 0, 16), fullMiningInventory);
+		final bedrockMining = attemptMining(cells, World.coord(16, 0, 16), fullMiningInventory, null);
 		require(bedrockMining.outcome == MiningOutcome.BlockUnavailable
 			&& World.query(cells, World.coord(16, 0, 16)) == caxecraft.domain.BlockKind.Bedrock,
 			"immutable bedrock remains a separate non-capacity outcome");
 
-		var inventory = Inventory.starter();
+		var inventory = starterInventory(registry);
 
 		var mossling = Mossling.start(view, 12.5, 12.5);
 		final initialX = mossling.x;
@@ -132,7 +142,7 @@ final class GameplayProbe {
 		var combatTarget = startCharacter(EntityId.fromValidatedStorageCode(2), createCharacterBody(target.x, target.y, target.z), standardAquaticProfile(),
 			target.health);
 		inventory = Inventory.select(inventory, 4);
-		require(Inventory.selectedIs(inventory, ItemKind.CopperSword), "combat asks for a semantic sword rather than a slot number");
+		require(Inventory.selectedUse(inventory) == ItemUse.MeleeSword, "combat asks for a semantic sword rather than a slot number");
 		require(Mossling.canStrike(target, 10.5, 12.5, 1.0, 0.0), "near aimed sword reaches Mossling");
 		require(!Mossling.canStrike(target, 10.5, 12.5, -1.0, 0.0), "sword does not strike behind player");
 		var swordCombat = startSwordCombat();
@@ -160,24 +170,31 @@ final class GameplayProbe {
 
 		combatTarget = startCharacter(EntityId.fromValidatedStorageCode(2), createCharacterBody(target.x, target.y, target.z), standardAquaticProfile(),
 			target.health);
-		var drop = berryDropFromDefeatedCharacter(combatTarget, 2);
+		var drop = itemDropFromDefeatedCharacter(combatTarget, berries, 2);
 		require(drop.active && drop.amount == 2, "defeat creates one visible berry drop");
-		require(berryDropIsInRange(drop, drop.x, drop.y, drop.z), "near player can collect drop");
-		final berriesBeforeDrop = inventory.berries;
-		inventory = Inventory.collectItem(inventory, ItemKind.Berries, drop.amount);
-		drop = collectBerryDropAmount(drop, drop.amount);
-		require(!drop.active && inventory.berries == berriesBeforeDrop + 2, "drop collection is one-time and explicit");
+		require(itemDropIsInRange(drop, drop.x, drop.y, drop.z), "near player can collect drop");
+		final berriesBeforeDrop = Inventory.countItem(inventory, berries.id);
+		inventory = Inventory.collectItem(inventory, berries, drop.amount);
+		drop = collectItemDropAmount(drop, drop.amount);
+		require(!drop.active
+			&& Inventory.countItem(inventory, berries.id) == berriesBeforeDrop + 2, "drop collection is one-time and explicit");
 
-		var partialDrop = berryDropFromDefeatedCharacter(combatTarget, 2);
-		var nearlyFull = Inventory.make(5, 0, 0, 0, 0, 0, Inventory.MAX_STACK - 1, 0, 0);
-		final acceptedDrop = Inventory.acceptedAmount(nearlyFull, ItemKind.Berries, partialDrop.amount);
-		nearlyFull = Inventory.collectItem(nearlyFull, ItemKind.Berries, acceptedDrop);
-		partialDrop = collectBerryDropAmount(partialDrop, acceptedDrop);
-		require(acceptedDrop == 1 && nearlyFull.berries == Inventory.MAX_STACK && partialDrop.active && partialDrop.amount == 1,
+		var partialDrop = itemDropFromDefeatedCharacter(combatTarget, berries, 2);
+		var nearlyFull = holding(berries, berries.maximumStack - 1);
+		final acceptedDrop = Inventory.acceptedAmount(nearlyFull, berries, partialDrop.amount);
+		nearlyFull = Inventory.collectItem(nearlyFull, berries, acceptedDrop);
+		partialDrop = collectItemDropAmount(partialDrop, acceptedDrop);
+		require(acceptedDrop == 1
+			&& Inventory.countItem(nearlyFull, berries.id) == berries.maximumStack
+			&& partialDrop.active
+			&& partialDrop.amount == 1,
 			"partial pickup leaves the uncollected berry visible");
-		final fullAcceptedDrop = Inventory.acceptedAmount(nearlyFull, ItemKind.Berries, partialDrop.amount);
+		final fullAcceptedDrop = Inventory.acceptedAmount(nearlyFull, berries, partialDrop.amount);
 		require(fullAcceptedDrop == 0
-			&& collectBerryDropAmount(partialDrop, fullAcceptedDrop) == partialDrop, "full stack cannot destroy the remaining drop");
+			&& collectItemDropAmount(partialDrop, fullAcceptedDrop) == partialDrop, "full stack cannot destroy the remaining drop");
+
+		final pile = withItemDrop(withItemDrop([], partialDrop), partialDrop);
+		require(pile.length == 1 && pile[0].amount == 2, "equal items at one place form one pile without losing any");
 
 		var vitals = startVitals();
 		vitals = applyVitalsAttack(vitals, true);
@@ -190,21 +207,21 @@ final class GameplayProbe {
 
 		inventory = Inventory.select(inventory, 5);
 		vitals = startVitalsAt(MAX_HEALTH - BERRY_HEALTH);
-		final berriesBeforeRecovery = inventory.berries;
+		final berriesBeforeRecovery = Inventory.countItem(inventory, berries.id);
 		final safeTicksBeforeRecovery = vitals.safeTicks;
 		var recoveryDecision = decideRecovery(inventory, vitals);
 		require(recoveryDecision == RecoveryDecision.UseBerries, "damaged player can use selected berries");
 		require(recoverVitals(startVitalsAt(MAX_HEALTH - 1), BERRY_HEALTH).health == MAX_HEALTH, "recovery clamps an amount larger than the remaining health");
 		inventory = applyRecoveryInventory(recoveryDecision, inventory);
 		vitals = applyRecoveryVitals(recoveryDecision, vitals);
-		require(inventory.berries == berriesBeforeRecovery - 1
+		require(Inventory.countItem(inventory, berries.id) == berriesBeforeRecovery - 1
 			&& vitals.health == MAX_HEALTH
 			&& vitals.safeTicks == safeTicksBeforeRecovery,
 			"berries restore one heart without changing damage safety");
 		recoveryDecision = decideRecovery(inventory, vitals);
 		require(recoveryDecision == RecoveryDecision.HealthAlreadyFull && applyRecoveryInventory(recoveryDecision, inventory) == inventory,
 			"full health preserves the berry stack");
-		final emptyRecovery = Inventory.make(5, 0, 0, 0, 0, 0, 0, 0, 0);
+		final emptyRecovery = holding(berries, 0);
 		require(decideRecovery(emptyRecovery, startVitalsAt(2)) == RecoveryDecision.RecoveryStackEmpty, "empty berry stack is explicit");
 		require(decideRecovery(Inventory.select(inventory, 0), startVitalsAt(2)) == RecoveryDecision.NotRecoveryItem,
 			"block placement remains a separate secondary action");

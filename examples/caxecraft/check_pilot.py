@@ -67,8 +67,10 @@ class PilotFailure(RuntimeError):
 def check_agent_terminal_response() -> None:
     """Read one final reply from a bounded, ordered checkpoint stream."""
 
-    def read_fixture(values: list[dict[str, object]], state: playable.AgentResponseState) -> dict[str, object]:
-        payload = ("native startup log\n" + "".join(
+    def read_fixture(
+        values: list[dict[str, object]], state: playable.AgentResponseState, log: str = "native startup log\n",
+    ) -> dict[str, object]:
+        payload = (log + "".join(
             "CAXECRAFT_AGENT_OBSERVATION=" + json.dumps(value, ensure_ascii=False) + "\n"
             for value in values
         )).encode("utf-8")
@@ -106,6 +108,13 @@ def check_agent_terminal_response() -> None:
     next_response = {**terminal, "sequence": 3}
     if read_fixture([next_response], state) != next_response:
         raise PilotFailure("live observation order did not survive the next batch")
+    # An agent cannot hear, so the reply names each sound that a player would hear.
+    heard = read_fixture(
+        [{**checkpoint, "sequence": 4}, {**terminal, "sequence": 5}], state,
+        log="caxecraft: sound-cue=mine\ncaxecraft: sound-cue=pick-up\n",
+    )
+    if heard != {**terminal, "sequence": 5, "soundCues": ["mine", "pick-up"]}:
+        raise PilotFailure("the live response lost the names of the sound cues")
 
     missing_marker = {key: value for key, value in terminal.items() if key != "terminal"}
     malformed = (
@@ -152,6 +161,31 @@ def check_agent_terminal_response() -> None:
                 raise
         else:
             raise PilotFailure(f"live response omitted its {expected_error} bound")
+
+
+def check_pilot_sound_log() -> None:
+    """A pilot is silent, so its log must show the right cues and one closed sound owner."""
+
+    cue = "caxecraft: sound-cue="
+    closed = "caxecraft: sound-closed\n"
+    playable.require_pilot_sounds("launch-smoke", closed, "fixture")
+    playable.require_pilot_sounds(
+        "move-jump-edit", f"{cue}mine\nother\n{cue}pick-up\n{cue}place\n{closed}", "fixture"
+    )
+    for log, expected_error in (
+        (f"{cue}mine\n{cue}mine\n{closed}", "sound cues"),
+        (f"{cue}place\n{cue}mine\n{closed}", "sound cues"),
+        (f"{cue}mine\n{cue}place\n", "close"),
+        (f"{cue}mine\n{closed}{cue}place\n", "close"),
+        (f"{cue}mine\n{cue}place\n{closed}{closed}", "close"),
+    ):
+        try:
+            playable.require_pilot_sounds("move-jump-edit", log, "fixture")
+        except playable.PlayFailure as error:
+            if expected_error not in str(error):
+                raise PilotFailure(f"pilot sound log failed for the wrong reason: {error}") from error
+        else:
+            raise PilotFailure(f"pilot sound log admitted a wrong log: {log!r}")
 
 
 def check_pilot_catalog_authority() -> None:
@@ -612,8 +646,14 @@ def check_outer_application_boundary() -> None:
         "var session = frameLevelOwner.session();",
         "public function run():Void",
         "Raylib.InitWindow(",
-        "while (!quit && !Raylib.WindowShouldClose())",
+        "while (!quit) {",
+        "if (Raylib.WindowShouldClose())",
         "Raylib.CloseWindow();",
+        # A click on the window button must ask while a world has unsaved work.
+        "openWorld.mayCloseGame()",
+        # A broken level must end Test Play, not the game with its open draft.
+        "pausePressed || closeRequested || levelFault)",
+        "if (levelFault && levelFaultClosesGame(screen))",
     ):
         if required not in app:
             raise PilotFailure(f"CaxecraftApp lost native lifetime marker {required!r}")
@@ -758,6 +798,7 @@ def run_probe(locale: str) -> str:
 def main() -> int:
     try:
         check_pilot_catalog_authority()
+        check_pilot_sound_log()
         check_domain_runner_failure_path()
         check_target_neutral_boundary()
         check_hud_presentation_boundary()

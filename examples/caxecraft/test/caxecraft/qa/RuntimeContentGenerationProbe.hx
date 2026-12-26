@@ -117,7 +117,7 @@ function selfCheck():Int {
 	if (candidate.generationId().value() != 1
 		|| candidate.registry().semanticProof() != 132089
 		|| candidate.catalog().text(LocaleCursor.Locale1, UiMessage.MenuAdventure).length == 0
-		|| candidate.level().generation().semanticTrace().worldState != -1465000778)
+		|| candidate.level().generation().semanticTrace().worldState != 175015373)
 		return 17;
 	final selected = active.generation();
 	final receipt = selected.receipt();
@@ -135,7 +135,7 @@ function selfCheck():Int {
 	return traceGenerationId == 2
 		&& tracePack == 132089
 		&& traceUi > selected.catalog().localeCount() * 10
-		&& traceWorldState == -1465000778
+		&& traceWorldState == 175015373
 		&& traceSourceBytes > 0 ? 0 : 10;
 }
 

@@ -211,7 +211,7 @@ final class GameSession {
 	public function tick(input:GameTickInput):GameTickResult;
 	public function view():GameView;
 	public function worldView():WorldView;
-	public function mineTerrain(coord:BlockCoord, inventory:InventoryState):MiningResult;
+	public function mineTerrain(coord:BlockCoord, inventory:InventoryState, drop:Null<ItemDefinition>):MiningResult;
 	public function placeTerrain(coord:BlockCoord, kind:BlockKind):Bool;
 }
 ```
@@ -248,6 +248,15 @@ read the bound character -> run the shared mechanic -> commit by stable ID
                          -> return the accepted post-state
 ```
 
+The hotbar crosses `tick` in the same way. `GameTickInput` lends the current
+`InventoryState` to CaxeFlow, and `GameTickResult` returns it after give and
+take actions. The rules keep no second copy of the player's items.
+`GameTickResult.itemDrops` carries the part of a gift that did not fit, and the
+application adds it to the drops that defeated enemies leave. Each drop records
+whether it was a gift. After each tick, `GameSession.settleGifts` lets a gift fall
+when its support is gone. At a level change, `PlayerBelongings` takes only the gifts
+along, as plain item stacks.
+
 Recovery still accepts and returns the current immutable `InventoryState`
 because inventory has not yet moved into runtime actor composition. It commits
 health before returning the consumed stack, so a failed character commit cannot
@@ -280,6 +289,38 @@ that binding is unavailable or a stable-ID commit fails. Normal no-ops, such as
 trying an inactive item slot or recovering at full health, remain successfully
 resolved and carry their specific typed outcome instead of pretending that the
 session itself failed.
+
+A mistake in a level must not close the game, so two level problems have a
+defined result. The session keeps the facts, and `LevelProblem.hx` turns them
+into one short message from `locales/ui.json` and one full line for the log.
+
+- **A rule faults.** All rules of that level stop. `ruleFailure()` returns the
+  rule and the reason. Movement, water, fights, mining, placing, items, defeat,
+  and return go on, and their rule events are dropped. Doors, talks, goals, and
+  exits belong to rules, so they stop. After the message a small sign stays on the
+  screen, because a silent exit would look like the player's fault. The player
+  leaves through Pause, then Enter (top gamepad button). Pause offers this only
+  while `hasLevelProblem()` is true, because a healthy level would lose its progress.
+  In Adventure the menu starts the same level again with fresh rules. The player
+  gets back the belongings and the hotbar from the arrival in that level
+  (`LevelStart`), so a key that the broken run used is there again. Blocks that the
+  player placed there go away, and Pause says so. In Creative the
+  menu goes back to the same stopped level, so that nobody loses a building. The
+  text there promises no new start, and it warns that an adventure erases the
+  building. The campaign menu warns again, because the adventure starts there
+  (`campaignMenuNotice`).
+- **The next level cannot load.** The player stays in the present level.
+  `keepExitOpen()` remembers the exit and its place. When the player walks away
+  and comes back, `GameTickResult.exitRequest` asks for the same exit again. Each
+  broken exit of a level waits by itself. The
+  rule that opened the exit does not run twice, so its gifts cannot come twice.
+
+A rule event that does not fit in the current tick also gives a message. The
+action did not happen, and the player can try it again. Test Play never leaves its
+level, so an exit there gives a message with the name of the exit.
+
+A message can be read for ten seconds. Time behind a talk, a pause, or a defeat does
+not count, because those panels cover the message (`levelProblemIsVisible`).
 The first presentation-owned `HudView` is also shipped: `CaxecraftApp` constructs it
 from committed values after fixed updates, and HUD drawing receives that value
 instead of a long positional parameter list. It is still a migration seam, not
@@ -327,9 +368,18 @@ final class EntityStore {
 
 `EntityStore` owns each `Character` exactly once. `PlayerAgent` binds human
 input, camera, and player-only policy to a character ID; it does not own a
-second copy of that character. An NPC or companion binds the same character
-model to an artificial-intelligence, dialogue, companion, or scripted
-controller. Empty equipment, a disabled combat profile, water immunity, or no
+second copy of that character. An NPC binds the same character
+model to an artificial-intelligence, dialogue, or scripted
+controller.
+
+A companion is a deliberate exception. `caxecraft.domain.Companion` owns one plain
+record beside the characters, and `GameSession.stepCompanion` advances it once per
+tick. It uses the shared collision and water rules, but it is not a `Character`.
+Thus it has no health, no target identity, and no box that stops the player, and
+no trigger zone sees it. A character would bring all of these, and each system
+would then need a rule to ignore the companion.
+
+For characters, empty equipment, a disabled combat profile, water immunity, or no
 usable inventory are ordinary validated capability states, not reasons to
 create another movement, weapon, life, or water implementation. The exact
 component names and storage are earned by vertical migrations. Inventory,
@@ -412,7 +462,7 @@ Runtime entities instead have:
 - registered behavior and presentation profiles; and
 - mutable state owned by an actor store or cohesive actor instance.
 
-Nia, the Fallskeeper, Ivvy, Mosslings, and Browser become authored compositions
+Nia, the Fallskeeper, Mosslings, and Browser become authored compositions
 of capabilities. Avoid a record with dozens of unrelated nullable fields. Start
 with the smallest closed roles and component groups the shipped game needs.
 Storage may later evolve behind `ActorStore` without changing content files.

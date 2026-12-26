@@ -239,6 +239,38 @@
       "bundled": false,
       "paths": [],
       "localLicenseFiles": []
+    },
+    {
+      "id": "raylib-miniaudio",
+      "name": "miniaudio",
+      "role": "audio-code-inside-the-desktop-raylib-library",
+      "usage": "external-application-native-dependency-not-redistributed",
+      "selectionStatus": "content-pinned-inside-the-raylib-source-tree",
+      "version": "0.11.24",
+      "sourceRevision": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+      "observedRevision": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+      "upstreamUrl": "https://github.com/mackron/miniaudio",
+      "licenseExpression": "Unlicense OR MIT-0",
+      "licenseUrl": "https://github.com/raysan5/raylib/blob/dbc56a87da87d973a9c5baa4e7438a9d20121d28/src/external/miniaudio.h",
+      "bundled": false,
+      "paths": [],
+      "localLicenseFiles": []
+    },
+    {
+      "id": "raylib-dr-wav",
+      "name": "dr_wav",
+      "role": "audio-code-inside-the-desktop-raylib-library",
+      "usage": "external-application-native-dependency-not-redistributed",
+      "selectionStatus": "content-pinned-inside-the-raylib-source-tree",
+      "version": "0.14.5",
+      "sourceRevision": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+      "observedRevision": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+      "upstreamUrl": "https://github.com/mackron/dr_libs",
+      "licenseExpression": "Unlicense OR MIT-0",
+      "licenseUrl": "https://github.com/raysan5/raylib/blob/dbc56a87da87d973a9c5baa4e7438a9d20121d28/src/external/dr_wav.h",
+      "bundled": false,
+      "paths": [],
+      "localLicenseFiles": []
     }
   ],
   "derivedSourcePolicies": [

@@ -95,11 +95,11 @@ final class RuntimeTextureAtlasCatalog {
 	}
 
 	/** Draw one authored atlas cell as a world billboard when this catalog owns the asset. */
-	public function drawSprite(camera:Camera3D, asset:String, cellIndex:Int, position:Vector3, width:Float, height:Float):Bool {
+	public function drawSprite(camera:Camera3D, asset:String, cellIndex:Int, position:Vector3, width:Float, height:Float, mirrored:Bool = false):Bool {
 		final atlas = find(asset);
 		if (atlas == null)
 			return false;
-		CaxecraftAtlas.drawAtlasSprite(camera, atlas.texture, cellIndex, atlas.columns, atlas.rows, position, width, height);
+		CaxecraftAtlas.drawAtlasSprite(camera, atlas.texture, cellIndex, atlas.columns, atlas.rows, position, width, height, mirrored);
 		return true;
 	}
 

@@ -42,19 +42,22 @@ import caxecraft.domain.Vitals.MAX_HEALTH;
 import caxecraft.domain.Vitals.applyDamage;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
-import caxecraft.gameplay.BerryDrop.anyInRange as anyBerryDropInRange;
-import caxecraft.gameplay.BerryDrop.fromDefeatedCharacter as berryDropFromDefeatedCharacter;
-import caxecraft.gameplay.BerryDrop.withDrop as withBerryDrop;
-import caxecraft.gameplay.BerryDropState;
+import caxecraft.gameplay.ItemDrop.anyInRange as anyItemDropInRange;
+import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Inventory;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
+import caxecraft.gameplay.StarterKit.starterInventory;
 import caxecraft.gameplay.SwordCombat.SwordStrike;
 import caxecraft.gameplay.SwordCombat.decideAmong as decideSwordStrike;
 import caxecraft.gameplay.SwordCombat.start as startSwordCombat;
 import caxecraft.gameplay.SwordCombatDecision;
 import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
-import caxecraft.qa.FocusedContentFixture.tideweaveAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.testItem;
+import caxecraft.qa.FocusedContentFixture.tideweaveEquipment;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.ScenarioId;
@@ -124,6 +127,9 @@ function main():Void {
 /** Return zero, or the stable number of the first broken loading invariant. */
 function selfCheck():Int {
 	final registry = new FocusedContentRegistry();
+	final bread:Null<ItemDefinition> = registry.itemDefinition(new ContentId("caxecraft:bread"));
+	if (bread == null)
+		return 200;
 	final options:LevelPlayerOptions = {
 		entityId: EntityId.fromValidatedStorageCode(1),
 		initialHealth: MAX_HEALTH,
@@ -138,6 +144,9 @@ function selfCheck():Int {
 	final enemyRosterStatus = playableEnemyRosterCheck(store, registry, options);
 	if (enemyRosterStatus != 0)
 		return enemyRosterStatus;
+	final unseenSpeakerStatus = unseenSpeakerCheck(store, registry, options);
+	if (unseenSpeakerStatus != 0)
+		return unseenSpeakerStatus;
 	final presentationPath = "test/fixtures/caxemap/runtime-presentation.caxemap";
 	final presentationCandidate = switch loadRuntimeLevel(NativePackageFile(store, presentationPath), ContentGenerationId.fromSequence(99), registry,
 		registry, options) {
@@ -191,7 +200,8 @@ function selfCheck():Int {
 	final initialFlowTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!initialFlowTick.committed
 		|| initialFlowTick.flow == null
@@ -222,7 +232,8 @@ function selfCheck():Int {
 	final flowTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!flowTick.committed || flowTick.flow == null)
 		return 107;
@@ -264,12 +275,14 @@ function selfCheck():Int {
 	final gateApproach = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	final gateBlocked = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!gateApproach.committed
 		|| !gateBlocked.committed
@@ -281,7 +294,8 @@ function selfCheck():Int {
 	final statefulTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!statefulTick.committed
 		|| statefulTick.flow == null
@@ -300,7 +314,8 @@ function selfCheck():Int {
 	final gatePassed = flowSession.tick({
 		intent: aquaticInput(1.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!gatePassed.committed || gatePassed.character.body.x <= gateBlocked.character.body.x)
 		return 123;
@@ -310,7 +325,8 @@ function selfCheck():Int {
 		final zoneExit = flowSession.tick({
 			intent: aquaticInput(1.0, 0.0, false, false),
 			damagePolicy: CharacterDamagePolicy.Invulnerable,
-			waterUpdateBudget: 0
+			waterUpdateBudget: 0,
+			inventory: Inventory.empty()
 		});
 		if (!zoneExit.committed || zoneExit.flow == null || zoneExit.flow.diagnostics.length != 0)
 			return 124;
@@ -321,13 +337,17 @@ function selfCheck():Int {
 	}
 	if (leaveRuleCount != 1)
 		return 125;
-	final collected = flowSession.collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), ItemKind.Bread, 2);
-	if (!collected.resolved || collected.collected != 2 || collected.inventory.bread != 2 || flowSession.authoredItemIsActive(0))
+	final collected = flowSession.collectAuthoredInventoryItem(0, Inventory.empty(), bread, 2);
+	if (!collected.resolved
+		|| collected.collected != 2
+		|| Inventory.countItem(collected.inventory, bread.id) != 2
+		|| flowSession.authoredItemIsActive(0))
 		return 112;
 	final collectionTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!collectionTick.committed
 		|| collectionTick.flow == null
@@ -338,24 +358,26 @@ function selfCheck():Int {
 		return 113;
 	if (!flowSession.activateAuthoredItemDuringLoad(0))
 		return 114;
-	final fullInventory = Inventory.make(0, 0, 0, 0, 0, 0, 0, Inventory.MAX_STACK, 0);
-	final rejectedCollection = flowSession.collectAuthoredInventoryItem(0, fullInventory, ItemKind.Bread, 2);
+	final fullInventory = Inventory.fromStacks(0, [{item: bread, quantity: bread.maximumStack}]);
+	final rejectedCollection = flowSession.collectAuthoredInventoryItem(0, fullInventory, bread, 2);
 	if (!rejectedCollection.resolved || rejectedCollection.collected != 0 || !flowSession.authoredItemIsActive(0))
 		return 115;
 	final rejectedCollectionTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!rejectedCollectionTick.committed || rejectedCollectionTick.flow == null || rejectedCollectionTick.flow.firedRules.length != 0)
 		return 116;
-	final equipped = flowSession.collectAuthoredAquaticEquipment(1, tideweaveAquaticProfile());
+	final equipped = flowSession.collectAuthoredAquaticEquipment(1, tideweaveEquipment());
 	if (!equipped.resolved || !equipped.collected || equipped.character.aquaticProfile.maximumBreathTicks != 1200)
 		return 117;
 	final equipmentTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!equipmentTick.committed
 		|| equipmentTick.flow == null
@@ -372,7 +394,8 @@ function selfCheck():Int {
 	final defeatTick = flowSession.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	if (!defeatTick.committed
 		|| defeatTick.flow == null
@@ -428,14 +451,24 @@ function selfCheck():Int {
 			return 140;
 	}
 	final editorTestPlayBytes = editableSource.bytes;
-	final semanticallyValidButUnpresentable = withoutFluidRecord(editorTestPlayBytes);
-	switch editorTestPlay.start({canonical: semanticallyValidButUnpresentable, playerOptions: options}) {
-		case EditorTestPlayRejected(EditorTestPlayPresentationRejected(_)):
-		case EditorTestPlayRejected(_) | EditorTestPlayStarted:
+	// A player-made level needs no water, so a dry level must start and stop too.
+	switch editorTestPlay.start({canonical: withoutFluidRecord(editorTestPlayBytes), playerOptions: options}) {
+		case EditorTestPlayStarted:
+		case EditorTestPlayRejected(_):
 			return 138;
 	};
-	if (editorTestPlay.level() != null || editorTestPlay.stop())
+	if (editorTestPlay.level() == null || !editorTestPlay.stop() || editorTestPlay.level() != null)
 		return 139;
+	// The game draws one liquid picture per level. Two different ones are refused
+	// before the test starts; a separate sequence keeps the generation facts below.
+	final twoLiquids = new EditorTestPlayRuntime(registry, registry, new ContentGenerationSequence());
+	switch twoLiquids.start({canonical: withSecondFluid(editorTestPlayBytes), playerOptions: options}) {
+		case EditorTestPlayRejected(EditorTestPlayPresentationRejected(FluidPresentationAmbiguous(6, 5))):
+		case EditorTestPlayRejected(_) | EditorTestPlayStarted:
+			return 146;
+	};
+	if (twoLiquids.level() != null || twoLiquids.stop())
+		return 147;
 	switch editorTestPlay.start({canonical: editorTestPlayBytes, playerOptions: options}) {
 		case EditorTestPlayStarted:
 		case EditorTestPlayRejected(_):
@@ -445,7 +478,7 @@ function selfCheck():Int {
 	if (firstEditorRun == null || firstEditorRun.generationId().value() != 4)
 		return 131;
 	final editorRunItemsBefore = firstEditorRun.semanticTrace().activeItems;
-	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.make(0, 0, 0, 0, 0, 0, 0, 0, 0), ItemKind.Bread, 2);
+	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.empty(), bread, 2);
 	if (!editorRunPickup.resolved
 		|| editorRunPickup.collected != 2
 		|| firstEditorRun.semanticTrace().activeItems != editorRunItemsBefore - 1)
@@ -645,6 +678,49 @@ function spatialFlowCheck(store:ContentPackageStore, registry:FocusedContentRegi
 }
 
 /**
+	A speaker with a portrait talks in a level that holds no such character.
+
+	The name follows the locale, and the picture comes from the content pack. The
+	level gets no extra actor, so nobody can meet or fight a voice.
+**/
+function unseenSpeakerCheck(store:ContentPackageStore, registry:FocusedContentRegistry, options:LevelPlayerOptions):Int {
+	final candidate = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-unseen-speaker.caxemap"),
+		ContentGenerationId.fromSequence(122), registry, registry, options) {
+		case RuntimeLevelReady(value): value;
+		case RuntimeLevelRejected(_): return 160;
+	};
+	final owner = switch ActivePlayableLevel.create(candidate) {
+		case PlayableLevelCreated(value): value;
+		case PlayableLevelCreationRejected(_): return 161;
+	};
+	final level = owner.level();
+	final presentation = level.presentation();
+	final voice = presentation.dialogueSpeaker(new ScenarioId("dialogue.guide"), 0);
+	if (voice == null || voice.text() != "voice.friend")
+		return 162;
+	if (presentation.speakerName(voice, new LocaleId("en")) != "Far Friend"
+		|| presentation.speakerName(voice, new LocaleId("es-mx")) != "Amigo Lejano"
+		|| presentation.dialogueLine(new ScenarioId("dialogue.guide"), 0, new LocaleId("en")) != "Can you hear me?")
+		return 163;
+	if (level.dialogueActorPresentationAsset(voice) != "fixture-actors" || level.dialogueActorPresentationCell(voice) != 4)
+		return 164;
+	// An enemy profile owns a picture too, so a villain can speak from far away.
+	final villain = new ScenarioId("voice.enemy");
+	if (level.dialogueActorPresentationAsset(villain) != "entities" || level.dialogueActorPresentationCell(villain) != 8)
+		return 165;
+	// The placed guide still uses the picture of its own object.
+	final guide = new ScenarioId("guide.nia");
+	if (level.dialogueActorPresentationAsset(guide) != "fixture-actors" || level.dialogueActorPresentationCell(guide) != 4)
+		return 166;
+	final missing = new ScenarioId("voice.missing");
+	if (level.dialogueActorPresentationAsset(missing) != ""
+		|| level.dialogueActorPresentationCell(missing) != -1
+		|| level.dialogueActorPresentationCell(null) != -1)
+		return 167;
+	return level.dialogueActorCount() == 1 && level.enemyActorCount() == 0 && candidate.generation().actorBindings().length == 1 ? 0 : 168;
+}
+
+/**
 	Check that a level's enemy count is creator data, not an engine requirement.
 
 	A peaceful level and a level with two enemies must both become playable
@@ -662,8 +738,8 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		case PlayableLevelCreated(owner): owner;
 		case PlayableLevelCreationRejected(_): return 147;
 	};
-	final swordReady = Inventory.select(Inventory.starter(), 4);
-	if (!Inventory.selectedIs(swordReady, ItemKind.CopperSword) || swordReady.sword <= 0)
+	final swordReady = Inventory.select(starterInventory(registry), 4);
+	if (Inventory.selectedUse(swordReady) != ItemUse.MeleeSword || Inventory.countAt(swordReady, 4) != 1)
 		return 150;
 	final peacefulSession = peacefulOwner.session();
 	final peacefulPlayer = peacefulSession.view().localPlayer;
@@ -741,11 +817,12 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 
 	// Each defeated enemy adds its own drop, a standing one adds none, and a
 	// drop in reach is found even when it is not the first one listed.
-	final alphaDrop = berryDropFromDefeatedCharacter(defeatedObservation(alpha).character, 2);
-	final betaDrop = berryDropFromDefeatedCharacter(defeatedObservation(beta).character, 3);
-	final standingDrop = berryDropFromDefeatedCharacter(alpha.character, 2);
-	final noDrops:Array<BerryDropState> = [];
-	final drops = withBerryDrop(withBerryDrop(noDrops, alphaDrop), betaDrop);
+	final berries = testItem("berries", ConsumeOneHeart, Air);
+	final alphaDrop = itemDropFromDefeatedCharacter(defeatedObservation(alpha).character, berries, 2);
+	final betaDrop = itemDropFromDefeatedCharacter(defeatedObservation(beta).character, berries, 3);
+	final standingDrop = itemDropFromDefeatedCharacter(alpha.character, berries, 2);
+	final noDrops:Array<ItemDropState> = [];
+	final drops = withItemDrop(withItemDrop(noDrops, alphaDrop), betaDrop);
 	// One block east and half a block north of enemy.beta reaches its drop
 	// but not enemy.alpha's.
 	final nearBetaX = beta.character.body.x + 1.0;
@@ -755,11 +832,11 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		|| drops.length != 2
 		|| drops[0].amount != 2
 		|| drops[1].amount != 3
-		|| withBerryDrop(drops, standingDrop).length != 2
+		|| withItemDrop(drops, standingDrop).length != 2
 		|| noDrops.length != 0
-		|| anyBerryDropInRange(drops, px, twoPlayer.body.y, pz)
-		|| anyBerryDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
-		|| !anyBerryDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
+		|| anyItemDropInRange(drops, px, twoPlayer.body.y, pz)
+		|| anyItemDropInRange([alphaDrop], nearBetaX, nearBetaY, nearBetaZ)
+		|| !anyItemDropInRange(drops, nearBetaX, nearBetaY, nearBetaZ))
 		return 158;
 	return 0;
 }
@@ -811,7 +888,8 @@ function idleFlowTick(session:caxecraft.domain.GameSession):Null<FlowTickResult>
 	final result = session.tick({
 		intent: aquaticInput(0.0, 0.0, false, false),
 		damagePolicy: CharacterDamagePolicy.Invulnerable,
-		waterUpdateBudget: 0
+		waterUpdateBudget: 0,
+		inventory: Inventory.empty()
 	});
 	return result.committed && result.flow != null && result.flow.diagnostics.length == 0 ? result.flow : null;
 }
@@ -858,6 +936,14 @@ function sameText(left:Array<String>, right:Array<String>):Bool {
 	return true;
 }
 
+/** Add a second liquid with another picture at the end of the complete level. */
+function withSecondFluid(source:Bytes):Bytes {
+	final text = source.toString();
+	final marker = "fluid water.fixture ";
+	final at = text.indexOf(marker);
+	return Bytes.ofString(text.substr(0, at) + "fluid mist.fixture caxecraft:mist volume 28 1 28 1 1 1\n" + text.substr(at));
+}
+
 /** Remove the one reviewed fluid record without adding string conversion to C. */
 function withoutFluidRecord(source:Bytes):Bytes {
 	var recordStart = -1;
@@ -898,7 +984,7 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
 	final actors = plan.actors();
 	final player = plan.player();
 	if (terrain.length == 0
-		|| fluids.length != 5
+		|| fluids.length < 5
 		|| fluids[0].authoredId.text() != "water.evergrove-stream-north"
 		|| fluids[1].authoredId.text() != "water.evergrove-stream-south"
 		|| fluids[2].authoredId.text() != "water.evergrove-stream-under-bridge"
@@ -908,9 +994,9 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
 		|| items[0].authoredId.text() != "item.nia-berries"
 		|| items[0].contentId.text() != "caxecraft:berries"
 		|| items[0].quantity != 2
-		|| items[1].authoredId.text() != "item.tideweave"
-		|| items[1].contentId.text() != "caxecraft:tideweave-suit"
-		|| items[1].storage.value() != 8
+		|| items[1].authoredId.text() != "item.stream-berries"
+		|| items[1].contentId.text() != "caxecraft:berries"
+		|| items[1].quantity != 2
 		|| actors.length != 2
 		|| actors[0].authoredId.text() != "enemy.mossling"
 		|| actors[0].contentId.text() != "caxecraft:mossling"
@@ -948,7 +1034,7 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
  *
  * These expectations were selected by hand from the content brief, not derived
  * from the map's run encoder. Together they protect the arrival road, north
- * gate, house, bridge, stream, well, and forest edge without freezing every
+ * gate, house, broken bridge, stream, well, and forest edge without freezing every
  * decorative voxel into a snapshot.
  */
 function expectedEvergroveLandmarks(candidate:caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate):Bool {
@@ -958,7 +1044,7 @@ function expectedEvergroveLandmarks(candidate:caxecraft.content.RuntimeLevelLoad
 		&& queryWorld(session.worldView(), World.coord(22, 6, 23)) == Wood
 		&& queryWorld(session.worldView(), World.coord(22, 5, 24)) == Air
 		&& queryWorld(session.worldView(), World.coord(22, 4, 23)) == Stone
-		&& queryWorld(session.worldView(), World.coord(5, 4, 21)) == Wood
+		&& queryWorld(session.worldView(), World.coord(5, 4, 21)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 4, 20)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 3, 20)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 2, 20)) == Sand

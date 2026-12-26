@@ -17,6 +17,7 @@ semantics and generated-project ownership remain separate earlier layers.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import os
@@ -32,6 +33,7 @@ from typing import Mapping, Sequence
 from dev_build_state import (
     atomic_write_state,
     canonical_digest,
+    remove_owned_directory,
     sha256_file,
 )
 
@@ -39,6 +41,8 @@ from dev_build_state import (
 OBJECT_KIND = "caxecraft-native-object"
 LINK_KIND = "caxecraft-native-link"
 INDEX_KIND = "caxecraft-native-object-index"
+# The exact names of private folders that this module creates with ``mkdtemp``.
+TRANSACTION_NAME = re.compile(r"(?:object|link)-[a-z0-9_]{8}")
 NATIVE_SCHEMA_VERSION = 1
 ENVIRONMENT_KEYS = (
     "CPATH",
@@ -687,7 +691,7 @@ class NativeCache:
                         existing.get("key") == object_key
                         and existing.get("objectSha256") == sha256_file(existing_object)
                     ):
-                        shutil.rmtree(transaction)
+                        remove_owned_directory(transaction.parent, transaction.name, TRANSACTION_NAME)
                     else:
                         _publish_directory(self.cache_root, transaction, target)
                 except (OSError, NativeCacheFailure):
@@ -871,9 +875,12 @@ class NativeCache:
             executable = target / "caxecraft"
         _atomic_copy(executable, output)
         if not self.enabled:
-            shutil.rmtree(transaction)
+            remove_owned_directory(transaction.parent, transaction.name, TRANSACTION_NAME)
             if not retain_objects:
                 for item in objects:
                     if item.path.parent.parent == self.cache_root / "transactions":
-                        shutil.rmtree(item.path.parent, ignore_errors=True)
+                        with contextlib.suppress(OSError):
+                            remove_owned_directory(
+                                item.path.parent.parent, item.path.parent.name, TRANSACTION_NAME
+                            )
         return False

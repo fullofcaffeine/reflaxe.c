@@ -48,6 +48,7 @@ enum abstract UiMessage(String) {
 	var EditorReady = "editor_ready";
 	var EditorRedo = "editor_redo";
 	var EditorTest = "editor_test";
+	var EditorTestStopped = "editor_test_stopped";
 	var EditorTesting = "editor_testing";
 	var EditorText = "editor_text";
 	var EditorTextAddLine = "editor_text_add_line";
@@ -66,6 +67,7 @@ enum abstract UiMessage(String) {
 	var EditorTitle = "editor_title";
 	var EditorUndo = "editor_undo";
 	var EditorValid = "editor_valid";
+	var GoalReached = "goal_reached";
 	var HealthFull = "health_full";
 	var InteractionControlGamepad = "interaction_control_gamepad";
 	var MenuAdventure = "menu_adventure";
@@ -73,10 +75,16 @@ enum abstract UiMessage(String) {
 	var MenuEditor = "menu_editor";
 	var MenuInstructions = "menu_instructions";
 	var MenuInstructionsGamepad = "menu_instructions_gamepad";
+	var MyWorldsHelp = "my_worlds_help";
+	var MyWorldsNoFolder = "my_worlds_no_folder";
+	var MyWorldsStartFailed = "my_worlds_start_failed";
 	var NoBlockInReach = "no_block_in_reach";
 	var PauseHelp = "pause_help";
 	var PauseHelpGamepad = "pause_help_gamepad";
 	var PauseTitle = "pause_title";
+	var SoundOff = "sound_off";
+	var SoundOn = "sound_on";
+	var SoundUnavailable = "sound_unavailable";
 	var PlaceBlocked = "place_blocked";
 	var TitleFallback = "title_fallback";
 	var EditorBuild = "editor_build";
@@ -84,6 +92,7 @@ enum abstract UiMessage(String) {
 	var EditorErase = "editor_erase";
 	var EditorGround = "editor_ground";
 	var EditorKeepEditing = "editor_keep_editing";
+	var EditorNewWorld = "editor_new_world";
 	var EditorLeaveWithoutSaving = "editor_leave_without_saving";
 	var EditorMaterial = "editor_material";
 	var EditorMoreDetails = "editor_more_details";
@@ -110,7 +119,10 @@ enum abstract UiMessage(String) {
 	var EditorEnvironmentWater = "editor_environment_water";
 	var EditorEnvironmentWest = "editor_environment_west";
 	var EditorSave = "editor_save";
+	var EditorSaveAndLeave = "editor_save_and_leave";
 	var EditorSaveFailed = "editor_save_failed";
+	var EditorSaveTextWaiting = "editor_save_text_waiting";
+	var EditorSaveUnreadable = "editor_save_unreadable";
 	var EditorSaved = "editor_saved";
 	var EditorLayer = "editor_layer";
 	var EditorTrigger = "editor_trigger";

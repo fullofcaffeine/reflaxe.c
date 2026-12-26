@@ -27,6 +27,7 @@ import caxecraft.scenario.CaxeFlow.FlowVariable;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import raygui.GuiResult;
 import raygui.GuiTextBoxState;
 import raygui.Raygui;
@@ -280,7 +281,10 @@ private function sequenceEdit(sequence:FlowSequence, edit:EditorFlowSequenceEdit
 private function drawRenamePanel(catalog:RuntimeUiCatalog, locale:LocaleCursor, target:CaxecraftFlowDefinitionRenameTarget, name:Null<GuiTextBoxState>,
 		left:Int, top:Int, width:Int, height:Int):CaxecraftFlowDefinitionPanelAction {
 	final fieldTop = top + Std.int(height * 0.35);
-	Raylib.DrawTextString(catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []), left + 48, fieldTop - 34, 18, CaxecraftPalette.hudText());
+	// While the typed name cannot be read back, the heading says what is allowed.
+	final readable = name == null || isValidScenarioIdText(name.text());
+	Raylib.DrawTextString(catalog.format(locale, (readable ? EditorFlowUiMessage.RenameMessage : EditorFlowUiMessage.NameHelpMessage).messageId(), []),
+		left + 48, fieldTop - 34, readable ? 18 : 14, readable ? CaxecraftPalette.hudText() : Color.rgba(255, 190, 132));
 	if (name != null) {
 		final result = name.draw(Rectangle.fromFloat(left + 48, fieldTop, width - 96, 38));
 		if (result.has(GuiResult.Pressed) && !name.isEditing())

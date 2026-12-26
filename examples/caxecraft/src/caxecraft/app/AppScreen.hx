@@ -17,6 +17,9 @@ package caxecraft.app;
  * and releases the pointer without pretending that synchronous loading has a
  * measurable progress value. Settings and exit variants still belong here only
  * when their screens exist.
+ *
+ * MyWorlds lists the worlds that this player made. It is the only door to the
+ * editor, so every editor session begins with a world that the player owns.
  */
 enum AppScreen {
 	Title;
@@ -24,6 +27,7 @@ enum AppScreen {
 	Playing;
 	Paused;
 	Loading;
+	MyWorlds;
 	Editor;
 	EditorTestPlay;
 }
@@ -69,6 +73,7 @@ function showsTitle(screen:AppScreen):Bool {
 		case Playing: false;
 		case Paused: false;
 		case Loading: false;
+		case MyWorlds: false;
 		case Editor: false;
 		case EditorTestPlay: false;
 	};
@@ -78,7 +83,7 @@ function showsTitle(screen:AppScreen):Bool {
 function showsCampaignSelection(screen:AppScreen):Bool {
 	return switch screen {
 		case CampaignSelect: true;
-		case Title | Playing | Paused | Loading | Editor | EditorTestPlay: false;
+		case Title | Playing | Paused | Loading | MyWorlds | Editor | EditorTestPlay: false;
 	};
 }
 
@@ -86,7 +91,7 @@ function showsCampaignSelection(screen:AppScreen):Bool {
 function showsLoading(screen:AppScreen):Bool {
 	return switch screen {
 		case Loading: true;
-		case Title | CampaignSelect | Playing | Paused | Editor | EditorTestPlay: false;
+		case Title | CampaignSelect | Playing | Paused | MyWorlds | Editor | EditorTestPlay: false;
 	};
 }
 
@@ -98,8 +103,35 @@ function showsEditor(screen:AppScreen):Bool {
 		case Playing: false;
 		case Paused: false;
 		case Loading: false;
+		case MyWorlds: false;
 		case Editor: true;
 		case EditorTestPlay: false;
+	};
+}
+
+/**
+	Decide if the sound key turns sound on or off in this frame.
+
+	The editor accepts typed text, so M is a letter there. My Worlds is a plain list,
+	so M works there.
+**/
+function togglesSound(screen:AppScreen, focused:Bool, keyPressed:Bool):Bool
+	return focused && keyPressed && !showsEditor(screen);
+
+/** Report whether the player's own world list owns the frame. */
+function showsMyWorlds(screen:AppScreen):Bool
+	return screen == MyWorlds;
+
+/**
+ * Report whether the quit letter may close the game on this screen.
+ *
+ * A child types names in the editor, and Test Play returns to unsaved work.
+ * The letter Q must not end the game there; the window button asks first.
+ */
+function quitKeyCloses(screen:AppScreen):Bool {
+	return switch screen {
+		case Title | CampaignSelect | Playing | Paused | Loading: true;
+		case MyWorlds | Editor | EditorTestPlay: false;
 	};
 }
 
@@ -111,6 +143,7 @@ function isPlaying(screen:AppScreen):Bool {
 		case Playing: true;
 		case Paused: false;
 		case Loading: false;
+		case MyWorlds: false;
 		case Editor: false;
 		case EditorTestPlay: true;
 	};
@@ -124,6 +157,7 @@ function capturesPointer(screen:AppScreen):Bool {
 		case Playing: true;
 		case Paused: false;
 		case Loading: false;
+		case MyWorlds: false;
 		case Editor: false;
 		case EditorTestPlay: true;
 	};
@@ -137,6 +171,7 @@ function pausesSimulation(screen:AppScreen):Bool {
 		case Playing: false;
 		case Paused: true;
 		case Loading: true;
+		case MyWorlds: true;
 		case Editor: true;
 		case EditorTestPlay: false;
 	};
@@ -150,6 +185,21 @@ function acceptsCampaignExit(screen:AppScreen):Bool
 function stopsEditorTestPlay(screen:AppScreen, focused:Bool, pausePressed:Bool):Bool
 	return screen == EditorTestPlay && (!focused || pausePressed);
 
+/**
+ * Tell whether an impossible level state may close the game.
+ *
+ * The engine cannot go on with a level whose own facts disagree. In a campaign
+ * no unsaved work exists, so the game closes. In the editor an open world would
+ * be lost: Test Play stops instead and returns to the draft, and the level that
+ * waits behind the editor does not matter there.
+ */
+function levelFaultClosesGame(screen:AppScreen):Bool {
+	return switch screen {
+		case Title | CampaignSelect | Playing | Paused | Loading: true;
+		case MyWorlds | Editor | EditorTestPlay: false;
+	};
+}
+
 /** Start play from the title; repeated or misplaced requests change nothing. */
 function startPlaying(screen:AppScreen):AppScreen {
 	return switch screen {
@@ -158,6 +208,7 @@ function startPlaying(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -171,6 +222,7 @@ function openCampaignSelection(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -184,6 +236,7 @@ function startSelectedCampaign(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -197,6 +250,7 @@ function closeCampaignSelection(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -210,6 +264,7 @@ function loseFocus(screen:AppScreen):AppScreen {
 		case Playing: Paused;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -223,6 +278,27 @@ function togglePause(screen:AppScreen):AppScreen {
 		case Playing: Paused;
 		case Paused: Playing;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
+		case Editor: Editor;
+		case EditorTestPlay: EditorTestPlay;
+	};
+}
+
+/**
+ * Go from pause to the title when a level cannot go on as planned.
+ *
+ * The caller offers this only for a level with a problem. In a healthy level it
+ * would throw away progress without a question, so other screens and other
+ * reasons do not use it.
+ */
+function leavePausedLevel(screen:AppScreen):AppScreen {
+	return switch screen {
+		case Paused: Title;
+		case Title: Title;
+		case CampaignSelect: CampaignSelect;
+		case Playing: Playing;
+		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -236,6 +312,7 @@ function recapture(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Playing;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -299,6 +376,7 @@ function beginLoading(screen:AppScreen):AppScreen {
 		case CampaignSelect: CampaignSelect;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
@@ -312,25 +390,55 @@ function finishLoading(screen:AppScreen):AppScreen {
 		case CampaignSelect: CampaignSelect;
 		case Playing: Playing;
 		case Paused: Paused;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
 }
 
-/** Enter the editor only from the title screen, where the pointer is free. */
-function openEditor(screen:AppScreen):AppScreen {
+/** Open the player's worlds from the title's third choice. */
+function openMyWorlds(screen:AppScreen):AppScreen {
 	return switch screen {
-		case Title: Editor;
+		case Title: MyWorlds;
 		case CampaignSelect: CampaignSelect;
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 		case EditorTestPlay: EditorTestPlay;
 	};
 }
 
-/** Return from the editor to the title without starting or resuming gameplay. */
+/** Go back from the world list to the title. */
+function closeMyWorlds(screen:AppScreen):AppScreen {
+	return switch screen {
+		case Title: Title;
+		case CampaignSelect: CampaignSelect;
+		case Playing: Playing;
+		case Paused: Paused;
+		case Loading: Loading;
+		case MyWorlds: Title;
+		case Editor: Editor;
+		case EditorTestPlay: EditorTestPlay;
+	};
+}
+
+/** Enter the editor only from the world list, after one world is open. */
+function openEditor(screen:AppScreen):AppScreen {
+	return switch screen {
+		case Title: Title;
+		case CampaignSelect: CampaignSelect;
+		case Playing: Playing;
+		case Paused: Paused;
+		case Loading: Loading;
+		case MyWorlds: Editor;
+		case Editor: Editor;
+		case EditorTestPlay: EditorTestPlay;
+	};
+}
+
+/** Return from the editor to the list where the saved world appears. */
 function closeEditor(screen:AppScreen):AppScreen {
 	return switch screen {
 		case Title: Title;
@@ -338,7 +446,8 @@ function closeEditor(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
-		case Editor: Title;
+		case MyWorlds: MyWorlds;
+		case Editor: MyWorlds;
 		case EditorTestPlay: EditorTestPlay;
 	};
 }
@@ -352,6 +461,7 @@ function beginEditorTestPlay(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case EditorTestPlay: EditorTestPlay;
 	};
 }
@@ -365,6 +475,7 @@ function finishEditorTestPlay(screen:AppScreen):AppScreen {
 		case Playing: Playing;
 		case Paused: Paused;
 		case Loading: Loading;
+		case MyWorlds: MyWorlds;
 		case Editor: Editor;
 	};
 }

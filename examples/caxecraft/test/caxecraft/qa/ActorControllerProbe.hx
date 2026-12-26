@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.Inventory;
 import caxecraft.domain.ActorControllerDecision.ActorControllerPlanError;
 import caxecraft.domain.ActorControllerDecision.ActorControllerDecision;
 import caxecraft.domain.ActorControllerEvent;
@@ -92,7 +93,8 @@ function selfCheck():Int {
 				descend: false
 			},
 			damagePolicy: CharacterDamagePolicy.Invulnerable,
-			waterUpdateBudget: 0
+			waterUpdateBudget: 0,
+			inventory: Inventory.empty()
 		});
 		if (!approach.committed)
 			return 37;
