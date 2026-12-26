@@ -243,11 +243,11 @@ struct hxc_caxecraft_domain_Immersion hxc_caxecraft_domain_Aquatics_observe(cons
   double hxc_l_eyeSurface = hxc_l_tmp_call_result_n35;
   double hxc_l_tmp_load_result_n36 = hxc_l_eyeSurface;
   double hxc_l_cameraDepth = hxc_l_tmp_load_result_n36 - hxc_l_eyeY;
-  double hxc_l_tmp_call_result_n39 = hxc_caxecraft_domain_Aquatics_clamp(hxc_f64_divide_zero_safe(hxc_l_submergedHeight, 1.80), 0.0, 1.0);
+  double hxc_l_tmp_call_result_n39 = hxc_caxecraft_domain_Aquatics_clamp(hxc_l_submergedHeight / 1.80, 0.0, 1.0);
   bool hxc_l_tmp_call_result_n43 = hxc_caxecraft_domain_Aquatics_pointIsWet(hxc_l_cells, hxc_l_length, hxc_l_body.hxc_x, hxc_l_body.hxc_y + 0.08, hxc_l_body.hxc_z);
   bool hxc_l_tmp_call_result_n47 = hxc_caxecraft_domain_Aquatics_pointIsWet(hxc_l_cells, hxc_l_length, hxc_l_body.hxc_x, hxc_l_body.hxc_y + 0.90, hxc_l_body.hxc_z);
   bool hxc_l_tmp_call_result_n51 = hxc_caxecraft_domain_Aquatics_pointIsWet(hxc_l_cells, hxc_l_length, hxc_l_body.hxc_x, hxc_l_eyeY, hxc_l_body.hxc_z);
-  double hxc_l_tmp_call_result_n53 = hxc_caxecraft_domain_Aquatics_clamp(hxc_f64_divide_zero_safe(hxc_l_cameraDepth + 0.08, 0.16), 0.0, 1.0);
+  double hxc_l_tmp_call_result_n53 = hxc_caxecraft_domain_Aquatics_clamp((hxc_l_cameraDepth + 0.08) / 0.16, 0.0, 1.0);
   return (struct hxc_caxecraft_domain_Immersion){ .hxc_bodyWet = hxc_l_tmp_call_result_n47, .hxc_cameraBlend = hxc_l_tmp_call_result_n53, .hxc_feetWet = hxc_l_tmp_call_result_n43, .hxc_headWet = hxc_l_tmp_call_result_n51, .hxc_submersion = hxc_l_tmp_call_result_n39 };
 }
 
@@ -448,7 +448,7 @@ double hxc_caxecraft_domain_Aquatics_waterSurface(const uint8_t *hxc_l_cells, si
   if (!hxc_l_falling)
   {
     hxc_l_distance = hxc_l_level;
-    return (double)hxc_l_y + hxc_f64_divide_zero_safe(8.0 - (double)hxc_l_distance, 8.0);
+    return (double)hxc_l_y + (8.0 - (double)hxc_l_distance) / 8.0;
   }
   return (double)hxc_l_y + 1.0;
 }

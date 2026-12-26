@@ -37,6 +37,20 @@ class CIdentifier {
 	public function toString():String
 		return value;
 
+	/**
+		The C11 basic identifier spelling: an ASCII letter or `_`, then ASCII
+		letters, digits, or `_`.
+
+		Every emitted identifier is checked here, about four million characters
+		in one cold Caxecraft build, and each character used to be two Eval
+		method calls (haxe_c-wlap.4). The character tests are `inline`, so the
+		interpreter runs one loop without a call per character. A cache or a
+		native regular expression would be faster still, but an unconditional
+		static `Map` or `EReg` in this module would move the all-sources gate's
+		pinned boundary, because haxe.c does not admit them yet. An Eval-only
+		fast path behind `#if (macro || eval)` with this loop as the `#else`
+		fallback would avoid that (docs/test-performance.md, Eval cost rule 5).
+	**/
 	static function isIdentifier(value:String):Bool {
 		if (value.length == 0 || !isIdentifierStart(value.charCodeAt(0)))
 			return false;
@@ -47,10 +61,10 @@ class CIdentifier {
 		return true;
 	}
 
-	static function isIdentifierStart(code:Null<Int>):Bool
+	static inline function isIdentifierStart(code:Null<Int>):Bool
 		return code != null && (code == 0x5F || code >= 0x41 && code <= 0x5A || code >= 0x61 && code <= 0x7A);
 
-	static function isIdentifierContinue(code:Null<Int>):Bool
+	static inline function isIdentifierContinue(code:Null<Int>):Bool
 		return isIdentifierStart(code) || code != null && code >= 0x30 && code <= 0x39;
 
 	static function isKeyword(value:String):Bool {

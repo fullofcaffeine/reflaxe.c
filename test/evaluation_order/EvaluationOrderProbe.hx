@@ -20,6 +20,7 @@ import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlan;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanner;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowRegion;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanVerifier;
+import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowWorkReport;
 import reflaxe.c.lowering.CBodyControlFlow.CBodyDeferredBreakReason;
 import reflaxe.c.lowering.CBodyEmitter;
 import reflaxe.c.lowering.CBodyEmissionError;
@@ -64,6 +65,24 @@ typedef EvaluationGotoProvenance = {
 	final occurrence:Int;
 }
 
+/**
+	The early-return ladder layouts used by the control-flow work checks.
+
+	A closed enum, not a Boolean flag, because each layout reaches a different
+	planner path: whole-function proofs, proofs inside one loop's region, or
+	switch arms instead of if arms.
+**/
+enum EvaluationLadderShape {
+	/** Each check is an `if` that returns or goes on, at the top of the function. */
+	ELSTopLevel;
+
+	/** The same checks form a `while` body, so proofs use the loop's region and escape targets. */
+	ELSWhileLoop;
+
+	/** Each check is a one-case `switch` whose case returns and whose default goes on. */
+	ELSSwitch;
+}
+
 typedef EvaluationControlFlowProof = {
 	final summary:String;
 	final emissionC:String;
@@ -104,6 +123,8 @@ class EvaluationOrderProbe {
 	}
 
 	static function run():Void {
+		verifyValueTypeLookup();
+		verifySpanLengthLookup();
 		final fixture = switch Context.getType("EvaluationFixture") {
 			case TInst(reference, _): reference.get();
 			case _: fatal("EvaluationFixture must remain a class", Context.currentPos());
@@ -434,6 +455,11 @@ class EvaluationOrderProbe {
 			type: IRTBool,
 			source: source
 		};
+		final exceptionPayload:HxcIRParameter = {
+			id: "exception-payload",
+			type: IRTInt(32, true),
+			source: source
+		};
 		final diamond = syntheticFunction("synthetic.reducible-diamond", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("when-true"), plainEdge("when-false")), source),
 			syntheticBlock("when-true", IRTJump(plainEdge("join")), source),
@@ -447,14 +473,29 @@ class EvaluationOrderProbe {
 		switch diamondPlan {
 			case CCFStructured(_, _):
 				verifier.requireValid(diamond, diamondPlan);
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("reducible diamond selected the irreducible fallback");
 		}
-		if (diamondResult.work.immediatePostDominatorQueries <= diamondResult.work.immediatePostDominatorComputations)
-			throw new haxe.Exception("reducible diamond did not reuse its immediate post-dominator fact during plan validation");
-		if (diamondResult.work.immediatePostDominatorQueries != diamondResult.work.immediatePostDominatorComputations
-			+ diamondResult.work.immediatePostDominatorCacheHits)
-			throw new haxe.Exception("immediate post-dominator work counters do not account for every diamond query");
+		final directException = syntheticFunction("synthetic.direct-exception", [exceptionPayload], "entry", [
+			syntheticBlock("entry", IRTThrow("exception-payload", {
+				kind: IRFException,
+				target: IRFTBlock("catch"),
+				arguments: [],
+				cleanup: []
+			}), source),
+			syntheticBlock("catch", IRTReturn(null, []), source)
+		], source);
+		final directExceptionPlan = planner.plan(directException);
+		switch directExceptionPlan {
+			case CCFExceptionContinuations(targets):
+				if (targets.join(",") != "catch")
+					throw new haxe.Exception('direct exception target proof drifted: ${targets.join(",")}');
+				verifier.requireValid(directException, directExceptionPlan);
+			case CCFStructured(_, _) | CCFLegacyIrreducible(_):
+				throw new haxe.Exception("direct exception did not report its explicit continuation strategy");
+		}
+		if (diamondResult.work.immediatePostDominatorQueries < 2)
+			throw new haxe.Exception("reducible diamond must ask for its immediate post-dominator while planning and again while validating");
 		final normalJoinBranch = syntheticFunction("synthetic.normal-join-branch", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("nested"), plainEdge("common-tail")), source),
 			syntheticBlock("nested", IRTBranch("condition", plainEdge("early-return"), plainEdge("common-tail")), source),
@@ -475,14 +516,19 @@ class EvaluationOrderProbe {
 		requireStructured("thirty-step early-return ladder", earlyReturnLadder, ladderResult.plan, verifier);
 		if (ladderResult.work.normalJoinSearches < 30)
 			throw new haxe.Exception('early-return ladder exercised only ${ladderResult.work.normalJoinSearches} normal-join searches');
-		if (ladderResult.work.normalJoinCandidateProofs > ladderResult.work.normalJoinSearches * 2)
+		if (ladderResult.work.normalJoinCandidateProofs > ladderResult.work.normalJoinSearches)
 			throw new haxe.Exception('early-return ladder used ${ladderResult.work.normalJoinCandidateProofs} candidate proofs for '
-				+ '${ladderResult.work.normalJoinSearches} searches; ranked search should need at most one build proof and one validation proof per branch');
+				+ '${ladderResult.work.normalJoinSearches} searches; the same-analysis validator must reuse each successful build proof');
+		// A completion search counts rules only for its local region, the blocks
+		// its arms reach before the candidate. Here each region is one early
+		// return, so all searches together stay within one visit per block.
 		final maximumCompletionWork = ladderResult.work.completionSetSearches * earlyReturnLadder.blocks.length;
-		if (ladderResult.work.completionSetInitialBlockScans != maximumCompletionWork)
-			throw new haxe.Exception('early-return ladder scanned ${ladderResult.work.completionSetInitialBlockScans} completion blocks; '
-				+ 'one seed scan for each of ${ladderResult.work.completionSetSearches} searches over ${earlyReturnLadder.blocks.length} blocks '
-				+ 'requires exactly $maximumCompletionWork');
+		if (ladderResult.work.completionSetInitialBlockScans > ladderResult.work.completionRegionBlockVisits)
+			throw new haxe.Exception('early-return ladder initialized ${ladderResult.work.completionSetInitialBlockScans} completion rules for '
+				+ '${ladderResult.work.completionRegionBlockVisits} region blocks; a search may count a rule only for a block in its region');
+		if (ladderResult.work.completionRegionBlockVisits > earlyReturnLadder.blocks.length)
+			throw new haxe.Exception('early-return ladder placed ${ladderResult.work.completionRegionBlockVisits} blocks in completion regions; '
+				+ 'each search must look only at its own arms (at most ${earlyReturnLadder.blocks.length} in all)');
 		if (ladderResult.work.completionSetWorklistDequeues > maximumCompletionWork)
 			throw new haxe.Exception('early-return ladder dequeued ${ladderResult.work.completionSetWorklistDequeues} completion blocks; '
 				+ 'the reverse worklist may resolve each block at most once per search');
@@ -494,6 +540,114 @@ class EvaluationOrderProbe {
 		if (ladderResult.work.abruptCompletionSetWorklistDequeues > maximumAbruptCompletionWork)
 			throw new haxe.Exception('early-return ladder dequeued ${ladderResult.work.abruptCompletionSetWorklistDequeues} abrupt-completion blocks; '
 				+ 'the reverse worklist may resolve each block at most once per search');
+		// Every branch of an early-return ladder asks for a normal join, and
+		// before the last check the best candidate is the next check. Ranking
+		// candidates once walked the whole rest of the function for each branch
+		// and sorted every block, so a 2,001-block ladder made about one million
+		// distance visits (haxe_c-wlap.6). The lazy ranking stops once the next
+		// check is certain, so its visits must grow in a straight line with the
+		// ladder.
+		final longLadderSteps = 300;
+		final longLadder = syntheticEarlyReturnLadder("synthetic.long-early-return-ladder", condition, longLadderSteps, ELSTopLevel, source);
+		final longLadderBlocks = longLadder.blocks;
+		final longLadderResult = planner.planWithWorkReport(longLadder);
+		requireStructured('${longLadderBlocks.length}-block early-return ladder', longLadder, longLadderResult.plan, verifier);
+		final longLadderWork = longLadderResult.work;
+		if (longLadderWork.normalJoinSearches < longLadderSteps)
+			throw new haxe.Exception('long early-return ladder ran only ${longLadderWork.normalJoinSearches} normal-join searches');
+		if (longLadderWork.normalJoinDistanceBlockVisits > longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder made ${longLadderWork.normalJoinDistanceBlockVisits} normal-join distance visits; '
+				+ 'the lazy ranking must stay within one visit per block (${longLadderBlocks.length})');
+		// Each proof also asks which blocks lie in the candidate's
+		// continuation: the candidate and everything it reaches. Every proof
+		// once walked that whole continuation, the rest of the ladder, so this
+		// ladder made about 90,000 forward visits. The proofs now share one
+		// component index for the function, which answers the ladder's
+		// questions without a walk, and each completion search looks only at
+		// the blocks its own arms reach (haxe_c-wlap.6).
+		if (longLadderWork.forwardReachabilityBlockVisits > 2 * longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder made ${longLadderWork.forwardReachabilityBlockVisits} forward-reachability visits; '
+				+ 'the continuation index must stay within two visits per block (${2 * longLadderBlocks.length})');
+		if (longLadderWork.completionRegionBlockVisits > longLadderBlocks.length)
+			throw new haxe.Exception('long early-return ladder placed ${longLadderWork.completionRegionBlockVisits} blocks in completion regions; '
+				+ 'each search must look only at its own arms (at most ${longLadderBlocks.length} in all)');
+		if (longLadderWork.continuationQueries > longLadderWork.normalJoinCandidateProofs * 2)
+			throw new haxe.Exception('long early-return ladder asked ${longLadderWork.continuationQueries} continuation questions for '
+				+ '${longLadderWork.normalJoinCandidateProofs} proofs; each proof has one other arm to ask about');
+		// The work count would also stay small if the ranking stopped too early
+		// and picked a worse join, so check the chosen joins: each check before
+		// the last must rejoin at the next check, the arm that keeps going. The
+		// last check's arms both return, so neither arm keeps going there.
+		switch longLadderResult.plan {
+			case CCFStructured(root, _):
+				if (root.nodes.length < longLadderSteps)
+					throw new haxe.Exception('long early-return ladder plan has only ${root.nodes.length} top-level nodes');
+				for (index in 0...longLadderSteps - 1) {
+					final expected = 'check-${index + 1}';
+					switch root.nodes[index] {
+						case CFNIf(blockId, _, _, _, CBPNormalJoin(join)):
+							if (blockId != 'check-$index' || join != expected)
+								throw new haxe.Exception('ladder step $index joined `$blockId` at `$join`; expected `check-$index` at `$expected`');
+						case _:
+							throw new haxe.Exception('ladder step $index was not planned as an if with a normal-join proof');
+					}
+				}
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("long early-return ladder selected an unstructured plan");
+		}
+		requireLinearLadderWork(planner, verifier, condition, source);
+		requireRegionAbruptMemo(planner, verifier, condition, source);
+		// A long straight-line function once overflowed the interpreter stack:
+		// the strongly-connected-component walk recursed once per block on
+		// the longest path (haxe_c-wlap.42). 5,000 blocks is well past the
+		// depth that failed.
+		final longChainBlocks:Array<HxcIRBlock> = [];
+		for (index in 0...4999)
+			longChainBlocks.push(syntheticBlock('step-$index', IRTJump(plainEdge('step-${index + 1}')), source));
+		longChainBlocks.push(syntheticBlock("step-4999", IRTReturn(null, []), source));
+		final longChain = syntheticFunction("synthetic.long-straight-chain", [condition], "step-0", longChainBlocks, source);
+		requireStructured("5,000-block straight-line function", longChain, planner.plan(longChain), verifier);
+		// A chain of if/else diamonds asks for many immediate post-dominators.
+		// Each answer once scanned every block against every candidate, so a
+		// 1,999-block chain made 1.56 million post-dominance tests. Every answer
+		// is now one read from the block graph's post-dominator table.
+		final diamondChainBlocks:Array<HxcIRBlock> = [];
+		for (index in 0...200) {
+			final next = index == 199 ? "chain-tail" : 'chain-branch-${index + 1}';
+			diamondChainBlocks.push(syntheticBlock('chain-branch-$index', IRTBranch("condition", plainEdge('chain-yes-$index'), plainEdge('chain-no-$index')),
+				source));
+			diamondChainBlocks.push(syntheticBlock('chain-yes-$index', IRTJump(plainEdge(next)), source));
+			diamondChainBlocks.push(syntheticBlock('chain-no-$index', IRTJump(plainEdge(next)), source));
+		}
+		diamondChainBlocks.push(syntheticBlock("chain-tail", IRTReturn(null, []), source));
+		final diamondChain = syntheticFunction("synthetic.diamond-chain", [condition], "chain-branch-0", diamondChainBlocks, source);
+		final diamondChainResult = planner.planWithWorkReport(diamondChain);
+		requireStructured("200-diamond if/else chain", diamondChain, diamondChainResult.plan, verifier);
+		final diamondChainWork = diamondChainResult.work;
+		if (diamondChainWork.immediatePostDominatorQueries < 200)
+			throw new haxe.Exception('diamond chain asked for only ${diamondChainWork.immediatePostDominatorQueries} immediate post-dominators');
+		// The counters alone would also pass if the table were always empty and the
+		// planner fell back to a normal-join search, so check every answer:
+		// each diamond's join must be proven by its immediate post-dominator,
+		// the next branch (or the tail after the last one).
+		switch diamondChainResult.plan {
+			case CCFStructured(root, _):
+				if (root.nodes.length != 201)
+					throw new haxe.Exception('diamond chain plan has ${root.nodes.length} top-level nodes; expected 201');
+				for (index in 0...200)
+					switch root.nodes[index] {
+						case CFNIf(blockId, _, _, _, CBPPostDominator(join)):
+							final expected = index == 199 ? "chain-tail" : 'chain-branch-${index + 1}';
+							if (blockId != 'chain-branch-$index' || join != expected)
+								throw new haxe.Exception('diamond $index joined `$blockId` at `$join`; expected `chain-branch-$index` at `$expected`');
+						case _:
+							throw new haxe.Exception('diamond $index was not planned as an if proven by its immediate post-dominator');
+					}
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("diamond chain selected an unstructured plan");
+		}
+		if (diamondChainWork.normalJoinSearches != 0)
+			throw new haxe.Exception('diamond chain ran ${diamondChainWork.normalJoinSearches} normal-join searches; every join has a post-dominator proof');
 		final sharedTargetBranch = syntheticFunction("synthetic.shared-target-branch", [condition], "entry", [
 			syntheticBlock("entry", IRTBranch("condition", plainEdge("nested"), plainEdge("join")), source),
 			syntheticBlock("nested", IRTBranch("condition", plainEdge("shared-arm"), plainEdge("shared-arm")), source),
@@ -512,7 +666,7 @@ class EvaluationOrderProbe {
 		switch loopPlan {
 			case CCFStructured(_, _):
 				verifier.requireValid(loopWithBreak, loopPlan);
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("reducible loop with an early break selected the irreducible fallback");
 		}
 		final loopWithReturn = syntheticFunction("synthetic.loop-with-return", [condition], "loop-header", [
@@ -526,7 +680,7 @@ class EvaluationOrderProbe {
 		switch loopReturnPlan {
 			case CCFStructured(_, _):
 				verifier.requireValid(loopWithReturn, loopReturnPlan);
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("reducible loop with an early return selected the irreducible fallback");
 		}
 		final loopWithBranchedReturnValue = syntheticFunction("synthetic.loop-with-branched-return-value", [condition], "loop-header", [
@@ -643,7 +797,7 @@ class EvaluationOrderProbe {
 				verifier.requireValid(loopSwitchAbruptTail, loopSwitchAbruptPlan);
 				if (deferredBreakTargets.length != 0 || countDeferredSwitchBreaks(root) != 0)
 					throw new haxe.Exception("loop switch return tail retained a needless structural goto");
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("reducible loop switch return selected the irreducible fallback");
 		}
 		final loopSwitchBreak = syntheticFunction("synthetic.loop-switch-break", [condition, selector], "loop-header", [
@@ -666,8 +820,36 @@ class EvaluationOrderProbe {
 				verifier.requireValid(loopSwitchBreak, loopSwitchPlan);
 				if (deferredBreakTargets.join(",") != "exit" || countDeferredSwitchBreaks(root) != 1)
 					throw new haxe.Exception("loop switch break did not retain its single bounded structural escape");
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("reducible loop switch break selected the irreducible fallback");
+		}
+		final loopSwitchBreakWithSharedContinue = syntheticFunction("synthetic.loop-switch-break-with-shared-continue", [condition, selector], "loop-header", [
+			syntheticBlock("loop-header", IRTBranch("condition", plainEdge("dispatch"), plainEdge("exit")), source),
+			syntheticBlock("dispatch", IRTSwitch("selector", [
+				{
+					value: IRCInt("1"),
+					edge: plainEdge("break-arm")
+				},
+				{value: IRCInt("2"), edge: plainEdge("first-continuing-arm")},
+				{value: IRCInt("3"), edge: plainEdge("second-continuing-arm")}
+			],
+				plainEdge("shared-continue")),
+				source),
+			syntheticBlock("break-arm", IRTJump(plainEdge("exit")), source),
+			syntheticBlock("first-continuing-arm", IRTJump(plainEdge("shared-continue")), source),
+			syntheticBlock("second-continuing-arm", IRTJump(plainEdge("shared-continue")), source),
+			syntheticBlock("shared-continue", IRTJump(plainEdge("loop-header")), source),
+			syntheticBlock("exit", IRTJump(plainEdge("function-return")), source),
+			syntheticBlock("function-return", IRTReturn(null, []), source)
+		], source);
+		final loopSwitchSharedContinuePlan = planner.plan(loopSwitchBreakWithSharedContinue);
+		switch loopSwitchSharedContinuePlan {
+			case CCFStructured(root, deferredBreakTargets):
+				verifier.requireValid(loopSwitchBreakWithSharedContinue, loopSwitchSharedContinuePlan);
+				if (deferredBreakTargets.join(",") != "exit" || countDeferredSwitchBreaks(root) != 1)
+					throw new haxe.Exception("loop switch with a shared continuing tail lost its one bounded break");
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
+				throw new haxe.Exception("reducible loop switch with a shared continuing tail selected the irreducible fallback");
 		}
 		final loopSwitchWithAbruptDefault = syntheticFunction("synthetic.loop-switch-with-abrupt-default", [condition, selector], "loop-header", [
 			syntheticBlock("loop-header", IRTBranch("condition", plainEdge("dispatch"), plainEdge("exit")), source),
@@ -720,7 +902,7 @@ class EvaluationOrderProbe {
 				if (entries.join(",") != "left-entry,right-entry")
 					throw new haxe.Exception('irreducible entry proof drifted: ${entries.join(",")}');
 				verifier.requireValid(irreducible, irreduciblePlan);
-			case CCFStructured(_, _):
+			case CCFStructured(_, _) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("irreducible graph was incorrectly structuralized");
 		}
 		final nestedIrreducible = syntheticFunction("synthetic.nested-irreducible", [condition, selector], "entry", [
@@ -743,7 +925,7 @@ class EvaluationOrderProbe {
 				if (entries.join(",") != "left-entry,right-entry")
 					throw new haxe.Exception('nested irreducible entry proof drifted: ${entries.join(",")}');
 				verifier.requireValid(nestedIrreducible, nestedIrreduciblePlan);
-			case CCFStructured(_, _):
+			case CCFStructured(_, _) | CCFExceptionContinuations(_):
 				throw new haxe.Exception("nested irreducible graph was incorrectly structuralized");
 		}
 		final sharedAbruptPrefixes = syntheticFunction("synthetic.shared-abrupt-prefixes", [condition, selector], "entry", [
@@ -799,6 +981,8 @@ class EvaluationOrderProbe {
 			syntheticBlock("failure", IRTReturn(null, []), source)
 		], source)));
 		requirePlanFailure("malformed-region", () -> verifier.requireValid(diamond, CCFStructured(new CBodyControlFlowRegion([], CFCClosed), [])));
+		requirePlanFailure("exception-plan-without-exception", () -> verifier.requireValid(diamond, CCFExceptionContinuations([])));
+		requirePlanFailure("wrong-exception-target", () -> verifier.requireValid(directException, CCFExceptionContinuations(["entry"])));
 		requirePlanFailure("swapped-branch-edges", () -> verifier.requireValid(diamond, CCFStructured(new CBodyControlFlowRegion([
 			CFNIf("entry", "condition", new CBodyControlFlowRegion([CFNBlock("when-false")], CFCFallthrough),
 				new CBodyControlFlowRegion([CFNBlock("when-true")], CFCFallthrough), CBPPostDominator("join")),
@@ -815,17 +999,154 @@ class EvaluationOrderProbe {
 
 		final emission = syntheticControlFlowEmission(loopSwitchBreak, loopSwitchPlan, nestedIrreducible, nestedIrreduciblePlan);
 		return {
-			summary: "typed-region-plan:reducible-diamond-normal-joins-loop-break-return-converging-abrupt-escapes-inverted-pre-post-and-bounded-switch-escape-structured;maximal-and-nested-irreducible-fallback;malformed-unreachable-cleanup-and-instruction-failure-region-edge-mapping-and-sequence-order-rejected",
+			summary: "typed-region-plan:direct-exception-continuation-reported;reducible-diamond-normal-joins-loop-break-return-converging-abrupt-escapes-inverted-pre-post-and-bounded-switch-escape-structured;maximal-and-nested-irreducible-fallback;malformed-unreachable-cleanup-and-instruction-failure-region-edge-mapping-and-sequence-order-rejected",
 			emissionC: emission.source,
 			gotoProvenance: emission.gotoProvenance
 		};
 	}
 
+	/**
+		Build an early-return ladder: each check either returns or goes on to the next.
+
+		`ELSWhileLoop` makes the checks a `while` body whose last step jumps
+		back to the loop header, so the proofs use the loop's own region and its
+		break and continue targets instead of the whole function. `ELSSwitch`
+		branches on an integer selector instead of the Boolean condition.
+	**/
+	static function syntheticEarlyReturnLadder(id:String, condition:HxcIRParameter, steps:Int, shape:EvaluationLadderShape,
+			source:HxcSourceSpan):HxcIRFunction {
+		final selector:HxcIRParameter = {
+			id: "selector",
+			type: IRTInt(32, true),
+			source: source
+		};
+		final insideLoop = shape == ELSWhileLoop;
+		final blocks:Array<HxcIRBlock> = [];
+		final tail = insideLoop ? "loop-latch" : "common-tail";
+		if (insideLoop)
+			blocks.push(syntheticBlock("loop-header", IRTBranch("condition", plainEdge("check-0"), plainEdge("loop-exit")), source));
+		for (index in 0...steps) {
+			final next = index == steps - 1 ? tail : 'check-${index + 1}';
+			final terminator = switch shape {
+				case ELSSwitch: IRTSwitch("selector", [{value: IRCInt("1"), edge: plainEdge('early-return-$index')}], plainEdge(next));
+				case ELSTopLevel | ELSWhileLoop: IRTBranch("condition", plainEdge('early-return-$index'), plainEdge(next));
+			};
+			blocks.push(syntheticBlock('check-$index', terminator, source));
+		}
+		for (index in 0...steps)
+			blocks.push(syntheticBlock('early-return-$index', IRTReturn(null, []), source));
+		if (insideLoop) {
+			blocks.push(syntheticBlock("loop-latch", IRTJump(plainEdge("loop-header")), source));
+			blocks.push(syntheticBlock("loop-exit", IRTReturn(null, []), source));
+		} else {
+			blocks.push(syntheticBlock("common-tail", IRTReturn(null, []), source));
+		}
+		return syntheticFunction(id, [shape == ELSSwitch ? selector : condition], insideLoop ? "loop-header" : "check-0", blocks, source);
+	}
+
+	/**
+		Require planning work to grow in a straight line with an early-return ladder.
+
+		One size can pass a fixed limit while the work still grows with the
+		square of the function's length; haxe_c-wlap.6 removed such growth from
+		three separate searches. So this plans each ladder shape at about 300
+		and 1,200 blocks and allows the work per block to grow by at most 15
+		percent. A square-shaped search would make it grow about four times.
+		The check uses counters only, never elapsed time, so a busy machine
+		cannot make it fail.
+
+		The ratio is computed in floating point: quadratic work multiplied by a
+		block count and a scale factor passes 2^31, where a 32-bit `Int`
+		product would wrap around and let the regression through. Each plan
+		must also be structured, so a fallback that skips the searches cannot
+		pass by doing less work.
+	**/
+	static function requireLinearLadderWork(planner:CBodyControlFlowPlanner, verifier:CBodyControlFlowPlanVerifier, condition:HxcIRParameter,
+			source:HxcSourceSpan):Void {
+		for (shape in [ELSTopLevel, ELSWhileLoop, ELSSwitch]) {
+			final label = switch shape {
+				case ELSTopLevel: "top-level";
+				case ELSWhileLoop: "while-loop";
+				case ELSSwitch: "switch";
+			};
+			final small = syntheticEarlyReturnLadder('synthetic.$label-ladder-small', condition, 150, shape, source);
+			final large = syntheticEarlyReturnLadder('synthetic.$label-ladder-large', condition, 600, shape, source);
+			final smallResult = planner.planWithWorkReport(small);
+			final largeResult = planner.planWithWorkReport(large);
+			requireStructured('${small.blocks.length}-block $label early-return ladder', small, smallResult.plan, verifier);
+			requireStructured('${large.blocks.length}-block $label early-return ladder', large, largeResult.plan, verifier);
+			final smallWork = totalControlFlowWork(smallResult.work);
+			final largeWork = totalControlFlowWork(largeResult.work);
+			final smallWorkPerBlock = smallWork / small.blocks.length;
+			final largeWorkPerBlock = largeWork / large.blocks.length;
+			if (largeWorkPerBlock > 1.15 * smallWorkPerBlock)
+				throw new haxe.Exception('$label early-return ladder work grew from $smallWork at ${small.blocks.length} blocks to $largeWork at '
+					+ '${large.blocks.length} blocks; planning work per block may grow at most 15 percent');
+			// Inside a loop every proof uses the loop's region. Its continuation
+			// index must be built once for each escape set, at most four, not once
+			// per proof: a miss in the region memo would rebuild it every time.
+			if (shape == ELSWhileLoop) {
+				final work = largeResult.work;
+				if (work.forwardReachabilitySearches > 4)
+					throw new haxe.Exception('while-loop early-return ladder started ${work.forwardReachabilitySearches} forward walks for '
+						+ '${work.normalJoinCandidateProofs} proofs; the loop region must share its continuation index');
+			}
+		}
+	}
+
+	/**
+		Require each allowed region to compute its abrupt-completion set once.
+
+		Inside a loop, a candidate that leads straight to the next iteration can
+		need the set of blocks whose every path returns. The search asks for it when
+		another arm is a guard such as `if (done) break;`. In this ladder, every
+		second early exit breaks the loop and the others share one return, so the
+		search asks several times. The set depends only on the region, and the
+		function has two regions (the whole function and the loop), so it may
+		be computed at most twice; later proofs must reuse it.
+	**/
+	static function requireRegionAbruptMemo(planner:CBodyControlFlowPlanner, verifier:CBodyControlFlowPlanVerifier, condition:HxcIRParameter,
+			source:HxcSourceSpan):Void {
+		final steps = 8;
+		final blocks:Array<HxcIRBlock> = [];
+		blocks.push(syntheticBlock("loop-header", IRTBranch("condition", plainEdge("check-0"), plainEdge("loop-exit")), source));
+		for (index in 0...steps) {
+			final next = index == steps - 1 ? "loop-latch" : 'check-${index + 1}';
+			blocks.push(syntheticBlock('check-$index', IRTBranch("condition", plainEdge('early-exit-$index'), plainEdge(next)), source));
+		}
+		for (index in 0...steps)
+			blocks.push(syntheticBlock('early-exit-$index', IRTJump(plainEdge(index % 2 == 0 ? "loop-exit" : "shared-return")), source));
+		blocks.push(syntheticBlock("shared-return", IRTReturn(null, []), source));
+		blocks.push(syntheticBlock("loop-latch", IRTJump(plainEdge("loop-header")), source));
+		blocks.push(syntheticBlock("loop-exit", IRTReturn(null, []), source));
+		final fn = syntheticFunction("synthetic.loop-shared-return-ladder", [condition], "loop-header", blocks, source);
+		final result = planner.planWithWorkReport(fn);
+		requireStructured("loop ladder with a shared return", fn, result.plan, verifier);
+		final work = result.work;
+		if (work.abruptCompletionSetSearches > 2)
+			throw new haxe.Exception('loop ladder with a shared return computed ${work.abruptCompletionSetSearches} abrupt-completion sets; '
+				+ 'each of its two regions may compute the set at most once');
+		if (work.abruptCompletionSetReuses == 0)
+			throw new haxe.Exception('loop ladder with a shared return never reused its abrupt-completion set; the region memo did not run');
+	}
+
+	/**
+		Add every counted unit of control-flow search work into one total.
+
+		`forwardReachabilityBlockVisits` already includes the bounded
+		continuation walks, so `continuationSearchBlockVisits` is left out
+		rather than counted twice.
+	**/
+	static function totalControlFlowWork(work:CBodyControlFlowWorkReport):Int
+		return work.normalJoinCandidateProofs + work.normalJoinDistanceBlockVisits + work.completionRegionBlockVisits + work.completionSetInitialBlockScans
+			+ work.completionSetWorklistDequeues + work.abruptCompletionSetInitialBlockScans + work.abruptCompletionSetWorklistDequeues
+			+ work.forwardReachabilityBlockVisits + work.continuationQueries + work.prefixDisjointBlockVisits;
+
 	static function requireStructured(label:String, fn:HxcIRFunction, plan:CBodyControlFlowPlan, verifier:CBodyControlFlowPlanVerifier):Void {
 		switch plan {
 			case CCFStructured(_, _):
 				verifier.requireValid(fn, plan);
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception('reducible $label selected the irreducible fallback');
 		}
 	}
@@ -919,6 +1240,8 @@ class EvaluationOrderProbe {
 					for (targetBlockId in targets)
 						appendGotoProvenance(result, EGCIrreducibleCfg, fn, cName, block.id, targetBlockId, labelNames);
 				}
+			case CCFExceptionContinuations(_):
+				throw new haxe.Exception('synthetic exception graph `${fn.id}` needs dedicated exception-goto provenance');
 		}
 	}
 
@@ -949,7 +1272,7 @@ class EvaluationOrderProbe {
 				verifier.requireValid(fn, plan);
 				if (countLoopPolarity(root, postTest, false) != 1)
 					throw new haxe.Exception('inverted $label loop lost its continue-on-false polarity');
-			case CCFLegacyIrreducible(_):
+			case CCFLegacyIrreducible(_) | CCFExceptionContinuations(_):
 				throw new haxe.Exception('reducible inverted $label loop selected the irreducible fallback');
 		}
 	}
@@ -1003,6 +1326,224 @@ class EvaluationOrderProbe {
 			}
 		}
 		return count;
+	}
+
+	/**
+		Keep value lookup precedence and emission reuse observable in printed C.
+
+		The duplicate-ID cases are deliberate raw-IR probes, not valid native input.
+		They protect the existing first-match rule; the owning native runner
+		covers valid authored programs and their generated C.
+	**/
+	static function verifyValueTypeLookup():Void {
+		final source = new HxcSourceSpan("test/evaluation_order/value-type-lookup.hx", 1, 1, 1, 2);
+		final i32:HxcIRTypeRef = IRTInt(32, true);
+		function equal(label:String, actual:String, expected:String):Void {
+			if (actual != expected)
+				throw new haxe.Exception(label + " mismatch\nactual=" + haxe.Json.stringify(actual) + "\nexpected=" + haxe.Json.stringify(expected));
+		}
+		function emit(emitter:CBodyEmitter, fn:HxcIRFunction):String {
+			final names:Map<String, CIdentifier> = [];
+			for (p in fn.parameters)
+				names.set(p.id, new CIdentifier(p.id));
+			final temps:Map<String, CIdentifier> = [];
+			final labels:Map<String, CIdentifier> = [];
+			for (b in fn.blocks) {
+				labels.set(b.id, new CIdentifier(b.id));
+				for (i in b.instructions)
+					if (i.result != null)
+						temps.set(i.result.id, new CIdentifier(i.result.id));
+			}
+			return new CASTPrinter().printStmt(emitter.emitBody(fn, names, [], temps, ['consume' => new CIdentifier('consume')], [], [], false, [], labels,
+				null, [], new CIdentifier('abort')));
+		}
+		function param(id:String, type:HxcIRTypeRef):HxcIRParameter
+			return {id: id, type: type, source: source};
+		function value(id:String, type:HxcIRTypeRef, kind:HxcIRInstructionKind):HxcIRInstruction
+			return valueInstruction('define_' + id, id, type, kind, source);
+		function effect(id:String, kind:HxcIRInstructionKind):HxcIRInstruction
+			return effectInstruction(id, kind, source);
+		function call(id:String, valueId:String):HxcIRInstruction
+			return effect(id, IRIOCall({
+				dispatch: IRCDDirect('consume'),
+				arguments: [valueId],
+				returnType: IRTVoid,
+				failure: null
+			}));
+		function block(id:String, parameters:Array<HxcIRParameter>, instructions:Array<HxcIRInstruction>, kind:HxcIRTerminatorKind):HxcIRBlock
+			return {
+				id: id,
+				parameters: parameters,
+				instructions: instructions,
+				terminator: {kind: kind, source: source},
+				source: source
+			};
+		function fn(id:String, parameters:Array<HxcIRParameter>, blocks:Array<HxcIRBlock>):HxcIRFunction
+			return syntheticFunction(id, parameters, 'entry', blocks, source);
+
+		final emitter = new CBodyEmitter();
+		for (n in [4, 64]) {
+			final instructions:Array<HxcIRInstruction> = [];
+			for (i in 0...n) {
+				instructions.push(value('v$i', i32, IRIOConstant(IRCInt(Std.string(i)))));
+				instructions.push(call('call$i', 'v$i'));
+			}
+			final fn = fn('sequence$n', [param('p0', i32), param('p1', i32), param('p2', i32)], [block('entry', [], instructions, IRTReturn(null, []))]);
+			final text = emit(emitter, fn);
+			var expected = "{\n  (void)p0;\n  (void)p1;\n  (void)p2;\n";
+			for (i in 0...n)
+				expected += '  consume($i);\n';
+			expected += "  return;\n}";
+			equal('sequence$n', text, expected);
+		}
+		final parameters = fn('parameter-order', [param('p0', i32), param('p1', i32), param('p2', i32)], [
+			block('entry', [], [call('first', 'p0'), call('last', 'p2'), call('repeat', 'p0')], IRTReturn(null, []))
+		]);
+		equal('parameters', emit(emitter, parameters), "{\n  (void)p1;\n  consume(p0);\n  consume(p2);\n  consume(p0);\n  return;\n}");
+		final check = effect('check', IRIONullCheck('same', IRNCPCheckedAbort('hosted', 'debug')));
+		final firstParameter = fn('parameter-before-result', [param('same', IRTString)], [
+			block('entry', [], [value('same', i32, IRIOConstant(IRCInt('7'))), check], IRTReturn(null, []))
+		]);
+		equal('parameter-before-result', emit(emitter, firstParameter), "{\n  if (7.data == NULL)\n  {\n    abort();\n  }\n  return;\n}");
+		final firstResult = fn('first-result', [], [
+			block('entry', [], [
+				value('same', i32, IRIOConstant(IRCInt('7'))),
+				value('same', IRTString, IRIOConstant(IRCInt('8'))),
+				check
+			], IRTReturn(null, []))
+		]);
+		equal('first-result', emit(emitter, firstResult), "{\n  if (8 == NULL)\n  {\n    abort();\n  }\n  return;\n}");
+		final blockParameter = fn('block-parameter', [], [
+			block('entry', [param('same', IRTString)], [value('same', i32, IRIOConstant(IRCInt('7'))), check], IRTReturn(null, []))
+		]);
+		var blockError = '';
+		try {
+			emit(emitter, blockParameter);
+		} catch (e:CBodyEmissionError) {
+			blockError = e.detail;
+		}
+		equal('block-parameter-rejected-before-lookup', blockError, 'control-flow planning for `block-parameter` does not admit block parameters at `entry`');
+		// A missing type is observed before the existing missing-expression diagnostic.
+		final missing = fn('missing', [], [
+			block('entry', [], [effect('check', IRIONullCheck('absent', IRNCPCheckedAbort('hosted', 'debug')))], IRTReturn(null, []))
+		]);
+		var error = '';
+		try {
+			emit(emitter, missing);
+		} catch (e:CBodyEmissionError) {
+			error = e.detail;
+		}
+		equal('missing', error, 'C lowering in `missing` cannot resolve HxcIR value `absent`');
+		// Reuse one emitter and one mutable raw function; production validated graphs stay read-only.
+		final mutable = fn('reused', [param('same', IRTPointer(i32, true))], [
+			block('entry', [], [effect('check', IRIONullCheck('same', IRNCPCheckedAbort('hosted', 'debug')))], IRTReturn(null, []))
+		]);
+		equal('pointer', emit(emitter, mutable), "{\n  if (same == NULL)\n  {\n    abort();\n  }\n  return;\n}");
+		final unused = fn('reused', [param('same', IRTString)], [block('entry', [], [], IRTReturn(null, []))]);
+		equal('zero-query', emit(emitter, unused), "{\n  (void)same;\n  return;\n}");
+		mutable.parameters[0] = param('same', IRTString);
+		equal('string', emit(emitter, mutable), "{\n  if (same.data == NULL)\n  {\n    abort();\n  }\n  return;\n}");
+	}
+
+	/**
+		Protect span-length discovery through exact C from the existing emission seam.
+
+		Raw duplicate and missing locals check precedence and diagnostic order only;
+		they are not valid native programs. No helper counter or private access is
+		added: these checks observe semantics, not the cost of building the index.
+	**/
+	static function verifySpanLengthLookup():Void {
+		final source = new HxcSourceSpan("test/evaluation_order/span-length-lookup.hx", 1, 1, 1, 2);
+		final i32:HxcIRTypeRef = IRTInt(32, true);
+		final emitter = new CBodyEmitter();
+		function equal(label:String, actual:String, expected:String):Void {
+			if (actual != expected)
+				throw new haxe.Exception(label + " mismatch\nactual=" + haxe.Json.stringify(actual) + "\nexpected=" + haxe.Json.stringify(expected));
+		}
+		function emit(fn:HxcIRFunction):String {
+			final parameters:Map<String, CIdentifier> = [];
+			final locals:Map<String, CIdentifier> = [];
+			final lengths:Map<String, CIdentifier> = [];
+			for (parameter in fn.parameters) {
+				parameters.set(parameter.id, new CIdentifier(parameter.id));
+				lengths.set(parameter.id, new CIdentifier(parameter.id + "_length"));
+			}
+			for (local in fn.locals) {
+				locals.set(local.id, new CIdentifier(local.id));
+				lengths.set(local.id, new CIdentifier(local.id + "_length"));
+			}
+			return new CASTPrinter().printStmt(emitter.emitBody(fn, parameters, locals, [], [], [], [], false, [], ["entry" => new CIdentifier("entry")],
+				null, lengths, new CIdentifier("abort")));
+		}
+		function fn(id:String, parameters:Array<HxcIRParameter>, locals:Array<HxcIRLocal>, instructions:Array<HxcIRInstruction>):HxcIRFunction
+			return syntheticValueFunction(id, IRTVoid, parameters, locals, [syntheticBlock("entry", IRTReturn(null, []), source, instructions)], source);
+		function load(id:String, localId:String, type:HxcIRTypeRef):HxcIRInstruction
+			return valueInstruction(id, id + "_value", type, IRIOLoad(IRPLocal(localId)), source);
+		function error(fn:HxcIRFunction):String {
+			try {
+				emit(fn);
+			} catch (failure:CBodyEmissionError) {
+				return failure.detail;
+			}
+			return "no error";
+		}
+
+		// Each finite family uses every scalar local once, then repeats the first.
+		// Scalars still pass through span discovery; unused loads need no C temporary.
+		for (count in [4, 8, 32]) {
+			final locals:Array<HxcIRLocal> = [];
+			final instructions:Array<HxcIRInstruction> = [];
+			var expected = "{\n";
+			for (i in 0...count) {
+				locals.push(syntheticLocal('local$i', i32, source));
+				instructions.push(load('load$i', 'local$i', i32));
+				expected += '  (void)local$i;\n';
+			}
+			instructions.push(load("repeat", "local0", i32));
+			equal('scalar$count', emit(fn('scalar$count', [], locals, instructions)), expected + "  (void)local0;\n  return;\n}");
+		}
+		for (mutable in [false, true]) {
+			final span:HxcIRTypeRef = IRTSpan(i32, mutable);
+			final local:HxcIRLocal = {
+				id: "view",
+				type: span,
+				storage: IRLSAutomatic,
+				initialState: IRISUninitialized,
+				source: source
+			};
+			final parameters:Array<HxcIRParameter> = [{id: "input", type: span, source: source}];
+			final initialize = effectInstruction("initialize", IRIOInitialize(IRPLocal("view"), "input", IRISUninitialized, IRISInitialized), source);
+			final prefix = "{\n  " + (mutable ? "" : "const ") + "int32_t *view = input;\n  size_t view_length = input_length;\n";
+			equal("unused-span", emit(fn("unused-span", parameters, [local], [initialize])), prefix + "  (void)view;\n  (void)view_length;\n  return;\n}");
+			final loads = [initialize, load("first", "view", span), load("again", "view", span)];
+			final used = prefix + "  (void)view;\n  (void)view_length;\n  (void)view;\n  (void)view_length;\n  return;\n}";
+			equal("repeated-span", emit(fn("repeated-span", parameters, [local], loads)), used);
+			// A later scalar duplicate must not hide the first span's used length.
+			equal("first-span-wins", emit(fn("first-span-wins", parameters, [local, syntheticLocal("view", i32, source)], loads)), used);
+			equal("first-scalar-wins", error(fn("first-scalar-wins", parameters, [syntheticLocal("view", i32, source), local], loads)),
+				"function `first-scalar-wins` requested a length for non-collection local `view`");
+			final zero = valueInstruction("zero", "zero_value", i32, IRIOConstant(IRCInt("0")), source);
+			final indexed = valueInstruction("indexed", "indexed_value", i32, IRIOLoad(IRPIndex(IRPLocal("view"), "zero_value")), source);
+			equal("nested-index-does-not-use-length", emit(fn("nested", parameters, [local], [initialize, zero, indexed])),
+				prefix + "  (void)view_length;\n  (void)view[(size_t)0];\n  return;\n}");
+			final proven = effectInstruction("proven", IRIOBoundsCheck(IRPLocal("view"), "zero_value", IRBPStaticProof(4, 0)), source);
+			equal("static-bounds-do-not-use-length", emit(fn("proven", parameters, [local], [initialize, zero, proven])),
+				prefix + "  (void)view_length;\n  return;\n}");
+			final bounds = effectInstruction("bounds", IRIOBoundsCheck(IRPLocal("view"), "zero_value", IRBPCheckedAbort("portable", "debug")), source);
+			equal("checked-bounds-use-length", emit(fn("bounds", parameters, [local], [initialize, zero, bounds])),
+				prefix + "  if (0 < 0 || (size_t)0 >= view_length)\n  {\n    abort();\n  }\n  return;\n}");
+		}
+		final present = syntheticLocal("present", i32, source);
+		for (boundsFirst in [false, true]) {
+			final first = boundsFirst ? effectInstruction("missing-check",
+				IRIOBoundsCheck(IRPLocal("missing_first"), "absent_index", IRBPCheckedAbort("portable", "debug")),
+				source) : load("missing-load", "missing_first", i32);
+			equal("first-missing-query",
+				error(fn("missing", [], [present], [load("present-load", "present", i32), first, load("later", "missing_later", i32)])),
+				"function `missing` cannot resolve HxcIR local `missing_first`");
+		}
+		// Reuse the emitter after failed queries. Unqueried duplicates remain inert.
+		equal("no-query", emit(fn("no-query", [], [present, syntheticLocal("present", IRTSpan(i32, false), source)], [])), "{\n  return;\n}");
 	}
 
 	static function syntheticFunction(id:String, parameters:Array<HxcIRParameter>, entryBlockId:String, blocks:Array<HxcIRBlock>,

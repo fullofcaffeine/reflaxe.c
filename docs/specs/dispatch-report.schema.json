@@ -18,7 +18,7 @@
     "tables"
   ],
   "properties": {
-    "schemaVersion": { "const": 2 },
+    "schemaVersion": { "const": 3 },
     "algorithm": { "const": "hxc-closed-world-instance-dispatch-v2" },
     "status": { "const": "analyzed-reachable-instance-dispatch" },
     "tablePolicy": { "const": "reachable-class-vtables-and-per-interface-itables-only" },
@@ -171,10 +171,11 @@
     "entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["slotId", "implementationFunctionId", "adapterCName"],
+      "required": ["slotId", "implementationFunctionId", "objectSlotId", "adapterCName"],
       "properties": {
         "slotId": { "$ref": "#/$defs/nonEmptyText" },
         "implementationFunctionId": { "$ref": "#/$defs/nullableText" },
+        "objectSlotId": { "$ref": "#/$defs/nullableText" },
         "adapterCName": { "$ref": "#/$defs/nullableIdentifier" }
       }
     },

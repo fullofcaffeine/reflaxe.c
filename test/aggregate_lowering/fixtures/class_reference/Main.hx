@@ -30,10 +30,17 @@ final class Main {
 	static function groupReferences(first:ManagedReferenceValue, second:ManagedReferenceValue):ManagedReferenceRecord
 		return {first: first, second: second};
 
-	/** Read two non-null managed class references through one local record. */
+	/**
+		Read two non-null managed class references through one local record.
+
+		The third object is allocated while the record is in use. A collection at
+		that point must find both objects through the record's fields, so C has to
+		register them.
+	**/
 	static function managedReferenceRecordSum():Int {
 		final references = groupReferences(managedReference(19), managedReference(23));
-		return references.first.value + references.second.value;
+		final later = managedReference(0);
+		return references.first.value + references.second.value + later.value;
 	}
 
 	/** Keep running only if record construction or either reference drifts. */

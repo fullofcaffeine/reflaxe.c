@@ -1793,10 +1793,6 @@ object ashfall.beacon
   tag landmark
   placement stateful caxecraft:vault-glyph-flame caxecraft:waiting 16500 12000 500 180
 end object
-object enemy.snow-mossling
-  tag enemy
-  placement entity caxecraft:mossling 59500 8000 20500 180
-end object
 object guide.nia
   tag friend
   placement npc caxecraft:nia dialogue.nia.frostmere 34500 4000 24500 180

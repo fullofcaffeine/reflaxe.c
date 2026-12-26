@@ -10,7 +10,7 @@
   ],
   "sources": [
     "src/reflaxe/c/lowering/CBodyDispatch.hx",
-    "test/virtual_dispatch/fixtures/covariant_return/Main.hx",
+    "test/virtual_dispatch/fixtures/covariant_interface_return/Main.hx",
     "test/virtual_dispatch/fixtures/contravariant_argument/Main.hx",
     "test/virtual_dispatch/run.py"
   ],

@@ -10,6 +10,7 @@ import reflaxe.data.ClassVarData;
 import reflaxe.data.EnumOptionData;
 import reflaxe.output.DataAndFileInfo;
 import reflaxe.output.StringOrBytes;
+import reflaxe.c.NativeSha256;
 import reflaxe.c.CDiagnostic.CDiagnosticId;
 import reflaxe.c.CPhaseTiming.CProfileCounterId;
 import reflaxe.c.CPhaseTiming.CPhaseTimer;
@@ -22,6 +23,7 @@ import reflaxe.c.frontend.TypedAstNormalizer;
 import reflaxe.c.frontend.TypedProgramInput;
 import reflaxe.c.frontend.NamedRecordSourceProvenance.NamedRecordSourceProvenanceError;
 import reflaxe.c.lowering.CBodyControlFlowPlanCache;
+import reflaxe.c.lowering.CClassHierarchyMemo;
 import reflaxe.c.lowering.CBodyFunctionReplayCache;
 import reflaxe.c.naming.CSymbolRegistry;
 
@@ -39,6 +41,21 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 	}
 
 	override public function filterTypes(moduleTypes:Array<ModuleType>):Array<ModuleType> {
+		// The first compiler hook of a request: source files are hashed during
+		// capture, so the native SHA-256 helper's request starts here. The
+		// wrappers here and in onCompileEnd and generateFilesManually close the
+		// helper on a thrown error and rethrow the same value; Eval then reports
+		// the uncaught exception at that `throw`, not at its original site.
+		NativeSha256.beginRequest(Context.defined(NativeSha256.DISABLE_DEFINE));
+		try {
+			return captureTypes(moduleTypes);
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function captureTypes(moduleTypes:Array<ModuleType>):Array<ModuleType> {
 		// This runs before Reflaxe filters callbacks, so typedefs and externs are
 		// retained even when no individual callback would compile them. Capture
 		// expressions now as well: the framework may replace field expressions
@@ -75,6 +92,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		CBodyControlFlowPlanCache.beginRequest(!Context.defined(CBodyControlFlowPlanCache.DISABLE_DEFINE));
 		CBodyFunctionReplayCache.beginRequest(!Context.defined(CBodyFunctionReplayCache.DISABLE_DEFINE));
 		CSymbolRegistry.beginCacheRequest(!Context.defined(CSymbolRegistry.DISABLE_CACHE_DEFINE));
+		CClassHierarchyMemo.beginRequest(!Context.defined(CClassHierarchyMemo.DISABLE_DEFINE));
 		compilationContext = new CompilationContext(profile, buildMode);
 		generatedFiles = [];
 		currentProgram = pendingProgram;
@@ -82,6 +100,15 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 	}
 
 	override public function onCompileEnd():Void {
+		try {
+			compileRequest();
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function compileRequest():Void {
 		final context = requireContext();
 		final program = currentProgram;
 		currentProgram = null;
@@ -91,16 +118,29 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		}
 		context.setTypedProgram(program);
 		generatedFiles = new CCompiler(context).compileModules(program);
+		// Hierarchy answers are valid only for this request's typed program.
+		CClassHierarchyMemo.endRequest();
 		CPhaseTiming.stop(targetTimer);
 		targetTimer = null;
 	}
 
 	override public function generateFilesManually():Void {
+		try {
+			writeGeneratedFiles();
+		} catch (error:haxe.Exception) {
+			NativeSha256.endRequest();
+			throw error;
+		}
+	}
+
+	function writeGeneratedFiles():Void {
 		if (output == null) {
 			GeneratedFileDigestCache.abortRequest();
+			NativeSha256.endRequest();
 			CBodyControlFlowPlanCache.abortRequest();
 			CBodyFunctionReplayCache.abortRequest();
 			CSymbolRegistry.abortCacheRequest();
+			CClassHierarchyMemo.endRequest();
 			CDiagnostic.fatal(CDiagnosticId.InternalCompilerError, "Reflaxe output manager is not initialized", Context.currentPos());
 			return;
 		}
@@ -112,9 +152,11 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			CPhaseTiming.stop(outputTimer);
 			outputTimer = null;
 			GeneratedFileDigestCache.abortRequest();
+			NativeSha256.endRequest();
 			CBodyControlFlowPlanCache.abortRequest();
 			CBodyFunctionReplayCache.abortRequest();
 			CSymbolRegistry.abortCacheRequest();
+			CClassHierarchyMemo.endRequest();
 			CDiagnostic.fatal(error.diagnosticId, error.detail, Context.currentPos());
 		}
 	}
@@ -134,6 +176,13 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		final functionReplayStats = CBodyFunctionReplayCache.completeRequest();
 		final controlFlowStats = CBodyControlFlowPlanCache.completeRequest();
 		GeneratedFileDigestCache.completeRequest(generatedFiles);
+		final digests = NativeSha256.requestCounts();
+		CPhaseTiming.setCounter(CPCounterDigestNativeCalls, digests.nativeCalls);
+		CPhaseTiming.setCounterFloat(CPCounterDigestNativeBytes, digests.nativeBytes);
+		CPhaseTiming.setCounter(CPCounterDigestEvalCalls, digests.evalCalls);
+		CPhaseTiming.setCounterFloat(CPCounterDigestEvalBytes, digests.evalBytes);
+		CPhaseTiming.setCounter(CPCounterDigestNativeHelpers, digests.helpersStarted);
+		NativeSha256.endRequest();
 		CSymbolRegistry.completeCacheRequest();
 		if (Context.defined(CBodyFunctionReplayCache.REPORT_DEFINE))
 			Sys.println(CBodyFunctionReplayCache.REPORT_PREFIX + Json.stringify(functionReplayStats));
@@ -146,6 +195,20 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		final empty:Array<DataAndFileInfo<StringOrBytes>> = [];
 		return empty.iterator();
 	}
+
+	/**
+		Skip callback field preparation after the complete typed program is captured.
+
+		This adapter emits through onCompileEnd. Its class callback consumes none
+		of Reflaxe's prepared fields; reachability, inheritance, and validation belong
+		to the whole-program compiler and still use the captured declarations.
+	**/
+	override public function shouldGenerateClass(classType:ClassType):Bool
+		return false;
+
+	/** Enum declarations are likewise emitted from the captured whole program. */
+	override public function shouldGenerateEnum(enumType:EnumType):Bool
+		return false;
 
 	public function compileClassImpl(classType:ClassType, varFields:Array<ClassVarData>, funcFields:Array<ClassFuncData>):Null<Bool> {
 		// Selection is intentionally deferred to the whole-program compiler so it

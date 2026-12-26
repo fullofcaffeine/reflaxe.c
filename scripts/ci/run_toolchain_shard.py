@@ -31,6 +31,7 @@ SNAPSHOT_CATALOG = ROOT / "docs/specs/fixture-taxonomy.json"
 # reordered entries before any suite executes.
 SHARD_ORDER = (
     "contracts",
+    "runtime",
     "lowering-objects",
     "lowering-semantics",
     "caxecraft",
@@ -42,6 +43,10 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:beads-plan",
         "test:diagnostics",
         "test:hxc-config",
+        "test:hxc-cli",
+        "test:hxc-new",
+        "test:hxc-inspect",
+        "test:hxc-bindgen",
         "test:all-sources",
         "test:content-digest",
         "test:bootstrap",
@@ -52,10 +57,19 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:typed-ast",
         "test:incremental-backend",
         "test:c-ast",
+        "test:c-ast-fuzz",
         "test:declaration-plan",
         "test:symbol-registry",
         "test:project-emitter",
         "test:runtime-features",
+        "test:thread-runtime",
+        "test:dynamic-runtime",
+        "test:dynamic-lowering",
+    ),
+    "runtime": (
+        # These suites were the second half of contracts. Together the two
+        # halves passed the 30-minute job limit on a hosted runner
+        # (haxe_c-5sd.12).
         "test:array-runtime",
         "test:int-map",
         "test:string-map",
@@ -63,8 +77,11 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:string-null",
         "test:bytes-runtime",
         "test:gc-runtime",
+        "test:runtime-stress",
         "test:string-runtime",
+        "test:date-time",
         "test:string-output",
+        "test:typed-output",
         "test:hello",
         "test:hxc-ir",
         "test:primitive-semantics",
@@ -72,23 +89,37 @@ SHARDS: dict[str, tuple[str, ...]] = {
     ),
     "lowering-objects": (
         "test:body-lowering",
+        "test:atomic-lowering",
+        "test:exception-lowering",
         "test:function-lowering",
         "test:aggregate-lowering",
         "test:class-layout",
         "test:constructor-lowering",
+    ),
+    "lowering-semantics": (
+        # These three object suites run here because this shard has time to
+        # spare. With them, lowering-objects reached the 30-minute job limit
+        # on a slow hosted runner (haxe_c-33dw).
         "test:virtual-dispatch",
         "test:enum-lowering",
         "test:generic-specialization",
-    ),
-    "lowering-semantics": (
         "test:evaluation-order",
         "test:static-initialization",
         "test:arithmetic-semantics",
         "test:primitive-differential",
+        "test:object-enum-map",
+        "test:vector-list",
         "test:span-lowering",
         "test:project-layout",
+        # Two fast Caxecraft checks that no other CI job runs. They sit at the
+        # end of this slice, just before the caxecraft shard, because this
+        # shard has far more time to spare; docs/test-performance.md gives
+        # the hosted timings (haxe_c-wlap.23).
+        "test:caxecraft-assets",
+        "test:caxecraft-sha256",
     ),
     "caxecraft": (
+        "test:caxecraft-renderer-interval",
         "test:caxecraft-content-json",
         "test:caxecraft-runtime-schemas",
         "test:caxecraft-actor-composition",
@@ -104,11 +135,14 @@ SHARDS: dict[str, tuple[str, ...]] = {
         "test:caxecraft-runtime-piloscript",
         "test:caxecraft-campaign-runtime",
         "test:caxecraft-runtime-content-publication",
+        "test:caxecraft-cross-target-adapter",
+        "test:caxecraft-eval-assisted-loop-profile",
         "test:caxecraft-water",
         "test:caxecraft-aquatics",
         "test:caxecraft-session",
         "test:caxecraft-app-screen",
         "test:caxecraft-presentation",
+        "test:caxecraft-player-camera",
         "test:caxecraft-terrain-chunks",
         "test:caxecraft-inventory",
         "test:caxecraft-gameplay",
@@ -128,12 +162,15 @@ SHARDS: dict[str, tuple[str, ...]] = {
 # warm server reuse or stale-output transitions remain serial inside a shard.
 LOCAL_PARALLEL_ISOLATION: dict[str, str] = {
     "contracts": "temporary-roots+ephemeral-ports",
+    "runtime": "temporary-roots+ephemeral-ports",
     "lowering-objects": "temporary-roots+ephemeral-ports",
     "lowering-semantics": "temporary-roots+ephemeral-ports",
     "caxecraft": "temporary-roots+ephemeral-ports",
 }
 
-MAX_LOCAL_JOBS = len(SHARD_ORDER)
+# This limit protects a developer's computer. It does not grow with the number
+# of shards: a shard without a free worker waits for one.
+MAX_LOCAL_JOBS = 4
 EVIDENCE_SCHEMA_VERSION = 2
 EVIDENCE_MARKER_SCHEMA_VERSION = 1
 PARALLEL_REPORT_SCHEMA_VERSION = 3
@@ -174,11 +211,11 @@ EVIDENCE_LOCK_PATHS = (
 
 # Shards inherit the runner's complete environment, so an arbitrary variable
 # may select a Python module, Node behavior, SDK, compiler, or build mode. Only
-# these two values are proven not to change shard semantics: one controls outer
-# worker count, and the other is replaced with a private report path before the
-# Caxecraft command starts.
+# these three values are proven not to change shard semantics: one controls
+# outer worker count, one changes only bounded deadlines, and the last is
+# replaced with a private report path before the Caxecraft command starts.
 EVIDENCE_ENVIRONMENT_EXCLUSIONS = frozenset(
-    ("HXC_TEST_JOBS", CAXECRAFT_TIMING_ENV)
+    ("HXC_TEST_JOBS", "HXC_TEST_TIMEOUT_SCALE", CAXECRAFT_TIMING_ENV)
 )
 
 # The shard family invokes these tools directly or through its focused
@@ -1730,7 +1767,7 @@ def resolve_job_selection(
     free_capacity = cpu_count - one_minute_load
     if cpu_count >= 8 and load_per_cpu <= 0.5 and free_capacity >= 4:
         jobs = 4
-        reason = "idle multicore host has capacity for all four isolated shards"
+        reason = "idle multicore host has capacity for four isolated shards at once"
     elif cpu_count >= 4 and load_per_cpu <= 0.85 and free_capacity >= 2:
         jobs = 2
         reason = "moderate host capacity supports two isolated shards"

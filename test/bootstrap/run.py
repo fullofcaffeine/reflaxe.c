@@ -3,19 +3,24 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
+
 FIXTURE = Path(__file__).resolve().parent
 EXPECTED_TARGET_CONTRACT = FIXTURE / "expected/target-contract.json"
 PROBE_DEFINE = "reflaxe_c_lifecycle_probe"
@@ -54,7 +59,7 @@ def run(
         environment["HAXE_NO_SERVER"] = "1"
     else:
         environment.pop("HAXE_NO_SERVER", None)
-    result = subprocess.run(
+    result = run_bounded_process(
         command,
         cwd=cwd,
         env=environment,
@@ -335,6 +340,83 @@ def check_target_conflicts() -> None:
         freestanding, expected_freestanding, "freestanding capability-clean probe"
     )
 
+    # Atomics are selected by an explicit C backend fact. They do not imply
+    # pthreads, target.sys, or a hosted environment.
+    expected_atomics = json.loads(
+        EXPECTED_TARGET_CONTRACT.read_text(encoding="utf-8")
+    )
+    expected_atomics["atomicBackend"] = "c11"
+    expected_atomics["platform"]["supportsAtomics"] = True
+    expected_atomics["defines"]["targetAtomics"] = True
+    atomics = run(
+        source_command(
+            c_build=True,
+            direct_defines=("hxc_atomic_backend=c11",),
+            target_report=True,
+        ),
+        cwd=FIXTURE,
+        label="explicit C11 atomic backend probe",
+    )
+    assert_target_contract(atomics, expected_atomics, "explicit C11 atomic backend probe")
+
+    expected_posix = copy.deepcopy(expected_atomics)
+    expected_posix["threadBackend"] = "posix"
+    expected_posix["platform"]["supportsThreads"] = True
+    expected_posix["defines"]["targetThreaded"] = True
+    posix = run(
+        source_command(
+            c_build=True,
+            direct_defines=(
+                "hxc_atomic_backend=c11",
+                "hxc_thread_backend=posix",
+            ),
+            target_report=True,
+        ),
+        cwd=FIXTURE,
+        label="explicit POSIX thread backend probe",
+    )
+    assert_target_contract(posix, expected_posix, "explicit POSIX thread backend probe")
+
+    assert_configuration_conflict(
+        source_command(
+            c_build=True,
+            direct_defines=("hxc_thread_backend=posix",),
+        ),
+        "POSIX thread backend requires `hxc_atomic_backend=c11`",
+        "POSIX backend without C11 atomics probe",
+    )
+
+    assert_configuration_conflict(
+        source_command(
+            c_build=True,
+            direct_defines=(
+                "hxc_environment=freestanding",
+                "hxc_atomic_backend=c11",
+                "hxc_thread_backend=posix",
+            ),
+        ),
+        "POSIX thread backend requires the hosted C environment",
+        "freestanding POSIX backend probe",
+    )
+
+    assert_configuration_conflict(
+        source_command(
+            c_build=True,
+            direct_defines=("hxc_atomic_backend=invalid",),
+        ),
+        "unsupported C atomic backend `invalid`",
+        "invalid atomic backend probe",
+    )
+
+    assert_configuration_conflict(
+        source_command(
+            c_build=True,
+            direct_defines=("hxc_thread_backend=invalid",),
+        ),
+        "unsupported C thread backend `invalid`",
+        "invalid thread backend probe",
+    )
+
     for define in ("target.name=c", "target.utf16", "target.atomics"):
         reserved = run(
             [
@@ -375,7 +457,7 @@ def check_reversed_order_fails() -> None:
         "--custom-target",
         "c=bootstrap-probe-output",
     ]
-    result = subprocess.run(
+    result = run_bounded_process(
         command,
         cwd=FIXTURE,
         env={**os.environ, "HAXE_NO_SERVER": "1"},
@@ -418,29 +500,6 @@ def check_production_carrier_fails_closed() -> None:
             raise ProbeFailure("HXC1001 production probe left a plausible generated artifact")
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], address: tuple[str, int]) -> None:
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise ProbeFailure(
-                "Haxe compiler server exited before accepting connections\n"
-                f"stdout:\n{stdout}\nstderr:\n{stderr}"
-            )
-        try:
-            with socket.create_connection(address, timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise ProbeFailure("Haxe compiler server did not accept connections within 10 seconds")
-
-
 def check_compiler_server_isolation() -> None:
     port = available_port()
     endpoint = str(port)
@@ -455,7 +514,7 @@ def check_compiler_server_isolation() -> None:
         text=True,
     )
     try:
-        wait_for_server(server, ("127.0.0.1", port))
+        wait_for_server(server, port, development_tool("haxe"), ProbeFailure)
         expected_contract = json.loads(
             EXPECTED_TARGET_CONTRACT.read_text(encoding="utf-8")
         )

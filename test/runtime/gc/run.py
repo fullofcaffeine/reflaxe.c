@@ -4,16 +4,25 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+
 INCLUDE = ROOT / "runtime/hxrt/include"
 SOURCES = (
     ROOT / "runtime/hxrt/src/allocator.c",
@@ -21,11 +30,16 @@ SOURCES = (
     ROOT / "runtime/hxrt/src/gc.c",
 )
 CONTRACT = ROOT / "runtime/hxrt/test/gc_contract.c"
+INTERVAL_OBSERVER = ROOT / "runtime/hxrt/test/interval_observer.c"
+INTERVAL_CONTRACT = ROOT / "runtime/hxrt/test/interval_observer_contract.c"
+INTERVAL_HOOKS = ROOT / "runtime/hxrt/test/interval_observer_hooks.h"
 FREESTANDING = ROOT / "runtime/hxrt/test/gc_freestanding.c"
+SCALING = ROOT / "runtime/hxrt/test/gc_scaling.c"
 CPP_HEADER = ROOT / "runtime/hxrt/test/gc_header_cpp.cpp"
 GENERATED_ROOT_HARNESS = ROOT / "runtime/hxrt/test/generated_root_frame_harness.c"
 GENERATED_ROOT_HXML = ROOT / "test/runtime/gc/generated_root_frame.hxml"
 GENERATED_ROOT_PREFIX = "HXC_GENERATED_ROOT_FRAME="
+IGNORED_RESULT_MODES = ("auto", "all")
 
 C_FLAGS = (
     "-std=c11",
@@ -72,10 +86,11 @@ class Toolchain:
     cxx: str
 
 
-def run(command: list[str], *, timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+def run(command: list[str], *, timeout: int = 30, environment: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return run_bounded_process(
         command,
         cwd=ROOT,
+        env=environment,
         check=False,
         capture_output=True,
         text=True,
@@ -132,7 +147,7 @@ def render_generated_root_frame(
     environment = os.environ.copy()
     # This is a cold determinism probe, not the interactive warm-server lane.
     environment["HAXE_NO_SERVER"] = "1"
-    result = subprocess.run(
+    result = run_bounded_process(
         [str(haxe), str(GENERATED_ROOT_HXML)],
         cwd=ROOT,
         env=environment,
@@ -166,6 +181,22 @@ def render_generated_root_frame(
         raise GcTestFailure(f"{label} omitted project-layout evidence")
     validate_generated_projects(projects, label)
     return source, projects
+
+
+def render_generated_root_frames() -> tuple[
+    tuple[str, list[dict[str, object]]],
+    tuple[str, list[dict[str, object]]],
+]:
+    """Render two isolated cold samples concurrently and retain result order."""
+    labels = (
+        "first generated root-frame render",
+        "second generated root-frame render",
+    )
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=len(labels), thread_name_prefix="gc-cold-render"
+    ) as executor:
+        futures = [executor.submit(render_generated_root_frame, label) for label in labels]
+        return futures[0].result(), futures[1].result()
 
 
 def validate_generated_projects(
@@ -313,6 +344,92 @@ def generated_project_lane(
         )
 
 
+def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
+    """Compile real Haxe and check both frame omission and retained caller roots.
+
+    With `keep_all_frames`, build with `hxc_gc_root_frames=all` and require the
+    functions that normally have no frame to have one.
+    """
+    generated = root / ("all-root-frames" if keep_all_frames else "leaf-getters")
+    require_success(
+        run([
+            str(ROOT / "node_modules/.bin/haxe"),
+            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+            "-main", "LeafGetterFixture", "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            *(("-D", "hxc_gc_root_frames=all") if keep_all_frames else ()),
+            "--custom-target", f"c={generated}",
+        ]),
+        "leaf getter Haxe compilation",
+    )
+    source = (generated / "src/program.c").read_text(encoding="utf-8")
+    def body(suffix: str) -> str:
+        matches = re.findall(
+            rf"\bhxc_[A-Za-z0-9_]*{re.escape(suffix)}\([^\n]*\)\n\{{(.*?)\n\}}",
+            source, re.DOTALL,
+        )
+        if len(matches) != 1:
+            raise GcTestFailure(f"expected one generated body for {suffix}, found {len(matches)}")
+        return matches[0]
+    for method in ("value", "view", "add", "addTwice"):
+        if ("hxc_gc_root_frame_push" in body(f"LeafGetterOwner_{method}")) != keep_all_frames:
+            raise GcTestFailure(
+                f"collection-free method {method} has the wrong root frame (keep_all_frames={keep_all_frames})"
+            )
+    # The factory allocates, but its new object exists only after that last
+    # possible collection, so nothing in it needs a slot.
+    if ("hxc_gc_root_frame_push" in body("LeafGetterFixture_makeOwner")) != keep_all_frames:
+        raise GcTestFailure(f"factory makeOwner has the wrong root frame (keep_all_frames={keep_all_frames})")
+    for caller in (
+        "LeafGetterFixture_consumeAfterPressure",
+        "LeafGetterFixture_changeAroundPressure", "LeafGetterFixture_main",
+    ):
+        for operation in ("hxc_gc_root_frame_push", "hxc_gc_root_frame_pop"):
+            if operation not in body(caller):
+                raise GcTestFailure(f"collecting/calling control {caller} lost {operation}")
+    fixture = (ROOT / "test/runtime/gc/LeafGetterFixture.hx").read_text(encoding="utf-8")
+    getter_lines = {
+        fixture[:match.start()].count("\n") + 1
+        for match in re.finditer(r"public function (?:value|view|add|addTwice)\(", fixture)
+    }
+    if len(getter_lines) != 4:
+        raise GcTestFailure("leaf getter source locations became ambiguous")
+    plan = json.loads((generated / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
+    frame_reasons = [reason for reason in plan["rootReasons"] if reason["operationId"] == "root-frame"]
+    if not frame_reasons:
+        raise GcTestFailure("runtime report lost the calling controls' physical frames")
+    if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons) != keep_all_frames:
+        raise GcTestFailure("runtime report disagrees with the emitted frames of the collection-free methods")
+    return generated
+
+
+def leaf_getter_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
+    """Read a returned span after observed pressure collection under native sanitizers."""
+    sources = sorted(generated.rglob("*.c"))
+    observer = ROOT / "runtime/hxrt/test/leaf_getter_observer.c"
+    for optimization, sanitized in (("O0", False), ("O2", False), ("O1", True)):
+        executable = build / f"leaf-getter-{optimization}"
+        sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
+        command = [
+            toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
+            f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
+            f"-I{ROOT / 'runtime/hxrt/test'}", *(str(path) for path in sources),
+            str(observer), "-o", str(executable),
+        ]
+        require_success(run(command), f"{toolchain.family} {optimization} leaf getter build")
+        # Like every other sanitized run here, give the child the sanitizer
+        # runtime that ships with the selected Clang.
+        result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
+        require_success(result, f"{toolchain.family} {optimization} leaf getter run")
+        if result.stderr or not re.fullmatch(r"LeafGetterFixture.hx:[0-9]+: leaf-getter: OK\n", result.stdout):
+            raise GcTestFailure(
+                f"{toolchain.family} {optimization} leaf getter pressure/lifetime failed\n"
+                f"stdout:\n{result.stdout}stderr:\n{result.stderr}"
+            )
+
+
 def compile_and_run(
     toolchain: Toolchain,
     build: Path,
@@ -328,15 +445,64 @@ def compile_and_run(
     command.extend(str(path) for path in (*SOURCES, CONTRACT))
     command.extend(("-o", str(executable)))
     require_success(run(command), f"{toolchain.family} {suffix} collector build")
-    result = run([str(executable)])
+    result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
     require_success(result, f"{toolchain.family} {suffix} collector run")
     if result.stderr or result.stdout.strip() != (
-        "gc-contract: OK allocations=265 collections=137 reclaimed=265 pause_ticks=973"
+        "gc-contract: OK allocations=265 collections=137 reclaimed=265 pause_ticks=980"
     ):
         raise GcTestFailure(
             f"{toolchain.family} {suffix} collector report drifted\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
+
+
+def interval_observer_lanes(toolchain: Toolchain, build: Path) -> None:
+    """Check runtime entry attempts independently, without changing normal objects.
+
+    The native contract owns failure, callback ordering and sticky interval
+    expectations. Hooks enter only the three instrumented binaries. Separate O0
+    objects prove ordinary allocator/collector code has no observer references
+    even before an optimizer can remove unused work.
+    """
+    for optimization, sanitizer in (("O0", False), ("O2", False), ("O1", True)):
+        suffix = f"{optimization}{'-san' if sanitizer else ''}"
+        executable = build / f"interval-observer-{suffix}"
+        command = [toolchain.cc, *C_FLAGS, f"-{optimization}", f"-I{INCLUDE}",
+                   "-include", str(INTERVAL_HOOKS)]
+        if sanitizer:
+            command.extend(("-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"))
+        command.extend(str(path) for path in (*SOURCES, INTERVAL_OBSERVER, INTERVAL_CONTRACT))
+        command.extend(("-o", str(executable)))
+        require_success(run(command), f"{toolchain.family} {suffix} interval observer build")
+        result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
+        require_success(result, f"{toolchain.family} {suffix} interval observer run")
+        if result.stderr or result.stdout != "interval-observer: OK\n":
+            raise GcTestFailure(
+                f"{toolchain.family} {suffix} interval observer report drifted\n"
+                f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+
+    nm = shutil.which("nm")
+    if nm is None:
+        raise GcTestFailure("default runtime hook evidence requires nm")
+    for source in (SOURCES[0], SOURCES[-1]):
+        output = build / f"{source.stem}-default-hooks.o"
+        require_success(
+            run([toolchain.cc, *C_FLAGS, "-O0", f"-I{INCLUDE}",
+                 "-c", str(source), "-o", str(output)]),
+            f"{toolchain.family} default {source.stem} object",
+        )
+        symbols = run([nm, str(output)])
+        require_success(symbols, f"{toolchain.family} default {source.stem} symbol scan")
+        if any(line.split() and line.split()[-1].lstrip("_").startswith("caxecraft_test_interval_")
+               for line in symbols.stdout.splitlines()):
+            raise GcTestFailure(
+                f"{toolchain.family} default {source.stem} retained interval observer symbols"
+            )
 
 
 def freestanding_lane(toolchain: Toolchain, build: Path) -> None:
@@ -391,6 +557,53 @@ def freestanding_lane(toolchain: Toolchain, build: Path) -> None:
         )
 
 
+def scaling_lane(toolchain: Toolchain, build: Path) -> None:
+    """Prove exact tracing uses bounded hash probes, while reporting raw timing."""
+    executable = build / "gc-scaling"
+    require_success(
+        run(
+            [
+                toolchain.cc,
+                *C_FLAGS,
+                "-O2",
+                f"-I{INCLUDE}",
+                *(str(path) for path in (*SOURCES, SCALING)),
+                "-o",
+                str(executable),
+            ]
+        ),
+        f"{toolchain.family} collector scaling build",
+    )
+    result = run([str(executable)])
+    require_success(result, f"{toolchain.family} collector scaling run")
+    if result.stderr:
+        raise GcTestFailure(f"{toolchain.family} collector scaling wrote stderr:\n{result.stderr}")
+    pattern = re.compile(
+        r"^gc-scaling: objects=(\d+) repetitions=(\d+) clock_ticks=(\d+) "
+        r"index_bytes=(\d+) lookups=(\d+) probes=(\d+) fallbacks=(\d+)$"
+    )
+    expected = ((256, 200), (1024, 50), (4096, 5))
+    lines = result.stdout.splitlines()
+    if len(lines) != len(expected):
+        raise GcTestFailure(f"{toolchain.family} collector scaling report count drifted")
+    for line, (expected_objects, expected_repetitions) in zip(lines, expected, strict=True):
+        match = pattern.fullmatch(line)
+        if match is None:
+            raise GcTestFailure(f"{toolchain.family} collector scaling report drifted: {line!r}")
+        objects, repetitions, _ticks, index_bytes, lookups, probes, fallbacks = (
+            int(value) for value in match.groups()
+        )
+        expected_lookups = repetitions * (objects + 1)
+        if (
+            (objects, repetitions) != (expected_objects, expected_repetitions)
+            or index_bytes == 0
+            or lookups != expected_lookups
+            or not (lookups <= probes <= lookups * 8)
+            or fallbacks != 0
+        ):
+            raise GcTestFailure(f"{toolchain.family} collector scaling bounds failed: {line}")
+
+
 def cpp_lane(toolchain: Toolchain, build: Path) -> None:
     executable = build / "gc-header-cpp"
     result = run(
@@ -407,17 +620,166 @@ def cpp_lane(toolchain: Toolchain, build: Path) -> None:
     require_success(run([str(executable)]), f"{toolchain.family} C++17 collector header run")
 
 
+def render_interface_roots(root: Path) -> Path:
+    """Compile the interface fixture and check that mixed classes are told apart."""
+    generated = root / "interface-roots"
+    require_success(
+        run([
+            str(ROOT / "node_modules/.bin/haxe"),
+            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+            "-main", "InterfaceRootFixture", "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            "--custom-target", f"c={generated}",
+        ]),
+        "interface root Haxe compilation",
+    )
+    source = (generated / "src/program.c").read_text(encoding="utf-8")
+    updates = [
+        line for line in source.splitlines()
+        if "hxc_l_gc_roots[" in line and ".object" in line
+    ]
+    if not updates:
+        raise GcTestFailure("no interface value publishes its object as a root")
+    for line in updates:
+        if ".table == &" not in line or "BoxedScore" not in line or "StackScore" in line:
+            raise GcTestFailure(f"interface root does not select only the managed class: {line.strip()}")
+    return generated
+
+
+def render_ignored_result(root: Path, mode: str) -> Path:
+    """Compile calls with ignored managed results in one root-frame mode."""
+    generated = root / f"ignored-results-{mode}"
+    require_success(
+        run([
+            str(ROOT / "node_modules/.bin/haxe"),
+            "-cp", "test/runtime/gc", "-lib", "reflaxe.c",
+            "-main", "IgnoredResultFixture", "-D", "hxc_runtime=auto",
+            "-D", "hxc_runtime_diagnostics=off", "-D", "hxc_project_layout=unity",
+            "-D", f"hxc_gc_root_frames={mode}", "--custom-target", f"c={generated}",
+        ]),
+        f"ignored result Haxe compilation ({mode})",
+    )
+    return generated
+
+
+def fixture_lane(toolchain: Toolchain, build: Path, generated: Path, fixture: str, name: str) -> None:
+    """Run one generated fixture under real collection pressure and sanitizers.
+
+    The three builds share only their input files, so they run side by side.
+    """
+    sources = sorted(generated.rglob("*.c"))
+
+    def check(optimization: str, sanitized: bool) -> None:
+        label = f"{toolchain.family} {optimization} {generated.name}"
+        executable = build / f"{generated.name}-{optimization}"
+        sanitizers = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitized else []
+        command = [
+            toolchain.cc, *C_FLAGS, f"-{optimization}", *sanitizers,
+            f"-I{generated / 'include'}", f"-I{generated / 'runtime/include'}",
+            *(str(path) for path in sources), "-o", str(executable),
+        ]
+        require_success(run(command), f"{label} build")
+        result = run([str(executable)], environment=sanitizer_execution_environment(
+            toolchain.cc, toolchain.family, command
+        ))
+        require_success(result, f"{label} run")
+        if result.stderr or not re.fullmatch(rf"{fixture}\.hx:[0-9]+: {name}: OK\n", result.stdout):
+            raise GcTestFailure(f"{label} failed\nstdout:\n{result.stdout}stderr:\n{result.stderr}")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="gc-fixture-build") as executor:
+        checks = [executor.submit(check, *mode) for mode in (("O0", False), ("O2", False), ("O1", True))]
+        for finished in checks:
+            finished.result()
+
+
+def interface_root_lane(toolchain: Toolchain, build: Path, generated: Path) -> None:
+    """Keep objects alive that only an interface value holds."""
+    fixture_lane(toolchain, build, generated, "InterfaceRootFixture", "interface-roots")
+
+
+def ignored_result_lane(toolchain: Toolchain, build: Path, projects: list[Path]) -> None:
+    """Compile and run ignored managed results without a C warning in either mode."""
+    for generated in projects:
+        fixture_lane(toolchain, build, generated, "IgnoredResultFixture", "ignored-results")
+
+
+def render_fixtures(root: Path) -> tuple[Path, Path, list[Path]]:
+    """Compile every fixture program of the full run, three at a time.
+
+    Each Haxe process writes only its own folder below `root`, so the order does
+    not matter. Compiling them one by one took most of the suite's time limit.
+    """
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="gc-fixture-render") as executor:
+        leaf_getters = executor.submit(render_leaf_getters, root)
+        all_frames = executor.submit(render_leaf_getters, root, keep_all_frames=True)
+        interface_roots = executor.submit(render_interface_roots, root)
+        ignored_results = [executor.submit(render_ignored_result, root, mode) for mode in IGNORED_RESULT_MODES]
+        all_frames.result()
+        return leaf_getters.result(), interface_roots.result(), [project.result() for project in ignored_results]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--toolchain", choices=("auto", "gcc", "clang"), default="auto")
+    focused = parser.add_mutually_exclusive_group()
+    focused.add_argument(
+        "--interval-observer-only", action="store_true",
+        help="check native interval hooks without unrelated Haxe generation or collector lanes",
+    )
+    focused.add_argument("--leaf-getters-only", action="store_true", help="check getter frames and native pressure lifetime only")
+    focused.add_argument("--interface-roots-only", action="store_true", help="check objects held only through an interface value")
+    focused.add_argument("--ignored-results-only", action="store_true", help="check calls whose managed result is ignored")
     arguments = parser.parse_args()
     toolchains = resolve(arguments.toolchain)
-    first_root_source, first_projects = render_generated_root_frame("first generated root-frame render")
-    second_root_source, second_projects = render_generated_root_frame("second generated root-frame render")
+    if arguments.leaf_getters_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-leaf-getters-") as temporary:
+            root = Path(temporary)
+            generated = render_leaf_getters(root)
+            render_leaf_getters(root, keep_all_frames=True)
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                leaf_getter_lane(toolchain, build, generated)
+        print("gc-runtime: leaf getters: OK: emitted frames, runtime reports, pressure lifetime, and sanitizers")
+        return 0
+    if arguments.interface_roots_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-interface-roots-") as temporary:
+            root = Path(temporary)
+            generated = render_interface_roots(root)
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                interface_root_lane(toolchain, build, generated)
+        print("gc-runtime: interface roots: OK: managed and stack classes, pressure lifetime, and sanitizers")
+        return 0
+    if arguments.ignored_results_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-ignored-results-") as temporary:
+            root = Path(temporary)
+            projects = [render_ignored_result(root, mode) for mode in IGNORED_RESULT_MODES]
+            for toolchain in toolchains:
+                build = root / toolchain.family
+                build.mkdir()
+                ignored_result_lane(toolchain, build, projects)
+        print("gc-runtime: ignored results: OK: every call form, both root-frame modes, strict warnings, and sanitizers")
+        return 0
+    if arguments.interval_observer_only:
+        with tempfile.TemporaryDirectory(prefix="haxe-c-interval-observer-") as temporary:
+            for toolchain in toolchains:
+                build = Path(temporary) / toolchain.family
+                build.mkdir()
+                interval_observer_lanes(toolchain, build)
+        print("gc-runtime: interval observer O0/O2, sanitizers and default hooks passed ("
+              + ", ".join(toolchain.family for toolchain in toolchains) + ")")
+        return 0
+    (
+        (first_root_source, first_projects),
+        (second_root_source, second_projects),
+    ) = render_generated_root_frames()
     if first_root_source != second_root_source or first_projects != second_projects:
         raise GcTestFailure("generated root-frame C was not byte-identical across cold renders")
     with tempfile.TemporaryDirectory(prefix="haxe-c-gc-runtime-") as temporary:
         root = Path(temporary)
+        leaf_getters, interface_roots, ignored_results = render_fixtures(root)
         generated_root_source = root / "generated-root-frame.c"
         generated_root_source.write_text(first_root_source, encoding="utf-8", newline="\n")
         for toolchain in toolchains:
@@ -426,14 +788,19 @@ def main() -> int:
             compile_and_run(toolchain, build, optimization="O0", sanitizer=False)
             compile_and_run(toolchain, build, optimization="O2", sanitizer=False)
             compile_and_run(toolchain, build, optimization="O1", sanitizer=True)
+            interval_observer_lanes(toolchain, build)
             freestanding_lane(toolchain, build)
+            scaling_lane(toolchain, build)
             cpp_lane(toolchain, build)
             generated_root_frame_lane(toolchain, build, generated_root_source)
             generated_project_lane(toolchain, build, first_projects)
+            leaf_getter_lane(toolchain, build, leaf_getters)
+            interface_root_lane(toolchain, build, interface_roots)
+            ignored_result_lane(toolchain, build, ignored_results)
     families = ", ".join(toolchain.family for toolchain in toolchains)
     print(
         "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, "
-        "pressure, reports, generated root lifetimes, freestanding allocation, "
+        "pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, ignored results, interval hooks, freestanding allocation, "
         f"C++17, and sanitizers passed ({families})"
     )
     return 0

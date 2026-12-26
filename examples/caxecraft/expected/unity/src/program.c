@@ -1324,7 +1324,7 @@ struct hxc_caxecraft_domain_AxisMove hxc_caxecraft_domain_CharacterPhysics_moveA
   {
     return (struct hxc_caxecraft_domain_AxisMove){ .hxc_blocked = false, .hxc_x = hxc_l_x, .hxc_y = hxc_l_y, .hxc_z = hxc_l_z };
   }
-  int32_t hxc_l_count = hxc_f64_to_i32_saturating(hxc_f64_divide_zero_safe(hxc_l_magnitude, 0.20));
+  int32_t hxc_l_count = hxc_f64_to_i32_saturating(hxc_l_magnitude / 0.20);
   int32_t hxc_l_tmp_load_result_n4 = hxc_l_count;
   if ((double)hxc_l_tmp_load_result_n4 * 0.20 < hxc_l_magnitude)
   {

@@ -399,12 +399,12 @@ some aggregate forms still fail closed instead of being boxed silently.
 Use a class when a value has a meaningful identity or owns state across calls:
 
 ```haxe
-final class WaterSimulation {
+final class WaterSimulation extends WaterStorageBase {
 	var pendingCount:Int;
 	var lowestPending:Int;
-	final pendingStorage:WaterPendingOwner = CArray.zero(World.VOLUME);
 
 	public function new() {
+		super();
 		pendingCount = 0;
 		lowestPending = World.VOLUME;
 	}
@@ -428,6 +428,14 @@ structs. Instance methods become ordinary C functions with an explicit `self`
 pointer. A `final` class or otherwise proven direct method call needs no virtual
 table. A reachable polymorphic hierarchy receives only the closed-world table
 it actually needs.
+
+A private Haxe method is visible to subclasses, and they can override it. A call
+to a private method stays direct only when no class that the program creates
+overrides it.
+
+A generic class that extends an ordinary class gets one method table for each
+set of type arguments that the program constructs. `G<Int>` and `G<String>` have
+separate tables, because their method bodies can need different C code.
 
 ```c
 struct hxc_WaterSimulation {

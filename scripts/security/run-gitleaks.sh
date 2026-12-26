@@ -19,11 +19,19 @@ fi
 CONFIG_ARGS=(--config "$ROOT_DIR/.gitleaks.toml")
 GITLEAKS_HELP="$(gitleaks --help 2>&1 || true)"
 
+# True when the command name appears as a whole word anywhere in the gitleaks
+# help text, as grep's \< \> matched. Bash matching, not `printf | grep -q`: under pipefail,
+# grep -q can stop at its first match while printf is still writing, and the
+# SIGPIPE made this check report "unsupported gitleaks CLI" (haxe_c-wlap.29).
+help_lists_command() {
+  [[ "$GITLEAKS_HELP" =~ (^|[^[:alnum:]_])$1([^[:alnum:]_]|$) ]]
+}
+
 if [ "$MODE" = "staged" ]; then
   echo "[gitleaks] Scanning staged changes"
-  if printf '%s' "$GITLEAKS_HELP" | grep -q '\<protect\>'; then
+  if help_lists_command protect; then
     (cd "$ROOT_DIR" && gitleaks protect --staged --redact "${CONFIG_ARGS[@]}")
-  elif printf '%s' "$GITLEAKS_HELP" | grep -q '\<git\>'; then
+  elif help_lists_command git; then
     (cd "$ROOT_DIR" && gitleaks git --staged --redact "${CONFIG_ARGS[@]}")
   else
     echo "[gitleaks] ERROR: unsupported gitleaks CLI; expected 'protect' or 'git'." >&2
@@ -58,9 +66,9 @@ fi
 
 echo "[gitleaks] Scanning repository history"
 echo "[gitleaks] Reachable commits: $(git -C "$ROOT_DIR" rev-list --all --count)"
-if printf '%s' "$GITLEAKS_HELP" | grep -q '\<git\>'; then
+if help_lists_command git; then
   (cd "$ROOT_DIR" && gitleaks git . --redact --log-opts="--all" "${CONFIG_ARGS[@]}")
-elif printf '%s' "$GITLEAKS_HELP" | grep -q '\<detect\>'; then
+elif help_lists_command detect; then
   gitleaks detect --source "$ROOT_DIR" --redact --log-opts="--all" "${CONFIG_ARGS[@]}"
 else
   echo "[gitleaks] ERROR: unsupported gitleaks CLI; expected 'detect' or 'git'." >&2

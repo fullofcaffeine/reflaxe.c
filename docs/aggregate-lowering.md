@@ -146,6 +146,20 @@ there is no intervening read, write, call, failure, or lifetime change. Reads
 through imported pointers and other foreign or potentially volatile places
 remain materialized.
 
+A program can write to a record through a local variable when that variable is
+the only owner. The record must be new: an object literal, or the result of a
+method or function that only returns new records. A direct call can also change
+the caller's record, because it receives the address.
+
+A local that starts from a record held elsewhere, such as `holder.record`, gets a
+C copy. A write to it would not reach the holder, so the compiler stops with
+`HXC1001`. After the program gives a record to a constructor, a collection, or a
+function that keeps it, a later write stops too. A write before that point is
+fine, because the copy then contains it. A constructor that only reads the record
+does not count, except in a generic class. Inside a loop, "later" includes the
+next turn when the record was declared before the loop. One call also cannot
+receive the same record by address and by value.
+
 This contract does not infer aliasing or identity from C syntax. Field mutation
 on an aggregate value, record equality/identity, open or extended structures,
 methods, `Void` fields, recursive by-value shapes, `Dynamic`, reflection, and

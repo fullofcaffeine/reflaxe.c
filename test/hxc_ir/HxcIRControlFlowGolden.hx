@@ -1,4 +1,5 @@
 import reflaxe.c.ir.HxcIR;
+import reflaxe.c.ir.HxcIRBlockGraph;
 import reflaxe.c.ir.HxcIRControlFlowAnalysis;
 import reflaxe.c.ir.HxcSourceSpan;
 
@@ -10,7 +11,8 @@ import reflaxe.c.ir.HxcSourceSpan;
 	the proposed dominator, can graph search still reach the destination from the
 	entry? If not, every route required that block. Comparing those independent
 	answers catches both an incorrect optimization and a test that merely copies
-	the implementation's reasoning.
+	the implementation's reasoning. Post-dominators are checked the same way, by
+	asking whether a block can still reach the end of the function.
 **/
 private enum ControlFlowTestEdgeKind {
 	NormalEdge;
@@ -33,7 +35,8 @@ private typedef ControlFlowTestCase = {
 /**
 	Owns focused, deterministic examples for the shared HxcIR control-flow proof.
 
-	The cases cover straight-line flow, a branch join, a loop, unreachable code,
+	The cases cover straight-line flow, a branch join, a loop, a loop that never
+	ends, several returns, unreachable code,
 	reversed declaration order, and an instruction that can jump to a failure
 	block before its terminator. Production and test algorithms share only the
 	graph input and the public facts API.
@@ -82,6 +85,48 @@ class HxcIRControlFlowGolden {
 			|| facts.strictDominatorsOf("missing").length != 0
 			|| facts.hasInstructionFailureJump("missing"))
 			throw '${testCase.id}: unknown block IDs must not acquire control-flow facts';
+		verifyPostDominators(testCase, fn, graph, reachable);
+	}
+
+	/**
+		Compare each immediate post-dominator with the definition: among the
+		blocks whose removal cuts every route to the end, the one that all the
+		others also post-dominate.
+	**/
+	static function verifyPostDominators(testCase:ControlFlowTestCase, fn:HxcIRFunction, graph:Map<String, Array<String>>, reachable:Map<String, Bool>):Void {
+		function required(candidate:String, blockId:String):Bool
+			return reachesEnd(graph, blockId, null) && !reachesEnd(graph, blockId, candidate);
+		final blockGraph = HxcIRBlockGraph.of(fn);
+		final table = blockGraph.immediatePostDominators();
+		for (blockId in testCase.blockOrder) {
+			final strict = reachable.exists(blockId) ? [
+				for (candidate in testCase.blockOrder)
+					if (candidate != blockId && required(candidate, blockId)) candidate
+			] : [];
+			var expected:Null<String> = null;
+			for (candidate in strict)
+				if ([
+					for (other in strict)
+						if (other != candidate && !required(other, candidate)) other
+				].length == 0)
+					expected = candidate;
+			final slot = table[blockGraph.index.blockSlot(blockId)];
+			if (slot < -1 || slot >= blockGraph.index.blockCount)
+				throw '${testCase.id}: immediate post-dominator of $blockId is slot $slot, which names no block';
+			final actual = slot < 0 ? null : blockGraph.index.blockId(slot);
+			if (actual != expected)
+				throw '${testCase.id}: immediate post-dominator of $blockId was $actual; graph-removal oracle expected $expected';
+		}
+	}
+
+	/** Whether a route that avoids `removed` leads from `start` to a block without successors. */
+	static function reachesEnd(graph:Map<String, Array<String>>, start:String, removed:Null<String>):Bool {
+		for (blockId in reachableWithout(graph, start, removed).keys()) {
+			final outgoing = graph.get(blockId);
+			if (outgoing == null || outgoing.length == 0)
+				return true;
+		}
+		return false;
 	}
 
 	static function testCases():Array<ControlFlowTestCase> {
@@ -112,6 +157,32 @@ class HxcIRControlFlowGolden {
 					edge("header", "body"),
 					edge("header", "exit"),
 					edge("body", "header")
+				]
+			},
+			{
+				id: "several-returns",
+				entry: "entry",
+				blockOrder: ["return-b", "join", "nested", "right", "return-a", "left", "entry"],
+				edges: [
+					edge("entry", "return-a"),
+					edge("entry", "nested"),
+					edge("nested", "left"),
+					edge("nested", "right"),
+					edge("left", "join"),
+					edge("right", "join"),
+					edge("join", "return-b")
+				]
+			},
+			{
+				id: "endless-loop",
+				entry: "entry",
+				blockOrder: ["exit", "spin-b", "spin-a", "work", "entry"],
+				edges: [
+					edge("entry", "work"),
+					edge("entry", "spin-a"),
+					edge("spin-a", "spin-b"),
+					edge("spin-b", "spin-a"),
+					edge("work", "exit")
 				]
 			},
 			{

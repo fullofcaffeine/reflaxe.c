@@ -155,6 +155,10 @@ is a planning diagnostic. Compile-only, cross-compile, emulated-run, and native
 run evidence remain distinct in manifests and release reports. The accepted 1.0
 lanes and tiers are in
 [ADR 0007](adr/0007-strict-c11-target-and-platform-baseline.md).
+The machine-readable form is
+[`platform-support-matrix.json`](specs/platform-support-matrix.json). CI plans
+its jobs from that file. An unknown lane fails during planning; it does not fall
+back to the current host or to a nearby compiler.
 
 Target-contract snapshots include the complete custom-target platform
 configuration for auditability. Hosted currently enables `sys`; freestanding,
@@ -175,6 +179,7 @@ The canonical expert/debug defines are:
 -D hxc_environment=hosted|freestanding|wasi|emscripten
 -D hxc_c_standard=c11|c17|c23
 -D hxc_project_layout=split|package|unity
+-D hxc_gc_root_frames=auto|all
 -D hxc_c_extensions=none|gnu|msvc
 -D hxc_build=debug|release|minsizerel
 ```
@@ -187,6 +192,15 @@ summary to shorten serialization and output-ownership work, but required audit
 lanes keep the full report. This expert reporting switch is intentionally not a
 portable `hxc.json` project setting: changing a shared project file should not
 silently weaken repository evidence.
+
+`hxc_gc_root_frames` controls an optimization in programs that use the garbage
+collector. A *root frame* is generated code that tells the collector which
+objects a function is using. `auto` is the default and leaves the frame out of
+functions during which no collection can happen. It also leaves out single
+objects that exist only after a function's last possible collection. `all`
+registers every object in every function. This adds work, but it helps to find
+out whether a missing registration causes a problem. See
+[the collector guide](gc-runtime.md#roots-in-plain-language).
 
 `hxc_runtime_report` makes the same full-versus-interactive distinction for
 `hxc.runtime-plan.json`. `full` is the default and writes every

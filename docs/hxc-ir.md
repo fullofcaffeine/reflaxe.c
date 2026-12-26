@@ -1,9 +1,13 @@
 # HxcIR semantic contract
 
 `HxcIR` is the target-owned semantic layer between normalized Haxe input and
-the structural C AST. Its schema is internal to the compiler: schema version 23
+the structural C AST. Its schema is internal to the compiler: schema version 28
 is deterministic and validation-backed, but it is not a public file format or
 ABI promise.
+
+Increment the schema when a serialized constructor, field, or traversal rule
+changes. A new validated operation ID does not change that structure. Its
+semantic contract and focused fixtures own compatibility instead.
 
 C is deceptively close to Haxe syntactically, but semantically quite distant.
 HxcIR makes those differences explicit before selecting C syntax. This is why
@@ -113,7 +117,9 @@ printer repair. Capturing closures and managed or recursive constructor
 payload adapters remain explicit unsupported boundaries.
 Schema version 18 adds an explicitly uninitialized local carrier for
 conditional results that are complete unmanaged values, such as a closed Haxe
-record, an unmanaged tagged enum, or a header-owned C struct. This is not a
+record, an unmanaged tagged enum, a header-owned C struct, or one exact bare
+function pointer. A closure carrier is a separate nominal representation and
+is not admitted by the function-pointer case. This is not a
 general permission to read uninitialized storage. The validator requires an
 automatic direct-value local, rejects managed or recursive representations, and
 walks every `if` branch or `switch` arm plus nested joins to prove that every
@@ -206,6 +212,13 @@ itself. It records evaluation order, immutable values, mutable places,
 initialization and lifetime transitions, call dispatch, conversion and
 primitive-operation strategy, allocation intent, failure successors, and
 cleanup execution before a C expression or statement is selected.
+
+Schema version 28 adds `objectSlotId` to a dispatch table entry. A class value
+can become an interface value while the compiler knows only a base class, so the
+interface table of `X` can receive an object of a subclass that overrides the
+method. The field then names the class slot that supplies the body from the
+object. Validation rejects a fixed entry when a subclass has another body.
+[Virtual dispatch](virtual-dispatch.md) shows the generated C.
 
 HxcIR deliberately keeps control flow as explicit basic blocks and edges even
 when the eventual C should look like handwritten structured code. The CFG is
@@ -306,6 +319,57 @@ or independently testable decision, the default is to keep the analysis at the
 typed-AST boundary. Conversely, if removing an HxcIR operation would recreate
 several loosely synchronized side tables or force the C emitter to infer Haxe
 meaning, the explicit semantic form is earning its cost.
+
+### Linear construction and freeze boundary
+
+HxcIR has one linear ownership path:
+
+```text
+typed Haxe -> raw HxcIR builder -> root/null-check mutation -> validation
+           -> ValidatedHxcIRProgram -> analysis and C emission
+```
+
+Only builders, pre-validation mutation passes, the validator, and malformed
+validation fixtures receive the raw `HxcIRProgram` record. Successful
+validation returns `ValidatedHxcIRProgram`. This nominal wrapper is the proof
+that all semantic checks passed. It borrows the completed graph without copying
+it, and every returned array is read-only by contract. The lowering pipeline
+must not mutate the raw graph after it creates this wrapper. Production dumps,
+runtime planning, helper selection, failure-symbol selection, and C generation
+accept the wrapper, so a schema-number check cannot impersonate validation.
+Validation also checks that each fixed-width integer constant fits its declared
+signed or unsigned carrier. This check applies at global initializers,
+instruction results, and switch cases, and compares decimal text without
+depending on the host compiler's integer width.
+
+`HxcIRTraversal` owns deterministic structural recursion through a validated
+program. It visits structural children in authored order and treats string IDs
+as references, not child nodes. Visitors can observe selected typed node
+families, but cannot suppress recursion by ignoring a parent. Every switch over
+a closed HxcIR enum in the walker lists all constructors without a catch-all,
+so a new constructor fails compilation until its child policy is explicit.
+The pre-validation control-flow analyzer shares the walker's exhaustive
+instruction-failure projection because null-check coalescing still needs those
+edges before the graph freezes. It does not gain general raw traversal access.
+
+The traversal also owns an independent schema-28 sentinel. A schema change must
+update both validator and traversal constants and exercise each affected child
+family before the focused HxcIR fixture can compile and run.
+
+Before admitting a new node or field, answer these questions:
+
+- Is it a structurally owned child or a semantic reference to another owner?
+- Which typed visitor callback must observe it?
+- Does the traversal coverage fixture reach its constructor and child family?
+- Which validator rule proves its references, types, ownership, and failure
+  behavior before the freeze boundary?
+- Which focused snapshot and generated/native path prove deterministic,
+  byte-identical output?
+
+An optional child also needs a sentinel fixture because adding an optional
+record field does not make old fixture construction fail. A general pass
+manager, shared analysis cache, and CAST traversal remain deferred: this
+boundary centralizes HxcIR ownership without creating those unrelated systems.
 
 ## Sibling Reflaxe architectures
 
@@ -485,7 +549,8 @@ switch fragment. Recursive payload storage is an explicit pointer type, never
 an infinitely recursive by-value instance.
 For Haxe classes, the declaration owns one optional direct base instance,
 source-ordered own storage fields, and explicit absent, named virtual-layout,
-or named-runtime header intent. The concrete class instance describes private
+or named-runtime header intent. A class that the collector
+owns and that has overridden methods names both intents. The concrete class instance describes private
 direct storage, while an ordinary source-level class value is a nullable pointer
 to that instance. A compiler-proven nonescaping `final` child field instead
 retains the direct `IRTInstance`: the parent owns the child's storage and later
@@ -592,7 +657,67 @@ slot and receiver separately from the explicit source arguments.
   record requires an earlier dominating `IRIONullCheck` for that exact
   immutable value. “Dominating” means the check runs on every route to the use.
   The validator rejects branch-local proofs at a later join and checks the
-  recorded profile/build policy instead of relying on C undefined behavior;
+  recorded profile/build policy instead of relying on C undefined behavior.
+  Three narrower proofs, each re-derived by the validator from ordinary
+  instructions, also count:
+  - a checked-local reload (`HxcIRCheckedLocalProofs`, `haxe_c-rl9u.3`):
+    within one block, a load of an automatic nullable-pointer local is proven
+    after an explicit check on an earlier load of that same local, when no
+    store, initialization, declaration, or exception operation of the local
+    lies between. The local must not be used anywhere in the function except
+    by direct loads, writes, and destroy cleanup of itself. These facts never
+    cross a block, never set the per-local keys used by dominance, and a value
+    used outside its block keeps its own check;
+  - an owned-child field read proven by its retained parent check
+    (`HxcIROwnedChildProofs`);
+  - a nullable field read guarded by a saved Boolean presence test
+    (`HxcIRSavedPredicateFlow`);
+
+  The checked-local, owned-child, and saved-predicate analyses read their
+  facts from one shared scan per function per pass (`HxcIRLocalExposure`,
+  `haxe_c-oogu.2`), and each keeps its own eligibility and bail-out rule on
+  top of those facts. The checked-local and saved-predicate analyses read
+  local-exposure, failure-edge, and identity facts; the owned-child flow
+  (`HxcIROwnedChildFlow`) reads only the identity, `finally`, `setjmp`, and
+  unknown-target facts, so it never triggers the exposure walk.
+  The coalescer removes a guard only while its operand stays inside one
+  block's proof: a value used in two or more blocks, or by any terminator,
+  keeps its explicit checks, and a check whose instruction ID is repeated
+  keeps its envelope. It reads both answers from `HxcIRUseDef`, integer
+  tables of who reads each value, which the same exposure builds at most
+  once per edit phase and rebuilds after removed null checks. `HxcIRUseDef`
+  is also the one owner of the full value-use enumerators that validation
+  uses, so both see the same operands. The validator's narrower
+  `atomicInstructionOperandValueUses` helper deliberately leaves out the
+  values inside an atomic operation's place.
+  The coalescer works in four steps: owned-child checks, saved-field checks,
+  dominated checks, then checked-local reloads. Each step first plans its full
+  set of removals and only then edits the instruction lists, so its input does
+  not change while it decides. The dominated-check step has its own rule: it
+  removes a check when a strict dominator, or an earlier check in the same
+  block, already made the same check with the same policy. There are two
+  exceptions. A block that can jump to another block when an instruction fails
+  proves nothing for later blocks, because it can leave before its check runs.
+  A check that an owned-child proof relies on always stays. The step numbers
+  the repeated checks and unions them down the dominator tree as bit sets
+  (`HxcIRDominatorUnion`). It does not intersect the checks made on every
+  incoming path. When only the two arms of a branch check a value, the check at
+  their join therefore stays. `HxcIRGolden`'s
+  `verifyDominatorUnionCoalescing` pins which checks this step removes.
+  The saved-predicate and owned-child flows both run on the shared
+  forward-dataflow driver (`HxcIRDataflow.solveForward` with the
+  `IRFSAcyclicCut` schedule). It is one pass in reverse postorder, not a fixed
+  point: when an incoming edge comes back from a later block (a loop's back
+  edge) or from a block that published no exit state, the block starts with no
+  facts. A loop header therefore never inherits a saved decision or a borrowed
+  child from its own body. `HxcIRGolden`'s `verifySavedPredicateLoopCut` pins
+  the back-edge answer and `verifySavedPredicateUnpublishedJoin` pins the
+  unpublished-forward-edge answer, because a fixed-point schedule, or one that
+  skipped an unpublished edge instead of cutting it, would remove more guards
+  and change generated C. The owned-child flow publishes a block's facts only
+  when no instruction can fail and no edge runs a cleanup, and it rebuilds
+  each unreachable block separately from empty facts, because validation
+  checks those blocks too;
 - tagged construction names a declared case and supplies exactly its ordered
   payload types; matching uses a case from the value's concrete instance;
   payload projection returns the exact named field type and carries the
@@ -617,8 +742,14 @@ slot and receiver separately from the explicit source arguments.
   binary64 widening is exactly `f32 -> f64` with direct static intent. Checked
   numeric conversions require an explicit failure edge. A nullable unwrap
   instead requires either its own explicit failure edge or an earlier
-  dominating null check; a proven unwrap must not repeat the failure edge. The
+  dominating null check; a proven unwrap must not repeat the failure edge. Any
+  of the proofs above counts, so an unwrap of a proven checked-local reload must
+  not carry a failure edge either (lowering always omits it today). The
   remaining primitive forms reject one;
+- a nullable-inject conversion of a non-null class reference proves its result
+  non-null. Method calls in a constructor use this proof for `self` in place of
+  a null check. The proof does not follow the value into a local, because a later
+  write can put null there;
 - exact, wrapping, checked, saturating, and nullable primitive operations may
   use only direct/static or program-local implementation. A named runtime
   feature is an internal invariant failure, not a fallback;
@@ -706,10 +837,16 @@ constructor lowering](constructor-lowering.md).
 A root-level guard may return before that storage is initialized. The return
 edge captures the cleanup actions that exist at that source point, so it cannot
 name the later object. Construction registers its action before subsequent
-statements, and later return or failure edges include it. This permits ordinary
-validation-first Haxe without pretending that a branch-local object has
-function lifetime; nested branch, loop, and switch construction remains
-fail-closed until those body exits can carry class-destruction actions.
+statements, and later return or failure edges include it.
+
+A statement `if` arm may also own nonescaping local objects. The arm emits
+their field releases and destruction in reverse construction order before it
+returns or reaches the join. The sibling arm restores the cleanup depth that
+existed before the branch, so it cannot destroy storage that it never
+initialized. A branch-owned automatic reference cannot be assigned to
+longer-lived storage. Construction in loops, switches, catches, and conditional
+arms nested beneath those unproved scopes remains fail-closed until those
+control-flow families have an equivalent executable lifetime proof.
 
 For E3.T06, the whole-program dispatch plan contains only reachable hierarchy
 slots and tables for constructed concrete dynamic classes. The hierarchy root
@@ -779,7 +916,15 @@ runtime slice to make validation pass.
 Ordinary resizable `Array<T>` is an explicit managed representation, not a C
 pointer guessed by the printer. Its runtime calls name the operation—create,
 length, checked copy, or push—and retain the concrete element type. When
-checked indexing copies an element that owns Bytes fields, HxcIR gives the copy
+`T` is one exact non-capturing function signature, the specialization stores
+that C function pointer directly. Its signature remains visible in HxcIR,
+`sizeof`, `_Alignof`, indexed results, and sort adapters. Relocation is trivial
+because the pointer has no captured environment or cleanup owner. A capturing
+function remains a distinct closure carrier and cannot enter this storage
+without a separately proved environment lifetime.
+
+For a managed element, checked indexing can copy a value that owns Bytes
+fields. HxcIR gives the copy
 a compiler-owned local, exposes only a short-lived borrow to the enclosing
 expression, and attaches the matching program-local typed destroy cleanup.
 Validation proves that the element type encoded by that cleanup matches the
@@ -805,7 +950,48 @@ keeps those slots live until the function exits. Shortening a slot's lifetime
 later is an optimization; it must not change which objects remain reachable at
 a collector safepoint.
 
-The C emitter turns the plan into one stack array of `const void *` values and
+An interface value is an object pointer plus a method table, so it has a root
+path too: `interface-object(interface,[tables])`. The path names the method
+tables whose class is collector-managed. When another class behind the same
+interface can live on the C stack, generated C compares the table first and
+writes `NULL` for that class, because the collector rejects a stack address.
+When every class is managed, no comparison is needed.
+
+The planner also records on each function whether it is *collection-free*:
+no collection can happen while it runs. A function is collection-free when each
+of its operations is on the closed safe list in `HxcIRCollectionEffects` and
+every function it calls directly is collection-free. Functions that only call
+each other can qualify. The answer depends on the whole program, so the planner
+computes it for every build, including for bodies replayed from an earlier
+compile-server request. The validator repeats the check for each marked
+function and rejects a wrong mark. The dump prints ` collection-free` on the
+line of a marked function that has managed roots. Such a function keeps its semantic roots but has no root frame
+in C; see [the collector guide](gc-runtime.md#roots-in-plain-language).
+
+In other functions the planner marks single roots. `afterLastCollection` means
+that no collection inside the function can happen once the value exists, on any
+route. It is always missing for parameters, and for every root of a function
+that handles exceptions or has cleanup outside the safe list. The validator
+computes the answer again and rejects a wrong mark. The dump prints
+` after-last-collection` on the root, and C gives that root no slot.
+
+`HxcIRLiveness` is the analysis meant for ending a root at its last use; the
+planner does not do that. It reports which values and which locals are read
+again after each instruction, on the normal route or on a failure jump. Both
+kinds matter: except for function parameters, a value is available only in its
+own block, so an object that crosses blocks is held by a local after the value
+that created it is dead. Locals that are exposed, not automatic, or named by a
+cleanup count as live everywhere. So does every fact in a function with a
+`setjmp` frame, a `finally` action, a repeated ID, a missing terminator, or a
+missing jump target.
+Liveness alone does not make it safe to end a root, because a field address, a
+span, a local copy, or a String loaded from a field without a retain can still
+depend on an object whose own value is dead.
+`test/hxc_ir/LivenessContract.hx` compares the answers with a step-by-step path
+search over generated functions.
+
+For a function that is not collection-free, the C emitter turns the plan into
+one stack array of `const void *` values, one per published root, and
 one `hxc_gc_root_frame`. Parameter slots start with the incoming pointer or the
 guarded pointer selected by their path; result slots start null and are assigned
 as soon as the result exists. The
@@ -819,6 +1005,42 @@ This plan belongs in HxcIR because a C local declaration cannot say whether an
 address is a collector-managed base or merely an ordinary pointer. `CAST` owns
 the safe declarator and calls; it does not rediscover liveness or repair a
 missing root.
+
+## Atomic storage and operations
+
+An atomic value is shared storage that several threads may read and write
+without a data race, such as the counter inside `haxe.atomic.AtomicInt`.
+HxcIR models it as storage, not as an ordinary value, because copying an atomic
+object would silently create a second, unshared counter.
+
+- `IRTAtomic(element)` is a C11 `_Atomic` location that holds an `element`
+  value. It may appear only in addressable storage, such as a class field. The
+  validator rejects it as an ordinary copied SSA value: "atomic storage is
+  non-copyable; use a typed atomic operation".
+- `IRIOAtomic` carries one `HxcIRAtomicInstruction` on that place: initialize,
+  load, store, exchange, compare-exchange, or fetch-add/sub/and/or/xor. Every
+  operation except initialization names a `HxcIRMemoryOrder`, a closed copy of
+  the C11 memory orders. Compare-exchange keeps separate success and failure
+  orders and returns the previously observed value, not C's success flag.
+- Atomic operations lower to direct C11 `<stdatomic.h>` calls. They select no
+  `hxrt` feature; the runtime plan does not list them.
+
+Atomics and threads are off by default. A build opts in explicitly:
+`-D hxc_atomic_backend=c11` enables atomic storage, and
+`-D hxc_thread_backend=posix` (hosted environment only, and only together with
+the C11 atomic backend) enables the POSIX thread runtime slices. Only these
+validated selections make the compiler advertise `target.atomics` or
+`target.threaded`. The selection is an explicit opt-in, not a toolchain probe.
+`test/atomic_lowering/run.py` and `test/bootstrap/run.py` hold its evidence.
+Public `Thread` creation and the complete `sys.thread` surface remain
+unsupported; Beads issue `haxe_c-r9i` owns them, blocked on escaping closures
+(`haxe_c-ckk`).
+
+A Haxe abstract that wraps an atomic, such as `AtomicInt`, casts `this` to its
+own carrier before an operation. Place lowering looks through such a cast only
+when the cast keeps exactly the same C carrier. A type-changing cast is rejected
+as `place(TCast:type-changing)`, so a store can never write a value of the
+wrong C type.
 
 ## Unsupported typed AST nodes
 
@@ -903,10 +1125,11 @@ zero-initialized local arrays, zero-initialized inline arrays owned by a
 nonescaping class object, exact-width mutable/const views from either place,
 checked/static/loop bounds policies, ordinary-Haxe three-dimensional indexing,
 direct guarded iteration, storage-budget negatives, and strict generated-C
-execution. The arithmetic
-suite adds source-backed operation/helper decisions, `Std.int`, boundary
-execution, and eligible UBSan. All select no runtime files or public C ABI and
-compile/run as strict C11 with available GCC and Clang at `-O0` and `-O2`.
+execution. The arithmetic suite adds source-backed operation/helper decisions,
+`Std.int`, the validated `haxe.i32.divide.positive-constant` compound
+operation, boundary execution, and eligible UBSan. All select no runtime files
+or public C ABI and compile/run as strict C11 with available GCC and Clang at
+`-O0` and `-O2`.
 The aggregate-lowering suite adds source-backed named construction, direct
 record instances, explicit copies and field addresses, dependency-first private
 structs, and exact C/C++17 layout agreement under both required compiler

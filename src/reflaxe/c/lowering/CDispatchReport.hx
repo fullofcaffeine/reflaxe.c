@@ -47,6 +47,10 @@ typedef CDispatchSlotSnapshot = {
 typedef CDispatchTableEntrySnapshot = {
 	final slotId:String;
 	final implementationFunctionId:Null<String>;
+
+	/** Class slot that the adapter reads from the object, for an overridden interface method. */
+	final objectSlotId:Null<String>;
+
 	final adapterCName:Null<String>;
 }
 
@@ -85,7 +89,7 @@ typedef CDispatchReportSnapshot = {
 
 #if (macro || reflaxe_runtime)
 class CDispatchReportBuilder {
-	public static inline final SCHEMA_VERSION = 2;
+	public static inline final SCHEMA_VERSION = 3;
 	public static inline final ALGORITHM = "hxc-closed-world-instance-dispatch-v2";
 	public static inline final STATUS = "analyzed-reachable-instance-dispatch";
 	public static inline final TABLE_POLICY = "reachable-class-vtables-and-per-interface-itables-only";
@@ -94,7 +98,7 @@ class CDispatchReportBuilder {
 	public function new() {}
 
 	public function build(graph:CBodyDispatchGraph, lowered:CLoweredBodyDispatch):Null<CDispatchReportSnapshot> {
-		if (graph.calls.length == 0 && lowered.layouts.length == 0 && lowered.slots.length == 0 && lowered.tables.length == 0)
+		if (graph.calls.length == 0 && lowered.slots.length == 0 && lowered.tables.length == 0)
 			return null;
 		final calls:Array<CDispatchCallSnapshot> = [];
 		var directCalls = 0;
@@ -139,12 +143,18 @@ class CDispatchReportBuilder {
 				source: sourceSnapshot(call.source)
 			});
 		}
-		final layouts:Array<CDispatchLayoutSnapshot> = lowered.layouts.map(layout -> {
-			id: layout.prepared.id,
-			rootInstanceId: layout.prepared.rootInstanceId(),
-			cTag: layout.cTag.value,
-			slotIds: layout.slots.map(slot -> slot.prepared.input.id)
-		});
+		// A value-only interface layout describes its `{ object, table }` carrier
+		// but has no callable dispatch facts. Keep this report focused on reachable
+		// calls and tables; structural type evidence remains in HxcIR and generated C.
+		final layouts:Array<CDispatchLayoutSnapshot> = [];
+		for (layout in lowered.layouts)
+			if (layout.slots.length > 0)
+				layouts.push({
+					id: layout.prepared.id,
+					rootInstanceId: layout.prepared.rootInstanceId(),
+					cTag: layout.cTag.value,
+					slotIds: layout.slots.map(slot -> slot.prepared.input.id)
+				});
 		final slots:Array<CDispatchSlotSnapshot> = lowered.slots.map(slot -> {
 			id: slot.prepared.input.id,
 			ownerInstanceId: slot.prepared.ownerInstanceId(),
@@ -160,6 +170,8 @@ class CDispatchReportBuilder {
 			entries: table.entries.map(entry -> {
 				slotId: entry.slot.prepared.input.id,
 				implementationFunctionId: entry.implementationFunctionId,
+				objectSlotId: entry.thunk == null
+				|| entry.thunk.prepared.objectSlot == null ? null : entry.thunk.prepared.objectSlot.input.id,
 				adapterCName: entry.thunk == null ? null : entry.thunk.cName.value
 			})
 		});
@@ -200,7 +212,7 @@ class CDispatchReportBuilder {
 }
 #else
 class CDispatchReportBuilder {
-	public static inline final SCHEMA_VERSION = 2;
+	public static inline final SCHEMA_VERSION = 3;
 	public static inline final ALGORITHM = "hxc-closed-world-instance-dispatch-v2";
 	public static inline final STATUS = "analyzed-reachable-instance-dispatch";
 	public static inline final TABLE_POLICY = "reachable-class-vtables-and-per-interface-itables-only";

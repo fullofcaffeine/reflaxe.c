@@ -20,12 +20,18 @@
     "runtime/hxrt/src/object.c",
     "runtime/hxrt/test/gc_contract.c",
     "runtime/hxrt/test/gc_freestanding.c",
+    "runtime/hxrt/test/gc_scaling.c",
     "runtime/hxrt/test/gc_header_cpp.cpp",
     "runtime/hxrt/test/generated_root_frame_harness.c",
     "test/runtime/gc/GeneratedRootFrameFixture.hx",
     "test/runtime/gc/GeneratedRootFrameProbe.hx",
     "test/runtime/gc/generated_root_frame.hxml",
-    "test/runtime/gc/run.py"
+    "test/runtime/gc/run.py",
+    "runtime/hxrt/test/leaf_getter_observer.c",
+    "runtime/hxrt/test/leaf_getter_observer.h",
+    "test/runtime/gc/LeafGetterFixture.hx",
+    "test/runtime/gc/IgnoredResultFixture.hx",
+    "test/runtime/gc/InterfaceRootFixture.hx"
   ],
   "runner": {
     "command": [
@@ -40,7 +46,7 @@
     "exitCode": 0,
     "stdout": {
       "mode": "regex",
-      "value": "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, pressure, reports, generated root lifetimes, freestanding allocation, C\\+\\+17, and sanitizers passed \\(.+\\)$"
+      "value": "gc-runtime: OK: precise cycles, exact stack/global/thread roots, pins, pressure, indexed scaling, reports, generated root lifetimes, leaf getter lifetime, interface roots, ignored results, interval hooks, freestanding allocation, C\\+\\+17, and sanitizers passed \\(.+\\)$"
     },
     "artifacts": [
       {

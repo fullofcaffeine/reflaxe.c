@@ -2,12 +2,6 @@
 
 struct hxc_caxecraft_content_ActorPublicationResult hxc_caxecraft_content_ActorPublication_publishActorPlans(struct hxc_caxecraft_domain_GameSession *hxc_l_session, struct hxc_array_ref *hxc_l_plans)
 {
-  const void *hxc_l_gc_roots[1] = { (const void *)hxc_l_session };
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   struct hxc_caxecraft_domain_ActorControllerBinding hxc_l_tmp_array_push_element_owner_n11 = { 0 };
   struct hxc_caxecraft_content_CharacterSpawnPlan hxc_l_plan = { 0 };
   struct hxc_caxecraft_content_CharacterSpawnPlan hxc_l_tmp_array_element_owner_n8 = { 0 };
@@ -65,16 +59,12 @@ struct hxc_caxecraft_content_ActorPublicationResult hxc_caxecraft_content_ActorP
       {
         abort();
       }
-      if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-      {
-        abort();
-      }
       return (struct hxc_caxecraft_content_ActorPublicationResult){ .hxc_tag = hxc_caxecraft_content_ActorPublicationResult_ActorPublicationRejected, .hxc_payload.hxc_ActorPublicationRejected.hxc_error = (struct hxc_caxecraft_content_ActorPublicationError){ .hxc_tag = hxc_caxecraft_content_ActorPublicationError_InvalidRuntimePlan, .hxc_payload.hxc_InvalidRuntimePlan.hxc_index = hxc_l_tmp_load_result_n11 } };
     }
     int32_t hxc_l_tmp_record_field_load_result_n14 = hxc_l_plan.hxc_entityId;
     int32_t hxc_l_tmp_record_field_load_result_n15 = hxc_l_plan.hxc_transform.hxc_xMilli;
     int32_t hxc_l_tmp_record_field_load_result_n16 = hxc_l_plan.hxc_transform.hxc_yMilli;
-    struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n18 = hxc_caxecraft_domain_CharacterPhysics_body(hxc_f64_divide_zero_safe((double)hxc_l_tmp_record_field_load_result_n15, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_tmp_record_field_load_result_n16, 1000.0), hxc_f64_divide_zero_safe((double)hxc_l_plan.hxc_transform.hxc_zMilli, 1000.0));
+    struct hxc_caxecraft_domain_CharacterBody hxc_l_tmp_call_result_n18 = hxc_caxecraft_domain_CharacterPhysics_body((double)hxc_l_tmp_record_field_load_result_n15 / 1000.0, (double)hxc_l_tmp_record_field_load_result_n16 / 1000.0, (double)hxc_l_plan.hxc_transform.hxc_zMilli / 1000.0);
     struct hxc_caxecraft_domain_AquaticProfile hxc_l_tmp_record_field_load_result_n19 = hxc_l_plan.hxc_aquaticProfile;
     struct hxc_caxecraft_domain_Character hxc_l_tmp_call_result_n21 = hxc_caxecraft_domain_Character_start(hxc_l_tmp_record_field_load_result_n14, hxc_l_tmp_call_result_n18, hxc_l_tmp_record_field_load_result_n19, hxc_l_plan.hxc_maximumHealth);
     struct hxc_caxecraft_domain_Character hxc_l_character = hxc_l_tmp_call_result_n21;
@@ -119,10 +109,6 @@ struct hxc_caxecraft_content_ActorPublicationResult hxc_caxecraft_content_ActorP
     {
       abort();
     }
-    if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-    {
-      abort();
-    }
     return (struct hxc_caxecraft_content_ActorPublicationResult){ .hxc_tag = hxc_caxecraft_content_ActorPublicationResult_ActorPublicationRejected, .hxc_payload.hxc_ActorPublicationRejected.hxc_error = (struct hxc_caxecraft_content_ActorPublicationError){ .hxc_tag = hxc_caxecraft_content_ActorPublicationError_SessionPublicationRejected } };
   }
   int32_t hxc_l_tmp_array_length_result_n36;
@@ -135,10 +121,6 @@ struct hxc_caxecraft_content_ActorPublicationResult hxc_caxecraft_content_ActorP
     abort();
   }
   if (hxc_array_ref_release(hxc_l_characters) != HXC_STATUS_OK)
-  {
-    abort();
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
   {
     abort();
   }

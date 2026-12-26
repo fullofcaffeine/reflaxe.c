@@ -80,17 +80,22 @@ Analysis is deterministic in HxcIR block order. It builds predecessor sets,
 iterative dominators and post-dominators, natural loops from dominated
 backedges, and strongly connected components. A *dominator* is a block that
 every route from the function entry must pass through; a *post-dominator* is
-the same idea looking toward function exit. These sets let the planner prove
+the same idea looking toward function exit. These facts let the planner prove
 where branches and loops can safely rejoin.
 
-During the iterative calculation, the implementation gives every reachable
-block a small integer and stores each set as bits in an `Array<Int>`. One bit
-answers whether one block is in the set. Intersecting two sets therefore walks
-a compact array of machine-sized words instead of copying and looking up many
-string-keyed `Map` entries. After the answer stops changing, the compiler
-materializes the public string-keyed sets once for the remaining planner and
-its independent validator. This is a request-local representation
-optimization: it changes neither the HxcIR program nor the structural C plan.
+Both come from the shared `HxcIRBlockGraph`, which gives every block a small
+integer and stores one *immediate* dominator per block: the nearest one. Those
+links form a tree, so "does A dominate B?" compares a few integers. The
+immediate post-dominators are the same tree built on reversed edges from one
+synthetic exit that follows every block without a successor. A block that can
+never reach the end of the function, such as one in an endless loop, has no
+post-dominator.
+
+The shared graph also contains jumps taken when an instruction fails, which the
+planner's own edge lists leave out. `requireAdmittedGraph` rejects a function
+with such a jump before any plan is built, so the two always agree on a planned
+function. `HxcIRControlFlowGolden` checks both trees against a slower test that
+removes one block at a time and searches the graph again.
 
 Irreducibility analysis is recursive rather than limited to maximal strongly
 connected components (SCCs): when a cyclic SCC has one entry, the analysis
@@ -274,7 +279,27 @@ rules, preferred enclosing stop, and final independent plan validation are
 unchanged. Only the order of work changed.
 
 The evaluation-order suite includes a 30-branch early-return ladder. Its
-machine-independent work report permits at most one candidate proof while
-building each branch plus one proof while independently validating it. This
-guards the algorithmic improvement without using a wall-clock timeout, which
-would be unreliable on a busy development machine.
+machine-independent work report permits at most one candidate proof for each
+join search during construction. A separate fresh verifier then checks the
+complete plan. This guards the algorithmic improvement without using a
+wall-clock timeout, which would be unreliable on a busy development machine.
+
+## Why the internal validator reuses successful join proofs
+
+Plan construction proves each selected normal join before it builds the branch
+tree. The internal validator then checks every edge, region entry, fallthrough,
+completion, and source block.
+
+Repeating the same graph search during this validation adds work but does not
+add an independent witness. Each successful search now records a request-local
+certificate in its immutable function analysis. The certificate identifies the
+candidate, ordered branch starts, admitted blocks, escape targets, and loop
+boundary. Validation can reuse it only when these inputs match exactly.
+
+The builder can exclude blocks that it already owns. Removing those exclusions
+cannot invalidate a successful disjoint-prefix proof. Another builder search
+with its own exclusions must do a new proof.
+
+`CBodyControlFlowPlanVerifier` does not receive these certificates. It creates a
+fresh analysis and repeats each graph proof for an external plan. Thus a copied
+or changed plan cannot claim trust from the compiler's earlier construction.

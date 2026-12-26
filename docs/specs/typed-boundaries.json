@@ -57,7 +57,7 @@
   "allowlist": [
     {
       "path": "src/reflaxe/c/emit/ReflaxeOutputWriter.hx",
-      "line": 109,
+      "line": 123,
       "column": 46,
       "construct": "json-parse",
       "boundaryKind": "external-json",
@@ -86,6 +86,21 @@
       ]
     },
     {
+      "path": "test/arithmetic_semantics/fixtures/ArithmeticFixture.hx",
+      "line": 119,
+      "column": 19,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ArithmeticFixture.intQuotientThroughFloatCast",
+      "typedModel": "Float expression and validated HxcIR arithmetic operations",
+      "sourceLine": "return Std.int((cast(value / 8) : Float));",
+      "justification": "The fixture needs a real cast node to check that cast-wrapped division stays outside the direct integer-division proof. The operand already has type Float; the cast introduces no foreign value.",
+      "validation": "The arithmetic suite requires the general floating division operation in HxcIR. Its strict native harness independently checks that input 47 returns 5.",
+      "testEvidence": [
+        "test/arithmetic_semantics/run.py"
+      ]
+    },
+    {
       "path": "test/diagnostics/DiagnosticGolden.hx",
       "line": 45,
       "column": 27,
@@ -98,6 +113,876 @@
       "validation": "The forged value is used only for the rejecting call and the fixture fails unless CDiagnostic.definition throws.",
       "testEvidence": [
         "test/diagnostics/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/discovery/Main.hx",
+      "line": 24,
+      "column": 23,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.castCallee",
+      "typedModel": "Int->Int static function",
+      "sourceLine": "final castCallee = (cast increment : Int->Int)(5);",
+      "justification": "The language fixture casts an already typed Int->Int function to the same type to exercise source call syntax without introducing a foreign value.",
+      "validation": "The focused discovery lane checks independently specified Eval output, both generic specializations, Dynamic IR operations, strict native O0/O2 output, sanitizers, and unavailable-target diagnostics with no emitted output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/discovery/Main.hx",
+      "line": 28,
+      "column": 16,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.boxed",
+      "typedModel": "HxcIRDynamicPlan and Float scalar adapters",
+      "sourceLine": "final boxed:Dynamic = 9.75;",
+      "justification": "The fixture needs a real Dynamic Float boundary nested inside an intrinsic argument to prove discovery still traverses arguments when no prepared static target exists.",
+      "validation": "The focused discovery lane checks independently specified Eval output, both generic specializations, Dynamic IR operations, strict native O0/O2 output, sanitizers, and unavailable-target diagnostics with no emitted output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/discovery/Main.hx",
+      "line": 32,
+      "column": 23,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.boxedArgument",
+      "typedModel": "HxcIRDynamicPlan and Int scalar adapters",
+      "sourceLine": "final boxedArgument:Dynamic = 10;",
+      "justification": "The fixture needs a real Dynamic Int argument to prove exact static targets retain their parameter conversion discovery.",
+      "validation": "The focused discovery lane checks independently specified Eval output, both generic specializations, Dynamic IR operations, strict native O0/O2 output, sanitizers, and unavailable-target diagnostics with no emitted output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/fixtures/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan, HxcIRDynamicOperation, and generated hxrt_value adapters",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The differential fixture must use the real Haxe Dynamic type so Eval and generated C exercise the same boxes, casts, member operations, calls, equality, null, and type-value behavior.",
+      "validation": "One private alias contains the untyped spelling; the Dynamic differential compares Eval with strict native C, checks forced-collection ownership, verifies closed numeric adapters, and rejects unsupported shapes without output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/flows/Main.hx",
+      "line": 2,
+      "column": 31,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.FlowDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for null, String, Int, Float and three classes",
+      "sourceLine": "private typedef FlowDynamic = Dynamic;",
+      "justification": "The fixture must assign several exact types to one real Dynamic local to prove that a comparison follows the value at run time.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/member-names/Main.hx",
+      "line": 2,
+      "column": 33,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.MemberDynamic",
+      "typedModel": "HxcIRType.IRTDynamic value held by a member with the name of its runtime type",
+      "sourceLine": "private typedef MemberDynamic = Dynamic;",
+      "justification": "The fixture needs real Dynamic members to check that C++ accepts their generated names.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers, and compiles the headers as C++17.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/ambiguous-member/Main.hx",
+      "line": 23,
+      "column": 12,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.read.item",
+      "typedModel": "HxcIRDynamicPlan adapters for First and Second",
+      "sourceLine": "var item:Dynamic = one;",
+      "justification": "The fixture must assign two classes to one real Dynamic local to prove that an ambiguous field read is rejected.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/arithmetic/Main.hx",
+      "line": 11,
+      "column": 19,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.numerator",
+      "typedModel": "CBodyValueType and validated HxcIR primitive operations",
+      "sourceLine": "final numerator:Dynamic = 47;",
+      "justification": "The fixture needs a real Dynamic operand to prove that runtime-typed division cannot enter the signed-Int optimization. Replacing it with Int would remove the rejecting case.",
+      "validation": "The Dynamic differential requires source-positioned HXC1001 with the exact unsupported division marker. It also requires that no generated output remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/bound-method/Main.hx",
+      "line": 15,
+      "column": 17,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.counter",
+      "typedModel": "closed generated Dynamic adapters without capturing closures",
+      "sourceLine": "final counter:Dynamic = new Counter();",
+      "justification": "The fixture needs a real Dynamic receiver before it can prove that extracting one of its methods does not silently create an unsupported capturing closure.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection at the bound-method boundary and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/bound-method/Main.hx",
+      "line": 16,
+      "column": 15,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.bound",
+      "typedModel": "closed generated Dynamic adapters without capturing closures",
+      "sourceLine": "final bound:Dynamic = counter.bump;",
+      "justification": "The negative fixture must request the natural Haxe bound-method value so the compiler proves it will not lower that value as a bare function pointer with lost receiver identity.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection at the bound-method boundary and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/computed-name/Main.hx",
+      "line": 5,
+      "column": 15,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.value",
+      "typedModel": "closed numeric Dynamic member tokens",
+      "sourceLine": "final value:Dynamic = ({answer: 42} : {answer:Int});",
+      "justification": "The fixture needs a real Dynamic record before it can prove that a runtime member name does not bypass the compiler's closed numeric member-token plan.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection for the computed lookup and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/computed-name/Main.hx",
+      "line": 7,
+      "column": 22,
+      "construct": "reflect-api",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.answer",
+      "typedModel": "closed numeric Dynamic member tokens",
+      "sourceLine": "final answer:Int = Reflect.field(value, name);",
+      "justification": "The negative fixture must call the real reflection API with a runtime String to prove that computed member names remain outside the admitted closed-world Dynamic slice.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection for the computed lookup and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/global/Main.hx",
+      "line": 4,
+      "column": 20,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.stored",
+      "typedModel": "HxcIR managed-root publication for local Dynamic values",
+      "sourceLine": "static var stored:Dynamic = 7;",
+      "justification": "The negative fixture must declare a real Dynamic global to prove the current local-value ownership contract does not silently publish an unplanned global root.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection for the global carrier and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/inherited-method/Main.hx",
+      "line": 23,
+      "column": 14,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.item",
+      "typedModel": "HxcIRDynamicPlan adapter for Derived",
+      "sourceLine": "final item:Dynamic = typed;",
+      "justification": "The fixture must call an inherited method through one real Dynamic local to prove that no static function takes its place.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/payload-enum-equality/Main.hx",
+      "line": 10,
+      "column": 14,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.left",
+      "typedModel": "exact Dynamic equality plans for admitted source types",
+      "sourceLine": "final left:Dynamic = PayloadTone.Amount(7);",
+      "justification": "The fixture needs a real Dynamic payload-enum operand to prove the compiler does not substitute tag-only equality for recursive typed payload semantics.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection before payload-enum boxing and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/payload-enum-equality/Main.hx",
+      "line": 11,
+      "column": 15,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.right",
+      "typedModel": "exact Dynamic equality plans for admitted source types",
+      "sourceLine": "final right:Dynamic = PayloadTone.Amount(7);",
+      "justification": "The second real Dynamic operand keeps the requested payload-enum equality shape explicit instead of testing a weaker mixed typed comparison.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection before payload-enum boxing and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/polymorphic/Main.hx",
+      "line": 24,
+      "column": 15,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main.value",
+      "typedModel": "closed Dynamic plans with exact source-type identity",
+      "sourceLine": "final value:Dynamic = source;",
+      "justification": "The negative fixture must box a real interface-typed value to prove that unresolved polymorphic identity never becomes an implicit universal Dynamic adapter.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection for unresolved polymorphic identity and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-equality/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store one record in two real Dynamic values to prove that the compiler rejects a comparison whose answer it cannot know.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the comparison and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-write-nested/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read an inner record from a real Dynamic value and write to it, to prove that the compiler rejects a write that would reach only a copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-write-original/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must write through a real Dynamic value that shares a typed record, to prove that the compiler rejects a write that would reach only a copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/record-write-typed/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan wrapper for one closed record",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read a typed record from a real Dynamic value that is written later, to prove that the compiler rejects a read that would keep an old copy.",
+      "validation": "The Dynamic differential requires exact HXC1001 rejection of the copy and verifies that no generated artifact remains.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/negative/unsupported-member/Main.hx",
+      "line": 17,
+      "column": 12,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.read.item",
+      "typedModel": "HxcIRDynamicPlan adapters for Rope and String",
+      "sourceLine": "var item:Dynamic = rope;",
+      "justification": "The fixture must assign a class and a String to one real Dynamic local to prove that a member that generated C cannot use is rejected.",
+      "validation": "The Dynamic differential requires the exact HXC1001 marker and no output.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/null-function/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan exact function read",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read null through the real Dynamic type as a function to prove that the program stops before it can call address zero.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/null-member/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan field member of one exact class",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read a field through the real Dynamic type to prove that a null object stops the program instead of reading address zero.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/null-method/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan method member of one exact class",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must call a method through the real Dynamic type to prove that a null object stops the program before its arguments run.",
+      "validation": "The Dynamic differential requires the output before the call, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/null-scalar/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan exact Bool read",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must read the null literal through the real Dynamic type to prove that a target without a null value stops the program.",
+      "validation": "The Dynamic differential requires the output before the read, an abort, and no sanitizer report.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/nulls/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for String, Array<Int>, one class and Int",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store typed null values in the real Dynamic type to prove that comparison looks at the value and not only at its type.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/nulls/Main.hx",
+      "line": 78,
+      "column": 34,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.parameters.converted",
+      "typedModel": "Null<String>",
+      "sourceLine": "final converted:Null<String> = cast(null : ReferenceDynamic);",
+      "justification": "The fixture must use the cast form of a Dynamic null, because this syntax once stopped the compiler.",
+      "validation": "The Dynamic differential compares the result with Eval in strict and sanitized native builds.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/numbers/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for Int, Float, Bool and String",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must store numbers in the real Dynamic type to prove that an Int and a Float compare by value.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/reads/Main.hx",
+      "line": 2,
+      "column": 31,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReadDynamic",
+      "typedModel": "HxcIRDynamicPlan adapters for null, Int, Float and four classes",
+      "sourceLine": "private typedef ReadDynamic = Dynamic;",
+      "justification": "The fixture must assign several exact types to one real Dynamic local to prove that each read uses the type on its own path.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/results/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan call shapes with an exact Array<Item> result",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The fixture must call a method and a function through the real Dynamic type to prove that their managed results stay alive while boxing them allocates.",
+      "validation": "The Dynamic differential makes 120,000 such calls under collection pressure, reads every result back through its exact type, and runs the strict native build at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/scalar/Main.hx",
+      "line": 11,
+      "column": 17,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.integer",
+      "typedModel": "allocation-free hxrt_value scalar carrier",
+      "sourceLine": "final integer:Dynamic = 7;",
+      "justification": "The scalar fixture must use the real Dynamic type to prove an Int box, cast, and equality need the carrier runtime but no managed allocation or collector.",
+      "validation": "The Dynamic differential inspects the exact runtime plan and generated source, then compiles strict native C while rejecting allocation, object, and collector features.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/scalar/Main.hx",
+      "line": 12,
+      "column": 18,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.floating",
+      "typedModel": "allocation-free hxrt_value scalar carrier",
+      "sourceLine": "final floating:Dynamic = 2.5;",
+      "justification": "The scalar fixture must use the real Dynamic type to prove a Float box and cast need the carrier runtime but no managed allocation or collector.",
+      "validation": "The Dynamic differential inspects the exact runtime plan and generated source, then compiles strict native C while rejecting allocation, object, and collector features.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/scalar/Main.hx",
+      "line": 13,
+      "column": 17,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.boolean",
+      "typedModel": "allocation-free hxrt_value scalar carrier",
+      "sourceLine": "final boolean:Dynamic = true;",
+      "justification": "The scalar fixture must use the real Dynamic type to prove a Bool box and cast need the carrier runtime but no managed allocation or collector.",
+      "validation": "The Dynamic differential inspects the exact runtime plan and generated source, then compiles strict native C while rejecting allocation, object, and collector features.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/scalar/Main.hx",
+      "line": 14,
+      "column": 16,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.main.absent",
+      "typedModel": "allocation-free hxrt_value scalar carrier",
+      "sourceLine": "final absent:Dynamic = null;",
+      "justification": "The scalar fixture must use the real Dynamic type to prove null boxing and equality need the carrier runtime but no managed allocation or collector.",
+      "validation": "The Dynamic differential inspects the exact runtime plan and generated source, then compiles strict native C while rejecting allocation, object, and collector features.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/dynamic-runtime/unknown-null/Main.hx",
+      "line": 2,
+      "column": 34,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.UnknownDynamic",
+      "typedModel": "HxcIRType.IRTDynamic value tested by IRDIsNull without an exact type",
+      "sourceLine": "private typedef UnknownDynamic = Dynamic;",
+      "justification": "The fixture must pass real Dynamic values through parameters, payloads and fields to hide their exact type from the compiler.",
+      "validation": "The Dynamic differential compares every line with Eval at O0, O2 and with sanitizers.",
+      "testEvidence": [
+        "test/differential/dynamic-runtime/run.py"
+      ]
+    },
+    {
+      "path": "test/differential/object-enum-map/negative/dynamic_key/Main.hx",
+      "line": 6,
+      "column": 29,
+      "construct": "dynamic-type",
+      "boundaryKind": "negative-test",
+      "symbol": "Main.main",
+      "typedModel": "CBodyTypedMap exact ObjectMap key policy",
+      "sourceLine": "final map = new ObjectMap<Dynamic, Int>();",
+      "justification": "The negative fixture must present the real Haxe Dynamic key type to prove ObjectMap does not choose structural equality, pointer accidents, or an implicit universal box.",
+      "validation": "CBodyTypedMap rejects the key before HxcIR and artifact emission, and the object-enum-map differential requires the exact source-positioned HXC1001 diagnostic with no generated output.",
+      "testEvidence": [
+        "test/differential/object-enum-map/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/cross_function/AnyThrowToDynamicCatch.hx",
+      "line": 2,
+      "column": 30,
+      "construct": "any-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "AnyPayload",
+      "typedModel": "HxcIRType.IRTDynamic carried by the Any abstract",
+      "sourceLine": "private typedef AnyPayload = Any;",
+      "justification": "The fixture must throw and catch the real Haxe Any type, because the accepted case is an Any throw that the contained runtime carries to a caller's catch-all.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compiles the program, runs it natively, and requires the same output as Eval.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/cross_function/AnyThrowToDynamicCatch.hx",
+      "line": 5,
+      "column": 32,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic boxed before it becomes the Any payload",
+      "sourceLine": "private typedef DynamicValue = Dynamic;",
+      "justification": "The fixture must box the Int payload as a real Haxe Dynamic value before converting it to Any, because that is the admitted boxing path.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compiles the program, runs it natively, and requires the same output as Eval.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/cross_function/DynamicReceiverCall.hx",
+      "line": 2,
+      "column": 32,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic receiver resolved to an exact class method",
+      "sourceLine": "private typedef DynamicValue = Dynamic;",
+      "justification": "The fixture must call a method by name on a real Haxe Dynamic value, because the rejected case is a Dynamic call that haxe.c resolves to a throwing class method.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the exact HXC1001 cross-function-exception-propagation node naming the resolved method and no generated output.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/cross_function/DynamicToTypedCatch.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic thrown toward a caller's typed catch",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must throw the real Haxe Dynamic payload type, because the rejected case is a Dynamic throw that a caller's typed catch would skip.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the exact HXC1001 cross-function-Dynamic-exception-to-typed-catch node and no generated output.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/kept_arrays/Main.hx",
+      "line": 5,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must use the real Haxe exception payload type so throw and catch exercise source-language Dynamic transport instead of a compiler-owned substitute.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compares the output with Eval, counts every allocation and free, and runs with sanitizers.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/kept_locals/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must use the real Haxe exception payload type so throw and catch exercise source-language Dynamic transport instead of a compiler-owned substitute.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compares the output with Eval, counts every allocation and free, and runs with sanitizers.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/owners/Main.hx",
+      "line": 4,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must use the real Haxe exception payload type so throw and catch exercise source-language Dynamic transport instead of a compiler-owned substitute.",
+      "validation": "One private alias contains the untyped spelling. The exception suite compares the output with Eval, counts every allocation and free, and runs with sanitizers.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/passed_through/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture throws a real Dynamic value through functions without a try, because only a runtime throw skips their remaining code.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the same output as Eval and frees every allocation.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/runtime/Main.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture must use the real Haxe exception payload type so throw and catch exercise source-language Dynamic transport instead of a compiler-owned substitute.",
+      "validation": "One private alias contains the untyped spelling. The exception suite verifies exact primitive and managed payload identity across generated calls, cleanup, strict C11, and native sanitizers.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/runtime/Main.hx",
+      "line": 38,
+      "column": 11,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.catchAcrossCall",
+      "typedModel": "Int payload in the contained exception carrier",
+      "sourceLine": "return cast payload;",
+      "justification": "The fixture must perform the real Haxe Dynamic-to-Int exception narrowing that the admitted lowering implements.",
+      "validation": "The value is created from the function's typed Int input, crosses one generated call and rethrow, and must return unchanged in strict native execution.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/runtime/Main.hx",
+      "line": 49,
+      "column": 28,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.catchManagedAcrossCall",
+      "typedModel": "Counter identity in the contained exception carrier",
+      "sourceLine": "final counter:Counter = cast payload;",
+      "justification": "The fixture must narrow the real Dynamic exception payload back to its collector-owned Counter identity after unwinding a generated callee.",
+      "validation": "The same function creates the Counter immediately before the throw, and strict native execution plus sanitizers verify its identity, field value, root lifetime, and cleanup.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/runtime/Main.hx",
+      "line": 62,
+      "column": 11,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.catchWithStringCleanup",
+      "typedModel": "Int payload in the contained exception carrier",
+      "sourceLine": "return cast payload;",
+      "justification": "The cleanup fixture must recover the real Haxe Dynamic-to-Int payload after a managed String owner unwinds.",
+      "validation": "The typed Int input is thrown directly, and strict native execution plus sanitizers require the same value after String cleanup without leaks or stale roots.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/exception_lowering/fixtures/unread_values/Main.hx",
+      "line": 7,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ExceptionPayload",
+      "typedModel": "HxcIRType.IRTDynamic and the contained exception carrier",
+      "sourceLine": "private typedef ExceptionPayload = Dynamic;",
+      "justification": "The fixture catches a real Dynamic value without reading it, because the runtime handler writes that variable by itself.",
+      "validation": "One private alias contains the untyped spelling. The exception suite requires the same output as Eval and frees every allocation.",
+      "testEvidence": [
+        "test/exception_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 9,
+      "column": 20,
+      "construct": "any-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "AnyValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef AnyValue = Any;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/any_values/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic with one exact box or unbox operation for each conversion",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that values of the source types Any and Dynamic share one representation and one conversion plan.",
+      "validation": "The compiler boxes each value with its exact type identity and unboxes it only to a declared concrete type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/dynamic_enum_payload/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic payload with one exact box operation for each construction",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture proves that an enum value can hold a payload whose declared source type is Dynamic.",
+      "validation": "One alias contains the untyped spelling. The compiler boxes each payload with its exact type identity, and the program never reads it back.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/replaced_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value in an object field or enum payload, unboxed to one exact class",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture assigns new objects directly to a real Dynamic field and local, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. Every read goes into a typed local, where generated C checks the exact type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/selected_collected_objects/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value selected by a conditional or switch and compared with null",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture selects a real Dynamic value with a conditional and a switch, so it needs the untyped carrier.",
+      "validation": "One alias contains the untyped spelling. The value is only compared with null and never read as another type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/string_choice_as_dynamic/Main.hx",
+      "line": 2,
+      "column": 33,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.ChoiceDynamic",
+      "typedModel": "CBodyDynamicRegistry plan that keeps only the types that finished functions use",
+      "sourceLine": "private typedef ChoiceDynamic = Dynamic;",
+      "justification": "Haxe must give the String choice the type Dynamic to reproduce the unused type descriptors.",
+      "validation": "The program is compared with Eval at O0, O2 and with sanitizers, and its C fails to compile when an unused descriptor remains.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/string_choice_beside_dynamic_null/Main.hx",
+      "line": 2,
+      "column": 35,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "Main.NullableDynamic",
+      "typedModel": "CBodyDynamicRegistry plan that keeps only the types that finished functions use",
+      "sourceLine": "private typedef NullableDynamic = Dynamic;",
+      "justification": "One real Dynamic null must stay while the unused String type is dropped.",
+      "validation": "The program is compared with Eval at O0, O2 and with sanitizers, and its C fails to compile when an unused descriptor remains.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
+      ]
+    },
+    {
+      "path": "test/function_lowering/fixtures/traced_dynamic_values/Main.hx",
+      "line": 10,
+      "column": 24,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "DynamicValue",
+      "typedModel": "HxcIRType.IRTDynamic value in an object field or enum payload, unboxed to one exact class",
+      "sourceLine": "typedef DynamicValue = Dynamic;",
+      "justification": "The fixture keeps objects alive only through real Dynamic values, so it needs the untyped carrier that it tests.",
+      "validation": "One alias contains the untyped spelling. Every read goes into a typed local, where generated C checks the exact type.",
+      "testEvidence": [
+        "test/function_lowering/run.py"
       ]
     },
     {
@@ -116,6 +1001,21 @@
       ]
     },
     {
+      "path": "test/hxc_ir/fixtures/DynamicSemantics.hx",
+      "line": 2,
+      "column": 36,
+      "construct": "dynamic-type",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "ReferenceDynamic",
+      "typedModel": "HxcIRDynamicPlan and HxcIRDynamicOperation",
+      "sourceLine": "private typedef ReferenceDynamic = Dynamic;",
+      "justification": "The reference-interpreter fixture must exercise the real Haxe Dynamic type so the independent oracle measures source-language casts, calls, equality, null, and evaluation order rather than a compiler-owned imitation.",
+      "validation": "One private alias contains the only untyped spelling; values remain inside the standalone reference fixture, while the HxcIR suite models the corresponding compiler contract with closed Dynamic plan and operation records.",
+      "testEvidence": [
+        "test/hxc_ir/run.py"
+      ]
+    },
+    {
       "path": "test/hxc_ir/fixtures/IRCoverage.hx",
       "line": 24,
       "column": 42,
@@ -127,6 +1027,38 @@
       "justification": "This fixture intentionally represents the real Haxe Dynamic language type so HxcIR can prove it is modeled explicitly rather than used as an internal escape hatch.",
       "validation": "The HxcIR suite exercises the explicit IRTDynamic variant and validator rejection paths; the value is not part of compiler implementation state.",
       "testEvidence": [
+        "test/hxc_ir/run.py"
+      ]
+    },
+    {
+      "path": "test/hxc_ir/fixtures/borrow_parameter_summary/BorrowSummarySubject.hx",
+      "line": 117,
+      "column": 35,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "BorrowSummarySubject.wrapped",
+      "typedModel": "BorrowBox parameter and typed TCast wrapper",
+      "sourceLine": "return (@:borrowSummaryWrapper (cast a : BorrowBox));",
+      "justification": "The fixture needs a real cast node to prove that cast and metadata wrappers do not hide a returned parameter. The operand already has type BorrowBox, and the cast names that same type. No foreign value enters the test.",
+      "validation": "BorrowParameterSummaryProbe independently expects false for wrapped: the returned parameter cannot use a call-bounded borrow. Both the summary and the frozen old traversal must match that verdict.",
+      "testEvidence": [
+        "test/hxc_ir/BorrowParameterSummaryProbe.hx",
+        "test/hxc_ir/run.py"
+      ]
+    },
+    {
+      "path": "test/hxc_ir/fixtures/borrow_parameter_summary/BorrowSummarySubject.hx",
+      "line": 200,
+      "column": 14,
+      "construct": "unchecked-cast",
+      "boundaryKind": "language-semantics-fixture",
+      "symbol": "BorrowSummarySubject.aliasCast",
+      "typedModel": "BorrowBox parameter and typed TCast local initializer",
+      "sourceLine": "final x = (cast a : BorrowBox);",
+      "justification": "The fixture needs a real cast node to prove that a cast initializer is not admitted as an immutable parameter alias. The operand already has type BorrowBox, and the cast names that same type. No foreign value enters the test.",
+      "validation": "BorrowParameterSummaryProbe independently expects false for aliasCast in both the alias-aware and conservative summaries.",
+      "testEvidence": [
+        "test/hxc_ir/BorrowParameterSummaryProbe.hx",
         "test/hxc_ir/run.py"
       ]
     },

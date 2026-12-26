@@ -113,12 +113,7 @@ void hxc_Main_main(void)
   }
   struct hxc_compiler_interface_dispatch_CounterView_value hxc_l_tmp_interface_value_n5 = (struct hxc_compiler_interface_dispatch_CounterView_value){ .object = hxc_l_tmp_load_result_n4, .table = &hxc_itable_compiler_interface_dispatch_AlternateCounter_itable_layout_CounterView };
   struct hxc_compiler_interface_dispatch_CounterView_value hxc_l_alternate = hxc_l_tmp_interface_value_n5;
-  struct hxc_Counter *hxc_l_tmp_load_result_n6 = hxc_l_concrete;
-  if (hxc_l_tmp_load_result_n6 == NULL)
-  {
-    abort();
-  }
-  struct hxc_compiler_interface_dispatch_ResetView_value hxc_l_tmp_interface_value_n7 = (struct hxc_compiler_interface_dispatch_ResetView_value){ .object = hxc_l_tmp_load_result_n6, .table = &hxc_itable_compiler_interface_dispatch_Counter_itable_layout_ResetView };
+  struct hxc_compiler_interface_dispatch_ResetView_value hxc_l_tmp_interface_value_n7 = (struct hxc_compiler_interface_dispatch_ResetView_value){ .object = hxc_l_concrete, .table = &hxc_itable_compiler_interface_dispatch_Counter_itable_layout_ResetView };
   struct hxc_compiler_interface_dispatch_ResetView_value hxc_l_reset = hxc_l_tmp_interface_value_n7;
   while (1)
   {

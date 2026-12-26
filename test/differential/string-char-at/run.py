@@ -7,17 +7,22 @@ import argparse
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
 
 ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
+
 CASE = Path(__file__).resolve().parent
 GENERATED = CASE / "generated"
 NEGATIVE = CASE / "negative"
@@ -102,7 +107,7 @@ def resolve_toolchains(selected: str) -> list[Toolchain]:
                 raise StringCharAtFailure(f"required C compiler is missing: {family}")
             print(f"string-char-at: SKIP optional {family}: missing command")
             continue
-        identity = subprocess.run(
+        identity = run_bounded_process(
             [compiler, "--version"],
             cwd=ROOT,
             check=False,
@@ -132,7 +137,7 @@ def resolve_toolchains(selected: str) -> list[Toolchain]:
 def run_eval_oracle() -> None:
     observations: list[tuple[int, str, str]] = []
     for _ in range(2):
-        result = subprocess.run(
+        result = run_bounded_process(
             [development_tool("haxe"), "oracle.hxml"],
             cwd=GENERATED,
             env=haxe_environment(),
@@ -181,7 +186,7 @@ def compile_haxe(
     for define in defines:
         command.extend(["-D", define])
     command.extend(["--custom-target", f"c={output}"])
-    return subprocess.run(
+    return run_bounded_process(
         command,
         cwd=ROOT,
         env=haxe_environment(server=connect is not None),
@@ -287,28 +292,6 @@ def validate_project(output: Path, hxcir: str) -> None:
         raise StringCharAtFailure("charAt packaged owned String or allocator source")
 
 
-def available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as candidate:
-        candidate.bind(("127.0.0.1", 0))
-        return int(candidate.getsockname()[1])
-
-
-def wait_for_server(server: subprocess.Popen[str], port: int) -> None:
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
-        if server.poll() is not None:
-            stdout, stderr = server.communicate()
-            raise StringCharAtFailure(
-                f"Haxe server exited before charAt requests: {stdout!r} {stderr!r}"
-            )
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                return
-        except OSError:
-            time.sleep(0.05)
-    raise StringCharAtFailure("Haxe server did not accept charAt determinism requests")
-
-
 def render_server_pair(root: Path) -> tuple[Path, Path]:
     port = available_port()
     endpoint = str(port)
@@ -321,7 +304,7 @@ def render_server_pair(root: Path) -> tuple[Path, Path]:
         text=True,
     )
     try:
-        wait_for_server(server, port)
+        wait_for_server(server, port, development_tool("haxe"), StringCharAtFailure)
         outputs = (root / "server-first", root / "server-second")
         for label, output in zip(("first", "second"), outputs):
             result = compile_haxe(GENERATED, output, connect=endpoint)
@@ -427,7 +410,7 @@ def compile_and_run(
         "-o",
         str(executable),
     ]
-    compiled = subprocess.run(
+    compiled = run_bounded_process(
         command,
         cwd=ROOT,
         check=False,
@@ -440,8 +423,9 @@ def compile_and_run(
             f"{toolchain.family} strict charAt compile failed\n"
             f"command={command!r}\nstdout={compiled.stdout!r}\nstderr={compiled.stderr!r}"
         )
-    executed = subprocess.run(
+    executed = run_bounded_process(
         [str(executable)],
+        env=sanitizer_execution_environment(toolchain.compiler, toolchain.family, flags),
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -459,7 +443,7 @@ def inspect_symbols(toolchain: Toolchain, executable: Path) -> None:
     nm = shutil.which("nm")
     if nm is None:
         raise StringCharAtFailure(f"{toolchain.family} charAt evidence requires nm")
-    result = subprocess.run(
+    result = run_bounded_process(
         [nm, str(executable)],
         cwd=ROOT,
         check=False,
