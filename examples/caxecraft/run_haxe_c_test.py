@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
@@ -33,7 +34,11 @@ ROOT = CASE_ROOT.parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.bounded_process import (  # noqa: E402
+    parallel_command_count,
+    run as run_bounded_process,
+    run_stages as run_bounded_stages,
+)
 from scripts.test.compiler_discovery import compiler_family, sanitizer_execution_environment  # noqa: E402
 from scripts.test.compiler_progress import compiler_process_detail  # noqa: E402
 
@@ -1447,7 +1452,12 @@ def native_compiler(requested: str | None) -> str:
 
 @dataclass
 class TestPhaseReceipt:
-    """One command's elapsed time, not compiler CPU or per-source attribution."""
+    """One phase's elapsed time, not compiler CPU or per-source attribution.
+
+    Most phases are one command. A split or package build is also one phase:
+    it covers all compiles, the generated main file, and the link. Older
+    receipts list the generated main file as a phase of its own.
+    """
 
     sequence: int
     label: str
@@ -1512,6 +1522,17 @@ class TestPhaseReceipts:
 _phase_receipts: TestPhaseReceipts | None = None
 
 
+def command_environment(environment: dict[str, str] | None = None) -> dict[str, str]:
+    """Return the fixed environment of every test command plus explicit extras."""
+
+    return {
+        **os.environ,
+        "HAXE_NO_SERVER": "1",
+        "LC_ALL": "C",
+        **(environment or {}),
+    }
+
+
 def run(
     arguments: list[str],
     *,
@@ -1523,6 +1544,62 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     """Run one bounded process and preserve stdout and stderr on failure."""
 
+    return run_phase(
+        arguments,
+        timeout=timeout,
+        label=label,
+        command=lambda: run_bounded_process(
+            arguments,
+            cwd=cwd,
+            env=command_environment(environment),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=timeout,
+            compiler_progress=compiler_progress,
+        ),
+    )
+
+
+def run_build(
+    compile_commands: list[list[str]], link_command: list[str], *, cwd: Path, timeout: int, label: str
+) -> None:
+    """Compile files at the same time and link them, as one phase with one limit.
+
+    `timeout` covers all compiles plus the link, so more files do not get more
+    time. `run_stages` owns the order of errors and stops all processes.
+    """
+
+    run_phase(
+        [argument for command in compile_commands for argument in command],
+        timeout=timeout,
+        label=label,
+        # The last result is the link, or the first command that failed.
+        command=lambda: run_bounded_stages(
+            [compile_commands, [link_command]],
+            phase=label,
+            cwd=cwd,
+            env=command_environment(),
+            timeout=timeout,
+            workers=parallel_command_count(),
+        )[-1],
+    )
+
+
+def run_phase(
+    arguments: list[str],
+    *,
+    timeout: int,
+    label: str,
+    command: Callable[[], subprocess.CompletedProcess[str]],
+) -> subprocess.CompletedProcess[str]:
+    """Run one phase, record its optional receipt, and explain its failure.
+
+    `arguments` only describe the phase for the receipt; `command` does the
+    work and returns the result that decides whether the phase passed.
+    """
+
     collector = _phase_receipts
     phase = collector.start(arguments, label, timeout) if collector is not None else None
     started = time.monotonic() if phase is not None else None
@@ -1530,22 +1607,7 @@ def run(
     failure: BaseException | None = None
     try:
         try:
-            result = run_bounded_process(
-                arguments,
-                cwd=cwd,
-                env={
-                    **os.environ,
-                    "HAXE_NO_SERVER": "1",
-                    "LC_ALL": "C",
-                    **(environment or {}),
-                },
-                check=False,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                timeout=timeout,
-                compiler_progress=compiler_progress,
-            )
+            result = command()
         except subprocess.TimeoutExpired as error:
             detail = compiler_process_detail(error.output, error.stderr)
             suffix = f"\n{detail}" if detail else ""
@@ -2408,40 +2470,46 @@ def compile_native(
             label=f"{'sanitized ' if sanitized else ''}unity native link",
         )
         return
-    generated_main_object: Path | None = None
+    # The compiler used to receive every file in one command and compiled them
+    # one after the other. Each file now has its own command with the same
+    # flags. The position in the object name keeps two files with the same
+    # name apart, and each executable has its own object directory.
+    object_root = executable.parent / f"{executable.name}-objects"
+    object_root.mkdir()
+    compile_arguments = [compiler, *flags, *define_flags, *include_flags]
+    compiles = [
+        (source, compile_arguments) for source in (*sources, *support_sources, harness)
+    ]
     if runs_generated_main:
         generated_main = generated / "src/hxc/main.c"
         if not generated_main.is_file():
             raise HaxeCTestFailure(
                 "generated-main lifecycle test omitted src/hxc/main.c"
             )
-        generated_main_object = executable.parent / "generated-main.o"
-        run(
+        # The harness owns `main`, so the generated one gets another name.
+        compiles.append((
+            generated_main,
             [
                 compiler,
                 *flags,
                 *include_flags,
                 "-Dmain=hxc_generated_main",
                 "-Wno-missing-prototypes",
-                "-c",
-                str(generated_main),
-                "-o",
-                str(generated_main_object),
             ],
-            cwd=ROOT,
-            timeout=60,
-            label=f"{'sanitized ' if sanitized else ''}generated main object",
-        )
-    run(
+        ))
+    split_objects = [
+        object_root / f"{index:04d}-{source.stem}.o"
+        for index, (source, _) in enumerate(compiles)
+    ]
+    run_build(
+        [
+            [*arguments, "-c", str(source), "-o", str(split_object)]
+            for (source, arguments), split_object in zip(compiles, split_objects, strict=True)
+        ],
         [
             compiler,
             *flags,
-            *define_flags,
-            *include_flags,
-            *(str(path) for path in sources),
-            *(str(path) for path in support_sources),
-            str(harness),
-            *((str(generated_main_object),) if generated_main_object else ()),
+            *(str(split_object) for split_object in split_objects),
             *link_arguments,
             "-o",
             str(executable),
