@@ -205,6 +205,10 @@ volume has the right scale, and that each sound is unloaded once before the
 device closes. The header check matters: `LoadSound` can write outside of its
 buffer when a file claims one sample per second.
 
+This adapter run happens on Linux and macOS only. The adapter reads its files
+through the game's package reader, which does not exist for Windows yet
+(haxe_c-xge.20.4.3). The Windows report says `audioAdapterVerified: false`.
+
 The neutral generated build plan uses logical facts rather than shell text:
 
 | Host | `memory-software` libraries | Desktop libraries/frameworks |

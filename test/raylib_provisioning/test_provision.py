@@ -16,6 +16,7 @@ from run import (
     CLANG_CL_RUNTIME_FLAG,
     clang_cl_compile_arguments,
     clang_cl_link_arguments,
+    sound_adapter_can_run,
 )
 from scripts.raylib.provision import (
     ROOT as REPOSITORY_ROOT,
@@ -310,6 +311,18 @@ class RaylibProvisioningTests(unittest.TestCase):
         definitions[definitions.index("SUPPORT_MODULE_RAUDIO=OFF")] = "SUPPORT_MODULE_RAUDIO=ON"
         with self.assertRaisesRegex(ProvisionFailure, "CMake definitions drifted"):
             validate_lock(lock)
+
+    def test_sound_adapter_runs_only_where_the_game_can_read_its_package(self) -> None:
+        for platform_name, expected in (("linux", True), ("macos", True), ("windows", False)):
+            with self.subTest(platform=platform_name):
+                self.assertEqual(
+                    sound_adapter_can_run(
+                        run=True, configuration="memory-software", platform_name=platform_name
+                    ),
+                    expected,
+                )
+        self.assertFalse(sound_adapter_can_run(run=False, configuration="memory-software", platform_name="linux"))
+        self.assertFalse(sound_adapter_can_run(run=True, configuration="desktop", platform_name="linux"))
 
     def test_repository_lock_rejects_pin_configuration_and_link_drift(self) -> None:
         cases: list[tuple[str, dict[str, object], str]] = []

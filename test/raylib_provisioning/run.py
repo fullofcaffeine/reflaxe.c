@@ -1005,6 +1005,17 @@ def write_test_tone(path: Path, *, rate: int = 22_050, frames: int = 4_410) -> N
         ))
 
 
+def sound_adapter_can_run(*, run: bool, configuration: str, platform_name: str) -> bool:
+    """Say whether this lane can build and run the game's own sound adapter.
+
+    The adapter reads its sound files through the game's package reader, and that
+    reader exists only for POSIX systems. On Windows it is not built yet
+    (haxe_c-xge.20.4.3), so the report there says that the adapter was not run.
+    """
+
+    return run and configuration == "memory-software" and platform_name in ("linux", "macos")
+
+
 def audio_adapter_evidence(
     args: argparse.Namespace,
     source_build: SourceBuild,
@@ -1604,7 +1615,9 @@ def integration_report(args: argparse.Namespace) -> dict[str, object]:
         replacements=replacements,
     )
     adapter_report: dict[str, object] = {"executedWithNullDevice": False}
-    if args.run and args.configuration == "memory-software":
+    if sound_adapter_can_run(
+        run=args.run, configuration=args.configuration, platform_name=args.platform
+    ):
         adapter_report = audio_adapter_evidence(
             args, source_build, lock=lock, work_root=native_root / "audio-adapter", replacements=replacements
         )
