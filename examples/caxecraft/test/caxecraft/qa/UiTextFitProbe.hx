@@ -231,6 +231,11 @@ final class UiTextFitProbe {
 		final noticeSize = hud.compact ? 13 : 15;
 		final action = hudNoticeText(hud.action, noticeSize);
 		final screenWidth = width - TitleMenu.SIDE_MARGIN * 2;
+		measured++;
+		if (TitleMenu.WORDMARK_TOP + TitleMenu.wordmarkHeight(height) > TitleMenu.taglineTop(height)) {
+			misfits++;
+			Sys.println('misfit: the logo covers the sentence below it at ${width}x$height');
+		}
 		for (message in [UiMessage.MenuCreative, UiMessage.MenuAdventure, UiMessage.MenuEditor])
 			line("title button", catalog.text(locale, message), TitleMenu.BUTTON_TEXT_WIDTH, TitleMenu.BUTTON_TEXT_SIZE);
 		for (message in [UiMessage.MenuAdventure, UiMessage.EditorBack])

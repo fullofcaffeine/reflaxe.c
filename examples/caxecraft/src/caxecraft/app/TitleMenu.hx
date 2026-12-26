@@ -32,6 +32,12 @@ final class TitleMenu {
 	/** Letters of the line that introduces the adventure. */
 	public static inline final TAGLINE_TEXT_SIZE:Int = 16;
 
+	/** Distance from the first button up to the sentence below the logo. */
+	static inline final TAGLINE_ABOVE_BUTTON:Int = 36;
+
+	/** Top of the logo. */
+	public static inline final WORDMARK_TOP:Int = 28;
+
 	/** Free space at the left and right of a line that uses the whole window. */
 	public static inline final SIDE_MARGIN:Int = 18;
 
@@ -59,6 +65,21 @@ final class TitleMenu {
 	public static function waterControlsText(width:Int, height:Int):HudTextBox
 		return textBox(SIDE_MARGIN, height - 20, width - SIDE_MARGIN * 2, 16, 13, 16, false);
 
+	/** Return the top of the sentence below the logo. */
+	public static function taglineTop(height:Int):Int
+		return buttonTop(height) - TAGLINE_ABOVE_BUTTON;
+
+	/**
+	 * Return the largest height of the logo.
+	 *
+	 * In a small window the buttons start higher. The logo becomes smaller there, so
+	 * that it does not cover the sentence below it.
+	 */
+	public static function wordmarkHeight(height:Int):Int {
+		final room = taglineTop(height) - 5 - WORDMARK_TOP;
+		return room < 132 ? room : 132;
+	}
+
 	/** Draw the title controls and the runtime-selected Adventure summary. */
 	public static inline function draw(ui:UiText, title:Texture2D, titleReady:Bool, wordmark:Texture2D, wordmarkReady:Bool, selected:GameMode,
 			myWorldsHighlighted:Bool, locale:LocaleCursor, catalog:RuntimeUiCatalog, adventureTagline:String, promptDevice:ControlPromptDevice):Void {
@@ -73,7 +94,7 @@ final class TitleMenu {
 		// stable contrast ratio on bright sky, snow, or water regions.
 		Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 14, 23, 132));
 		if (wordmarkReady)
-			CaxecraftTextures.drawContained(wordmark, Std.int(width / 2), 28, 560, 132, Color.rgba(255, 255, 255));
+			CaxecraftTextures.drawContained(wordmark, Std.int(width / 2), WORDMARK_TOP, 560, wordmarkHeight(height), Color.rgba(255, 255, 255));
 		else
 			drawUiText(ui, catalog, locale, UiMessage.TitleFallback, Std.int(width / 2) - 92, 52, 34, Color.rgba(242, 249, 245));
 
@@ -87,7 +108,7 @@ final class TitleMenu {
 		ui.drawIn(catalog.text(locale, controlsMessage(promptDevice)), controlsText(width, height), Color.rgba(142, 210, 205));
 		ui.drawIn(catalog.text(locale, waterControlsMessage(promptDevice)), waterControlsText(width, height), Color.rgba(142, 210, 205));
 		if (!myWorldsHighlighted && selected == GameMode.Adventure && adventureTagline.length > 0)
-			ui.drawCentered(adventureTagline, Std.int(width / 2), firstTop - 36, TAGLINE_TEXT_SIZE, Color.rgba(255, 205, 91));
+			ui.drawCentered(adventureTagline, Std.int(width / 2), taglineTop(height), TAGLINE_TEXT_SIZE, Color.rgba(255, 205, 91));
 	}
 
 	static inline function drawButton(ui:UiText, top:Int, active:Bool, message:UiMessage, locale:LocaleCursor, width:Int, catalog:RuntimeUiCatalog):Void {
