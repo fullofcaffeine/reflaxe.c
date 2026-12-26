@@ -1815,7 +1815,7 @@ class CBodyLowering {
 	public static function isEnumStringPlanningType(type:Type):Bool
 		return switch TypeTools.follow(type) {
 			case TEnum(_, _): true;
-			case TAbstract(reference, _): final value = reference.get(); value.pack.length == 0 && value.name == "EnumValue";
+			case TAbstract(reference, _): reference.toString() == "EnumValue";
 			case TInst(reference, _): switch reference.get().kind {
 					case KTypeParameter(constraints): Lambda.exists(constraints, isEnumStringPlanningType);
 					case _: false;
@@ -1826,10 +1826,13 @@ class CBodyLowering {
 	/** Recognize map calls that publish owned String values or String fields. */
 	static function isMapOwnedStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); final method = field.get()
-					.name; owner.pack.join(".") == "haxe.ds" && ((owner.name == "IntMap" && method == "toString")
-					|| ((owner.name == "ObjectMap" || owner.name == "EnumValueMap") && method == "toString")
-					|| (owner.name == "StringMap" && (method == "toString" || method == "keys" || method == "keyValueIterator")));
+			case TField(_, FInstance(reference, _, field)):
+				final method = field.toString();
+				switch reference.toString() {
+					case "haxe.ds.IntMap" | "haxe.ds.ObjectMap" | "haxe.ds.EnumValueMap": method == "toString";
+					case "haxe.ds.StringMap": method == "toString" || method == "keys" || method == "keyValueIterator";
+					case _: false;
+				}
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isMapOwnedStringCall(inner);
 			case _: false;
@@ -1839,8 +1842,7 @@ class CBodyLowering {
 	/** Recognize the pinned core `Array.join` instance method. */
 	static function isArrayJoinCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "Array" && field.get()
-					.name == "join";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "Array" && field.toString() == "join";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isArrayJoinCall(inner);
 			case _:
@@ -1857,10 +1859,8 @@ class CBodyLowering {
 	 */
 	static function isStringBufferToStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "StringBuf" && field.get()
-					.name == "toString";
-			case TField(_, FClosure(reference, field)) if (reference != null): final owner = reference.c.get(); owner.pack.length == 0 && owner.name == "StringBuf" && field.get()
-					.name == "toString";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "StringBuf" && field.toString() == "toString";
+			case TField(_, FClosure(reference, field)) if (reference != null): reference.c.toString() == "StringBuf" && field.toString() == "toString";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringBufferToStringCall(inner);
 			case _:
@@ -1878,14 +1878,8 @@ class CBodyLowering {
 	 */
 	static function isBytesStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)):
-				final owner = reference.get();
-				final name = field.get().name;
-				owner.pack.length == 2
-				&& owner.pack[0] == "haxe"
-				&& owner.pack[1] == "io"
-				&& owner.name == "Bytes"
-				&& (name == "getString" || name == "toString" || name == "toHex");
+			case TField(_, FInstance(reference, _, field)): final name = field.toString(); reference.toString() == "haxe.io.Bytes" && (name == "getString"
+					|| name == "toString" || name == "toHex");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isBytesStringCall(inner);
 			case _:
@@ -1896,8 +1890,7 @@ class CBodyLowering {
 	/** Recognize the pinned standard library's exact static scalar constructor. */
 	public static function isStringFromCharCode(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FStatic(reference, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "String" && field.get()
-					.name == "fromCharCode";
+			case TField(_, FStatic(reference, field)): reference.toString() == "String" && field.toString() == "fromCharCode";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringFromCharCode(inner);
 			case _:
@@ -1908,8 +1901,7 @@ class CBodyLowering {
 	/** Recognize the pinned core instance method that publishes a fresh String. **/
 	static function isStringToLowerCaseCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "String" && field.get()
-					.name == "toLowerCase";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "String" && field.toString() == "toLowerCase";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringToLowerCaseCall(inner);
 			case _:
@@ -1920,9 +1912,8 @@ class CBodyLowering {
 	/** Recognize standard calls that format a concrete value as text. */
 	static function isStringFormattingCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FStatic(reference, field)): final owner = reference.get(); final method = field.get()
-					.name; owner.pack.length == 0 && ((owner.name == "Std" && method == "string")
-					|| (owner.name == "Sys" && method == "println"));
+			case TField(_, FStatic(reference, field)): final owner = reference.toString(); (owner == "Std" && field.toString() == "string") || (owner == "Sys"
+					&& field.toString() == "println");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringFormattingCall(inner);
 			case _:
@@ -3438,8 +3429,7 @@ private class FunctionLiteralRegistry {
 			case TField(_, FStatic(classReference, fieldReference)):
 				if (fieldReference.get().params.length != 0)
 					return null;
-				final owner = classReference.get();
-				final target = functionsById.get(CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name));
+				final target = functionsById.get(CBodyLowering.functionId(classReference.toString(), fieldReference.toString()));
 				return target == null
 					|| target.parameters.length != arguments.length ? null : target.parameters.map(parameter -> parameter.mapping);
 			case _:
@@ -3516,7 +3506,7 @@ private class FunctionLiteralRegistry {
 
 	static function isRestType(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TAbstract(reference, _) if (reference.get().pack.join(".") == "haxe" && reference.get().name == "Rest"): true;
+			case TAbstract(reference, _) if (reference.toString() == "haxe.Rest"): true;
 			case _: false;
 		};
 
@@ -4390,8 +4380,7 @@ private class FunctionPreparer {
 
 	static function isRestType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.name == "Rest" && (abstractType.pack.join(".") == "haxe"
-					|| abstractType.pack.join(".") == "haxe.extern");
+			case TAbstract(reference, _): reference.toString() == "haxe.Rest" || reference.toString() == "haxe.extern.Rest";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				if (definition.name == "Rest" && definition.pack.join(".") == "haxe.extern") {
@@ -4409,8 +4398,7 @@ private class FunctionPreparer {
 
 	static function isBorrowedSpanType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.pack.join(".") == "c" && (abstractType.name == "Span"
-					|| abstractType.name == "ConstSpan");
+			case TAbstract(reference, _): reference.toString() == "c.Span" || reference.toString() == "c.ConstSpan";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				isBorrowedSpanType(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
@@ -4425,7 +4413,7 @@ private class FunctionPreparer {
 	/** Distinguish the mutable `Span` return, which this lifetime slice rejects. */
 	static function borrowedSpanIsMutable(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.pack.join(".") == "c" && abstractType.name == "Span";
+			case TAbstract(reference, _): reference.toString() == "c.Span";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				borrowedSpanIsMutable(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
@@ -4866,8 +4854,7 @@ private class ConstructorPreparer {
 
 	static function isRestType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final value = reference.get(); value.name == "Rest" && (value.pack.join(".") == "haxe"
-					|| value.pack.join(".") == "haxe.extern");
+			case TAbstract(reference, _): reference.toString() == "haxe.Rest" || reference.toString() == "haxe.extern.Rest";
 			case TType(reference, parameters): final definition = reference.get(); definition.name == "Rest" && definition.pack.join(".") == "haxe.extern" ? true : isRestType(TypeTools.applyTypeParameters(definition.type,
 					definition.params, parameters));
 			case TMono(reference): final resolved = reference.get(); resolved != null && isRestType(resolved);
@@ -5549,8 +5536,7 @@ private class FunctionBuilder {
 		function hasReachableStaticTarget(callee:TypedExpr):Bool {
 			final baseId = switch unwrapExpression(callee).expr {
 				case TField(_, FStatic(classReference, fieldReference)):
-					final owner = classReference.get();
-					CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+					CBodyLowering.functionId(classReference.toString(), fieldReference.toString());
 				case _: null;
 			};
 			if (baseId == null)
@@ -6210,8 +6196,8 @@ private class FunctionBuilder {
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
 			// `Any` is `Dynamic` without field access, and C stores both the same way.
-			case TAbstract(reference, []) if (reference.get().name == "Any" && reference.get().pack.length == 0): true;
-			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
+			case TAbstract(reference, []) if (reference.toString() == "Any"): true;
+			case TAbstract(reference, [inner]) if (reference.toString() == "Null"):
 				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);
 			case TLazy(resolve): isDynamicSourceType(resolve(), depth + 1);
@@ -6318,8 +6304,7 @@ private class FunctionBuilder {
 					// Haxe static field instead belongs to the program's global set.
 					// Discovering it here gives a replayed load the same destination
 					// that authoritative body construction would register.
-					final owner = classReference.get();
-					final globalId = BodyGlobalRegistry.globalId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+					final globalId = BodyGlobalRegistry.globalId(classReference.toString(), fieldReference.toString());
 					if (imported == null && globalRegistry.admittedForReplayPrepass(globalId))
 						globalRegistry.require(classReference, fieldReference, expression, unsupportedAt);
 				case _:
@@ -14737,7 +14722,12 @@ private class FunctionBuilder {
 		final arrayResult = resultMapping.arrayValue();
 		final managedArrayResult = arrayResult != null && !arrayResult.managedByCollector;
 		final managedBytesResult = resultMapping.bytesValue() != null;
-		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedEnumResult != null;
+		// Copying the C struct of a record does not create owners for the managed
+		// fields inside it. Its retain helper does, so each branch can give the
+		// join one complete record owner.
+		final aggregateResult = resultMapping.aggregateValue();
+		final managedAggregateResult = aggregateResult != null && aggregateResult.managedLifetime;
+		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedAggregateResult || managedEnumResult != null;
 		final branchInitializesResult = conditionalDirectValue(resultMapping);
 		final tracedDirectResult = branchInitializesResult && resultMapping.containsCollectorManagedReference();
 		final referenceResult = joinsCollectorReference(resultMapping);
@@ -14746,6 +14736,7 @@ private class FunctionBuilder {
 			&& resultMapping.irType != IRTManagedString
 			&& !managedArrayResult
 			&& !managedBytesResult
+			&& !managedAggregateResult
 			&& optionalResult == null
 			&& managedEnumResult == null
 			&& !branchInitializesResult
@@ -14834,6 +14825,8 @@ private class FunctionBuilder {
 			freshManagedArrayValueIds.set(loaded.id, true);
 		if (managedBytesResult)
 			freshManagedBytesValueIds.set(loaded.id, true);
+		if (managedAggregateResult)
+			freshManagedAggregateValueIds.set(loaded.id, true);
 		if (managedStringResult)
 			freshManagedStringValueIds.set(loaded.id, true);
 		if (managedStringResult)
@@ -14853,6 +14846,9 @@ private class FunctionBuilder {
 	 */
 	function appendManagedCarrierAcquire(localId:String, value:LoweredValue, mapping:CBodyValueType, managedEnum:Null<CPreparedBodyEnumInstance>,
 			source:HxcSourceSpan, position:Position, role:String):Void {
+		// Retaining a record keeps its counted fields alive, but not an object
+		// that the record only borrows through an interface field.
+		rejectOwnedClassBorrow(value, position, role + ":borrowed-object-as-result");
 		final fresh = if (mapping.irType == IRTManagedString) {
 			freshManagedStringValueRoles.remove(value.id);
 			freshManagedStringValueIds.remove(value.id);
@@ -15268,7 +15264,7 @@ private class FunctionBuilder {
 		}
 		if (isStdString(call.callee))
 			return lowerStdString(expression, call.arguments);
-		if (isStaticMethod(call.callee, "", "Math", "sqrt"))
+		if (isStaticMethod(call.callee, "Math", "sqrt"))
 			return lowerMathSquareRoot(expression, call.arguments);
 		final iteratorAccess = switch call.callee.expr {
 			case TField(receiver, FAnon(fieldReference)):
@@ -17348,8 +17344,6 @@ private class FunctionBuilder {
 		final array = arrayMapping.arrayValue();
 		if (array == null)
 			return unsupported(arguments[0], "TNew(ArrayIterator:argument-not-Array)");
-		if (array.managedByCollector)
-			return unsupported(arguments[0], "TNew(ArrayIterator:collector-managed-Array-anchor-not-yet-admitted)");
 		switch kind {
 			case CBAIValues:
 				if (typeKey(iterator.element.irType) != typeKey(array.element.irType))
@@ -17375,16 +17369,19 @@ private class FunctionBuilder {
 		receiver = stabilizeFreshManagedArray(receiver, arguments[0].pos, "array-iterator-anchor");
 		final result:HxcIRResult = {id: nextValueId(), type: resultMapping.irType};
 		final operation = kind == CBAIValues ? "create-array-values" : "create-array-key-values";
+		// A reference count cannot keep a collected Array alive, so its cursor also
+		// registers the Array as a collector root.
+		final feature = array.managedByCollector ? "gc-iterator" : "iterator";
 		final source = sourceSpan(expression.pos);
 		appendInstruction(result, IRIOCall({
-			dispatch: IRCDRuntime("iterator", operation),
+			dispatch: IRCDRuntime(feature, operation),
 			arguments: [receiver.id],
 			returnType: result.type,
 			failure: managedArrayFailure()
 		}), source, 'iterator-$operation');
 		registerValueTemporary(result.id, 'iterator-$operation-result');
 		freshManagedIteratorValueIds.set(result.id, true);
-		runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", operation, "standard Haxe Array iterator with live shared Array identity", source,
+		runtimeRequirements.push(new CBodyRuntimeRequirement(feature, operation, "standard Haxe Array iterator with live shared Array identity", source,
 			expression.pos));
 		return {id: result.id, type: result.type, mapping: resultMapping};
 	}
@@ -18448,7 +18445,7 @@ private class FunctionBuilder {
 	}
 
 	static function isSysPrintln(callee:TypedExpr):Bool
-		return isStaticMethod(callee, "", "Sys", "println");
+		return isStaticMethod(callee, "Sys", "println");
 
 	static function isEnumConstructorExpression(expression:TypedExpr):Bool {
 		return switch expression.expr {
@@ -18483,12 +18480,12 @@ private class FunctionBuilder {
 	}
 
 	static function isHaxeLogTrace(callee:TypedExpr):Bool
-		return isStaticMethod(callee, "haxe", "Log", "trace");
+		return isStaticMethod(callee, "haxe.Log", "trace");
 
 	static function coreBytesStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyBytesRecognition.isCoreBytes(classReference)):
-				fieldReference.get().name;
+				fieldReference.toString();
 			case _: null;
 		};
 	}
@@ -18497,7 +18494,7 @@ private class FunctionBuilder {
 	static function coreDateStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isCoreDate(classReference)):
-				final name = fieldReference.get().name;
+				final name = fieldReference.toString();
 				switch name {
 					case "fromTime" | "fromString": name;
 					case _: null;
@@ -18510,7 +18507,7 @@ private class FunctionBuilder {
 	static function dateHostStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isDateHost(classReference)):
-				final name = fieldReference.get().name;
+				final name = fieldReference.toString();
 				switch name {
 					case "localToMilliseconds" | "timezoneOffsetAt" | "wallMilliseconds": name;
 					case _: null;
@@ -18522,8 +18519,7 @@ private class FunctionBuilder {
 	/** Recognize the one admitted haxe.Timer operation by exact owner identity. */
 	static function isCoreTimerStamp(callee:TypedExpr):Bool {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.get()
-					.name == "stamp";
+			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.toString() == "stamp";
 			case _: false;
 		};
 	}
@@ -18536,10 +18532,10 @@ private class FunctionBuilder {
 	}
 
 	static function integerConversionMode(callee:TypedExpr):Null<IntegerConversionMode> {
-		if (isStaticMethod(callee, "c", "IntConvert", "exact")) {
+		if (isStaticMethod(callee, "c.IntConvert", "exact")) {
 			return ICExact;
 		}
-		return isStaticMethod(callee, "c", "IntConvert", "modulo") ? ICModulo : null;
+		return isStaticMethod(callee, "c.IntConvert", "modulo") ? ICModulo : null;
 	}
 
 	static function float32ConversionMode(callee:TypedExpr):Null<Float32ConversionMode> {
@@ -18549,19 +18545,17 @@ private class FunctionBuilder {
 		return isAbstractMethod(callee, "c.Float32", "toFloat") ? FCWiden : null;
 	}
 
-	static function isStaticMethod(callee:TypedExpr, ownerPackage:String, ownerName:String, fieldName:String):Bool {
+	static function isStaticMethod(callee:TypedExpr, ownerPath:String, fieldName:String):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.join(".") == ownerPackage && owner.name == ownerName && fieldReference.get()
-					.name == fieldName;
-			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStaticMethod(inner, ownerPackage, ownerName, fieldName);
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == ownerPath && fieldReference.toString() == fieldName;
+			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStaticMethod(inner, ownerPath, fieldName);
 			case _: false;
 		};
 	}
 
 	function isStdInt(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.length == 0 && owner.name == "Std" && fieldReference.get()
-					.name == "int";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "Std" && fieldReference.toString() == "int";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStdInt(inner);
 			case _: false;
 		};
@@ -18840,8 +18834,7 @@ private class FunctionBuilder {
 
 	function isStdString(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.length == 0 && owner.name == "Std" && fieldReference.get()
-					.name == "string";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "Std" && fieldReference.toString() == "string";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStdString(inner);
 			case _: false;
 		};
@@ -20116,13 +20109,8 @@ private class FunctionBuilder {
 
 	static function isAbstractMethod(callee:TypedExpr, ownerPath:String, methodName:String):Bool {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.get().name == methodName):
-				switch classReference.get().kind {
-					case KAbstractImpl(abstractReference):
-						final owner = abstractReference.get();
-						owner.pack.concat([owner.name]).join(".") == ownerPath;
-					case _: false;
-				}
+			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.toString() == methodName):
+				CAbstractOwner.isImplementationOf(classReference, ownerPath);
 			case _: false;
 		};
 	}
@@ -20130,12 +20118,8 @@ private class FunctionBuilder {
 	/** Return the exact `c.Atomic` method named by one abstract implementation call. */
 	static function atomicMethodName(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)):
-				switch classReference.get().kind {
-					case KAbstractImpl(abstractReference): final owner = abstractReference.get(); owner.pack.length == 1 && owner.pack[0] == "c" && owner.name == "Atomic" ? fieldReference.get()
-							.name : null;
-					case _: null;
-				}
+			case TField(_,
+				FStatic(classReference, fieldReference)): CAbstractOwner.isImplementationOf(classReference, "c.Atomic") ? fieldReference.toString() : null;
 			case _: null;
 		};
 	}

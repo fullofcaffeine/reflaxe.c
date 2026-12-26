@@ -15,14 +15,12 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.RuntimeContentPack;
 import caxecraft.content.RuntimeContentPack.RuntimeContentPackResult;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
-import caxecraft.content.RuntimeContentPack.RuntimeItemUseProfile;
 import caxecraft.content.RuntimeContentPack.RuntimeModelPresentation;
 import caxecraft.content.RuntimeContentPack.RuntimePresentation;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipeKind;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipe;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaDiagnostic;
 import caxecraft.content.RuntimeSchema.RuntimeSchemaErrorKind;
-import caxecraft.app.RuntimeInventoryBinding.inventoryKindForRuntimeItem;
 import caxecraft.app.VoxelFrameAnimation.VoxelFrameAnimationPlayer;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as editorObjectVisualFor;
@@ -34,7 +32,8 @@ import caxecraft.editor.EditorAssetBrowser.availableEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.filterEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.moveEditorAssetSelection;
 import caxecraft.editor.EditorFlowProjection.allEditorFlowUiMessages;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
@@ -52,6 +51,8 @@ import caxecraft.scenario.MessageId;
 import caxecraft.scenario.CaxeFlowActionRegistry.allFlowActionDescriptors;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateDescriptors;
+import caxecraft.qa.LevelProblemTextProbe.levelProblemTextFailure;
+import caxecraft.app.LevelProblem.requiredLevelProblemMessageIds;
 import caxecraft.scenario.CaxeFlowDiagnosticText.requiredCaxeFlowDiagnosticMessageIds;
 import caxecraft.scenario.ScenarioDiagnosticText.requiredScenarioDiagnosticMessageIds;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
@@ -170,6 +171,7 @@ function selfCheck():Int {
 				npcAssets++;
 				switch entry.use {
 					case PlaceObjectAsset({kind: EditorNpc(_)}):
+					case PlaceObjectAsset({kind: EditorEnemy(type)}) if (registry.isCompanion(type)):
 					case _: return 76;
 				}
 			case EnemyAssets:
@@ -208,15 +210,12 @@ function selfCheck():Int {
 	for (entry in translatedSearch)
 		if (entry.id == searchedItem.id)
 			foundFirstItem = true;
-	if (assets.length != registry.blockCount()
-		- 1
-		+ registry.itemCount()
-		+ registry.npcCount()
-		+ registry.enemyCount() * 2
-		+ registry.editorObjectCount() || terrainAssets != registry.blockCount() - 1
-		|| itemAssets != registry.itemCount()
+	if (assets.length != registry.blockCount() - 1 + registry.itemCount() + registry.npcCount() + registry.companionCount() + registry.enemyCount() * 2
+		+ registry.editorObjectCount()
+		|| terrainAssets != registry.blockCount()
+		- 1 || itemAssets != registry.itemCount()
 		|| npcAssets != registry.npcCount()
-		|| enemyAssets != registry.enemyCount() * 2
+		+ registry.companionCount() || enemyAssets != registry.enemyCount() * 2
 		|| enemyWaveAssets != registry.enemyCount()
 		|| mechanismAssets != registry.editorObjectCount()
 		|| !editorObjectLabelsMatch
@@ -231,6 +230,10 @@ function selfCheck():Int {
 	final sandBlock = new ContentId("caxecraft:sand-block");
 	final sandBlockCode = registry.itemStorageCode(sandBlock);
 	final breadCode = registry.itemStorageCode(new ContentId("caxecraft:bread"));
+	final breadItem = registry.itemDefinitionAt(breadCode);
+	final wispDrop = registry.dropItemById(new ContentId("caxecraft:ember-wisp-lantern"));
+	final mosslingDrop = registry.dropItemById(new ContentId("caxecraft:mossling-berries"));
+	final minedSand = registry.itemDroppedByBlock(BlockKind.Sand);
 	final sandPresentation = registry.itemPresentation(sandBlockCode);
 	if (tracePack != 132089
 		|| registry.packId() != "caxecraft:base"
@@ -243,11 +246,25 @@ function selfCheck():Int {
 		|| !registry.blockIsCollectable(sand)
 		|| registry.blockDropItemStorageCode(sand) != sandBlockCode
 		|| sandBlockCode != 7
-		|| registry.itemUseProfile(sandBlockCode) != RuntimeItemUseProfile.PlaceBlock
+		|| registry.itemUseProfile(sandBlockCode) != ItemUse.PlaceBlock
 		|| registry.itemPlacementBlockStorageCode(sandBlockCode) != 5
 		|| registry.maximumItemQuantity(sandBlock) != 64
 		|| breadCode < 0
-		|| inventoryKindForRuntimeItem(registry, breadCode) != ItemKind.Bread
+		|| breadItem == null
+		|| breadItem.id.text() != "caxecraft:bread"
+		|| breadItem.use != ItemUse.NoItemUse
+		|| breadItem.maximumStack != 64
+		|| breadItem.placedBlock != BlockKind.Air
+		|| registry.itemDefinition(new ContentId("caxecraft:missing")) != null
+		|| minedSand == null
+		|| minedSand.id.text() != "caxecraft:sand-block"
+		|| minedSand.placedBlock != BlockKind.Sand
+		|| registry.itemDroppedByBlock(BlockKind.Bedrock) != null
+		|| wispDrop == null
+		|| wispDrop.id.text() != "caxecraft:lantern"
+		|| mosslingDrop == null
+		|| mosslingDrop.id.text() != "caxecraft:berries"
+		|| registry.dropItemById(new ContentId("caxecraft:missing")) != null
 		|| sandPresentation == null
 		|| sandPresentation.asset != "items"
 		|| sandPresentation.cell != "sand-block"
@@ -272,6 +289,15 @@ function selfCheck():Int {
 		]:
 		case _:
 			return 39;
+	}
+	for (index in 0...registry.companionCount()) {
+		final id = registry.companionIdAt(index);
+		if (id == null || !registry.hasEntity(id) || registry.hasNpc(id))
+			return 93;
+		// A companion without words in every language must fail here, not in the game.
+		for (text in ["ask-follow", "ask-stay", "answer-follow", "answer-stay", "purr"])
+			if (!catalog.hasTemplate(new MessageId("companion." + id.text().split(":").join(".") + "." + text)))
+				return 94;
 	}
 	final markerId = new ScenarioId("editor.marker");
 	final transform:ScenarioTransform = {
@@ -357,6 +383,9 @@ function selfCheck():Int {
 		return 77;
 	if (catalog.templateCount() <= 0 || !allRequiredTemplatesExist(catalog))
 		return 71;
+	final levelProblemFailure = levelProblemTextFailure(catalog);
+	if (levelProblemFailure != 0)
+		return 80 + levelProblemFailure;
 	final eventArgument = "zone.harbor";
 	final eventEn = catalog.format(Locale0, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
 	final eventEsMx = catalog.format(Locale1, allFlowEventDescriptors()[0].editorLabel, [eventArgument]);
@@ -445,6 +474,9 @@ function removeFirstOccurrence(source:String, needle:String):String {
 /** Prove every code-owned key used by this slice exists in the data catalog. */
 function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
 	for (message in requiredCaxeFlowDiagnosticMessageIds())
+		if (!catalog.hasTemplate(message))
+			return false;
+	for (message in requiredLevelProblemMessageIds())
 		if (!catalog.hasTemplate(message))
 			return false;
 	for (message in requiredScenarioDiagnosticMessageIds())
@@ -648,13 +680,21 @@ function negativeChecks():Int {
 		return 77;
 	if (!rejectsParsedPack(parsed, replaceValue([field("editorObjects"), index(1), field("activeState")], JsonString("caxecraft:other")), InvalidInvariant))
 		return 78;
+	final poses = [field("companions"), index(0), field("poses")];
+	if (!rejectsParsedPack(parsed, removeField(poses, "purr"), MissingField))
+		return 90;
+	if (!rejectsParsedPack(parsed, replaceValue(poses.concat([field("hop"), field("emptyBelowMilli")]), JsonNumber("901")), InvalidInteger))
+		return 91;
+	if (!rejectsParsedPack(parsed, replaceValue([field("companions"), index(0), field("id")], JsonString("caxecraft:enemy")), CrossKindId))
+		return 92;
 	return uiNegativeChecks(minimalUiCatalog());
 }
 
 /** Build a tiny exact root whose unsupported version begins on source line two. */
 function locatedUnsupportedVersionPack():String
 	return '{\n"schemaVersion":3,"logicalPath":null,"packId":null,"packVersion":null,"assetManifestId":null,"assetCells":null,"airBlock":null,'
-		+ '"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"enemies":null,'
+		+
+		'"defaultAquaticProfile":null,"features":null,"blocks":null,"fluids":null,"aquaticProfiles":null,"items":null,"npcs":null,"companions":null,"enemies":null,'
 		+ '"drops":null,"effects":null,"editorObjects":null,"prefabs":null,"statefulObjects":null,"states":null,"signals":null}';
 
 /**
@@ -682,7 +722,14 @@ function minimalPack():String
 		+ '"icon":{"asset":"items","cell":"grass-block"}},{"id":"caxecraft:gear","maxStack":1,"useProfile":"equip-aquatic","placementBlock":null,'
 		+ '"aquaticProfile":"caxecraft:standard","icon":{"asset":"adventure-items","cell":"tideweave-suit-folded"}},'
 		+ '{"id":"caxecraft:item","maxStack":64,"useProfile":"none","placementBlock":null,"aquaticProfile":null,"icon":{"asset":"items","cell":"berries"}}],'
-		+ '"npcs":[],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
+		+ '"npcs":[],"companions":[{"id":"caxecraft:friend","interactionRadiusMilli":3000,"sizeMilli":800,"poses":{'
+		+ '"sit":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-toward":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-away":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"walk-right":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+ '"hop":{"presentation":{"asset":"items","cell":"berries"},"emptyBelowMilli":50},'
+		+
+		'"purr":{"presentation":{"asset":"items","cell":"grass-block"},"emptyBelowMilli":50}}}],"enemies":[{"id":"caxecraft:enemy","behaviorProfile":"wander-chase-melee","maxHealth":3,"noticeRadiusMilli":6000,'
 		+ '"strikeRadiusMilli":3000,"attackRadiusMilli":1400,"windupTicks":8,"recoveryTicks":12,"stepMilli":80,"drop":"caxecraft:drop",'
 		+ '"presentation":{"asset":"entities","cell":"mossling-front"}}],'
 		+ '"drops":[{"id":"caxecraft:drop","item":"caxecraft:item","quantity":1,"pickupRadiusMilli":1500,"presentation":{"asset":"items","cell":"berries"}}],'

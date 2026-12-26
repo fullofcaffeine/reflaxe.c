@@ -180,6 +180,11 @@ EVAL_CASES = {
                 "caxeflow: 13 events, 14 predicates, 19 actions; "
                 "context/trace/per-actor/repeat/defer/sequence/budgets; trace=-670871898\n",
             ),
+            # Loads every campaign level and plays its rules in every order.
+            EvalProbe(
+                "campaign-any-order.hxml",
+                "campaign-any-order: 9 levels can be finished after every order of play\n",
+            ),
         ),
         alternate_locale=True,
         success_message=(
@@ -192,8 +197,8 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "inventory.hxml",
-                "caxecraft-inventory: 9 typed slots; selection, wrap, consume, "
-                "lossless collect, empty, and full bounds passed\n",
+                "caxecraft-inventory: 9 content-defined slots; selection, wrap, consume, "
+                "lossless collect, slot reuse, and full bounds passed\n",
             ),
         ),
         source_audits=(
@@ -201,7 +206,7 @@ EVAL_CASES = {
         ),
         alternate_locale=True,
         success_message=(
-            "caxecraft-inventory: OK: bounded typed hotbar and C/{locale} determinism"
+            "caxecraft-inventory: OK: bounded content-defined hotbar and C/{locale} determinism"
         ),
     ),
     "gameplay": EvalTestCase(
@@ -278,7 +283,7 @@ EVAL_CASES = {
             EvalProbe("scenario-model.hxml", "scenario-model: -1919555730\n"),
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 15610 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 16747 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),
@@ -305,7 +310,7 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 15610 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 16747 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),

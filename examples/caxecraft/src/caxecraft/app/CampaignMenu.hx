@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.HudLayout.HudRectangle;
 #if c
 import caxecraft.content.CampaignManifest.CampaignManifest;
 import caxecraft.localization.RuntimeUiCatalog;
@@ -20,6 +21,70 @@ enum CampaignMenuHit {
 	BackHit;
 }
 
+private inline final PANEL_WIDTH:Int = 680;
+private inline final MINIMUM_PANEL_HEIGHT:Int = 390;
+private inline final PANEL_VERTICAL_MARGIN:Int = 176;
+private inline final LEVEL_TOP_OFFSET:Int = 190;
+private inline final LEVEL_ROW_HEIGHT:Int = 34;
+private inline final BUTTON_TOP_INSET:Int = 68;
+private inline final PROBLEM_WIDTH:Int = 620;
+private inline final PROBLEM_HEIGHT:Int = 78;
+
+/** Derived rectangles and row window for one campaign-menu frame. */
+typedef CampaignMenuLayout = {
+	final panelLeft:Int;
+	final panelTop:Int;
+	final panelHeight:Int;
+	final levelTop:Int;
+	final buttonTop:Int;
+	final firstLevelIndex:Int;
+	final visibleLevelCount:Int;
+
+	/** Message about a level that could not open, or about a building that a start erases. */
+	final problem:HudRectangle;
+}
+
+/**
+ * Fit campaign rows between the story header and action buttons.
+ *
+ * Large campaigns use a moving row window. This keeps the selected level
+ * visible without letting runtime data draw over the controls. The one message of this
+ * screen lies above the card, on the wordmark, for the same reason.
+ */
+function campaignMenuLayout(width:Int, height:Int, levelCount:Int, selectedLevelIndex:Int):CampaignMenuLayout {
+	var panelHeight = 270 + levelCount * LEVEL_ROW_HEIGHT;
+	if (panelHeight < MINIMUM_PANEL_HEIGHT)
+		panelHeight = MINIMUM_PANEL_HEIGHT;
+	var maximumPanelHeight = height - PANEL_VERTICAL_MARGIN;
+	if (maximumPanelHeight < 300)
+		maximumPanelHeight = 300;
+	if (panelHeight > maximumPanelHeight)
+		panelHeight = maximumPanelHeight;
+	final panelTop = Std.int(height / 2) - Std.int(panelHeight / 2) + 40;
+	var visibleCapacity = Std.int((panelHeight - 270) / LEVEL_ROW_HEIGHT);
+	if (visibleCapacity < 1)
+		visibleCapacity = 1;
+	final visibleLevelCount = levelCount < visibleCapacity ? levelCount : visibleCapacity;
+	var firstLevelIndex = selectedLevelIndex < visibleLevelCount ? 0 : selectedLevelIndex - visibleLevelCount + 1;
+	if (firstLevelIndex + visibleLevelCount > levelCount)
+		firstLevelIndex = levelCount - visibleLevelCount;
+	return {
+		panelLeft: Std.int(width / 2) - Std.int(PANEL_WIDTH / 2),
+		panelTop: panelTop,
+		panelHeight: panelHeight,
+		levelTop: panelTop + LEVEL_TOP_OFFSET,
+		buttonTop: panelTop + panelHeight - BUTTON_TOP_INSET,
+		firstLevelIndex: firstLevelIndex,
+		visibleLevelCount: visibleLevelCount,
+		problem: {
+			x: Std.int(width / 2) - Std.int(PROBLEM_WIDTH / 2),
+			y: panelTop - PROBLEM_HEIGHT - 8,
+			width: PROBLEM_WIDTH,
+			height: PROBLEM_HEIGHT
+		}
+	};
+}
+
 #if c
 /**
  * Presents the campaign that the active runtime package actually supplied.
@@ -31,12 +96,6 @@ enum CampaignMenuHit {
  * while preserving this manifest-backed presentation boundary.
  */
 final class CampaignMenu {
-	static inline final PANEL_WIDTH:Int = 680;
-	static inline final MINIMUM_PANEL_HEIGHT:Int = 390;
-	static inline final PANEL_VERTICAL_MARGIN:Int = 176;
-	static inline final LEVEL_TOP_OFFSET:Int = 190;
-	static inline final LEVEL_ROW_HEIGHT:Int = 34;
-	static inline final BUTTON_TOP_INSET:Int = 68;
 	static inline final BUTTON_WIDTH:Int = 250;
 	static inline final BUTTON_HEIGHT:Int = 48;
 
@@ -47,7 +106,7 @@ final class CampaignMenu {
 	 * drawing agree without keeping a second list inside the presentation layer.
 	 */
 	public static function selectionAt(mouseX:Float, mouseY:Float, width:Int, height:Int, levelCount:Int, selectedLevelIndex:Int):CampaignMenuHit {
-		final layout = layoutFor(width, height, levelCount, selectedLevelIndex);
+		final layout = campaignMenuLayout(width, height, levelCount, selectedLevelIndex);
 		final panelLeft = layout.panelLeft;
 		final buttonTop = layout.buttonTop;
 		if (mouseY >= buttonTop && mouseY < buttonTop + BUTTON_HEIGHT) {
@@ -80,7 +139,7 @@ final class CampaignMenu {
 		else
 			drawUiText(catalog, locale, UiMessage.TitleFallback, Std.int(width / 2) - 92, 46, 34, Color.rgba(242, 249, 245));
 
-		final layout = layoutFor(width, height, campaign.levelCount(), selectedLevelIndex);
+		final layout = campaignMenuLayout(width, height, campaign.levelCount(), selectedLevelIndex);
 		final panelLeft = layout.panelLeft;
 		final panelTop = layout.panelTop;
 		Raylib.DrawRectangle(panelLeft, panelTop, PANEL_WIDTH, layout.panelHeight, Color.rgba(6, 26, 36, 238));
@@ -111,40 +170,6 @@ final class CampaignMenu {
 		drawUiText(catalog, locale, menuInstructionsMessage(promptDevice), Std.int(width / 2) - 330, height - 36, 16, Color.rgba(229, 241, 235));
 	}
 
-	/**
-	 * Fit campaign rows between the story header and action buttons.
-	 *
-	 * Large campaigns use a moving row window. This keeps the selected level
-	 * visible without letting runtime data draw over the controls.
-	 */
-	static function layoutFor(width:Int, height:Int, levelCount:Int, selectedLevelIndex:Int):CampaignMenuLayout {
-		var panelHeight = 270 + levelCount * LEVEL_ROW_HEIGHT;
-		if (panelHeight < MINIMUM_PANEL_HEIGHT)
-			panelHeight = MINIMUM_PANEL_HEIGHT;
-		var maximumPanelHeight = height - PANEL_VERTICAL_MARGIN;
-		if (maximumPanelHeight < 300)
-			maximumPanelHeight = 300;
-		if (panelHeight > maximumPanelHeight)
-			panelHeight = maximumPanelHeight;
-		final panelTop = Std.int(height / 2) - Std.int(panelHeight / 2) + 40;
-		var visibleCapacity = Std.int((panelHeight - 270) / LEVEL_ROW_HEIGHT);
-		if (visibleCapacity < 1)
-			visibleCapacity = 1;
-		final visibleLevelCount = levelCount < visibleCapacity ? levelCount : visibleCapacity;
-		var firstLevelIndex = selectedLevelIndex < visibleLevelCount ? 0 : selectedLevelIndex - visibleLevelCount + 1;
-		if (firstLevelIndex + visibleLevelCount > levelCount)
-			firstLevelIndex = levelCount - visibleLevelCount;
-		return {
-			panelLeft: Std.int(width / 2) - Std.int(PANEL_WIDTH / 2),
-			panelTop: panelTop,
-			panelHeight: panelHeight,
-			levelTop: panelTop + LEVEL_TOP_OFFSET,
-			buttonTop: panelTop + panelHeight - BUTTON_TOP_INSET,
-			firstLevelIndex: firstLevelIndex,
-			visibleLevelCount: visibleLevelCount
-		};
-	}
-
 	static inline function drawButton(left:Int, top:Int, message:UiMessage, locale:LocaleCursor, catalog:RuntimeUiCatalog, active:Bool):Void {
 		Raylib.DrawRectangle(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, active ? Color.rgba(16, 88, 102, 232) : Color.rgba(12, 42, 50, 230));
 		Raylib.DrawRectangleLines(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, active ? Color.rgba(255, 190, 55) : Color.rgba(92, 194, 188));
@@ -153,16 +178,5 @@ final class CampaignMenu {
 
 	static inline function drawUiText(catalog:RuntimeUiCatalog, locale:LocaleCursor, message:UiMessage, x:Int, y:Int, fontSize:Int, color:Color):Void
 		Raylib.DrawTextString(catalog.text(locale, message), x, y, fontSize, color);
-}
-
-/** Derived rectangles and row window for one campaign-menu frame. */
-private typedef CampaignMenuLayout = {
-	final panelLeft:Int;
-	final panelTop:Int;
-	final panelHeight:Int;
-	final levelTop:Int;
-	final buttonTop:Int;
-	final firstLevelIndex:Int;
-	final visibleLevelCount:Int;
 }
 #end

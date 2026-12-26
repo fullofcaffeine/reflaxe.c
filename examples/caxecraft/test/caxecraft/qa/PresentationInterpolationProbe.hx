@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.app.CampaignMenu.campaignMenuLayout;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.InteractionPrompt.InteractionTargetKind;
 import caxecraft.app.InteractionPrompt.interactionPrompt;
@@ -384,6 +385,8 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| !rectangleFits(layout.alert, width, height)
 		|| !rectangleFits(layout.action, width, height)
 		|| !rectangleFits(layout.breath, width, height)
+		|| !rectangleFits(layout.problem, width, height)
+		|| !rectangleFits(layout.stoppedSign, width, height)
 		|| !rectangleFits(layout.crosshair, width, height)
 		|| !rectangleFits(layout.hotbar, width, height))
 		return 3;
@@ -403,14 +406,34 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| hudRectanglesOverlap(layout.action, layout.crosshair)
 		|| hudRectanglesOverlap(layout.breath, layout.hotbar)
 		|| hudRectanglesOverlap(layout.breath, layout.crosshair)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.objective)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.alert)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.diagnostics)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.crosshair)
+		|| hudRectanglesOverlap(layout.stoppedSign, layout.problem)
+		|| hudRectanglesOverlap(layout.diagnostics, layout.problem)
+		|| hudRectanglesOverlap(layout.problem, layout.breath)
+		|| hudRectanglesOverlap(layout.problem, layout.crosshair)
+		|| hudRectanglesOverlap(layout.problem, layout.action)
+		|| hudRectanglesOverlap(layout.problem, layout.hotbar)
 		|| hudRectanglesOverlap(layout.crosshair, layout.hotbar))
 		return 6;
+	// The menu message stays above the card, so every level and button can be used.
+	for (levels in [1, 2, 8, 40]) {
+		final menu = campaignMenuLayout(width, height, levels, 0);
+		if (!rectangleFits(menu.problem, width, height) || menu.problem.y + menu.problem.height > menu.panelTop)
+			return 10;
+	}
 	final simpleModal = hudModalLayout(width, height, false);
 	final journalModal = hudModalLayout(width, height, true);
 	if (!rectangleFits(simpleModal.conversation, width, height)
 		|| !rectangleFits(simpleModal.pause, width, height)
 		|| !rectangleFits(simpleModal.defeat, width, height)
-		|| !rectangleFits(journalModal.pause, width, height))
+		|| !rectangleFits(journalModal.pause, width, height)
+		|| !rectangleFits(simpleModal.leaveLevel, width, height)
+		|| !rectangleFits(journalModal.leaveLevel, width, height)
+		|| simpleModal.leaveLevel.height < 54 // two lines of its text
+		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)
 		|| !rectangleContains(simpleModal.conversation, simpleModal.conversationText)

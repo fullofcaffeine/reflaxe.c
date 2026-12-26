@@ -75,6 +75,16 @@ enum FlowFailureDisposition {
 **/
 typedef FlowFailure = {
 	final diagnostic:FlowRuntimeDiagnostic;
+
+	/**
+		The rule that was running, so a creator can find it.
+
+		It is the rule itself also when a sequence that it called reached the limit. It
+		is the sequence when a timer started that sequence. It is null when the tick
+		stopped before any rule ran and the diagnostic names no owner.
+	**/
+	final rule:Null<ScenarioId>;
+
 	final disposition:FlowFailureDisposition;
 	final attempted:Int;
 	final completedRules:Int;

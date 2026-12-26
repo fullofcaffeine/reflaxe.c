@@ -13,6 +13,8 @@ import caxecraft.pilot.PilotCheckpoint.PilotScreenshot;
 import caxecraft.pilot.PilotScript;
 import caxecraft.pilot.PilotScript.PilotScriptName;
 import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.StarterKit.starterInventory;
+import caxecraft.qa.FocusedContentFixture.FocusedContentRegistry;
 
 /** Focused acceptance proof for the target-neutral game-pilot contract. */
 final class PilotProbe {
@@ -113,13 +115,16 @@ final class PilotProbe {
 
 	static function checkCombat():Int {
 		final name = PilotScriptName.CombatDrop;
-		require(PilotScript.sample(name, 28).hotbarSelection == 4, "combat script lost semantic sword selection");
-		require(PilotScript.sample(name, 29).primaryPressed
-			&& PilotScript.sample(name, 33).primaryPressed
-			&& PilotScript.sample(name, 37).primaryPressed,
+		require(PilotScript.sample(name, 75).hotbarSelection == 4, "combat script lost semantic sword selection");
+		require(PilotScript.sample(name, 92).primaryPressed
+			&& PilotScript.sample(name, 96).primaryPressed
+			&& PilotScript.sample(name, 100).primaryPressed,
 			"combat script lost its three fixed-step strikes");
-		require(!PilotScript.sample(name, 30).primaryPressed, "combat script stopped respecting the sword cooldown");
-		final screenshot = PilotScript.checkpoint(name, 38);
+		require(!PilotScript.sample(name, 93).primaryPressed, "combat script stopped respecting the sword cooldown");
+		require(PilotScript.sample(name, 74).lookYaw > 0.0, "combat script no longer turns to face the Mossling");
+		// A drop within 1.5 blocks is collected before it can be drawn.
+		require(PilotScript.sample(name, 91).moveForward < 0.0, "combat script no longer steps out of pickup range before it strikes");
+		final screenshot = PilotScript.checkpoint(name, 123);
 		require(screenshot != null && screenshot.kind == CaptureScreenshot && screenshot.label == "combat-drop.frame",
 			"combat drop screenshot checkpoint changed");
 		return 1;
@@ -139,8 +144,11 @@ final class PilotProbe {
 
 	static function checkFullInventoryMining():Int {
 		final name = PilotScriptName.FullInventoryMining;
-		final inventory = PilotScript.initialInventory(name);
-		require(inventory.grass == Inventory.MAX_STACK && inventory.dirt == Inventory.MAX_STACK && inventory.stone == Inventory.MAX_STACK,
+		final inventory = PilotScript.initialInventory(name, starterInventory(new FocusedContentRegistry()));
+		require(Inventory.countAt(inventory, 0) == 64
+			&& Inventory.countAt(inventory, 1) == 64
+			&& Inventory.countAt(inventory, 2) == 64
+			&& Inventory.countAt(inventory, 5) == 6,
 			"full-mining fixture lost its exact block-stack caps");
 		require(PilotScript.sample(name, 0).moveForward == 1.0
 			&& PilotScript.sample(name, 2).jumpPressed
@@ -171,12 +179,12 @@ final class PilotProbe {
 		final name = PilotScriptName.AquaticGear;
 		require(PilotScript.stableName(name) == "aquatic-gear", "aquatic gear script lost its stable name");
 		require(PilotScript.sample(name, 0).moveForward == 1.0 && PilotScript.sample(name, 0).moveRight == -1.0,
-			"aquatic gear script lost its authored-item approach");
+			"aquatic gear script lost its approach to the stream");
 		require(PilotScript.sample(name, 88).lookYaw > 0.0
 			&& PilotScript.sample(name, 93).lookYaw > 0.0
 			&& PilotScript.sample(name, 88).lookPitch < 0.0,
 			"aquatic gear script lost its real-camera turn toward the bank");
-		require(PilotScript.sample(name, 94).primaryPressed, "aquatic gear script lost its submerged bank-mining action");
+		require(!PilotScript.sample(name, 94).primaryPressed, "aquatic gear script must swim without mining the bank");
 		require(PilotScript.sample(name, 95).riseHeld
 			&& PilotScript.sample(name, 95).moveForward == 1.0, "aquatic gear script lost its moving bank exit");
 		require(PilotScript.sample(name, 130).riseHeld

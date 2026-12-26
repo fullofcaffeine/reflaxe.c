@@ -16,17 +16,35 @@ import caxecraft.domain.Character.reviveAt as reviveCharacterAt;
 import caxecraft.domain.Character.stepWithCollisions as advanceCharacterState;
 import caxecraft.domain.Character.withVitals as withCharacterVitals;
 import caxecraft.domain.CharacterPhysics.collisionBox as characterCollisionBox;
+import caxecraft.domain.CharacterPhysics.groundBelow;
+import caxecraft.domain.CharacterPhysics.recoverSpawnWithCollisions;
+import caxecraft.domain.Companion.CompanionPoint;
+import caxecraft.domain.Companion.CompanionProfile;
+import caxecraft.domain.Companion.CompanionState;
+import caxecraft.domain.Companion.arrived as companionArrived;
+import caxecraft.domain.Companion.asked as companionAsked;
+import caxecraft.domain.Companion.canBeAsked as companionCanBeAsked;
+import caxecraft.domain.Companion.placed as companionPlaced;
+import caxecraft.domain.Companion.step as advanceCompanion;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.PlayerCameraView;
 import caxecraft.domain.PlayerCamera.resolvePlayerCamera;
 import caxecraft.domain.PlayerAgent.bind as bindPlayerAgent;
+import caxecraft.domain.WaitingExit.observeWaitingExit;
+import caxecraft.domain.WaitingExit.waitingExitAt;
+import caxecraft.domain.WaitingExit.waitingExitCalls;
 import caxecraft.domain.WaterCellCodec.isSolidCode as isSolidStorageCode;
 import caxecraft.gameplay.AuthoredItemSlots;
 import caxecraft.gameplay.Inventory;
 import caxecraft.gameplay.InventoryState;
-import caxecraft.gameplay.ItemKind;
+import caxecraft.gameplay.InventoryState.InventoryStack;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemDrop.fallenTo as fallenItemDrop;
+import caxecraft.gameplay.ItemDrop.fromGift as itemDropFromGift;
+import caxecraft.gameplay.ItemDrop.restingBody;
+import caxecraft.gameplay.ItemDrop.withDrop as withItemDrop;
+import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.Mining.attempt as attemptMining;
-import caxecraft.gameplay.Mining.itemForCollectableBlock;
 import caxecraft.gameplay.MiningOutcome;
 import caxecraft.gameplay.MiningResult;
 import caxecraft.gameplay.Recovery.applyInventory as applyRecoveryInventory;
@@ -43,14 +61,18 @@ import caxecraft.domain.GameSessionFlowSnapshot.TriggerActorSnapshot;
 import caxecraft.domain.GameSessionFlowSnapshot.TriggerMembershipSnapshot;
 import caxecraft.scenario.CaxeFlowEventRegistry.flowEventOccurrence;
 import caxecraft.scenario.CaxeFlowEventRegistry.externalFlowEventCapacity as availableExternalFlowEvents;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
+import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTickResult;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPosition;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioContentRegistry;
+import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.domain.Vitals.isDefeated as characterVitalsDefeated;
+import caxecraft.domain.Vitals.startAt as startVitalsAt;
 
 /**
 	All controller-neutral input required for one exact simulation tick.
@@ -63,6 +85,14 @@ typedef GameTickInput = {
 	final intent:CharacterIntent;
 	final damagePolicy:CharacterDamagePolicy;
 	final waterUpdateBudget:Int;
+
+	/**
+		The player's hotbar before this tick.
+
+		The caller owns the hotbar between ticks. The session lends it to authored
+		rules, so has-item sees what the player really carries.
+	**/
+	final inventory:InventoryState;
 }
 
 /**
@@ -81,8 +111,32 @@ typedef GameTickResult = {
 	final drowningDamage:Int;
 	final water:WaterTickResult;
 
-	/** Authored-rule observations committed after mechanics, or null before a flow is installed. */
+	/** Rule observations of this tick, or null when no rules are installed or they stopped earlier. */
 	final flow:Null<FlowTickResult>;
+
+	/**
+		The hotbar after authored give and take actions.
+
+		It is the input value when no rule changed it or the tick was rejected. The
+		caller must keep this value, because it holds the only copy of a gift.
+	**/
+	final inventory:InventoryState;
+
+	/**
+		Gifts that did not fit in the hotbar, on the ground below the player.
+
+		The list is new for each tick and usually empty. The caller adds it to the
+		drops it already keeps; ignoring it would lose part of a gift.
+	**/
+	final itemDrops:Array<ItemDropState>;
+
+	/**
+		The exit through which the player asks to leave now, or null.
+
+		It comes from an authored rule, or from the player who returns to an exit that
+		could not open before. Only the first exit of one tick counts.
+	**/
+	final exitRequest:Null<ScenarioId>;
 
 	final committed:Bool;
 }
@@ -229,6 +283,25 @@ final class GameSession extends SessionStorageBase {
 	/** Human-control binding; it names the store entry and owns no character copy. */
 	var localPlayer:PlayerAgent;
 
+	/**
+		The suit that the local player wears, or null for ordinary swimming.
+
+		Only `wearAquaticEquipment` sets it, together with the character's aquatic
+		profile. The shown item and the real ability therefore change together.
+	**/
+	var aquaticEquipment:Null<AquaticEquipment> = null;
+
+	/**
+		The companion in this level, or null for a level without one.
+
+		It is not in `entities`, so no combat, zone, or collision code can reach it.
+		`Companion` owns its behavior; this session owns only the current value.
+	**/
+	var companion:Null<CompanionState> = null;
+
+	/** Authored checkpoint places, read only by the companion. */
+	var companionCheckpoints:Array<CompanionPoint> = [];
+
 	/** Number of fixed simulation steps that this session has committed. */
 	var completedTicks:Int = 0;
 
@@ -279,6 +352,12 @@ final class GameSession extends SessionStorageBase {
 
 	/** Stateful solids plus stationary actors that the local player cannot enter. */
 	var activeLocalPlayerCollision:Array<DynamicCollisionBox> = [];
+
+	/** The exit of the latest request, so a failed level change can keep it open. */
+	var requestedExit:Null<ScenarioId> = null;
+
+	/** Exits that could not open and that the player may try again, at most one for each exit. */
+	var waitingExits:Array<WaitingExit> = [];
 
 	/** Semantic events waiting for the next successfully committed fixed tick. */
 	var pendingFlowEvents:Array<FlowEventOccurrence> = [];
@@ -422,9 +501,74 @@ final class GameSession extends SessionStorageBase {
 			triggerActorPrevious.push(0);
 			triggerActorPreviousValid.push(0);
 		}
-		flowExecutor = new CaxeFlowExecutor(scenario, registry);
+		flowExecutor = new CaxeFlowExecutor(scenario, registry, null, playerId);
 		pendingFlowEvents.push(flowEventOccurrence(FlowEvent.LevelEntered(scenario.id)));
 		refreshStatefulCollision();
+	}
+
+	/** Put the authored companion at its place while the level loads. */
+	@:allow(caxecraft.content.RuntimeLevelLoader)
+	private function placeCompanion(profile:CompanionProfile, x:Float, y:Float, z:Float):Void
+		companion = companionPlaced(profile, x, y, z);
+
+	/** Tell the companion where the level has checkpoints. They matter also for one that arrives later. */
+	@:allow(caxecraft.content.RuntimeLevelLoader)
+	private function adoptCompanionCheckpoints(checkpoints:Array<CompanionPoint>):Void
+		companionCheckpoints = checkpoints;
+
+	/**
+		Advance the companion once, after the `tick` that moved the player.
+
+		This is a separate call because only the companion needs the view direction and
+		the player's work. A level without a companion returns at once.
+	**/
+	public function stepCompanion(lookX:Float, lookZ:Float, working:Bool):Void {
+		final current = companion;
+		if (current == null)
+			return;
+		final player = readLocalPlayer();
+		if (!isValidCharacter(player))
+			return;
+		refreshLocalPlayerCollision();
+		companion = advanceCompanion(worldStorage.constSpan(), activeLocalPlayerCollision, current, {
+			player: player.body,
+			lookX: lookX,
+			lookZ: lookZ,
+			working: working,
+			unhurt: player.vitals.safeTicks == 0 && !characterVitalsDefeated(player.vitals),
+			checkpoints: companionCheckpoints
+		});
+	}
+
+	/** True when the player can ask the companion to follow or to stay. */
+	public function companionInteractionAvailable(lookX:Float, lookZ:Float):Bool {
+		final current = companion;
+		final player = readLocalPlayer();
+		return current != null
+			&& isValidCharacter(player)
+			&& !characterVitalsDefeated(player.vitals)
+			&& companionCanBeAsked(current, player.body, lookX, lookZ);
+	}
+
+	/** Change the companion's order when it can hear the player. Otherwise do nothing. */
+	public function askCompanion(lookX:Float, lookZ:Float):Void {
+		final current = companion;
+		if (current != null && companionInteractionAvailable(lookX, lookZ))
+			companion = companionAsked(current);
+	}
+
+	/**
+		Receive the companion that came with the player from another level.
+
+		It replaces a companion that this level placed, so the player never has two.
+		Only one that the player never asked gives way to the companion of this level.
+		Otherwise a new adventure would move that companion from its authored place.
+	**/
+	public function welcomeCompanion(arriving:CompanionState):Void {
+		if (companion != null && !arriving.met)
+			return;
+		refreshLocalPlayerCollision();
+		companion = companionArrived(worldStorage.constSpan(), activeLocalPlayerCollision, arriving, readLocalPlayer().body);
 	}
 
 	/**
@@ -451,10 +595,13 @@ final class GameSession extends SessionStorageBase {
 		Character bodies and world cells are intentionally outside this value. The
 		game-session persistence layer owns those facts and must restore them before
 		advancing the first tick.
+
+		Rules that stopped in the middle of a tick have no snapshot. A saved game must
+		not keep that half-done state.
 	**/
 	public function caxeFlowSnapshot():Null<GameSessionFlowSnapshot> {
 		final executor = flowExecutor;
-		if (executor == null)
+		if (executor == null || executor.fault() != null)
 			return null;
 		final actors:Array<TriggerActorSnapshot> = [];
 		for (actorIndex in 0...triggerActorIds.length) {
@@ -536,6 +683,90 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
+		Why the rules of this level stopped, or null while they run.
+
+		One faulty rule stops all rules of the level for good. Everything that is not a
+		rule goes on: movement, water, fights, mining, items, and the return after a
+		defeat. Gameplay then drops its rule events, because no rule can hear them.
+	**/
+	public function ruleFailure():Null<FlowFailure> {
+		final executor = flowExecutor;
+		return executor == null ? null : executor.failure();
+	}
+
+	/** True when the level cannot go on as its author planned, so the menu must be in reach. */
+	public function hasLevelProblem():Bool
+		return ruleFailure() != null || waitingExits.length > 0;
+
+	/**
+		Keep the latest requested exit open after the next level could not load.
+
+		The player stays here. The exit is requested again when the player walks away
+		and comes back. Its rule does not run twice, so a gift of that rule cannot come
+		twice, and it also works for a rule that may run only once.
+	**/
+	public function keepExitOpen():Void {
+		final exit = requestedExit;
+		if (exit == null)
+			return;
+		requestedExit = null;
+		waitingExits.push(waitingExitAt(exit, readLocalPlayer().body, exitZoneBounds(exit)));
+	}
+
+	/** Bounds of the trigger zone that opens this exit, or null when no zone does. */
+	function exitZoneBounds(exit:ScenarioId):Null<VoxelBounds> {
+		final executor = flowExecutor;
+		final zone = executor == null ? null : executor.campaignExitZone(exit);
+		if (zone == null)
+			return null;
+		for (index in 0...triggerZoneIds.length)
+			if (triggerZoneIds[index] == zone) {
+				final offset = index * 6;
+				return {
+					origin: {x: triggerZoneBounds[offset], y: triggerZoneBounds[offset + 1], z: triggerZoneBounds[offset + 2]},
+					size: {width: triggerZoneBounds[offset + 3], height: triggerZoneBounds[offset + 4], depth: triggerZoneBounds[offset + 5]}
+				};
+			}
+		return null;
+	}
+
+	/**
+		Join a new request of the rules with the exits that still wait for the player.
+
+		One tick asks for one exit, and the rules go first. The requested exit leaves the
+		list; `keepExitOpen` puts it back when its level cannot load. The other exits stay.
+	**/
+	function settleExitRequest(fromRules:Null<ScenarioId>):Null<ScenarioId> {
+		if (fromRules == null && waitingExits.length == 0)
+			return null;
+		final body = readLocalPlayer().body;
+		var request = fromRules;
+		final others:Array<WaitingExit> = [];
+		for (waiting in waitingExits) {
+			if (request == null && waitingExitCalls(waiting, body))
+				request = waiting.exit;
+			if (request == null || waiting.exit != request)
+				others.push(observeWaitingExit(waiting, body));
+		}
+		waitingExits = others;
+		if (request != null)
+			requestedExit = request;
+		return request;
+	}
+
+	/** First exit that one successful rule tick requests, or null. */
+	static function firstExitRequest(result:FlowTickResult):Null<ScenarioId> {
+		if (result.failure == null)
+			for (event in result.presentation)
+				switch event {
+					case FlowPresentationEvent.CampaignExitRequested(exit):
+						return exit;
+					case _:
+				}
+		return null;
+	}
+
+	/**
 		Reserve the spatial worst case before engine adapters queue other events.
 
 		Validated scenarios always retain at least one slot for a non-spatial event.
@@ -551,7 +782,8 @@ final class GameSession extends SessionStorageBase {
 		The session checks the same range rule that controls the interaction prompt.
 		It then converts the numeric runtime identity to the matching CAXEMAP identity.
 		A false result changes no rule state and means that no valid interaction was
-		available or the bounded event queue could not accept the event.
+		available or the bounded event queue could not accept the event. After the rules
+		stopped, a valid interaction still succeeds, but nothing answers it.
 	**/
 	public function interactWithActor(id:EntityId):Bool {
 		if (!actorInteractionAvailable(id))
@@ -574,6 +806,8 @@ final class GameSession extends SessionStorageBase {
 
 	/** Queue one player-owned event only after validated gameplay commits it. */
 	function queueLocalActorEvent(source:FlowEvent):Bool {
+		if (ruleFailure() != null)
+			return true;
 		final actor = localPlayerAuthoredId;
 		return actor != null && queueFlowEvent(flowEventOccurrence(source, ActorEventContext(actor)));
 	}
@@ -582,13 +816,18 @@ final class GameSession extends SessionStorageBase {
 		Validate one event batch before its matching gameplay transaction commits.
 
 		A batch is all-or-nothing. This matters when one block lies in overlapping
-		zones or one sword hit emits both use-item and entity-defeated events.
+		zones or one sword hit emits both use-item and entity-defeated events. Stopped
+		rules cannot refuse a transaction, so `commitFlowEvents` drops its events.
 	**/
 	function flowEventsCanCommit(events:Array<FlowEventOccurrence>):Bool {
 		if (events.length == 0)
 			return true;
 		final executor = flowExecutor;
-		if (executor == null || executor.fault() != null || pendingFlowEvents.length + events.length > externalFlowEventCapacity())
+		if (executor == null)
+			return false;
+		if (executor.fault() != null)
+			return true;
+		if (pendingFlowEvents.length + events.length > externalFlowEventCapacity())
 			return false;
 		for (event in events)
 			if (!executor.acceptsRuntimeEvent(event))
@@ -596,10 +835,20 @@ final class GameSession extends SessionStorageBase {
 		return true;
 	}
 
+	/**
+		Rule events that wait for the next tick.
+
+		Checks use it to prove that a level with stopped rules does not collect events
+		that nobody will read.
+	**/
+	public function waitingRuleEvents():Int
+		return pendingFlowEvents.length;
+
 	/** Append one already validated batch after its gameplay transaction commits. */
 	function commitFlowEvents(events:Array<FlowEventOccurrence>):Void
-		for (event in events)
-			pendingFlowEvents.push(event);
+		if (ruleFailure() == null)
+			for (event in events)
+				pendingFlowEvents.push(event);
 
 	/** Build one actor-owned event, or reject a missing local authored identity. */
 	function localActorOccurrence(source:FlowEvent):Null<FlowEventOccurrence> {
@@ -702,11 +951,13 @@ final class GameSession extends SessionStorageBase {
 		`EntityStore.put` completes before the binding changes, so a rejected
 		character leaves the session unbound. The small `PlayerAgent` stores only the
 		accepted identity; it never creates a second body, vitals, or aquatic state.
+		A newly bound character wears no equipment.
 	**/
 	public function bindLocalPlayer(character:Character):Bool {
 		if (!entities.put(character))
 			return false;
 		localPlayer = bindPlayerAgent(character.id);
+		aquaticEquipment = null;
 		return true;
 	}
 
@@ -1094,6 +1345,8 @@ final class GameSession extends SessionStorageBase {
 		return {
 			valid: isValidCharacter(character),
 			localPlayer: character,
+			aquaticEquipment: aquaticEquipment,
+			companion: companion,
 			completedTicks: completedTicks
 		};
 	}
@@ -1203,15 +1456,41 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/**
-		Collect one active authored item and adopt its validated aquatic capability.
+		Give the local player the exact health brought from another level.
 
-		The caller resolves content data into `replacement`; it never receives the
+		This is not healing or damage, so no rule or enemy observes it. Zero keeps the
+		player defeated. The protection after a hit starts empty.
+	**/
+	public function restoreLocalPlayerHealth(health:Int):LocalCharacterCommandResult {
+		final original = readLocalPlayer();
+		return commitLocalCharacter(original, withCharacterVitals(original, startVitalsAt(health)));
+	}
+
+	/**
+		Put validated aquatic equipment on the local player.
+
+		The player gets the item's breath and movement rules and keeps the breath
+		already spent, so changing a suit under water is not a free refill. The item
+		stays on after a defeat. An unresolved result leaves everything unchanged.
+	**/
+	public function wearAquaticEquipment(equipment:AquaticEquipment):LocalCharacterCommandResult {
+		final original = readLocalPlayer();
+		final committed = commitLocalCharacter(original, adoptCharacterProfile(original, equipment.profile));
+		if (committed.resolved)
+			aquaticEquipment = equipment;
+		return committed;
+	}
+
+	/**
+		Collect one active authored item and wear it as aquatic equipment.
+
+		The caller resolves content data into `equipment`; it never receives the
 		item buffer. The session first proves the item and character exist, then
 		reserves room for its CaxeFlow event, commits the character profile, clears the
 		item flag, and queues that event. Rejection leaves the character, item, and
 		flow unchanged.
 	**/
-	public function collectAuthoredAquaticEquipment(index:Int, replacement:AquaticProfile):AuthoredAquaticEquipmentResult {
+	public function collectAuthoredAquaticEquipment(index:Int, equipment:AquaticEquipment):AuthoredAquaticEquipmentResult {
 		final original = readLocalPlayer();
 		if (!isValidCharacter(original)) {
 			return {
@@ -1234,7 +1513,7 @@ final class GameSession extends SessionStorageBase {
 				resolved: false
 			};
 		}
-		final committed = commitLocalCharacter(original, adoptCharacterProfile(original, replacement));
+		final committed = wearAquaticEquipment(equipment);
 		if (committed.resolved) {
 			authoredItemStorage[index] = 0;
 			queueAuthoredItemCollected(index);
@@ -1253,15 +1532,15 @@ final class GameSession extends SessionStorageBase {
 		can be preserved. This rule prevents a world reward from disappearing when the
 		inventory has insufficient space or progression cannot be queued.
 	**/
-	public function collectAuthoredInventoryItem(index:Int, inventory:InventoryState, kind:ItemKind, quantity:Int):AuthoredInventoryItemResult {
-		if (index < 0 || index >= AuthoredItemSlots.CAPACITY || quantity <= 0 || quantity > Inventory.MAX_STACK) {
+	public function collectAuthoredInventoryItem(index:Int, inventory:InventoryState, item:ItemDefinition, quantity:Int):AuthoredInventoryItemResult {
+		if (index < 0 || index >= AuthoredItemSlots.CAPACITY || quantity <= 0 || quantity > item.maximumStack) {
 			return {
 				inventory: inventory,
 				collected: 0,
 				resolved: false
 			};
 		}
-		if (!authoredItemIsActive(index) || Inventory.acceptedAmount(inventory, kind, quantity) != quantity) {
+		if (!authoredItemIsActive(index) || Inventory.acceptedAmount(inventory, item, quantity) != quantity) {
 			return {
 				inventory: inventory,
 				collected: 0,
@@ -1275,7 +1554,7 @@ final class GameSession extends SessionStorageBase {
 				resolved: false
 			};
 		}
-		final replacement = Inventory.collectItem(inventory, kind, quantity);
+		final replacement = Inventory.collectItem(inventory, item, quantity);
 		authoredItemStorage[index] = 0;
 		queueAuthoredItemCollected(index);
 		return {
@@ -1307,20 +1586,20 @@ final class GameSession extends SessionStorageBase {
 	/**
 		Attempt one Adventure mining transaction against the owned world.
 
+		`drop` is the item that the content pack declares for this terrain, or null.
 		Inventory capacity is checked before terrain changes by `Mining.attempt`.
 		Only a collected block schedules nearby water, so a rejected or full
 		inventory leaves both world bytes and fluid work unchanged.
 	**/
-	public function mineTerrain(coord:BlockCoord, inventory:InventoryState):MiningResult {
+	public function mineTerrain(coord:BlockCoord, inventory:InventoryState, drop:Null<ItemDefinition>):MiningResult {
 		final cells:WorldCells = worldStorage.span();
-		final item = itemForCollectableBlock(World.query(cells, coord));
-		final stagedEvents:Array<FlowEventOccurrence> = if (item != null && Inventory.acceptedAmount(inventory, item, 1) == 1) {
+		final stagedEvents:Array<FlowEventOccurrence> = if (drop != null && Inventory.acceptedAmount(inventory, drop, 1) == 1) {
 			final candidate = blockChangedOccurrences(coord, BlockKind.Air);
 			if (candidate == null || !flowEventsCanCommit(candidate))
 				return {inventory: inventory, outcome: MiningOutcome.FlowEventUnavailable};
 			candidate;
 		} else [];
-		final result = attemptMining(cells, coord, inventory);
+		final result = attemptMining(cells, coord, inventory, drop);
 		if (result.outcome == MiningOutcome.Collected) {
 			water.terrainChanged(coord);
 			commitFlowEvents(stagedEvents);
@@ -1347,21 +1626,36 @@ final class GameSession extends SessionStorageBase {
 	/** Place one validated block and atomically publish its optional item use. */
 	public function placeTerrain(coord:BlockCoord, kind:BlockKind, ?usedItem:ContentId):Bool {
 		final cells:WorldCells = worldStorage.span();
-		final changed = blockChangedOccurrences(coord, kind);
-		if (changed == null)
-			return false;
-		final stagedEvents = changed;
-		if (usedItem != null) {
-			final used = itemUseOccurrences(usedItem);
-			if (used == null)
-				return false;
-			for (event in used)
-				stagedEvents.push(event);
-		}
-		if (!flowEventsCanCommit(stagedEvents) || !water.placeTerrain(cells, coord, kind))
+		final stagedEvents = placementOccurrences(coord, kind, usedItem);
+		if (stagedEvents == null || !flowEventsCanCommit(stagedEvents) || !water.placeTerrain(cells, coord, kind))
 			return false;
 		commitFlowEvents(stagedEvents);
 		return true;
+	}
+
+	/**
+		False when the rules have no room for the events of this block change now.
+
+		`removeTerrain` and `placeTerrain` return false for several reasons. The caller
+		asks here to tell a player who hit bedrock from a player who must wait a moment.
+		`Air` means a removal. Nothing changes.
+	**/
+	public function rulesHaveRoomForBlockChange(coord:BlockCoord, kind:BlockKind, ?usedItem:ContentId):Bool {
+		final events = placementOccurrences(coord, kind, usedItem);
+		return events == null || flowEventsCanCommit(events);
+	}
+
+	/** Build all events of one placed or removed block, or null when it has no valid author. */
+	function placementOccurrences(coord:BlockCoord, kind:BlockKind, usedItem:Null<ContentId>):Null<Array<FlowEventOccurrence>> {
+		final events = blockChangedOccurrences(coord, kind);
+		if (events == null || usedItem == null)
+			return events;
+		final used = itemUseOccurrences(usedItem);
+		if (used == null)
+			return null;
+		for (event in used)
+			events.push(event);
+		return events;
 	}
 
 	/** Stable whole-world summary for save checks and cross-target test evidence. */
@@ -1391,6 +1685,9 @@ final class GameSession extends SessionStorageBase {
 				drowningDamage: 0,
 				water: {processed: 0, changed: 0, remaining: water.pending()},
 				flow: null,
+				inventory: input.inventory,
+				itemDrops: [],
+				exitRequest: null,
 				committed: false
 			};
 		}
@@ -1402,14 +1699,23 @@ final class GameSession extends SessionStorageBase {
 		if (committed)
 			completedTicks++;
 		var flowResult:Null<FlowTickResult> = null;
+		var inventory = input.inventory;
+		var itemDrops:Array<ItemDropState> = [];
+		var exitRequest:Null<ScenarioId> = null;
 		if (committed) {
 			final executor = flowExecutor;
-			if (executor != null) {
+			// The tick of a rule fault still reports it. Later ticks have no rules.
+			if (executor != null && executor.fault() == null) {
 				queueTriggerZoneTransitions();
+				executor.adoptHotbar(inventory);
 				flowResult = executor.runTick({events: pendingFlowEvents, positions: currentFlowPositions(executor)});
+				inventory = executor.currentHotbar();
 				pendingFlowEvents.resize(0);
 				refreshStatefulCollision();
+				itemDrops = dropGifts(executor.currentHotbarOverflow());
+				exitRequest = firstExitRequest(flowResult);
 			}
+			exitRequest = settleExitRequest(exitRequest);
 		}
 		return {
 			tickIndex: tickIndex,
@@ -1418,8 +1724,55 @@ final class GameSession extends SessionStorageBase {
 			drowningDamage: characterResult.drowningDamage,
 			water: waterResult,
 			flow: flowResult,
+			inventory: inventory,
+			itemDrops: itemDrops,
+			exitRequest: exitRequest,
 			committed: committed
 		};
+	}
+
+	/**
+		Put gifts that the hotbar cannot hold on the ground below the local player.
+
+		Authored rules use this during a tick, and `PlayerBelongings` uses it when the
+		player arrives with gifts from the level before. An arrival point can be inside
+		a block; the next tick then lifts the player out, so the search starts from the
+		lifted position. Equal items form one pile. The caller keeps the returned drops
+		and passes them to `settleGifts` after each tick.
+	**/
+	public function dropGifts(gifts:Array<InventoryStack>):Array<ItemDropState> {
+		var drops:Array<ItemDropState> = [];
+		if (gifts.length == 0)
+			return drops;
+		final body = recoverSpawnWithCollisions(worldStorage.constSpan(), activeStatefulCollision, readLocalPlayer().body);
+		final ground = groundBelow(worldStorage.constSpan(), activeStatefulCollision, body);
+		for (rest in gifts)
+			drops = withItemDrop(drops, itemDropFromGift(body, ground, rest));
+		return drops;
+	}
+
+	/**
+		Let gifts fall again when the thing below them is gone.
+
+		A gift rests on a door, a bridge, or a block like the player does. When the
+		door opens or the block is mined, the gift falls to the next solid thing, so it
+		never hangs out of reach. Enemy drops do not move. The same list comes back
+		when nothing falls.
+	**/
+	public function settleGifts(drops:Array<ItemDropState>):Array<ItemDropState> {
+		var result = drops;
+		for (index in 0...drops.length) {
+			final drop = drops[index];
+			if (!drop.gift)
+				continue;
+			final fallen = fallenItemDrop(drop, groundBelow(worldStorage.constSpan(), activeStatefulCollision, restingBody(drop)));
+			if (fallen.y < drop.y) {
+				if (result == drops)
+					result = drops.copy();
+				result[index] = fallen;
+			}
+		}
+		return result;
 	}
 
 	/**

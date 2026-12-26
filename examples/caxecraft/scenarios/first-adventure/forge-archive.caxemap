@@ -8,9 +8,12 @@ locale en
   message adventure_tagline "JOIN CEESH. FIX THE WEST MAP LINE AND EAST FORGE LINE. REACH BROWSER'S DOOR."
   message archive_cache_body "AN OLD NOTE FROM CEESH MARKS HIDDEN BERRIES BETWEEN THE SHELVES."
   message archive_cache_title "CEESH'S HIDDEN BERRIES"
+  message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message boss_door_body "BROWSER IS PAST THE FINAL DOOR. CEESH SAYS TO GET READY TOGETHER BEFORE OPENING IT."
   message boss_door_title "BROWSER'S CLOSED ROOM"
   message ceesh_archive "I CAN HOLD THE MAIN LINE. FIX THE WEST MAP LINE AND THE EAST FORGE LINE."
+  message ceesh_door "THE WAY IS OPEN. GO PAST THE HAXEFORGE TO BROWSER'S DOOR."
+  message ceesh_forge "BOTH LINES ARE ON. USE THE HAXEFORGE IN THE MIDDLE."
   message central_early "THE CENTRAL HAXEFORGE NEEDS BOTH LINES."
   message central_ready "HAXIRIO MAKES THE PATH. CEESH HOLDS IT OPEN. THE INNER ARCHIVE UNLOCKS."
   message east_ready "THE EAST FORGE LINE TURNS ON. BROWSER'S WISP LOSES ITS SHIELD."
@@ -19,6 +22,7 @@ locale en
   message enemy_hit_warning "ATTACK COMING: DODGE"
   message enemy_windup "EMBER WISP GETS READY: DODGE"
   message guide_talk "E  TALK"
+  message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
   message object_use "E  USE"
   message objective_branches_body "EXPLORE BOTH SIDE HALLS. FIX THE WEST MAP CONTROL AND THE EAST FORGE CONTROL."
   message objective_branches_title "FIX BOTH ARCHIVE LINES"
@@ -35,9 +39,12 @@ locale es-mx
   message adventure_tagline "ÚNETE A CEESH. ARREGLA LA LÍNEA DEL MAPA Y LA LÍNEA DE LA FORJA. LLEGA A BROWSER."
   message archive_cache_body "UNA NOTA VIEJA DE CEESH MARCA BAYAS ESCONDIDAS ENTRE LOS ESTANTES."
   message archive_cache_title "BAYAS ESCONDIDAS DE CEESH"
+  message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message boss_door_body "BROWSER ESTÁ DESPUÉS DE LA PUERTA FINAL. PREPARÉMONOS JUNTOS ANTES DE ABRIRLA."
   message boss_door_title "LA SALA CERRADA DE BROWSER"
   message ceesh_archive "YO PUEDO SOSTENER LA LÍNEA CENTRAL. ARREGLA LA LÍNEA DEL MAPA AL OESTE Y LA FORJA AL ESTE."
+  message ceesh_door "EL CAMINO ESTÁ ABIERTO. PASA LA HAXEFORGE Y LLEGA A LA PUERTA DE BROWSER."
+  message ceesh_forge "LAS DOS LÍNEAS ESTÁN ENCENDIDAS. USA LA HAXEFORGE DEL CENTRO."
   message central_early "LA HAXEFORGE CENTRAL NECESITA LAS DOS LÍNEAS."
   message central_ready "HAXIRIO HACE EL CAMINO. CEESH LO MANTIENE ABIERTO. EL ARCHIVO INTERIOR SE ABRE."
   message east_ready "LA LÍNEA DE LA FORJA SE ENCIENDE. EL FUEGO FATUO DE BROWSER PIERDE SU ESCUDO."
@@ -46,6 +53,7 @@ locale es-mx
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL FUEGO FATUO SE PREPARA: ESQUIVA"
   message guide_talk "E  HABLAR"
+  message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
   message object_use "E  USAR"
   message objective_branches_body "EXPLORA LOS DOS PASILLOS. ARREGLA EL MAPA AL OESTE Y LA FORJA AL ESTE."
   message objective_branches_title "ARREGLA LAS DOS LÍNEAS"
@@ -2083,6 +2091,12 @@ end dialogue
 dialogue dialogue.ceesh.archive
   line speaker guide.ceesh message ceesh_archive
 end dialogue
+dialogue dialogue.ceesh.door
+  line speaker guide.ceesh message ceesh_door
+end dialogue
+dialogue dialogue.ceesh.forge
+  line speaker guide.ceesh message ceesh_forge
+end dialogue
 dialogue dialogue.central.early
   line speaker guide.ceesh message central_early
 end dialogue
@@ -2137,6 +2151,21 @@ rule rule.ceesh-holds-main-line priority 100 once
   do dialogue dialogue.ceesh.archive
   do objective objective.join-ceesh complete
   do objective objective.restore-branches active
+end rule
+rule rule.ceesh-points-to-the-door priority 110 repeat
+  when interact guide.ceesh
+  if (objective objective.reach-browser active)
+  do dialogue dialogue.ceesh.door
+end rule
+rule rule.ceesh-points-to-the-haxeforge priority 110 repeat
+  when interact guide.ceesh
+  if (all (objective objective.restore-branches active) (flag quest.east-forge-ready true) (flag quest.west-index-ready true))
+  do dialogue dialogue.ceesh.forge
+end rule
+rule rule.ceesh-repeats-both-lines priority 110 repeat
+  when interact guide.ceesh
+  if (all (objective objective.restore-branches active) (not (all (flag quest.east-forge-ready true) (flag quest.west-index-ready true))))
+  do dialogue dialogue.ceesh.archive
 end rule
 rule rule.central-forge-needs-both-branches priority 90 repeat
   when interact archive.central-haxeforge

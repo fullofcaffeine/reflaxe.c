@@ -1,0 +1,36 @@
+PILOSCRIPT 1
+name level-creative-building
+frames 60
+
+# Start the small test level in Creative and stop its rules.
+action 0 menu-confirm
+expect 1 screen playing
+expect 1 mode creative
+action 2 interact
+
+# Place one block on the floor. Nothing saves this work.
+hold 4 12 look-down
+action 24 place
+
+# Go back to the menu. The first look at the adventure warns about the building.
+action 28 pause
+action 30 menu-confirm
+expect 30 screen title
+checkpoint 32 capture title-selection
+action 34 menu-next
+action 36 menu-confirm
+expect 36 screen campaign
+checkpoint 38 capture campaign-selection
+
+# Start the adventure. The new level has no building, so a second look does not warn.
+action 40 menu-confirm
+expect 40 screen playing
+expect 40 publications 1
+checkpoint 42 capture level-selection
+action 44 interact
+action 48 pause
+action 50 menu-confirm
+action 52 menu-confirm
+expect 52 screen campaign
+checkpoint 54 capture final
+end

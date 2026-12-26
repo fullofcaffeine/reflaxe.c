@@ -133,6 +133,8 @@ function selfCheck():Int {
 		return 4;
 	if (!unselectedAssetRejects(directory))
 		return 5;
+	if (!payloadBudgetRejects(directory))
+		return 24;
 	if (!oversizedArchiveRejects(directory))
 		return 6;
 	final first = switch exportContentPackageZip(directory, "caxecraft.package.json") {
@@ -237,6 +239,30 @@ function oversizedArchiveRejects(source:ContentPackageSource):Bool {
 		case _: false;
 	};
 }
+
+/**
+	Prove that the exporter keeps the reader's payload limit, so an exported package can be opened.
+
+	The manifest is an archive entry too. Together with it, the first entry reaches
+	the limit exactly and the second is one byte too long. The first package then
+	fails for its missing asset inventory, which is a later check.
+**/
+function payloadBudgetRejects(source:ContentPackageSource):Bool {
+	final text = '{"schemaVersion":1,"packageId":"caxecraft:oversized","packageVersion":1,"roles":["content"],"entries":[{"kind":"content-pack","path":"packs/oversized.json","byteLength":15000000,"sha256":"0000000000000000000000000000000000000000000000000000000000000000"}],"dependencies":[]}';
+	final remaining = ContentPackageZipSource.MAXIMUM_PAYLOAD_BYTES - text.length;
+	final fits = switch exportWithManifest(source, replaceOnce(text, "15000000", Std.string(remaining))) {
+		case PackageZipExportRejected(AssetClosureRejected(_)): true;
+		case _: false;
+	};
+	return fits && switch exportWithManifest(source, replaceOnce(text, "15000000", Std.string(remaining + 1))) {
+		case PackageZipExportRejected(PayloadByteBudgetExceeded(15728640)): true;
+		case _: false;
+	};
+}
+
+/** Export with another manifest and the same files. */
+function exportWithManifest(source:ContentPackageSource, manifest:String):ContentPackageZipExportResult
+	return exportContentPackageZip(new ReplacedPackageEntrySource(source, "caxecraft.package.json", Bytes.ofString(manifest)), "caxecraft.package.json");
 
 /** Replace one reviewed text fragment without applying a general rewrite. */
 function replaceOnce(input:String, before:String, after:String):String {

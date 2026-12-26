@@ -1155,7 +1155,8 @@
           "hxc_iterator_ref_next_move",
           "hxc_iterator_ref_release",
           "hxc_iterator_ref_release_slot",
-          "hxc_iterator_ref_retain"
+          "hxc_iterator_ref_retain",
+          "hxc_iterator_ref_root_array"
         ],
         "artifacts": [
           "runtime/include/hxrt/iterator.h",
@@ -1585,6 +1586,7 @@
       "hxc_iterator_ref_release",
       "hxc_iterator_ref_release_slot",
       "hxc_iterator_ref_retain",
+      "hxc_iterator_ref_root_array",
       "hxc_owned_cstring_dispose",
       "hxc_owned_string_dispose",
       "hxc_realloc",
@@ -2204,7 +2206,8 @@
           "hxc_iterator_ref_next_move",
           "hxc_iterator_ref_release",
           "hxc_iterator_ref_release_slot",
-          "hxc_iterator_ref_retain"
+          "hxc_iterator_ref_retain",
+          "hxc_iterator_ref_root_array"
         ],
         "artifacts": [
           "runtime/include/hxrt/iterator.h",
@@ -2511,6 +2514,7 @@
       "hxc_iterator_ref_release",
       "hxc_iterator_ref_release_slot",
       "hxc_iterator_ref_retain",
+      "hxc_iterator_ref_root_array",
       "hxc_object_header_init",
       "hxc_object_header_is_valid",
       "hxc_realloc",
@@ -4773,7 +4777,8 @@
           "hxc_iterator_ref_next_move",
           "hxc_iterator_ref_release",
           "hxc_iterator_ref_release_slot",
-          "hxc_iterator_ref_retain"
+          "hxc_iterator_ref_retain",
+          "hxc_iterator_ref_root_array"
         ],
         "artifacts": [
           "runtime/include/hxrt/iterator.h",
@@ -5103,6 +5108,7 @@
       "hxc_iterator_ref_release",
       "hxc_iterator_ref_release_slot",
       "hxc_iterator_ref_retain",
+      "hxc_iterator_ref_root_array",
       "hxc_object_header_init",
       "hxc_object_header_is_valid",
       "hxc_realloc",
@@ -7271,7 +7277,8 @@
           "hxc_iterator_ref_next_move",
           "hxc_iterator_ref_release",
           "hxc_iterator_ref_release_slot",
-          "hxc_iterator_ref_retain"
+          "hxc_iterator_ref_retain",
+          "hxc_iterator_ref_root_array"
         ],
         "artifacts": [
           "runtime/include/hxrt/iterator.h",
@@ -7601,6 +7608,7 @@
       "hxc_iterator_ref_release",
       "hxc_iterator_ref_release_slot",
       "hxc_iterator_ref_retain",
+      "hxc_iterator_ref_root_array",
       "hxc_object_header_init",
       "hxc_object_header_is_valid",
       "hxc_realloc",
@@ -7821,7 +7829,8 @@
           "hxc_iterator_ref_next_move",
           "hxc_iterator_ref_release",
           "hxc_iterator_ref_release_slot",
-          "hxc_iterator_ref_retain"
+          "hxc_iterator_ref_retain",
+          "hxc_iterator_ref_root_array"
         ],
         "artifacts": [
           "runtime/include/hxrt/iterator.h",
@@ -8255,6 +8264,7 @@
       "hxc_iterator_ref_release",
       "hxc_iterator_ref_release_slot",
       "hxc_iterator_ref_retain",
+      "hxc_iterator_ref_root_array",
       "hxc_owned_cstring_dispose",
       "hxc_owned_string_dispose",
       "hxc_realloc",

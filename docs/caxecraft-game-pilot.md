@@ -98,8 +98,8 @@ npm run caxecraft:play -- --pilot full-inventory-mining
 # Resize the real native window to 960x540, prove the title reflows, and quit.
 npm run caxecraft:play -- --pilot resize-layout
 
-# Walk the authored Adventure level, collect Tideweave through the ordinary
-# world-item path, equip its aquatic profile, show the HUD result, and quit.
+# Walk to the Evergrove stream, go under water without a suit, swim back to dry
+# ground with held rise, show the result, and quit.
 npm run caxecraft:play -- --pilot aquatic-gear
 
 # Move and jump through the ordinary game loop at deterministic 8/17/25 ms
@@ -119,6 +119,19 @@ npm run caxecraft:play -- --pilot campaign-travel
 # render it, and quit.
 npm run caxecraft:play -- --pilot adventure-journey
 ```
+
+Three more journeys use a small level with a faulty rule and a damaged next level.
+They prove message, pause, menu, restart, and the warning about a Creative building in
+the real program. They need a built game. They refuse an older one, and one that was
+built with another PATH or compiler; the refusal names the cause:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software
+python3 examples/caxecraft/test/level_problem_pilots.py
+```
+
+No npm test, commit hook, or CI lane runs them, so they protect nothing until a
+person runs them. `haxe_c-xge.20.21` owns that for all pilots.
 
 The compiled scripts are `LaunchSmoke`, `MoveJumpEdit`, `PauseRecapture`,
 `CombatDrop`, `RecoveryUse`, `FullInventoryMining`, `ResizeLayout`,
@@ -180,12 +193,20 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 40 fixed
-frames let the Mossling warn and land one bounded attack, then space three
-sword actions across the four-tick cooldown. The captured frame requires the
-exact damage-feedback and berry-drop colors, while the defeated Mossling must
-be absent. This makes the screenshot a small state assertion rather than
-merely another nonblack frame.
+The combat pilot intentionally has a different actor check. Its 125
+fixed frames walk to the Mossling beside the west road and turn to face it. The
+Mossling warns and lands one bounded attack. The pilot then steps back and
+spaces three sword actions across the four-tick cooldown. Finally, it backs
+into the open meadow, turns north, and looks up.
+
+The step back is necessary. The game collects a drop within 1.5 blocks at once,
+before it draws the frame, and a Mossling bites from within 1.4 blocks. If the
+player defeats it at that distance, the berries go directly into the hotbar and
+nobody sees them on the ground.
+
+The picture check requires the exact damage-feedback and berry-drop colors and
+a broad area of open sky with the sun. This makes the screenshot a small state
+assertion rather than merely another nonblack frame.
 
 The recovery pilot begins at two of three hearts through a typed fixture fact,
 selects berries, performs the same secondary action as a real right click, and
@@ -215,20 +236,21 @@ framebuffer). The same responsive title layout and asset ownership code runs at
 both sizes; the scripted request and screenshot path are absent from release
 builds.
 
-The aquatic-gear pilot starts in Adventure mode and follows deterministic
-movement intent toward the Tideweave placement authored by the level data. The
-ordinary fixed tick, collision, generic world-item range check, content-pack
-item profile, aquatic-profile adoption, item removal, renderer, and HUD paths
-perform the result. Protocol version 7 records the `aquaticGearEquipped` flag
-and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
+The aquatic-gear pilot starts in Adventure mode and walks into the Evergrove
+stream. The ordinary fixed tick, collision, water, renderer, and HUD paths
+perform the result. The host requires that the player went under water, came
+back to dry ground, and wears no suit. The pilot kept the name from the time
+when the stream held a Tideweave suit. The reloadable
+[`flooded-ruins.piloscript`](../examples/caxecraft/pilots/flooded-ruins.piloscript)
+now proves the suit: it collects and equips Tideweave through the ordinary
+item path, goes under water, mines one sand block there, and returns to dry
+ground. Protocol version 7 records the `aquaticGearEquipped` flag and appends exposed-face, current-rebuild, cumulative-rebuild, and cache-valid
 counters. A gameplay frame must report a valid initial sixteen-chunk build, and
 the edit pilot must report later rebuild work while its final steady frame
 reports no unnecessary dirty rebuild. These are semantic renderer facts, not
-timing claims. The host also rejects a completed journey when the equipment
-flag is absent. This is a narrow
-integration proof for pickup and equipment. It does not replace the Eval/native
-aquatics tests that own buoyancy, breath, drowning, and profile rules, nor does
-it yet claim that a deep underwater Adventure route is authored.
+timing claims. These two pilots are narrow integration proofs for swimming and
+for the suit. They do not replace the Eval/native
+aquatics tests that own buoyancy, breath, drowning, and profile rules.
 
 The smooth-motion pilot walks and jumps while keeping gameplay at exact 50 ms
 ticks and feeding the
@@ -530,7 +552,7 @@ gameplay results.
 
 The object reports the current screen, level, objective, dialogue, journal,
 player position, heading, health, breath, hotbar, crosshair target, and recent
-events. It also reports nearby actors and mechanisms within 12 blocks. A
+events. It also reports nearby actors, companions, and mechanisms within 12 blocks. A
 clipped 7-by-7 surface map gives the agent a small navigation view.
 
 Each checkpoint JSON object names its matching framebuffer capture. The JSON

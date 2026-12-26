@@ -268,6 +268,12 @@ half-open: the origin is included and origin plus size is excluded. Validation
 resolves every content ID through the compile-time registry and rejects
 overlaps or locations disallowed by the registered placement kind.
 
+An `entity` can also be a companion, when the content pack lists its content ID in
+`companions`. The companion waits at its position until the player asks it to
+follow. A level can have at most one companion, and validation rejects a second
+one. An `entity-defeated` rule cannot name a companion, because nothing can defeat
+it. After the first request, a player keeps the same companion in every next level.
+
 A campaign can also use a trigger zone as a level doorway. Campaign manifest
 schema 2 names the source zone with `sourceAnchor`. It names the destination
 zone with `destinationEntrance`. Both zones must be near opposite map edges.
@@ -410,6 +416,13 @@ grammar and nesting is limited to 16:
 (event-swept <true|false>)
 ```
 
+`inventory-has` counts one item held by `<owner-id>`. For the player spawn, the
+count comes from the visible hotbar, so it includes starting items, mined
+blocks, and collected pickups. A swimming suit is different: the player wears it
+at once and it never enters the hotbar, so `inventory-has` stays false for a
+collected suit. Items on the ground do not count. For any other object, such as a chest, it comes
+from stacks that only `give-item` and `take-item` change.
+
 Comparisons are `equal`, `not-equal`, `less`, `less-or-equal`, `greater`, and
 `greater-or-equal`.
 
@@ -436,6 +449,33 @@ schedule <timer-id> <positive-ticks> <sequence-id> [<argument> ...]
 call <sequence-id> [<argument> ...]
 choose <seed-variable-id> <choice-count>
 ```
+
+`campaign-exit` asks the campaign for the next level. If that level cannot load,
+the player stays here and can walk back to the same place to ask again. The rule
+itself does not run again, so a `once` rule is safe and its other actions happen
+only once.
+
+For the player spawn, `give-item` and `take-item` change the visible hotbar in
+the same tick. The hotbar has nine slots. A new item uses a free slot, or the
+slot of an item whose count is zero. `take-item` removes at most what the owner
+holds.
+
+A gift for the player is never thrown away while the game runs. The hotbar takes
+the part that fits, and the rest drops below the player as a pickup. It falls to
+the first solid terrain or solid object, such as a boulder or a closed door. When
+that support opens, moves away, or is mined, the gift falls again. It does not
+move out of the way: a door that closes, or a block placed, can cover it until the
+player leaves the level. The player can collect it after a slot or stack has room. The later
+actions of the rule still run, and one of them may be `campaign-exit`. A gift that
+is still on the ground goes with the player and lands where the player enters the
+next level. An enemy's drop stays behind and is gone.
+
+Any other owner, such as a chest, holds at most one full stack of each item. A
+gift above that limit fills the stack, and the extra items are not created.
+
+One `give-item` can give at most one full stack, which is the item's `maxStack`
+in the content pack. A larger quantity, a quantity below one, or an unknown item
+is invalid content. The validator rejects it before the level starts.
 
 The action vocabulary has one typed catalog in
 [`CaxeFlowActionRegistry.hx`](../examples/caxecraft/src/caxecraft/scenario/CaxeFlowActionRegistry.hx).
@@ -586,6 +626,10 @@ that stopped, the number of attempted work items, the completed rule/action
 prefix, and the retained presentation/trace prefix. Its disposition explicitly
 says that the terminal fault retained that prefix, so the game can fail visibly
 without mistaking an unknown suffix for completed work.
+
+In the game, a terminal fault stops only the rules of that level. The game stays
+open. In Adventure, starting the level again gives fresh rules. See
+[the session contract](caxecraft-architecture.md) for what still works.
 
 For example, if rule A sets `quest.bridge` and rule B tests that value in the
 same tick, B tests the old value. The change queues `StateChanged` for the next

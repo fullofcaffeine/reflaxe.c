@@ -122,6 +122,7 @@ final class ScenarioWorldValidator {
 	public function validateObjects():Void {
 		final scenario = context.scenario;
 		var playerSpawns = 0;
+		var companions = 0;
 		for (object in scenario.objects) {
 			final objectCoordinate = context.coordinateForIdentity(object.id, ObjectIdentity);
 			if (object.tags.length > ScenarioLimits.MAX_TAGS_PER_OBJECT)
@@ -147,6 +148,12 @@ final class ScenarioWorldValidator {
 				case Entity(entity, position):
 					if (!context.registry.hasEntity(entity))
 						context.addAtCoordinate(UnresolvedContent(entity), objectCoordinate);
+					if (context.registry.isCompanion(entity)) {
+						companions++;
+						// The player has one companion, so a second one could never be reached.
+						if (companions > 1)
+							context.addAtCoordinate(ImpossiblePlacement(object.id), objectCoordinate);
+					}
 					validateTransform(object.id, position, objectCoordinate);
 				case Npc(npc, dialogue, position):
 					if (!context.registry.hasNpc(npc))

@@ -4,9 +4,11 @@ This directory contains the first original Caxecraft visual-design pack. The
 native game now packages and loads the title panorama, wordmark, HUD atlas,
 base and Adventure item atlases, entity atlas, base and Adventure terrain
 atlases, and voxel world props. Props can use separate model files for their
-idle, transition, and active frames. Three atlases remain design inputs: their
-presence is not evidence that Adventure characters, Ivvy, or cutscene-editor
-icons are used by the native game yet. The
+idle, transition, and active frames. The Adventure character atlas and the Ivvy
+atlas are packaged too. The Ivvy atlas has more poses than the game shows: her
+collar, her finds, and her pointing pose wait for later work. The cutscene-editor
+atlas remains a design input: its presence is not evidence that the native game
+uses its icons. The
 complete scope is described by the
 [game design document](../../../docs/caxecraft-game-design.md) and
 [domain design](../../../docs/caxecraft-domain.md).
@@ -25,7 +27,22 @@ classified as primary design-source inputs, licensed under the repository's
 `GPL-3.0-only` license; their interactive creation history is provenance, not a
 byte-regeneration command. Online generation is never part of a clean build.
 Any future resize, packing, compression, conversion, or runtime-ready derivative
-must have deterministic source-to-byte regeneration. `haxe_c-xge.15` still owns
+must have deterministic source-to-byte regeneration. One such step is done: the
+packaged PNG files were packed again without loss, because the image tools use
+fast settings and the package has a 15 MiB limit. Repeat it after each new PNG:
+
+```bash
+python3 examples/caxecraft/recompress_png.py FILE...
+python3 examples/caxecraft/recompress_png.py --same-pixels-as REVISION FILE...
+```
+
+The first command packs again only when every channel of every pixel, alpha
+included, stays equal. It prints the new length and SHA-256. Put the digest in
+`assets/manifest.json`, put both values in `caxecraft.package.json`, and run
+`npm run caxecraft:content:refresh`. The second command proves that the files
+still have the pixels and metadata of an earlier Git revision.
+
+ `haxe_c-xge.15` still owns
 those derived-asset tools, runtime sampling/lifetime decisions, visual goldens,
 Git/LFS growth policy, and human review before these assets can be called
 shipped art. The primary runtime files need no regeneration recipe because
@@ -134,10 +151,11 @@ reference description are checked in.
 All atlases use row-major coordinates from the top left. The validator pins the
 exact semantic cell order, the complete asset-directory file set, and a minimal
 PNG metadata profile containing only sRGB intent and pixel dimensions. Future
-Runtime coordinates are centralized as typed `ItemKind`/hotbar mappings in
-`CaxecraftAtlas` and material/face mappings in `TerrainAtlas`; adding a used
-cell requires updating one presentation table and the manifest-owned semantic
-order rather than scattering integer rectangles through gameplay.
+Item icons are named by the content pack and drawn by `AuthoredItemRenderer`, so
+a new item can use any declared cell without a Haxe change. Material and face
+mappings are centralized in `TerrainAtlas`; adding a used terrain cell requires
+updating that presentation table and the manifest-owned semantic order rather
+than scattering integer rectangles through gameplay.
 
 `atlases/cutscene-editor.png` is the design source for the planned visual
 cinematic tools. Its 16 cells cover camera placement and movement, shot

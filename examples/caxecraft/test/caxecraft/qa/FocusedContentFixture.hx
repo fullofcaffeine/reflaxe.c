@@ -13,9 +13,16 @@ import caxecraft.content.LevelContentResolver.StatefulObjectContentResolution;
 import caxecraft.content.LevelContentResolver.StatefulObjectCollisionProfile;
 import caxecraft.content.LevelContentResolver.StatefulObjectBounds;
 import caxecraft.content.LevelContentResolver.StatefulObjectStateMechanics;
+import caxecraft.domain.Companion.CompanionProfile;
 import caxecraft.domain.ActorControllerProfile;
+import caxecraft.domain.AquaticEquipment;
 import caxecraft.domain.AquaticProfile;
 import caxecraft.domain.Aquatics.profile as createAquaticProfile;
+import caxecraft.domain.BlockKind;
+import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.ItemDefinition;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioContentRegistry;
 
@@ -31,9 +38,25 @@ import caxecraft.scenario.ScenarioContentRegistry;
 function standardAquaticProfile():AquaticProfile
 	return createAquaticProfile(120, 4, 0.35, 14.0, 20.0, 12.0, 0.18, 20, false, false);
 
-/** Equipped Tideweave movement and survival facts expected by session tests. */
-function tideweaveAquaticProfile():AquaticProfile
-	return createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true);
+/** One suit with the Tideweave movement and survival facts, for session tests. */
+function tideweaveEquipment():AquaticEquipment
+	return {
+		item: new ContentId("caxecraft:tideweave-suit"),
+		profile: createAquaticProfile(1200, 12, 0.9, 18.0, 22.0, 14.0, 0.1, 20, true, true)
+	};
+
+/** Build one synthetic item so mechanics tests do not depend on a content pack. */
+function testItem(name:String, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+	return {
+		id: new ContentId("test:" + name),
+		maximumStack: 64,
+		use: use,
+		placedBlock: placedBlock
+	};
+
+/** Build a hotbar with one stack in its selected first slot. */
+function holding(item:ItemDefinition, quantity:Int):InventoryState
+	return Inventory.fromStacks(0, [{item: item, quantity: quantity}]);
 
 /**
  * Resolves only the authored facts needed by focused engine regressions.
@@ -106,7 +129,11 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 
 	/** Admit the one enemy profile used by current focused maps. */
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:mossling";
+		return id.text() == "caxecraft:mossling" || isCompanion(id);
+
+	/** Admit the one companion that the shipped Evergrove level places. */
+	public function isCompanion(id:ContentId):Bool
+		return id.text() == "caxecraft:ivvy";
 
 	/** Admit the one non-player character used by current focused maps. */
 	public function hasNpc(id:ContentId):Bool
@@ -144,6 +171,31 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 			case _: 0;
 		}
 	}
+
+	/** Return the manually authored carrying and use facts, or null if unknown. */
+	public function itemDefinition(id:ContentId):Null<ItemDefinition> {
+		return switch id.text() {
+			case "caxecraft:berries": carried(id, ConsumeOneHeart, Air);
+			case "caxecraft:bread": carried(id, NoItemUse, Air);
+			case "caxecraft:copper-sword": carried(id, MeleeSword, Air);
+			case "caxecraft:dirt-block": carried(id, PlaceBlock, Dirt);
+			case "caxecraft:grass-block": carried(id, PlaceBlock, Grass);
+			case "caxecraft:haxeforge": carried(id, HaxeforgeTool, Air);
+			case "caxecraft:lantern": carried(id, LightSource, Air);
+			case "caxecraft:stone-block": carried(id, PlaceBlock, Stone);
+			case "caxecraft:tideweave-suit": carried(id, EquipAquatic, Air);
+			case _: null;
+		}
+	}
+
+	/** Combine one item's mechanic with the stack bound stated above. */
+	function carried(id:ContentId, use:ItemUse, placedBlock:BlockKind):ItemDefinition
+		return {
+			id: id,
+			maximumStack: maximumItemQuantity(id),
+			use: use,
+			placedBlock: placedBlock
+		};
 
 	/** Resolve one known terrain ID into its nominal storage value. */
 	public function resolveTerrain(id:ContentId):TerrainContentResolution {
@@ -196,6 +248,10 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 			});
 		return id.text() == "caxecraft:mossling" ? WrongActorContentKind(EnemyContent) : UnknownActorContent;
 	}
+
+	/** Resolve the admitted companion with a reviewed reach. */
+	public function resolveCompanion(id:ContentId):Null<CompanionProfile>
+		return isCompanion(id) ? {type: id, reach: 3.0} : null;
 
 	/** Resolve Mossling's manually reviewed mechanics or report exact kind/absence. */
 	public function resolveEnemy(id:ContentId):ActorContentResolution {
