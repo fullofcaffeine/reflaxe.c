@@ -189,8 +189,8 @@ typedef HudFeedbackView = {
 	/** Whether an enemy was defeated during the feedback window. */
 	final enemyDefeated:Bool;
 
-	/** Short answer to the sound key, or null. */
-	final soundSign:Null<UiMessage>;
+	/** Short answer to the sound key, or the sign at an exit in Creative, or null. */
+	final answerSign:Null<UiMessage>;
 
 	/** Sign of a reached goal for the upper notice region, or null. */
 	final goalSign:Null<UiMessage>;

@@ -17,15 +17,20 @@ private inline final GOAL_WAIT_SECONDS:Float = 5.0;
 /** Seconds that the answer to the sound key stays. */
 private inline final SOUND_SECONDS:Float = 3.0;
 
+/** Seconds that the sign at an exit stays; it has more words. */
+private inline final EXIT_SECONDS:Float = 5.0;
+
 /**
-	Two short signs for things that a player can otherwise only hear.
+	Short signs for things that a player can otherwise only hear or guess.
 
 	A child who does not hear the goal sound must see that a goal is reached, in
 	Adventure and in Creative. A child who presses M must see what the key did.
+	A child who walks into an exit in Creative must see why nothing opens.
 
 	This is a class because the signs change over time and have one owner, the
-	application. Each sign has its own place. The sound sign answers a key, so it uses
-	the panel for short answers above the hotbar. The goal sign uses the upper panel,
+	application. Each sign has its own place. The sound sign and the
+	exit sign answer something that the player just did, so they use the panel for short
+	answers above the hotbar, and the newer one wins. The goal sign uses the upper panel,
 	where only a dangerous enemy comes first. Before, both signs shared the lower
 	panel. A goal beside a person or a machine then waited behind "E TALK" or "E USE",
 	and the praise came when the player already worked on the next goal.
@@ -33,8 +38,8 @@ private inline final SOUND_SECONDS:Float = 3.0;
 final class ShortSigns {
 	var goalSeconds:Float = 0.0;
 	var goalWaitSeconds:Float = 0.0;
-	var soundSeconds:Float = 0.0;
-	var soundStatus:SoundStatus = SoundOn;
+	var answerSeconds:Float = 0.0;
+	var answer:UiMessage = UiMessage.SoundOn;
 
 	public function new() {}
 
@@ -46,8 +51,14 @@ final class ShortSigns {
 
 	/** Announce the state after the player pressed the sound key. */
 	public function soundChanged(status:SoundStatus):Void {
-		soundStatus = status;
-		soundSeconds = SOUND_SECONDS;
+		answer = soundMessage(status);
+		answerSeconds = SOUND_SECONDS;
+	}
+
+	/** Say that an exit belongs to the Adventure, because Creative stays in its level. */
+	public function exitStaysClosed():Void {
+		answer = UiMessage.ExitForAdventure;
+		answerSeconds = EXIT_SECONDS;
 	}
 
 	/**
@@ -59,8 +70,8 @@ final class ShortSigns {
 	public function advance(frameSeconds:Float, visible:Bool, enemyAlert:Bool):Void {
 		if (!visible)
 			return;
-		if (soundSeconds > 0.0)
-			soundSeconds -= frameSeconds;
+		if (answerSeconds > 0.0)
+			answerSeconds -= frameSeconds;
 		if (goalSeconds <= 0.0)
 			return;
 		if (!enemyAlert)
@@ -72,15 +83,15 @@ final class ShortSigns {
 		}
 	}
 
-	/** Forget both signs, because the player starts something new. */
+	/** Forget all signs, because the player starts something new. */
 	public function clear():Void {
 		goalSeconds = 0.0;
-		soundSeconds = 0.0;
+		answerSeconds = 0.0;
 	}
 
-	/** The answer to the sound key that the lower panel shows now, or null. */
-	public function soundSign():Null<UiMessage>
-		return soundSeconds > 0.0 ? soundMessage(soundStatus) : null;
+	/** The short answer that the lower panel shows now, or null. */
+	public function answerSign():Null<UiMessage>
+		return answerSeconds > 0.0 ? answer : null;
 
 	/** The sign of a reached goal for the upper panel, or null. A warning about an enemy comes first. */
 	public function goalSign(enemyAlert:Bool):Null<UiMessage>

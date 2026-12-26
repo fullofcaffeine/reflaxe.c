@@ -1,0 +1,29 @@
+PILOSCRIPT 1
+name level-creative-exit
+frames 200
+
+# Start the small test level in Creative.
+action 0 menu-confirm
+expect 1 screen playing
+expect 1 mode creative
+
+# Walk to the road. Its rule starts a talk and asks for the next level.
+hold 3 60 right
+hold 61 118 backward
+checkpoint 125 capture title-selection
+expect 125 dialogue dialogue.guide
+
+# Creative stays in its level. After the talk a sign says why nothing opens.
+action 150 interact
+checkpoint 156 capture campaign-selection
+expect 156 dialogue none
+expect 156 screen playing
+expect 156 publications 0
+
+# Pause explains the controls again.
+action 170 pause
+checkpoint 174 capture level-selection
+action 180 pause
+checkpoint 185 capture final
+expect 185 screen playing
+end

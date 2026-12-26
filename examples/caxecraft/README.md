@@ -530,7 +530,7 @@ closer instead of letting it pass through the obstruction. The center-screen
 aim remains at the player's eyes in both views, so mining, placing, talking,
 and combat keep the same reach and target. Number keys `1` through `9` or the
 mouse wheel to select the hotbar, Escape to pause and read the latest unlocked
-journal clue. Pause has two buttons, KEEP PLAYING and GO TO MENU; choose with the arrow
+journal clue. Pause also repeats the control help of the title screen. It has two buttons, KEEP PLAYING and GO TO MENU; choose with the arrow
 keys and Enter, the mouse, or the gamepad cross and its bottom button. A question comes
 first when an Adventure level would start again or a building would be erased. `Q` asks
 before it closes the game; the window button closes it at once. Creative mode does not consume placed blocks; the current

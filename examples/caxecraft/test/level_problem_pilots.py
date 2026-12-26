@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Play five short journeys through a small level in the real game.
+"""Play six short journeys through a small level in the real game.
 
 What it protects: a faulty rule or a damaged next level must never close the game
 or trap the player. The probes check the rules of that promise. This check covers
 the wiring between them, which lives in `CaxecraftApp` and runs only in the real
-program: message, pause, menu, restart, a talk that hides the message, and the return
-after a defeat with a question in between.
+program: message, pause, menu, restart, a talk that hides the message, the return after
+a defeat with a question in between, and an exit in Creative.
 
 How it works: the check copies the verified game, gives it the small level
 `test/fixtures/caxemap/runtime-level-problem.caxemap` as its first level, or for the
@@ -107,7 +107,7 @@ def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, dama
 def expect_events(pilot: str, observations: list[dict[str, object]], expected: list[str]) -> None:
     """Compare the message, sign, or warning that the game drew at each checkpoint; "" means none."""
 
-    known = {"level-problem", "level-stopped", "question:erase-building", "question:leave-level", "question:close-game", "defeat-panel"}
+    known = {"level-problem", "level-stopped", "question:erase-building", "question:leave-level", "question:close-game", "defeat-panel", "exit-for-adventure"}
     seen = [" ".join(sorted(known.intersection(observation["events"]))) for observation in observations]
     if seen != expected:
         raise LevelProblemPilotFailure(f"{pilot}: at the checkpoints the game drew {seen}, expected {expected}")
@@ -157,7 +157,7 @@ def require_current_build() -> Path:
 
 
 def check_journeys(bin_directory: Path) -> None:
-    """Play the five journeys with the given game."""
+    """Play the six journeys with the given game."""
 
     with tempfile.TemporaryDirectory(prefix="caxecraft-level-problem-") as scratch:
         root = Path(scratch)
@@ -194,6 +194,13 @@ def check_journeys(bin_directory: Path) -> None:
             play_journey(bin_directory, grass_content, root / digging, digging, None),
             ["question:leave-level", "", "question:erase-building", ""],
         )
+        # The sign keeps its time while Pause covers it.
+        way_out = "level-creative-exit"
+        expect_events(
+            way_out,
+            play_journey(bin_directory, content, root / way_out, way_out, None),
+            ["", "exit-for-adventure", "exit-for-adventure", "exit-for-adventure"],
+        )
         # The question covers the defeat for a moment, and then the player can still return.
         enemy_content = root / "enemy-content"
         # A campaign needs one exit. No rule of this level opens it.
@@ -212,7 +219,7 @@ def main() -> int:
     except (LevelProblemPilotFailure, play.PlayFailure) as error:
         print(f"level_problem_pilots: {error}", file=sys.stderr)
         return 1
-    print("level_problem_pilots: a rule fault, a broken exit, a building in Creative, a hole from the Adventure, and a defeat are handled")
+    print("level_problem_pilots: a rule fault, a broken exit, a building and an exit in Creative, a hole from the Adventure, and a defeat are handled")
     return 0
 
 

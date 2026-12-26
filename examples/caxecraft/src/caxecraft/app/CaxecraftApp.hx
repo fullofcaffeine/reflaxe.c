@@ -117,6 +117,8 @@ import caxecraft.app.HudLayout.hudObjectiveText;
 import caxecraft.app.HudLayout.hudNoticeText;
 import caxecraft.app.HudLayout.hudJournalTitleText;
 import caxecraft.app.HudLayout.hudJournalBodyText;
+import caxecraft.app.HudLayout.PAUSE_CONTROLS_HEIGHT;
+import caxecraft.app.HudLayout.hudFlightControlsText;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudSoundText;
 import caxecraft.app.HudLayout.hudDefeatTitleText;
@@ -211,6 +213,9 @@ import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
+import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
+import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.soundMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
@@ -1859,7 +1864,11 @@ final class CaxecraftApp {
 				if (exit != null) {
 					if (screen == AppScreen.EditorTestPlay)
 						showLevelProblem(levelProblems, ExitInTestPlay(exit), "editor Test Play", uiCatalog);
-					else if (selectedMode != GameMode.Adventure || !acceptsCampaignExit(screen)) {
+					else if (selectedMode != GameMode.Adventure) {
+						// Creative keeps its level. The exit asks again when the player comes back.
+						session.keepExitOpen();
+						shortSigns.exitStaysClosed();
+					} else if (!acceptsCampaignExit(screen)) {
 						Sys.println("caxecraft: ignored campaign exit outside active Adventure play: " + exit.text());
 					} else {
 						switch resolveCampaignExit(campaign, campaignLevel, exit) {
@@ -2352,7 +2361,7 @@ final class CaxecraftApp {
 						placementBlocked: placementBlockedFrames > 0,
 						strikeHit: strikeHitFrames > 0,
 						enemyDefeated: enemyDefeatedFrames > 0,
-						soundSign: shortSigns.soundSign(),
+						answerSign: shortSigns.answerSign(),
 						goalSign: shortSigns.goalSign(enemyAlertIsShown),
 						pickedUp: pickupFrames > 0,
 						pickupAmount: pickupAmount,
@@ -2489,6 +2498,8 @@ final class CaxecraftApp {
 				if ((screen == AppScreen.Playing || screen == AppScreen.Paused)
 					&& hudReplacementState(defeated, paused, talking) == DefeatedHud)
 					recentEvents.push("defeat-panel");
+				if (shortSigns.answerSign() == UiMessage.ExitForAdventure)
+					recentEvents.push("exit-for-adventure");
 				final openQuestion = pauseMenu.question();
 				if (openQuestion != null)
 					recentEvents.push("question:" + questionName(openQuestion));
@@ -3156,6 +3167,18 @@ final class CaxecraftApp {
 		}
 		ui.drawIn(uiCatalog.text(view.locale, pauseHelpMessage(view.promptDevice)), hudPauseHelpText(panel), color);
 		drawPauseButtons(ui, uiCatalog, view.locale, view.pauseMenu, width, modal.pauseButtonsTop);
+		drawPauseControls(ui, view, uiCatalog, width, height, color);
+	}
+
+	/** Show the same control help as the title, so a player who forgot a key finds it in Pause. */
+	static function drawPauseControls(ui:UiText, view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
+		final top = height - PAUSE_CONTROLS_HEIGHT;
+		Raylib.DrawRectangle(0, top, width, PAUSE_CONTROLS_HEIGHT, CaxecraftPalette.hudPanel());
+		if (view.mode == GameMode.Creative)
+			ui.drawIn(uiCatalog.text(view.locale, flightControlsMessage(view.promptDevice)), hudFlightControlsText(width, height),
+				CaxecraftPalette.selection());
+		ui.drawIn(uiCatalog.text(view.locale, controlsMessage(view.promptDevice)), TitleMenu.controlsText(width, height), color);
+		ui.drawIn(uiCatalog.text(view.locale, waterControlsMessage(view.promptDevice)), TitleMenu.waterControlsText(width, height), color);
 	}
 
 	/** Draw the reviewed crosshair cell, or a line fallback when the atlas is unavailable. */
@@ -3207,11 +3230,11 @@ final class CaxecraftApp {
 		var value = "";
 		var noticeColor = color;
 		final feedback = view.feedback;
-		final soundSign = feedback.soundSign;
+		final answerSign = feedback.answerSign;
 		if (!view.pointerCaptured)
 			value = uiCatalog.text(locale, capturePromptMessage(view.promptDevice));
-		else if (soundSign != null)
-			value = uiCatalog.text(locale, soundSign);
+		else if (answerSign != null)
+			value = uiCatalog.text(locale, answerSign);
 		else if (feedback.inventoryFullReason == InventoryFullReason.BerryStack) {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.BerryStackFull), scenarioLocale(locale));
 			noticeColor = CaxecraftPalette.inventoryFull();

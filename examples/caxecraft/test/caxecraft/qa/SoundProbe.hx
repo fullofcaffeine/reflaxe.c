@@ -237,22 +237,22 @@ private function checkSoundFile(good:Bytes):Int {
 **/
 private function checkSigns():Int {
 	final signs = new ShortSigns();
-	if (signs.soundSign() != null || signs.goalSign(false) != null)
+	if (signs.answerSign() != null || signs.goalSign(false) != null)
 		return 92;
 	signs.goalReached();
 	// A talk covers the sign, so this time does not count.
 	signs.advance(60.0, false, false);
-	if (signs.goalSign(false) != UiMessage.GoalReached || signs.soundSign() != null)
+	if (signs.goalSign(false) != UiMessage.GoalReached || signs.answerSign() != null)
 		return 93;
 	// The answer to the sound key has its own place, so both signs show together.
 	signs.soundChanged(SoundOff);
-	if (signs.soundSign() != UiMessage.SoundOff || signs.goalSign(false) != UiMessage.GoalReached)
+	if (signs.answerSign() != UiMessage.SoundOff || signs.goalSign(false) != UiMessage.GoalReached)
 		return 94;
 	// A warning about an enemy comes first. The sign keeps its time for a short fight.
 	if (signs.goalSign(true) != null)
 		return 95;
 	signs.advance(4.0, true, true);
-	if (signs.soundSign() != null || signs.goalSign(false) != UiMessage.GoalReached)
+	if (signs.answerSign() != null || signs.goalSign(false) != UiMessage.GoalReached)
 		return 96;
 	signs.advance(4.0, true, false);
 	if (signs.goalSign(false) != UiMessage.GoalReached)
@@ -265,9 +265,19 @@ private function checkSigns():Int {
 	signs.advance(5.0, true, true);
 	if (signs.goalSign(false) != null)
 		return 100;
+	// The sign at an exit replaces an older answer and stays a little longer.
+	signs.soundChanged(SoundOn);
+	signs.exitStaysClosed();
+	signs.advance(4.0, true, false);
+	if (signs.answerSign() != UiMessage.ExitForAdventure)
+		return 101;
+	signs.advance(1.0, true, false);
+	if (signs.answerSign() != null)
+		return 102;
 	signs.goalReached();
+	signs.exitStaysClosed();
 	signs.clear();
-	return signs.goalSign(false) == null ? 0 : 99;
+	return signs.goalSign(false) == null && signs.answerSign() == null ? 0 : 99;
 }
 
 /** Long sounds show the two limits that the short game sounds rarely reach. */

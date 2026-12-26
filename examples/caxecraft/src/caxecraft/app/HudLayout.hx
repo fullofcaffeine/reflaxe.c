@@ -264,7 +264,10 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
 	final pauseButtonsOffset = hasJournal ? 180 : 78;
 	final pauseHeight = pauseButtonsOffset + TWO_CHOICE_BUTTONS_HEIGHT + 48;
-	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
+	// A small window moves the panel up, so that the control help below it stays free.
+	final pauseLowest = height - PAUSE_CONTROLS_HEIGHT - 6 - pauseHeight;
+	final pauseCentered = Std.int((height - pauseHeight) / 2);
+	final pause = rectangle(Std.int((width - pauseWidth) / 2), pauseCentered < pauseLowest ? pauseCentered : pauseLowest, pauseWidth, pauseHeight);
 	final defeatWidth = width - 24 < 500 ? width - 24 : 500;
 	return {
 		conversation: conversation,
@@ -327,6 +330,13 @@ function hudJournalBodyText(panel:HudRectangle):HudTextBox
 /** Place the line that says if sound is on below the pause title. */
 function hudSoundText(panel:HudRectangle):HudTextBox
 	return textLine(panel.x + 30, panel.y + 46, panel.width - 60, 16);
+
+/** Height of the strip along the lower edge that shows the control help in Pause. */
+inline final PAUSE_CONTROLS_HEIGHT:Int = 80;
+
+/** Place the line that says how to fly above the other controls of that strip. */
+function hudFlightControlsText(width:Int, height:Int):HudTextBox
+	return textBox(18, height - 75, width - 36, 16, 13, 16, true);
 
 /** Place the help for the buttons on the lower edge of the pause panel. */
 function hudPauseHelpText(panel:HudRectangle):HudTextBox

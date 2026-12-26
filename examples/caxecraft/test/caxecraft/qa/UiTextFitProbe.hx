@@ -47,6 +47,7 @@ import caxecraft.app.PauseMenu.PlayQuestion;
 import caxecraft.app.PauseMenu.pauseButtonWords;
 import caxecraft.app.PauseMenu.questionLayout;
 import caxecraft.app.PauseMenu.questionMessage;
+import caxecraft.app.HudLayout.hudFlightControlsText;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudSoundText;
 import caxecraft.app.HudLayout.hudSpeakerText;
@@ -302,6 +303,7 @@ final class UiTextFitProbe {
 			line("menu help", catalog.text(locale, menuInstructionsMessage(device)), screenWidth, TitleMenu.HELP_TEXT_SIZE);
 			line("flight controls", catalog.text(locale, flightControlsMessage(device)), screenWidth, TitleMenu.TAGLINE_TEXT_SIZE);
 			box("controls", catalog.text(locale, controlsMessage(device)), TitleMenu.controlsText(width, height));
+			box("flight controls in pause", catalog.text(locale, flightControlsMessage(device)), hudFlightControlsText(width, height));
 			box("water controls", catalog.text(locale, waterControlsMessage(device)), TitleMenu.waterControlsText(width, height));
 			box("pause help", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(modal.pause));
 			box("pause help with note", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(journal.pause));
@@ -318,7 +320,12 @@ final class UiTextFitProbe {
 		measureEditorStatus(catalog, locale, width, height);
 		box("defeat title", catalog.text(locale, UiMessage.PlayerFallen), hudDefeatTitleText(modal.defeat));
 		box("narrator", catalog.text(locale, UiMessage.ConversationNarrator), hudSpeakerText(modal));
-		for (message in [UiMessage.PlaceBlocked, UiMessage.HealthFull, UiMessage.AquaticGearEquipped])
+		for (message in [
+			UiMessage.ExitForAdventure,
+			UiMessage.PlaceBlocked,
+			UiMessage.HealthFull,
+			UiMessage.AquaticGearEquipped
+		])
 			box("action notice", catalog.text(locale, message), action);
 		final gamepadKey = catalog.text(locale, UiMessage.InteractionControlGamepad);
 		for (name in ["answer-follow", "answer-stay", "ask-follow", "ask-stay", "purr"]) {

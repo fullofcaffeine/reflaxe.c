@@ -72,6 +72,7 @@ enum abstract UiMessage(String) {
 	var EditorTextReset = "editor_text_reset";
 	var EditorTextTitle = "editor_text_title";
 	var EditorUndo = "editor_undo";
+	var ExitForAdventure = "exit_for_adventure";
 	var GoalReached = "goal_reached";
 	var HealthFull = "health_full";
 	var InteractionControlGamepad = "interaction_control_gamepad";

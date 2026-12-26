@@ -784,7 +784,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "6e6820c7edc6993bad287eacb52e6d5ace897670e0d3b5a915e97c672f59d9ac",
+      "sha256": "cec45fc7eb34674775550d7f4604be8125e1278e6e584c4cde86ccecd519076b",
       "path": "hxc.dispatch.json",
       "kind": "dispatch-report"
     },
@@ -816,7 +816,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "73521f5a3018273ded4a6fe0251f0e5e37fb6824855fdf8e6627b687d6be0dda",
+      "sha256": "38579247b22837216aa0c3407623bfc48b2e7a97b7c6eb2d3c8548ff86471289",
       "path": "hxc.runtime-plan.json",
       "kind": "runtime-plan"
     },
@@ -832,7 +832,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "e25ba04960bf180efe6374b8e3aa8b63f3612062a65107d9ddc6bf7fd8eca13a",
+      "sha256": "d2f7018f37498053675a7789b18ded52d82ffe1f9de1c9c094131e88108e2013",
       "path": "hxc.specializations.json",
       "kind": "specialization-report"
     },
@@ -864,7 +864,7 @@
       "provenance": {
         "production": "compiler-sidecar"
       },
-      "sha256": "04d6ac95065b1f332b91d73882cd88442a11001d105eeb59d226833180dcbc4a",
+      "sha256": "156f244734e35d491a8206536d24a3b8d26dfb92537cf97e0e93f301494afd7f",
       "path": "hxc.symbols.json",
       "kind": "symbol-table"
     },
@@ -878,7 +878,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "b0e1659013d2a45c84ce2100b7215db6ce4f9a5347eaea38ab1d2184ea1c7dc5",
+      "sha256": "32741f0c4ba5d3b74d82f1a7a49ac842d8ed39bf757267ad09ea15339008da46",
       "path": "include/hxc/detail/program_types.h",
       "kind": "private-header"
     },
@@ -1018,7 +1018,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "6204c4fd3479360824f5051cd3e66049aaf9c56f0c58dffe2e42fcf0e500885c",
+      "sha256": "8b53847ae6fb272ce357cccea0c6b428ee2d12bf146387d1fdb8e3e3a788b68f",
       "path": "include/hxc/modules/caxecraft/app/CaxecraftApp.h",
       "kind": "private-header"
     },
@@ -1340,7 +1340,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "4c957e4b12bf7965335f635b6d9ae4acae5921cdac45bccda61cea568aea82be",
+      "sha256": "b2a8554c8a7ed54410b16cc03d833ecc96219fa527e364b06e8ab0ca390b4ea0",
       "path": "include/hxc/modules/caxecraft/app/HudLayout.h",
       "kind": "private-header"
     },
@@ -1368,7 +1368,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "359873d311a32648cf50e7a5f99b138dd1b82d332298d1d0ef94f5f9882993d7",
+      "sha256": "4d88a7adeb32de59298ccd21125c309adad0b5a384c53ac0dd428de7f46ab659",
       "path": "include/hxc/modules/caxecraft/app/HudView.h",
       "kind": "private-header"
     },
@@ -1592,7 +1592,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "f57e5a32a2f746b1c7a962e2829e92695913da4f504a338c6db0887f128617bc",
+      "sha256": "50b5abc0fbffbd4e5d87ccbbaddb524328f89c2658c8ffd1d3104a0bd1a276cc",
       "path": "include/hxc/modules/caxecraft/app/ShortSigns.h",
       "kind": "private-header"
     },
@@ -5404,7 +5404,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "56b1578dd143ac95af238aa76f0e901fb95d5176a8defbafda939f24d096756c",
+      "sha256": "6ea11044e7c36f1f3a9744ccf8263d34c80e2265583194d9f3f56241d425ef77",
       "path": "src/hxc/support.c",
       "kind": "source"
     },
@@ -5544,7 +5544,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "0aec75e6fd8e16d7acc1361a7c63e7241da9262f3a9f94a763a123e8bf5ff483",
+      "sha256": "ec5fc1a8f9b6a4d8399fa5b7875a43b2f9d0263add12cf08a0a1d5e3d4d8d399",
       "path": "src/modules/caxecraft/app/CaxecraftApp.c",
       "kind": "source"
     },
@@ -5866,7 +5866,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "8f20fa4e0e3f525b861d0eae3df509da486aed05e9dc8d9bfd0568b6e2365e71",
+      "sha256": "d1c58a29b1ac88bed68a959f7a6f2b52cce193a670070e98f3148d7b5ce431b6",
       "path": "src/modules/caxecraft/app/HudLayout.c",
       "kind": "source"
     },
@@ -6076,7 +6076,7 @@
       "provenance": {
         "production": "compiled-program"
       },
-      "sha256": "535cc10c5d5fe1a6cf7eb2e0b39487f8abe067b7e6564e54134f3ac5045e5b84",
+      "sha256": "1aff80de383d100f3f6638c04ae6b997a515df1ede7d251fecd54c0303c742ec",
       "path": "src/modules/caxecraft/app/ShortSigns.c",
       "kind": "source"
     },

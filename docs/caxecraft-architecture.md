@@ -312,6 +312,9 @@ into one short message from `locales/ui.json` and one full line for the log.
   broken exit of a level waits by itself. The
   rule that opened the exit does not run twice, so its gifts cannot come twice.
 
+In Creative an exit never leaves the level. A short sign says that it belongs to the
+Adventure, and `keepExitOpen()` lets it ask again when the player comes back.
+
 An exit also waits when its tick opens a talk, so that the closing words of a level
 are read. `WaitingExit` keeps both kinds in one list with a closed reason:
 `AfterTalk` or `AfterReturn`. No tick runs while a talk is open, so the first tick

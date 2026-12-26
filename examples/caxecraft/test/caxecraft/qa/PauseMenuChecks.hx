@@ -7,6 +7,8 @@ import caxecraft.app.ChoiceButton.choiceButton;
 import caxecraft.app.ChoiceButton.choiceButtonAt;
 import caxecraft.app.GameMode;
 import caxecraft.app.HudLayout.hudModalLayout;
+import caxecraft.app.HudLayout.PAUSE_CONTROLS_HEIGHT;
+import caxecraft.app.HudLayout.hudFlightControlsText;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudReplacementState;
 import caxecraft.app.PauseMenu;
@@ -136,7 +138,8 @@ private function checkPlaces(width:Int, height:Int):Int {
 		if (modal.pauseButtonsTop + TWO_CHOICE_BUTTONS_HEIGHT > help.y
 			|| help.y + help.height > modal.pause.y + modal.pause.height
 			|| modal.pause.y < 0
-			|| modal.pause.y + modal.pause.height > height)
+			|| modal.pause.y + modal.pause.height > height - PAUSE_CONTROLS_HEIGHT
+			|| hudFlightControlsText(width, height).y < height - PAUSE_CONTROLS_HEIGHT)
 			return 78;
 	}
 	final layout = questionLayout(width, height);

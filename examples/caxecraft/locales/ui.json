@@ -736,6 +736,13 @@
       }
     },
     {
+      "id": "exit_for_adventure",
+      "text": {
+        "en": "THIS WAY OUT WORKS IN THE ADVENTURE",
+        "es-MX": "ESTA SALIDA FUNCIONA EN LA AVENTURA"
+      }
+    },
+    {
       "id": "goal_reached",
       "text": {
         "en": "GOAL REACHED!",
