@@ -1417,6 +1417,27 @@
       }
     },
     {
+      "id": "editor.card.change",
+      "text": {
+        "en": "Change",
+        "es-MX": "Cambiar"
+      }
+    },
+    {
+      "id": "editor.card.no-rules",
+      "text": {
+        "en": "No rule uses this yet.",
+        "es-MX": "Ninguna regla usa esto todavía."
+      }
+    },
+    {
+      "id": "editor.card.rules",
+      "text": {
+        "en": "Rules",
+        "es-MX": "Reglas"
+      }
+    },
+    {
       "id": "editor.event.block-changed.help",
       "text": {
         "en": "Run when a block in this zone changes to this material.",

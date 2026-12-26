@@ -12,10 +12,10 @@
       "sha256": "efdee030a5d2cb25cf72dda23985b10bd6ff1c30240074d35b19d65ea660f96c"
     },
     {
-      "byteLength": 69091,
+      "byteLength": 69497,
       "kind": "ui-catalog",
       "path": "locales/ui.json",
-      "sha256": "43d22a105ff06935f57fbb6f9592bbe772902f67c57a4997bca26ce027fb33eb"
+      "sha256": "f1f217bb1c54aa49dca4d978a94eb6711d56bfd83de3e2e719309dce1df007b0"
     },
     {
       "byteLength": 23109,
@@ -24,6 +24,6 @@
       "sha256": "5b385fd2e64532cea54b5f744ab202c5aea47d5e774175ca9e0ec2f8abb974f7"
     }
   ],
-  "generationSha256": "f76f5700ddcfb0dfde94101e7ce826b8be218b1a7b9889a0bf0fadc2cd951f80",
+  "generationSha256": "39096e8273adcb37335ca8b78d7c253573660d6f6e6aeac5379eef26ef537867",
   "schemaVersion": 1
 }

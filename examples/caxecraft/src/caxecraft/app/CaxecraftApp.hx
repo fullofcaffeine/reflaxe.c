@@ -489,6 +489,8 @@ final class CaxecraftApp {
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotWorldListClicks())
 				rejectedEditCount++;
+			if (!editorScreen.applyPilotSecondCompanion())
+				rejectedEditCount++;
 			if (!editorScreen.applyPilotSelectFirstActor())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotOrbitCamera())

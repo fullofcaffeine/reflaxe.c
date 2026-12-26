@@ -9,6 +9,8 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorListPlaces;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
@@ -113,9 +115,9 @@ import raylib.Raylib;
  *
  * `test/ui_text_fit.py` stages the files, builds this program, and judges its
  * output. Of the editor, it measures the main screen, the More panel, the
- * messages, the Text workspace lines, and the question about unsaved work. The
- * other words of the details, the list of things, and the rule panels have no text
- * boxes yet.
+ * messages, the Text workspace lines, the question about unsaved work, and the
+ * fixed words of the list and the card. The words on the raygui buttons of the card
+ * and the rule panels have no text boxes yet.
  */
 final class UiTextFitProbe {
 	/** Text owner under test. */
@@ -399,6 +401,18 @@ final class UiTextFitProbe {
 					box("editor help", catalog.format(locale, message.messageId(), values), layout.sentence);
 			}
 		}
+		// A list with several parts has the least room for its title.
+		final list = editorListPlaces(layout, 200, 199);
+		box("world list title", catalog.text(locale, UiMessage.EditorWorldList), list.title);
+		final part = list.part;
+		if (part != null)
+			box("world list part", '${list.index + 1} / ${list.count}', part);
+		final card = editorCardPlaces(layout);
+		box("card tab", catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), editorButtonText(card.change, size, false));
+		box("card tab", catalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), editorButtonText(card.rules, size, false));
+		box("card without rules", catalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []),
+
+			CaxecraftEditorScreen.cardNoRulesText(layout, card.body.x, card.body.y, card.body.width));
 		final leave = editorLeaveLayout(width, height, 3);
 		final discard = editorLeaveLayout(width, height, 2);
 		box("leave title", catalog.text(locale, UiMessage.EditorUnsavedChanges), leave.title);

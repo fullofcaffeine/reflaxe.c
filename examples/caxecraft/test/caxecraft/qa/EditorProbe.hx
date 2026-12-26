@@ -6,10 +6,6 @@ import caxecraft.app.EditorLayout.EditorOpenPanel;
 import caxecraft.app.EditorLayout.EditorPanelFacts;
 import caxecraft.app.EditorLayout.EditorWorldCover;
 import caxecraft.app.EditorLayout.editorBlockStrip;
-import caxecraft.app.EditorLayout.editorConnectEnd;
-import caxecraft.app.EditorLayout.editorDetailsArea;
-import caxecraft.app.EditorLayout.editorDetailsRows;
-import caxecraft.app.EditorLayout.editorFirstRuleEnd;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMainArea;
@@ -17,6 +13,20 @@ import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
 import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorPlate.EditorCardPlaces;
+import caxecraft.app.EditorPlate.EditorCardTab;
+import caxecraft.app.EditorPlate.EditorPlatePage;
+import caxecraft.app.EditorPlate.EditorRuleRow;
+import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorChangeRows;
+import caxecraft.app.EditorPlate.editorListPlaces;
+import caxecraft.app.EditorPlate.editorPartOfRow;
+import caxecraft.app.EditorPlate.editorPlatePage;
+import caxecraft.app.EditorPlate.editorRowParts;
+import caxecraft.app.EditorPlate.editorRuleRowHeight;
+import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.nextEditorPlateWheel;
+import caxecraft.app.EditorPlate.restingEditorPlateWheel;
 import caxecraft.app.EditorLayout.EditorPicture;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.editorContrast;
@@ -146,6 +156,7 @@ import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
 import caxecraft.editor.EditorTerrainRefresh.forBatch as terrainRefreshForBatch;
 import caxecraft.editor.EditorTerrainRefresh.forCommand as terrainRefreshForCommand;
 import caxecraft.editor.EditorTerrainRefresh.forTerrainChange as terrainRefreshForTerrainChange;
+import caxecraft.editor.EditorObjectRename.renamedObject;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTextAuthoring.EditorTextDocument;
 import caxecraft.editor.EditorTextAuthoring.EditorTextDocumentOpenResult;
@@ -177,7 +188,6 @@ import caxecraft.editor.EditorViewport.commandFor as commandForTool;
 import caxecraft.editor.EditorViewport.boundsIntersectLayer;
 import caxecraft.editor.EditorViewport.clampLayer;
 import caxecraft.editor.EditorViewport.layout as layoutViewport;
-import caxecraft.editor.EditorViewport.inspectorVisible;
 import caxecraft.editor.EditorViewport.paletteCodeAt;
 import caxecraft.editor.EditorViewport.paletteCodeForBlock;
 import caxecraft.editor.EditorViewport.patchProjectedVoxel as patchPlanVoxel;
@@ -317,6 +327,7 @@ final class EditorProbe {
 		checkObjectMovement();
 		checkObjectRotation();
 		checkObjectRename();
+		checkRenamedChoice();
 		checkUnseenSpeakerEditing();
 		checkNamedObjectDelete();
 		checkCharacterTalk();
@@ -2305,12 +2316,11 @@ final class EditorProbe {
 			])
 				require(Lambda.exists(main, area -> area.x == button.x && area.y == button.y), '$place: a drawn button has no action');
 			checks += expectApart(main, screen, '$place main screen');
-			// The details can be open together with everything else on the main screen.
-			checks += expectApart(main.concat([editorDetailsArea(layout, true)]), screen, '$place main screen with details');
+			// The plate belongs to the Hand, so the row of blocks is never there together with it.
 			final withoutStrip = main.filter(area -> area.x != layout.strip.x || area.y != layout.strip.y);
-			checks += expectApart(withoutStrip.concat([editorDetailsArea(layout, false)]), screen, '$place main screen with tall details');
+			checks += expectApart(withoutStrip.concat([layout.details]), screen, '$place main screen with the plate');
 			if (window.millimetre == 0.0)
-				checks += checkDetailsRows(layout, place);
+				checks += checkPlate(layout, place);
 			checks += checkWorldCover(layout, place);
 			for (count in [1, 9, 24]) {
 				final strip = editorBlockStrip(layout, count, count - 1);
@@ -2360,8 +2370,8 @@ final class EditorProbe {
 			require(contrast >= 4.5, 'text ${StringTools.hex(pair.text.rgb(), 6)} on ${StringTools.hex(pair.surface.rgb(), 6)} has contrast $contrast');
 			checks++;
 		}
-		return checks + checkRing() + checkOpenPanel() + checkEditorPointer() + checkSlowPress() + checkPanelRest() + checkMovedButtons()
-			+ checkNativeWidgets() + checkTapLimit() + checkEditorHelp() + checkHelpDevice();
+		return checks + checkRing() + checkOpenPanel() + checkEditorPointer() + checkSlowPress() + checkPanelRest() + checkMovedButtons() + checkPlatePage()
+			+ checkPlateWheel() + checkNativeWidgets() + checkTapLimit() + checkEditorHelp() + checkHelpDevice();
 	}
 
 	/** Describe a world without any panel. */
@@ -2373,30 +2383,167 @@ final class EditorProbe {
 			bubble: bubble
 		};
 
-	/** Prove that every row of the details ends on their plate, also for the longest kind of thing. */
-	static function checkDetailsRows(layout:EditorLayout, place:String):Int {
+	/** Prove that the list, both sides of a card, and all rules have room on the plate. */
+	static function checkPlate(layout:EditorLayout, place:String):Int {
+		final card = editorCardPlaces(layout);
+		var checks = expectApart([card.name, card.close, card.change, card.rules, card.body], layout.details, '$place card');
+		checks += expectApart([card.previous, card.next, card.rows], card.body, '$place parts of the rules');
+		for (button in [card.close, card.change, card.rules])
+			require(button.width >= 36 && button.height >= 36, '$place: a button of the card is too small');
+		require(card.previous.width >= 36 && card.previous.height >= 32, '$place: the buttons of the parts are too small');
 		for (turns in [false, true])
 			for (resizes in [false, true]) {
-				final rows = editorDetailsRows(layout, turns, resizes);
-				final used = [rows.name, rows.place, rows.move];
+				final rows = editorChangeRows(layout, turns, resizes);
+				final used = [rows.place, rows.move];
 				if (turns)
 					used.push(rows.turn);
 				if (resizes)
 					used.push(rows.resize);
 				used.push(rows.actions);
+				used.push(rows.size);
 				used.push(rows.after);
 				for (index in 1...used.length)
-					require(used[index] - used[index - 1] >= (index == 2 ? 22 : 28), '$place: rows of the details lie on each other');
-				require(rows.after <= editorDetailsArea(layout, true).height, '$place: a button leaves the details');
+					require(used[index] - used[index - 1] >= 24, '$place: rows of the Change side lie on each other');
+				require(rows.after <= card.body.height, '$place: a row leaves the Change side');
 			}
-		// Only the large window has room for a rule. The small one ends after Connect.
-		final room = editorDetailsArea(layout, false).height - 12;
-		final zone = editorDetailsRows(layout, false, true);
-		if (layout.compact)
-			require(editorConnectEnd(zone) - 4 < room, '$place: the button Connect leaves the details');
-		else
-			require(editorFirstRuleEnd(zone, 3) < room, '$place: WHEN, IF, or DO of a rule leaves the details');
+		return checks + 9 + checkListParts(layout, place) + checkRuleParts(card, place);
+	}
+
+	/** Prove that every name of the list is in exactly one part, and that the wanted one shows. */
+	static function checkListParts(layout:EditorLayout, place:String):Int {
+		require(editorListPlaces(layout, 0, -1).names.length == 0
+			&& editorListPlaces(layout, 0, -1).count == 1, '$place: an empty list has names');
+		final fits = editorListPlaces(layout, 200, 0).names.length;
+		require(fits == (layout.compact ? 8 : 14), '$place: the list shows $fits names');
+		require(editorListPlaces(layout, fits, fits - 1).next == null, '$place: a list that fits has a button for more');
+		for (things in [1, fits, fits + 1, 200]) {
+			var seen = 0;
+			while (seen < things) {
+				final list = editorListPlaces(layout, things, seen);
+				require(list.first == seen && list.names.length > 0, '$place: the list of $things loses or repeats the name $seen');
+				for (row in 0...list.names.length)
+					require(editorListPlaces(layout, things, seen + row).index == list.index, '$place: the name ${seen + row} is not in its part');
+				final buttons = [list.close].concat(list.names);
+				final previous = list.previous;
+				final next = list.next;
+				require((previous != null && next != null && list.part != null) == (list.count > 1), '$place: a longer list has no buttons');
+				if (previous != null)
+					buttons.push(previous);
+				if (next != null)
+					buttons.push(next);
+				expectApart(buttons, layout.details, '$place list of $things');
+				require(list.title.x + list.title.width <= (next == null ? list.close.x : next.x)
+					&& (previous == null || list.title.x >= previous.x + previous.width),
+					'$place: the title of the list lies on a button');
+				seen += list.names.length;
+			}
+			require(seen == things, '$place: the list of $things has $seen names');
+		}
+		// A deleted last thing leaves the list at its end and does not send it back to the start.
+		require(editorListPlaces(layout, fits * 2, fits * 2).names.length == fits, '$place: the list left its end after a delete');
 		return 5;
+	}
+
+	/** Prove that every rule row, also a nested one, is in exactly one part and fits there. */
+	static function checkRuleParts(card:EditorCardPlaces, place:String):Int {
+		final zone = id("zone.parts");
+		function rule(name:String, actions:Int):FlowRule
+			return {
+				id: id(name),
+				priority: 1,
+				repeat: Once,
+				event: EnterZone(zone),
+				predicate: All([Always, AnyOf([Always, Not(Always)])]),
+				actions: [
+					for (_ in 0...actions)
+						ChooseSeeded(id("seed.parts"), [{weight: 1, actions: [SetObjective(OBJECTIVE, Active)]}])
+				]
+			};
+		final overlaps = [{first: zone, second: id("zone.other")}];
+		var counted = 0;
+		for (actions in [0, 1, 2, 3, 7, 12]) {
+			final rules = projectFlowRules([rule("rule.first", 1), rule("rule.middle", actions), rule("rule.last", 2)]);
+			final rows = editorRuleRows(zone, true, rules, overlaps, 5, true);
+			// The button to connect stands before the counted cards, a policy row belongs to each rule, and six rows are the last test.
+			require(rows.length == 1 + flowCardCount(zone, true, rules, overlaps) + rules.length + 6, '$place: the rules lose a row');
+			final parts = editorRowParts(rows, card);
+			var next = 0;
+			for (index in 0...parts.length) {
+				final part = parts[index];
+				require(part.first == next && part.count > 0, '$place: a part of the rules loses or repeats a row');
+				var height = 0;
+				for (row in part.first...part.first + part.count) {
+					height += editorRuleRowHeight(rows[row]);
+					require(editorPartOfRow(parts, row) == index, '$place: row $row of the rules is in another part');
+				}
+				require(height <= (parts.length == 1 ? card.body : card.rows).height, '$place: a rule card leaves the plate');
+				next += part.count;
+				if (next < rows.length)
+					require(!rows[next - 1].match(RuleNameRow(_)), '$place: the name of a rule stands alone');
+			}
+			require(next == rows.length
+				&& editorPartOfRow(parts, rows.length + 3) == parts.length - 1, '$place: the last rule card has no part');
+			counted++;
+		}
+		final short = editorRuleRows(zone, true, [], [], 0, false);
+		require(short.length == 2 && short[1].match(NoRulesRow) && editorRowParts(short, card).length == 1,
+			'$place: a zone without rules does not say so on one part');
+		// The steps of the last test may follow, but the sentence comes first.
+		final free = editorRuleRows(id("thing.free"), false, projectFlowRules([rule("rule.first", 1)]), overlaps, 1, false);
+		require(free.length == 2 && free[0].match(NoRulesRow), '$place: a thing without rules does not say so');
+		return counted + 2;
+	}
+
+	/** Prove that a notch of a mouse is one step, and that a swipe on a trackpad is only a few. */
+	static function checkPlateWheel():Int {
+		var wheel = nextEditorPlateWheel(restingEditorPlateWheel(), -1.0, 0.016);
+		require(wheel.step == 1, "one notch down does not show the next part");
+		wheel = nextEditorPlateWheel(wheel, -1.0, 0.016);
+		require(wheel.step == 0, "two quick notches turn two parts");
+		wheel = nextEditorPlateWheel(nextEditorPlateWheel(wheel, 0.0, 0.2), 1.0, 0.016);
+		require(wheel.step == -1, "a notch up after a moment does not show the part before");
+		wheel = restingEditorPlateWheel();
+		var steps = 0;
+		for (_ in 0...30) {
+			wheel = nextEditorPlateWheel(wheel, -0.4, 0.016);
+			steps += wheel.step;
+		}
+		require(steps >= 2 && steps <= 4, 'one swipe turned $steps parts');
+		wheel = nextEditorPlateWheel(nextEditorPlateWheel(restingEditorPlateWheel(), -0.9, 0.016), 0.2, 0.016);
+		require(wheel.step == 0 && wheel.moved > 0.0, "another direction does not start again");
+		return 5;
+	}
+
+	/** Prove which page the plate shows. A click in the world keeps the world large. */
+	static function checkPlatePage():Int {
+		final page = (build:Bool, hand:Bool, thing:Bool, open:Bool, list:Bool, refused:Bool) -> editorPlatePage({
+			buildActive: build,
+			handActive: hand,
+			thingChosen: thing,
+			placeChosen: !thing,
+			cardOpen: open,
+			listOpen: list,
+			nameRefused: refused
+		});
+		require(page(true, true, true, false, false, false) == NoPage, "a click in the world opened the card without a wish of the creator");
+		require(page(true, true, true, true, false, false) == CardPage, "an open card of a chosen thing does not show");
+		require(page(true, true, true, false, true, false) == ListPage && page(true, true, false, true, true, false) == ListPage,
+			"the open list does not show");
+		require(page(true, true, false, true, false, false) == PlacePage, "chosen blocks have no page");
+		require(page(false, true, true, false, false, false) == CardPage, "the plan does not open the card of a chosen thing");
+		require(page(true, false, true, true, false, false) == NoPage && page(true, false, true, false, true, false) == NoPage,
+			"another tool than the Hand keeps the plate");
+		require(page(true, false, true, false, true, true) == CardPage, "a refused name hides its field");
+		require(editorPlatePage({
+			buildActive: false,
+			handActive: true,
+			thingChosen: false,
+			placeChosen: false,
+			cardOpen: true,
+			listOpen: false,
+			nameRefused: true
+		}) == NoPage, "an empty card shows");
+		return 8;
 	}
 
 	/** Prove that nothing visible above the world lets a click through to a block. */
@@ -2521,22 +2668,25 @@ final class EditorProbe {
 		final details = editorLayout(1280, 720).details;
 		final x = details.x + 20;
 		final y = details.y + 200;
-		final list = picture(NoPanel, true, -1, -1);
-		final chosen = picture(NoPanel, true, 3, 6);
+		final list = picture(NoPanel, ListPage, ChangeTab, -1, -1);
+		final chosen = picture(NoPanel, CardPage, RulesTab, 3, 6);
 		require(editorPictureChanged(list, chosen), "a choice from the list is not a new picture");
-		require(editorPictureChanged(chosen, picture(NoPanel, true, 3, 5)), "a removed card is not a new picture");
+		require(editorPictureChanged(chosen, picture(NoPanel, CardPage, RulesTab, 3, 5)), "a removed card is not a new picture");
+		require(editorPictureChanged(picture(NoPanel, CardPage, ChangeTab, 3, -1), picture(NoPanel, CardPage, RulesTab, 3, -1)),
+			"the other side of a card is not a new picture");
 		require(editorPictureChanged(chosen, {
 			panel: NoPanel,
-			detailsShown: true,
+			page: CardPage,
+			tab: RulesTab,
 			chosen: 3,
 			placeChosen: true,
 			cards: 6
 		}), "the rows of a chosen place are not a new picture");
-		require(editorPictureChanged(chosen, picture(MorePanel, true, 3, 6))
-			&& editorPictureChanged(chosen, picture(NoPanel, false, 3, 6)),
-			"a panel or the end of the details is not a new picture");
+		require(editorPictureChanged(chosen, picture(MorePanel, CardPage, RulesTab, 3, 6))
+			&& editorPictureChanged(chosen, picture(NoPanel, NoPage, RulesTab, 3, 6)),
+			"a panel or the end of the plate is not a new picture");
 		require(!editorPictureChanged(chosen, chosen), "an equal picture stops quick clicks on the same button");
-		require(!editorPictureChanged(picture(NoPanel, false, 3, 6), picture(NoPanel, false, 5, 9)), "hidden details stop the pointer");
+		require(!editorPictureChanged(picture(NoPanel, NoPage, ChangeTab, 3, 6), picture(NoPanel, NoPage, RulesTab, 5, 9)), "a closed plate stops the pointer");
 		// The press chooses a name. The next frame shows the buttons of that thing below the mouse.
 		var pointer = pointerAfter(initialEditorPointer(), x, y, true);
 		require(nativeWidgetsMayPress(pointer, details), "the press on a name was lost");
@@ -2549,7 +2699,7 @@ final class EditorProbe {
 		pointer = pointerAfter(pointerAfter(pointer, x, y, true), x, y, false);
 		require(!nativeWidgetsMayPress(pointer, details), "a double click on a name pressed a button of the thing");
 		checkCardCount();
-		return 15;
+		return 16;
 	}
 
 	/** Prove which edits of a rule change the number of cards, also with more cards than fit. */
@@ -2576,10 +2726,11 @@ final class EditorProbe {
 	}
 
 	/** Describe one frame for the check of moved buttons. */
-	static function picture(panel:EditorOpenPanel, detailsShown:Bool, chosen:Int, cards:Int):EditorPicture
+	static function picture(panel:EditorOpenPanel, page:EditorPlatePage, tab:EditorCardTab, chosen:Int, cards:Int):EditorPicture
 		return {
 			panel: panel,
-			detailsShown: detailsShown,
+			page: page,
+			tab: tab,
 			chosen: chosen,
 			placeChosen: false,
 			cards: cards
@@ -3678,11 +3829,6 @@ final class EditorProbe {
 	 * caught before a graphical pilot has to diagnose it from pixels.
 	 */
 	static function checkViewport():Int {
-		require(!inspectorVisible(true, true, false, false), "Build selection opened the inspector without a creator request");
-		require(inspectorVisible(true, true, true, false), "Build details did not open the inspector");
-		require(inspectorVisible(true, false, false, true), "Build world list did not open the inspector");
-		require(inspectorVisible(false, true, false, false), "Plan selection did not show the precision inspector");
-		require(!inspectorVisible(false, false, false, false), "empty Plan opened an unused inspector");
 		final session = open(defaultEditorSettings());
 		expectApplied(session.apply(ResizeWorld({width: 4, height: 2, depth: 3})), WorldShape, "viewport world size");
 		expectApplied(session.apply(SetPaletteEntry(7, STONE)), Voxel, "viewport palette");
@@ -3856,7 +4002,7 @@ final class EditorProbe {
 			case _:
 				throw "trigger tool did not produce one canonical object command";
 		}
-		return 28;
+		return 23;
 	}
 
 	/**
@@ -5032,6 +5178,53 @@ final class EditorProbe {
 				}
 			}
 		require(found, "nested rule disappeared after the isolation check");
+	}
+
+	/** Names of all things in the order of the editor screen, where a new thing is the last one. */
+	static function shownNames(session:EditorSession):Array<ScenarioId>
+		return switch session.query(InspectPresentation) {
+			case PresentationObserved(_, value): [for (object in value.objects) object.id];
+			case _: throw "the editor returned another observation";
+		};
+
+	/** Names of all things in the order of a saved draft, which sorts them. */
+	static function draftNames(session:EditorSession):Array<ScenarioId>
+		return switch session.query(InspectDraft) {
+			case DraftObserved(_, value): [for (object in value.objects) object.id];
+			case _: throw "the editor returned another observation";
+		};
+
+	/** Find a thing again after Undo and Redo of its rename: place a trigger, name it, Undo, Redo. */
+	static function checkRenamedChoice():Void {
+		final session = open(defaultEditorSettings());
+		final placed = id("editor.trigger.n1");
+		final named = id("zone.mine");
+		expectApplied(session.apply(PutObject({
+			id: placed,
+			tags: [],
+			placement: TriggerZone({
+				origin: {x: 0, y: 0, z: 0},
+				size: {
+					width: 1,
+					height: 1,
+					depth: 1
+				}
+			})
+		})), Placement, "place a trigger");
+		expectApplied(session.apply(RenameObject(placed, named)), Placement, "name the trigger");
+		var before = shownNames(session);
+		expectHistory(session.undo(), Placement, "undo the name");
+		var found = renamedObject(named, before, draftNames(session));
+		require(found != null && found.text() == placed.text(), "Undo of a name loses the thing");
+		before = shownNames(session);
+		expectHistory(session.redo(), Placement, "redo the name");
+		found = renamedObject(placed, before, draftNames(session));
+		require(found != null && found.text() == named.text(), "Redo of a name loses the thing");
+		require(renamedObject(PLAYER, before, draftNames(session)) == null, "a thing that kept its name counts as renamed");
+		before = shownNames(session);
+		expectHistory(session.undo(), Placement, "undo the name again");
+		expectHistory(session.undo(), Placement, "undo the trigger");
+		require(renamedObject(named, before, draftNames(session)) == null, "a removed thing counts as renamed");
 	}
 
 	/** Prove a canonical object name and all object-role links change atomically. */

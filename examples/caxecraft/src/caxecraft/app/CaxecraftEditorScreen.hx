@@ -27,6 +27,7 @@ import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
 import caxecraft.content.CreatorWorldStore;
 import caxecraft.content.CreatorWorldStore.CreatorWorldSaveResult;
 import caxecraft.editor.CreatorWorldSession;
+import caxecraft.editor.EditorObjectRename.renamedObject;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
 import caxecraft.editor.EditorTerrainRefresh.forBatch as terrainRefreshForBatch;
@@ -147,7 +148,6 @@ import caxecraft.editor.EditorViewport.boundsIntersectLayer;
 import caxecraft.editor.EditorViewport.clampLayer;
 import caxecraft.editor.EditorViewport.commandFor as commandForTool;
 import caxecraft.editor.EditorViewport.layout as layoutPlan;
-import caxecraft.editor.EditorViewport.inspectorVisible as shouldShowInspector;
 import caxecraft.editor.EditorViewport.pointAt as pointAtPlan;
 import caxecraft.editor.EditorViewport.paletteCodeForBlock;
 import caxecraft.editor.EditorViewport.patchProjectedVoxel as patchPlanVoxel;
@@ -222,13 +222,6 @@ import caxecraft.scenario.ScenarioText;
 import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.EditorOpenPanel;
 import caxecraft.app.EditorLayout.editorBlockStrip;
-import caxecraft.app.EditorLayout.DETAILS_CONNECT_ROW;
-import caxecraft.app.EditorLayout.DETAILS_RULE_CARD_ROW;
-import caxecraft.app.EditorLayout.DETAILS_RULE_NAME_ROW;
-import caxecraft.app.EditorLayout.DETAILS_RULE_POLICY_ROW;
-import caxecraft.app.EditorLayout.DETAILS_SIZE_ROW;
-import caxecraft.app.EditorLayout.editorDetailsArea;
-import caxecraft.app.EditorLayout.editorDetailsRows;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMainArea;
@@ -239,6 +232,20 @@ import caxecraft.app.EditorLayout.editorPictureChanged;
 import caxecraft.app.EditorLayout.EditorPicture;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.EditorPlate.EditorCardTab;
+import caxecraft.app.EditorPlate.EditorPlatePage;
+import caxecraft.app.EditorPlate.EditorPlateWheel;
+import caxecraft.app.EditorPlate.EditorRuleRow;
+import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorChangeRows;
+import caxecraft.app.EditorPlate.editorListPlaces;
+import caxecraft.app.EditorPlate.editorPartOfRow;
+import caxecraft.app.EditorPlate.editorPlatePage;
+import caxecraft.app.EditorPlate.editorRowParts;
+import caxecraft.app.EditorPlate.editorRuleRowHeight;
+import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.nextEditorPlateWheel;
+import caxecraft.app.EditorPlate.restingEditorPlateWheel;
 import caxecraft.app.EditorPointer;
 import caxecraft.app.EditorPointer.EditorGesture;
 import caxecraft.app.EditorPointer.EditorPointerKind;
@@ -246,6 +253,7 @@ import caxecraft.app.EditorPointer.cancelEditorPointer;
 import caxecraft.app.EditorPointer.initialEditorPointer;
 import caxecraft.app.EditorPointer.nativeWidgetsMayPress;
 import caxecraft.app.EditorPointer.nextEditorPointer;
+import caxecraft.app.EditorPointer.pointsAt;
 import caxecraft.app.EditorPointer.restEditorPointer;
 import caxecraft.app.EditorPointer.tappedIn;
 import caxecraft.app.EditorWidgets.EditorIcon;
@@ -267,7 +275,6 @@ import caxecraft.app.EditorObjectRenderer.drawEditorObject;
 import caxecraft.app.EditorObjectRenderer.drawEditorAssetThumbnail;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
 import haxe.io.Bytes;
-import raygui.GuiListViewState;
 import raygui.GuiResult;
 import raygui.GuiTextBoxState;
 import raygui.Raygui;
@@ -400,7 +407,6 @@ final class CaxecraftEditorScreen {
 	var planProjection:Null<EditorViewportProjection>;
 	var objectGizmos:Array<EditorObjectGizmo>;
 	var objectVisuals:Array<EditorObjectVisual>;
-	var objectLabels:String;
 	var flowRuleCount:Int;
 	var flowRules:Array<EditorFlowRuleProjection>;
 	var zoneRuleLinks:Array<EditorZoneRuleProjection>;
@@ -476,8 +482,31 @@ final class CaxecraftEditorScreen {
 	var textDiagnostics:Array<ScenarioDiagnostic>;
 	var textNotice:EditorTextNotice;
 	final textLineEditor:Null<GuiTextBoxState>;
+
+	/** The card of the chosen thing is open. `platePage` tells what really shows. */
 	var detailsOpen:Bool;
+
+	/** The list of the world is in front of the card. */
 	var worldListOpen:Bool;
+
+	/** Side of the card. It stays while the creator goes from thing to thing. */
+	var cardTab:EditorCardTab;
+
+	/** X goes back to the list, because the card was opened there. */
+	var cardFromList:Bool;
+
+	/** Position of the thing that the visible part of the list holds. */
+	var listShown:Int;
+
+	/** Position of the row that the visible part of the rules holds. */
+	var ruleRowShown:Int;
+
+	/** Wheel movement over the plate that is not a whole step yet. */
+	var plateWheel:EditorPlateWheel;
+
+	/** New rule that the Rules side shows next. */
+	var ruleToShow:Null<ScenarioId>;
+
 	var environmentPanelOpen:Bool;
 	var environmentControl:EditorEnvironmentControl;
 	var environment:Null<ScenarioEnvironment>;
@@ -500,8 +529,6 @@ final class CaxecraftEditorScreen {
 	var previewTool:EditorTool;
 	var previewPaletteCode:Int;
 	var previewAllowed:Bool;
-
-	var objectList:GuiListViewState;
 
 	#if caxecraft_pilot
 	/** Newly dirty terrain chunks from the most recent incremental editor refresh. */
@@ -567,7 +594,6 @@ final class CaxecraftEditorScreen {
 		planProjection = null;
 		objectGizmos = [];
 		objectVisuals = [];
-		objectLabels = "";
 		flowRuleCount = 0;
 		flowRules = [];
 		zoneRuleLinks = [];
@@ -601,7 +627,8 @@ final class CaxecraftEditorScreen {
 		morePanelOpen = false;
 		lastPicture = {
 			panel: NoPanel,
-			detailsShown: false,
+			page: NoPage,
+			tab: ChangeTab,
 			chosen: -1,
 			placeChosen: false,
 			cards: -1
@@ -636,6 +663,12 @@ final class CaxecraftEditorScreen {
 		textLineEditor = GuiTextBoxState.create(EditorTextDocument.MAX_LINE_BYTES + 1);
 		detailsOpen = false;
 		worldListOpen = false;
+		cardTab = ChangeTab;
+		cardFromList = false;
+		listShown = 0;
+		ruleRowShown = 0;
+		ruleToShow = null;
+		plateWheel = restingEditorPlateWheel();
 		environmentPanelOpen = false;
 		environmentControl = firstEnvironmentControl();
 		environment = null;
@@ -648,7 +681,6 @@ final class CaxecraftEditorScreen {
 		previewTool = SelectTool;
 		previewPaletteCode = -1;
 		previewAllowed = false;
-		objectList = new GuiListViewState(-1);
 		worldName = GuiTextBoxState.create(64);
 		objectName = GuiTextBoxState.create(64);
 		objectNameTarget = null;
@@ -859,13 +891,15 @@ final class CaxecraftEditorScreen {
 		final mouse = Raylib.GetMousePosition();
 		final focused = Raylib.IsWindowFocused();
 		final chosen = selectedObjectIndex();
-		final cards = if (detailsOpen && chosen >= 0) {
+		final page = platePage();
+		final cards = if (page == CardPage && cardTab == RulesTab) {
 			final gizmo = objectGizmos[chosen];
 			flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
 		} else -1;
 		final picture:EditorPicture = {
 			panel: openPanel(),
-			detailsShown: detailsShown(),
+			page: page,
+			tab: cardTab,
 			chosen: chosen,
 			placeChosen: selection != null,
 			cards: cards
@@ -919,7 +953,7 @@ final class CaxecraftEditorScreen {
 		return worldOwnsPoint(layout, x, y, {
 			panel: openPanel(),
 			stripShown: stripShown(),
-			detailsShown: detailsShown(),
+			detailsShown: platePage() != NoPage,
 			bubble: sentencePlace
 		});
 
@@ -934,11 +968,11 @@ final class CaxecraftEditorScreen {
 	/**
 	 * The Hand shows two keys at the place of the row of blocks.
 	 *
-	 * A controller has no such keys. More Details and the list of the world need this
-	 * place for their own rows.
+	 * A controller has no such keys. The plate at the right side needs this place for
+	 * its own rows.
 	 */
 	function objectKeysShown():Bool
-		return activeTool == SelectTool && selectedObjectIndex() >= 0 && helpDevice != PadHelp && !flowWorldPickActive() && !detailsOpen && !worldListOpen;
+		return activeTool == SelectTool && selectedObjectIndex() >= 0 && helpDevice != PadHelp && !flowWorldPickActive() && platePage() == NoPage;
 
 	/** True while the row of blocks or the plate with the two keys covers its place. */
 	function stripShown():Bool
@@ -1055,10 +1089,11 @@ final class CaxecraftEditorScreen {
 		drawEditorButton(ui, resources, layout.save, SaveIcon, uiCatalog.text(locale, UiMessage.EditorSave), size, Cream, showsFocus(Save));
 		drawWorldName(layout, resources);
 		drawEditorButton(ui, resources, layout.play, PlayIcon, uiCatalog.text(locale, UiMessage.EditorTest), size + 4, Leaf, showsFocus(Play));
-		if (detailsShown() && openPanel() == NoPanel) {
-			final place = editorDetailsArea(layout, stripShown());
-			guardNativeWidgets(place);
-			drawInspector(locale, layout, place);
+		if (openPanel() == NoPanel) {
+			usePlateTap(layout);
+			turnPlatePart(layout);
+			guardNativeWidgets(layout.details);
+			drawPlate(locale, layout);
 			Raygui.Unlock();
 		}
 		drawEditorBench(resources, layout);
@@ -1217,8 +1252,8 @@ final class CaxecraftEditorScreen {
 		return switch target {
 			case Build: workspaceView == BuildView;
 			case Plan: workspaceView == PlanView;
-			case WorldList: worldListOpen;
-			case MoreDetails: detailsOpen;
+			case WorldList: platePage() == ListPage;
+			case MoreDetails: platePage() == CardPage || platePage() == PlacePage;
 			case CheckpointTool: activeTool == EditorTool.CheckpointTool;
 			case TriggerZoneTool: activeTool == EditorTool.TriggerZoneTool;
 			case _: false;
@@ -1833,144 +1868,224 @@ final class CaxecraftEditorScreen {
 		Raylib.DrawRectangleLines(left + inset, top + inset, size - inset * 2, size - inset * 2, Color.rgba(10, 24, 30));
 	}
 
-	/** Show only the properties and authored records that help the current task. */
-	function drawInspector(locale:LocaleCursor, layout:EditorLayout, place:HudRectangle):Void {
-		final left = place.x;
-		final top = place.y;
-		final width = place.width;
-		final height = place.height;
-		drawEditorDarkPlate(place, Slate);
-		ui.draw(uiCatalog.text(locale, UiMessage.EditorMoreDetails), left + 14, top + 12, 16, editorColor(Cream));
-		var cursorTop = top + 42;
-		final selected = selection;
-		if (selected != null) {
-			final point = selected.origin;
-			ui.draw(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
-			cursorTop += 22;
-			ui.draw('${point.x}, ${point.y}, ${point.z}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
-			cursorTop += 34;
-			final current = projection;
-			final paletteCode = current == null ? -1 : paletteCodeAtWorld(current, point.x, point.y, point.z);
-			ui.draw(uiCatalog.text(locale, UiMessage.EditorMaterial), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
-			cursorTop += 22;
-			ui.draw(paletteCode < 0 ? "-" : '$paletteCode', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
-			cursorTop += 34;
-			if (detailsOpen) {
-				ui.draw('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
-				cursorTop += 28;
-				ui.draw('${objectGizmos.length} / $flowRuleCount', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
-				cursorTop += 34;
-			}
-		}
-		final objectIndex = selectedObjectIndex();
-		if (objectIndex >= 0) {
-			final gizmo = objectGizmos[objectIndex];
-			syncObjectName(gizmo.id);
-			final yaw = switch gizmo.facing {
-				case ObjectYaw(yawDegrees): yawDegrees;
-				case NoObjectFacing: 0;
-			};
-			final turns = objectCanTurn(objectIndex);
-			final resizes = gizmo.kind == TriggerZoneGizmo;
-			final rows = editorDetailsRows(layout, turns, resizes);
-			cursorTop = top + rows.name;
-			final selectedName = objectName;
-			if (selectedName != null) {
-				final result = selectedName.draw(Rectangle.fromFloat(left + 14, cursorTop, width - 28, 30));
-				if (result.has(GuiResult.Pressed) && !selectedName.isEditing())
-					commitObjectName(selectedName.text());
-			} else
-				ui.draw(gizmo.id.text(), left + 14, cursorTop, 16, CaxecraftPalette.selection());
-			cursorTop = top + rows.place;
-			final placeWord = uiCatalog.text(locale, UiMessage.EditorCoordinates);
-			ui.draw(placeWord, left + 14, cursorTop + 2, 14, Color.rgba(126, 205, 209));
-			ui.draw('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 24 + ui.width(placeWord, 14), cursorTop, 18,
-				CaxecraftPalette.hudText());
-			drawObjectMoveControls(left + 14, top + rows.move, width - 28);
-			if (turns)
-				drawObjectRotationControls(left + 14, top + rows.turn, width - 28, yaw);
-			if (resizes)
-				drawTriggerResizeControls(left + 14, top + rows.resize, width - 28, {
-					width: Std.int(gizmo.width),
-					height: Std.int(gizmo.height),
-					depth: Std.int(gizmo.depth)
-				});
-			cursorTop = top + rows.actions;
-			final actionWidth = Std.int((width - 32) / 2);
-			if (Raygui.ButtonString(Rectangle.fromFloat(left + 14, cursorTop, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDuplicate))
-				.has(GuiResult.Pressed))
-				duplicateSelectedObject();
-			if (Raygui.ButtonString(Rectangle.fromFloat(left + 18 + actionWidth, cursorTop, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDelete))
-				.has(GuiResult.Pressed))
-				deleteSelectedObject();
-			cursorTop = top + rows.after;
-			if (detailsOpen) {
-				ui.draw('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
-				cursorTop += DETAILS_SIZE_ROW;
-				cursorTop = drawSelectedObjectFlowCards(locale, gizmo.id, gizmo.kind == TriggerZoneGizmo, left + 14, cursorTop, width - 28, top + height - 12);
-			}
-		}
-		if (worldListOpen) {
-			ui.draw(uiCatalog.text(locale, UiMessage.EditorWorldList), left + 14, cursorTop, 15, CaxecraftPalette.selection());
-			cursorTop += 24;
-			final listHeight = height - (cursorTop - top) - 14;
-			if (listHeight > 40) {
-				final result = objectList.drawString(Rectangle.fromFloat(left + 12, cursorTop, width - 24, listHeight), objectLabels);
-				applyWorldListResult(result);
-			}
+	/** Draw the one open page of the plate. `usePlateTap` answers its buttons. */
+	function drawPlate(locale:LocaleCursor, layout:EditorLayout):Void {
+		final page = platePage();
+		if (page == NoPage)
+			return;
+		drawEditorDarkPlate(layout.details, Slate);
+		switch page {
+			case ListPage:
+				drawWorldList(locale, layout);
+			case CardPage:
+				drawThingCard(locale, layout);
+			case PlacePage:
+				drawPlaceCard(locale, layout);
+			case NoPage:
 		}
 	}
 
-	/** Draw registry-backed cards for any selected object named by a rule. */
-	function drawSelectedObjectFlowCards(locale:LocaleCursor, objectId:ScenarioId, isZone:Bool, left:Int, top:Int, width:Int, bottom:Int):Int {
-		var cursor = top;
-		if (isZone && cursor + 34 < bottom) {
-			final connectLabel = uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []);
-			if (Raygui.ButtonString(Rectangle.fromFloat(left, cursor, width, 30), connectLabel).has(GuiResult.Pressed))
-				beginZoneConnection(objectId);
-			cursor += DETAILS_CONNECT_ROW;
+	/** Draw one part of the names of all things. */
+	function drawWorldList(locale:LocaleCursor, layout:EditorLayout):Void {
+		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorWorldList), list.title, editorColor(Cream));
+		final part = list.part;
+		if (part != null)
+			ui.drawIn('${list.index + 1} / ${list.count}', part, editorColor(Cream));
+		drawPageButton(list.previous, "<", layout);
+		drawPageButton(list.next, ">", layout);
+		drawEditorTextButton(ui, list.close, "X", layout.textSize, false, false);
+		final size = layout.compact ? 14 : 16;
+		for (row in 0...list.names.length) {
+			final place = list.names[row];
+			final chosen = list.first + row == selectedObjectIndex();
+			Raylib.DrawRectangle(place.x, place.y, place.width, place.height - 2, editorColor(chosen ? Sun : DarkBark));
+			ui.draw(shortEditorText(ui, objectGizmos[list.first + row].id.text(), size, place.width - 16), place.x
+				+ 8,
+				place.y
+				+ Std.int((place.height - 2 - size) / 2)
+				- 1, size, editorColor(chosen ? Ink : Cream));
 		}
-		for (overlap in flowOverlaps)
-			if (isZone && (overlap.first.text() == objectId.text() || overlap.second.text() == objectId.text())) {
-				if (cursor + 26 >= bottom)
-					return cursor;
-				Raylib.DrawRectangle(left, cursor, width, 22, Color.rgba(71, 48, 15));
-				ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]), left + 5,
-					cursor + 4, 11, Color.rgba(255, 211, 103));
-				cursor += 26;
-			}
-		for (rule in flowRules) {
-			if (!flowRuleReferencesObject(rule, objectId))
-				continue;
-			if (cursor + 20 < bottom) {
-				ui.draw(rule.ruleId.text(), left, cursor, 13, Color.rgba(236, 114, 255));
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, cursor - 3, 24, 20), "+").has(GuiResult.Pressed)) {
-					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
-					return cursor + DETAILS_RULE_NAME_ROW;
+	}
+
+	/** Draw the name of the chosen thing, the two tabs, and the open side. */
+	function drawThingCard(locale:LocaleCursor, layout:EditorLayout):Void {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return;
+		final gizmo = objectGizmos[index];
+		final card = editorCardPlaces(layout);
+		syncObjectName(gizmo.id);
+		drawEditorTextButton(ui, card.close, "X", layout.textSize, false, false);
+		drawEditorTextButton(ui, card.change, uiCatalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), layout.textSize,
+			cardTab == ChangeTab, false);
+		drawEditorTextButton(ui, card.rules, uiCatalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), layout.textSize,
+			cardTab == RulesTab, false);
+		final name = objectName;
+		if (name == null)
+			ui.draw(gizmo.id.text(), card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
+		else {
+			// raygui draws grey letters without a background, so they need a light one.
+			Raylib.DrawRectangle(card.name.x, card.name.y, card.name.width, card.name.height, editorColor(Cream));
+			final result = name.draw(Rectangle.fromFloat(card.name.x, card.name.y, card.name.width, card.name.height));
+			if (result.has(GuiResult.Pressed) && !name.isEditing())
+				commitObjectName(name.text());
+		}
+		switch cardTab {
+			case ChangeTab:
+				drawChangeTab(locale, layout, gizmo);
+			case RulesTab:
+				drawRulesTab(locale, layout, gizmo);
+		}
+	}
+
+	/** Draw the place and size of a thing with the buttons that change them. */
+	function drawChangeTab(locale:LocaleCursor, layout:EditorLayout, gizmo:EditorObjectGizmo):Void {
+		final body = editorCardPlaces(layout).body;
+		final left = body.x;
+		final top = body.y;
+		final width = body.width;
+		final yaw = switch gizmo.facing {
+			case ObjectYaw(yawDegrees): yawDegrees;
+			case NoObjectFacing: 0;
+		};
+		final turns = objectCanTurn(selectedObjectIndex());
+		final resizes = gizmo.kind == TriggerZoneGizmo;
+		final rows = editorChangeRows(layout, turns, resizes);
+		final placeWord = uiCatalog.text(locale, UiMessage.EditorCoordinates);
+		ui.draw(placeWord, left, top + rows.place + 2, 14, Color.rgba(126, 205, 209));
+		ui.draw('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 10 + ui.width(placeWord, 14), top + rows.place, 18,
+			CaxecraftPalette.hudText());
+		drawObjectMoveControls(left, top + rows.move, width);
+		if (turns)
+			drawObjectRotationControls(left, top + rows.turn, width, yaw);
+		if (resizes)
+			drawTriggerResizeControls(left, top + rows.resize, width, {
+				width: Std.int(gizmo.width),
+				height: Std.int(gizmo.height),
+				depth: Std.int(gizmo.depth)
+			});
+		ui.draw('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left, top + rows.size, 15, CaxecraftPalette.hudText());
+		final actionWidth = Std.int((width - 4) / 2);
+		if (Raygui.ButtonString(Rectangle.fromFloat(left, top + rows.actions, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDuplicate))
+			.has(GuiResult.Pressed))
+			duplicateSelectedObject();
+		else if (Raygui.ButtonString(Rectangle.fromFloat(left + 4 + actionWidth, top + rows.actions, actionWidth, 30),
+			uiCatalog.text(locale, UiMessage.EditorDelete))
+			.has(GuiResult.Pressed))
+			deleteSelectedObject();
+	}
+
+	/** Draw the place and size of chosen blocks. */
+	function drawPlaceCard(locale:LocaleCursor, layout:EditorLayout):Void {
+		final selected = selection;
+		if (selected == null)
+			return;
+		final card = editorCardPlaces(layout);
+		final left = card.name.x + 4;
+		final point = selected.origin;
+		final current = projection;
+		final paletteCode = current == null ? -1 : paletteCodeAtWorld(current, point.x, point.y, point.z);
+		drawEditorTextButton(ui, card.close, "X", layout.textSize, false, false);
+		var top = card.name.y + 8;
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorCoordinates), left, top, 14, Color.rgba(126, 205, 209));
+		top += 22;
+		ui.draw('${point.x}, ${point.y}, ${point.z}', left, top, 18, CaxecraftPalette.hudText());
+		top += 34;
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorMaterial), left, top, 14, Color.rgba(126, 205, 209));
+		top += 22;
+		ui.draw(paletteCode < 0 ? "-" : '$paletteCode', left, top, 18, CaxecraftPalette.hudText());
+		top += 34;
+		ui.draw('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left, top, 15, CaxecraftPalette.hudText());
+	}
+
+	/** List the rows on the Rules side of one thing. */
+	function ruleRowsOf(gizmo:EditorObjectGizmo):Array<EditorRuleRow>
+		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps, flowTrace.rows.length, flowTrace.truncated);
+
+	/** Draw the visible part of the rules that name one thing. */
+	function drawRulesTab(locale:LocaleCursor, layout:EditorLayout, gizmo:EditorObjectGizmo):Void {
+		final card = editorCardPlaces(layout);
+		final rows = ruleRowsOf(gizmo);
+		final wanted = ruleToShow;
+		ruleToShow = null;
+		if (wanted != null)
+			for (index in 0...rows.length)
+				switch rows[index] {
+					case RuleNameRow(rule) if (flowRules[rule].ruleId.text() == wanted.text()):
+						ruleRowShown = index;
+					case _:
 				}
-				cursor += DETAILS_RULE_NAME_ROW;
-			}
-			if (cursor + DETAILS_RULE_POLICY_ROW < bottom) {
-				if (drawFlowRulePolicyControls(locale, objectId, rule, left, cursor, width))
-					return cursor + DETAILS_RULE_POLICY_ROW;
-				cursor += DETAILS_RULE_POLICY_ROW;
-			}
-			for (card in rule.cards) {
-				if (cursor + DETAILS_RULE_CARD_ROW >= bottom)
-					return cursor;
-				final visual = flowCardVisual(locale, card);
-				Raylib.DrawRectangle(left, cursor, width, 30, Color.rgba(14, 31, 38));
-				Raylib.DrawRectangle(left + 6, cursor + 6, 18, 18, visual.color);
-				ui.draw(visual.keyword, left + 30, cursor + 7, 13, visual.color);
-				ui.draw(visual.summary, left + 88, cursor + 7, 13, CaxecraftPalette.hudText());
-				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, cursor, width))
-					return cursor + DETAILS_RULE_CARD_ROW;
-				drawFlowReferencePickers(objectId, rule.ruleId, card, left, cursor, width, flowCardControlWidth(card));
-				cursor += DETAILS_RULE_CARD_ROW;
-			}
-			cursor = drawNestedFlowCards(locale, objectId, rule.ruleId, rule.nestedCards, left, cursor, width, bottom);
+		final parts = editorRowParts(rows, card);
+		final index = editorPartOfRow(parts, ruleRowShown);
+		final room = parts.length == 1 ? card.body : card.rows;
+		if (parts.length > 1) {
+			drawPageButton(card.previous, "<", layout);
+			drawPageButton(card.next, ">", layout);
+			ui.drawCentered('${index + 1} / ${parts.length}', card.part.x + Std.int(card.part.width / 2), card.part.y, card.part.size, editorColor(Cream));
 		}
-		return drawFlowTraceOverlay(locale, left, cursor, width, bottom);
+		final part = parts[index];
+		var top = room.y;
+		for (row in part.first...part.first + part.count) {
+			// An edit replaces the rules, so the other rows wait for the next frame.
+			if (drawRuleRow(locale, layout, gizmo.id, rows[row], room.x, top, room.width))
+				return;
+			top += editorRuleRowHeight(rows[row]);
+		}
+	}
+
+	/** Place the sentence for a thing that no rule names inside its row. */
+	public static function cardNoRulesText(layout:EditorLayout, left:Int, top:Int, width:Int):HudTextBox
+		return textBox(left + 4, top + 4, width - 8, (layout.textSize + 4) * 2, layout.textSize, layout.textSize + 4, false);
+
+	/** Draw one row of the rules. Returns true when one of its buttons changed something. */
+	function drawRuleRow(locale:LocaleCursor, layout:EditorLayout, objectId:ScenarioId, row:EditorRuleRow, left:Int, top:Int, width:Int):Bool {
+		switch row {
+			case ConnectRow:
+				final connectLabel = uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []);
+				if (Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 30), connectLabel).has(GuiResult.Pressed)) {
+					beginZoneConnection(objectId);
+					return true;
+				}
+			case OverlapRow(index):
+				final overlap = flowOverlaps[index];
+				Raylib.DrawRectangle(left, top, width, 22, Color.rgba(71, 48, 15));
+				final text = uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]);
+				ui.draw(shortEditorText(ui, text, 11, width - 10), left + 5, top + 4, 11, Color.rgba(255, 211, 103));
+			case NoRulesRow:
+				ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []), cardNoRulesText(layout, left, top, width),
+					editorColor(Cream));
+			case RuleNameRow(index):
+				final rule = flowRules[index];
+				ui.draw(shortEditorText(ui, rule.ruleId.text(), 13, width - 34), left, top + 3, 13, Color.rgba(236, 114, 255));
+				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, top, 24, 20), "+").has(GuiResult.Pressed)) {
+					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
+					return true;
+				}
+			case RulePolicyRow(index):
+				return drawFlowRulePolicyControls(locale, objectId, flowRules[index], left, top, width);
+			case RuleCardRow(ruleIndex, cardIndex):
+				final rule = flowRules[ruleIndex];
+				final card = rule.cards[cardIndex];
+				final visual = flowCardVisual(locale, card);
+				Raylib.DrawRectangle(left, top, width, 30, Color.rgba(14, 31, 38));
+				Raylib.DrawRectangle(left + 6, top + 6, 18, 18, visual.color);
+				ui.draw(visual.keyword, left + 30, top + 7, 13, visual.color);
+				// The text ends at the plate, although buttons can still lie on a long one.
+				ui.draw(shortEditorText(ui, visual.summary, 13, width - 92), left + 88, top + 7, 13, CaxecraftPalette.hudText());
+				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, top, width))
+					return true;
+				drawFlowReferencePickers(objectId, rule.ruleId, card, left, top, width, flowCardControlWidth(card));
+			case NestedCardRow(ruleIndex, cardIndex):
+				final rule = flowRules[ruleIndex];
+				return drawNestedFlowCard(locale, objectId, rule.ruleId, rule.nestedCards[cardIndex], left, top, width);
+			case TraceRow(index):
+				Raylib.DrawRectangle(left, top, width, 18, Color.rgba(9, 23, 29));
+				ui.draw(shortEditorText(ui, flowTraceText(locale, flowTrace.rows[index]), 12, width - 12), left + 6, top + 2, 12, CaxecraftPalette.hudText());
+			case TraceCutRow:
+				ui.draw("…", left + 6, top + 2, 12, CaxecraftPalette.hudText());
+		}
+		return false;
 	}
 
 	/** Edit scheduling through the same typed rule command used by Text mode. */
@@ -1995,49 +2110,24 @@ final class CaxecraftEditorScreen {
 			&& commitFlowEdit(zone, rule.ruleId, SetRepeat(nextFlowRepeatPolicy(source.event, rule.repeat)));
 	}
 
-	/** Draw explicit editable rows for nested predicates and weighted actions. */
-	function drawNestedFlowCards(locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, cards:Array<EditorFlowNestedCard>, left:Int, top:Int, width:Int,
-			bottom:Int):Int {
-		var cursor = top;
-		for (card in cards) {
-			if (cursor + 30 >= bottom)
-				return cursor;
-			final visual = nestedFlowCardVisual(locale, card);
-			final inset = visual.depth * 12;
-			Raylib.DrawRectangle(left + inset, cursor, width - inset, 26, Color.rgba(11, 25, 31));
-			ui.draw("↳", left + inset + 5, cursor + 5, 13, visual.color);
-			ui.draw(visual.summary, left + inset + 24, cursor + 5, 12, CaxecraftPalette.hudText());
-			if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 50, cursor + 2, 47, 22),
-				uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-				.has(GuiResult.Pressed)) {
-				switch card {
-					case NestedIfFlowCard(path, _, _, _, _):
-						openFlowCardPanel(NestedIfFlowCardPanel(zone, rule, path.copy()));
-					case NestedDoFlowCard(parentActionIndex, choiceIndex, actionIndex, _, _, _, _, _):
-						openFlowCardPanel(NestedDoFlowCardPanel(zone, rule, parentActionIndex, choiceIndex, actionIndex));
-				}
-				return cursor + 30;
-			}
-			cursor += 30;
+	/** Draw one editable row for a nested condition or a weighted action. */
+	function drawNestedFlowCard(locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, card:EditorFlowNestedCard, left:Int, top:Int, width:Int):Bool {
+		final visual = nestedFlowCardVisual(locale, card);
+		final inset = visual.depth * 12;
+		Raylib.DrawRectangle(left + inset, top, width - inset, 26, Color.rgba(11, 25, 31));
+		ui.draw("↳", left + inset + 5, top + 5, 13, visual.color);
+		ui.draw(shortEditorText(ui, visual.summary, 12, width - inset - 78), left + inset + 24, top + 5, 12, CaxecraftPalette.hudText());
+		if (!Raygui.ButtonString(Rectangle.fromFloat(left + width - 50, top + 2, 47, 22),
+			uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
+			.has(GuiResult.Pressed))
+			return false;
+		switch card {
+			case NestedIfFlowCard(path, _, _, _, _):
+				openFlowCardPanel(NestedIfFlowCardPanel(zone, rule, path.copy()));
+			case NestedDoFlowCard(parentActionIndex, choiceIndex, actionIndex, _, _, _, _, _):
+				openFlowCardPanel(NestedDoFlowCardPanel(zone, rule, parentActionIndex, choiceIndex, actionIndex));
 		}
-		return cursor;
-	}
-
-	/** Draw the latest non-empty ordinary-engine trace under the selected cards. */
-	function drawFlowTraceOverlay(locale:LocaleCursor, left:Int, top:Int, width:Int, bottom:Int):Int {
-		var cursor = top;
-		for (row in flowTrace.rows) {
-			if (cursor + 20 >= bottom)
-				return cursor;
-			Raylib.DrawRectangle(left, cursor, width, 18, Color.rgba(9, 23, 29));
-			ui.draw(flowTraceText(locale, row), left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
-			cursor += 20;
-		}
-		if (flowTrace.truncated && cursor + 20 < bottom) {
-			ui.draw("…", left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
-			cursor += 20;
-		}
-		return cursor;
+		return true;
 	}
 
 	/** Format stable trace IDs with localized card keywords and technical symbols. */
@@ -3053,9 +3143,9 @@ final class CaxecraftEditorScreen {
 			case TriggerZoneTool:
 				setActiveTool(EditorTool.TriggerZoneTool);
 			case MoreDetails:
-				detailsOpen = !detailsOpen;
+				toggleCard();
 			case WorldList:
-				worldListOpen = !worldListOpen;
+				toggleWorldList();
 			case BlockStrip:
 				chooseBlock(chosenBlock() + 1);
 			case More:
@@ -3159,25 +3249,212 @@ final class CaxecraftEditorScreen {
 		objectNameRefused = false;
 	}
 
+	/** Name the page that the plate at the right side shows now. */
+	function platePage():EditorPlatePage
+		return editorPlatePage({
+			buildActive: workspaceView == BuildView,
+			handActive: activeTool == SelectTool,
+			thingChosen: selectedObjectIndex() >= 0,
+			placeChosen: selection != null,
+			cardOpen: detailsOpen,
+			listOpen: worldListOpen,
+			nameRefused: objectNameRefused
+		});
+
+	/** Open the list, or close it again. A refused name keeps its card open. */
+	function toggleWorldList():Void {
+		if (!commitOpenObjectName())
+			return;
+		if (platePage() == ListPage)
+			closePlate();
+		else {
+			setActiveTool(EditorTool.SelectTool);
+			detailsOpen = false;
+			cardFromList = false;
+			worldListOpen = true;
+			if (selectedObjectIndex() >= 0)
+				listShown = selectedObjectIndex();
+		}
+	}
+
+	/** Open the card of what is chosen, or close it. Without a choice, the list helps to choose. */
+	function toggleCard():Void {
+		if (!commitOpenObjectName())
+			return;
+		final page = platePage();
+		if (page == CardPage || page == PlacePage)
+			closePlatePage();
+		else if (selectedObjectIndex() < 0 && selection == null) {
+			if (page != ListPage)
+				toggleWorldList();
+		} else
+			openCard(false);
+	}
+
+	/** Show the card of the chosen thing. `fromList` lets X go back to the list. */
+	function openCard(fromList:Bool):Void {
+		setActiveTool(EditorTool.SelectTool);
+		detailsOpen = true;
+		worldListOpen = false;
+		cardFromList = fromList;
+	}
+
+	/** Show the rules of the chosen thing after one of them changed. */
+	function showRules():Void {
+		detailsOpen = true;
+		worldListOpen = false;
+		cardTab = RulesTab;
+	}
+
+	/** Close the list and the card, and do not go back to either of them. */
+	function closePlate():Void {
+		detailsOpen = false;
+		worldListOpen = false;
+		cardFromList = false;
+	}
+
 	/**
-	 * True while the details of the chosen thing cover the right side of the world.
+	 * Do what X and Escape do on the open page.
 	 *
-	 * A refused name always opens them, because the creator must see the field to
-	 * repair it.
+	 * A card from the list goes back to the list. The plan always shows the card of a
+	 * chosen thing, so closing a page there also ends the choice. A name that is still being
+	 * typed is applied first, and a refused one keeps its card open.
+	 *
+	 * While a rule waits for a thing, X and Escape only end this waiting and show the
+	 * rules again.
 	 */
-	function detailsShown():Bool {
-		final hasSelection = selection != null || selectedObjectIndex() >= 0;
-		return shouldShowInspector(workspaceView == BuildView, hasSelection, detailsOpen, worldListOpen) || objectNameRefused;
+	function closePlatePage():Void {
+		if (!commitOpenObjectName())
+			return;
+		if (flowWorldPickActive()) {
+			flowWorldPickMode = NoFlowWorldPick;
+			showRules();
+			return;
+		}
+		final page = platePage();
+		final goesBack = cardFromList && (page == CardPage || page == PlacePage);
+		closePlate();
+		if (goesBack)
+			worldListOpen = true;
+		else if (workspaceView == PlanView)
+			changeSelection(NoEditorSelection);
+	}
+
+	/**
+	 * Answer a finished tap on a button or a name of the plate.
+	 *
+	 * The tap is used up then, so the ready-made buttons of raygui, which can lie at the
+	 * same place of the next page, do not see it.
+	 */
+	function usePlateTap(layout:EditorLayout):Void {
+		if (pointer.gesture != EditorGesture.Tap)
+			return;
+		final used = switch platePage() {
+			case NoPage: false;
+			case ListPage: useListTap(layout);
+			case CardPage: useCardTap(layout);
+			case PlacePage:
+				final closes = tappedIn(pointer, editorCardPlaces(layout).close);
+				if (closes)
+					closePlatePage();
+				closes;
+		};
+		if (used)
+			pointer = cancelEditorPointer(pointer);
+	}
+
+	/** Answer one tap on the list. True means that the tap hit something. */
+	function useListTap(layout:EditorLayout):Bool {
+		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		final previous = list.previous;
+		final next = list.next;
+		if (tappedIn(pointer, list.close)) {
+			closePlatePage();
+			return true;
+		}
+		if (previous != null && tappedIn(pointer, previous)) {
+			turnList(layout, -1, true);
+			return true;
+		}
+		if (next != null && tappedIn(pointer, next)) {
+			turnList(layout, 1, true);
+			return true;
+		}
+		for (row in 0...list.names.length)
+			if (tappedIn(pointer, list.names[row])) {
+				focusedControl = EditorFocusTarget.WorldList;
+				chooseThing(list.first + row);
+				return true;
+			}
+		return false;
+	}
+
+	/** Answer one tap on the card, except on the buttons of raygui. */
+	function useCardTap(layout:EditorLayout):Bool {
+		final card = editorCardPlaces(layout);
+		if (tappedIn(pointer, card.close)) {
+			closePlatePage();
+			return true;
+		}
+		for (tab in [ChangeTab, RulesTab])
+			if (tappedIn(pointer, tab == ChangeTab ? card.change : card.rules)) {
+				cardTab = tab;
+				return true;
+			}
+		if (cardTab != RulesTab)
+			return false;
+		for (step in [-1, 1])
+			if (tappedIn(pointer, step < 0 ? card.previous : card.next))
+				return turnRules(layout, step, true);
+		return false;
+	}
+
+	/** Turn the parts of the open page with the mouse wheel, and stop at the first and the last. */
+	function turnPlatePart(layout:EditorLayout):Void {
+		final over = Raylib.IsWindowFocused() && pointsAt(pointer, layout.details);
+		plateWheel = nextEditorPlateWheel(plateWheel, over ? Raylib.GetMouseWheelMove().toFloat() : 0.0, Raylib.GetFrameTime().toFloat());
+		if (plateWheel.step == 0)
+			return;
+		switch platePage() {
+			case ListPage:
+				turnList(layout, plateWheel.step, false);
+			case CardPage if (cardTab == RulesTab):
+				turnRules(layout, plateWheel.step, false);
+			case _:
+		}
+	}
+
+	/** Show the part of the list before or after this one. With `around`, the first follows the last. */
+	function turnList(layout:EditorLayout, step:Int, around:Bool):Void {
+		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		if (!around && (step < 0 ? list.index == 0 : list.index == list.count - 1))
+			return;
+		listShown = if (step < 0) list.first == 0 ? objectGizmos.length - 1 : list.first
+			- 1; else list.index == list.count - 1 ? 0 : list.first + list.names.length;
+	}
+
+	/** Show other rules of the chosen thing. False means that all of them already show. */
+	function turnRules(layout:EditorLayout, step:Int, around:Bool):Bool {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return false;
+		final parts = editorRowParts(ruleRowsOf(objectGizmos[index]), editorCardPlaces(layout));
+		if (parts.length < 2)
+			return false;
+		final next = editorPartOfRow(parts, ruleRowShown) + step;
+		if (around || (next >= 0 && next < parts.length))
+			ruleRowShown = parts[(next + parts.length) % parts.length].first;
+		return true;
 	}
 
 	/**
 	 * Apply a typed object name when its field is no longer drawn.
 	 *
-	 * Another view or closed details can hide the field while text is open. A
+	 * Another tool or a closed card can hide the field while text is open. A
 	 * hidden field must not take the keys. A refused name opens the field again.
 	 */
 	function finishHiddenObjectName():Void {
-		if (!detailsShown() && isTyping(objectName))
+		if (platePage() != CardPage && isTyping(objectName))
 			commitOpenObjectName();
 	}
 
@@ -3269,12 +3546,8 @@ final class CaxecraftEditorScreen {
 			restoreObjectName();
 			return StayInEditor;
 		}
-		if (detailsOpen) {
-			detailsOpen = false;
-			return StayInEditor;
-		}
-		if (worldListOpen) {
-			worldListOpen = false;
+		if (platePage() != NoPage || flowWorldPickActive()) {
+			closePlatePage();
 			return StayInEditor;
 		}
 		return requestLeave();
@@ -3364,6 +3637,10 @@ final class CaxecraftEditorScreen {
 	function openAssetBrowser():Void {
 		if (textWorkspaceOpen && !closeTextWorkspace())
 			return;
+		if (!commitOpenObjectName())
+			return;
+		closePlate();
+		flowWorldPickMode = NoFlowWorldPick;
 		objectGrab = NoObjectGrab;
 		assetBrowserOpen = true;
 		focusedControl = EditorFocusTarget.CatalogObjectTool;
@@ -3596,11 +3873,22 @@ final class CaxecraftEditorScreen {
 		}
 	}
 
-	/** Choose one creation card while preserving the current semantic selection. */
+	/**
+	 * Choose a tool and keep what is selected.
+	 *
+	 * The plate belongs to the Hand, so every other tool closes it. A name that is being
+	 * typed there is applied first, and a refused one keeps the Hand and its card.
+	 */
 	function setActiveTool(tool:EditorTool):Void {
-		activeTool = tool;
-		if (tool != SelectTool)
+		if (tool != SelectTool) {
+			if (!commitOpenObjectName())
+				return;
+			closePlate();
+			// The next click would add a rule that this tool cannot show.
+			flowWorldPickMode = NoFlowWorldPick;
 			objectGrab = NoObjectGrab;
+		}
+		activeTool = tool;
 		invalidatePreview();
 	}
 
@@ -3610,7 +3898,7 @@ final class CaxecraftEditorScreen {
 			case NoBuildHotbarAction:
 			case SelectBuildHotbarTool(tool):
 				setActiveTool(tool);
-				focusedControl = controlOfTool(tool);
+				focusedControl = controlOfTool(activeTool);
 			case OpenBuildAssetBrowser:
 				openAssetBrowser();
 		}
@@ -3671,48 +3959,18 @@ final class CaxecraftEditorScreen {
 		return world.hasUnsavedChanges() || (document != null && document.isDirty());
 	}
 
-	/**
-	 * Choose the thing whose name was clicked in the World List.
-	 *
-	 * The answer is the same as for a click on the thing itself: a waiting rule card
-	 * takes it, or else it becomes the chosen thing.
-	 *
-	 * A list reports a click as `Changed`, not as `Pressed` like a button. A click
-	 * on the marked name makes raygui remove the mark. The thing stays chosen
-	 * then, so the mark comes back. It also comes back to the old name when a
-	 * refused name in the open name field keeps the old thing chosen.
-	 */
-	function applyWorldListResult(result:GuiResult):Void {
-		if (!result.has(GuiResult.Changed))
-			return;
-		focusedControl = EditorFocusTarget.WorldList;
-		final index = objectList.activeIndex();
-		if (index >= 0 && index < objectGizmos.length)
-			chooseThing(index);
-		markChosenRow();
-	}
-
-	/** Give the clicked thing to a waiting rule card, or choose it. */
+	/** Give the thing with the tapped name to a waiting rule card, or open its card. */
 	function chooseThing(index:Int):Void {
 		final id = objectGizmos[index].id;
 		if (!flowWorldPickActive()) {
 			selectObject(id);
+			if (selectedObjectIndex() == index)
+				openCard(true);
 			return;
 		}
 		final picked = presentationObject(id);
 		if (picked != null)
 			applyFlowObjectPick(picked);
-	}
-
-	/**
-	 * Mark the chosen thing in the World List, or no name.
-	 *
-	 * This does not scroll the list, so the marked name can be out of view. raygui
-	 * itself goes back to the first name when the kept place is behind the end.
-	 */
-	function markChosenRow():Void {
-		if (objectList.activeIndex() != selectedObjectGizmoIndex)
-			objectList = new GuiListViewState(selectedObjectGizmoIndex, objectList.firstVisibleIndex());
 	}
 
 	/**
@@ -3855,7 +4113,7 @@ final class CaxecraftEditorScreen {
 		setWorkspaceView(BuildView);
 		setActiveTool(EditorTool.SelectTool);
 		objectGrab = NoObjectGrab;
-		detailsOpen = true;
+		showRules();
 		notice = Ready;
 	}
 
@@ -3868,7 +4126,7 @@ final class CaxecraftEditorScreen {
 		setWorkspaceView(BuildView);
 		setActiveTool(EditorTool.SelectTool);
 		objectGrab = NoObjectGrab;
-		detailsOpen = true;
+		showRules();
 		notice = Ready;
 	}
 
@@ -3905,14 +4163,7 @@ final class CaxecraftEditorScreen {
 						notice = Invalid;
 						false;
 					} else
-						commitFlowRule(zone, connectZone({
-							ruleId: nextZoneConnectionRuleId(zone, draft.ruleIds),
-							priority: 0,
-							repeat: Once,
-							zone: zone,
-							predicate: Always,
-							actions: [Spawn(object.id)]
-						}));
+						connectZoneWith(zone, nextZoneConnectionRuleId(zone, draft.ruleIds), object.id);
 				}
 			case ReplaceFlowReferenceWorldPick(zone, ruleId, card, referenceIndex, revision):
 				final rule = current.revision() == revision ? currentFlowRule(ruleId) : null;
@@ -3924,6 +4175,7 @@ final class CaxecraftEditorScreen {
 					case FlowRuleAuthored(next): commitFlowRule(zone, next);
 					case FlowRuleUnchanged:
 						flowWorldPickMode = NoFlowWorldPick;
+						showRules();
 						notice = Ready;
 						true;
 					case FlowRuleAuthoringRejected(_):
@@ -3931,6 +4183,21 @@ final class CaxecraftEditorScreen {
 						false;
 				}
 		};
+	}
+
+	/** Add the rule of one new connection and show it, also behind many older rules. */
+	function connectZoneWith(zone:ScenarioId, rule:ScenarioId, target:ScenarioId):Bool {
+		final added = commitFlowRule(zone, connectZone({
+			ruleId: rule,
+			priority: 0,
+			repeat: Once,
+			zone: zone,
+			predicate: Always,
+			actions: [Spawn(target)]
+		}));
+		if (added)
+			ruleToShow = rule;
+		return added;
 	}
 
 	/** Reject a picker whose target changed while the creator was in the world. */
@@ -3951,10 +4218,11 @@ final class CaxecraftEditorScreen {
 				notice = Ready;
 				refreshProjection(false, KeepTerrain);
 				selectObject(zone);
-				detailsOpen = true;
+				showRules();
 				true;
 			case MutationUnchanged(_, _):
 				flowWorldPickMode = NoFlowWorldPick;
+				showRules();
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
@@ -4027,7 +4295,6 @@ final class CaxecraftEditorScreen {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
 				syncSelection(current.selectedBounds());
-				detailsOpen = false;
 				notice = noticeAfterDelete(current, id);
 				refreshProjection(false, KeepTerrain);
 			case MutationUnchanged(_, _):
@@ -4128,13 +4395,21 @@ final class CaxecraftEditorScreen {
 		objectGrab = nextObjectGrab(objectGrab, candidate, grabPressed, false);
 	}
 
+	/**
+	 * Take back the last step.
+	 *
+	 * A name that is still being typed becomes a step first, so Redo can bring it back.
+	 * A refused name stops here and stays in its field, also when the press on the button
+	 * already ended the typing. Undo could take the thing away together with the text.
+	 */
 	function undo():Void {
 		final current = session;
-		if (current == null)
+		if (current == null || !commitOpenObjectName())
 			return;
 		switch current.mutate({baseRevision: current.revision(), mutation: Undo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
+				keepChoiceAfterRename(current);
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
 				notice = Ready;
@@ -4146,13 +4421,35 @@ final class CaxecraftEditorScreen {
 		}
 	}
 
+	/**
+	 * Keep a thing chosen when Undo or Redo only gave it another name.
+	 *
+	 * The session finds the chosen thing by its name, so it loses the choice, and the
+	 * card would close. The projected things are still the ones from before the step here.
+	 */
+	function keepChoiceAfterRename(current:EditorSession):Void {
+		final chosen = selectedObjectIndex();
+		final lost = switch current.selectionSnapshot() {
+			case NoEditorSelection: chosen >= 0;
+			case VoxelSelection(_) | NodeSelection(_): false;
+		};
+		final draft = lost ? currentDraftScenario() : null;
+		if (draft == null)
+			return;
+		final name = renamedObject(objectGizmos[chosen].id, [for (gizmo in objectGizmos) gizmo.id], [for (object in draft.objects) object.id]);
+		if (name != null)
+			current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(name))});
+	}
+
+	/** Repeat the last step that Undo took back. A name being typed becomes a step first; see `undo`. */
 	function redo():Void {
 		final current = session;
-		if (current == null)
+		if (current == null || !commitOpenObjectName())
 			return;
 		switch current.mutate({baseRevision: current.revision(), mutation: Redo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
+				keepChoiceAfterRename(current);
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
 				notice = Ready;
@@ -4264,6 +4561,8 @@ final class CaxecraftEditorScreen {
 				flowWorldPickMode = NoFlowWorldPick;
 				objectNameRefused = false;
 				notice = Ready;
+				// The old name is gone. Without this choice, its card would close for a moment.
+				current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(after))});
 				refreshProjection(false, KeepTerrain);
 				selectObject(after);
 				objectNameTarget = after;
@@ -4275,8 +4574,9 @@ final class CaxecraftEditorScreen {
 			case MutationRejected(_, _):
 				// The typed name stays in the field, so the creator can repair it.
 				objectNameRefused = true;
-				// Build hides the field while the details are closed.
+				// Its field is on the card, so the card must show.
 				detailsOpen = true;
+				worldListOpen = false;
 				objectGrab = NoObjectGrab;
 				notice = InvalidReason(UiMessage.EditorObjectNameRefused);
 				false;
@@ -4288,7 +4588,7 @@ final class CaxecraftEditorScreen {
 		worldPrompt = NoBuildTarget;
 		final left = 10;
 		final top = layout.ivvy.y + layout.ivvy.height + 8;
-		final width = (detailsShown() ? layout.details.x : layout.world.width) - 10 - left;
+		final width = (platePage() != NoPage ? layout.details.x : layout.world.width) - 10 - left;
 		final height = (blocksShown() ? layout.strip.y : layout.bench.y) - 10 - top;
 		var currentPlan = planProjection;
 		if (currentPlan == null || width <= 0 || height <= 0)
@@ -4914,7 +5214,9 @@ final class CaxecraftEditorScreen {
 			case ToolSelectionReady(bounds):
 				final selected = changeSelection(VoxelSelection(bounds));
 				if (selected) {
+					// The list stays, but a card gives its place back to the world.
 					detailsOpen = false;
+					cardFromList = false;
 					invalidatePreview();
 				}
 				selected;
@@ -4986,7 +5288,6 @@ final class CaxecraftEditorScreen {
 			editLayerY = 0;
 			objectGizmos = [];
 			objectVisuals = [];
-			objectLabels = "";
 			flowRuleCount = 0;
 			flowRules = [];
 			zoneRuleLinks = [];
@@ -5087,10 +5388,6 @@ final class CaxecraftEditorScreen {
 			zoneRuleLinks = draft.zoneRuleLinks;
 			flowOverlaps = draft.flowOverlaps;
 			lostTalk = draft.lostTalk;
-			final labels:Array<String> = [];
-			for (gizmo in objectGizmos)
-				labels.push(gizmo.id.text());
-			objectLabels = labels.join(";");
 			syncSelection(current.selectedBounds());
 		}
 		invalidatePreview();
@@ -5127,6 +5424,7 @@ final class CaxecraftEditorScreen {
 	function syncSelection(value:Null<VoxelBounds>):Void {
 		selection = value;
 		selectionGizmo = value == null ? null : projectSelection(value);
+		final before = selectedObjectGizmoIndex;
 		selectedObjectGizmoIndex = if (value != null) -1; else {
 			final current = session;
 			if (current == null)
@@ -5141,7 +5439,17 @@ final class CaxecraftEditorScreen {
 		final named = objectNameTarget;
 		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
 			forgetObjectName();
-		markChosenRow();
+		if (selectedObjectGizmoIndex != before) {
+			ruleRowShown = 0;
+			if (selectedObjectGizmoIndex >= 0)
+				listShown = selectedObjectGizmoIndex;
+		}
+		// The thing of an open card can go away. A card from the list goes back to it.
+		if (value == null && selectedObjectGizmoIndex < 0 && detailsOpen) {
+			detailsOpen = false;
+			worldListOpen = cardFromList;
+			cardFromList = false;
+		}
 	}
 
 	/** Combine copied non-terrain details with the retained world projection. */
@@ -5603,8 +5911,15 @@ final class CaxecraftEditorScreen {
 		duplicateSelectedObject();
 		if (!pilotRefuseSelectedName())
 			return false;
-		// Undo removes the copy together with its refused name.
+		// Undo leaves a refused name in its field. After Escape it removes the copy.
+		final copies = objectGizmos.length;
 		undo();
+		if (objectGizmos.length != copies || !objectNameRefused || name.text() != "wrong name")
+			return false;
+		restoreObjectName();
+		undo();
+		if (objectGizmos.length != copies - 1)
+			return false;
 		if (!pilotSelectsAndSaves(other))
 			return false;
 		// Delete does the same.
@@ -5625,10 +5940,15 @@ final class CaxecraftEditorScreen {
 		if (!pilotRefuseSelectedName())
 			return false;
 		redo();
-		if (!pilotSelectsAndSaves(other))
+		if (!objectNameRefused)
+			return false;
+		restoreObjectName();
+		redo();
+		if (objectIndex(copy) >= 0 || !pilotSelectsAndSaves(other))
 			return false;
 		selectObject(before);
 		syncObjectName(before);
+		setActiveTool(EditorTool.SelectTool);
 		detailsOpen = true;
 		if (!name.replace("typed.name"))
 			return false;
@@ -5644,7 +5964,7 @@ final class CaxecraftEditorScreen {
 		name.setEditing(true);
 		finishHiddenObjectName();
 		// A refused name brings its field back.
-		if (!detailsShown() || name.text() != "wrong name" || !name.replace(before.text()))
+		if (platePage() != CardPage || name.text() != "wrong name" || !name.replace(before.text()))
 			return false;
 		return requestSave() && objectIndex(before) >= 0 && !objectNameRefused;
 	}
@@ -5883,6 +6203,18 @@ final class CaxecraftEditorScreen {
 			|| focusedControl != EditorFocusTarget.CatalogObjectTool
 			|| activeRecipeFor(EditorTool.CatalogObjectTool) == null)
 			return false;
+		return pilotPlacesChosenAsset();
+	}
+
+	/** Put the chosen catalog thing on the first ground that takes it. */
+	function pilotPlacesChosenAsset():Bool
+		return pilotPlacesThing(EditorTool.CatalogObjectTool);
+
+	/** Use one tool on the first ground that takes its thing. */
+	function pilotPlacesThing(tool:EditorTool):Bool {
+		final current = projection;
+		if (current == null)
+			return false;
 		var z = current.depth - 1;
 		while (z >= 0) {
 			var x = current.width - 1;
@@ -5890,7 +6222,7 @@ final class CaxecraftEditorScreen {
 				final y = surfaceTopAt(current, x, z) + 1;
 				if (y >= 0 && y < current.height) {
 					final point:VoxelPoint = {x: x, y: y, z: z};
-					if (applyToolAt(EditorTool.CatalogObjectTool, point))
+					if (applyToolAt(tool, point))
 						return true;
 				}
 				x--;
@@ -5909,65 +6241,215 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
-	 * Click the last and the first name of the World List, then the first again.
+	 * Go through the list and the card with real taps on their buttons.
 	 *
-	 * The pilot sets the mark as raygui leaves it after a click, and sends the
-	 * result that the pinned `GuiListView` returns. The native raygui consumer
-	 * makes real clicks and checks both facts. The end of such a click must not
-	 * press a button of the chosen thing; see `editorPictureChanged`.
+	 * The pilot moves only the mouse. The places of the buttons, the answers to a tap,
+	 * and the page after it are the ones of the ordinary editor. The end of a tap on a
+	 * name must not press a button of the card; see `editorPictureChanged`.
 	 */
 	public function applyPilotWorldListClicks():Bool {
 		final last = objectGizmos.length - 1;
+		final focused = focusedControl;
+		final layout = editorLayout(1280, 720);
 		if (last < 1)
 			return false;
-		final focused = focusedControl;
-		for (row in [last, 0, -1]) {
-			final chosen = row < 0 ? 0 : row;
-			objectList = new GuiListViewState(row, 1);
-			applyWorldListResult(GuiResult.Changed);
-			if (selectedObjectIndex() != chosen || objectList.activeIndex() != chosen || objectList.firstVisibleIndex() != 1)
+		for (index in [last, 0]) {
+			closePlate();
+			toggleWorldList();
+			if (platePage() != ListPage || !pilotTapsName(layout, index) || !pilotNameTapRests(layout))
+				return false;
+			// X goes back to the list, and the list shows the name of this thing.
+			pilotTap(editorCardPlaces(layout).close, layout);
+			final list = editorListPlaces(layout, objectGizmos.length, listShown);
+			if (platePage() != ListPage || index < list.first || index >= list.first + list.names.length)
+				return false;
+			pilotTap(list.close, layout);
+			if (platePage() != NoPage || selectedObjectIndex() != index)
 				return false;
 		}
-		// Without a change there was no click, so another marked name chooses nothing.
-		objectList = new GuiListViewState(last, 1);
-		applyWorldListResult(GuiResult.None);
-		if (selectedObjectIndex() != 0)
-			return false;
-		markChosenRow();
-		final marked = objectList.activeIndex() == 0;
-		final rested = pilotListPressRests(last);
+		final rulesPassed = pilotSeesLastRuleRow(layout) && pilotKeepsTypedCardName(layout);
+		closePlate();
+		cardTab = ChangeTab;
+		// Another tool closes the plate.
+		selectObject(objectGizmos[0].id);
+		toggleCard();
+		final opened = platePage() == CardPage;
+		setActiveTool(EditorTool.PaintTool);
+		final closed = platePage() == NoPage;
+		setActiveTool(EditorTool.SelectTool);
 		focusedControl = focused;
-		return marked && rested;
+		pointer = initialEditorPointer();
+		return rulesPassed && opened && closed && platePage() == NoPage;
+	}
+
+	/** Turn the list to one name and tap it. The card of that thing must open. */
+	function pilotTapsName(layout:EditorLayout, index:Int):Bool {
+		for (_ in 0...objectGizmos.length) {
+			final list = editorListPlaces(layout, objectGizmos.length, listShown);
+			final next = list.next;
+			if (index >= list.first && index < list.first + list.names.length) {
+				pilotTap(list.names[index - list.first], layout);
+				return selectedObjectIndex() == index && platePage() == CardPage;
+			}
+			if (next == null)
+				return false;
+			pilotTap(next, layout);
+		}
+		return false;
 	}
 
 	/**
-	 * Hold the mouse on the last name and say if the end of this press does nothing.
+	 * Place a thing, then leave a half-typed name with X and with Undo.
 	 *
-	 * The choice puts other buttons under the mouse. No real button is down in the
-	 * pilot, so the next reading of the mouse is the end of the press.
+	 * Both keep the name, and Undo and Redo of a rename keep the card open. The new thing
+	 * is the last one in the editor, but a saved draft sorts it to another place.
 	 */
-	function pilotListPressRests(last:Int):Bool {
-		final layout = editorLayout(1280, 720);
-		final listWasOpen = worldListOpen;
-		worldListOpen = true;
-		readPointer(layout);
-		pointer = nextEditorPointer(initialEditorPointer(), {
-			kind: MousePointer,
-			x: layout.details.x + 20,
-			y: layout.details.y + 200,
-			down: true,
-			secondDown: false,
-			otherFinger: false,
-			longPressWorks: false,
-			seconds: 0.016
-		}, layout.slack);
-		objectList = new GuiListViewState(last, 1);
-		applyWorldListResult(GuiResult.Changed);
-		readPointer(layout);
-		final rests = pointer.released && pointer.ignored;
-		worldListOpen = listWasOpen;
+	function pilotKeepsTypedCardName(layout:EditorLayout):Bool {
+		final name = objectName;
+		if (name == null)
+			return false;
+		final count = objectGizmos.length;
+		if (!pilotPlacesThing(EditorTool.TriggerZoneTool) || objectGizmos.length != count + 1)
+			return false;
+		final before = objectGizmos[count].id;
+		final typed = new ScenarioId("typed.card");
+		closePlate();
+		toggleWorldList();
+		if (!pilotTapsName(layout, count) || !pilotTypesCardName(before, typed) || !commitOpenObjectName())
+			return false;
+		if (platePage() != CardPage || selectedObjectIndex() != objectIndex(typed) || !pilotTypesCardName(typed, before))
+			return false;
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != ListPage || objectIndex(before) < 0)
+			return false;
+		// Undo first makes the typed name a step and takes back only this step.
+		if (!pilotTapsName(layout, objectIndex(before)) || !pilotTypesCardName(before, typed))
+			return false;
+		undo();
+		final undone = objectIndex(before) >= 0 && selectedObjectIndex() == objectIndex(before) && platePage() == CardPage;
+		redo();
+		final kept = objectIndex(typed) >= 0 && selectedObjectIndex() == objectIndex(typed) && platePage() == CardPage;
+		// Take back all three names and the new thing.
+		for (_ in 0...4)
+			undo();
+		return undone && kept && objectGizmos.length == count && objectIndex(before) < 0;
+	}
+
+	/** Type a new name on the open card and leave the field open. */
+	function pilotTypesCardName(from:ScenarioId, to:ScenarioId):Bool {
+		final name = objectName;
+		if (name == null)
+			return false;
+		syncObjectName(from);
+		final typed = name.replace(to.text());
+		name.setEditing(true);
+		return typed;
+	}
+
+	/** Open the Rules side of a trigger and turn it until the last row of its rules shows. */
+	function pilotSeesLastRuleRow(layout:EditorLayout):Bool {
+		for (index in 0...objectGizmos.length)
+			if (objectGizmos[index].kind == TriggerZoneGizmo) {
+				selectObject(objectGizmos[index].id);
+				openCard(false);
+				final card = editorCardPlaces(layout);
+				pilotTap(card.rules, layout);
+				final rows = ruleRowsOf(objectGizmos[index]);
+				final parts = editorRowParts(rows, card);
+				for (_ in 1...parts.length)
+					pilotTap(card.next, layout);
+				if (cardTab != RulesTab || rows.length == 0 || editorPartOfRow(parts, ruleRowShown) != parts.length - 1)
+					return false;
+				// X ends only the waiting for a thing, and another tool ends it too.
+				beginZoneConnection(objectGizmos[index].id);
+				pilotTap(card.close, layout);
+				if (flowWorldPickActive() || platePage() != CardPage)
+					return false;
+				beginZoneConnection(objectGizmos[index].id);
+				setActiveTool(EditorTool.EraseTool);
+				final ended = !flowWorldPickActive() && platePage() == NoPage;
+				setActiveTool(EditorTool.SelectTool);
+				return ended;
+			}
+		return false;
+	}
+
+	/** Press and release the mouse in the middle of one button. */
+	function pilotTap(place:HudRectangle, layout:EditorLayout):Void {
 		pointer = initialEditorPointer();
-		return rests && selectedObjectIndex() == last;
+		for (down in [true, false])
+			pointer = nextEditorPointer(pointer, {
+				kind: MousePointer,
+				x: place.x + Std.int(place.width / 2),
+				y: place.y + Std.int(place.height / 2),
+				down: down,
+				secondDown: false,
+				otherFinger: false,
+				longPressWorks: false,
+				seconds: 0.016
+			}, layout.slack);
+		usePlateTap(layout);
+	}
+
+	/** Say if a tap that opened a card is used up, and if the next quick press also does nothing. */
+	function pilotNameTapRests(layout:EditorLayout):Bool {
+		final used = !nativeWidgetsMayPress(pointer, layout.details);
+		readPointer(layout);
+		return used && pointer.rest > 0.0;
+	}
+
+	/**
+	 * Place a companion, copy it, and take both steps back.
+	 *
+	 * A player has one companion, so the copy is refused, Ivvy says why, and the world
+	 * stays as it was. A world that already has a companion only gets the copy.
+	 */
+	public function applyPilotSecondCompanion():Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		final before = current.canonicalDraft();
+		var companion:Null<ScenarioId> = null;
+		for (index in 0...objectGizmos.length)
+			switch objectVisuals[index] {
+				case CompanionVisual(_):
+					companion = objectGizmos[index].id;
+				case _:
+			}
+		final placed = companion == null;
+		if (companion == null) {
+			final chosen = selectedObjectAsset;
+			for (entry in assetEntries)
+				switch entry.use {
+					case PlaceObjectAsset(recipe):
+						switch recipe.kind {
+							case EditorEnemy(entityType) if (contentRegistry.isCompanion(entityType)):
+								selectedObjectAsset = entry;
+							case _:
+						}
+					case PaintTerrainAsset(_):
+				}
+			if (pilotPlacesChosenAsset() && selectedObjectIndex() >= 0)
+				switch objectVisuals[selectedObjectIndex()] {
+					case CompanionVisual(_):
+						companion = objectGizmos[selectedObjectIndex()].id;
+					case _:
+				}
+			selectedObjectAsset = chosen;
+		}
+		final friend = companion;
+		if (friend == null)
+			return false;
+		selectObject(friend);
+		final revision = current.revision();
+		duplicateSelectedObject();
+		final refused = switch notice {
+			case OneCompanion: current.revision() == revision;
+			case _: false;
+		};
+		if (placed)
+			undo();
+		return refused && current.canonicalDraft().compare(before) == 0;
 	}
 
 	/** Select the first validated actor visual for the Orbit screenshot. */

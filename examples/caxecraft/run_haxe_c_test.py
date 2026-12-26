@@ -241,10 +241,10 @@ EVAL_CASES = {
             EvalProbe(
                 "editor.hxml",
 				"caxemap-editor: 22 command round trips, 51 protocol checks, "
-				"64 focus checks, 18 navigation checks, 56 Build-control checks, 815 screen checks, "
-				"28 2D checks, 31 3D "
+				"64 focus checks, 18 navigation checks, 56 Build-control checks, 809 screen checks, "
+				"23 2D checks, 31 3D "
 				"checks, 31 runtime-terrain checks, 13 active-level checks, 18 advanced-text checks, "
-				"1891 canonical bytes; bounded history/test-play/recovery; trace=945841625\n",
+				"1891 canonical bytes; bounded history/test-play/recovery; trace=945870280\n",
             ),
             EvalProbe(
                 "editor-package-session.hxml",

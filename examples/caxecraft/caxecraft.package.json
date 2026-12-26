@@ -337,8 +337,8 @@
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 69091,
-      "sha256": "43d22a105ff06935f57fbb6f9592bbe772902f67c57a4997bca26ce027fb33eb"
+      "byteLength": 69497,
+      "sha256": "f1f217bb1c54aa49dca4d978a94eb6711d56bfd83de3e2e719309dce1df007b0"
     },
     {
       "kind": "content-pack",
@@ -350,7 +350,7 @@
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "1504bad945345db9076902439a5a410013e51aef4ca9c3f1dd2712905e91fc03"
+      "sha256": "98dbc70091fffcbc306d7e21169f9bf57417ea89e1327b0d5c4b07662e67cf44"
     },
     {
       "kind": "level",
