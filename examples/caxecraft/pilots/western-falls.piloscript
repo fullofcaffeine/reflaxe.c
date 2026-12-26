@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name western-falls-journey
-frames 469
+frames 485
 
 # Enter Adventure and select Western Falls from the runtime campaign catalog. The
 # level menu starts at the campaign entry (Evergrove) and steps through the
@@ -50,34 +50,36 @@ action 273 interact
 action 275 interact
 action 277 interact
 
-# Step down to the bridge and use the marks in this order. Each stone stands on
-# the bridge, so jump over it. A jump over two stones ends between
-# MOON and FLAME. The last mark opens the vault gate.
+# Step down to the bridge and use the marks in this order, without a jump. RIVER
+# and LEAF stand beside the bridge. MOON and FLAME stand on it, so walk past them
+# on the wider side. The last mark opens the vault gate.
 hold 279 295 right
 action 296 interact
-hold 298 316 forward-jump
-action 317 interact
-hold 319 348 forward-jump
-hold 349 357 turn-right
+hold 298 318 forward
+action 319 interact
+hold 321 332 forward
+hold 333 337 left
+hold 338 343 forward
+action 344 interact
+hold 346 356 forward
+expect 358 object-state vault.gate=caxecraft:sealed
 action 358 interact
-hold 360 361 forward
-expect 362 object-state vault.gate=caxecraft:sealed
-action 362 interact
-expect 365 object-state vault.gate=caxecraft:open
-expect 365 dialogue dialogue.vault.open
-action 365 interact
-action 367 interact
+expect 361 object-state vault.gate=caxecraft:open
+expect 361 dialogue dialogue.vault.open
+action 361 interact
+action 363 interact
 
-# Jump over the rail, dive, and swim through the open gate. The dive
-# must work without mining and with ordinary air.
-hold 369 382 right-jump
-hold 383 394 turn-right
-hold 395 457 forward-descend
-expect 461 dialogue dialogue.tideweave.found
+# Go back past MOON, step off the bridge, dive, and swim through the open gate. The
+# dive must work without mining and with ordinary air.
+hold 365 381 backward
+hold 382 393 right
+hold 394 405 turn-right
+hold 406 473 forward-descend
+expect 477 dialogue dialogue.tideweave.found
 
 # Close the message, so the last picture shows the vault room and the inventory.
-action 461 interact
-action 463 interact
-expect 467 dialogue none
-checkpoint 467 capture final
+action 477 interact
+action 479 interact
+expect 483 dialogue none
+checkpoint 483 capture final
 end

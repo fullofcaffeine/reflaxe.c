@@ -46,7 +46,8 @@ the split. A bread cache and Ceesh survey note reward the quieter lower side.
 The two routes rejoin near the Fallskeeper. Moss directs the player to that
 distinct character.
 The Fallskeeper gives the four-mark sequence and adds a clue to the journal.
-Each mark has its own control on the wooden bridge by the waterfall.
+Each mark has its own control at the wooden bridge by the waterfall. The ground in
+front of each mark is free, so nobody has to jump over one or squeeze past it.
 Using the controls in order opens the vault. Two blue waves light up with it:
 one at the corner of the wall, in sight of the last mark, and one above the
 gate. The player dives, swims through the open gate, and collects Tideweave. The

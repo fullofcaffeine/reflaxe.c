@@ -696,7 +696,10 @@ chunk region.western-falls 0 0 0 32 16 32
   run 2 5
   run 3 8
   run 9 7
-  run 0 8
+  run 0 3
+  run 5 2
+  run 0 1
+  run 5 2
   run 4 1
   run 0 3
   run 2 5
@@ -747,9 +750,7 @@ chunk region.western-falls 0 0 0 32 16 32
   run 0 8
   run 9 4
   run 5 1
-  run 0 10
-  run 5 1
-  run 0 3
+  run 0 14
   run 9 5
   run 0 8
   run 9 4
@@ -789,7 +790,8 @@ chunk region.western-falls 0 0 0 32 16 32
   run 3 1
   run 9 4
   run 4 1
-  run 0 10
+  run 5 5
+  run 0 5
   run 4 1
   run 0 3
   run 2 5
@@ -2330,7 +2332,7 @@ object vault.glyph-flame
 end object
 object vault.glyph-leaf
   tag vault-control
-  placement stateful caxecraft:vault-glyph-leaf caxecraft:waiting 11000 6000 22500 0
+  placement stateful caxecraft:vault-glyph-leaf caxecraft:waiting 11000 6000 21500 0
 end object
 object vault.glyph-moon
   tag vault-control
@@ -2338,7 +2340,7 @@ object vault.glyph-moon
 end object
 object vault.glyph-river
   tag vault-control
-  placement stateful caxecraft:vault-glyph-river caxecraft:waiting 14000 6000 22500 0
+  placement stateful caxecraft:vault-glyph-river caxecraft:waiting 14000 6000 21500 0
 end object
 object vault.sign
   tag landmark

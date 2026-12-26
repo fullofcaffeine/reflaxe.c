@@ -21,13 +21,13 @@ import caxecraft.scenario.MessageId;
 import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
 
-/** The marks of the shipped vault in the order that the Fallskeeper tells. */
-private function vaultMarks():Array<{id:String, x:Float}>
+/** The marks of the shipped vault in the order that the Fallskeeper tells, with the ground in front of each. */
+private function vaultMarks():Array<{id:String, x:Float, z:Float}>
 	return [
-		{id: "vault.glyph-river", x: 14.0},
-		{id: "vault.glyph-leaf", x: 11.0},
-		{id: "vault.glyph-moon", x: 8.0},
-		{id: "vault.glyph-flame", x: 5.0}
+		{id: "vault.glyph-river", x: 14.0, z: 22.6},
+		{id: "vault.glyph-leaf", x: 11.0, z: 22.6},
+		{id: "vault.glyph-moon", x: 8.0, z: 23.6},
+		{id: "vault.glyph-flame", x: 5.0, z: 23.6}
 	];
 
 /** The dug box around the vault: this many cells in each direction, from this north edge. */
@@ -86,13 +86,65 @@ function checkVaultMarks(registry:RuntimeContentRegistry, store:ContentPackageSt
 	if (names != 0)
 		return names;
 	final shell = checkVaultShell(map, registry);
-	return shell != 0 ? shell : checkVaultGates(map, registry);
+	if (shell != 0)
+		return shell;
+	final walk = checkBridgeWalk(map, registry);
+	return walk != 0 ? walk : checkVaultGates(map, registry);
+}
+
+/**
+	Walk past all four marks to the east bank and back to the Flame mark, without a jump.
+
+	The real body of the player, with its real width, must have free ground in front of
+	every mark. Along the walk, the prompt must offer the mark that the player stands at,
+	so that a child does not use the last mark a second time. The result is zero, 670
+	when the walk stops or falls, 671 for a wrong prompt, or 672 without a level.
+**/
+private function checkBridgeWalk(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = openProbeLevel(map, registry, 73);
+	if (active == null)
+		return 672;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	play.step();
+	if (!play.place(5.0, 6.0, 23.5))
+		return 670;
+	final english = new LocaleId("en");
+	final turns = [
+		{x: 9.5, z: 23.5},
+		{x: 9.5, z: 22.5},
+		{x: 15.5, z: 22.5},
+		{x: 9.5, z: 22.5},
+		{x: 9.5, z: 23.5},
+		{x: 5.0, z: 23.5}
+	];
+	for (turn in turns) {
+		var ticks = 0;
+		while (true) {
+			final body = session.view().localPlayer.body;
+			final east = turn.x - body.x;
+			final south = turn.z - body.z;
+			if (east * east + south * south < 0.03)
+				break;
+			// Below the planks, or no progress for five seconds: the way is not free.
+			if (body.y < 5.9 || ticks++ > 100)
+				return 670;
+			play.swim(east > 0.1 ? 1.0 : east < -0.1 ? -1.0 : 0.0, south > 0.1 ? 1.0 : south < -0.1 ? -1.0 : 0.0, true);
+			final here = session.view().localPlayer.body.x;
+			for (mark in vaultMarks()) {
+				final own = active.level().presentation().message(new MessageId("name_mark_" + mark.id.substr("vault.glyph-".length)), english);
+				if (here > mark.x - 1.2 && here < mark.x + 1.2 && usableObjectName(session, active.level(), english) != own)
+					return 671;
+			}
+		}
+	}
+	return 0;
 }
 
 /** Stand at one mark, use it, and return the next tick, or null when it cannot be used. */
 private function pressMark(session:GameSession, play:ProblemPlay, index:Int):Null<GameTickResult> {
 	final marks = vaultMarks();
-	if (!play.place(marks[index].x, 6.0, 23.6) || !session.interactWithStatefulObject(new ScenarioId(marks[index].id)))
+	if (!play.place(marks[index].x, 6.0, marks[index].z) || !session.interactWithStatefulObject(new ScenarioId(marks[index].id)))
 		return null;
 	return play.step();
 }
@@ -113,7 +165,7 @@ private function checkMarkNames(map:Bytes, registry:RuntimeContentRegistry):Int 
 	for (locale in ["en", "es-mx"]) {
 		final seen:Array<String> = [];
 		for (mark in vaultMarks()) {
-			if (!play.place(mark.x, 6.0, 23.6))
+			if (!play.place(mark.x, 6.0, mark.z))
 				return 681;
 			final name = usableObjectName(session, active.level(), new LocaleId(locale));
 			final own = new MessageId("name_mark_" + mark.id.substr("vault.glyph-".length));
@@ -219,7 +271,7 @@ private function checkVaultGates(map:Bytes, registry:RuntimeContentRegistry):Int
 	for (open in [false, true]) {
 		if (open)
 			for (mark in vaultMarks()) {
-				if (!play.place(mark.x, 6.0, 23.6) || !session.interactWithStatefulObject(new ScenarioId(mark.id)))
+				if (!play.place(mark.x, 6.0, mark.z) || !session.interactWithStatefulObject(new ScenarioId(mark.id)))
 					return 695;
 				play.step();
 			}
