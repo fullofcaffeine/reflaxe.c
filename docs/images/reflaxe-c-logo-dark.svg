@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 665 168" role="img" aria-label="reflaxe.c">
+  <title>reflaxe.c</title>
+  <path fill="#ffb347" d="M80.0 10.0L144.1 47.0L115.9 63.3L80.0 42.6Z"/>
+  <path fill="#c2410c" d="M144.1 121.0L80.0 158.0L80.0 125.4L115.9 104.7Z"/>
+  <path fill="#dc5a12" d="M80.0 158.0L15.9 121.0L44.1 104.7L80.0 125.4Z"/>
+  <path fill="#f97316" d="M15.9 121.0L15.9 47.0L44.1 63.3L44.1 104.7Z"/>
+  <path fill="#ff9429" d="M15.9 47.0L80.0 10.0L80.0 42.6L44.1 63.3Z"/>
+  <path fill="#5eead4" d="M72.9 70.7L96.0 57.4L119.1 70.7L96.0 84.0Z"/>
+  <path fill="#14b8a6" d="M72.9 70.7L96.0 84.0L96.0 110.6L72.9 97.3Z"/>
+  <path fill="#0f766e" d="M96.0 84.0L119.1 70.7L119.1 97.3L96.0 110.6Z"/>
+  <g transform="translate(176 62)"><g fill="none" stroke="#f8f1e0" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(0 0)" d="M7 60V7M7 30Q8 7 32 7"/><path transform="translate(40 0)" d="M9 34H61A26.5 26.5 0 1 0 53 53"/><path transform="translate(114 0)" d="M34 -26Q15 -28 15 -8V60M2 9H32"/><path transform="translate(156 0)" d="M7 -28V60"/><path transform="translate(178 0)" d="M58 5V60M58 33.500A25.500 26.500 0 1 0 7 33.500A25.500 26.500 0 1 0 58 33.500"/><path transform="translate(251 0)" d="M6 7L52 60M52 7L6 60"/><path transform="translate(313 0)" d="M9 34H61A26.5 26.5 0 1 0 53 53"/><path transform="translate(417 0)" stroke="#2dd4bf" d="M54 15A26.5 26.5 0 1 0 54 52"/></g><g transform="translate(399 51)"><path fill="#ffb347" d="M-10.4 -6.0L0.0 -12.0L10.4 -6.0L0.0 0.0Z"/><path fill="#f97316" d="M-10.4 -6.0L0.0 0.0L0.0 12.0L-10.4 6.0Z"/><path fill="#c2410c" d="M0.0 0.0L10.4 -6.0L10.4 6.0L0.0 12.0Z"/></g></g>
+</svg>

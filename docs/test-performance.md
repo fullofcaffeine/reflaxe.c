@@ -614,6 +614,28 @@ POSIX hosts use a new session. Windows hosts use a new process group and `taskki
 This rule prevents a stopped Node or Lix wrapper from leaving its Haxe child active. Successful output, error output, and exit handling stay unchanged.
 [`scripts/test/bounded_process.py`](../scripts/test/bounded_process.py) owns this behavior. Its governance fixture starts three process levels and checks repeated timeout cleanup.
 
+The same module can run a build as several commands at once. `run_stages` takes
+a list of stages, such as "compile all files" and then "link". One time limit
+covers the complete build, so more files do not get more time. The focused
+Haxe-to-C runner uses it for its strict and sanitized builds in the split and
+package layouts. Each C file has its own compiler process with the same flags.
+At most four run at once, and never more than the computer has CPUs.
+
+If a file fails, the runner stops the files after it in the list. Files before
+it were started earlier and may still end. The reported error is therefore
+always the first broken file in list order, not the one that failed first on
+the clock. Only the errors of that one file are shown. The earlier single
+compiler command showed the errors of all broken files.
+`test/governance/test_caxecraft_focused_build.py` checks this order, the flags of
+each file, the single limit, and that no process stays behind.
+
+On 2026-12-25 both builds compiled the same 87 files of the campaign-runtime
+case on a busy 12-CPU Mac (load average 125 to 153), in the order old, new, new,
+old. The sanitized build took 51 and 59 seconds before the change and 16 and 20
+seconds after it. The CPU time stayed about the same: 28 before and 29 seconds
+after. The machine code and the symbols were identical. This comparison does not
+say how long the build takes on a hosted runner.
+
 Cold custom-target lanes can also request lightweight haxe.c phase progress.
 If one of these lanes times out, the same process owner reports the last active
 compiler phase. If no marker arrived, it reports that the request remained in

@@ -9,6 +9,9 @@ group and stops that complete group after a timeout.
 Successful commands return the same ``CompletedProcess`` data as
 ``subprocess.run``. POSIX hosts use a new session as the process group.
 Windows hosts use a new process group and ``taskkill /T /F``.
+
+``run`` owns one command. ``run_stages`` owns a build: several commands at
+once, then the next stage, all under one shared time limit.
 """
 
 from __future__ import annotations
@@ -19,17 +22,22 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, NamedTuple
 
 from scripts.test.compiler_progress import compiler_timeout_suffix
 
 
 TIMEOUT_SCALE_ENV = "HXC_TEST_TIMEOUT_SCALE"
 TIMEOUT_SCALE_PATTERN = re.compile(r"(?:[1-9]|[12][0-9]|30)")
+# Four workers match a standard hosted runner. More would mostly compete with
+# the other suites that share the same computer.
+PARALLEL_COMMAND_LIMIT = 4
+STAGE_POLL_SECONDS = 0.005
 
 
 class ProcessTreeTimeout(subprocess.TimeoutExpired):
@@ -290,3 +298,174 @@ def run(
                 if stream is not None:
                     stream.close()
     return subprocess.CompletedProcess(command, return_code, stdout, stderr)
+
+
+def parallel_command_count() -> int:
+    """Return how many commands one build may run at once: 1 to 4, never more than the CPUs."""
+
+    return max(1, min(PARALLEL_COMMAND_LIMIT, os.cpu_count() or 1))
+
+
+class _RunningCommand(NamedTuple):
+    """One started command and the files that collect its output.
+
+    Files, unlike pipes, cannot fill up and block a command while the
+    scheduler looks at another one, so no reader threads are needed.
+    """
+
+    process: subprocess.Popen[Any]
+    stdout: IO[bytes]
+    stderr: IO[bytes]
+
+    def finish(self, command: Sequence[str], return_code: int) -> subprocess.CompletedProcess[str]:
+        """Collect the output of a command that has ended."""
+
+        texts = []
+        for stream in (self.stdout, self.stderr):
+            stream.seek(0)
+            texts.append(stream.read().decode("utf-8", errors="replace"))
+            stream.close()
+        return subprocess.CompletedProcess(command, return_code, texts[0], texts[1])
+
+
+def _start_command(command: Sequence[str], popen_arguments: Mapping[str, Any]) -> _RunningCommand:
+    """Start one command in its own process group, or leave no open file behind."""
+
+    stdout, stderr = tempfile.TemporaryFile(), tempfile.TemporaryFile()
+    try:
+        process = _start_process_group(
+            command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr, **popen_arguments
+        )
+    except BaseException:
+        stdout.close()
+        stderr.close()
+        raise
+    return _RunningCommand(process, stdout, stderr)
+
+
+def _stop_commands(commands: Sequence[_RunningCommand], cleanup_timeout: float) -> str:
+    """Stop the complete process groups of running commands and reap the commands.
+
+    All groups are stopped first and then share one cleanup allowance. The
+    result is empty on success or names what could not be cleaned up.
+    """
+
+    end = time.monotonic() + cleanup_timeout
+    problems: list[str] = []
+    refused: dict[int, str] = {}
+    for command in commands:
+        if command.process.returncode is not None:
+            continue
+        try:
+            problem = _terminate_process_tree(command.process, timeout=cleanup_timeout)
+            if problem:
+                problems.append(problem)
+        except OSError as error:
+            # macOS refuses to signal a group that has just ended by itself.
+            # Only a command that is still alive below makes this a problem.
+            refused[command.process.pid] = f" ({type(error).__name__})"
+    for command in commands:
+        try:
+            command.process.wait(timeout=max(0, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            pid = command.process.pid
+            problems.append(f"process {pid} was not reaped{refused.get(pid, '')}")
+        command.stdout.close()
+        command.stderr.close()
+    return "; ".join(problems)
+
+
+def _run_stage(
+    commands: Sequence[Sequence[str]], *, phase: str, deadline: float, end: float,
+    workers: int, cleanup_timeout: float, popen_arguments: Mapping[str, Any],
+) -> list[subprocess.CompletedProcess[str]]:
+    """Run the commands of one stage; see ``run_stages`` for the contract."""
+
+    running: dict[int, _RunningCommand] = {}
+    finished: dict[int, subprocess.CompletedProcess[str]] = {}
+    following = 0
+    # Commands from this position on are no longer needed. A failure lowers it.
+    needed = len(commands)
+    try:
+        while following < needed or running:
+            if time.monotonic() >= end:
+                failed = finished.get(needed)
+                raise ProcessTreeTimeout(
+                    commands[min(running, default=following)],
+                    deadline,
+                    phase=phase,
+                    output=failed.stdout if failed is not None else None,
+                    stderr=failed.stderr if failed is not None else None,
+                    detail_suffix=f"; {len(finished)} of {len(commands)} commands in this stage had ended",
+                )
+            while following < needed and len(running) < workers:
+                running[following] = _start_command(commands[following], popen_arguments)
+                following += 1
+            for position in sorted(running):
+                return_code = running[position].process.poll()
+                if return_code is None:
+                    continue
+                result = running.pop(position).finish(commands[position], return_code)
+                finished[position] = result
+                if return_code != 0:
+                    needed = position
+                    # Keep them in `running` until they are stopped, so that
+                    # an interruption at this point still finds them below.
+                    later = [other for other in sorted(running) if other > position]
+                    problem = _stop_commands([running[other] for other in later], cleanup_timeout)
+                    for other in later:
+                        del running[other]
+                    if problem:
+                        result.stderr += f"\nprocess cleanup incomplete: {problem}\n"
+                    break
+            if running:
+                time.sleep(STAGE_POLL_SECONDS)
+    except BaseException as failure:
+        problem = _stop_commands(list(running.values()), cleanup_timeout)
+        if problem:
+            failure.add_note(f"process cleanup incomplete: {problem}")
+        raise
+    return [finished[position] for position in range(min(needed + 1, len(commands)))]
+
+
+def run_stages(
+    stages: Sequence[Sequence[Sequence[str]]],
+    *,
+    phase: str = "bounded build",
+    timeout: float,
+    workers: int,
+    cleanup_timeout: float = 5,
+    **popen_arguments: Any,
+) -> list[subprocess.CompletedProcess[str]]:
+    """Run a build of several stages, such as "compile all files" and "link".
+
+    Commands inside one stage run at the same time, at most ``workers`` of
+    them. The next stage starts only after every command of the present stage
+    succeeded. ``timeout`` limits the complete build, not each command.
+
+    The result lists the commands in the given order and ends with the first
+    failure, if there is one. "First" means the order of the list, not the
+    clock: commands start in list order, so when one fails, the later ones are
+    stopped and the few earlier ones may still end. A broken build therefore
+    reports the same error on every run, as a one-by-one build does.
+
+    A timeout raises ``ProcessTreeTimeout``. After a timeout, a failed start,
+    or an interruption, the complete process group of each running command is
+    stopped before the error leaves this function.
+    """
+
+    if workers < 1:
+        raise ValueError("workers must be positive")
+    if not math.isfinite(cleanup_timeout) or cleanup_timeout <= 0:
+        raise ValueError("cleanup_timeout must be finite and positive")
+    deadline = effective_timeout(timeout)
+    end = time.monotonic() + deadline
+    results: list[subprocess.CompletedProcess[str]] = []
+    for commands in stages:
+        results += _run_stage(
+            commands, phase=phase, deadline=deadline, end=end, workers=workers,
+            cleanup_timeout=cleanup_timeout, popen_arguments=popen_arguments,
+        )
+        if results and results[-1].returncode != 0:
+            break
+    return results

@@ -1,7 +1,199 @@
-# reflaxe.c
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/reflaxe-c-logo-dark.svg">
+    <img src="docs/images/reflaxe-c-logo-light.svg" alt="reflaxe.c" width="460">
+  </picture>
+</h1>
 
-> Haxe's missing C target: readable output, explicit ABI control, and honest
-> runtime costs.
+<p align="center">
+  <strong>Haxe's missing C target: readable output, explicit ABI control, and honest runtime costs.</strong>
+</p>
+
+<p align="center">
+  <a href="#see-the-c-you-get">See the C</a> ·
+  <a href="#caxecraft-a-game-that-tests-the-compiler">Play the game</a> ·
+  <a href="#what-exists-today">What works today</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/caxecraft-forge.gif" alt="Caxecraft: the player asks the forge for a bridge, the bridge appears over the river, and the player walks across" width="720">
+</p>
+
+<p align="center"><em>
+  Caxecraft, the voxel game of this project, in our development version. Its rules, world, and app are written in Haxe,<br>
+  compiled to C11 by reflaxe.c, and drawn with Raylib.
+</em></p>
+
+> [!NOTE]
+> This is an experiment in progress, not a release. The compiler accepts a
+> bounded part of Haxe and stops with a clear error at the first thing it does
+> not support, instead of producing C that only looks right. The
+> [capability table](#what-exists-today) says exactly what works.
+
+## See the C you get
+
+This is the whole [`examples/hello`](examples/hello/) program:
+
+```haxe
+class Main {
+	static function main():Void {
+		Sys.println("Hello from hxc");
+	}
+}
+```
+
+And this is the C that the compiler writes for it, taken from the
+[checked-in output](examples/hello/expected/src/program.c):
+
+```c
+#include "hxc/program.h"
+
+void hxc_Main_main(void)
+{
+  if (hxc_io_println((hxc_string){ (const uint8_t *)"Hello from hxc", 14, true, NULL }) != HXC_STATUS_OK)
+  {
+    abort();
+  }
+  return;
+}
+
+int main(void)
+{
+  hxc_Main_main();
+  return 0;
+}
+```
+
+You can still find your class and your function. Only the small runtime parts
+that this program needs are added, and a report says why each one is there.
+
+Try it with Node.js 20 or newer, Python 3, and GCC or Clang:
+
+```sh
+npm ci
+python3 examples/hello/run.py
+```
+
+## Comfortable by default, close to C when you need it
+
+Most of a program does not care about pointers. You write that part in ordinary
+Haxe:
+
+```haxe
+enum Loot {
+	Coins(amount:Int);
+	Potion(heal:Int, isStrong:Bool);
+	Nothing;
+}
+
+function value(loot:Loot):Int {
+	return switch loot {
+		case Coins(amount): amount;
+		case Potion(heal, isStrong): isStrong ? heal * 3 : heal;
+		case Nothing: 0;
+	}
+}
+```
+
+In C, this `Loot` becomes a plain struct with a tag and a union, without heap
+memory. Add a new kind of loot, forget it in the `switch`, and the build stops
+with `Unmatched patterns`.
+
+Where C itself matters, types and annotations say so. This is from the
+[C import test](test/c_import/):
+
+```haxe
+@:c.layout(c.Layout.Struct)
+@:c.name("pointlib_point")
+@:c.include("pointlib.h", c.IncludeKind.Local)
+extern class Point {
+	public var x:Coord; // a 32-bit integer, named in the C header
+	public var y:Coord;
+}
+
+PointLib.translateInPlace(c.Ref.to(inPlace), PointLib.one, PointLib.five);
+```
+
+```c
+struct pointlib_point *hxc_l_tmp_native_call_ref_n3 = &hxc_l_inPlace;
+pointlib_point_translate_in_place(hxc_l_tmp_native_call_ref_n3, POINTLIB_COORD_ONE, POINTLIB_COORD_FIVE);
+```
+
+The generated C uses the struct, the function, and the constants of the C header
+directly. The extra pointer variable is noise that we want to remove.
+
+| What you get | What is true today |
+| --- | --- |
+| Less to read and write, for people and AI agents | We wrote [three small programs in Haxe and in C](docs/haxe-next-to-c.md). The Haxe took 33 to 56 percent fewer tokens, the units that AI models read and write. These are samples, not a rule. |
+| Errors that a person or an agent can act on | Unsupported code stops the build with a stable error code, a source position, and no C output. Where that rule fails, we treat it as a compiler bug. |
+| Code that travels | The same Haxe samples gave the same results as C, JavaScript, Python, and PHP, and as Rust and Go through our compilers for [Rust](https://github.com/fullofcaffeine/reflaxe.rust) and [Go](https://github.com/fullofcaffeine/reflaxe.go). There is one for [Elixir](https://github.com/fullofcaffeine/reflaxe.elixir) too, not part of this test. Code for screens, files, or a platform still differs. |
+| Costs in plain sight | A build report lists each runtime helper in your program and why it is there. With `-D hxc_runtime=none`, the build fails if it needs any. |
+
+Ordinary Haxe keeps its meaning in the default `portable` profile. The `metal`
+profile is stricter, not faster: both take the same path to C, and `metal` also
+warns at each place that needs a runtime helper, and can refuse helpers outside
+a short list.
+
+Plain C is still the better choice for a library that is already good C, or when
+you must control every line. And this compiler supports only
+[a part of Haxe](#what-exists-today) so far.
+
+### Where this is going
+
+- **C that reads and runs like handwritten C.** Your names and functions are
+  already there, but so are extra variables and checks. We have no speed
+  comparison yet: we first measure time, memory, and size against handwritten C.
+- **More places to play.** Our game Caxecraft runs on macOS and Linux. For
+  Windows, our tests generate the C code, but they do not build or run the game
+  there yet. Android with touch is planned.
+- **A native compiler.** The programs are native already; the compiler itself
+  runs inside Haxe. Later it may become native through
+  [hxhx](https://github.com/fullofcaffeine/hxhx), our Haxe compiler written in
+  Haxe. You will not need it: the normal Haxe compiler stays supported.
+
+## Caxecraft: a game that tests the compiler
+
+A compiler can pass small tests and still fail on a real program. So this
+repository also contains a real one: [Caxecraft](examples/caxecraft/), a small
+voxel adventure with its own story, puzzles, and level editor. When the game
+finds a gap in the compiler, we fix the compiler, not the game.
+
+The pictures show our development version. Its new story opening arrives in this
+repository in the next small pull requests, so your first level can still look
+different.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/caxecraft-nia.jpg" alt="Nia tells the player that Browser took Princess Ceesh and all the plans"></td>
+    <td width="50%"><img src="docs/images/caxecraft-ivvy.jpg" alt="Ivvy the cat walks through the grass; a line says that Ivvy comes with you"></td>
+  </tr>
+  <tr>
+    <td align="center">Nia has bad news: Browser took Ceesh.</td>
+    <td align="center">Ivvy the cat comes along.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/caxecraft-sign.jpg" alt="A sign of Browser, the grumpy T-Rex king, beside a broken bridge"></td>
+    <td><img src="docs/images/caxecraft-ceesh.jpg" alt="Ceesh speaks to the player beside the finished bridge"></td>
+  </tr>
+  <tr>
+    <td align="center">Browser, the grumpy T-Rex king, left a sign.</td>
+    <td align="center">Ceesh calls after the forge builds the bridge.</td>
+  </tr>
+</table>
+
+```sh
+npm ci
+npm run caxecraft:play -- --allow-network
+```
+
+You also need CMake, and Ninja or Make. The first start downloads Raylib and
+Raygui, then compiles them and the whole game, so it takes several minutes.
+After that, `npm run caxecraft:play` is enough. The [Caxecraft guide](examples/caxecraft/) lists the controls, and the
+[creator guide](docs/caxecraft-modding.md) shows how to change its levels.
+
+## What this project is
 
 `reflaxe.c` is an experimental [Reflaxe](https://github.com/SomeRanDev/reflaxe)
 target for compiling Haxe to C through the normal Haxe/HXML workflow. The PRD
