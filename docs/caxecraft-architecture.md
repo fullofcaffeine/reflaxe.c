@@ -299,16 +299,13 @@ into one short message from `locales/ui.json` and one full line for the log.
   and return go on, and their rule events are dropped. Doors, talks, goals, and
   exits belong to rules, so they stop. After the message a small sign stays on the
   screen, because a silent exit would look like the player's fault. The player
-  leaves through Pause, then Enter (top gamepad button). Pause offers this only
-  while `hasLevelProblem()` is true, because a healthy level would lose its progress.
+  leaves with the second button of Pause, as from every level.
   In Adventure the menu starts the same level again with fresh rules. The player
   gets back the belongings and the hotbar from the arrival in that level
   (`LevelStart`), so a key that the broken run used is there again. Blocks that the
-  player placed there go away, and Pause says so. In Creative the
-  menu goes back to the same stopped level, so that nobody loses a building. The
-  text there promises no new start, and it warns that an adventure erases the
-  building. The campaign menu warns again, because the adventure starts there
-  (`campaignMenuNotice`).
+  player placed there go away; a question says that the level starts again. In
+  Creative the menu goes back to the same stopped level, so that nobody loses a
+  building. A question comes before an Adventure replaces it.
 - **The next level cannot load.** The player stays in the present level.
   `keepExitOpen()` remembers the exit and its place. When the player walks away
   and comes back, `GameTickResult.exitRequest` asks for the same exit again. Each
@@ -321,9 +318,20 @@ are read. `WaitingExit` keeps both kinds in one list with a closed reason:
 after it asks for the exit, wherever the player stands. A talk that starts only in
 that tick does not hold the exit, so a level that never stops talking still ends. The
 application does not report that a talk closed. A defeat covers a talk; the player
-stands up first, then reads it, and then leaves. An exit that waits for a talk is not a level problem, so
-Pause offers no way out for it. `GameSessionFlowSnapshot` holds the list, because
+stands up first, then reads it, and then leaves. An exit that waits for a talk is not a level problem.
+`GameSessionFlowSnapshot` holds the list, because
 the rule of a waiting exit is already used up.
+
+`PauseMenu` owns the two buttons of Pause and the three questions: leave the level,
+close the game, and erase a building. The first button is always the safe one, and
+Escape, Start, and the right gamepad button mean the same. The other answer of a
+question works 0.4 seconds after the question opened, so a double click cannot give it.
+`GameSession.playerChangedBlocks` says if the player dug, removed, or placed a block since
+the level began. The editor has its own session, so its work never counts.
+`UnsavedBuilding` drops the question when the Adventure already warned about the new start. The module
+returns an answer and changes no level; `CaxecraftApp` carries the answer out. While
+Pause or a question is open, it uses all menu input of the frame, so one press cannot
+also start something behind it. Closing the window with the system button asks nothing.
 
 A rule event that does not fit in the current tick also gives a message. The
 action did not happen, and the player can try it again. Test Play never leaves its

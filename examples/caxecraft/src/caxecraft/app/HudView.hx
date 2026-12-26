@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.PauseMenu.PauseMenuView;
 import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.domain.RaycastHit;
 import caxecraft.domain.VitalsState;
@@ -46,6 +47,12 @@ typedef HudView = {
 
 	/** True when the current application screen pauses fixed simulation. */
 	final paused:Bool;
+
+	/** True when the player found a note. The buttons then stand lower, for drawing and for the mouse. */
+	final hasJournal:Bool;
+
+	/** Buttons of Pause and the open question. */
+	final pauseMenu:PauseMenuView;
 
 	/** Sound state for the Pause panel. No game rule reads it. */
 	final soundStatus:SoundStatus;
@@ -208,7 +215,4 @@ typedef HudFeedbackView = {
 
 	/** Localized small sign while the rules are stopped and no message covers it, or empty text. */
 	final stoppedLevelSign:String;
-
-	/** Localized way back to the menu for a level with a problem, or empty text. */
-	final leaveLevelHelp:String;
 }

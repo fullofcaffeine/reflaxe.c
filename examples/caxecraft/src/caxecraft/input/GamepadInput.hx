@@ -97,7 +97,7 @@ private inline final DEAD_ZONE:Float = 0.20;
  * Map one raw controller snapshot to a complete device-neutral frame.
  *
  * A disconnected or unfocused controller produces no intent. Paused snapshots
- * retain only menu, resume, and pause actions; world movement, hotbar changes,
+ * retain only menu and pause actions; world movement, hotbar changes,
  * and combat cannot leak through the pause screen. Analog look is measured per
  * second, while movement is a direction whose length says how far the stick is pushed.
  */
@@ -133,7 +133,7 @@ function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 		menuNextPressed: snapshot.dpadUpPressed || snapshot.dpadDownPressed,
 		menuConfirmPressed: snapshot.bottomPressed,
 		pausePressed: snapshot.startPressed,
-		capturePressed: snapshot.paused && snapshot.bottomPressed,
+		capturePressed: false,
 		quitPressed: false,
 		hotbarSelection: -1,
 		hotbarCycle: hotbarCycle

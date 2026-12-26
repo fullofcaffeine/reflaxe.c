@@ -54,7 +54,10 @@ typedef GameInputFrame = {
 	final menuConfirmPressed:Bool;
 
 	final pausePressed:Bool;
+
+	/** A recorded journey asks a paused game to go on. Players choose a button instead. */
 	final capturePressed:Bool;
+
 	final quitPressed:Bool;
 	final hotbarSelection:Int;
 	final hotbarCycle:Int;

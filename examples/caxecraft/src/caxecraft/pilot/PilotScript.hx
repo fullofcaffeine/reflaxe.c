@@ -77,6 +77,9 @@ enum abstract PilotAction(Int) to Int {
 
 	/** Press the button that starts or ends a flight. */
 	var Fly = 42;
+
+	/** Press the letter that asks to close the game. `Quit` never asks. */
+	var AskClose = 43;
 }
 
 /**
@@ -194,6 +197,10 @@ final class PilotScript {
 	/** Hold the same run intent that interactive Shift gives on dry ground. */
 	public static inline function runHeld(action:PilotAction):Bool
 		return action == ForwardRun || action == Run;
+
+	/** Request the same question as the interactive letter Q. */
+	public static inline function closeAsked(action:PilotAction):Bool
+		return action == AskClose;
 
 	/** Request the same start or end of a flight as the interactive letter F. */
 	public static inline function flyPressed(action:PilotAction):Bool

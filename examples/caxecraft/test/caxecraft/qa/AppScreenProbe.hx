@@ -1,6 +1,7 @@
 package caxecraft.qa;
 
 import caxecraft.app.AppScreen;
+import caxecraft.qa.PauseMenuChecks.checkPauseMenu;
 import caxecraft.app.AppScreen.acceptsCampaignExit;
 import caxecraft.app.AppScreen.beginLoading;
 import caxecraft.app.AppScreen.beginEditorTestPlay;
@@ -61,10 +62,16 @@ var observed:Int = 0;
 
 function main():Void {
 	#if c
-	observed = selfCheck();
+	observed = allChecks();
 	#else
-	Sys.println(selfCheck());
+	Sys.println(allChecks());
 	#end
+}
+
+/** Check the screens first, and then the buttons and questions of Pause. */
+function allChecks():Int {
+	final screens = selfCheck();
+	return screens != 0 ? screens : checkPauseMenu();
 }
 
 /** Return zero, or the stable number of the first broken screen invariant. */
@@ -88,7 +95,7 @@ function selfCheck():Int {
 		return 6;
 	if (togglePause(playing) != AppScreen.Paused)
 		return 7;
-	// A stopped level has a way out, and only pause offers it.
+	// Only pause offers the way to the menu.
 	if (leavePausedLevel(pausedByFocus) != AppScreen.Title
 		|| leavePausedLevel(playing) != AppScreen.Playing
 		|| leavePausedLevel(AppScreen.EditorTestPlay) != AppScreen.EditorTestPlay)
@@ -98,7 +105,8 @@ function selfCheck():Int {
 		focused: false,
 		playerDefeated: false,
 		pausePressed: false,
-		capturePressed: false
+		resumeRequested: false,
+		questionOpened: false
 	});
 	if (focusLoss.screen != AppScreen.Paused
 		|| focusLoss.pointer != AppPointerDirective.ReleasePointer
@@ -111,12 +119,13 @@ function selfCheck():Int {
 		focused: true,
 		playerDefeated: false,
 		pausePressed: false,
-		capturePressed: true
+		resumeRequested: true,
+		questionOpened: false
 	});
 	if (recapturedFrame.screen != playing
 		|| recapturedFrame.pointer != AppPointerDirective.CapturePointer
 		|| !recapturedFrame.recapturedThisFrame)
-		return 33; // capture did not restore ordinary play
+		return 33; // going on did not restore ordinary play
 	if (initialScreen(false) != AppScreen.Playing)
 		return 8;
 	final myWorlds = openMyWorlds(title);
@@ -131,6 +140,7 @@ function selfCheck():Int {
 	final editor = openEditor(myWorlds);
 	if (!quitKeyCloses(title)
 		|| !quitKeyCloses(playing)
+		|| quitKeyCloses(AppScreen.Loading)
 		|| quitKeyCloses(myWorlds)
 		|| quitKeyCloses(editor)
 		|| quitKeyCloses(beginEditorTestPlay(editor)))

@@ -40,12 +40,18 @@ import caxecraft.app.HudLayout.hudLevelTitleText;
 import caxecraft.app.HudLayout.hudModalLayout;
 import caxecraft.app.HudLayout.hudNoticeText;
 import caxecraft.app.HudLayout.hudObjectiveText;
+import caxecraft.app.ChoiceButton.CHOICE_BUTTON_TEXT_SIZE;
+import caxecraft.app.ChoiceButton.CHOICE_BUTTON_TEXT_WIDTH;
+import caxecraft.app.PauseMenu.ClosingLoss;
+import caxecraft.app.PauseMenu.PlayQuestion;
+import caxecraft.app.PauseMenu.pauseButtonWords;
+import caxecraft.app.PauseMenu.questionLayout;
+import caxecraft.app.PauseMenu.questionMessage;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudSoundText;
 import caxecraft.app.HudLayout.hudSpeakerText;
 import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.LevelProblemReader;
-import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.levelProblemText;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
 import caxecraft.app.LevelProblem.stoppedRuleText;
@@ -275,7 +281,20 @@ final class UiTextFitProbe {
 			Sys.println('misfit: the logo covers the sentence below it at ${width}x$height');
 		}
 		for (message in [UiMessage.MenuCreative, UiMessage.MenuAdventure, UiMessage.MenuEditor])
-			line("title button", catalog.text(locale, message), TitleMenu.BUTTON_TEXT_WIDTH, TitleMenu.BUTTON_TEXT_SIZE);
+			line("title button", catalog.text(locale, message), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+		final question = questionLayout(width, height);
+		for (asked in [
+			LeaveLevel,
+			CloseGame(LosesAdventure),
+			CloseGame(LosesBuilding),
+			CloseGame(LosesNothing),
+			EraseBuilding
+		]) {
+			box("question", catalog.text(locale, questionMessage(asked)), question.words);
+			final words = pauseButtonWords(asked);
+			line("answer", catalog.text(locale, words.safe), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+			line("answer", catalog.text(locale, words.other), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+		}
 		for (message in [UiMessage.MenuAdventure, UiMessage.EditorBack])
 			line("campaign button", catalog.text(locale, message), CampaignMenu.BUTTON_TEXT_WIDTH, CampaignMenu.BUTTON_TEXT_SIZE);
 		line("campaign heading", catalog.text(locale, UiMessage.MenuAdventure), CampaignMenu.CARD_TEXT_WIDTH, CampaignMenu.HEADING_TEXT_SIZE);
@@ -310,12 +329,9 @@ final class UiTextFitProbe {
 		}
 		final sign = hudNoticeText(hud.stoppedSign, noticeSize);
 		final problem = hudNoticeText(hud.problem, hud.compact ? 13 : 18);
-		final leave = hudNoticeText(modal.leaveLevel, 16);
 		final menuProblem = hudNoticeText(campaignMenuLayout(width, height, 1, 0).problem, 18);
 		for (reader in [LevelProblemReader.AdventurePlayer, LevelProblemReader.CreativePlayer]) {
 			box("stopped sign", stoppedLevelSign(catalog, locale, reader), sign);
-			box("leave level", leaveLevelText(catalog, locale, false, reader), leave);
-			box("leave level", leaveLevelText(catalog, locale, true, reader), leave);
 			box("level problem", levelProblemText(catalog, locale, RulesBusy, reader), problem);
 			box("level problem", levelProblemText(catalog, locale, NextLevelUnavailable("detail"), reader), problem);
 			box("menu problem", levelProblemText(catalog, locale, ChosenLevelUnavailable("detail"), reader), menuProblem);

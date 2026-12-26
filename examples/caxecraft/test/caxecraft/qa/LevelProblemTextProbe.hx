@@ -7,10 +7,7 @@ import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.LEVEL_PROBLEM_LINE_LENGTH;
 import caxecraft.app.LevelProblem.LevelProblemBoard;
 import caxecraft.app.LevelProblem.LevelProblemReader;
-import caxecraft.app.LevelProblem.LEAVE_LEVEL_LINE_LENGTH;
 import caxecraft.app.LevelProblem.STOPPED_SIGN_LINE_LENGTH;
-import caxecraft.app.LevelProblem.campaignMenuNotice;
-import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.levelProblemLog;
 import caxecraft.app.LevelProblem.levelProblemIsVisible;
 import caxecraft.app.LevelProblem.levelProblemReader;
@@ -73,12 +70,7 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 		}
 		if (levelProblemText(catalog, locale, RulesStopped(failures[2]), LevelCreator).indexOf(missing.text()) < 0)
 			return 3;
-		// The way back has two lines on its panel.
 		for (reader in [AdventurePlayer, CreativePlayer]) {
-			for (gamepad in [false, true])
-				if (!hudWrappedTextFits(leaveLevelText(catalog, locale, gamepad, reader), LEAVE_LEVEL_LINE_LENGTH, 2)
-					|| leaveLevelText(catalog, locale, gamepad, reader).length == 0)
-					return 4;
 			if (!hudWrappedTextFits(stoppedLevelSign(catalog, locale, reader), STOPPED_SIGN_LINE_LENGTH, 2)
 				|| stoppedLevelSign(catalog, locale, reader).length == 0)
 				return 8;
@@ -95,7 +87,6 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 		// Creative keeps the same level and the building, so it must not promise a new start.
 		if (levelProblemText(catalog, locale, RulesStopped(failures[0]),
 			CreativePlayer) == levelProblemText(catalog, locale, RulesStopped(failures[0]), AdventurePlayer)
-			|| leaveLevelText(catalog, locale, false, CreativePlayer) == leaveLevelText(catalog, locale, false, AdventurePlayer)
 			|| stoppedLevelSign(catalog, locale, CreativePlayer) == stoppedLevelSign(catalog, locale, AdventurePlayer))
 			return 9;
 	}
@@ -154,25 +145,6 @@ private function boardFailure(catalog:RuntimeUiCatalog):Int {
 	board.clear();
 	if (board.text(catalog, locale, AdventurePlayer) != "")
 		return 13;
-	return menuNoticeFailure(catalog, board);
-}
-
-/** The campaign menu warns about a Creative building, but a level that cannot open comes first. */
-private function menuNoticeFailure(catalog:RuntimeUiCatalog, board:LevelProblemBoard):Int {
-	final first = catalog.defaultLocale();
-	for (locale in [first, catalog.nextLocale(first)]) {
-		board.clear();
-		if (campaignMenuNotice(catalog, locale, board, false) != "")
-			return 17;
-		final warning = campaignMenuNotice(catalog, locale, board, true);
-		if (!fits(warning))
-			return 18;
-		board.report(ChosenLevelUnavailable("detail"));
-		final problem = board.text(catalog, locale, AdventurePlayer);
-		if (problem == warning || campaignMenuNotice(catalog, locale, board, true) != problem)
-			return 19;
-	}
-	board.clear();
 	return 0;
 }
 

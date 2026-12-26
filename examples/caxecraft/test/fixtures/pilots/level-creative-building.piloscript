@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name level-creative-building
-frames 60
+frames 110
 
 # Start the small test level in Creative and stop its rules.
 action 0 menu-confirm
@@ -12,25 +12,54 @@ action 2 interact
 hold 4 12 look-down
 action 24 place
 
-# Go back to the menu. The first look at the adventure warns about the building.
+# Go back to the menu. Creative keeps the level, so nothing asks here.
 action 28 pause
-action 30 menu-confirm
-expect 30 screen title
+action 30 menu-next
+action 31 menu-confirm
+expect 31 screen title
 checkpoint 32 capture title-selection
 action 34 menu-next
 action 36 menu-confirm
 expect 36 screen campaign
-checkpoint 38 capture campaign-selection
 
-# Start the adventure. The new level has no building, so a second look does not warn.
+# The Adventure would erase the building. The safe answer goes back to it.
 action 40 menu-confirm
-expect 40 screen playing
-expect 40 publications 1
-checkpoint 42 capture level-selection
-action 44 interact
+expect 40 screen campaign
+expect 40 publications 0
+checkpoint 42 capture campaign-selection
+action 44 menu-confirm
+expect 44 screen title
+expect 44 mode creative
+action 46 menu-confirm
+expect 46 screen playing
+expect 46 publications 0
+
+# This time the player erases it. The answer waits a moment before it works.
 action 48 pause
-action 50 menu-confirm
-action 52 menu-confirm
-expect 52 screen campaign
-checkpoint 54 capture final
+action 50 menu-next
+action 51 menu-confirm
+action 52 menu-next
+action 53 menu-confirm
+action 54 menu-confirm
+expect 54 screen campaign
+action 55 menu-next
+action 56 menu-confirm
+expect 56 screen campaign
+action 66 menu-confirm
+expect 66 screen playing
+expect 66 publications 1
+checkpoint 68 capture level-selection
+
+# The new level has no building, so Creative and another start do not ask.
+action 70 pause
+action 71 menu-next
+action 72 menu-confirm
+action 73 menu-next
+action 83 menu-confirm
+expect 83 screen title
+action 85 menu-confirm
+action 87 menu-confirm
+expect 87 screen playing
+expect 87 publications 2
+checkpoint 90 capture final
 end

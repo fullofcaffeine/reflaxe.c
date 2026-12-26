@@ -45,14 +45,13 @@ function cameraTogglePressed(captured:Bool):Bool
 	return captured && Raylib.IsKeyPressed(KeyboardKey.F5);
 
 /**
-	Ask to leave a paused level that has a problem.
+	Go one step back with the right gamepad button, as in the editor.
 
-	The gamepad uses its top button. Its bottom button already resumes the game from
-	pause, so the ordinary menu confirm would do both at once. During play the top button
-	starts and ends a flight; this question is asked only while the game is paused.
+	The caller asks only while Pause or a question is open. During play the same button
+	dives and flies down.
 **/
-function leaveLevelPressed():Bool
-	return Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsGamepadButtonPressed(0, GamepadButton.FaceUp);
+function backPressed():Bool
+	return Raylib.IsGamepadButtonPressed(0, GamepadButton.FaceRight);
 
 /**
  * Sample every supported local device exactly once for this application frame.
@@ -62,7 +61,7 @@ function leaveLevelPressed():Bool
  * selects controller help even on title, campaign, and pause screens.
  */
 function sampleGameInput(captured:Bool, paused:Bool, focused:Bool, stickRan:Bool, frameSeconds:Float):RaylibGameInputSample {
-	final keyboard = keyboardAndMouseInput(captured, paused, focused);
+	final keyboard = keyboardAndMouseInput(captured, focused);
 	final gamepadAvailable = Raylib.IsGamepadAvailable(0);
 	final controller = gamepadInput(primaryGamepadSnapshot(gamepadAvailable, captured, paused, focused, stickRan, frameSeconds));
 	return {
@@ -73,7 +72,7 @@ function sampleGameInput(captured:Bool, paused:Bool, focused:Bool, stickRan:Bool
 }
 
 /** Keep the established keyboard and mouse grammar as one complete frame. */
-private function keyboardAndMouseInput(captured:Bool, paused:Bool, focused:Bool):GameInputFrame {
+private function keyboardAndMouseInput(captured:Bool, focused:Bool):GameInputFrame {
 	if (!focused)
 		return GameInputFrames.idle();
 	var forward = 0.0;
@@ -97,8 +96,7 @@ private function keyboardAndMouseInput(captured:Bool, paused:Bool, focused:Bool)
 		lookPitch = -mouse.y.toFloat() * 0.0025;
 	}
 
-	final leftPressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
-	final primaryPressed = captured && leftPressed;
+	final primaryPressed = captured && Raylib.IsMouseButtonPressed(MouseButton.Left);
 	final secondaryPressed = captured && Raylib.IsMouseButtonPressed(MouseButton.Right);
 	final interactPressed = captured && Raylib.IsKeyPressed(KeyboardKey.E);
 	#if caxecraft_devmode
@@ -135,8 +133,9 @@ private function keyboardAndMouseInput(captured:Bool, paused:Bool, focused:Bool)
 		hotbarCycle = 1;
 	final shift = shiftWish(captured, Raylib.IsKeyDown(KeyboardKey.LeftShift), Raylib.IsKeyDown(KeyboardKey.RightShift));
 	return GameInputFrames.make(forward, right, lookYaw, lookPitch, Raylib.IsKeyPressed(KeyboardKey.Space), primaryPressed, secondaryPressed, interactPressed,
-		travelPressed, Raylib.IsKeyPressed(KeyboardKey.Escape), paused && leftPressed, Raylib.IsKeyPressed(KeyboardKey.Q), hotbarSelection, hotbarCycle,
-		shift.descend, Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.Down), Raylib.IsKeyPressed(KeyboardKey.Enter),
+		travelPressed, Raylib.IsKeyPressed(KeyboardKey.Escape), false, Raylib.IsKeyPressed(KeyboardKey.Q), hotbarSelection, hotbarCycle,
+		shift.descend, Raylib.IsKeyPressed(KeyboardKey.Up)
+		|| Raylib.IsKeyPressed(KeyboardKey.Down), Raylib.IsKeyPressed(KeyboardKey.Enter),
 		Raylib.IsKeyDown(KeyboardKey.Space), shift.run, captured && Raylib.IsKeyPressed(KeyboardKey.F));
 }
 

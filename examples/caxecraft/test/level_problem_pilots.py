@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Play three short journeys through a level with a mistake in the real game.
+"""Play five short journeys through a small level in the real game.
 
 What it protects: a faulty rule or a damaged next level must never close the game
 or trap the player. The probes check the rules of that promise. This check covers
 the wiring between them, which lives in `CaxecraftApp` and runs only in the real
-program: message, pause, menu, restart, and a talk that hides the message.
+program: message, pause, menu, restart, a talk that hides the message, and the return
+after a defeat with a question in between.
 
 How it works: the check copies the verified game, gives it the small level
-`test/fixtures/caxemap/runtime-level-problem.caxemap` as its first level, and
-plays one Piloscript from `test/fixtures/pilots/`. The scripts own the screens and
-counts that they expect. This file checks only which messages the game drew,
-because Piloscript has no word for them.
+`test/fixtures/caxemap/runtime-level-problem.caxemap` as its first level, or for the
+defeat a level with two enemies, and plays one Piloscript from
+`test/fixtures/pilots/`. The scripts own the screens and counts that they expect. This
+file checks only which messages the game drew, because Piloscript has no word for them.
 
 Nobody runs this for you. No npm test, commit hook, or CI lane starts it today, so it
 protects nothing until a person runs it; `haxe_c-xge.20.21` owns that for all pilots.
@@ -35,6 +36,7 @@ sys.path.insert(0, str(CASE))
 import play  # noqa: E402
 
 LEVEL = CASE / "test/fixtures/caxemap/runtime-level-problem.caxemap"
+ENEMY_LEVEL = CASE / "test/fixtures/caxemap/runtime-two-enemies.caxemap"
 PILOTS = CASE / "test/fixtures/pilots"
 RAYLIB_CONFIGURATION = "memory-software"
 OBSERVATION = "CAXECRAFT_AGENT_OBSERVATION="
@@ -44,8 +46,8 @@ class LevelProblemPilotFailure(RuntimeError):
     """One journey did not go as its script or this check expects."""
 
 
-def make_content(destination: Path) -> str:
-    """Copy the runtime content with the small level first, and return the next level's path."""
+def make_content(destination: Path, small_level: str, exits: tuple[str, ...]) -> str:
+    """Copy the runtime content with one small level first, and return the next level's path."""
 
     shutil.copytree(
         CASE,
@@ -56,7 +58,7 @@ def make_content(destination: Path) -> str:
     campaign = json.loads(campaign_path.read_text(encoding="utf-8"))
     entry = next(level for level in campaign["levels"] if level["id"] == campaign["entryLevel"])
     following = next(level for level in campaign["levels"] if level["id"] != campaign["entryLevel"])
-    shutil.copyfile(LEVEL, destination / entry["path"])
+    (destination / entry["path"]).write_text(small_level, encoding="utf-8")
     campaign["levels"] = sorted((entry, following), key=lambda level: level["id"])
     campaign["transitions"] = [
         {
@@ -68,7 +70,7 @@ def make_content(destination: Path) -> str:
             "sourceAnchor": "default",
             "required": exit_id == "exit.road",
         }
-        for exit_id in ("exit.gate", "exit.road")
+        for exit_id in exits
     ]
     campaign_path.write_text(json.dumps(campaign, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for pilot in PILOTS.glob("*.piloscript"):
@@ -96,7 +98,7 @@ def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, dama
         (run / "content" / damaged_level).write_text("this is not a level\n", encoding="utf-8")
     process = play.run([str(run / "caxecraft")], cwd=run, timeout=180, label=f"level problem pilot {pilot}")
     lines = process.stdout.splitlines()
-    problems = [line for line in lines if "Piloscript mismatch" in line or "CAXECRAFT_AGENT_ERROR" in line]
+    problems = [line for line in lines if "Piloscript mismatch" in line or "Piloscript rejected" in line or "CAXECRAFT_AGENT_ERROR" in line]
     if problems:
         raise LevelProblemPilotFailure(f"{pilot}: {problems[0]}")
     return [json.loads(line[len(OBSERVATION) :]) for line in lines if line.startswith(OBSERVATION)]
@@ -105,7 +107,7 @@ def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, dama
 def expect_events(pilot: str, observations: list[dict[str, object]], expected: list[str]) -> None:
     """Compare the message, sign, or warning that the game drew at each checkpoint; "" means none."""
 
-    known = {"level-problem", "level-stopped", "start-erases-building"}
+    known = {"level-problem", "level-stopped", "question:erase-building", "question:leave-level", "question:close-game", "defeat-panel"}
     seen = [" ".join(sorted(known.intersection(observation["events"]))) for observation in observations]
     if seen != expected:
         raise LevelProblemPilotFailure(f"{pilot}: at the checkpoints the game drew {seen}, expected {expected}")
@@ -155,12 +157,12 @@ def require_current_build() -> Path:
 
 
 def check_journeys(bin_directory: Path) -> None:
-    """Play the three journeys with the given game."""
+    """Play the five journeys with the given game."""
 
     with tempfile.TemporaryDirectory(prefix="caxecraft-level-problem-") as scratch:
         root = Path(scratch)
         content = root / "content"
-        next_level = make_content(content)
+        next_level = make_content(content, LEVEL.read_text(encoding="utf-8"), ("exit.gate", "exit.road"))
 
         fault = "level-rule-fault"
         expect_events(
@@ -175,12 +177,32 @@ def check_journeys(bin_directory: Path) -> None:
             play_journey(bin_directory, content, root / broken_exit, broken_exit, next_level),
             ["", "level-problem", ""],
         )
-        # Creative keeps the stopped level, so the menu warns until the adventure starts.
+        # Creative keeps the stopped level, so a question comes before the adventure replaces it.
         building = "level-creative-building"
         expect_events(
             building,
             play_journey(bin_directory, content, root / building, building, None),
-            ["", "start-erases-building", "", ""],
+            ["", "question:erase-building", "", ""],
+        )
+        # A hole that was dug in the Adventure is also lost, when Creative went on with it.
+        grass_content = root / "grass-content"
+        grass_level = LEVEL.read_text(encoding="utf-8").replace("palette 1 caxecraft:bedrock", "palette 1 caxecraft:grass")
+        make_content(grass_content, grass_level, ("exit.gate", "exit.road"))
+        digging = "level-adventure-digging"
+        expect_events(
+            digging,
+            play_journey(bin_directory, grass_content, root / digging, digging, None),
+            ["question:leave-level", "", "question:erase-building", ""],
+        )
+        # The question covers the defeat for a moment, and then the player can still return.
+        enemy_content = root / "enemy-content"
+        # A campaign needs one exit. No rule of this level opens it.
+        make_content(enemy_content, ENEMY_LEVEL.read_text(encoding="utf-8"), ("exit.road",))
+        defeat = "level-defeat-question"
+        expect_events(
+            defeat,
+            play_journey(bin_directory, enemy_content, root / defeat, defeat, None),
+            ["defeat-panel", "question:close-game", "defeat-panel", ""],
         )
 
 
@@ -190,7 +212,7 @@ def main() -> int:
     except (LevelProblemPilotFailure, play.PlayFailure) as error:
         print(f"level_problem_pilots: {error}", file=sys.stderr)
         return 1
-    print("level_problem_pilots: a rule fault, a broken exit, and a building in Creative are handled")
+    print("level_problem_pilots: a rule fault, a broken exit, a building in Creative, a hole from the Adventure, and a defeat are handled")
     return 0
 
 

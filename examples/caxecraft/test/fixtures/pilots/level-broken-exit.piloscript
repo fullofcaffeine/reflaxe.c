@@ -27,12 +27,20 @@ expect 355 screen playing
 # Pause offers the way back also here, and the same level starts again.
 action 360 pause
 expect 360 screen paused
-action 362 menu-confirm
-expect 362 screen title
-action 364 menu-confirm
-action 366 menu-confirm
-expect 366 screen playing
-expect 366 publications 2
-checkpoint 370 capture final
-expect 370 lanterns 1
+action 362 menu-next
+action 363 menu-confirm
+expect 363 screen paused
+
+# The question waits a moment before it takes the answer that loses something.
+action 364 menu-next
+action 365 menu-confirm
+expect 365 screen paused
+action 374 menu-confirm
+expect 374 screen title
+action 376 menu-confirm
+action 378 menu-confirm
+expect 378 screen playing
+expect 378 publications 2
+checkpoint 382 capture final
+expect 382 lanterns 1
 end

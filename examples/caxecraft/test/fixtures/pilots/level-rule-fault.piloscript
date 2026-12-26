@@ -21,22 +21,36 @@ expect 10 publications 1
 # The message goes away after ten seconds. Only the small sign stays.
 checkpoint 215 capture campaign-selection
 
+# The safe answer of the question goes on with the same level and the same belongings.
+action 216 pause
+action 217 menu-next
+action 218 menu-confirm
+expect 218 screen paused
+action 219 menu-confirm
+expect 219 screen playing
+expect 219 lanterns 2
+expect 219 publications 1
+
 # Pause offers the way back to the menu.
 action 220 pause
 expect 220 screen paused
+action 221 menu-next
 action 222 menu-confirm
-expect 222 screen title
-expect 222 mode adventure
+expect 222 screen paused
+action 223 menu-next
+action 233 menu-confirm
+expect 233 screen title
+expect 233 mode adventure
 
 # The campaign menu does not draw the sign, so the game must not report it here.
-checkpoint 225 capture campaign-selection
+checkpoint 237 capture campaign-selection
 
 # The level starts again with the belongings of the first arrival.
-action 224 menu-confirm
-expect 224 screen campaign
-action 226 menu-confirm
-expect 226 screen playing
-expect 226 publications 2
-checkpoint 230 capture final
-expect 230 lanterns 1
+action 236 menu-confirm
+expect 236 screen campaign
+action 238 menu-confirm
+expect 238 screen playing
+expect 238 publications 2
+checkpoint 242 capture final
+expect 242 lanterns 1
 end

@@ -530,11 +530,14 @@ closer instead of letting it pass through the obstruction. The center-screen
 aim remains at the player's eyes in both views, so mining, placing, talking,
 and combat keep the same reach and target. Number keys `1` through `9` or the
 mouse wheel to select the hotbar, Escape to pause and read the latest unlocked
-journal clue, and `Q` to quit. Creative mode does not consume placed blocks; the current
+journal clue. Pause has two buttons, KEEP PLAYING and GO TO MENU; choose with the arrow
+keys and Enter, the mouse, or the gamepad cross and its bottom button. A question comes
+first when an Adventure level would start again or a building would be erased. `Q` asks
+before it closes the game; the window button closes it at once. Creative mode does not consume placed blocks; the current
 Adventure feasibility path has finite stacks and returns eligible mined blocks
 to them. It checks room before removal, so a full matching stack leaves the
-block in the world and shows a capacity message. Losing focus pauses and releases the cursor; clicking the paused
-window captures it again without also mining. The window may be resized down
+block in the world and shows a capacity message. Losing focus pauses and releases the cursor; KEEP PLAYING
+captures it again without also mining. The window may be resized down
 to 800 by 450.
 
 The play interface keeps the world target clear. The objective stays at the
@@ -582,10 +585,10 @@ whether movement feels pleasant to a person.
 Before closing the playable-slice Bead, record one human smoke pass with the
 OS, C compiler, window sizes, and pass/fail result. Check all of these behaviors:
 
-- launch and quit with `Q` and the window close button;
+- launch and quit with `Q` and its question, and with the window close button;
 - mouse look, `WASD`, gravity, collision, and jumping;
 - block selection, removal, valid placement, and rejected player-overlap placement;
-- Escape release/pause, click recapture without click-through, and focus-loss pause;
+- Escape release/pause, both Pause buttons without click-through, and focus-loss pause;
 - resizing at 800 by 450, 1280 by 720, and one larger comfortable size;
 - readable terrain edges, selection outline, crosshair, counters, and status text.
 

@@ -535,6 +535,8 @@ final class RuntimePilotScript {
 			return KnownRuntimePilotAction(PilotAction.Run);
 		if (value == "fly")
 			return KnownRuntimePilotAction(PilotAction.Fly);
+		if (value == "ask-close")
+			return KnownRuntimePilotAction(PilotAction.AskClose);
 		if (value == "jump")
 			return KnownRuntimePilotAction(PilotAction.Jump);
 		if (value == "backward-jump")

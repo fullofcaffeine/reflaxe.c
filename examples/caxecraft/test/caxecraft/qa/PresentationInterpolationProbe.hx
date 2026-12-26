@@ -205,7 +205,8 @@ function selfCheck():Int {
 	if (hudReplacementState(false, false, false) != HudReplacementState.NormalHud
 		|| hudReplacementState(false, false, true) != HudReplacementState.ConversationHud
 		|| hudReplacementState(false, true, true) != HudReplacementState.PausedHud
-		|| hudReplacementState(true, true, true) != HudReplacementState.DefeatedHud)
+		|| hudReplacementState(true, true, true) != HudReplacementState.PausedHud
+		|| hudReplacementState(true, false, true) != HudReplacementState.DefeatedHud)
 		return 210;
 	final compactConversation = hudModalLayout(800, 450, false).conversationText;
 	if (compactConversation.width < 450 || hudTextLineLimit(hudDialogueText(hudModalLayout(800, 450, false), false)) < 4)
@@ -273,7 +274,7 @@ function gamepadInputFailure():Int {
 	if (paused.moveForward != 0.0 || paused.moveRight != 0.0 || paused.lookYaw != 0.0 || paused.lookPitch != 0.0 || paused.jumpPressed
 		|| paused.primaryPressed || paused.secondaryPressed || paused.interactPressed || paused.flyPressed || paused.hotbarCycle != 0)
 		return 7;
-	if (!paused.capturePressed || !paused.menuConfirmPressed || !paused.pausePressed)
+	if (paused.capturePressed || !paused.menuConfirmPressed || !paused.pausePressed)
 		return 8;
 	final unfocused = gamepadInput(withContext(active, false, true, false));
 	if (!GameInputFrames.same(unfocused, GameInputFrames.idle()))
@@ -651,11 +652,7 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 	if (!rectangleFits(simpleModal.conversation, width, height)
 		|| !rectangleFits(simpleModal.pause, width, height)
 		|| !rectangleFits(simpleModal.defeat, width, height)
-		|| !rectangleFits(journalModal.pause, width, height)
-		|| !rectangleFits(simpleModal.leaveLevel, width, height)
-		|| !rectangleFits(journalModal.leaveLevel, width, height)
-		|| simpleModal.leaveLevel.height < 54 // two lines of its text
-		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
+		|| !rectangleFits(journalModal.pause, width, height))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)
 		|| !rectangleContains(simpleModal.conversation, simpleModal.conversationText)

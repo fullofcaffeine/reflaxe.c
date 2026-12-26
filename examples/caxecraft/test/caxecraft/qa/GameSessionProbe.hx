@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.gameplay.ItemDefinition;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanError;
 import caxecraft.content.ActorIdentityPlanner.ActorIdentityPlanResult;
 import caxecraft.content.ActorIdentityPlanner.actorEntityId;
@@ -92,6 +93,8 @@ function selfCheck():Int {
 	final beforeFullInventory = loadedSession.worldStateHash();
 	final fullInventory = holding(grass, grass.maximumStack);
 	final rejectedMining = loadedSession.mineTerrain(editable, fullInventory, grass);
+	if (loadedSession.playerChangedBlocks())
+		return 156; // an untouched level counts as changed
 	if (rejectedMining.outcome != MiningOutcome.InventoryFull
 		|| loadedSession.worldStateHash() != beforeFullInventory
 		|| queryWorld(loadedSession.worldView(), editable) != Grass)
@@ -101,6 +104,8 @@ function selfCheck():Int {
 		|| Inventory.countItem(mined.inventory, grass.id) != 1
 		|| queryWorld(loadedSession.worldView(), editable) != Air)
 		return 17;
+	if (!loadedSession.playerChangedBlocks() || !changesCount(grass))
+		return 157; // a dug, removed, or placed block was forgotten
 	if (!loadedSession.placeTerrain(editable, Grass) || queryWorld(loadedSession.worldView(), editable) != Grass)
 		return 18;
 	if (loadedSession.removeTerrain(World.coord(16, 0, 16)))
@@ -334,6 +339,24 @@ private function moveInSession(session:GameSession, moveX:Float, jump:Bool, run:
 		waterUpdateBudget: 0,
 		inventory: Inventory.empty()
 	});
+}
+
+/** Each way in which a player changes a block counts alone, and loading and refused edits do not. */
+private function changesCount(grass:ItemDefinition):Bool {
+	final cell = World.coord(6, 3, 6);
+	for (way in 0...3) {
+		final session = new GameSession();
+		if (session.writeTerrainRunDuringLoad(0, 0, World.VOLUME) != World.VOLUME
+			|| (way != 2 && !session.replaceTerrainDuringLoad(cell, Grass))
+			|| (way == 2 && session.removeTerrain(cell))
+			|| session.playerChangedBlocks())
+			return false;
+		final changed = way == 0 ? session.mineTerrain(cell, Inventory.empty(), grass)
+			.outcome == MiningOutcome.Collected : way == 1 ? session.removeTerrain(cell) : session.placeTerrain(cell, Grass);
+		if (!changed || !session.playerChangedBlocks())
+			return false;
+	}
+	return true;
 }
 
 /**

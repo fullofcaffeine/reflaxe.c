@@ -45,7 +45,12 @@ typedef PlayScreenFrameInput = {
 	final focused:Bool;
 	final playerDefeated:Bool;
 	final pausePressed:Bool;
-	final capturePressed:Bool;
+
+	/** The player chose to go on, or a recorded journey asked for it. */
+	final resumeRequested:Bool;
+
+	/** A question opened during play, so the world must stop as after a lost focus. */
+	final questionOpened:Bool;
 }
 
 /** Screen and lifecycle effects produced by one ordinary-play input sample. */
@@ -123,15 +128,16 @@ function showsMyWorlds(screen:AppScreen):Bool
 	return screen == MyWorlds;
 
 /**
- * Report whether the quit letter may close the game on this screen.
+ * Report whether the quit letter asks to close the game on this screen.
  *
  * A child types names in the editor, and Test Play returns to unsaved work.
- * The letter Q must not end the game there; the window button asks first.
+ * The letter Q must not end the game there; the window button asks first. It also
+ * does nothing for the moment in which the next level opens.
  */
 function quitKeyCloses(screen:AppScreen):Bool {
 	return switch screen {
-		case Title | CampaignSelect | Playing | Paused | Loading: true;
-		case MyWorlds | Editor | EditorTestPlay: false;
+		case Title | CampaignSelect | Playing | Paused: true;
+		case Loading | MyWorlds | Editor | EditorTestPlay: false;
 	};
 }
 
@@ -286,11 +292,10 @@ function togglePause(screen:AppScreen):AppScreen {
 }
 
 /**
- * Go from pause to the title when a level cannot go on as planned.
+ * Go from pause to the title.
  *
- * The caller offers this only for a level with a problem. In a healthy level it
- * would throw away progress without a question, so other screens and other
- * reasons do not use it.
+ * The level stays loaded, so Creative goes on with it. An Adventure starts again from
+ * the menu; `PauseMenu` asks the player before the caller uses this step.
  */
 function leavePausedLevel(screen:AppScreen):AppScreen {
 	return switch screen {
@@ -333,7 +338,7 @@ function advancePlayScreenFrame(input:PlayScreenFrameInput):PlayScreenFrameOutco
 	var resetMotion = false;
 	var clearJump = false;
 	var recapturedThisFrame = false;
-	if (!input.focused && screen == AppScreen.Playing) {
+	if ((!input.focused || input.questionOpened) && screen == AppScreen.Playing) {
 		screen = loseFocus(screen);
 		clearJump = true;
 		resetClock = true;
@@ -341,7 +346,8 @@ function advancePlayScreenFrame(input:PlayScreenFrameInput):PlayScreenFrameOutco
 		pointer = AppPointerDirective.ReleasePointer;
 	}
 	final ordinaryPlayScreen = screen == AppScreen.Playing || screen == AppScreen.Paused;
-	if (ordinaryPlayScreen && input.focused && !input.playerDefeated && input.pausePressed) {
+	// A question that opens in this frame wins, or Escape would go on behind it at once.
+	if (ordinaryPlayScreen && input.focused && !input.playerDefeated && input.pausePressed && !input.questionOpened) {
 		screen = togglePause(screen);
 		resetClock = true;
 		resetMotion = true;
@@ -352,7 +358,7 @@ function advancePlayScreenFrame(input:PlayScreenFrameInput):PlayScreenFrameOutco
 	if ((screen == AppScreen.Playing || screen == AppScreen.Paused)
 		&& input.focused
 		&& pausesSimulation(screen)
-		&& input.capturePressed) {
+		&& input.resumeRequested) {
 		screen = recapture(screen);
 		recapturedThisFrame = true;
 		resetClock = true;

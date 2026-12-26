@@ -64,6 +64,7 @@ void hxc_compiler_constructor_caxecraft_domain_GameSession(struct hxc_caxecraft_
     abort();
   }
   (*hxc_l_self).hxc_waitingExits = hxc_l_tmp_array_create_result_n10;
+  (*hxc_l_self).hxc_blocksChangedByPlayer = false;
   hxc_string hxc_l_tmp_TField_requestedExit_managed_String_initializer_owner_n2 = (hxc_string){ .data = NULL, .byte_length = 0U, .has_trailing_nul = false, .owner = NULL };
   if (hxc_string_retain(hxc_l_tmp_TField_requestedExit_managed_String_initializer_owner_n2) != HXC_STATUS_OK)
   {
@@ -2204,76 +2205,6 @@ bool hxc_caxecraft_domain_GameSession_flowEventsCanCommit(struct hxc_caxecraft_d
   return true;
 }
 
-bool hxc_caxecraft_domain_GameSession_hasLevelProblem(struct hxc_caxecraft_domain_GameSession *hxc_l_self)
-{
-  struct hxc_array_ref *hxc_l_g1 = { 0 };
-  struct hxc_caxecraft_domain_WaitingExit hxc_l_waiting = { 0 };
-  struct hxc_caxecraft_domain_WaitingExit hxc_l_tmp_array_element_owner_n5 = { 0 };
-  if (hxc_l_self == NULL)
-  {
-    abort();
-  }
-  struct hxc_optional_caxecraft_scenario_FlowFailure hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_domain_GameSession_ruleFailure(hxc_l_self);
-  struct hxc_optional_caxecraft_scenario_FlowFailure hxc_l_tmp_optional_null_equality_owner_n1 = hxc_l_tmp_instance_call_result_n0;
-  struct hxc_optional_caxecraft_scenario_FlowFailure hxc_l_tmp_optional_null_equality_borrow_result_n1 = hxc_l_tmp_optional_null_equality_owner_n1;
-  hxc_optional_6514a383_destroy(&hxc_l_tmp_optional_null_equality_owner_n1);
-  if (hxc_l_tmp_optional_null_equality_borrow_result_n1.hxc_has_value)
-  {
-    return true;
-  }
-  int32_t hxc_l_g = 0;
-  struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n2 = (*hxc_l_self).hxc_waitingExits;
-  hxc_l_g1 = hxc_l_tmp_class_field_load_result_n2;
-  if (hxc_array_ref_retain(hxc_l_g1) != HXC_STATUS_OK)
-  {
-    abort();
-  }
-  while (1)
-  {
-    int32_t hxc_l_tmp_load_result_n3 = hxc_l_g;
-    int32_t hxc_l_tmp_array_length_result_n5;
-    if (hxc_array_ref_length(hxc_l_g1, &hxc_l_tmp_array_length_result_n5) != HXC_STATUS_OK)
-    {
-      abort();
-    }
-    if (!(hxc_l_tmp_load_result_n3 < hxc_l_tmp_array_length_result_n5))
-    {
-      break;
-    }
-    struct hxc_array_ref *hxc_l_tmp_load_result_n6 = hxc_l_g1;
-    struct hxc_caxecraft_domain_WaitingExit hxc_l_tmp_array_get_result_n8;
-    if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n6, (size_t)hxc_l_g, &hxc_l_tmp_array_get_result_n8) != HXC_STATUS_OK)
-    {
-      abort();
-    }
-    hxc_l_tmp_array_element_owner_n5 = hxc_l_tmp_array_get_result_n8;
-    hxc_l_waiting = hxc_l_tmp_array_element_owner_n5;
-    if (hxc_record_41f76ff9_retain(&hxc_l_waiting) != HXC_STATUS_OK)
-    {
-      abort();
-    }
-    hxc_l_g = hxc_i32_add_wrapping(hxc_l_g, 1);
-    bool hxc_l_tmp_call_result_n12 = hxc_caxecraft_domain_WaitingExit_waitsForTalk(hxc_l_waiting);
-    if (!hxc_l_tmp_call_result_n12)
-    {
-      hxc_record_41f76ff9_destroy(&hxc_l_waiting);
-      hxc_array_59f644a8_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n5);
-      if (hxc_array_ref_release(hxc_l_g1) != HXC_STATUS_OK)
-      {
-        abort();
-      }
-      return true;
-    }
-    hxc_record_41f76ff9_destroy(&hxc_l_waiting);
-    hxc_array_59f644a8_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n5);
-  }
-  if (hxc_array_ref_release(hxc_l_g1) != HXC_STATUS_OK)
-  {
-    abort();
-  }
-  return false;
-}
-
 void hxc_caxecraft_domain_GameSession_installValidatedScenarioFlow(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_Scenario hxc_l_scenario, struct hxc_compiler_interface_dispatch_caxecraft_scenario_ScenarioContentRegistry_value hxc_l_registry, hxc_string hxc_l_playerId, struct hxc_array_ref *hxc_l_actorEntities, struct hxc_array_ref *hxc_l_actorIds, struct hxc_array_ref *hxc_l_itemContentIds, struct hxc_array_ref *hxc_l_objectIds, struct hxc_array_ref *hxc_l_objectPositionsMilli, struct hxc_array_ref *hxc_l_objectRadiiMilli, struct hxc_array_ref *hxc_l_objectBoundsMilli, struct hxc_array_ref *hxc_l_objectStateStarts, struct hxc_array_ref *hxc_l_objectStateCounts, struct hxc_array_ref *hxc_l_objectCollisionStates, struct hxc_array_ref *hxc_l_objectCollisionSolid, struct hxc_array_ref *hxc_l_zoneIds, struct hxc_array_ref *hxc_l_zoneBounds)
 {
   const void *volatile hxc_l_gc_roots[7] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL };
@@ -3598,6 +3529,7 @@ struct hxc_caxecraft_gameplay_MiningResult hxc_caxecraft_domain_GameSession_mine
   hxc_l_result = hxc_l_tmp_call_result_n15;
   if (hxc_l_result.hxc_outcome == 2)
   {
+    (*hxc_l_self).hxc_blocksChangedByPlayer = true;
     if (hxc_l_self == NULL)
     {
       abort();
@@ -3675,6 +3607,7 @@ bool hxc_caxecraft_domain_GameSession_placeTerrain(struct hxc_caxecraft_domain_G
   }
   if (!hxc_l_tmp_short_circuit_result_n8)
   {
+    (*hxc_l_self).hxc_blocksChangedByPlayer = true;
     hxc_caxecraft_domain_GameSession_commitFlowEvents(hxc_l_self, hxc_l_stagedEvents);
     if (hxc_array_ref_release(hxc_l_stagedEvents) != HXC_STATUS_OK)
     {
@@ -3799,6 +3732,16 @@ struct hxc_caxecraft_domain_PlayerCameraView hxc_caxecraft_domain_GameSession_pl
   struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n2 = (*hxc_l_self).hxc_activeStatefulCollision;
   struct hxc_caxecraft_domain_PlayerCameraView hxc_l_tmp_call_result_n3 = hxc_caxecraft_domain_PlayerCamera_resolvePlayerCamera(hxc_l_tmp_instance_call_result_n0, hxc_l_tmp_length_n1, hxc_l_tmp_class_field_load_result_n2, hxc_l_mode, hxc_l_body, hxc_l_lookX, hxc_l_lookY, hxc_l_lookZ);
   return hxc_l_tmp_call_result_n3;
+}
+
+bool hxc_caxecraft_domain_GameSession_playerChangedBlocks(struct hxc_caxecraft_domain_GameSession *hxc_l_self)
+{
+  if (hxc_l_self == NULL)
+  {
+    abort();
+  }
+  bool hxc_l_tmp_class_field_load_result_n0 = (*hxc_l_self).hxc_blocksChangedByPlayer;
+  return hxc_l_tmp_class_field_load_result_n0;
 }
 
 void hxc_caxecraft_domain_GameSession_queueAuthoredItemCollected(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index)
@@ -5090,6 +5033,7 @@ bool hxc_caxecraft_domain_GameSession_removeTerrain(struct hxc_caxecraft_domain_
   }
   if (!hxc_l_tmp_short_circuit_result_n6)
   {
+    (*hxc_l_self).hxc_blocksChangedByPlayer = true;
     if (hxc_l_self == NULL)
     {
       abort();

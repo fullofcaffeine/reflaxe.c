@@ -1,6 +1,8 @@
 package caxecraft.app;
 
 #if c
+import caxecraft.app.ChoiceButton.choiceButtonAt;
+import caxecraft.app.ChoiceButtons.drawChoiceButton;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.localization.RuntimeUiCatalog;
@@ -17,16 +19,6 @@ import raylib.Texture2D;
 
 /** Draws and hit-tests the first Caxecraft title screen. */
 final class TitleMenu {
-	static inline final BUTTON_WIDTH:Int = 360;
-	static inline final BUTTON_HEIGHT:Int = 54;
-	static inline final BUTTON_GAP:Int = 14;
-
-	/** Room for the words of one button. The fit test uses these text facts too. */
-	public static inline final BUTTON_TEXT_WIDTH:Int = BUTTON_WIDTH - 56;
-
-	/** Letters of the three menu buttons. */
-	public static inline final BUTTON_TEXT_SIZE:Int = 21;
-
 	/** Letters of the line that explains how to choose. */
 	public static inline final HELP_TEXT_SIZE:Int = 16;
 
@@ -43,19 +35,7 @@ final class TitleMenu {
 	public static inline final SIDE_MARGIN:Int = 18;
 
 	public static function selectionAt(mouseX:Float, mouseY:Float, width:Int, height:Int):Int {
-		final left = Std.int(width / 2) - Std.int(BUTTON_WIDTH / 2);
-		final firstTop = buttonTop(height);
-		if (mouseX >= left && mouseX < left + BUTTON_WIDTH) {
-			if (mouseY >= firstTop && mouseY < firstTop + BUTTON_HEIGHT)
-				return 0;
-			final secondTop = firstTop + BUTTON_HEIGHT + BUTTON_GAP;
-			if (mouseY >= secondTop && mouseY < secondTop + BUTTON_HEIGHT)
-				return 1;
-			final thirdTop = secondTop + BUTTON_HEIGHT + BUTTON_GAP;
-			if (mouseY >= thirdTop && mouseY < thirdTop + BUTTON_HEIGHT)
-				return 2;
-		}
-		return -1;
+		return choiceButtonAt(width, buttonTop(height), 3, mouseX, mouseY);
 	}
 
 	/** Place the controls on dry ground above the water line. A narrow window needs two lines. */
@@ -99,11 +79,9 @@ final class TitleMenu {
 		else
 			drawUiText(ui, catalog, locale, UiMessage.TitleFallback, Std.int(width / 2) - 92, 52, 34, Color.rgba(242, 249, 245));
 
-		final firstTop = buttonTop(height);
-		drawButton(ui, firstTop, !myWorldsHighlighted && selected == GameMode.Creative, UiMessage.MenuCreative, locale, width, catalog);
-		drawButton(ui, firstTop + BUTTON_HEIGHT + BUTTON_GAP, !myWorldsHighlighted && selected == GameMode.Adventure, UiMessage.MenuAdventure, locale, width,
-			catalog);
-		drawButton(ui, firstTop + (BUTTON_HEIGHT + BUTTON_GAP) * 2, myWorldsHighlighted, UiMessage.MenuEditor, locale, width, catalog);
+		drawButton(ui, height, 0, !myWorldsHighlighted && selected == GameMode.Creative, UiMessage.MenuCreative, locale, width, catalog);
+		drawButton(ui, height, 1, !myWorldsHighlighted && selected == GameMode.Adventure, UiMessage.MenuAdventure, locale, width, catalog);
+		drawButton(ui, height, 2, myWorldsHighlighted, UiMessage.MenuEditor, locale, width, catalog);
 		ui.drawCentered(catalog.text(locale, menuInstructionsMessage(promptDevice)), Std.int(width / 2), height - 76, HELP_TEXT_SIZE,
 			Color.rgba(229, 241, 235));
 		ui.drawIn(catalog.text(locale, controlsMessage(promptDevice)), controlsText(width, height), Color.rgba(142, 210, 205));
@@ -116,17 +94,9 @@ final class TitleMenu {
 				Color.rgba(255, 205, 91));
 	}
 
-	static inline function drawButton(ui:UiText, top:Int, active:Bool, message:UiMessage, locale:LocaleCursor, width:Int, catalog:RuntimeUiCatalog):Void {
-		final left = Std.int(width / 2) - Std.int(BUTTON_WIDTH / 2);
-		if (active) {
-			Raylib.DrawRectangle(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, Color.rgba(16, 88, 102, 232));
-			Raylib.DrawRectangleLines(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, Color.rgba(255, 190, 55));
-		} else {
-			Raylib.DrawRectangle(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, Color.rgba(6, 26, 36, 218));
-			Raylib.DrawRectangleLines(left, top, BUTTON_WIDTH, BUTTON_HEIGHT, Color.rgba(92, 194, 188));
-		}
-		drawUiText(ui, catalog, locale, message, left + 28, top + 16, BUTTON_TEXT_SIZE, Color.rgba(242, 249, 245));
-	}
+	static inline function drawButton(ui:UiText, height:Int, index:Int, active:Bool, message:UiMessage, locale:LocaleCursor, width:Int,
+			catalog:RuntimeUiCatalog):Void
+		drawChoiceButton(ui, width, buttonTop(height), index, catalog.text(locale, message), active, true);
 
 	/** Keep native drawing separate from reusable locale and message lookup. */
 	static inline function drawUiText(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, message:UiMessage, x:Int, y:Int, fontSize:Int, color:Color):Void

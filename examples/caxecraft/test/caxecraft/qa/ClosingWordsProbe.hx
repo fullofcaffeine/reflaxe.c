@@ -137,7 +137,7 @@ private function checkTalkThenExit(map:Bytes, registry:RuntimeContentRegistry):I
 	if (!opensTalk(goodbye, "dialogue.guide") || goodbye.exitRequest != null)
 		return 512;
 	// An exit behind a talk is no problem, so Pause must not offer the way out.
-	if (!session.exitWaitsForTalk() || session.hasLevelProblem())
+	if (!session.exitWaitsForTalk())
 		return 513;
 	// The player falls and returns at the friend. The exit still opens, and only once.
 	if (!play.hurt(MAX_HEALTH) || !play.place(8.5, 1.0, 7.0) || !session.interactWithActor(active.level().dialogueActorIdAt(0)))
@@ -149,7 +149,7 @@ private function checkTalkThenExit(map:Bytes, registry:RuntimeContentRegistry):I
 		return 516;
 	// The next level cannot load. Now it is a problem, and the player must come back.
 	session.keepExitOpen();
-	if (!session.hasLevelProblem() || session.exitWaitsForTalk() || play.countExitRequests(road, 5) != 0)
+	if (session.exitWaitsForTalk() || play.countExitRequests(road, 5) != 0)
 		return 517;
 
 	// The gate has no words. Its request comes in the same tick as its rule.

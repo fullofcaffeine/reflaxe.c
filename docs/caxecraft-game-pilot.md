@@ -140,10 +140,12 @@ In a live agent session each request needs the record; one without it ends the f
 npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/creative-fly.piloscript
 ```
 
-Three more journeys use a small level with a faulty rule and a damaged next level.
-They prove message, pause, menu, restart, and the warning about a Creative building in
-the real program. They need a built game. They refuse an older one, and one that was
-built with another PATH or compiler; the refusal names the cause:
+Five more journeys use small levels with a faulty rule, a damaged next level, or two
+enemies.
+They prove message, pause, menu, restart, the question before a building is erased,
+and the return after a defeat with a question in between, in the real program.
+They need a built game. They refuse an older one, and one that was built with another
+PATH or compiler; the refusal names the cause:
 
 ```sh
 npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software
@@ -678,6 +680,13 @@ Add `inspect-radius 0` through `inspect-radius 6` to a request for a smaller or
 larger floor list. The radius remains bounded and never requests the complete
 world. Use `action 0 quit` in the final batch to close the game through its
 normal input path.
+
+In Pause and in a question, `menu-next` chooses the other button and `menu-confirm`
+presses the chosen one. The first button is the safe one and is chosen first. `pause`
+and `capture` give the safe answer. The events of an observation name an open question:
+`question:leave-level`, `question:close-game`, or `question:erase-building`. Its second
+answer works after eight frames. `ask-close` is the letter Q, which asks first; `quit`
+never asks. The event `defeat-panel` means that the player can return with `interact`.
 
 In My Worlds and the editor, `menu-next` moves to the next control,
 `menu-confirm` presses it, and `pause` goes back. On the title and in My Worlds,

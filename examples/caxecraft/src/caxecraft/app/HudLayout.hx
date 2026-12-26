@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.app.ChoiceButton.TWO_CHOICE_BUTTONS_HEIGHT;
+
 /**
  * Computes the screen regions used by the Caxecraft play interface.
  *
@@ -125,8 +127,8 @@ typedef HudModalLayout = {
 	/** Pause or journal panel selected by the caller's state. */
 	final pause:HudRectangle;
 
-	/** Way back to the menu, directly below the pause panel of a level with a problem. */
-	final leaveLevel:HudRectangle;
+	/** Top of the first of the two buttons on the pause panel. */
+	final pauseButtonsTop:Int;
 
 	/** Defeat and recovery panel. */
 	final defeat:HudRectangle;
@@ -260,9 +262,9 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final text = rectangle(textX, textY, textRight - textX, help.y - 8 - textY);
 	final pauseDesiredWidth = hasJournal ? 660 : 440;
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
-	final pauseHeight = hasJournal ? 220 : 120;
+	final pauseButtonsOffset = hasJournal ? 180 : 78;
+	final pauseHeight = pauseButtonsOffset + TWO_CHOICE_BUTTONS_HEIGHT + 48;
 	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
-	final leaveWidth = 620;
 	final defeatWidth = width - 24 < 500 ? width - 24 : 500;
 	return {
 		conversation: conversation,
@@ -270,7 +272,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 		conversationText: text,
 		conversationHelp: help,
 		pause: pause,
-		leaveLevel: rectangle(Std.int((width - leaveWidth) / 2), pause.y + pause.height + 10, leaveWidth, 56),
+		pauseButtonsTop: pause.y + pauseButtonsOffset,
 		defeat: rectangle(Std.int((width - defeatWidth) / 2), Std.int((height - 148) / 2), defeatWidth, 148)
 	};
 }
@@ -278,15 +280,15 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 /**
  * Choose the only replacement state that may draw for one frame.
  *
- * Defeat has priority because hiding its recovery command behind pause would
- * leave the player unable to continue. Pause then blocks conversation and the
- * normal play interface.
+ * Pause has priority because it stops the game and shows the button that goes on. A
+ * hidden button would leave the player unable to continue. A defeat then covers the
+ * conversation and the normal play interface.
  */
 function hudReplacementState(defeated:Bool, paused:Bool, conversationVisible:Bool):HudReplacementState {
-	if (defeated)
-		return DefeatedHud;
 	if (paused)
 		return PausedHud;
+	if (defeated)
+		return DefeatedHud;
 	if (conversationVisible)
 		return ConversationHud;
 	return NormalHud;
@@ -326,7 +328,7 @@ function hudJournalBodyText(panel:HudRectangle):HudTextBox
 function hudSoundText(panel:HudRectangle):HudTextBox
 	return textLine(panel.x + 30, panel.y + 46, panel.width - 60, 16);
 
-/** Place the control help on the lower edge of the pause panel. */
+/** Place the help for the buttons on the lower edge of the pause panel. */
 function hudPauseHelpText(panel:HudRectangle):HudTextBox
 	return textLine(panel.x + 30, panel.y + panel.height - 34, panel.width - 60, 16);
 

@@ -1,0 +1,26 @@
+PILOSCRIPT 1
+name level-defeat-question
+frames 420
+
+# Start the level with two enemies in Adventure, and wait until they win.
+action 0 menu-next
+action 1 menu-confirm
+action 2 menu-confirm
+expect 2 screen playing
+checkpoint 380 capture title-selection
+expect 380 screen playing
+
+# Q asks also now. The safe answer goes back to the defeat.
+action 382 ask-close
+expect 382 screen paused
+checkpoint 384 capture campaign-selection
+action 385 menu-confirm
+expect 385 screen playing
+checkpoint 388 capture level-selection
+
+# The player can still return, and the same level goes on.
+action 390 interact
+checkpoint 391 capture final
+expect 391 screen playing
+expect 391 publications 1
+end

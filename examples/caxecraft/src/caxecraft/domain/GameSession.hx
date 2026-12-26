@@ -365,6 +365,9 @@ final class GameSession extends SessionStorageBase {
 	/** The exit of the latest request, so a failed level change can keep it open. */
 	var requestedExit:Null<ScenarioId> = null;
 
+	/** Set by the three player edits of terrain and never cleared; a new level has a new session. */
+	var blocksChangedByPlayer:Bool = false;
+
 	/** Exits that did not open yet, at most one for each exit. `WaitingExit` explains the two reasons. */
 	var waitingExits:Array<WaitingExit> = [];
 
@@ -706,16 +709,6 @@ final class GameSession extends SessionStorageBase {
 	public function ruleFailure():Null<FlowFailure> {
 		final executor = flowExecutor;
 		return executor == null ? null : executor.failure();
-	}
-
-	/** True when the level cannot go on as its author planned, so the menu must be in reach. */
-	public function hasLevelProblem():Bool {
-		if (ruleFailure() != null)
-			return true;
-		for (waiting in waitingExits)
-			if (!waitsForTalk(waiting))
-				return true;
-		return false;
 	}
 
 	/**
@@ -1697,6 +1690,7 @@ final class GameSession extends SessionStorageBase {
 		} else [];
 		final result = attemptMining(cells, coord, inventory, drop);
 		if (result.outcome == MiningOutcome.Collected) {
+			blocksChangedByPlayer = true;
 			water.terrainChanged(coord);
 			commitFlowEvents(stagedEvents);
 		}
@@ -1714,6 +1708,7 @@ final class GameSession extends SessionStorageBase {
 		final stagedEvents = blockChangedOccurrences(coord, BlockKind.Air);
 		if (stagedEvents == null || !flowEventsCanCommit(stagedEvents) || !World.remove(cells, coord))
 			return false;
+		blocksChangedByPlayer = true;
 		water.terrainChanged(coord);
 		commitFlowEvents(stagedEvents);
 		return true;
@@ -1725,9 +1720,19 @@ final class GameSession extends SessionStorageBase {
 		final stagedEvents = placementOccurrences(coord, kind, usedItem);
 		if (stagedEvents == null || !flowEventsCanCommit(stagedEvents) || !water.placeTerrain(cells, coord, kind))
 			return false;
+		blocksChangedByPlayer = true;
 		commitFlowEvents(stagedEvents);
 		return true;
 	}
+
+	/**
+		True when the player dug, removed, or placed a block since this level began.
+
+		Nothing saves such a change, so the application asks before a new level replaces
+		this session. Water and the rules of the level do not count; they come back.
+	**/
+	public function playerChangedBlocks():Bool
+		return blocksChangedByPlayer;
 
 	/**
 		False when the rules have no room for the events of this block change now.
