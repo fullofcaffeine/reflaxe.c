@@ -258,6 +258,17 @@ function writeContentPackageManifest(manifest:ContentPackageManifest, updates:Ar
 	return Bytes.ofString(output.toString());
 }
 
+/**
+ * Describe one package that owns only numbered level files.
+ *
+ * A creator folder starts without a manifest, so there is no decoded model to
+ * update. The caller supplies receipts in canonical path order and the one
+ * package whose blocks, items, and characters these levels use. The result is
+ * the same closed model that the decoder returns, so one writer serves both.
+ */
+function levelPackageManifest(packageId:String, basePackageId:String, baseVersion:Int, levels:Array<ContentReceipt>):ContentPackageManifest
+	return ContentPackageManifestDecoder.levelPackage(packageId, basePackageId, baseVersion, levels);
+
 /** Find one exact package-entry replacement. */
 private function packageReceiptFor(updates:Array<ContentReceipt>, logicalPath:String):Null<ContentReceipt> {
 	for (update in updates)
@@ -325,6 +336,20 @@ private final class ContentPackageManifestDecoder {
 	static inline final MAXIMUM_ENTRIES = 512;
 	static inline final MAXIMUM_DEPENDENCIES = 128;
 	static inline final MAXIMUM_TOTAL_BYTES = 268435456;
+
+	/** Build the closed model for `levelPackageManifest` from trusted receipts. */
+	public static function levelPackage(packageId:String, basePackageId:String, baseVersion:Int, levels:Array<ContentReceipt>):ContentPackageManifest {
+		final entries:Array<ContentPackageEntry> = [];
+		for (level in levels)
+			switch ContentPackagePath.parse(level.logicalPath) {
+				case PathAccepted(path):
+					entries.push(new ContentPackageEntry(Level, path, level.byteLength, level.sha256));
+				case PathRejected(_):
+			}
+		return new ContentPackageManifest(ContentPackageId.admitted(packageId), 1, [Levels], entries, [
+			new ContentPackageDependency(ContentPackageId.admitted(basePackageId), baseVersion, baseVersion)
+		]);
+	}
 
 	/** Parse and cross-check one complete package manifest. */
 	public static function decode(input:Bytes):ContentPackageManifestReadResult {

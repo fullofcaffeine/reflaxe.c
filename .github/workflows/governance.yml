@@ -90,6 +90,7 @@ jobs:
           HXC_CAXECRAFT_PHASE_REPORT_DIR: ${{ runner.temp }}/toolchain-${{ matrix.shard }}-phases
         run: >-
           npm run test:toolchain:shard -- "${{ matrix.shard }}"
+          --keep-going
           --timing-report "$RUNNER_TEMP/toolchain-${{ matrix.shard }}-timing.json"
 
       - name: Preserve toolchain suite timings
@@ -781,6 +782,10 @@ jobs:
             --compile-only \
             --haxe-server off \
             --output-root "$RUNNER_TEMP/caxecraft-playable-o0"
+          # A miss would make --build-only run Haxe again and publish a new
+          # pointer. An equal pointer proves that the link used this cold compile.
+          pointer="$RUNNER_TEMP/caxecraft-playable-o0/variants/${{ matrix.platform }}-split-interactive/hxc-play-current-generation.json"
+          cp "$pointer" "$RUNNER_TEMP/caxecraft-cold-generation.json"
           python3 examples/caxecraft/play.py \
             --build-only \
             --optimization 0 \
@@ -792,6 +797,7 @@ jobs:
             --prebuilt-raylib-report "$raylib_report" \
             --raygui-cache-root "$raygui_cache" \
             --output-root "$RUNNER_TEMP/caxecraft-playable-o0"
+          cmp "$RUNNER_TEMP/caxecraft-cold-generation.json" "$pointer"
 
       # Capture O0 before the same variant's executable is replaced by O2.
       # Native metadata binds each binary to object flags and library hashes.
@@ -845,6 +851,8 @@ jobs:
               --prebuilt-raylib-report "$raylib_report" \
               --raygui-cache-root "$raygui_cache" \
               --output-root "$RUNNER_TEMP/caxecraft-playable-o0"
+            cmp "$RUNNER_TEMP/caxecraft-cold-generation.json" \
+              "$RUNNER_TEMP/caxecraft-playable-o0/variants/${{ matrix.platform }}-split-interactive/hxc-play-current-generation.json"
           fi
 
       - name: Preserve macOS Caxecraft O2 native evidence

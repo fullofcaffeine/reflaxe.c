@@ -49,11 +49,27 @@
       "vault-glyph-river-active-model",
       "vault-glyph-river-lighting-model",
       "vault-glyph-river-model",
-      "terrain"
+      "vault-gate-wave-model",
+      "vault-wave-dark-model",
+      "vault-wave-lit-model",
+      "ivvy",
+      "editor-icons",
+      "running-boot",
+      "terrain",
+      "sound-cues",
+      "sound-goal",
+      "sound-mark-lights",
+      "sound-marks-go-out",
+      "sound-menu",
+      "sound-mine",
+      "sound-pick-up",
+      "sound-place",
+      "sound-vault-gate-opens",
+      "ui-font",
+      "ui-font-license"
     ],
     "designOnlyAssets": [
-      "cutscene-editor",
-      "ivvy"
+      "cutscene-editor"
     ],
     "pathPolicy": "Exact manifest paths below the executable assets directory; no host or source-checkout path is embedded.",
     "lifetimePolicy": "Each valid texture or model has one explicit owner and one matching unload call before CloseWindow; copied native values are non-owning aliases.",
@@ -63,7 +79,12 @@
     "caxecraft-original": {
       "kind": "repository-original-reviewed-source-art",
       "licenseExpression": "GPL-3.0-only",
-      "notice": "Original Caxecraft visual design contributed under the repository license; no Minecraft or other game asset was used as an input."
+      "notice": "Original Caxecraft visual and sound design contributed under the repository license; no Minecraft or other game asset was used as an input."
+    },
+    "atkinson-hyperlegible": {
+      "kind": "third-party-font",
+      "licenseExpression": "OFL-1.1",
+      "notice": "Copyright 2020 Braille Institute of America, Inc. The font bytes are unmodified, and the licence text ships beside them. docs/specs/third-party-provenance.json holds the exact source."
     }
   },
   "generationRecords": {
@@ -182,7 +203,14 @@
       "referenceInputs": [
         "The existing Caxecraft route-glyph atlas cells supplied only the four semantic identities and teal, copper, cream, and orange palette direction; their flat pixel shapes were not extruded."
       ],
-      "processing": "examples/caxecraft/tools/CaxecraftVoxels.hx deterministically writes waiting, lighting, and active MagicaVoxel 150 keyframes for all four glyphs. The inset light sweeps across the intermediate pose and remains bright in the active pose."
+      "processing": "examples/caxecraft/tools/CaxecraftVoxels.hx deterministically writes waiting, lighting, and active MagicaVoxel 150 keyframes for all four glyphs. The inset light sweeps across the intermediate pose and remains bright in the active pose. Each pose shows the mark on both narrow ends too. The active pose also repeats the mark on the back and has a bright frame on all four sides."
+    },
+    "vault-wave-models": {
+      "mode": "repository-haxe-vox-builder",
+      "artifactIds": [],
+      "promptSummary": "One original breaking wave as a dark stone sign, a lit sign, and a stone gate that shows the same picture on both sides.",
+      "referenceInputs": [],
+      "processing": "examples/caxecraft/tools/CaxecraftVoxels.hx deterministically writes three MagicaVoxel 150 models from one small picture of the wave. The dark sign has a thin line; the lit sign has the full wave and four light corners, so the two shapes differ without color."
     },
     "hud": {
       "mode": "openai-built-in-imagegen",
@@ -215,6 +243,24 @@
         "Private user-provided family-cat photograph used only as visual reference; not included in or distributed from this repository."
       ],
       "processing": "Selected built-in output, removed the flat chroma key with the installed border-key soft-matte/despill helper, and packed to 1024x1024 RGBA."
+    },
+    "editor-icons": {
+      "mode": "repository-haxe-picture-builder",
+      "artifactIds": [],
+      "promptSummary": "Eight original 12x12-dot marks for the editor's buttons: a door, an arrow into a box, a pencil, a play triangle, two turning arrows, a pointing hand, and three dots. No text.",
+      "referenceInputs": [
+        "The approved drawings of the editor supplied only the ideas. No pixels were copied and no external game asset was used."
+      ],
+      "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 192x96 RGBA PNG."
+    },
+    "running-boot": {
+      "mode": "repository-haxe-picture-builder",
+      "artifactIds": [],
+      "promptSummary": "Original 24x24-dot leather boot with a cream cuff, copper laces, a steel sole, and three orange lines of wind: the mark that shows while the player runs. No text.",
+      "referenceInputs": [
+        "The checked-in HUD atlas supplied only the dark outline and the warm palette direction. No pixels were copied and no external game asset was used."
+      ],
+      "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 96x96 RGBA PNG."
     },
     "terrain": {
       "mode": "openai-built-in-imagegen",
@@ -252,7 +298,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "7122505cca4a57091121840377c5033287eb7fd71ccb4ede244c77d06265df88",
+      "sha256": "eed227a367ba586cae179f8a543c13c8e0f18f8c75630c31a5ab0c6bff39c78d",
       "generationRecord": "adventure-characters",
       "rights": "caxecraft-original",
       "grid": {
@@ -287,7 +333,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "4317ec8e7a23a3ef358124c01bb2982fb2846da46f83ab146e6a9aa522664938",
+      "sha256": "19c75f64cb52a15429c169a1a41a2e1a1f9362b249fc66ed9f38ab93a34f82fe",
       "generationRecord": "adventure-items",
       "rights": "caxecraft-original",
       "grid": {
@@ -322,7 +368,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": false,
-      "sha256": "9b4293014566b76c95f56e683b9380b51e19287087633f801be33477a237e3f0",
+      "sha256": "7d625935df26677b5bd2154572d4d4826de87d9ccdccc9101e16e059685b226a",
       "generationRecord": "adventure-terrain",
       "rights": "caxecraft-original",
       "grid": {
@@ -390,7 +436,7 @@
       "width": 1254,
       "height": 1254,
       "alpha": false,
-      "sha256": "0e0278630196ece89b231c538b2ab4a3ca2cb2d9319b552fc097348f0f6cf9f2",
+      "sha256": "7848ac47a96e1f8f17a4cdc8ceca5a77f50966e203627362ca4e07d0655e04be",
       "generationRecord": "castle-gate",
       "rights": "caxecraft-original",
       "grid": {
@@ -410,7 +456,7 @@
       "width": 1536,
       "height": 1024,
       "alpha": true,
-      "sha256": "0da18e9299aec1bf34a7ba03d0079b88d039bceefb92e967ff5b6088d87fbcc8",
+      "sha256": "cb79c3adecde5c3ef908a2b2fb25c0dd7dd32782dd323efea83073673edbbd69",
       "generationRecord": "castle-mechanisms",
       "rights": "caxecraft-original",
       "grid": {
@@ -470,7 +516,7 @@
       "width": 1024,
       "height": 1280,
       "alpha": true,
-      "sha256": "3bf66a401458f3288261b3ee27efe49b4335f54185074e0bde2c19b85573e927",
+      "sha256": "0628f5b0b66a66db2015dce79deba03fff7d4bdb58d0bbded2503f2c3158c973",
       "generationRecord": "entities",
       "rights": "caxecraft-original",
       "grid": {
@@ -608,7 +654,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "1c89b94adc001e04343af27bf7894e4ccebd2a89fa7e40b4269f5439c5a11452",
+      "sha256": "d9456f05ff42e296c1ebe17e7ae3c92e2d37bb352d2396b2c00fee305c323ecb",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -619,7 +665,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "af5904e2c58ea601b3a42bbe5595f22b8bbaa0d334f259e771e40c5a4e21b281",
+      "sha256": "2ca1bfe36eb7bedc0381ffed70a52dbd801eb46780903f27fd198591ca85ea48",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -630,7 +676,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "e5bda1d020265bb006f1bda02a55cd34e9371574d7bee505ea5d92e7d7588f81",
+      "sha256": "dea8a8bf8f1d4f17ccbb1efe4dff4c06c394970d3d25079824650541ba923e70",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -641,7 +687,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "f7382a63d183e7722b7e8b403c847d67bf55b00e4f4ecfc9da16205322ae8dc6",
+      "sha256": "ea2ac3d2f7a3e88727e94707e5322362dbb6781af8fb6feaa2e1f4a6d1582b1a",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -652,7 +698,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "4f32128bf8637bf455f8dba84357d2f86d6ea660ff8e5f8c0bb61c639003e7ea",
+      "sha256": "a18fcefac8712199c8d707c946f246a96f80fdbf27e7d3dc564a348efe149ade",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -663,7 +709,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "a57c7c7c4248e6ebd22dec8c8c6d7b23f1b6aeb04af1a35f1f8cae57045d1bae",
+      "sha256": "41f46844d1bd5f560488ea610617a805998caa920c49bf7eccd511c4ce5240ea",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -674,7 +720,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "2f8bdd7f9766f98d17c0e6f56ac4d7cdfaab181fa8a3cbae0657e9e89459afb7",
+      "sha256": "845bcdc52834a304013947c2a896df5724f7cca2ff00288f27704fc3989ccc6b",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -685,7 +731,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "87990d6605f1bb1b90b76014b13e6d42aafa0001161ac8ad8b4e253a61763589",
+      "sha256": "14d15d392b3034d3abf66e8676538fc19c202989520f442f0053d3a0185cfd6e",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -696,7 +742,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "2c5c6be1b13ae279502959373a049480095710a457da11ceeca4fc9bf2e63e69",
+      "sha256": "7f9c9d47acb42ae0a2b7e0ffbf5afc7aab7496c33d283cdf512058666e07932d",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -707,7 +753,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "a9f14d79b513bdc1980ba56070175aba1b20118249facb1d6a02e1c0d359ed6a",
+      "sha256": "e62d438f7f3335d72f2d5de3cc5ff076271150ec474e64b56c01886eea9337a4",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -718,7 +764,7 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "01963b30b0746880bdc32e869fef04a31543f5660de25d5ae5dee352c3a825cb",
+      "sha256": "d81017abc786d88ca727b18bc396ac0e2f0a7e0d140d285589987cfeeaca6d1d",
       "generationRecord": "vault-glyph-models",
       "rights": "caxecraft-original"
     },
@@ -729,8 +775,41 @@
       "width": 32,
       "height": 32,
       "depth": 32,
-      "sha256": "b27685db579ef9cc3f701a46d02a0089cc5213684190aeeb3bc6dda066f219e4",
+      "sha256": "d9d2e418c2a073986561f7b2faee1d570924fbb8427be7ddada282cc776b8b63",
       "generationRecord": "vault-glyph-models",
+      "rights": "caxecraft-original"
+    },
+    {
+      "id": "vault-gate-wave-model",
+      "path": "models/vault-gate-wave.vox",
+      "kind": "voxel-model",
+      "width": 32,
+      "height": 32,
+      "depth": 32,
+      "sha256": "e9ed8900d22932b0c7aee81f3bd8d9a4e6c3cb1dedee98bee1e8cc381de64d71",
+      "generationRecord": "vault-wave-models",
+      "rights": "caxecraft-original"
+    },
+    {
+      "id": "vault-wave-dark-model",
+      "path": "models/vault-wave-dark.vox",
+      "kind": "voxel-model",
+      "width": 32,
+      "height": 32,
+      "depth": 32,
+      "sha256": "7f72641aef5c33386c630f2247cbe827c3565cfe72e040b428f2757b2e031cfa",
+      "generationRecord": "vault-wave-models",
+      "rights": "caxecraft-original"
+    },
+    {
+      "id": "vault-wave-lit-model",
+      "path": "models/vault-wave-lit.vox",
+      "kind": "voxel-model",
+      "width": 32,
+      "height": 32,
+      "depth": 32,
+      "sha256": "865fbb7a1ed25b98aafa380e4b5d06c87c4017cbb0b7ca671850454a39e4911a",
+      "generationRecord": "vault-wave-models",
       "rights": "caxecraft-original"
     },
     {
@@ -740,7 +819,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "d64823fa0ce8168634f5b389f85bfb5002a68482ea4fe697e890c291333ee388",
+      "sha256": "8e7f95e70911ef58742fbdb3a3671bd3f40b236f36c6a1f3370769bbb1d00eeb",
       "generationRecord": "hud",
       "rights": "caxecraft-original",
       "grid": {
@@ -775,7 +854,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "e63a7b9a2235175ef164742a2bf569f997e585b9dd2fe25d8f65952001d5eea1",
+      "sha256": "510441db5c452959cb8875af9f15e0f0beab6858f8177007bbe0545d209cc591",
       "generationRecord": "items",
       "rights": "caxecraft-original",
       "grid": {
@@ -810,7 +889,7 @@
       "width": 1024,
       "height": 1024,
       "alpha": true,
-      "sha256": "ff3c17ec0aa1762a86dbf02d4668382f80cf4657ba655107029091aa20b8fc4d",
+      "sha256": "f21ffeaec0fadf20371635fea580c9d5408a0521eff1172d0a72bc539ce25dd3",
       "generationRecord": "ivvy",
       "rights": "caxecraft-original",
       "grid": {
@@ -839,13 +918,60 @@
       }
     },
     {
+      "id": "editor-icons",
+      "path": "atlases/editor-icons.png",
+      "kind": "icon-atlas",
+      "width": 192,
+      "height": 96,
+      "alpha": true,
+      "sha256": "575799add8f57f94ef0532e678b7ceb5e32c91a20e2461ca238599154515d344",
+      "generationRecord": "editor-icons",
+      "rights": "caxecraft-original",
+      "grid": {
+        "columns": 4,
+        "rows": 2,
+        "cellWidth": 48,
+        "cellHeight": 48,
+        "cells": [
+          "worlds",
+          "save",
+          "rename",
+          "play",
+          "undo",
+          "redo",
+          "hand",
+          "more"
+        ]
+      }
+    },
+    {
+      "id": "running-boot",
+      "path": "atlases/running-boot.png",
+      "kind": "icon-atlas",
+      "width": 96,
+      "height": 96,
+      "alpha": true,
+      "sha256": "e3b1af8003742c7d83e4172e601afb6a3f0738bcaa2283ee735fb852f7399cf3",
+      "generationRecord": "running-boot",
+      "rights": "caxecraft-original",
+      "grid": {
+        "columns": 1,
+        "rows": 1,
+        "cellWidth": 96,
+        "cellHeight": 96,
+        "cells": [
+          "running-boot"
+        ]
+      }
+    },
+    {
       "id": "terrain",
       "path": "atlases/terrain.png",
       "kind": "tile-atlas",
       "width": 1024,
       "height": 1024,
       "alpha": false,
-      "sha256": "7bba5133568d69850f8764fe43b70a93228ab5aded8d276649685902691ec217",
+      "sha256": "21244d9dc689ce52db1bfd7448763a17cf078b3537e62934a44e323fc0dd5b7f",
       "generationRecord": "terrain",
       "rights": "caxecraft-original",
       "grid": {
@@ -880,7 +1006,7 @@
       "width": 1983,
       "height": 793,
       "alpha": false,
-      "sha256": "9afa069ce5547b46ed0d4881f247d7ece04d3380fb828cce10d5b72399e01b68",
+      "sha256": "91f6c87e990f8563c2339f17c4bd98d4a9578338d5af6acd6fa83a8adb86a1a2",
       "generationRecord": "wordmark",
       "rights": "caxecraft-original"
     },
@@ -891,9 +1017,288 @@
       "width": 1600,
       "height": 900,
       "alpha": false,
-      "sha256": "15fe8f38afb11392eeeeae9d503f368c47ce5a7c9d19b8dce4a28dc9f1ea5ce3",
+      "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f",
       "generationRecord": "panorama",
       "rights": "caxecraft-original"
+    },
+    {
+      "id": "ui-font",
+      "path": "fonts/AtkinsonHyperlegible-Regular.ttf",
+      "kind": "font",
+      "sha256": "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+      "rights": "atkinson-hyperlegible"
+    },
+    {
+      "id": "ui-font-license",
+      "path": "fonts/AtkinsonHyperlegible-OFL.txt",
+      "kind": "license-text",
+      "sha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143",
+      "rights": "atkinson-hyperlegible"
+    },
+    {
+      "id": "sound-cues",
+      "purpose": "Settings and recipes of all sounds.",
+      "kind": "sound-cue-sheet",
+      "path": "sounds/cues.json",
+      "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc",
+      "madeBy": {
+        "tool": "text editor",
+        "version": "unknown",
+        "toolSha256": null
+      },
+      "input": {
+        "text": "Accepted plan for the first sounds, haxe_c-bf3.1, 2026-12-24: place, mine, pick up, menu, and goal; short, soft, and with a visible sign for each.",
+        "sha256": "bb997032f383ff16a702b701cdd0d27920e603a296a25dfe1e8e1130d3c30f8a"
+      },
+      "reproducible": false,
+      "createdAt": "2026-12-25",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {}
+    },
+    {
+      "id": "sound-goal",
+      "purpose": "An objective is complete.",
+      "kind": "sound-effect",
+      "path": "sounds/goal.wav",
+      "sha256": "8ca3f1f16d5294f34a8ecdc7aec94d8b87d8f2999852843cd4a83b62164d5c06",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 19845
+      }
+    },
+    {
+      "id": "sound-mark-lights",
+      "purpose": "A stone mark of a puzzle lights up.",
+      "kind": "sound-effect",
+      "path": "sounds/mark-lights.wav",
+      "sha256": "9057cdd1389b492d9e9ee19c4147c6a8806bec0e651d4f997ec920536913cbea",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-25",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 6615
+      }
+    },
+    {
+      "id": "sound-marks-go-out",
+      "purpose": "A wrong stone mark turns all marks off.",
+      "kind": "sound-effect",
+      "path": "sounds/marks-go-out.wav",
+      "sha256": "11de0d9f57c244db753c5dc5b7af853e3185b2ce1ec32ad2c7cc59a0a4df6146",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-25",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 7938
+      }
+    },
+    {
+      "id": "sound-menu",
+      "purpose": "A menu choice moves, or the player confirms it.",
+      "kind": "sound-effect",
+      "path": "sounds/menu.wav",
+      "sha256": "9819fb07de71b83b64bc2d43812e588c8a4c177186bcc6b50109a552c65ea161",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 1543
+      }
+    },
+    {
+      "id": "sound-mine",
+      "purpose": "The player mines a block.",
+      "kind": "sound-effect",
+      "path": "sounds/mine.wav",
+      "sha256": "4288620fd7fdbdfd23444bdf756e956526da32eb5b3cca4115d501a69c5b2862",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 3087
+      }
+    },
+    {
+      "id": "sound-pick-up",
+      "purpose": "The player picks up an item from the world.",
+      "kind": "sound-effect",
+      "path": "sounds/pick-up.wav",
+      "sha256": "df77c70f85bd2ee1d4b5623a6452d17912c4cd95cbd1f5828fb530d9d12ffe0c",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 4851
+      }
+    },
+    {
+      "id": "sound-place",
+      "purpose": "The player places a block.",
+      "kind": "sound-effect",
+      "path": "sounds/place.wav",
+      "sha256": "0be623f9ffda921b25958992594bb8045d8a5a0a03dc9bbce49ffaa69f96d64a",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 2646
+      }
+    },
+    {
+      "id": "sound-vault-gate-opens",
+      "purpose": "The gate of the vault opens.",
+      "kind": "sound-effect",
+      "path": "sounds/vault-gate-opens.wav",
+      "sha256": "94352c1cfb58ed72d4c247863000adfeef489a8212578fcee65986703426fdd2",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "e7e6ee4eef4b8da6d80a886245fe4ffd496d353e4e0fc1be78f1c2ffebd7b9bc"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-25",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 17640
+      }
     }
   ]
 }

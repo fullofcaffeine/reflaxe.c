@@ -1,5 +1,6 @@
 package caxecraft.input;
 
+import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.localization.UiTypes.UiMessage;
 
 /**
@@ -18,9 +19,18 @@ enum abstract ControlPromptDevice(Int) {
 	var Gamepad = 1;
 }
 
-/** Select the complete gameplay-control summary shown on menu screens. */
+/** Select the summary of the controls on dry ground, shown on the title screen. */
 function controlsMessage(device:ControlPromptDevice):UiMessage
 	return device == Gamepad ? UiMessage.ControlsGamepad : UiMessage.Controls;
+
+/**
+ * Select the summary of the controls that change their meaning in water.
+ *
+ * It is a line of its own because one key does two things: Shift runs on dry ground
+ * and dives in water. One line that names both would hide the difference.
+ */
+function waterControlsMessage(device:ControlPromptDevice):UiMessage
+	return device == Gamepad ? UiMessage.ControlsWaterGamepad : UiMessage.ControlsWater;
 
 /** Select title and campaign navigation help. */
 function menuInstructionsMessage(device:ControlPromptDevice):UiMessage
@@ -33,6 +43,14 @@ function capturePromptMessage(device:ControlPromptDevice):UiMessage
 /** Select pause-screen resume and quit help. */
 function pauseHelpMessage(device:ControlPromptDevice):UiMessage
 	return device == Gamepad ? UiMessage.PauseHelpGamepad : UiMessage.PauseHelp;
+
+/** Say if sound is on, and name the key that changes it. */
+function soundMessage(status:SoundStatus):UiMessage
+	return switch status {
+		case SoundOn: UiMessage.SoundOn;
+		case SoundOff: UiMessage.SoundOff;
+		case SoundUnavailable: UiMessage.SoundUnavailable;
+	};
 
 /** Select the recovery action shown after the player is defeated. */
 function returnPromptMessage(device:ControlPromptDevice):UiMessage

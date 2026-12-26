@@ -35,6 +35,9 @@ _Static_assert(offsetof(Color, g) == 1U, "Color.g offset drifted");
 _Static_assert(offsetof(Color, b) == 2U, "Color.b offset drifted");
 _Static_assert(offsetof(Color, a) == 3U, "Color.a offset drifted");
 
+_Static_assert(sizeof(Font) == 48U, "Font size drifted");
+_Static_assert(_Alignof(Font) == 8U, "Font alignment drifted");
+
 _Static_assert(sizeof(Model) == 136U, "Model size drifted");
 _Static_assert(_Alignof(Model) == 8U, "Model alignment drifted");
 
@@ -294,6 +297,7 @@ hxc_check_raylib_core_signatures(void)
     void (*const hxc_signature_DrawSphere)(Vector3, float, Color) = &DrawSphere;
     void (*const hxc_signature_DrawSphereWires)(Vector3, float, int, int, Color) = &DrawSphereWires;
     void (*const hxc_signature_DrawText)(const char *, int, int, int, Color) = &DrawText;
+    void (*const hxc_signature_DrawTextEx)(Font, const char *, Vector2, float, float, Color) = &DrawTextEx;
     void (*const hxc_signature_DrawTexturePro)(Texture2D, Rectangle, Rectangle, Vector2, float, Color) = &DrawTexturePro;
     void (*const hxc_signature_EnableCursor)(void) = &EnableCursor;
     void (*const hxc_signature_EndDrawing)(void) = &EndDrawing;
@@ -302,8 +306,10 @@ hxc_check_raylib_core_signatures(void)
     bool (*const hxc_signature_FileExists)(const char *) = &FileExists;
     Color (*const hxc_signature_GetColor)(unsigned int) = &GetColor;
     int (*const hxc_signature_GetFPS)(void) = &GetFPS;
+    Font (*const hxc_signature_GetFontDefault)(void) = &GetFontDefault;
     float (*const hxc_signature_GetFrameTime)(void) = &GetFrameTime;
     float (*const hxc_signature_GetGamepadAxisMovement)(int, int) = &GetGamepadAxisMovement;
+    int (*const hxc_signature_GetGlyphIndex)(Font, int) = &GetGlyphIndex;
     Vector2 (*const hxc_signature_GetMouseDelta)(void) = &GetMouseDelta;
     Vector2 (*const hxc_signature_GetMousePosition)(void) = &GetMousePosition;
     float (*const hxc_signature_GetMouseWheelMove)(void) = &GetMouseWheelMove;
@@ -315,6 +321,7 @@ hxc_check_raylib_core_signatures(void)
     double (*const hxc_signature_GetTime)(void) = &GetTime;
     void (*const hxc_signature_InitWindow)(int, int, const char *) = &InitWindow;
     bool (*const hxc_signature_IsCursorHidden)(void) = &IsCursorHidden;
+    bool (*const hxc_signature_IsFontValid)(Font) = &IsFontValid;
     bool (*const hxc_signature_IsGamepadAvailable)(int) = &IsGamepadAvailable;
     bool (*const hxc_signature_IsGamepadButtonDown)(int, int) = &IsGamepadButtonDown;
     bool (*const hxc_signature_IsGamepadButtonPressed)(int, int) = &IsGamepadButtonPressed;
@@ -329,8 +336,10 @@ hxc_check_raylib_core_signatures(void)
     bool (*const hxc_signature_IsWindowFocused)(void) = &IsWindowFocused;
     bool (*const hxc_signature_IsWindowReady)(void) = &IsWindowReady;
     bool (*const hxc_signature_IsWindowResized)(void) = &IsWindowResized;
+    Font (*const hxc_signature_LoadFontFromMemory)(const char *, const unsigned char *, int, int, const int *, int) = &LoadFontFromMemory;
     Model (*const hxc_signature_LoadModel)(const char *) = &LoadModel;
     Texture2D (*const hxc_signature_LoadTexture)(const char *) = &LoadTexture;
+    Vector2 (*const hxc_signature_MeasureTextEx)(Font, const char *, float, float) = &MeasureTextEx;
     void (*const hxc_signature_SetConfigFlags)(unsigned int) = &SetConfigFlags;
     void (*const hxc_signature_SetExitKey)(int) = &SetExitKey;
     void (*const hxc_signature_SetTargetFPS)(int) = &SetTargetFPS;
@@ -338,6 +347,7 @@ hxc_check_raylib_core_signatures(void)
     void (*const hxc_signature_SetWindowMinSize)(int, int) = &SetWindowMinSize;
     void (*const hxc_signature_SetWindowSize)(int, int) = &SetWindowSize;
     void (*const hxc_signature_TakeScreenshot)(const char *) = &TakeScreenshot;
+    void (*const hxc_signature_UnloadFont)(Font) = &UnloadFont;
     void (*const hxc_signature_UnloadModel)(Model) = &UnloadModel;
     void (*const hxc_signature_UnloadTexture)(Texture2D) = &UnloadTexture;
     bool (*const hxc_signature_WindowShouldClose)(void) = &WindowShouldClose;
@@ -366,6 +376,7 @@ hxc_check_raylib_core_signatures(void)
     (void)hxc_signature_DrawSphere;
     (void)hxc_signature_DrawSphereWires;
     (void)hxc_signature_DrawText;
+    (void)hxc_signature_DrawTextEx;
     (void)hxc_signature_DrawTexturePro;
     (void)hxc_signature_EnableCursor;
     (void)hxc_signature_EndDrawing;
@@ -374,8 +385,10 @@ hxc_check_raylib_core_signatures(void)
     (void)hxc_signature_FileExists;
     (void)hxc_signature_GetColor;
     (void)hxc_signature_GetFPS;
+    (void)hxc_signature_GetFontDefault;
     (void)hxc_signature_GetFrameTime;
     (void)hxc_signature_GetGamepadAxisMovement;
+    (void)hxc_signature_GetGlyphIndex;
     (void)hxc_signature_GetMouseDelta;
     (void)hxc_signature_GetMousePosition;
     (void)hxc_signature_GetMouseWheelMove;
@@ -387,6 +400,7 @@ hxc_check_raylib_core_signatures(void)
     (void)hxc_signature_GetTime;
     (void)hxc_signature_InitWindow;
     (void)hxc_signature_IsCursorHidden;
+    (void)hxc_signature_IsFontValid;
     (void)hxc_signature_IsGamepadAvailable;
     (void)hxc_signature_IsGamepadButtonDown;
     (void)hxc_signature_IsGamepadButtonPressed;
@@ -401,8 +415,10 @@ hxc_check_raylib_core_signatures(void)
     (void)hxc_signature_IsWindowFocused;
     (void)hxc_signature_IsWindowReady;
     (void)hxc_signature_IsWindowResized;
+    (void)hxc_signature_LoadFontFromMemory;
     (void)hxc_signature_LoadModel;
     (void)hxc_signature_LoadTexture;
+    (void)hxc_signature_MeasureTextEx;
     (void)hxc_signature_SetConfigFlags;
     (void)hxc_signature_SetExitKey;
     (void)hxc_signature_SetTargetFPS;
@@ -410,6 +426,7 @@ hxc_check_raylib_core_signatures(void)
     (void)hxc_signature_SetWindowMinSize;
     (void)hxc_signature_SetWindowSize;
     (void)hxc_signature_TakeScreenshot;
+    (void)hxc_signature_UnloadFont;
     (void)hxc_signature_UnloadModel;
     (void)hxc_signature_UnloadTexture;
     (void)hxc_signature_WindowShouldClose;

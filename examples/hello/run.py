@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 BUILD_HXML = CASE / "build.hxml"
@@ -186,8 +187,8 @@ def validate_hxcir(hxcir: str) -> None:
 
 def validate_runtime_plan(plan: dict[str, object]) -> None:
     if (
-        plan.get("schemaVersion") != 2
-        or plan.get("algorithm") != "hxc-runtime-plan-v2"
+        plan.get("schemaVersion") != 3
+        or plan.get("algorithm") != "hxc-runtime-plan-v3"
         or plan.get("status") != "analyzed-runtime-features"
         or plan.get("planPurpose") != "compiler-program"
         or plan.get("profile") != "portable"
@@ -204,44 +205,27 @@ def validate_runtime_plan(plan: dict[str, object]) -> None:
     ):
         raise HelloFailure("hello did not package the exact runtime artifact closure")
 
-    reasons = plan.get("rootReasons")
-    if not isinstance(reasons, list) or len(reasons) != 2:
+    reasons = expanded_reasons(plan)
+    if len(reasons) != 2:
         raise HelloFailure("hello must retain its output and literal-value reasons")
     expected_reasons = (
-        (
-            "runtime.io.sys-println-literal.0",
-            "io",
-            "sys-println-literal",
-            "hosted-output",
-        ),
-        (
-            "runtime.string-literal.static-value.1",
-            "string-literal",
-            "static-value",
-            "direct-string-value",
-        ),
+        ("io", "sys-println-literal", "hosted-output"),
+        ("string-literal", "static-value", "direct-string-value"),
     )
     for reason, expected in zip(reasons, expected_reasons, strict=True):
-        if not isinstance(reason, dict):
-            raise HelloFailure("hello runtime root reason must be an object")
-        source = reason.get("source")
-        start = source.get("start") if isinstance(source, dict) else None
         if (
-            tuple(reason.get(key) for key in ("id", "featureId", "operationId", "kind"))
-            != expected
-            or reason.get("surface") != "Sys.println(String literal)"
-            or not isinstance(source, dict)
-            or source.get("file") != "Main.hx"
-            or not isinstance(start, dict)
-            or start.get("line") != 3
+            tuple(reason[key] for key in ("featureId", "operationId", "kind")) != expected
+            or reason["surface"] != "Sys.println(String literal)"
+            or reason["owner"] != "Main.main"
+            or reason["source"]["file"] != "Main.hx"
+            or reason["source"]["start"]["line"] != 3
         ):
             raise HelloFailure("hello runtime root lost its stable source provenance")
 
     selected = plan.get("selectedFeatures")
     if not isinstance(selected, list) or len(selected) != len(EXPECTED_FEATURES):
         raise HelloFailure("hello selected runtime feature records are incomplete")
-    output_reason = "runtime.io.sys-println-literal.0"
-    literal_reason = "runtime.string-literal.static-value.1"
+    output_reason, literal_reason = (reason["id"] for reason in reasons)
     expected_records = (
         ("runtime-base", [], [output_reason, literal_reason], False),
         ("status", ["runtime-base"], [output_reason], False),

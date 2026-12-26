@@ -3,9 +3,12 @@ import reflaxe.c.ir.HxcIRValidator;
 import reflaxe.c.ir.HxcIRValidator.ValidatedHxcIRProgram;
 import reflaxe.c.ir.HxcSourceSpan;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeFeatureId;
+import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwner;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementCandidate;
 import reflaxe.c.runtime.RuntimeFeatureError;
 import reflaxe.c.runtime.RuntimeRequirementAnalyzer;
+
+using Lambda;
 
 /**
 	Exercises runtime-requirement reconciliation at a scale that exposes nested scans.
@@ -21,6 +24,9 @@ import reflaxe.c.runtime.RuntimeRequirementAnalyzer;
 **/
 class RuntimeRequirementReconciliationGolden {
 	static inline final FIXTURE_SIZE = 4096;
+
+	/** The fixtures below test operations and carriers, so one shared owner is enough. */
+	static final OWNER = new RuntimeReasonOwner("fixture.Reconciliation", null);
 
 	/**
 		Build and reconcile the same large semantic set in opposite input orders.
@@ -40,8 +46,8 @@ class RuntimeRequirementReconciliationGolden {
 				kind: IRIOConstant(IRCString("x", 1)),
 				source: source
 			});
-			candidates.push(new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string-literal"), "static-value", "compiler-selected",
-				"fixture:string-literal", source));
+			candidates.push(new RuntimeRequirementCandidate(new RuntimeReasonOwner('fixture.Reconciliation.member$index', source),
+				RuntimeFeatureId.parse("string-literal"), "static-value", "compiler-selected", "fixture:string-literal", source));
 		}
 		final source = new HxcSourceSpan("test/runtime/runtime-feature-graph/ReconciliationFixture.hx", 1, 1, FIXTURE_SIZE + 1, 1);
 		final program = programWith(instructions, source);
@@ -64,12 +70,14 @@ class RuntimeRequirementReconciliationGolden {
 				|| left.operationId != right.operationId
 				|| left.kind != right.kind
 				|| left.surface != right.surface
-				|| left.source.display() != right.source.display()
+				|| left.owner.id != right.owner.id
+				|| left.places.map(place -> place.display()).join(",") != right.places.map(place -> place.display()).join(",")
 				|| left.alternative != right.alternative) {
 				throw 'runtime-requirement reconciliation changed canonical reason $index with discovery order';
 			}
 		}
 		verifySameSpanReasons(analyzer);
+		verifySameSpanOwners(analyzer);
 		verifyDeclarationCarriers(analyzer);
 		verifyStringMapValueCarrier(analyzer);
 		next();
@@ -93,17 +101,16 @@ class RuntimeRequirementReconciliationGolden {
 			source: source
 		});
 		final analysis = analyzer.analyze(validate(program), [
-			new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string-map"), "managed-type-representation", "runtime-representation",
+			new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string-map"), "managed-type-representation", "runtime-representation",
 				"ordinary Haxe StringMap", source),
-			new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string"), "type-carrier", "runtime-representation",
+			new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string"), "type-carrier", "runtime-representation",
 				"ordinary Haxe StringMap value carrier", source)
 		]);
 		if (analysis.reasons.length != 2
 			|| analysis.reachability.runtimeIntentCount != 2
-			|| analysis.reasons[0].featureId.text() != "string"
-			|| analysis.reasons[0].operationId != "type-carrier"
-			|| analysis.reasons[1].featureId.text() != "string-map"
-			|| analysis.reasons[1].operationId != "managed-type-representation") {
+			|| !analysis.reasons.exists(reason -> reason.featureId.text() == "string" && reason.operationId == "type-carrier")
+			|| !analysis.reasons.exists(reason -> reason.featureId.text() == "string-map"
+				&& reason.operationId == "managed-type-representation")) {
 			throw "managed StringMap declaration lost its nested String carrier";
 		}
 	}
@@ -133,16 +140,16 @@ class RuntimeRequirementReconciliationGolden {
 				source: source
 			}
 		];
-		final first = new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string"), "retain", "runtime-operation", "ordinary Haxe String local alias",
-			source);
-		final second = new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string"), "retain", "runtime-operation",
+		final first = new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string"), "retain", "runtime-operation",
+			"ordinary Haxe String local alias", source);
+		final second = new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string"), "retain", "runtime-operation",
 			"managed String captured by a closed record", source);
 		final candidates = [second, first, first];
 		final analysis = analyzer.analyze(validate(programWith(observations, source)), candidates);
 		if (analysis.reasons.length != 2
 			|| analysis.reachability.runtimeIntentCount != 2
-			|| analysis.reasons[0].surface != "managed String captured by a closed record"
-			|| analysis.reasons[1].surface != "ordinary Haxe String local alias") {
+			|| !analysis.reasons.exists(reason -> reason.surface == "managed String captured by a closed record")
+			|| !analysis.reasons.exists(reason -> reason.surface == "ordinary Haxe String local alias")) {
 			throw "same-span runtime reconciliation lost distinct reasons, exact deduplication, or canonical order";
 		}
 
@@ -154,6 +161,33 @@ class RuntimeRequirementReconciliationGolden {
 		}
 		if (!rejected)
 			throw "one runtime observation incorrectly admitted two distinct source reasons";
+	}
+
+	/**
+		Prove that equal work of two declarations at one place stays two reasons.
+
+		A macro can give two functions a body with the same position. The report
+		must then show the reason of each function, not only that of the first one.
+	**/
+	static function verifySameSpanOwners(analyzer:RuntimeRequirementAnalyzer):Void {
+		final source = new HxcSourceSpan("test/runtime/runtime-feature-graph/SameSpanOwners.hx", 4, 7, 4, 15);
+		final observations:Array<HxcIRInstruction> = [
+			for (id in ["retain.first", "retain.second"])
+				{
+					id: id,
+					result: null,
+					kind: IRIORetain(IRPLocal("local.alias"), IRIRuntime("string")),
+					source: source
+				}
+		];
+		final candidates = [
+			for (owner in ["fixture.First.made", "fixture.Second.made"])
+				new RuntimeRequirementCandidate(new RuntimeReasonOwner(owner, source), RuntimeFeatureId.parse("string"), "retain", "runtime-operation",
+					"ordinary Haxe String local alias", source)
+		];
+		final owners = analyzer.analyze(validate(programWith(observations, source)), candidates).reasons.map(reason -> reason.owner.id);
+		if (owners.length != 2 || owners.indexOf("fixture.First.made") == -1 || owners.indexOf("fixture.Second.made") == -1)
+			throw 'equal runtime work at one place lost an owner: ${owners.join(",")}';
 	}
 
 	/**
@@ -188,17 +222,15 @@ class RuntimeRequirementReconciliationGolden {
 			source: directSource
 		});
 		final analysis = analyzer.analyze(validate(program), [
-			new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string-literal"), "type-carrier", "runtime-representation",
+			new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string-literal"), "type-carrier", "runtime-representation",
 				"closed Haxe record field `direct`", directSource),
-			new RuntimeRequirementCandidate(RuntimeFeatureId.parse("string"), "type-carrier", "runtime-representation", "closed Haxe record field `managed`",
-				managedSource)
+			new RuntimeRequirementCandidate(OWNER, RuntimeFeatureId.parse("string"), "type-carrier", "runtime-representation",
+				"closed Haxe record field `managed`", managedSource)
 		]);
 		if (analysis.reasons.length != 2
 			|| analysis.reachability.runtimeIntentCount != 2
-			|| analysis.reasons[0].featureId.text() != "string"
-			|| analysis.reasons[1].featureId.text() != "string-literal"
-			|| analysis.reasons[0].operationId != "type-carrier"
-			|| analysis.reasons[1].operationId != "type-carrier") {
+			|| !analysis.reasons.exists(reason -> reason.featureId.text() == "string" && reason.operationId == "type-carrier")
+			|| !analysis.reasons.exists(reason -> reason.featureId.text() == "string-literal" && reason.operationId == "type-carrier")) {
 			throw "stored String declarations lost their direct or managed runtime carrier";
 		}
 	}

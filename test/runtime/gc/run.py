@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 INCLUDE = ROOT / "runtime/hxrt/include"
 SOURCES = (
@@ -395,7 +396,7 @@ def render_leaf_getters(root: Path, *, keep_all_frames: bool = False) -> Path:
     if len(getter_lines) != 4:
         raise GcTestFailure("leaf getter source locations became ambiguous")
     plan = json.loads((generated / "hxc.runtime-plan.json").read_text(encoding="utf-8"))
-    frame_reasons = [reason for reason in plan["rootReasons"] if reason["operationId"] == "root-frame"]
+    frame_reasons = [reason for reason in expanded_reasons(plan) if reason["operationId"] == "root-frame"]
     if not frame_reasons:
         raise GcTestFailure("runtime report lost the calling controls' physical frames")
     if any(reason["source"]["start"]["line"] in getter_lines for reason in frame_reasons) != keep_all_frames:

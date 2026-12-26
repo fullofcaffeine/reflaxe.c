@@ -565,8 +565,8 @@ def validate_production(output: Path) -> dict[str, object]:
     runtime_absence = proof.get("runtimeAbsence") if isinstance(proof, dict) else None
     if (
         not isinstance(runtime_plan, dict)
-        or runtime_plan.get("schemaVersion") != 2
-        or runtime_plan.get("algorithm") != "hxc-runtime-plan-v2"
+        or runtime_plan.get("schemaVersion") != 3
+        or runtime_plan.get("algorithm") != "hxc-runtime-plan-v3"
         or runtime_plan.get("status") != "analyzed-runtime-free"
         or runtime_plan.get("features") != []
         or not isinstance(proof, dict)

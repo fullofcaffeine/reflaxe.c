@@ -6,6 +6,7 @@ import haxe.macro.Expr;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import haxe.macro.TypedExprTools;
+import reflaxe.c.CPhaseTiming;
 
 /**
 	How a summary treats a local that is initialized from a parameter.
@@ -142,6 +143,7 @@ class CBodyParameterBorrowSummary {
 		var visits = 0;
 		function visit(expression:TypedExpr, insideClosure:Bool):Void {
 			visits++;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TVar(variable, initializer):
 					if (initializer != null) {
@@ -172,6 +174,7 @@ class CBodyParameterBorrowSummary {
 					TypedExprTools.iter(expression, child -> visit(child, insideClosure));
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body, false);
 		final roots = new IntMap<Int>();
 		final rejectedRoots = new IntMap<Bool>();
@@ -271,6 +274,7 @@ class CBodyParameterBorrowSummary {
 		var visits = aliases == null ? 0 : aliases.visits;
 		function visit(expression:TypedExpr, directEscape:Bool, insideClosure:Bool):Void {
 			visits++;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TLocal(variable):
 					final parameter = parameterOf(variable.id);
@@ -318,6 +322,7 @@ class CBodyParameterBorrowSummary {
 					TypedExprTools.iter(expression, child -> visit(child, false, insideClosure));
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(functionValue.expr, false, false);
 		return {escaped: escaped, visits: visits};
 	}

@@ -2322,7 +2322,7 @@ def validate_runtime_plan(report: dict[str, object], *, profile: str) -> None:
     proof = plan.get("noRuntimeProof")
     reachability = proof.get("reachability") if isinstance(proof, dict) else None
     if (
-        plan.get("schemaVersion") != 2
+        plan.get("schemaVersion") != 3
         or plan.get("status") != "analyzed-runtime-free"
         or plan.get("profile") != profile
         or plan.get("features") != []

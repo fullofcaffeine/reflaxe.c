@@ -66,6 +66,23 @@ source file before and after the change. Its own SHA-256 is then pinned in
 [`raylib-provisioning-lock.json`](specs/raylib-provisioning-lock.json). This is
 reviewable provenance, not an untracked edit to a downloaded dependency.
 
+### Reviewed voxel-model memory patch
+
+Raylib 6.0 loses memory each time it loads a MagicaVoxel (`.vox`) model. Its
+loader collects four temporary lists, copies them into the mesh, and then frees
+only three of them. The list of surface directions (normals) stays allocated.
+Caxecraft found this in the Linux pilot, where AddressSanitizer reports memory
+that nobody frees.
+
+The locked
+[`free-voxel-model-normals.json`](../scripts/raylib/patches/free-voxel-model-normals.json)
+recipe adds the missing line. Raylib made the same repair later, in commit
+`51d713d54d0b`. The recipe applies to every platform and both configurations, so
+a player's game gets the repair too. A `system` Raylib is not patched. Remove the
+recipe when the pinned Raylib version contains that commit.
+
+### How patch recipes work
+
 Patch recipes have one canonical repository representation: UTF-8 bytes with
 LF line endings. [`.gitattributes`](../.gitattributes) enforces this checkout
 form on every host, including Windows. The verifier does not normalize a file
@@ -80,13 +97,18 @@ python3 scripts/raylib/provision.py patch-recipe-digest \
   scripts/raylib/patches/memory-macos-monotonic-clock.json
 ```
 
-Copy that digest into the recipe's lock entry. Then run `verify-lock`. The
+Copy that digest into the recipe's lock entry and into `PINNED_PATCHES` in
+`scripts/raylib/provision.py`. Then run `verify-lock`. The renderer check in
+`examples/caxecraft/renderer_native_contract.py` pins the digest of the complete
+lock: review the change against the calls listed there, update
+`REVIEWED_LOCK_SHA256`, and run
+`python3 -m unittest discover -s test/governance -p test_caxecraft_native_contract.py`. The
 digest command rejects CRLF input, symbolic links, and paths outside the patch
 recipe directory. Therefore, an updater cannot establish a different byte
 policy from the verifier.
 
 No manual patch command is required. Run the ordinary `build-source` command
-above with `--platform macos --configuration memory-software`. The provisioner:
+above. The provisioner:
 
 1. verifies the complete pristine Raylib source tree;
 2. copies it to `hxc-patched-source` inside the isolated build root;
@@ -97,12 +119,12 @@ above with `--platform macos --configuration memory-software`. The provisioner:
 5. records the recipe identity, changed-file hashes, and final effective source
    tree identity in the provisioning report.
 
-Other platforms and the macOS desktop configuration select no patch. Caxecraft
-includes the selected recipe identity in its native-library cache key and
-rejects a prebuilt or cached library whose report does not match. To replace or
-remove the patch after an upstream upgrade, update the recipe, its lock entry,
-and the focused Memory-clock probe together; never edit the verified source
-cache in place.
+Only the macOS Memory build selects the clock patch; every build selects the
+voxel patch. Caxecraft includes the selected recipe identities in its
+native-library cache key and rejects a prebuilt or cached library whose report
+does not match. To replace or remove a patch after an upstream upgrade, update
+the recipe, its lock entry, and its tests together; never edit the verified
+source cache in place.
 
 ### User-supplied offline source
 
@@ -154,8 +176,9 @@ headless system request fails instead of changing authority.
 | `memory-software` | `PLATFORM=Memory`, `OPENGL_VERSION=Software` | Compile/link/run the binding and monotonic-clock probes on Linux, macOS, and Windows; run the real Caxecraft movement/edit pilot in Linux CI |
 | `desktop` | `PLATFORM=Desktop` (bundled GLFW), `OPENGL_VERSION=3.3` | Compile and link on all three hosts; Caxecraft also runs a bounded title-and-resize pilot under Linux's virtual display |
 
-Both configurations are release static libraries with examples and audio
-disabled. Desktop builds use only the GLFW source bundled in the pinned Raylib
+Both configurations are release static libraries with examples disabled. Only
+`desktop` contains Raylib's audio module; see
+[Audio is a desktop fact](#audio-is-a-desktop-fact). Desktop builds use only the GLFW source bundled in the pinned Raylib
 archive; they never fetch a separate window dependency. The lock explicitly
 disables Raylib's custom frame-control mode. That mode is meant for programs
 that manually put each completed frame on screen, poll window events, and wait
@@ -170,6 +193,43 @@ The desktop Linux build explicitly selects X11 and disables Wayland. Windows sou
 the matching `/MD` compile and link policy. This keeps Raylib and generated C
 on one CRT model without presenting toolchain runtime libraries as Raylib link
 facts.
+
+### Audio is a desktop fact
+
+`SUPPORT_MODULE_RAUDIO` is `ON` for `desktop` and `OFF` for `memory-software`.
+A game that renders without a window has nobody to listen to it, and a test must
+never play sound on the computer where it runs. Without the module this is a
+link fact and not only a promise: the memory library contains no function that
+can open a sound device. A program that calls one does not link.
+
+The desktop library needs no new library or framework. Raylib's audio code uses
+the bundled `miniaudio` source, which finds the operating system's sound service
+while the program runs. A computer without a sound device is therefore a normal
+result: `IsAudioDeviceReady()` returns `false` and the program continues.
+
+A change to a CMake definition gives Caxecraft's native library a new cache key.
+The first desktop build after this change compiles Raylib again; later builds
+reuse it. The memory library keeps its key.
+
+The integration runner proves the audio path without sound. In the memory lane
+it compiles the same pinned `raudio.c` a second time, with only miniaudio's
+**null device**: a real mixer thread that discards every sample. It then runs a
+generated Haxe program that opens the device, rejects a missing file, loads and
+plays a small tone, unloads it, and closes the device. The desktop lane compiles
+and links that program with the shipped library and does not run it. On Windows
+the lanes check the audio C interface only; they do not build the Haxe program
+or the null device.
+
+The memory lane also runs Caxecraft's real sound adapter with the null device. A
+small C observer prints each call to Raylib and then does it. The printed order
+must show that a file with a wrong header never reaches Raylib, that the master
+volume has the right scale, and that each sound is unloaded once before the
+device closes. The header check matters: `LoadSound` can write outside of its
+buffer when a file claims one sample per second.
+
+This adapter run happens on Linux and macOS only. The adapter reads its files
+through the game's package reader, which does not exist for Windows yet
+(haxe_c-xge.20.4.3). The Windows report says `audioAdapterVerified: false`.
 
 The neutral generated build plan uses logical facts rather than shell text:
 
@@ -195,7 +255,7 @@ declaration counts, ABI policy, and deliberate omissions.
 The integration runner provisions real Raylib, invokes the production custom C
 target, verifies the neutral plan and empty `hxrt` plan, compiles the emitted C
 under the strict warning policy, and links it with the reviewed native facts.
-It also compiles the generated strict C11 core/`rlgl` ABI probes and a
+It also compiles the generated strict C11 core/`rlgl`/audio ABI probes and a
 handwritten strict C++17 consumer of the selected gamepad functions. The
 handwritten consumer is independent evidence: if the generated Haxe and lock
 made the same signature mistake, the public `raylib.h` still determines whether

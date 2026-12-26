@@ -22,9 +22,12 @@ import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeNoRuntimeEvidence;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeOverrideRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePlanningPurpose;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePlanningRequest;
+import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwnerRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementReason;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeSelectedFeatureRecord;
+import reflaxe.c.runtime.RuntimeReasonIdentity.ownerRecords;
+import reflaxe.c.runtime.RuntimeReasonIdentity.placeText;
 
 private typedef MutableDependencyEdge = {
 	final featureId:String;
@@ -59,8 +62,8 @@ private typedef RuntimeRootClosure = {
 
 /** Resolves source-rooted requests into one policy-checked exact feature closure. */
 class RuntimeFeaturePlanner {
-	public static inline final PLAN_ALGORITHM = "hxc-runtime-plan-v2";
-	public static inline final PLAN_SCHEMA_VERSION = 2;
+	public static inline final PLAN_ALGORITHM = "hxc-runtime-plan-v3";
+	public static inline final PLAN_SCHEMA_VERSION = 3;
 
 	final registry:RuntimeFeatureRegistry;
 
@@ -168,6 +171,8 @@ class RuntimeFeaturePlanner {
 			case null: null;
 			case evidence: new RuntimeNoRuntimeEligibilityAnalyzer(registry).prove(request.purpose, evidence, directDecisions);
 		};
+		final reasonOwners = ownerRecords(reasons);
+		final ownersById = [for (owner in reasonOwners) owner.id => owner];
 		final result:RuntimeFeaturePlanSnapshot = {
 			schemaVersion: PLAN_SCHEMA_VERSION,
 			algorithm: PLAN_ALGORITHM,
@@ -180,7 +185,8 @@ class RuntimeFeaturePlanner {
 			diagnosticMode: request.runtimeDiagnostics,
 			diagnosticProvenance: request.runtimeDiagnosticsProvenance,
 			environment: request.environment,
-			rootReasons: reasons.map(reasonRecord),
+			reasonOwners: reasonOwners,
+			rootReasons: reasons.map(reason -> reasonRecord(reason, ownersById)),
 			manualOverrides: overrides.map(overrideRecord),
 			directDecisions: directDecisions,
 			dependencyEdges: dependencyEdges,
@@ -324,7 +330,11 @@ class RuntimeFeaturePlanner {
 			if (reason.alternative != null) {
 				validateText(reason.alternative, 'runtime reason `${reason.id}` alternative');
 			}
-			validateSpan(reason.source, reason.id);
+			validateText(reason.owner.id, 'runtime reason `${reason.id}` owner');
+			if (reason.places.length == 0)
+				internal('runtime reason `${reason.id}` has no source place');
+			for (place in reason.places)
+				validateSpan(place, reason.id);
 			if (registry.definitionByText(reason.featureId.text()) == null
 				&& registry.reservationByText(reason.featureId.text()) == null) {
 				policyViolation('runtime reason `${reason.id}` requests unknown feature `${reason.featureId}`', [reason.featureId.text()]);
@@ -422,18 +432,18 @@ class RuntimeFeaturePlanner {
 		return internal('runtime feature graph lost definition `$featureId`', [featureId]);
 	}
 
-	static function reasonRecord(reason:RuntimeRequirementReason):RuntimeReasonRecord {
+	static function reasonRecord(reason:RuntimeRequirementReason, ownersById:Map<String, RuntimeReasonOwnerRecord>):RuntimeReasonRecord {
+		final owner = ownersById.get(reason.owner.id);
+		if (owner == null)
+			return internal('runtime reason `${reason.id}` lost its owner `${reason.owner.id}`');
 		return {
 			id: reason.id,
 			featureId: reason.featureId.text(),
 			operationId: reason.operationId,
 			kind: reason.kind,
 			surface: reason.surface,
-			source: {
-				file: reason.source.file,
-				start: {line: reason.source.startLine, column: reason.source.startColumn},
-				end: {line: reason.source.endLine, column: reason.source.endColumn}
-			},
+			owner: owner.id,
+			places: reason.places.map(place -> placeText(place, owner)),
 			alternative: reason.alternative
 		};
 	}

@@ -16,6 +16,7 @@ from run import (
     CLANG_CL_RUNTIME_FLAG,
     clang_cl_compile_arguments,
     clang_cl_link_arguments,
+    sound_adapter_can_run,
 )
 from scripts.raylib.provision import (
     ROOT as REPOSITORY_ROOT,
@@ -29,6 +30,7 @@ from scripts.raylib.provision import (
     load_lock,
     normalize_text,
     path_replacements,
+    patch_lock_identity,
     patch_report_identity,
     pinned_source,
     prepare_build_source,
@@ -220,6 +222,19 @@ class RaylibProvisioningTests(unittest.TestCase):
 
             self.assertEqual(target.read_text(encoding="utf-8"), "unexpected\n")
 
+    def test_every_build_selects_the_voxel_memory_patch(self) -> None:
+        lock = load_lock()
+        for platform_name in ("linux", "macos", "windows"):
+            for configuration in ("memory-software", "desktop"):
+                with self.subTest(platform=platform_name, configuration=configuration):
+                    expected = ["raylib-6.0-free-voxel-model-normals"]
+                    if platform_name == "macos" and configuration == "memory-software":
+                        expected.insert(0, "raylib-6.0-memory-macos-monotonic-clock")
+                    self.assertEqual(
+                        [entry["id"] for entry in patch_lock_identity(lock, platform_name, configuration)],
+                        expected,
+                    )
+
     def test_desktop_backend_is_selected_once_for_each_host(self) -> None:
         lock = load_lock()
         expected = {
@@ -291,6 +306,38 @@ class RaylibProvisioningTests(unittest.TestCase):
         with self.assertRaisesRegex(ProvisionFailure, "upstream.release"):
             validate_lock(lock)
 
+    def test_only_the_desktop_configuration_contains_the_audio_module(self) -> None:
+        # A build that renders without a window must never open a sound device.
+        # Leaving the module out makes that a link fact, not a runtime promise.
+        lock = load_lock()
+        for platform_name in ("linux", "macos", "windows"):
+            self.assertIn(
+                "SUPPORT_MODULE_RAUDIO=ON",
+                configuration_definitions(lock, platform_name, "desktop"),
+            )
+            self.assertIn(
+                "SUPPORT_MODULE_RAUDIO=OFF",
+                configuration_definitions(lock, platform_name, "memory-software"),
+            )
+
+        lock = copy.deepcopy(load_lock())
+        definitions = lock["configurations"]["memory-software"]["cmakeDefinitions"]
+        definitions[definitions.index("SUPPORT_MODULE_RAUDIO=OFF")] = "SUPPORT_MODULE_RAUDIO=ON"
+        with self.assertRaisesRegex(ProvisionFailure, "CMake definitions drifted"):
+            validate_lock(lock)
+
+    def test_sound_adapter_runs_only_where_the_game_can_read_its_package(self) -> None:
+        for platform_name, expected in (("linux", True), ("macos", True), ("windows", False)):
+            with self.subTest(platform=platform_name):
+                self.assertEqual(
+                    sound_adapter_can_run(
+                        run=True, configuration="memory-software", platform_name=platform_name
+                    ),
+                    expected,
+                )
+        self.assertFalse(sound_adapter_can_run(run=False, configuration="memory-software", platform_name="linux"))
+        self.assertFalse(sound_adapter_can_run(run=True, configuration="desktop", platform_name="linux"))
+
     def test_repository_lock_rejects_pin_configuration_and_link_drift(self) -> None:
         cases: list[tuple[str, dict[str, object], str]] = []
 
@@ -307,7 +354,7 @@ class RaylibProvisioningTests(unittest.TestCase):
         self.assertIsInstance(desktop, dict)
         definitions = desktop["cmakeDefinitions"]
         self.assertIsInstance(definitions, list)
-        definitions.remove("SUPPORT_MODULE_RAUDIO=OFF")
+        definitions.remove("SUPPORT_MODULE_RAUDIO=ON")
         cases.append(("configuration", configuration, "CMake definitions drifted"))
 
         link = copy.deepcopy(load_lock())

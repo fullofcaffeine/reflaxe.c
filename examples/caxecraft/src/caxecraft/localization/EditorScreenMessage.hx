@@ -1,0 +1,143 @@
+package caxecraft.localization;
+
+import caxecraft.scenario.MessageId;
+
+/**
+ * Names the short texts of the editor screen and chooses Ivvy's sentence.
+ *
+ * Why: Ivvy says in one sentence what to do now. "Click" is wrong for a child
+ * with a controller, so each kind of device has its own sentences.
+ *
+ * How: every text is a template in `locales/ui.json`. This module only knows the
+ * stable keys and the number of values that each text takes. A touch screen gets
+ * its own sentences here when the game supports one.
+ */
+enum abstract EditorScreenMessage(String) {
+	var WorldsMessage = "editor.screen.worlds";
+	var MoreMessage = "editor.screen.more";
+	var UnsavedMessage = "editor.screen.unsaved";
+	var SayHandMouse = "editor.say.hand.mouse";
+	var SayBlocksMouse = "editor.say.blocks.mouse";
+	var SayDigMouse = "editor.say.dig.mouse";
+	var SayPutMouse = "editor.say.put.mouse";
+	var SayMoveMouse = "editor.say.move.mouse";
+	var SayHandKey = "editor.say.hand.key";
+	var SayBlocksKey = "editor.say.blocks.key";
+	var SayDigKey = "editor.say.dig.key";
+	var SayPutKey = "editor.say.put.key";
+	var SayMoveKey = "editor.say.move.key";
+	var SayChooseKey = "editor.say.choose.key";
+
+	/** A deleted thing is still a speaker of a talk. */
+	var SayStillInTalk = "editor.say.still-in-talk";
+
+	/** A deleted thing is still a part of a rule. */
+	var SayStillInRule = "editor.say.still-in-rule";
+
+	/** A world keeps exactly one player start, so a delete or a copy of it is refused. */
+	var SayOneStart = "editor.say.one-start";
+
+	/** The player has one companion, so a second one is refused. */
+	var SayOneCompanion = "editor.say.one-companion";
+
+	/** Narrow one closed key to the catalog boundary. */
+	public inline function messageId():MessageId
+		return new MessageId(this);
+}
+
+/** The device that the player used last. */
+enum abstract EditorHelpDevice(Int) {
+	var MouseHelp = 0;
+	var KeyboardHelp = 1;
+	var PadHelp = 2;
+}
+
+/**
+ * Decide which device the sentences speak about after one frame.
+ *
+ * The last used device wins. Only one case needs care: a player with a mouse also
+ * holds W to walk, and the tools must stay at the mouse. So an ordinary key ends the
+ * help for a gamepad, but not the help for the mouse.
+ */
+function nextEditorHelpDevice(before:EditorHelpDevice, used:{
+	final mouse:Bool;
+	final focusKey:Bool;
+	final anyKey:Bool;
+	final pad:Bool;
+}):EditorHelpDevice
+	return if (used.pad) PadHelp else if (used.focusKey) KeyboardHelp else if (used.mouse) MouseHelp else if (used.anyKey && before == PadHelp)
+		KeyboardHelp else before;
+
+/** What the next tap in the world does. */
+enum abstract EditorHelpTopic(Int) {
+	var ChooseThing = 0;
+	var PutBlock = 1;
+	var DigBlock = 2;
+	var PutThing = 3;
+	var MoveThing = 4;
+}
+
+/** Name the key that confirms on one device. The mouse has no such key. */
+function editorConfirmKey(device:EditorHelpDevice):String
+	return switch device {
+		case MouseHelp: "";
+		case KeyboardHelp: "Enter";
+		case PadHelp: "A";
+	};
+
+/**
+ * Choose the sentence for one topic and device.
+ *
+ * With keys, a sentence about the world is true only while the chosen tool also
+ * has the focus. Otherwise the confirm key presses the marked button.
+ */
+function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolFocused:Bool):EditorScreenMessage {
+	if (device == MouseHelp)
+		return switch topic {
+			case ChooseThing: SayHandMouse;
+			case PutBlock: SayBlocksMouse;
+			case DigBlock: SayDigMouse;
+			case PutThing: SayPutMouse;
+			case MoveThing: SayMoveMouse;
+		};
+	if (!toolFocused)
+		return SayChooseKey;
+	return switch topic {
+		case ChooseThing: SayHandKey;
+		case PutBlock: SayBlocksKey;
+		case DigBlock: SayDigKey;
+		case PutThing: SayPutKey;
+		case MoveThing: SayMoveKey;
+	};
+}
+
+/** Return the number of values that a text takes: a key, a name, or both. */
+function editorScreenArgumentCount(message:EditorScreenMessage):Int
+	return switch message {
+		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion: 0;
+		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
+		case SayPutKey: 2;
+	};
+
+/** Return every key, so that a check can ask for each text in both languages. */
+function allEditorScreenMessages():Array<EditorScreenMessage>
+	return [
+		WorldsMessage,
+		MoreMessage,
+		UnsavedMessage,
+		SayHandMouse,
+		SayBlocksMouse,
+		SayDigMouse,
+		SayPutMouse,
+		SayMoveMouse,
+		SayHandKey,
+		SayBlocksKey,
+		SayDigKey,
+		SayPutKey,
+		SayMoveKey,
+		SayChooseKey,
+		SayStillInTalk,
+		SayStillInRule,
+		SayOneStart,
+		SayOneCompanion
+	];

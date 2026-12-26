@@ -32,6 +32,7 @@ import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePlanningPurpose;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePlanningRequest;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimePolicyBlockerRecord;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReachabilityEvidence;
+import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwner;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeRequirementReason;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeFeatureSelectionRoot;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeFeatureSelectionRootKind;
@@ -70,6 +71,7 @@ class RuntimeFeatureGraphGolden {
 
 	static function main():Void {
 		RuntimeRequirementReconciliationGolden.verify(verifyObjectDescriptorEmission);
+		RuntimeReasonIdentityGolden.verify();
 		final registry = RuntimeFeatureCatalog.registry();
 		final definitions = RuntimeFeatureCatalog.definitions();
 		final reservations = RuntimeFeatureCatalog.reservations();
@@ -341,8 +343,9 @@ class RuntimeFeatureGraphGolden {
 			case value: value;
 		};
 		return new RuntimeRequirementReason(id, RuntimeFeatureId.parse(featureId), "fixture-runtime-operation", "fixture-semantic-gap",
-			"fixture.RuntimeFeatureGraph", new HxcSourceSpan(StringTools.replace(anchor.fileName, "\\", "/"), anchor.lineNumber, 1, anchor.lineNumber, 2),
-			"use a direct fixture representation when it preserves semantics");
+			"fixture.RuntimeFeatureGraph", new RuntimeReasonOwner("fixture.RuntimeFeatureGraph", null), [
+				new HxcSourceSpan(StringTools.replace(anchor.fileName, "\\", "/"), anchor.lineNumber, 1, anchor.lineNumber, 2)
+			], "use a direct fixture representation when it preserves semantics");
 	}
 
 	static function syntheticLinkPlan():RuntimeFeaturePlanSnapshot {

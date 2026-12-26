@@ -5,22 +5,14 @@ import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipe;
 import caxecraft.editor.EditorBuildControls.EditorBuildObjectAction;
 import caxecraft.editor.EditorBuildControls.EditorBuildObjectGrab;
-import caxecraft.editor.EditorBuildControls.EditorBuildPointerState;
 import caxecraft.editor.EditorBuildControls.EditorBuildPrompt;
 import caxecraft.editor.EditorBuildControls.EditorBuildTerrainAction;
 import caxecraft.editor.EditorBuildControls.EditorBuildHotbarAction;
 import caxecraft.editor.EditorBuildControls.EditorObjectShortcutAction;
 import caxecraft.editor.EditorBuildControls.buildHotbarAction;
-import caxecraft.editor.EditorBuildControls.buildHotbarLayout;
-import caxecraft.editor.EditorBuildControls.buildHotbarSlotAt;
 import caxecraft.editor.EditorBuildControls.buildPrompt as buildPromptFor;
 import caxecraft.editor.EditorBuildControls.cycleBuildHotbarTool;
-import caxecraft.editor.EditorBuildControls.nextPointerState;
 import caxecraft.editor.EditorBuildControls.nextObjectGrab;
-import caxecraft.editor.EditorBuildControls.immersiveWorkspaceActive;
-import caxecraft.editor.EditorBuildControls.moveBuildFocus;
-import caxecraft.editor.EditorBuildControls.normalizeBuildFocus;
-import caxecraft.editor.EditorBuildControls.normalizeBuildTool;
 import caxecraft.editor.EditorBuildControls.normalizeBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.objectAction;
 import caxecraft.editor.EditorBuildControls.objectGrabActive;
@@ -30,12 +22,11 @@ import caxecraft.editor.EditorBuildControls.objectShortcutAction;
 import caxecraft.editor.EditorBuildControls.terrainAction;
 import caxecraft.editor.EditorBuildControls.cycleBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.pickBuildPaletteCode;
-import caxecraft.editor.EditorBuildControls.pointerStateAfterAssetChoice;
 import caxecraft.editor.EditorBuildControls.toolForBuildHotbarSlot;
 import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
-import caxecraft.editor.EditorPackageSession;
-import caxecraft.editor.EditorPackageSession.EditorPackageSaveResult;
-import caxecraft.editor.EditorPackageSession.editorPackageErrorMessage;
+import caxecraft.content.CreatorWorldStore;
+import caxecraft.content.CreatorWorldStore.CreatorWorldSaveResult;
+import caxecraft.editor.CreatorWorldSession;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
 import caxecraft.editor.EditorTerrainRefresh.forBatch as terrainRefreshForBatch;
@@ -55,6 +46,7 @@ import caxecraft.editor.EditorEnvironment.firstEnvironmentControl;
 import caxecraft.editor.EditorEnvironment.moveEnvironmentControl;
 import caxecraft.editor.EditorAssetBrowser.EditorAssetCategory;
 import caxecraft.editor.EditorAssetBrowser.EditorAssetEntry;
+import caxecraft.editor.EditorAssetBrowser.EditorAssetThumbnail;
 import caxecraft.editor.EditorAssetBrowser.EditorAssetUse;
 import caxecraft.editor.EditorAssetBrowser.allEditorAssetCategories;
 import caxecraft.editor.EditorAssetBrowser.availableEditorAssets;
@@ -64,7 +56,12 @@ import caxecraft.editor.EditorAssetBrowser.filterEditorAssets;
 import caxecraft.editor.EditorAssetBrowser.moveEditorAssetSelection;
 import caxecraft.editor.EditorFocus.EditorFocusTarget;
 import caxecraft.editor.EditorFocus.initialFocus;
+import caxecraft.editor.EditorFocus.leaveFocusOrder;
+import caxecraft.editor.EditorFocus.mainFocusOrder;
+import caxecraft.editor.EditorFocus.moreFocusOrder;
 import caxecraft.editor.EditorFocus.moveFocus;
+import caxecraft.editor.EditorFocus.ringControl;
+import caxecraft.editor.EditorFocus.visibleControl;
 import caxecraft.editor.EditorFlowProjection.EditorZoneRuleProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowCard;
 import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
@@ -75,6 +72,7 @@ import caxecraft.editor.EditorFlowProjection.EditorFlowTraceProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
 import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
+import caxecraft.editor.EditorFlowProjection.flowCardCount;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.retainLatestFlowTrace;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowAuthoringResult;
@@ -117,10 +115,14 @@ import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionPanelAc
 import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionRenameTarget;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionRow;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.drawFlowDefinitionPanel;
+#if caxecraft_pilot
+import caxecraft.app.CaxecraftFlowDefinitionPanel.finishedNameAction;
+#end
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionActionAt;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionRows;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
+import caxecraft.editor.EditorObjectDelete.deletedObjectUse;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as objectVisualFor;
 import caxecraft.editor.EditorObjectPresentation.visualUsesBillboard;
@@ -150,6 +152,7 @@ import caxecraft.editor.EditorViewport.pointAt as pointAtPlan;
 import caxecraft.editor.EditorViewport.paletteCodeForBlock;
 import caxecraft.editor.EditorViewport.patchProjectedVoxel as patchPlanVoxel;
 import caxecraft.editor.EditorViewport.projectFromWorld;
+import caxecraft.editor.EditorWorldViewport.EditorCameraPose;
 import caxecraft.editor.EditorWorldViewport.EditorCameraInput;
 import caxecraft.editor.EditorWorldViewport.EditorCameraMode;
 import caxecraft.editor.EditorWorldViewport.EditorCameraState;
@@ -179,6 +182,14 @@ import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
+import caxecraft.localization.EditorScreenMessage;
+import caxecraft.localization.EditorScreenMessage.EditorHelpDevice;
+import caxecraft.localization.EditorScreenMessage.EditorHelpTopic;
+import caxecraft.localization.EditorScreenMessage.editorConfirmKey;
+import caxecraft.localization.EditorScreenMessage.editorHelpMessage;
+import caxecraft.localization.EditorScreenMessage.nextEditorHelpDevice;
+import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
+import caxecraft.localization.WorldUiMessage;
 import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
 import caxecraft.scenario.ScenarioGeometry.VoxelPoint;
 import caxecraft.scenario.ScenarioGeometry.VoxelSize;
@@ -192,16 +203,66 @@ import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
+import caxecraft.app.LevelProblem.lostTalkText;
+import caxecraft.app.LevelProblem.stillUsedText;
+import caxecraft.app.LevelProblem.stoppedRuleText;
+import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioEnvironment.ScenarioHorizonEdge;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioDiagnostic;
+import caxecraft.scenario.LostTalk;
 import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ContentId;
 import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioText;
+import caxecraft.app.EditorLayout.EditorLayout;
+import caxecraft.app.EditorLayout.EditorOpenPanel;
+import caxecraft.app.EditorLayout.editorBlockStrip;
+import caxecraft.app.EditorLayout.DETAILS_CONNECT_ROW;
+import caxecraft.app.EditorLayout.DETAILS_RULE_CARD_ROW;
+import caxecraft.app.EditorLayout.DETAILS_RULE_NAME_ROW;
+import caxecraft.app.EditorLayout.DETAILS_RULE_POLICY_ROW;
+import caxecraft.app.EditorLayout.DETAILS_SIZE_ROW;
+import caxecraft.app.EditorLayout.editorDetailsArea;
+import caxecraft.app.EditorLayout.editorDetailsRows;
+import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorLeaveLayout;
+import caxecraft.app.EditorLayout.editorMainArea;
+import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorLayout.editorMorePanel;
+import caxecraft.app.EditorLayout.editorOpenPanel;
+import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.EditorPicture;
+import caxecraft.app.EditorLayout.worldOwnsPoint;
+import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.EditorPointer;
+import caxecraft.app.EditorPointer.EditorGesture;
+import caxecraft.app.EditorPointer.EditorPointerKind;
+import caxecraft.app.EditorPointer.cancelEditorPointer;
+import caxecraft.app.EditorPointer.initialEditorPointer;
+import caxecraft.app.EditorPointer.nativeWidgetsMayPress;
+import caxecraft.app.EditorPointer.nextEditorPointer;
+import caxecraft.app.EditorPointer.restEditorPointer;
+import caxecraft.app.EditorPointer.tappedIn;
+import caxecraft.app.EditorWidgets.EditorIcon;
+import caxecraft.app.EditorWidgets.drawEditorBench;
+import caxecraft.app.EditorWidgets.drawEditorButton;
+import caxecraft.app.EditorWidgets.drawEditorDarkPlate;
+import caxecraft.app.EditorWidgets.drawEditorFocus;
+import caxecraft.app.EditorWidgets.drawEditorIcon;
+import caxecraft.app.EditorWidgets.drawEditorPanel;
+import caxecraft.app.EditorWidgets.drawEditorSentence;
+import caxecraft.app.EditorWidgets.drawEditorTextButton;
+import caxecraft.app.EditorWidgets.drawEditorTool;
+import caxecraft.app.EditorWidgets.editorColor;
+import caxecraft.app.EditorWidgets.shortEditorText;
+import caxecraft.app.HudLayout.HudRectangle;
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.EditorObjectRenderer.drawEditorObject;
 import caxecraft.app.EditorObjectRenderer.drawEditorAssetThumbnail;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
@@ -224,7 +285,7 @@ import raylib.Vector3;
 /** What the application should do after handling one editor frame. */
 enum EditorScreenAction {
 	StayInEditor;
-	ReturnToTitle;
+	LeaveEditor;
 	StartTestPlay(canonical:Bytes);
 }
 
@@ -234,8 +295,33 @@ private enum EditorNotice {
 	Invalid;
 	InvalidReason(message:UiMessage);
 	Testing;
+	RulesStoppedInTest(failure:FlowFailure);
 	Saved;
+
+	/** Another window or program had the old number, so both versions exist. */
+	SavedAsNumber(number:Int);
+
 	SaveFailed;
+	NoRoomToSave;
+
+	/** The delete worked, but a talk or a rule still needs the deleted thing. */
+	StillUsed(message:EditorScreenMessage, deleted:ScenarioId);
+
+	/** A world keeps one player start: it cannot go or be copied, but it can move. */
+	OneStart;
+
+	/** A second companion was refused. */
+	OneCompanion;
+}
+
+/** The one visible text field that receives the keys, or none. */
+private enum EditorOpenField {
+	NoOpenField;
+	WorldNameField;
+	ObjectNameField;
+	RuleNameField;
+	AssetSearchField;
+	TextLineField;
 }
 
 /** Visible state of the isolated advanced-text draft. */
@@ -243,7 +329,9 @@ private enum EditorTextNotice {
 	TextClean;
 	TextDirty;
 	TextInvalid;
-	TextStale;
+
+	/** The rest of the world is on disk, but this text still has a mistake. */
+	TextNotSaved;
 }
 
 /** One editable view over the same canonical editor draft. */
@@ -297,7 +385,11 @@ private typedef EditorCameraFocus = {
 final class CaxecraftEditorScreen {
 	final contentRegistry:RuntimeContentRegistry;
 	final uiCatalog:RuntimeUiCatalog;
-	final editorPackage:EditorPackageSession;
+
+	/** Borrowed text owner. The application creates it and releases it after the last frame. */
+	final ui:UiText;
+
+	final world:CreatorWorldSession;
 	final terrainPresentation:EditorTerrainPresentation;
 	var session:Null<EditorSession>;
 	var notice:EditorNotice;
@@ -313,6 +405,7 @@ final class CaxecraftEditorScreen {
 	var flowRules:Array<EditorFlowRuleProjection>;
 	var zoneRuleLinks:Array<EditorZoneRuleProjection>;
 	var flowOverlaps:Array<EditorTriggerOverlap>;
+	var lostTalk:Null<LostTalk>;
 	var flowTrace:EditorFlowTraceProjection;
 	var flowWorldPickMode:EditorFlowWorldPickMode;
 	var flowCardLibraryTarget:CaxecraftFlowCardPanelTarget;
@@ -330,14 +423,44 @@ final class CaxecraftEditorScreen {
 	var selectedObjectGizmoIndex:Int;
 	var focusedControl:EditorFocusTarget;
 	var workspaceView:EditorWorkspaceView;
-	var buildPointerState:EditorBuildPointerState;
-	var buildCaptureFramePending:Bool;
+
+	/** Mouse input of this frame. A finger can fill the same value later. */
+	var pointer:EditorPointer;
+
+	/** Language of the last picture. A new character speaks it. */
+	var shownLocale:LocaleCursor;
+
+	/** Device that Ivvy's sentence speaks about: the one that the player used last. */
+	var helpDevice:EditorHelpDevice;
+
+	/** What the next tap in the world would do. The world view renews it in each frame. */
+	var worldPrompt:EditorBuildPrompt;
+
+	/** True for one frame when Enter uses the chosen tool in the middle of the view. */
+	var useAtCenter:Bool;
+
+	/** True while the panel with the less used controls is open. */
+	var morePanelOpen:Bool;
+
+	/** What the frame before showed. A change starts the short rest of the pointer. */
+	var lastPicture:EditorPicture;
+
+	/** Place of Ivvy's bubble in the last picture, or `null` before the first one. */
+	var sentencePlace:Null<HudRectangle>;
+
+	/** Field that starts typing in the next frame; see `startTypingLater`. */
+	var waitingField:EditorOpenField;
+
 	var objectGrab:EditorBuildObjectGrab;
 	var editLayerY:Int;
 	var activeTool:EditorTool;
 	var groundPaletteCode:Int;
 	final assetCategories:Array<EditorAssetCategory>;
 	final assetEntries:Array<EditorAssetEntry>;
+
+	/** The blocks among all assets, in the order of the row above the workbench. */
+	final blockEntries:Array<EditorAssetEntry>;
+
 	final assetSearch:Null<GuiTextBoxState>;
 	var assetBrowserOpen:Bool;
 	var assetCategory:EditorAssetCategory;
@@ -359,14 +482,24 @@ final class CaxecraftEditorScreen {
 	var environmentControl:EditorEnvironmentControl;
 	var environment:Null<ScenarioEnvironment>;
 	var leavePromptOpen:Bool;
+
+	/** Control that had the focus before the question opened. */
+	var focusBeforeQuestion:EditorFocusTarget;
+
+	/** Number that the last moved save received, or zero; see `movedToNumber`. */
+	var movedNumber:Int;
+
+	/** True when the open question came from closing the game window. */
+	var leavingClosesGame:Bool;
+
+	/** True while the same question asks about discarding typed text instead of leaving. */
+	var discardingText:Bool;
+
 	var previewPoint:Null<VoxelPoint>;
 	var previewRevision:Int;
 	var previewTool:EditorTool;
 	var previewPaletteCode:Int;
 	var previewAllowed:Bool;
-
-	/** Remaining view-only time for the in-world edit confirmation. */
-	var buildConfirmationSeconds:Float;
 
 	var objectList:GuiListViewState;
 
@@ -409,16 +542,23 @@ final class CaxecraftEditorScreen {
 	/** Temporary native buffer for the selected object's canonical identity. */
 	final objectName:Null<GuiTextBoxState>;
 
+	/** True while the object name field shows a name that the world refused. */
+	var objectNameRefused:Bool;
+
+	/** Rule name that the world refused last, or empty text. */
+	var refusedRuleName:String;
+
 	/** Stable object whose identity currently appears in `objectName`. */
 	var objectNameTarget:Null<ScenarioId>;
 
-	/** Start with the package-backed session opened from the active game generation. */
-	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, editorPackage:EditorPackageSession) {
+	/** Start with one world that the player owns; the shipped levels stay out of reach. */
+	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, ui:UiText, world:CreatorWorldSession) {
+		this.ui = ui;
 		this.contentRegistry = contentRegistry;
 		this.uiCatalog = uiCatalog;
-		this.editorPackage = editorPackage;
+		this.world = world;
 		terrainPresentation = new EditorTerrainPresentation();
-		session = editorPackage.workspace();
+		session = world.workspace();
 		notice = Ready;
 		presentationDraft = null;
 		flowAuthoringDraft = null;
@@ -432,6 +572,7 @@ final class CaxecraftEditorScreen {
 		flowRules = [];
 		zoneRuleLinks = [];
 		flowOverlaps = [];
+		lostTalk = null;
 		flowTrace = {rows: [], truncated: false};
 		flowWorldPickMode = NoFlowWorldPick;
 		flowCardLibraryTarget = NoFlowCardPanel;
@@ -442,6 +583,8 @@ final class CaxecraftEditorScreen {
 		flowDefinitionSelection = 0;
 		flowDefinitionName = GuiTextBoxState.create(96);
 		flowDefinitionRenameTarget = NoFlowDefinitionRename;
+		objectNameRefused = false;
+		refusedRuleName = "";
 		flowContentChoices = editorFlowContentChoices(contentRegistry);
 		camera = null;
 		selection = null;
@@ -449,14 +592,33 @@ final class CaxecraftEditorScreen {
 		selectedObjectGizmoIndex = -1;
 		focusedControl = initialFocus();
 		workspaceView = BuildView;
-		buildPointerState = EditorBuildPointerState.Released;
-		buildCaptureFramePending = false;
+		// A double click on a world in the list must not work in the new editor.
+		pointer = restEditorPointer(initialEditorPointer());
+		shownLocale = LocaleCursor.Locale0;
+		helpDevice = MouseHelp;
+		worldPrompt = NoBuildTarget;
+		useAtCenter = false;
+		morePanelOpen = false;
+		lastPicture = {
+			panel: NoPanel,
+			detailsShown: false,
+			chosen: -1,
+			placeChosen: false,
+			cards: -1
+		};
+		sentencePlace = null;
+		waitingField = NoOpenField;
+		focusBeforeQuestion = initialFocus();
 		objectGrab = NoObjectGrab;
 		editLayerY = 0;
 		activeTool = SelectTool;
 		groundPaletteCode = -1;
 		assetCategories = allEditorAssetCategories();
 		assetEntries = availableEditorAssets(contentRegistry, uiCatalog);
+		blockEntries = [
+			for (entry in assetEntries)
+				if (entry.category == EditorAssetCategory.TerrainAssets) entry
+		];
 		assetSearch = GuiTextBoxState.create(64);
 		assetBrowserOpen = false;
 		assetCategory = EditorAssetCategory.TerrainAssets;
@@ -478,12 +640,14 @@ final class CaxecraftEditorScreen {
 		environmentControl = firstEnvironmentControl();
 		environment = null;
 		leavePromptOpen = false;
+		movedNumber = 0;
+		leavingClosesGame = false;
+		discardingText = false;
 		previewPoint = null;
 		previewRevision = -1;
 		previewTool = SelectTool;
 		previewPaletteCode = -1;
 		previewAllowed = false;
-		buildConfirmationSeconds = 0.0;
 		objectList = new GuiListViewState(-1);
 		worldName = GuiTextBoxState.create(64);
 		objectName = GuiTextBoxState.create(64);
@@ -499,42 +663,28 @@ final class CaxecraftEditorScreen {
 	 * routes both sources through `applyNavigation`.
 	 */
 	public function draw(locale:LocaleCursor, externalNavigation:NavigationCommand, resources:EditorRenderResources):EditorScreenAction {
+		shownLocale = locale;
+		final action = drawFrame(locale, externalNavigation, resources);
+		// The lock belongs to all of raygui, so other screens must not inherit it.
+		Raygui.Unlock();
+		return action;
+	}
+
+	/** Do the work of one frame. Only `draw` calls this, because raygui can stay locked here. */
+	function drawFrame(locale:LocaleCursor, externalNavigation:NavigationCommand, resources:EditorRenderResources):EditorScreenAction {
 		final width = Raylib.GetScreenWidth();
 		final height = Raylib.GetScreenHeight();
-		if (!Raylib.IsWindowFocused())
-			setBuildPointerState(nextPointerState(buildPointerState, workspaceView == BuildView, false, false, false));
-		final editedName = worldName;
-		final editedObjectName = objectName;
-		final editedAssetSearch = assetSearch;
-		final editedTextLine = textLineEditor;
-		if (!leavePromptOpen
-			&& !environmentPanelOpen
-			&& !assetBrowserOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing())
-			&& (editedAssetSearch == null || !editedAssetSearch.isEditing())
-			&& (editedTextLine == null || !editedTextLine.isEditing())
-			&& !shortcutModifierDown()
-			&& Raylib.IsKeyPressed(KeyboardKey.T)) {
+		final layout = editorLayout(width, height);
+		final mouseUsed = readPointer(layout);
+		finishHiddenObjectName();
+		startWaitingField();
+		if (letterWorksIn(TextPanel) && Raylib.IsKeyPressed(KeyboardKey.T)) {
 			if (textWorkspaceOpen)
 				closeTextWorkspace();
 			else
 				openTextWorkspace();
 		}
-		if (!leavePromptOpen
-			&& !environmentPanelOpen
-			&& !textWorkspaceOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing())
-			&& (editedAssetSearch == null || !editedAssetSearch.isEditing())
-			&& !shortcutModifierDown()
-			&& Raylib.IsKeyPressed(KeyboardKey.B)) {
+		if (letterWorksIn(AssetPanel) && Raylib.IsKeyPressed(KeyboardKey.B)) {
 			if (assetBrowserOpen)
 				closeAssetBrowser();
 			else
@@ -544,25 +694,24 @@ final class CaxecraftEditorScreen {
 			requestSave();
 		final keyboardNavigation = readKeyboardNavigation();
 		final navigation = externalNavigation != NavigationCommand.None ? externalNavigation : keyboardNavigation;
+		helpDevice = nextEditorHelpDevice(helpDevice, {
+			mouse: mouseUsed,
+			focusKey: keyboardNavigation != NavigationCommand.None,
+			anyKey: helpDevice == PadHelp && editorKeyDown(),
+			pad: externalNavigation != NavigationCommand.None
+		});
+		if (pointer.pressed || navigation != NavigationCommand.None)
+			forgetNews();
 		final navigationAction = applyNavigation(navigation);
 		switch navigationAction {
 			case StayInEditor:
-			case ReturnToTitle | StartTestPlay(_):
+			case LeaveEditor | StartTestPlay(_):
 				return navigationAction;
 		}
-		final shortcutInputAvailable = !leavePromptOpen
-			&& !environmentPanelOpen
-			&& !assetBrowserOpen
-			&& !textWorkspaceOpen
-			&& !flowCardLibraryOpen()
-			&& !flowDocumentPickerOpen()
-			&& !flowDefinitionsOpen
-			&& (editedName == null || !editedName.isEditing())
-			&& (editedObjectName == null || !editedObjectName.isEditing());
+		final shortcutInputAvailable = openPanel() == NoPanel && openField() == NoOpenField;
 		switch objectShortcutAction({
 			inputAvailable: shortcutInputAvailable,
 			buildActive: workspaceView == BuildView,
-			pointerCaptured: buildPointerState == EditorBuildPointerState.Captured,
 			selectToolActive: activeTool == SelectTool,
 			objectSelected: selectedObjectIndex() >= 0,
 			objectHeld: objectGrabActive(objectGrab),
@@ -576,6 +725,17 @@ final class CaxecraftEditorScreen {
 				deleteSelectedObject();
 		}
 		Raylib.ClearBackground(Color.rgba(12, 28, 36));
+		// The window can close while a full-screen panel is open. The question
+		// must stay visible then, and the panel keeps its own unfinished input.
+		if (leavePromptOpen
+			&& (textWorkspaceOpen || assetBrowserOpen || environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen() || flowDefinitionsOpen))
+			return drawLeavePrompt(locale, width, height, resources);
+		guardNativeWidgets({
+			x: 0,
+			y: 0,
+			width: width,
+			height: height
+		});
 		if (textWorkspaceOpen) {
 			drawTextWorkspace(locale, width, height);
 			return StayInEditor;
@@ -597,7 +757,7 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowCardSelection = movePaletteSelection(flowCardSelection, flowCardPanelChoiceCount(flowCardLibraryTarget, draft, flowContentChoices),
 						wheel > 0.0 ? -1 : 1);
-				applyFlowCardPanelAction(drawFlowCardPanel(uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection, width,
+				applyFlowCardPanelAction(drawFlowCardPanel(ui, uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection, width,
 					height));
 			}
 			return StayInEditor;
@@ -611,7 +771,7 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowDocumentSelection = movePaletteSelection(flowDocumentSelection, flowDocumentPanelChoiceCount(flowDocumentPickMode, draft),
 						wheel > 0.0 ? -1 : 1);
-				applyFlowDocumentPanelAction(drawFlowDocumentPanel(uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentSelection, width, height));
+				applyFlowDocumentPanelAction(drawFlowDocumentPanel(ui, uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentSelection, width, height));
 			}
 			return StayInEditor;
 		}
@@ -624,174 +784,534 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowDefinitionSelection = movePaletteSelection(flowDefinitionSelection, flowDefinitionRows(draft, flowContentChoices.states).length,
 						wheel > 0.0 ? -1 : 1);
-				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(uiCatalog, locale, draft, flowContentChoices.states, flowDefinitionSelection,
-					flowDefinitionRenameTarget, flowDefinitionName, width, height));
+				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(ui, uiCatalog, locale, draft, flowContentChoices.states, flowDefinitionSelection,
+					flowDefinitionRenameTarget, flowDefinitionName, refusedRuleName, width, height));
 			}
 			return StayInEditor;
 		}
-		if (immersiveWorkspaceActive(workspaceView == BuildView, buildPointerState == EditorBuildPointerState.Captured)) {
-			drawImmersiveBuild(locale, width, height, resources);
-			return StayInEditor;
-		}
-		final outer = Rectangle.fromFloat(16.0, 16.0, width - 32.0, height - 32.0);
-		if (Raygui.WindowBoxString(outer, uiCatalog.text(locale, UiMessage.EditorTitle)).has(GuiResult.Pressed)) {
-			focusedControl = EditorFocusTarget.Back;
-			final leaveAction = requestLeave();
-			switch leaveAction {
+		// The question and the More panel cover the controls below them.
+		final pressed = leavePromptOpen ? null : pressedControl(layout, width, height);
+		if (pressed != null) {
+			final action = usePressedControl(pressed);
+			switch action {
 				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
-					return leaveAction;
+				case LeaveEditor | StartTestPlay(_):
+					return action;
 			}
 		}
-
-		final toolbarTop = 58.0;
-		if (focusedButtonSized(EditorFocusTarget.Back, 32.0, toolbarTop, 82.0, 38.0, uiCatalog.text(locale, UiMessage.EditorBack))) {
-			final leaveAction = requestLeave();
-			switch leaveAction {
-				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
-					return leaveAction;
-			}
-		}
-		if (focusedButtonSized(EditorFocusTarget.Save, 122.0, toolbarTop, 72.0, 38.0, uiCatalog.text(locale, UiMessage.EditorSave)))
-			requestSave();
-		final historyLeft = width >= 1180 ? 402.0 : 328.0;
-		final name = worldName;
-		if (name != null) {
-			final nameLeft = 206.0;
-			final nameWidth = historyLeft - nameLeft - 16.0;
-			final result = name.draw(Rectangle.fromFloat(nameLeft, toolbarTop, nameWidth, 38.0));
-			if (result.has(GuiResult.Pressed)) {
-				focusedControl = EditorFocusTarget.WorldName;
-				if (!name.isEditing())
-					commitWorldName(name.text());
-			}
-			drawFocusRing(EditorFocusTarget.WorldName, Std.int(nameLeft), Std.int(toolbarTop), Std.int(nameWidth), 38);
-		}
-
-		if (focusedButtonSized(EditorFocusTarget.Undo, historyLeft, toolbarTop, 88.0, 38.0, uiCatalog.text(locale, UiMessage.EditorUndo)))
-			undo();
-		if (focusedButtonSized(EditorFocusTarget.Redo, historyLeft + 96.0, toolbarTop, 88.0, 38.0, uiCatalog.text(locale, UiMessage.EditorRedo)))
-			redo();
-
-		final viewLeft = Std.int(width * 0.5) - 158.0;
-		if (focusedButtonSized(EditorFocusTarget.Build, viewLeft, toolbarTop, 96.0, 38.0, uiCatalog.text(locale, UiMessage.EditorBuild)))
-			setWorkspaceView(BuildView);
-		if (focusedButtonSized(EditorFocusTarget.Plan, viewLeft + 104.0, toolbarTop, 96.0, 38.0, uiCatalog.text(locale, UiMessage.EditorPlan)))
-			setWorkspaceView(PlanView);
-		if (focusedButtonSized(EditorFocusTarget.Text, viewLeft + 208.0, toolbarTop, 96.0, 38.0, uiCatalog.text(locale, UiMessage.EditorText)))
-			openTextWorkspace();
-		final toolbarCamera = camera;
-		if (toolbarCamera != null
-			&& focusedButtonSized(EditorFocusTarget.CameraMode, viewLeft + 312.0, toolbarTop, 142.0, 38.0,
-				cameraControlText(locale, cameraMode(toolbarCamera))))
-			cycleEditorCamera();
-		drawActiveControl(workspaceView == BuildView, Std.int(viewLeft), Std.int(toolbarTop), 96, 38);
-		drawActiveControl(workspaceView == PlanView, Std.int(viewLeft + 104.0), Std.int(toolbarTop), 96, 38);
-
-		final playWidth = 136.0;
-		final playLeft = width - playWidth - 32.0;
-		final environmentWidth = 116.0;
-		final environmentLeft = playLeft - environmentWidth - 12.0;
-		if (focusedButtonSized(EditorFocusTarget.Environment, environmentLeft, toolbarTop, environmentWidth, 38.0,
-			uiCatalog.text(locale, UiMessage.EditorEnvironment)))
-			openEnvironmentPanel();
-		if (focusedButtonSized(EditorFocusTarget.Play, playLeft, toolbarTop - 2.0, playWidth, 42.0, uiCatalog.text(locale, UiMessage.EditorTest))) {
-			final testAction = requestTestPlay();
-			switch testAction {
-				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
-					return testAction;
-			}
-		}
-
-		final canvasTop = 116;
-		final shelfTop = height - 154;
-		final hasSelection = selection != null || selectedObjectIndex() >= 0;
-		final inspectorVisible = shouldShowInspector(workspaceView == BuildView, hasSelection, detailsOpen, worldListOpen);
-		final inspectorWidth = inspectorVisible && width >= 900 ? 250 : 0;
-		final canvasLeft = 32;
-		final canvasWidth = width - 64 - inspectorWidth - (inspectorWidth > 0 ? 12 : 0);
-		final canvasHeight = shelfTop - canvasTop - 12;
-		Raygui.PanelString(Rectangle.fromFloat(canvasLeft, canvasTop, canvasWidth, canvasHeight), uiCatalog.text(locale, UiMessage.EditorCanvasHelp));
-		if (focusedButtonSized(EditorFocusTarget.Advanced, canvasLeft + 8.0, canvasTop + 4.0, 142.0, 28.0, uiCatalog.text(locale, UiMessage.EditorAdvanced)))
-			openFlowDefinitions();
-		drawLayerControls(locale, canvasLeft + canvasWidth - 190, canvasTop + 4);
-		final innerLeft = canvasLeft + 12;
-		final innerTop = canvasTop + 36;
-		final innerWidth = canvasWidth - 24;
-		final innerHeight = canvasHeight - 48;
+		if (worldHasKeys())
+			selectBuildHotbarTool(wheelDirection(layout));
 		if (workspaceView == BuildView)
-			drawWorldViewport(locale, innerLeft, innerTop, innerWidth, innerHeight, resources);
+			drawWorldViewport(locale, layout, resources);
 		else
-			drawPlanViewport(innerLeft, innerTop, innerWidth, innerHeight);
-		if (inspectorWidth > 0)
-			drawInspector(locale, canvasLeft + canvasWidth + 12, canvasTop, inspectorWidth, canvasHeight);
-		drawCreationShelf(locale, 32, shelfTop, width - 64, 112);
-
-		if (environmentPanelOpen) {
-			drawEnvironmentPanel(locale, width, height);
-			return StayInEditor;
-		}
-		if (leavePromptOpen)
-			return drawLeavePrompt(locale, width, height);
-		return StayInEditor;
-	}
-
-	/** Draw direct world editing with a compact five-tool hotbar. */
-	function drawImmersiveBuild(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):Void {
-		final inset = 16;
-		drawWorldViewport(locale, inset, inset, width - inset * 2, height - inset * 2, resources);
-		Raylib.DrawRectangleLines(inset, inset, width - inset * 2, height - inset * 2, CaxecraftPalette.selection());
-		drawImmersiveHotbar(locale, width, height, inset);
-	}
-
-	/** Show every direct Build tool in the same order as number-key input. */
-	function drawImmersiveHotbar(locale:LocaleCursor, width:Int, height:Int, inset:Int):Void {
-		final layout = buildHotbarLayout(width, height, inset);
-		for (slot in 1...6) {
-			final tool = toolForBuildHotbarSlot(slot);
-			if (tool != null) {
-				final slotLeft = layout.left + (slot - 1) * (layout.slotWidth + layout.gap);
-				final pressed = Raygui.ButtonString(Rectangle.fromFloat(slotLeft, layout.top, layout.slotWidth, layout.slotHeight), "").has(GuiResult.Pressed);
-				if (pressed && buildPointerState == EditorBuildPointerState.Released)
-					applyBuildHotbarAction(buildHotbarAction(slot));
-				Raylib.DrawRectangle(slotLeft, layout.top, layout.slotWidth, layout.slotHeight, Color.rgba(8, 20, 24));
-				Raylib.DrawRectangle(slotLeft + 6, layout.top + 7, 28, 28, immersiveToolColor(slot));
-				Raylib.DrawTextString(Std.string(slot), slotLeft + 16, layout.top + 13, 16, Color.rgba(10, 24, 30));
-				final labelTop = tool == EditorTool.CatalogObjectTool ? layout.top + 5 : layout.top + 13;
-				final labelSize = tool == EditorTool.CatalogObjectTool ? 13 : 16;
-				Raylib.DrawTextString(immersiveToolLabel(locale, tool), slotLeft + 42, labelTop, labelSize, CaxecraftPalette.hudText());
-				if (tool == EditorTool.CatalogObjectTool)
-					Raylib.DrawTextString(selectedObjectAssetLabel(locale), slotLeft + 42, layout.top + 24, 12, Color.rgba(126, 205, 209));
-				if (activeTool == tool) {
-					Raylib.DrawRectangleLines(slotLeft, layout.top, layout.slotWidth, layout.slotHeight, CaxecraftPalette.selection());
-					Raylib.DrawRectangleLines(slotLeft + 1, layout.top + 1, layout.slotWidth - 2, layout.slotHeight - 2, CaxecraftPalette.selection());
-				}
-			}
-		}
-	}
-
-	/** Return the localized name for one visible Build hotbar tool. */
-	function immersiveToolLabel(locale:LocaleCursor, tool:EditorTool):String {
-		return switch tool {
-			case SelectTool: uiCatalog.text(locale, UiMessage.EditorSelect);
-			case PaintTool | EraseTool | FillTool: groundMaterialLabel(locale);
-			case CheckpointTool: uiCatalog.text(locale, UiMessage.EditorCheckpoint);
-			case CatalogObjectTool: uiCatalog.text(locale, UiMessage.EditorAssetBrowser);
-			case TriggerZoneTool: uiCatalog.text(locale, UiMessage.EditorTrigger);
+			drawPlanViewport(layout);
+		useAtCenter = false;
+		drawEditorControls(locale, layout, resources);
+		return switch openPanel() {
+			case LeaveQuestion: drawLeavePrompt(locale, width, height, resources);
+			case MorePanel:
+				drawMorePanel(locale, width, height, resources);
+				StayInEditor;
+			case _: StayInEditor;
 		};
 	}
 
-	/** Name the active map material in the Ground hotbar slot. */
-	function groundMaterialLabel(locale:LocaleCursor):String {
+	/** Name the panel in front. This is the one answer for drawing, clicks, and keys. */
+	function openPanel():EditorOpenPanel
+		return editorOpenPanel({
+			question: leavePromptOpen,
+			text: textWorkspaceOpen,
+			assets: assetBrowserOpen,
+			environment: environmentPanelOpen,
+			flowCards: flowCardLibraryOpen(),
+			flowDocuments: flowDocumentPickerOpen(),
+			flowDefinitions: flowDefinitionsOpen,
+			more: morePanelOpen
+		});
+
+	/** True when a letter key may open one panel, or close it again. */
+	function letterWorksIn(panel:EditorOpenPanel):Bool {
+		final shown = openPanel();
+		return (shown == NoPanel || shown == panel) && openField() == NoOpenField && !shortcutModifierDown();
+	}
+
+	/** Let the raygui widgets inside one area use the mouse only when the press belongs to them. */
+	function guardNativeWidgets(area:HudRectangle):Void {
+		if (nativeWidgetsMayPress(pointer, area))
+			Raygui.Unlock();
+		else
+			Raygui.Lock();
+	}
+
+	/**
+	 * Read the mouse once for this frame.
+	 *
+	 * Every rule of this screen uses `pointer` and not the device. A press that ends
+	 * typing in a field does nothing in the world, because the child only wanted to
+	 * leave the field. A window that loses the focus also takes the press back.
+	 *
+	 * This is also the only place that starts the rest after a change of the picture.
+	 * Whatever changed it, the end of the same press and a second click do nothing.
+	 *
+	 * Returns true when the player used the mouse in this frame.
+	 */
+	function readPointer(layout:EditorLayout):Bool {
+		final mouse = Raylib.GetMousePosition();
+		final focused = Raylib.IsWindowFocused();
+		final chosen = selectedObjectIndex();
+		final cards = if (detailsOpen && chosen >= 0) {
+			final gizmo = objectGizmos[chosen];
+			flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
+		} else -1;
+		final picture:EditorPicture = {
+			panel: openPanel(),
+			detailsShown: detailsShown(),
+			chosen: chosen,
+			placeChosen: selection != null,
+			cards: cards
+		};
+		if (editorPictureChanged(lastPicture, picture))
+			pointer = restEditorPointer(pointer);
+		lastPicture = picture;
+		pointer = nextEditorPointer(pointer, {
+			kind: MousePointer,
+			x: Std.int(mouse.x.toFloat()),
+			y: Std.int(mouse.y.toFloat()),
+			down: focused && Raylib.IsMouseButtonDown(MouseButton.Left),
+			secondDown: focused && Raylib.IsMouseButtonDown(MouseButton.Right),
+			otherFinger: false,
+			longPressWorks: workspaceView == BuildView && activeTool == PaintTool && worldOwns(layout, pointer.pressX, pointer.pressY),
+			seconds: Raylib.GetFrameTime().toFloat()
+		}, layout.slack);
+		final used = pointer.pressed
+			|| pointer.moveX != 0
+			|| pointer.moveY != 0
+			|| (focused && (Raylib.IsMouseButtonDown(MouseButton.Right) || Raylib.GetMouseWheelMove().toFloat() != 0.0));
+		final endsTyping = pointer.pressed && openField() != NoOpenField && worldOwns(layout, pointer.x, pointer.y);
+		if (!focused || endsTyping)
+			pointer = cancelEditorPointer(pointer);
+		return used;
+	}
+
+	/** True while the player holds a key of this screen that does not move the focus. */
+	static function editorKeyDown():Bool
+		return Raylib.IsKeyDown(KeyboardKey.One)
+			|| Raylib.IsKeyDown(KeyboardKey.Two)
+			|| Raylib.IsKeyDown(KeyboardKey.Three)
+			|| Raylib.IsKeyDown(KeyboardKey.Four)
+			|| Raylib.IsKeyDown(KeyboardKey.W)
+			|| Raylib.IsKeyDown(KeyboardKey.A)
+			|| Raylib.IsKeyDown(KeyboardKey.S)
+			|| Raylib.IsKeyDown(KeyboardKey.D)
+			|| Raylib.IsKeyDown(KeyboardKey.Q)
+			|| Raylib.IsKeyDown(KeyboardKey.E)
+			|| Raylib.IsKeyDown(KeyboardKey.B)
+			|| Raylib.IsKeyDown(KeyboardKey.C)
+			|| Raylib.IsKeyDown(KeyboardKey.F)
+			|| Raylib.IsKeyDown(KeyboardKey.G)
+			|| Raylib.IsKeyDown(KeyboardKey.R)
+			|| Raylib.IsKeyDown(KeyboardKey.T)
+			|| Raylib.IsKeyDown(KeyboardKey.LeftBracket)
+			|| Raylib.IsKeyDown(KeyboardKey.RightBracket);
+
+	/** True when no control and no open panel covers one point of the world. */
+	function worldOwns(layout:EditorLayout, x:Int, y:Int):Bool
+		return worldOwnsPoint(layout, x, y, {
+			panel: openPanel(),
+			stripShown: stripShown(),
+			detailsShown: detailsShown(),
+			bubble: sentencePlace
+		});
+
+	/** True while keys and the mouse wheel may work in the world. */
+	function worldHasKeys():Bool
+		return Raylib.IsWindowFocused() && openPanel() == NoPanel && openField() == NoOpenField;
+
+	/** The row of blocks belongs to the Blocks tool. */
+	function blocksShown():Bool
+		return activeTool == PaintTool;
+
+	/**
+	 * The Hand shows two keys at the place of the row of blocks.
+	 *
+	 * A controller has no such keys. More Details and the list of the world need this
+	 * place for their own rows.
+	 */
+	function objectKeysShown():Bool
+		return activeTool == SelectTool && selectedObjectIndex() >= 0 && helpDevice != PadHelp && !flowWorldPickActive() && !detailsOpen && !worldListOpen;
+
+	/** True while the row of blocks or the plate with the two keys covers its place. */
+	function stripShown():Bool
+		return blocksShown() || objectKeysShown();
+
+	/** Read one step of the mouse wheel, but only above the world. */
+	function wheelDirection(layout:EditorLayout):Int {
+		final wheel = worldOwns(layout, pointer.x, pointer.y) ? Raylib.GetMouseWheelMove().toFloat() : 0.0;
+		return wheel > 0.0 ? -1 : wheel < 0.0 ? 1 : 0;
+	}
+
+	/** Find the control below a finished tap. An open More panel covers all others. */
+	function pressedControl(layout:EditorLayout, width:Int, height:Int):Null<EditorFocusTarget> {
+		final targets = morePanelOpen ? moreFocusOrder() : mainFocusOrder();
+		for (target in targets) {
+			final place = morePanelOpen ? editorMoreArea(target, width, height) : editorMainArea(layout, target);
+			if (place != null && (target != BlockStrip || blocksShown()) && tappedIn(pointer, place))
+				return target;
+		}
+		return null;
+	}
+
+	/**
+	 * Use a tapped control through the same action as the Enter key.
+	 *
+	 * Only two controls differ. The row of blocks also needs the tapped place. And a
+	 * tap on the chosen tool never works in the middle of the world, because a mouse
+	 * has its own place there.
+	 */
+	function usePressedControl(target:EditorFocusTarget):EditorScreenAction {
+		focusedControl = target;
+		if (target == BlockStrip)
+			tapBlock(editorLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
+		else {
+			final action = activateFocusedControl();
+			pointer = cancelEditorPointer(pointer);
+			return action;
+		}
+		pointer = cancelEditorPointer(pointer);
+		return StayInEditor;
+	}
+
+	/** Choose the tapped block, or turn to another page of blocks. */
+	function tapBlock(layout:EditorLayout):Void {
+		final strip = editorBlockStrip(layout, blockEntries.length, chosenBlock());
+		final previous = strip.previous;
+		final next = strip.next;
+		if (previous != null && tappedIn(pointer, previous))
+			chooseBlock(strip.first - 1);
+		else if (next != null && tappedIn(pointer, next))
+			chooseBlock(strip.first + strip.slots.length);
+		else
+			for (index in 0...strip.slots.length)
+				if (tappedIn(pointer, strip.slots[index]))
+					chooseBlock(strip.first + index);
+	}
+
+	/** Choose one block of the row. A place before the first or after the last one wraps. */
+	function chooseBlock(index:Int):Void {
+		final count = blockEntries.length;
+		if (count == 0)
+			return;
+		final entry = blockEntries[index < 0 ? count - 1 : index >= count ? 0 : index];
+		switch entry.use {
+			case PaintTerrainAsset(blockType):
+				selectTerrainAsset(blockType);
+			case PlaceObjectAsset(_):
+		}
+	}
+
+	/** Find the chosen block in the row, or -1 when the map uses an unknown one. */
+	function chosenBlock():Int {
 		final draft = presentationDraft;
 		if (draft == null)
-			return uiCatalog.text(locale, UiMessage.EditorGround);
-		for (entry in draft.world.palette)
-			if (entry.code == groundPaletteCode)
-				return '${uiCatalog.text(locale, UiMessage.EditorGround)} · ${entry.blockType.text()}';
-		return uiCatalog.text(locale, UiMessage.EditorGround);
+			return -1;
+		for (index in 0...blockEntries.length)
+			switch blockEntries[index].use {
+				case PaintTerrainAsset(blockType):
+					if (paletteCodeForBlock(draft.world.palette, blockType) == groundPaletteCode)
+						return index;
+				case PlaceObjectAsset(_):
+			}
+		return -1;
+	}
+
+	/** Return the visible control that owns the focus. */
+	function visibleFocus():EditorFocusTarget
+		return visibleControl(focusedControl, morePanelOpen);
+
+	/** True when Enter uses the chosen tool in the middle of the view. */
+	function confirmUsesTool():Bool
+		return focusedControl == controlOfTool(activeTool) && workspaceView == BuildView && !morePanelOpen;
+
+	/** True when a marked control must show its ring. The mouse needs no ring. */
+	function showsFocus(target:EditorFocusTarget):Bool
+		return helpDevice != MouseHelp && !leavePromptOpen && ringControl(focusedControl, morePanelOpen, confirmUsesTool()) == target;
+
+	/** Return the control that chooses one tool. */
+	static function controlOfTool(tool:EditorTool):EditorFocusTarget
+		return switch tool {
+			case SelectTool: EditorFocusTarget.SelectTool;
+			case PaintTool | FillTool: EditorFocusTarget.GroundTool;
+			case EraseTool: EditorFocusTarget.EraseTool;
+			case CatalogObjectTool: EditorFocusTarget.CatalogObjectTool;
+			case CheckpointTool: EditorFocusTarget.CheckpointTool;
+			case TriggerZoneTool: EditorFocusTarget.TriggerZoneTool;
+		};
+
+	/** Draw everything that lies above the world: the top row, the workbench, Ivvy, and the details. */
+	function drawEditorControls(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		final size = layout.textSize;
+		drawEditorButton(ui, resources, layout.back, DoorIcon, uiCatalog.format(locale, EditorScreenMessage.WorldsMessage.messageId(), []), size, Cream,
+			showsFocus(Back));
+		drawEditorButton(ui, resources, layout.save, SaveIcon, uiCatalog.text(locale, UiMessage.EditorSave), size, Cream, showsFocus(Save));
+		drawWorldName(layout, resources);
+		drawEditorButton(ui, resources, layout.play, PlayIcon, uiCatalog.text(locale, UiMessage.EditorTest), size + 4, Leaf, showsFocus(Play));
+		if (detailsShown() && openPanel() == NoPanel) {
+			final place = editorDetailsArea(layout, stripShown());
+			guardNativeWidgets(place);
+			drawInspector(locale, layout, place);
+			Raygui.Unlock();
+		}
+		drawEditorBench(resources, layout);
+		drawEditorButton(ui, resources, layout.undo, UndoIcon, uiCatalog.text(locale, UiMessage.EditorUndo), size, Cream, showsFocus(Undo));
+		drawEditorButton(ui, resources, layout.redo, RedoIcon, uiCatalog.text(locale, UiMessage.EditorRedo), size, Cream, showsFocus(Redo));
+		drawTools(locale, layout, resources);
+		if (blocksShown())
+			drawBlockStrip(locale, layout, resources);
+		else if (objectKeysShown())
+			drawObjectKeys(locale, layout);
+		drawIvvyHelp(locale, layout, resources);
+	}
+
+	/** Draw the name of the world on a dark plate, or its text field while it changes. */
+	function drawWorldName(layout:EditorLayout, resources:EditorRenderResources):Void {
+		final name = worldName;
+		final place = layout.name;
+		if (name != null && name.isEditing() && openPanel() == NoPanel) {
+			final result = name.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+			if (result.has(GuiResult.Pressed) && !name.isEditing())
+				commitWorldName(name.text());
+		} else {
+			drawEditorDarkPlate(place, Bark);
+			final iconSize = 24;
+			drawEditorIcon(resources, PencilIcon, place.x + place.width - iconSize - 10, place.y + Std.int((place.height - iconSize) / 2), iconSize);
+			final room = place.width - iconSize - 32;
+			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.textSize, room);
+			ui.drawCentered(shown, place.x + 10 + Std.int(room / 2), place.y + Std.int((place.height - layout.textSize) / 2) - 1, layout.textSize,
+				editorColor(Cream));
+		}
+		if (showsFocus(WorldName))
+			drawEditorFocus(place);
+	}
+
+	/** Draw the four large tools and the button for everything else. */
+	function drawTools(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		// A controller has no number keys, so the numbers would only confuse there.
+		final numbers = helpDevice != PadHelp;
+		final size = layout.textSize;
+		final hand = drawEditorTool(ui, layout.hand, numbers ? "1" : "", uiCatalog.text(locale, UiMessage.EditorSelect), size, activeTool == SelectTool,
+			showsFocus(EditorFocusTarget.SelectTool));
+		drawEditorIcon(resources, HandIcon, hand.x, hand.y, hand.width);
+		final blocks = drawEditorTool(ui, layout.blocks, numbers ? "2" : "", uiCatalog.text(locale, UiMessage.EditorGround), size, activeTool == PaintTool,
+			showsFocus(EditorFocusTarget.GroundTool));
+		drawEditorAssetThumbnail(AtlasAssetThumbnail("items", 0), blocks.x, blocks.y, blocks.width, resources);
+		final dig = drawEditorTool(ui, layout.dig, numbers ? "3" : "", uiCatalog.text(locale, UiMessage.EditorErase), size, activeTool == EraseTool,
+			showsFocus(EditorFocusTarget.EraseTool));
+		drawEditorAssetThumbnail(AtlasAssetThumbnail("items", 4), dig.x, dig.y, dig.width, resources);
+		final things = drawEditorTool(ui, layout.things, numbers ? "4" : "", uiCatalog.text(locale, UiMessage.EditorAssetBrowser), size,
+			activeTool == CatalogObjectTool, showsFocus(EditorFocusTarget.CatalogObjectTool));
+		if (resources.shared.hudTextureReady)
+			CaxecraftTextures.drawAtlasCell(resources.shared.hudTexture, 3, 2, 4, 4, things.x, things.y, things.width, things.height,
+				CaxecraftPalette.textureTint());
+		final fromMore = activeTool == CheckpointTool || activeTool == TriggerZoneTool;
+		final more = drawEditorTool(ui, layout.more, "", uiCatalog.format(locale, EditorScreenMessage.MoreMessage.messageId(), []), size, fromMore,
+			showsFocus(More));
+		drawEditorIcon(resources, MoreIcon, more.x, more.y, more.width);
+	}
+
+	/** Draw the row of blocks with the name of the chosen one. */
+	function drawBlockStrip(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		drawEditorDarkPlate(layout.strip, Slate);
+		final chosen = chosenBlock();
+		final strip = editorBlockStrip(layout, blockEntries.length, chosen);
+		if (chosen >= 0)
+			ui.drawIn(editorAssetLabel(blockEntries[chosen], locale), strip.label, editorColor(Cream));
+		for (index in 0...strip.slots.length) {
+			final slot = strip.slots[index];
+			final place = strip.first + index;
+			Raylib.DrawRectangle(slot.x, slot.y, slot.width, slot.height, editorColor(place == chosen ? Sun : DarkBark));
+			final inset = place == chosen ? 4 : 5;
+			drawEditorAssetThumbnail(blockEntries[place].thumbnail, slot.x + inset, slot.y + inset, slot.width - inset * 2, resources);
+			if (place == chosen) {
+				// A small tick, because not every child sees the yellow frame.
+				final ink = editorColor(Ink);
+				final left = slot.x + slot.width - 17;
+				final top = slot.y + slot.height - 15;
+				Raylib.DrawRectangle(left - 1, top - 1, 18, 16, editorColor(Sun));
+				for (line in 0...3) {
+					Raylib.DrawLine(left + 2, top + 5 + line, left + 6, top + 9 + line, ink);
+					Raylib.DrawLine(left + 6, top + 9 + line, left + 14, top + 1 + line, ink);
+				}
+			}
+		}
+		drawPageButton(strip.previous, "<", layout);
+		drawPageButton(strip.next, ">", layout);
+		if (showsFocus(BlockStrip))
+			drawEditorFocus(layout.strip);
+	}
+
+	/** Draw one page button of the row of blocks when the blocks need more than one page. */
+	function drawPageButton(place:Null<HudRectangle>, mark:String, layout:EditorLayout):Void {
+		if (place != null)
+			drawEditorTextButton(ui, place, mark, layout.textSize, false, false);
+	}
+
+	/** Name the two keys that copy and remove the chosen thing. */
+	function drawObjectKeys(locale:LocaleCursor, layout:EditorLayout):Void {
+		final text = '${uiCatalog.text(locale, UiMessage.EditorDuplicate)}: CTRL/CMD+D  •  ${uiCatalog.text(locale, UiMessage.EditorDelete)}: BACKSPACE';
+		drawEditorDarkPlate(layout.strip, Slate);
+		ui.drawIn(text, objectKeysText(layout), editorColor(Cream));
+	}
+
+	/** Place the names of the two object keys. They use the free place of the row of blocks. */
+	public static function objectKeysText(layout:EditorLayout):HudTextBox
+		return textBox(layout.strip.x + 10, layout.strip.y + Std.int((layout.strip.height - layout.textSize) / 2) - 1, layout.strip.width - 20,
+			layout.textSize, layout.textSize, layout.textSize, true);
+
+	/** Draw every control that has no place on the workbench. */
+	function drawMorePanel(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):Void {
+		final layout = editorLayout(width, height);
+		final panel = editorMorePanel(width, height);
+		drawEditorPanel(resources, width, height, panel);
+		ui.draw(uiCatalog.format(locale, EditorScreenMessage.MoreMessage.messageId(), []), panel.x
+			+ 16, panel.y
+			+ 12, layout.textSize
+			+ 6, editorColor(Cream));
+		for (target in moreFocusOrder()) {
+			final place = editorMoreArea(target, width, height);
+			if (place != null)
+				drawEditorTextButton(ui, place, moreControlText(locale, target), layout.textSize, moreControlChosen(target), showsFocus(target));
+		}
+	}
+
+	/** Name one control of the More panel. */
+	function moreControlText(locale:LocaleCursor, target:EditorFocusTarget):String {
+		final layer = '${uiCatalog.text(locale, UiMessage.EditorLayer)} ${editLayerY + 1}';
+		final current = camera;
+		return switch target {
+			case PreviousLayer: '$layer  -';
+			case NextLayer: '$layer  +';
+			case CameraMode if (current != null): cameraControlText(uiCatalog, locale, cameraMode(current));
+			case _: uiCatalog.text(locale, moreControlMessage(target));
+		};
+	}
+
+	/** Return the catalog text of one control of the More panel. */
+	public static function moreControlMessage(target:EditorFocusTarget):UiMessage
+		return switch target {
+			case Environment: UiMessage.EditorEnvironment;
+			case Build: UiMessage.EditorBuild;
+			case Plan: UiMessage.EditorPlan;
+			case WorldList: UiMessage.EditorWorldList;
+			case MoreDetails: UiMessage.EditorMoreDetails;
+			case CheckpointTool: UiMessage.EditorCheckpoint;
+			case TriggerZoneTool: UiMessage.EditorTrigger;
+			case Text: UiMessage.EditorText;
+			case Advanced: UiMessage.EditorAdvanced;
+			case PreviousLayer | NextLayer: UiMessage.EditorLayer;
+			case CameraMode: UiMessage.EditorCamera;
+			case _: UiMessage.EditorAssetClose;
+		};
+
+	/** True when a control of the More panel names something that is on now. */
+	function moreControlChosen(target:EditorFocusTarget):Bool
+		return switch target {
+			case Build: workspaceView == BuildView;
+			case Plan: workspaceView == PlanView;
+			case WorldList: worldListOpen;
+			case MoreDetails: detailsOpen;
+			case CheckpointTool: activeTool == EditorTool.CheckpointTool;
+			case TriggerZoneTool: activeTool == EditorTool.TriggerZoneTool;
+			case _: false;
+		};
+
+	/** Let Ivvy say what happened, or else what the next tap does. */
+	function drawIvvyHelp(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		final problem = switch notice {
+			case Invalid: uiCatalog.text(locale, UiMessage.EditorInvalid);
+			case InvalidReason(message): refusalText(locale, message);
+			case RulesStoppedInTest(failure): stoppedRuleText(uiCatalog, locale, failure);
+			case SaveFailed: uiCatalog.text(locale, UiMessage.EditorSaveFailed);
+			case NoRoomToSave: uiCatalog.format(locale, WorldUiMessage.FullMessage.messageId(), ['${CreatorWorldStore.MAXIMUM_WORLDS}']);
+			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
+			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
+			case OneCompanion: uiCatalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []);
+			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
+		};
+		if (problem.length > 0) {
+			say(problem, true, layout, resources);
+			return;
+		}
+		final news = switch notice {
+			case Saved: uiCatalog.text(locale, UiMessage.EditorSaved);
+			case SavedAsNumber(number): uiCatalog.format(locale, WorldUiMessage.SavedAsMessage.messageId(), ['$number']);
+			case _: "";
+		};
+		final lateTalk = lostTalkHint(locale);
+		if (news.length > 0)
+			say(news, false, layout, resources);
+		else if (flowWorldPickActive())
+			say(uiCatalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []), false, layout, resources);
+		else if (lateTalk != null && activeTool == SelectTool)
+			say(lateTalk, true, layout, resources);
+		else
+			say(toolHelp(locale), false, layout, resources);
+	}
+
+	/** Draw one sentence and remember its place, because a click on it is not for the world. */
+	function say(text:String, alarm:Bool, layout:EditorLayout, resources:EditorRenderResources):Void {
+		sentencePlace = drawEditorSentence(ui, resources, layout, text, alarm);
+	}
+
+	/** Explain a refusal. A refused name also needs the letters that are allowed. */
+	function refusalText(locale:LocaleCursor, message:UiMessage):String {
+		final text = uiCatalog.text(locale, message);
+		final name = objectName;
+		final needsNameHelp = message == UiMessage.EditorObjectNameRefused && name != null && !isValidScenarioIdText(name.text());
+		return needsNameHelp ? '$text ${uiCatalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), [])}' : text;
+	}
+
+	/** Say what the next tap or key press does with the chosen tool. */
+	function toolHelp(locale:LocaleCursor):String {
+		final blocked = switch worldPrompt {
+			case CreateBuildPrompt(allowed) | MoveBuildPrompt(allowed): !allowed;
+			case NoBuildTarget | TerrainBuildPrompt(_, _) | SelectBuildPrompt(_): false;
+		};
+		if (blocked)
+			return uiCatalog.text(locale, UiMessage.PlaceBlocked);
+		final topic = objectGrabActive(objectGrab) ? EditorHelpTopic.MoveThing : switch activeTool {
+			case SelectTool: EditorHelpTopic.ChooseThing;
+			case PaintTool | FillTool: EditorHelpTopic.PutBlock;
+			case EraseTool: EditorHelpTopic.DigBlock;
+			case CheckpointTool | CatalogObjectTool | TriggerZoneTool: EditorHelpTopic.PutThing;
+		};
+		final thing = switch activeTool {
+			case CheckpointTool: uiCatalog.text(locale, UiMessage.EditorCheckpoint);
+			case TriggerZoneTool: uiCatalog.text(locale, UiMessage.EditorTrigger);
+			case _: selectedObjectAssetLabel(locale);
+		};
+		final toolFocused = workspaceView == BuildView && focusedControl == controlOfTool(activeTool);
+		final message = editorHelpMessage(topic, helpDevice, toolFocused);
+		final key = editorConfirmKey(helpDevice);
+		final values = switch message {
+			case SayPutMouse: [thing];
+			case SayPutKey: [key, thing];
+			case _: editorScreenArgumentCount(message) == 0 ? [] : [key];
+		};
+		return uiCatalog.format(locale, message.messageId(), values);
+	}
+
+	/**
+	 * Forget a message when the creator goes on.
+	 *
+	 * News and refusals belong to the last action. A failed save, a full folder, and
+	 * a name that is still refused stay, because they need an answer.
+	 */
+	function forgetNews():Void {
+		notice = switch notice {
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion: Ready;
+			case InvalidReason(_) if (!objectNameRefused): Ready;
+			case kept: kept;
+		};
 	}
 
 	/** Return the current map's compact code for the pack's default brush. */
@@ -808,143 +1328,28 @@ final class CaxecraftEditorScreen {
 		invalidatePreview();
 	}
 
-	/** Match each compact slot to its released-pointer creation card. */
-	static function immersiveToolColor(slot:Int):Color {
-		return switch slot {
-			case 1: Color.rgba(84, 191, 205);
-			case 2: Color.rgba(111, 174, 91);
-			case 3: Color.rgba(76, 209, 198);
-			case 4: Color.rgba(226, 151, 72);
-			case 5: Color.rgba(210, 105, 230);
-			case _: CaxecraftPalette.hudText();
-		};
-	}
+	/** Place one line of help or status text in the Text workspace, at the height `y`. */
+	public static function textWorkspaceLine(screenWidth:Int, y:Int):HudTextBox
+		return textBox(44, y, screenWidth - 80, 16, 14, 16, false);
 
 	/**
-	 * Draw one sized button, remember pointer focus, and paint keyboard focus.
-	 *
-	 * Raygui still owns hit testing for the immediate native control. This
-	 * screen owns semantic focus, so mouse and keyboard routes converge before
-	 * the existing editor action runs.
-	 */
-	function focusedButtonSized(target:EditorFocusTarget, x:Float, y:Float, width:Float, height:Float, text:String):Bool {
-		final pressed = Raygui.ButtonString(Rectangle.fromFloat(x, y, width, height), text).has(GuiResult.Pressed);
-		if (pressed)
-			focusedControl = target;
-		drawFocusRing(target, Std.int(x), Std.int(y), Std.int(width), Std.int(height));
-		return pressed;
+		Say in one sentence that a talk of this world comes too late to be read.
+
+		This is only a hint. The world still saves, opens, and plays, because a mistake
+		must never close a child's world.
+	**/
+	function lostTalkHint(locale:LocaleCursor):Null<String> {
+		final lost = lostTalk;
+		return lost == null ? null : lostTalkText(uiCatalog, locale, lost);
 	}
 
-	/** Draw bounded layer controls in the canvas title bar. */
-	function drawLayerControls(locale:LocaleCursor, left:Int, top:Int):Void {
-		if (focusedButtonSized(EditorFocusTarget.PreviousLayer, left, top, 34.0, 28.0, "-"))
-			selectEditLayer(editLayerY - 1);
-		final height = switch projection {
-			case null: 0;
-			case value: value.height;
-		};
-		final label = '${uiCatalog.text(locale, UiMessage.EditorLayer)} ${editLayerY + 1} / $height';
-		Raylib.DrawTextString(label, left + 42, top + 7, 14, CaxecraftPalette.hudText());
-		if (focusedButtonSized(EditorFocusTarget.NextLayer, left + 154, top, 34.0, 28.0, "+"))
-			selectEditLayer(editLayerY + 1);
-	}
-
-	/** Draw a clear second border around a selected view or creation card. */
+	/** Draw a clear second border around the chosen category or row. */
 	static function drawActiveControl(active:Bool, x:Int, y:Int, width:Int, height:Int):Void {
 		if (!active)
 			return;
 		final color = CaxecraftPalette.selection();
 		Raylib.DrawRectangleLines(x + 2, y + 2, width - 4, height - 4, color);
 		Raylib.DrawRectangleLines(x + 3, y + 3, width - 6, height - 6, color);
-	}
-
-	/** Draw the large creation actions and small workspace disclosures. */
-	function drawCreationShelf(locale:LocaleCursor, left:Int, top:Int, width:Int, height:Int):Void {
-		Raygui.PanelString(Rectangle.fromFloat(left, top, width, height), "");
-		final cardTop = top + 12;
-		final disclosureWidth = 150.0;
-		final disclosureLeft = left + width - Std.int(disclosureWidth) - 12;
-		final cardGap = 10;
-		final cardCount = workspaceView == BuildView ? 5 : 6;
-		final cardWidth = Std.int((disclosureLeft - 10 - (left + 12) - cardGap * (cardCount - 1)) / cardCount);
-		drawToolCard(locale, EditorFocusTarget.SelectTool, EditorTool.SelectTool, 1, left + 12, cardTop, cardWidth, 68, UiMessage.EditorSelect,
-			Color.rgba(84, 191, 205));
-		drawToolCard(locale, EditorFocusTarget.GroundTool, EditorTool.PaintTool, 2, left + 12 + (cardWidth + cardGap), cardTop, cardWidth, 68,
-			UiMessage.EditorGround, Color.rgba(111, 174, 91));
-		if (workspaceView == PlanView)
-			drawToolCard(locale, EditorFocusTarget.EraseTool, EditorTool.EraseTool, 3, left + 12 + (cardWidth + cardGap) * 2, cardTop, cardWidth, 68,
-				UiMessage.EditorErase, Color.rgba(218, 103, 78));
-		final checkpointSlot = workspaceView == BuildView ? 3 : 4;
-		final catalogSlot = checkpointSlot + 1;
-		final triggerSlot = catalogSlot + 1;
-		drawToolCard(locale, EditorFocusTarget.CheckpointTool, EditorTool.CheckpointTool, checkpointSlot,
-			left + 12 + (cardWidth + cardGap) * (checkpointSlot - 1), cardTop, cardWidth, 68, UiMessage.EditorCheckpoint, Color.rgba(76, 209, 198));
-		drawAssetBrowserCard(locale, catalogSlot, left + 12 + (cardWidth + cardGap) * (catalogSlot - 1), cardTop, cardWidth, 68);
-		drawToolCard(locale, EditorFocusTarget.TriggerZoneTool, EditorTool.TriggerZoneTool, triggerSlot,
-			left + 12 + (cardWidth + cardGap) * (triggerSlot - 1), cardTop, cardWidth, 68, UiMessage.EditorTrigger, Color.rgba(210, 105, 230));
-
-		if (focusedButtonSized(EditorFocusTarget.WorldList, disclosureLeft, cardTop, disclosureWidth, 30.0, uiCatalog.text(locale, UiMessage.EditorWorldList)))
-			worldListOpen = !worldListOpen;
-		if (focusedButtonSized(EditorFocusTarget.MoreDetails, disclosureLeft, cardTop + 38.0, disclosureWidth, 30.0,
-			uiCatalog.text(locale, UiMessage.EditorMoreDetails))
-			&& (selection != null || selectedObjectIndex() >= 0))
-			detailsOpen = !detailsOpen;
-		drawActiveControl(worldListOpen, disclosureLeft, cardTop, Std.int(disclosureWidth), 30);
-		drawActiveControl(detailsOpen
-			&& (selection != null || selectedObjectIndex() >= 0), disclosureLeft, cardTop + 38, Std.int(disclosureWidth), 30);
-
-		final status = switch notice {
-			case Ready: UiMessage.EditorReady;
-			case Valid: UiMessage.EditorValid;
-			case Invalid: UiMessage.EditorInvalid;
-			case InvalidReason(message): message;
-			case Testing: UiMessage.EditorTesting;
-			case Saved: UiMessage.EditorSaved;
-			case SaveFailed: UiMessage.EditorSaveFailed;
-		};
-		final invalid = switch notice {
-			case Invalid | InvalidReason(_): true;
-			case Ready | Valid | Testing | Saved | SaveFailed: false;
-		};
-		Raylib.DrawTextString(uiCatalog.text(locale, status), left + 12, top + height - 24, 14,
-			invalid ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText());
-	}
-
-	/** Draw one large tool card with a non-text color mark and selected border. */
-	function drawToolCard(locale:LocaleCursor, focus:EditorFocusTarget, tool:EditorTool, slot:Int, left:Int, top:Int, width:Int, height:Int,
-			message:UiMessage, color:Color):Void {
-		drawToolCardText(focus, tool, slot, left, top, width, height, uiCatalog.text(locale, message), color);
-	}
-
-	/** Draw one pack-labeled tool card without moving content names into the UI catalog. */
-	function drawToolCardText(focus:EditorFocusTarget, tool:EditorTool, slot:Int, left:Int, top:Int, width:Int, height:Int, text:String, color:Color):Void {
-		final pressed = Raygui.ButtonString(Rectangle.fromFloat(left, top, width, height), "").has(GuiResult.Pressed);
-		if (pressed) {
-			focusedControl = focus;
-			setActiveTool(tool);
-		}
-		Raylib.DrawRectangle(left + 12, top + 14, 36, 36, color);
-		Raylib.DrawRectangleLines(left + 12, top + 14, 36, 36, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
-		Raylib.DrawTextString(text, left + 58, top + 23, 17, CaxecraftPalette.hudText());
-		drawFocusRing(focus, left, top, width, height);
-		drawActiveControl(activeTool == tool, left, top, width, height);
-	}
-
-	/** Open the complete content-derived browser from its visible creation card. */
-	function drawAssetBrowserCard(locale:LocaleCursor, slot:Int, left:Int, top:Int, width:Int, height:Int):Void {
-		final pressed = Raygui.ButtonString(Rectangle.fromFloat(left, top, width, height), "").has(GuiResult.Pressed);
-		if (pressed) {
-			focusedControl = EditorFocusTarget.CatalogObjectTool;
-			openAssetBrowser();
-		}
-		Raylib.DrawRectangle(left + 12, top + 14, 36, 36, Color.rgba(226, 151, 72));
-		Raylib.DrawRectangleLines(left + 12, top + 14, 36, 36, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(Std.string(slot), left + 25, top + 23, 18, Color.rgba(10, 24, 30));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetBrowser), left + 58, top + 16, 16, CaxecraftPalette.hudText());
-		Raylib.DrawTextString(selectedObjectAssetLabel(locale), left + 58, top + 39, 13, Color.rgba(126, 205, 209));
-		drawFocusRing(EditorFocusTarget.CatalogObjectTool, left, top, width, height);
-		drawActiveControl(activeTool == EditorTool.CatalogObjectTool, left, top, width, height);
 	}
 
 	/** Draw one modal list over the editor without creating a second document. */
@@ -968,7 +1373,7 @@ final class CaxecraftEditorScreen {
 				drawActiveControl(true, categoryLeft, top + 46, categoryWidth, 38);
 		}
 
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 102, 15, Color.rgba(126, 205, 209));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 102, 15, Color.rgba(126, 205, 209));
 		final search = assetSearch;
 		if (search != null) {
 			search.draw(Rectangle.fromFloat(left + 168, top + 94, panelWidth - 192, 34));
@@ -993,7 +1398,7 @@ final class CaxecraftEditorScreen {
 		if (firstRow + rowCount > visible.length)
 			firstRow = visible.length - rowCount < 0 ? 0 : visible.length - rowCount;
 		if (visible.length == 0)
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetEmpty), left + 28, listTop + 18, 19, CaxecraftPalette.hudText());
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetEmpty), left + 28, listTop + 18, 19, CaxecraftPalette.hudText());
 		else {
 			final lastRow = firstRow + rowCount < visible.length ? firstRow + rowCount : visible.length;
 			for (index in firstRow...lastRow) {
@@ -1005,14 +1410,14 @@ final class CaxecraftEditorScreen {
 				}
 				if (!drawEditorAssetThumbnail(entry.thumbnail, left + 36, rowTop + 10, 34, resources))
 					drawAssetMark(entry.category, left + 36, rowTop + 10, 34);
-				Raylib.DrawTextString(editorAssetLabel(entry, locale), left + 84, rowTop + 8, 19, CaxecraftPalette.hudText());
-				Raylib.DrawTextString(editorAssetHelp(entry, locale), left + 84, rowTop + 32, 13, Color.rgba(126, 205, 209));
+				ui.draw(editorAssetLabel(entry, locale), left + 84, rowTop + 8, 19, CaxecraftPalette.hudText());
+				ui.draw(editorAssetHelp(entry, locale), left + 84, rowTop + 32, 13, Color.rgba(126, 205, 209));
 				if (assetSelection == index)
 					drawActiveControl(true, left + 24, rowTop, panelWidth - 48, rowHeight);
 			}
 		}
 
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorAssetShortcut), left + 24, top + panelHeight - 40, 14, Color.rgba(126, 205, 209));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetShortcut), left + 24, top + panelHeight - 40, 14, Color.rgba(126, 205, 209));
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 132, top + panelHeight - 48, 108, 30),
 			uiCatalog.text(locale, UiMessage.EditorAssetClose))
 			.has(GuiResult.Pressed))
@@ -1037,7 +1442,7 @@ final class CaxecraftEditorScreen {
 		final panelWidth = width - 48;
 		final panelHeight = height - 48;
 		Raygui.PanelString(Rectangle.fromFloat(panelLeft, panelTop, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTextTitle));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorTextHelp), panelLeft + 20, panelTop + 38, 14, Color.rgba(126, 205, 209));
+		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorTextHelp), textWorkspaceLine(width, panelTop + 38), Color.rgba(126, 205, 209));
 
 		final buttonTop = panelTop + 64;
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 20, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextApply))
@@ -1045,7 +1450,7 @@ final class CaxecraftEditorScreen {
 			applyTextWorkspace();
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 184, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextReset))
 			.has(GuiResult.Pressed))
-			resetTextWorkspace();
+			requestTextReset();
 		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 348, buttonTop, 126, 32), uiCatalog.text(locale, UiMessage.EditorTextAddLine))
 			.has(GuiResult.Pressed))
 			insertTextLine();
@@ -1081,16 +1486,16 @@ final class CaxecraftEditorScreen {
 				Raylib.DrawRectangle(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1, Color.rgba(71, 35, 24));
 			if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1), "").has(GuiResult.Pressed))
 				selectTextLine(lineIndex);
-			Raylib.DrawTextString('${lineIndex + 1}', panelLeft + 24, rowTop + 5, 13, diagnostic ? Color.rgba(255, 154, 112) : Color.rgba(100, 143, 151));
+			ui.draw('${lineIndex + 1}', panelLeft + 24, rowTop + 5, 13, diagnostic ? Color.rgba(255, 154, 112) : Color.rgba(100, 143, 151));
 			final line = document.lineAt(lineIndex);
 			final visible = line == null ? "" : visibleTextLine(line);
-			Raylib.DrawTextString(visible, panelLeft + 82, rowTop + 5, 13, textLineColor(visible));
+			ui.draw(visible, panelLeft + 82, rowTop + 5, 13, textLineColor(visible));
 		}
 		Raylib.EndScissorMode();
 
 		final lineEditor = textLineEditor;
 		if (lineEditor != null) {
-			Raylib.DrawTextString('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 14, Color.rgba(126, 205, 209));
+			ui.draw('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 14, Color.rgba(126, 205, 209));
 			final result = lineEditor.draw(Rectangle.fromFloat(panelLeft + 68, editorTop, panelWidth - 350, 34));
 			if (result.has(GuiResult.Pressed) && !lineEditor.isEditing())
 				commitTextLine();
@@ -1106,44 +1511,87 @@ final class CaxecraftEditorScreen {
 			case TextClean: UiMessage.EditorTextClean;
 			case TextDirty: UiMessage.EditorTextDirty;
 			case TextInvalid: UiMessage.EditorTextInvalid;
-			case TextStale: UiMessage.EditorTextStale;
+			case TextNotSaved: UiMessage.EditorSaveTextWaiting;
 		};
-		final statusColor = textNotice == TextInvalid || textNotice == TextStale ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText();
-		Raylib.DrawTextString(uiCatalog.text(locale, statusMessage), panelLeft + 20, statusTop, 14, statusColor);
+		final statusColor = textNotice == TextInvalid
+			|| textNotice == TextNotSaved ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText();
+		ui.drawIn(uiCatalog.text(locale, statusMessage), textWorkspaceLine(width, statusTop), statusColor);
 		if (textDiagnostics.length > 0) {
 			final diagnostic = scenarioDiagnosticMessage(textDiagnostics[0]);
-			Raylib.DrawTextString(visibleTextLine(uiCatalog.format(locale, diagnostic.message, diagnostic.arguments)), panelLeft + 20, statusTop + 24, 13,
+			ui.draw(visibleTextLine(uiCatalog.format(locale, diagnostic.message, diagnostic.arguments)), panelLeft + 20, statusTop + 24, 13,
 				Color.rgba(255, 190, 132));
 		}
 	}
 
-	/** Open a retained source draft, refreshing clean source after visual edits. */
+	/**
+		Open the text of the current draft.
+
+		Names that are still open are applied first. The text therefore holds them,
+		and nothing can change the draft while the text is open. That is why typed
+		text never belongs to an older draft.
+	**/
 	function openTextWorkspace():Void {
 		final current = session;
-		if (current == null)
+		if (current == null || textWorkspaceOpen || !commitOpenNames())
 			return;
-		final retained = textDocument;
-		if (retained == null || (!retained.isDirty() && textBaseRevision != current.revision()))
-			resetTextWorkspace();
-		else if (textBaseRevision != current.revision())
-			textNotice = TextStale;
-		textWorkspaceOpen = textDocument != null;
+		if ((textDocument == null || textBaseRevision != current.revision()) && !resetTextWorkspace())
+			return;
+		textWorkspaceOpen = true;
 		assetBrowserOpen = false;
 		environmentPanelOpen = false;
 		flowCardLibraryTarget = NoFlowCardPanel;
 		flowDocumentPickMode = NoFlowDocumentPanel;
-		setBuildPointerState(nextPointerState(buildPointerState, false, Raylib.IsWindowFocused(), false, false));
+		morePanelOpen = false;
+		objectGrab = NoObjectGrab;
 		focusedControl = EditorFocusTarget.Text;
 	}
 
-	/** Keep unapplied invalid source in memory while returning to visual editing. */
-	function closeTextWorkspace():Void {
-		commitTextLine();
+	/**
+		Apply the typed text and close it. False keeps text with a mistake open.
+
+		A later change of the world would make waiting text impossible to apply. So
+		the creator decides here: repair the marked line, or use Reset to discard.
+		Keeping both would need a merge of the text and the world, which is not
+		worth its size while this simple rule loses nothing.
+	**/
+	function closeTextWorkspace():Bool {
+		final document = textDocument;
 		final lineEditor = textLineEditor;
 		if (lineEditor != null)
 			lineEditor.setEditing(false);
+		if (document != null && (!commitTextLine() || (document.isDirty() && !applyTextWorkspace())))
+			return false;
 		textWorkspaceOpen = false;
 		focusedControl = EditorFocusTarget.Text;
+		return true;
+	}
+
+	/** Ask before Reset discards typed text, because Undo cannot bring it back. */
+	function requestTextReset():Void {
+		final document = textDocument;
+		final lineEditor = textLineEditor;
+		if (lineEditor != null)
+			lineEditor.setEditing(false);
+		if (document != null && commitTextLine() && !document.isDirty()) {
+			resetTextWorkspace();
+			return;
+		}
+		openLeaveQuestion(true);
+	}
+
+	/**
+	 * Ask before work can be lost.
+	 *
+	 * The question closes More, because two open panels would share the same keys. It
+	 * remembers the focus, so that "Keep building" goes back to the same place.
+	 */
+	function openLeaveQuestion(discardsText:Bool):Void {
+		if (!leavePromptOpen)
+			focusBeforeQuestion = visibleControl(focusedControl, false);
+		morePanelOpen = false;
+		leavePromptOpen = true;
+		discardingText = discardsText;
+		focusedControl = EditorFocusTarget.KeepEditing;
 	}
 
 	/** Discard source-only edits and copy the current canonical visual draft. */
@@ -1181,11 +1629,6 @@ final class CaxecraftEditorScreen {
 				notice = Ready;
 				refreshProjection(false, RefreshAllTerrain);
 				resetTextWorkspace();
-			case MutationRejected(RevisionConflict(_, _), _):
-				textDiagnostics = [];
-				textNotice = TextStale;
-				notice = Invalid;
-				false;
 			case MutationRejected(SnapshotRejected(diagnostics), _):
 				textDiagnostics = diagnostics.copy();
 				textNotice = TextInvalid;
@@ -1210,7 +1653,7 @@ final class CaxecraftEditorScreen {
 		return switch document.replaceLine(textSelectedLine, lineEditor.text()) {
 			case TextEditApplied:
 				textDiagnostics = [];
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				true;
 			case TextEditUnchanged:
 				true;
@@ -1218,6 +1661,15 @@ final class CaxecraftEditorScreen {
 				textNotice = TextInvalid;
 				false;
 		}
+	}
+
+	/** Finish the line that is being typed; false means that it was refused. */
+	function commitOpenTextLine():Bool {
+		final line = textLineEditor;
+		if (!textWorkspaceOpen || line == null)
+			return true;
+		line.setEditing(false);
+		return commitTextLine();
 	}
 
 	/** Complete the final source token from the shared registries or typed draft. */
@@ -1247,9 +1699,8 @@ final class CaxecraftEditorScreen {
 		if (line == null)
 			return false;
 		final references = editorTextWorldReferences(line, draft);
-		if (references.length == 0)
+		if (references.length == 0 || !closeTextWorkspace())
 			return false;
-		closeTextWorkspace();
 		selectObject(references[0]);
 		return selectedObjectIndex() >= 0;
 	}
@@ -1262,7 +1713,7 @@ final class CaxecraftEditorScreen {
 		switch document.insertLineAfter(textSelectedLine) {
 			case TextEditApplied:
 				textSelectedLine++;
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				syncTextLineEditor();
 				final editor = textLineEditor;
 				if (editor != null)
@@ -1282,7 +1733,7 @@ final class CaxecraftEditorScreen {
 			case TextEditApplied:
 				if (textSelectedLine >= document.lineCount())
 					textSelectedLine = document.lineCount() - 1;
-				textNotice = textBaseRevision == currentSessionRevision() ? TextDirty : TextStale;
+				textNotice = TextDirty;
 				syncTextLineEditor();
 			case TextEditUnchanged:
 			case TextEditRejected(_):
@@ -1367,12 +1818,6 @@ final class CaxecraftEditorScreen {
 		return CaxecraftPalette.hudText();
 	}
 
-	/** Current revision without leaking the mutable session into text helpers. */
-	function currentSessionRevision():Int {
-		final current = session;
-		return current == null ? -1 : current.revision();
-	}
-
 	/** Give every category a stable shape and color without duplicating asset art. */
 	static function drawAssetMark(category:EditorAssetCategory, left:Int, top:Int, size:Int):Void {
 		final color = switch category {
@@ -1389,27 +1834,31 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Show only the properties and authored records that help the current task. */
-	function drawInspector(locale:LocaleCursor, left:Int, top:Int, width:Int, height:Int):Void {
-		Raygui.PanelString(Rectangle.fromFloat(left, top, width, height), uiCatalog.text(locale, UiMessage.EditorMoreDetails));
+	function drawInspector(locale:LocaleCursor, layout:EditorLayout, place:HudRectangle):Void {
+		final left = place.x;
+		final top = place.y;
+		final width = place.width;
+		final height = place.height;
+		drawEditorDarkPlate(place, Slate);
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorMoreDetails), left + 14, top + 12, 16, editorColor(Cream));
 		var cursorTop = top + 42;
 		final selected = selection;
 		if (selected != null) {
 			final point = selected.origin;
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
 			cursorTop += 22;
-			Raylib.DrawTextString('${point.x}, ${point.y}, ${point.z}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
+			ui.draw('${point.x}, ${point.y}, ${point.z}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
 			cursorTop += 34;
 			final current = projection;
 			final paletteCode = current == null ? -1 : paletteCodeAtWorld(current, point.x, point.y, point.z);
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorMaterial), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorMaterial), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
 			cursorTop += 22;
-			Raylib.DrawTextString(paletteCode < 0 ? "-" : '$paletteCode', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
+			ui.draw(paletteCode < 0 ? "-" : '$paletteCode', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
 			cursorTop += 34;
 			if (detailsOpen) {
-				Raylib.DrawTextString('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left + 14, cursorTop, 15,
-					CaxecraftPalette.hudText());
+				ui.draw('${selected.size.width} x ${selected.size.height} x ${selected.size.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
 				cursorTop += 28;
-				Raylib.DrawTextString('${objectGizmos.length} / $flowRuleCount', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
+				ui.draw('${objectGizmos.length} / $flowRuleCount', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
 				cursorTop += 34;
 			}
 		}
@@ -1417,34 +1866,36 @@ final class CaxecraftEditorScreen {
 		if (objectIndex >= 0) {
 			final gizmo = objectGizmos[objectIndex];
 			syncObjectName(gizmo.id);
+			final yaw = switch gizmo.facing {
+				case ObjectYaw(yawDegrees): yawDegrees;
+				case NoObjectFacing: 0;
+			};
+			final turns = objectCanTurn(objectIndex);
+			final resizes = gizmo.kind == TriggerZoneGizmo;
+			final rows = editorDetailsRows(layout, turns, resizes);
+			cursorTop = top + rows.name;
 			final selectedName = objectName;
 			if (selectedName != null) {
 				final result = selectedName.draw(Rectangle.fromFloat(left + 14, cursorTop, width - 28, 30));
 				if (result.has(GuiResult.Pressed) && !selectedName.isEditing())
 					commitObjectName(selectedName.text());
 			} else
-				Raylib.DrawTextString(gizmo.id.text(), left + 14, cursorTop, 16, CaxecraftPalette.selection());
-			cursorTop += 36;
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorCoordinates), left + 14, cursorTop, 14, Color.rgba(126, 205, 209));
-			cursorTop += 22;
-			Raylib.DrawTextString('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 14, cursorTop, 18, CaxecraftPalette.hudText());
-			cursorTop += 34;
-			drawObjectMoveControls(left + 14, cursorTop, width - 28);
-			cursorTop += 34;
-			switch gizmo.facing {
-				case ObjectYaw(yawDegrees):
-					drawObjectRotationControls(left + 14, cursorTop, width - 28, yawDegrees);
-					cursorTop += 34;
-				case NoObjectFacing:
-			}
-			if (gizmo.kind == TriggerZoneGizmo) {
-				drawTriggerResizeControls(left + 14, cursorTop, width - 28, {
+				ui.draw(gizmo.id.text(), left + 14, cursorTop, 16, CaxecraftPalette.selection());
+			cursorTop = top + rows.place;
+			final placeWord = uiCatalog.text(locale, UiMessage.EditorCoordinates);
+			ui.draw(placeWord, left + 14, cursorTop + 2, 14, Color.rgba(126, 205, 209));
+			ui.draw('${Std.int(gizmo.x)}, ${Std.int(gizmo.y)}, ${Std.int(gizmo.z)}', left + 24 + ui.width(placeWord, 14), cursorTop, 18,
+				CaxecraftPalette.hudText());
+			drawObjectMoveControls(left + 14, top + rows.move, width - 28);
+			if (turns)
+				drawObjectRotationControls(left + 14, top + rows.turn, width - 28, yaw);
+			if (resizes)
+				drawTriggerResizeControls(left + 14, top + rows.resize, width - 28, {
 					width: Std.int(gizmo.width),
 					height: Std.int(gizmo.height),
 					depth: Std.int(gizmo.depth)
 				});
-				cursorTop += 34;
-			}
+			cursorTop = top + rows.actions;
 			final actionWidth = Std.int((width - 32) / 2);
 			if (Raygui.ButtonString(Rectangle.fromFloat(left + 14, cursorTop, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDuplicate))
 				.has(GuiResult.Pressed))
@@ -1452,23 +1903,20 @@ final class CaxecraftEditorScreen {
 			if (Raygui.ButtonString(Rectangle.fromFloat(left + 18 + actionWidth, cursorTop, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDelete))
 				.has(GuiResult.Pressed))
 				deleteSelectedObject();
-			cursorTop += 38;
+			cursorTop = top + rows.after;
 			if (detailsOpen) {
-				Raylib.DrawTextString('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
-				cursorTop += 28;
+				ui.draw('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left + 14, cursorTop, 15, CaxecraftPalette.hudText());
+				cursorTop += DETAILS_SIZE_ROW;
 				cursorTop = drawSelectedObjectFlowCards(locale, gizmo.id, gizmo.kind == TriggerZoneGizmo, left + 14, cursorTop, width - 28, top + height - 12);
 			}
 		}
 		if (worldListOpen) {
-			Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorWorldList), left + 14, cursorTop, 15, CaxecraftPalette.selection());
+			ui.draw(uiCatalog.text(locale, UiMessage.EditorWorldList), left + 14, cursorTop, 15, CaxecraftPalette.selection());
 			cursorTop += 24;
 			final listHeight = height - (cursorTop - top) - 14;
 			if (listHeight > 40) {
 				final result = objectList.drawString(Rectangle.fromFloat(left + 12, cursorTop, width - 24, listHeight), objectLabels);
-				if (result.has(GuiResult.Pressed)) {
-					focusedControl = EditorFocusTarget.WorldList;
-					selectObjectFromWorldList();
-				}
+				applyWorldListResult(result);
 			}
 		}
 	}
@@ -1480,45 +1928,45 @@ final class CaxecraftEditorScreen {
 			final connectLabel = uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []);
 			if (Raygui.ButtonString(Rectangle.fromFloat(left, cursor, width, 30), connectLabel).has(GuiResult.Pressed))
 				beginZoneConnection(objectId);
-			cursor += 38;
+			cursor += DETAILS_CONNECT_ROW;
 		}
 		for (overlap in flowOverlaps)
 			if (isZone && (overlap.first.text() == objectId.text() || overlap.second.text() == objectId.text())) {
 				if (cursor + 26 >= bottom)
 					return cursor;
 				Raylib.DrawRectangle(left, cursor, width, 22, Color.rgba(71, 48, 15));
-				Raylib.DrawTextString(uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]),
-					left + 5, cursor + 4, 11, Color.rgba(255, 211, 103));
+				ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]), left + 5,
+					cursor + 4, 11, Color.rgba(255, 211, 103));
 				cursor += 26;
 			}
 		for (rule in flowRules) {
 			if (!flowRuleReferencesObject(rule, objectId))
 				continue;
 			if (cursor + 20 < bottom) {
-				Raylib.DrawTextString(rule.ruleId.text(), left, cursor, 13, Color.rgba(236, 114, 255));
+				ui.draw(rule.ruleId.text(), left, cursor, 13, Color.rgba(236, 114, 255));
 				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, cursor - 3, 24, 20), "+").has(GuiResult.Pressed)) {
 					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
-					return cursor + 20;
+					return cursor + DETAILS_RULE_NAME_ROW;
 				}
-				cursor += 20;
+				cursor += DETAILS_RULE_NAME_ROW;
 			}
-			if (cursor + 28 < bottom) {
+			if (cursor + DETAILS_RULE_POLICY_ROW < bottom) {
 				if (drawFlowRulePolicyControls(locale, objectId, rule, left, cursor, width))
-					return cursor + 28;
-				cursor += 28;
+					return cursor + DETAILS_RULE_POLICY_ROW;
+				cursor += DETAILS_RULE_POLICY_ROW;
 			}
 			for (card in rule.cards) {
-				if (cursor + 34 >= bottom)
+				if (cursor + DETAILS_RULE_CARD_ROW >= bottom)
 					return cursor;
 				final visual = flowCardVisual(locale, card);
 				Raylib.DrawRectangle(left, cursor, width, 30, Color.rgba(14, 31, 38));
 				Raylib.DrawRectangle(left + 6, cursor + 6, 18, 18, visual.color);
-				Raylib.DrawTextString(visual.keyword, left + 30, cursor + 7, 13, visual.color);
-				Raylib.DrawTextString(visual.summary, left + 88, cursor + 7, 13, CaxecraftPalette.hudText());
+				ui.draw(visual.keyword, left + 30, cursor + 7, 13, visual.color);
+				ui.draw(visual.summary, left + 88, cursor + 7, 13, CaxecraftPalette.hudText());
 				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, cursor, width))
-					return cursor + 34;
+					return cursor + DETAILS_RULE_CARD_ROW;
 				drawFlowReferencePickers(objectId, rule.ruleId, card, left, cursor, width, flowCardControlWidth(card));
-				cursor += 34;
+				cursor += DETAILS_RULE_CARD_ROW;
 			}
 			cursor = drawNestedFlowCards(locale, objectId, rule.ruleId, rule.nestedCards, left, cursor, width, bottom);
 		}
@@ -1534,11 +1982,11 @@ final class CaxecraftEditorScreen {
 		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, stepWidth, 22), "-").has(GuiResult.Pressed))
 			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, -1)));
 		final priorityWidth = 126;
-		Raylib.DrawTextString(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
+		ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
 			+ stepWidth
-			+ 4,
-			top
-			+ 6, 11, Color.rgba(160, 190, 194));
+			+ 4, top
+			+ 6, 11,
+			Color.rgba(160, 190, 194));
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + priorityWidth - stepWidth, top, stepWidth, 22), "+").has(GuiResult.Pressed))
 			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, 1)));
 		final repeatLeft = left + priorityWidth + 5;
@@ -1557,8 +2005,8 @@ final class CaxecraftEditorScreen {
 			final visual = nestedFlowCardVisual(locale, card);
 			final inset = visual.depth * 12;
 			Raylib.DrawRectangle(left + inset, cursor, width - inset, 26, Color.rgba(11, 25, 31));
-			Raylib.DrawTextString("↳", left + inset + 5, cursor + 5, 13, visual.color);
-			Raylib.DrawTextString(visual.summary, left + inset + 24, cursor + 5, 12, CaxecraftPalette.hudText());
+			ui.draw("↳", left + inset + 5, cursor + 5, 13, visual.color);
+			ui.draw(visual.summary, left + inset + 24, cursor + 5, 12, CaxecraftPalette.hudText());
 			if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 50, cursor + 2, 47, 22),
 				uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
 				.has(GuiResult.Pressed)) {
@@ -1582,11 +2030,11 @@ final class CaxecraftEditorScreen {
 			if (cursor + 20 >= bottom)
 				return cursor;
 			Raylib.DrawRectangle(left, cursor, width, 18, Color.rgba(9, 23, 29));
-			Raylib.DrawTextString(flowTraceText(locale, row), left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
+			ui.draw(flowTraceText(locale, row), left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
 			cursor += 20;
 		}
 		if (flowTrace.truncated && cursor + 20 < bottom) {
-			Raylib.DrawTextString("…", left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
+			ui.draw("…", left + 6, cursor + 2, 12, CaxecraftPalette.hudText());
 			cursor += 20;
 		}
 		return cursor;
@@ -1793,8 +2241,10 @@ final class CaxecraftEditorScreen {
 		switch action {
 			case KeepFlowDefinitionPanel:
 			case CloseFlowDefinitionPanel:
+				// Done keeps a typed name. Only Cancel and Escape discard it.
+				if (!commitOpenRuleName())
+					return;
 				flowDefinitionsOpen = false;
-				cancelFlowDefinitionRename();
 				focusedControl = EditorFocusTarget.Advanced;
 			case ApplyFlowDefinition(command):
 				commitFlowDefinition(command);
@@ -1821,12 +2271,13 @@ final class CaxecraftEditorScreen {
 		};
 		if (!name.replace(value))
 			return;
-		name.setEditing(true);
+		startTypingLater(RuleNameField);
+		refusedRuleName = "";
 		flowDefinitionRenameTarget = target;
 	}
 
-	/** Commit one stable-ID rename through the matching canonical command. */
-	function commitFlowDefinitionRename(target:CaxecraftFlowDefinitionRenameTarget, value:String):Void {
+	/** Commit one stable-ID rename; false keeps the field open for a correction. */
+	function commitFlowDefinitionRename(target:CaxecraftFlowDefinitionRenameTarget, value:String):Bool {
 		final after = new ScenarioId(value);
 		final command:Null<EditorCommand> = switch target {
 			case NoFlowDefinitionRename: null;
@@ -1845,10 +2296,15 @@ final class CaxecraftEditorScreen {
 		};
 		if (command == null) {
 			notice = Invalid;
-			return;
+			return false;
 		}
-		if (commitFlowDefinition(command))
-			cancelFlowDefinitionRename();
+		if (!commitFlowDefinition(command)) {
+			refusedRuleName = value;
+			notice = InvalidReason(UiMessage.EditorRuleNameRefused);
+			return false;
+		}
+		cancelFlowDefinitionRename();
+		return true;
 	}
 
 	/** Discard only temporary text; the canonical Flow document is unchanged. */
@@ -1883,11 +2339,12 @@ final class CaxecraftEditorScreen {
 
 	/** Open Advanced Flow declarations at the first deterministic row. */
 	function openFlowDefinitions():Void {
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
 		flowDefinitionsOpen = true;
 		flowDefinitionSelection = 0;
 		cancelFlowDefinitionRename();
 		assetBrowserOpen = false;
-		textWorkspaceOpen = false;
 		focusedControl = EditorFocusTarget.Advanced;
 	}
 
@@ -1996,7 +2453,7 @@ final class CaxecraftEditorScreen {
 
 	/** Draw one label, current value, and pointer decrement/increment actions. */
 	function drawEnvironmentRow(locale:LocaleCursor, control:EditorEnvironmentControl, left:Int, top:Int, width:Int):Void {
-		Raylib.DrawTextString(environmentControlLabel(locale, control), left + 4, top + 4, 14, CaxecraftPalette.hudText());
+		ui.draw(environmentControlLabel(locale, control), left + 4, top + 4, 14, CaxecraftPalette.hudText());
 		final buttonWidth = 32;
 		final valueWidth = 72;
 		final decreaseLeft = left + width - buttonWidth * 2 - valueWidth - 8;
@@ -2004,7 +2461,7 @@ final class CaxecraftEditorScreen {
 			environmentControl = control;
 			applyEnvironmentControl(control, EditorEnvironmentDirection.Decrease);
 		}
-		Raylib.DrawTextString(environmentControlValue(locale, control), decreaseLeft + buttonWidth + 6, top + 8, 15, CaxecraftPalette.selection());
+		ui.draw(environmentControlValue(locale, control), decreaseLeft + buttonWidth + 6, top + 8, 15, CaxecraftPalette.selection());
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + width - buttonWidth, top, buttonWidth, 34), "+").has(GuiResult.Pressed)) {
 			environmentControl = control;
 			applyEnvironmentControl(control, EditorEnvironmentDirection.Increase);
@@ -2138,7 +2595,7 @@ final class CaxecraftEditorScreen {
 		final buttonWidth = Std.int((width - valueWidth - gap * 2) / 2);
 		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, buttonWidth, 26), "-90").has(GuiResult.Pressed))
 			rotateSelectedObject(-90);
-		Raylib.DrawTextString('${yawDegrees} deg', left + buttonWidth + gap + 8, top + 6, 14, CaxecraftPalette.selection());
+		ui.draw('${yawDegrees} deg', left + buttonWidth + gap + 8, top + 6, 14, CaxecraftPalette.selection());
 		if (Raygui.ButtonString(Rectangle.fromFloat(left + buttonWidth + gap * 2 + valueWidth, top, buttonWidth, 26), "+90").has(GuiResult.Pressed))
 			rotateSelectedObject(90);
 	}
@@ -2161,106 +2618,194 @@ final class CaxecraftEditorScreen {
 			resizeSelectedTrigger(target);
 	}
 
-	/** Draw a modal leave decision because this editor does not yet claim Save. */
-	function drawLeavePrompt(locale:LocaleCursor, width:Int, height:Int):EditorScreenAction {
-		Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 210));
-		final panelWidth = width >= 700 ? 560 : width - 80;
-		final panelHeight = 176;
-		final left = Std.int((width - panelWidth) / 2);
-		final top = Std.int((height - panelHeight) / 2);
-		Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTitle));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), left + 28, top + 52, 20, CaxecraftPalette.hudText());
-		if (focusedButtonSized(EditorFocusTarget.KeepEditing, left + 28, top + 106, 196.0, 40.0, uiCatalog.text(locale, UiMessage.EditorKeepEditing))) {
-			leavePromptOpen = false;
-			focusedControl = EditorFocusTarget.Back;
-			return StayInEditor;
+	/**
+	 * Ask before unsaved work can disappear.
+	 *
+	 * Ivvy asks. The answers have equal size, and the safe one comes first and has the
+	 * focus. A failed save returns to the editor with its reason in view.
+	 */
+	function drawLeavePrompt(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):EditorScreenAction {
+		final layout = editorLeaveLayout(width, height, discardingText ? 2 : 3);
+		final answers = discardingText ? [EditorFocusTarget.KeepEditing, EditorFocusTarget.LeaveWithoutSaving] : leaveFocusOrder();
+		drawEditorPanel(resources, width, height, layout.panel);
+		resources.runtimeTextures.drawCell("ivvy", 0, layout.ivvy.x, layout.ivvy.y, layout.ivvy.width, layout.ivvy.height);
+		if (discardingText)
+			ui.drawIn(uiCatalog.text(locale, UiMessage.EditorTextDiscardQuestion), layout.explanation, editorColor(Cream));
+		else {
+			final name = worldName;
+			// Half of the two lines stays free for the words around a very long name.
+			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.explanation.size, layout.explanation.width);
+			ui.drawIn(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), layout.title, editorColor(Cream));
+			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.UnsavedMessage.messageId(), [shown]), layout.explanation, editorColor(Cream));
 		}
-		if (focusedButtonSized(EditorFocusTarget.LeaveWithoutSaving, left + panelWidth - 264, top + 106, 236.0, 40.0,
-			uiCatalog.text(locale, UiMessage.EditorLeaveWithoutSaving)))
-			return ReturnToTitle;
-		return StayInEditor;
+		final size = editorLayout(width, height).textSize + 2;
+		var pressed:Null<EditorFocusTarget> = null;
+		for (answer in answers) {
+			final place = switch answer {
+				case SaveAndLeave: layout.saveAndLeave;
+				case LeaveWithoutSaving: layout.leave;
+				case _: layout.keep;
+			};
+			final message = switch answer {
+				case SaveAndLeave: UiMessage.EditorSaveAndLeave;
+				case LeaveWithoutSaving: discardingText ? UiMessage.EditorTextDiscard : UiMessage.EditorLeaveWithoutSaving;
+				case _: UiMessage.EditorKeepEditing;
+			};
+			final icon = switch answer {
+				case SaveAndLeave: SaveIcon;
+				case LeaveWithoutSaving: DoorIcon;
+				case _: HandIcon;
+			};
+			// The ring always shows here, because Enter works at once.
+			drawEditorButton(ui, resources, place, icon, uiCatalog.text(locale, message), size, answer == SaveAndLeave ? Leaf : Cream,
+				focusedControl == answer);
+			if (tappedIn(pointer, place))
+				pressed = answer;
+		}
+		if (pressed == null)
+			return StayInEditor;
+		focusedControl = pressed;
+		pointer = cancelEditorPointer(pointer);
+		return activateFocusedControl();
+	}
+
+	/** Read one device-neutral keyboard command without stealing text-box input. */
+	function readKeyboardNavigation():NavigationCommand {
+		if (Raylib.IsKeyPressed(KeyboardKey.Tab))
+			return navigationForKey(KeyboardKey.Tab);
+		if (Raylib.IsKeyPressed(KeyboardKey.Up))
+			return navigationForKey(KeyboardKey.Up);
+		if (Raylib.IsKeyPressed(KeyboardKey.Down))
+			return navigationForKey(KeyboardKey.Down);
+		if (Raylib.IsKeyPressed(KeyboardKey.Left))
+			return navigationForKey(KeyboardKey.Left);
+		if (Raylib.IsKeyPressed(KeyboardKey.Right))
+			return navigationForKey(KeyboardKey.Right);
+		if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+			return navigationForKey(KeyboardKey.Escape);
+		if (Raylib.IsKeyPressed(KeyboardKey.Enter))
+			return navigationForKey(KeyboardKey.Enter);
+		if (Raylib.IsKeyPressed(KeyboardKey.Space))
+			return navigationForKey(KeyboardKey.Space);
+		return NavigationCommand.None;
 	}
 
 	/**
-	 * Read one device-neutral keyboard command without stealing text-box input.
+	 * Translate one pressed key for the panel that is open.
 	 *
 	 * Tab moves forward and Shift-Tab moves backward. Enter or Space activates
-	 * the focused control. While the World Name buffer is editing, Raygui keeps
-	 * those keys so Enter can finish text entry instead of pressing a toolbar
-	 * action in the same frame.
+	 * the focused control. While a text field is open, every key belongs to that
+	 * field and the result is `None`.
 	 */
-	function readKeyboardNavigation():NavigationCommand {
-		if (textWorkspaceOpen) {
-			final lineEditor = textLineEditor;
-			if (lineEditor != null && lineEditor.isEditing()) {
-				if (Raylib.IsKeyPressed(KeyboardKey.Enter)
-					|| Raylib.IsKeyPressed(KeyboardKey.Escape)
-					|| Raylib.IsKeyPressed(KeyboardKey.Tab)) {
-					lineEditor.setEditing(false);
-					commitTextLine();
-				}
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-				return NavigationCommand.Cancel;
-			if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-				return NavigationCommand.Confirm;
+	function navigationForKey(key:KeyboardKey):NavigationCommand {
+		final field = openField();
+		if (field != NoOpenField) {
+			applyFieldKey(field, key);
 			return NavigationCommand.None;
 		}
-		if (assetBrowserOpen) {
+		if (assetBrowserOpen && key == KeyboardKey.Tab) {
 			final search = assetSearch;
-			if (search != null && search.isEditing()) {
-				if (Raylib.IsKeyPressed(KeyboardKey.Enter)
-					|| Raylib.IsKeyPressed(KeyboardKey.Escape)
-					|| Raylib.IsKeyPressed(KeyboardKey.Tab))
-					search.setEditing(false);
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
+			if (search != null)
+				search.setEditing(true);
+			return NavigationCommand.None;
+		}
+		final sideways = assetBrowserOpen || environmentPanelOpen || morePanelOpen || leavePromptOpen;
+		return switch key {
+			case Tab if (!textWorkspaceOpen):
+				final backward = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+				backward ? NavigationCommand.Up : NavigationCommand.Down;
+			case Up if (textWorkspaceOpen || sideways): NavigationCommand.Up;
+			case Down if (textWorkspaceOpen || sideways): NavigationCommand.Down;
+			case Left if (sideways): NavigationCommand.Left;
+			case Right if (sideways): NavigationCommand.Right;
+			case Escape: NavigationCommand.Cancel;
+			case Enter | Space: NavigationCommand.Confirm;
+			case _: NavigationCommand.None;
+		};
+	}
+
+	/**
+	 * Name the visible text field that is being typed in.
+	 *
+	 * This is the one answer to "does a key belong to text?". A field behind an
+	 * open panel does not count, because the creator cannot see it.
+	 */
+	function openField():EditorOpenField {
+		if (leavePromptOpen)
+			return NoOpenField;
+		if (textWorkspaceOpen)
+			return isTyping(textLineEditor) ? TextLineField : NoOpenField;
+		if (assetBrowserOpen)
+			return isTyping(assetSearch) ? AssetSearchField : NoOpenField;
+		if (flowDefinitionsOpen)
+			return isTyping(flowDefinitionName) ? RuleNameField : NoOpenField;
+		if (environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen())
+			return NoOpenField;
+		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : NoOpenField;
+	}
+
+	/**
+	 * Open one field in the next frame and not at once.
+	 *
+	 * raygui reads the keyboard itself. In this frame it would see the same Enter that
+	 * opens the field, and close it again. It would also type the Space that opens it.
+	 */
+	function startTypingLater(field:EditorOpenField):Void {
+		waitingField = field;
+	}
+
+	/** Open the field that waits, if it is still visible. */
+	function startWaitingField():Void {
+		final panel = openPanel();
+		final field = switch waitingField {
+			case WorldNameField if (panel == NoPanel): worldName;
+			case TextLineField if (panel == TextPanel): textLineEditor;
+			case RuleNameField if (panel == FlowDefinitionPanel):
+				switch flowDefinitionRenameTarget {
+					case NoFlowDefinitionRename: null;
+					case _: flowDefinitionName;
+				}
+			case _: null;
+		};
+		waitingField = NoOpenField;
+		if (field != null)
+			field.setEditing(true);
+	}
+
+	static function isTyping(field:Null<GuiTextBoxState>):Bool
+		return field != null && field.isEditing();
+
+	/**
+	 * Handle the keys that end typing. Raygui itself handles Enter in a name.
+	 *
+	 * Escape puts the last accepted name back. A text line and the asset search
+	 * have no such older value, so Enter, Escape, and Tab all just finish them.
+	 */
+	function applyFieldKey(field:EditorOpenField, key:KeyboardKey):Void {
+		final finishes = key == KeyboardKey.Enter || key == KeyboardKey.Escape || key == KeyboardKey.Tab;
+		switch field {
+			case TextLineField if (finishes):
+				final line = textLineEditor;
+				if (line != null)
+					line.setEditing(false);
+				commitTextLine();
+			case AssetSearchField if (finishes):
+				final search = assetSearch;
 				if (search != null)
-					search.setEditing(true);
-				return NavigationCommand.None;
-			}
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Left))
-				return NavigationCommand.Left;
-			if (Raylib.IsKeyPressed(KeyboardKey.Right))
-				return NavigationCommand.Right;
-			if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-				return NavigationCommand.Cancel;
-			if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-				return NavigationCommand.Confirm;
-			return NavigationCommand.None;
+					search.setEditing(false);
+			case RuleNameField if (key == KeyboardKey.Escape):
+				cancelFlowDefinitionRename();
+			case ObjectNameField if (key == KeyboardKey.Escape):
+				restoreObjectName();
+			case WorldNameField if (key == KeyboardKey.Escape):
+				final name = worldName;
+				final draft = presentationDraft;
+				if (name != null)
+					name.setEditing(false);
+				if (draft != null)
+					syncWorldName(draft.title);
+			case _:
 		}
-		final name = worldName;
-		if (name != null && name.isEditing())
-			return NavigationCommand.None;
-		if (environmentPanelOpen) {
-			if (Raylib.IsKeyPressed(KeyboardKey.Up))
-				return NavigationCommand.Up;
-			if (Raylib.IsKeyPressed(KeyboardKey.Down))
-				return NavigationCommand.Down;
-			if (Raylib.IsKeyPressed(KeyboardKey.Left))
-				return NavigationCommand.Left;
-			if (Raylib.IsKeyPressed(KeyboardKey.Right))
-				return NavigationCommand.Right;
-		}
-		if (Raylib.IsKeyPressed(KeyboardKey.Tab)) {
-			final backward = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
-			return backward ? NavigationCommand.Up : NavigationCommand.Down;
-		}
-		if (Raylib.IsKeyPressed(KeyboardKey.Escape))
-			return NavigationCommand.Cancel;
-		if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.Space))
-			return NavigationCommand.Confirm;
-		return NavigationCommand.None;
 	}
 
 	/** True for one platform save chord without consuming ordinary text input. */
@@ -2290,6 +2835,23 @@ final class CaxecraftEditorScreen {
 	 * Keyboard, controller, and pilot commands all enter this one handler.
 	 */
 	public function applyNavigation(command:NavigationCommand):EditorScreenAction {
+		if (leavePromptOpen) {
+			switch command {
+				case Up | Left | Right | Down if (discardingText):
+					// This question has two answers, so every direction reaches the other one.
+					focusedControl = focusedControl == EditorFocusTarget.KeepEditing ? EditorFocusTarget.LeaveWithoutSaving : EditorFocusTarget.KeepEditing;
+				case Up | Left:
+					focusedControl = moveFocus(focusedControl, Backward);
+				case Right | Down:
+					focusedControl = moveFocus(focusedControl, Forward);
+				case Confirm:
+					return activateFocusedControl();
+				case Cancel:
+					keepEditing();
+				case None:
+			}
+			return StayInEditor;
+		}
 		if (textWorkspaceOpen) {
 			applyTextNavigation(command);
 			return StayInEditor;
@@ -2365,10 +2927,6 @@ final class CaxecraftEditorScreen {
 			objectGrab = NoObjectGrab;
 			return StayInEditor;
 		}
-		if (command == NavigationCommand.Cancel && buildPointerState == EditorBuildPointerState.Captured) {
-			setBuildPointerState(nextPointerState(buildPointerState, workspaceView == BuildView, true, false, true));
-			return StayInEditor;
-		}
 		if (environmentPanelOpen) {
 			switch command {
 				case Up:
@@ -2390,25 +2948,17 @@ final class CaxecraftEditorScreen {
 			}
 			return StayInEditor;
 		}
-		if (leavePromptOpen) {
-			switch command {
-				case Up | Left | Right | Down:
-					focusedControl = focusedControl == EditorFocusTarget.KeepEditing ? EditorFocusTarget.LeaveWithoutSaving : EditorFocusTarget.KeepEditing;
-				case Confirm:
-					return activateFocusedControl();
-				case Cancel:
-					leavePromptOpen = false;
-					focusedControl = EditorFocusTarget.Back;
-				case None:
-			}
-			return StayInEditor;
-		}
 		switch command {
 			case Up | Left:
-				focusedControl = workspaceView == BuildView ? moveBuildFocus(focusedControl, Backward) : moveFocus(focusedControl, Backward);
+				focusedControl = moveFocus(visibleFocus(), Backward, blocksShown());
 			case Right | Down:
-				focusedControl = workspaceView == BuildView ? moveBuildFocus(focusedControl, Forward) : moveFocus(focusedControl, Forward);
+				focusedControl = moveFocus(visibleFocus(), Forward, blocksShown());
+			case Confirm if (confirmUsesTool()):
+				// The tool is already chosen, so the key now uses it in the middle of the view.
+				useAtCenter = true;
 			case Confirm:
+				// Enter does what the ring shows, also when More hides the last choice.
+				focusedControl = visibleFocus();
 				return activateFocusedControl();
 			case Cancel:
 				return cancelEditorAction();
@@ -2441,42 +2991,33 @@ final class CaxecraftEditorScreen {
 			case Left:
 				jumpToTextWorldReference();
 			case Confirm:
-				final editor = textLineEditor;
-				if (editor != null)
-					editor.setEditing(true);
+				startTypingLater(TextLineField);
 			case Cancel:
 				closeTextWorkspace();
 			case None:
 		}
 	}
 
-	/** Draw a two-line high-contrast ring around the current semantic target. */
-	function drawFocusRing(target:EditorFocusTarget, x:Int, y:Int, width:Int, height:Int):Void {
-		if (focusedControl != target)
-			return;
-		final color = CaxecraftPalette.editorFocus();
-		Raylib.DrawRectangleLines(x - 2, y - 2, width + 4, height + 4, color);
-		Raylib.DrawRectangleLines(x - 3, y - 3, width + 6, height + 6, color);
-	}
-
 	/**
 	 * Route one semantic activation to the action named by current focus.
 	 *
 	 * Keyboard, and the deterministic graphical pilot, enter through this one
-	 * exhaustive switch. Pointer clicks still call the same small action
-	 * methods after Raygui hit testing. Adding a focus target therefore cannot
+	 * exhaustive switch. A tap first moves the focus and then also comes here. Adding a focus target therefore cannot
 	 * silently leave keyboard activation without an owner.
 	 */
 	function activateFocusedControl():EditorScreenAction {
+		// The layer and the camera often need several presses, so they keep the panel open.
+		if (morePanelOpen)
+			morePanelOpen = focusedControl == EditorFocusTarget.CameraMode
+				|| focusedControl == EditorFocusTarget.PreviousLayer
+				|| focusedControl == EditorFocusTarget.NextLayer;
 		switch focusedControl {
 			case Back:
 				return requestLeave();
 			case Save:
 				requestSave();
 			case WorldName:
-				final name = worldName;
-				if (name != null)
-					name.setEditing(true);
+				startTypingLater(WorldNameField);
 			case Undo:
 				undo();
 			case Redo:
@@ -2515,28 +3056,76 @@ final class CaxecraftEditorScreen {
 				detailsOpen = !detailsOpen;
 			case WorldList:
 				worldListOpen = !worldListOpen;
+			case BlockStrip:
+				chooseBlock(chosenBlock() + 1);
+			case More:
+				objectGrab = NoObjectGrab;
+				morePanelOpen = true;
+				focusedControl = moreFocusOrder()[0];
+			case CloseMore:
+				focusedControl = EditorFocusTarget.More;
 			case KeepEditing:
-				leavePromptOpen = false;
-				focusedControl = EditorFocusTarget.Back;
+				keepEditing();
+			case SaveAndLeave:
+				return saveAndLeave();
 			case LeaveWithoutSaving:
-				return ReturnToTitle;
+				if (!discardingText)
+					return LeaveEditor;
+				keepEditing();
+				resetTextWorkspace();
 		}
 		return StayInEditor;
 	}
 
 	/**
-	 * Publish the current draft and update the clean baseline after success.
+	 * Save this world in the player's folder.
 	 *
-	 * A save first commits the temporary title and object-name buffers. Package validation and
-	 * publication then run through `EditorPackageSession`. Rejection keeps the
-	 * draft, history, and previous clean baseline available for another attempt.
+	 * A save first takes the changes from an open Text workspace and from name
+	 * fields that are still open. Text with a mistake does not stop the save,
+	 * because the rest of the world is safe on disk then. The Text workspace says
+	 * that this text is not saved, and the result is false. A refused name stops
+	 * the save, and the message names the field. Rejection keeps the draft, its
+	 * history, and the file from the last good save.
 	 */
 	function requestSave():Bool {
-		final current = session;
-		if (current == null) {
-			notice = SaveFailed;
+		final document = textDocument;
+		final lineKept = commitOpenTextLine();
+		final textIncluded = document == null || (lineKept && !document.isDirty()) || (applyTextWorkspace() && lineKept);
+		if (!commitOpenNames())
 			return false;
-		}
+		final shownNumber = world.worldNumber();
+		return switch world.save() {
+			case CreatorWorldSaved(number, manifestCurrent):
+				if (!manifestCurrent)
+					Sys.println("caxecraft: the world is saved, but its package list was not written");
+				keepEditing();
+				if (number != shownNumber)
+					movedNumber = number;
+				notice = number == shownNumber ? Saved : SavedAsNumber(number);
+				if (!textIncluded)
+					textNotice = TextNotSaved;
+				textIncluded;
+			case CreatorWorldUnreadable:
+				Sys.println("caxecraft: world save refused: the draft does not open again");
+				notice = InvalidReason(UiMessage.EditorSaveUnreadable);
+				false;
+			case CreatorWorldsFull:
+				notice = NoRoomToSave;
+				false;
+			case CreatorWorldNotWritten(detail):
+				Sys.println('caxecraft: world save failed: $detail');
+				notice = SaveFailed;
+				false;
+		};
+	}
+
+	/**
+		Finish typing in every open name field, so visible text is never left behind.
+
+		False means that a name was refused. Its text stays in the field, and
+		`notice` names that field.
+	**/
+	function commitOpenNames():Bool {
 		final name = worldName;
 		if (name != null && name.isEditing()) {
 			name.setEditing(false);
@@ -2545,26 +3134,110 @@ final class CaxecraftEditorScreen {
 				return false;
 			}
 		}
-		final selectedName = objectName;
-		if (selectedName != null && selectedName.isEditing()) {
-			selectedName.setEditing(false);
-			if (!commitObjectName(selectedName.text())) {
-				notice = SaveFailed;
-				return false;
-			}
+		return commitOpenObjectName() && commitOpenRuleName();
+	}
+
+	/** True while the object field holds text that the world has not accepted. */
+	function objectNameIsOpen():Bool
+		return isTyping(objectName) || objectNameRefused;
+
+	/** Apply the object name that is being typed; false keeps it in its field. */
+	function commitOpenObjectName():Bool {
+		final name = objectName;
+		if (name == null || !objectNameIsOpen())
+			return true;
+		name.setEditing(false);
+		return commitObjectName(name.text());
+	}
+
+	/** Drop the open text and its refusal. The next drawn object fills the field. */
+	function forgetObjectName():Void {
+		final name = objectName;
+		if (name != null)
+			name.setEditing(false);
+		objectNameTarget = null;
+		objectNameRefused = false;
+	}
+
+	/**
+	 * True while the details of the chosen thing cover the right side of the world.
+	 *
+	 * A refused name always opens them, because the creator must see the field to
+	 * repair it.
+	 */
+	function detailsShown():Bool {
+		final hasSelection = selection != null || selectedObjectIndex() >= 0;
+		return shouldShowInspector(workspaceView == BuildView, hasSelection, detailsOpen, worldListOpen) || objectNameRefused;
+	}
+
+	/**
+	 * Apply a typed object name when its field is no longer drawn.
+	 *
+	 * Another view or closed details can hide the field while text is open. A
+	 * hidden field must not take the keys. A refused name opens the field again.
+	 */
+	function finishHiddenObjectName():Void {
+		if (!detailsShown() && isTyping(objectName))
+			commitOpenObjectName();
+	}
+
+	/** Discard typed text and show the object's accepted name again. */
+	function restoreObjectName():Void {
+		final id = objectNameTarget;
+		forgetObjectName();
+		if (id != null)
+			syncObjectName(id);
+		notice = Ready;
+	}
+
+	/** Apply the rule name that is being typed; false keeps its field open. */
+	function commitOpenRuleName():Bool {
+		final ruleName = flowDefinitionName;
+		return switch flowDefinitionRenameTarget {
+			case NoFlowDefinitionRename: true;
+			case target: ruleName == null || commitFlowDefinitionRename(target, ruleName.text());
+		};
+	}
+
+	/**
+	 * Close the question and stay with the same draft and the same typed text.
+	 *
+	 * The focus goes back to its old place. Only Worlds does not get it back, because
+	 * the next Enter would ask the same question again. The chosen tool gets it then.
+	 */
+	function keepEditing():Void {
+		if (leavePromptOpen)
+			focusedControl = focusBeforeQuestion == EditorFocusTarget.Back ? controlOfTool(activeTool) : focusBeforeQuestion;
+		discardingText = false;
+		leavePromptOpen = false;
+		leavingClosesGame = false;
+	}
+
+	/** Leave only after everything visible, including open text, was saved. */
+	function saveAndLeave():EditorScreenAction {
+		final closesGame = leavingClosesGame;
+		if (!requestSave()) {
+			final reason = notice;
+			keepEditing();
+			notice = reason;
+			showSaveProblem();
+			return StayInEditor;
 		}
-		return switch editorPackage.save(current.revision()) {
-			case EditorPackageSaved(_, _, warnings):
-				for (warning in warnings)
-					Sys.println('caxecraft: editor save cleanup warning: $warning');
-				leavePromptOpen = false;
-				focusedControl = EditorFocusTarget.Save;
-				notice = Saved;
-				true;
-			case EditorPackageSaveRejected(error):
-				Sys.println('caxecraft: editor save rejected: ${editorPackageErrorMessage(error)}');
-				notice = SaveFailed;
-				false;
+		leavingClosesGame = closesGame;
+		return LeaveEditor;
+	}
+
+	/** Close panels that hide the reason, but keep one that holds unfinished typing. */
+	function showSaveProblem():Void {
+		final document = textDocument;
+		textWorkspaceOpen = textWorkspaceOpen && document != null && (document.isDirty() || textNotice == TextNotSaved);
+		assetBrowserOpen = false;
+		environmentPanelOpen = false;
+		flowCardLibraryTarget = NoFlowCardPanel;
+		flowDocumentPickMode = NoFlowDocumentPanel;
+		flowDefinitionsOpen = switch flowDefinitionRenameTarget {
+			case NoFlowDefinitionRename: false;
+			case _: flowDefinitionsOpen;
 		};
 	}
 
@@ -2582,8 +3255,18 @@ final class CaxecraftEditorScreen {
 			closeEnvironmentPanel();
 			return StayInEditor;
 		}
+		if (morePanelOpen) {
+			morePanelOpen = false;
+			focusedControl = EditorFocusTarget.More;
+			return StayInEditor;
+		}
 		if (activeTool != EditorTool.SelectTool) {
 			setActiveTool(EditorTool.SelectTool);
+			focusedControl = EditorFocusTarget.SelectTool;
+			return StayInEditor;
+		}
+		if (objectNameIsOpen()) {
+			restoreObjectName();
 			return StayInEditor;
 		}
 		if (detailsOpen) {
@@ -2600,11 +3283,7 @@ final class CaxecraftEditorScreen {
 	/** Change views without touching document bytes, history, or selection. */
 	function setWorkspaceView(view:EditorWorkspaceView):Void {
 		workspaceView = view;
-		if (view == BuildView) {
-			activeTool = normalizeBuildTool(activeTool);
-			focusedControl = normalizeBuildFocus(focusedControl);
-		}
-		setBuildPointerState(nextPointerState(buildPointerState, view == BuildView, Raylib.IsWindowFocused(), false, false));
+		objectGrab = NoObjectGrab;
 		invalidatePreview();
 	}
 
@@ -2649,13 +3328,13 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Build one short localized label for the camera selector. */
-	function cameraControlText(locale:LocaleCursor, mode:EditorCameraMode):String {
+	public static function cameraControlText(uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, mode:EditorCameraMode):String {
 		final value = switch mode {
 			case WalkCamera: uiCatalog.text(locale, UiMessage.EditorCameraWalk);
 			case FlyCamera: uiCatalog.text(locale, UiMessage.EditorCameraFly);
 			case OrbitCamera: uiCatalog.text(locale, UiMessage.EditorCameraOrbit);
 		};
-		return '${uiCatalog.text(locale, UiMessage.EditorCamera)}: $value (C)';
+		return '${uiCatalog.text(locale, UiMessage.EditorCamera)}: $value';
 	}
 
 	/**
@@ -2683,9 +3362,9 @@ final class CaxecraftEditorScreen {
 
 	/** Open asset discovery and release the mouse from direct world control. */
 	function openAssetBrowser():Void {
-		if (textWorkspaceOpen)
-			closeTextWorkspace();
-		setBuildPointerState(EditorBuildPointerState.Released);
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
+		objectGrab = NoObjectGrab;
 		assetBrowserOpen = true;
 		focusedControl = EditorFocusTarget.CatalogObjectTool;
 		final search = assetSearch;
@@ -2781,10 +3460,10 @@ final class CaxecraftEditorScreen {
 		}
 	}
 
-	/** Close discovery and restore immersive input only for the Build view. */
+	/** Close the list and mark the tool that uses the choice, so that Enter works at once. */
 	function finishAssetChoice():Void {
 		closeAssetBrowser();
-		setBuildPointerState(pointerStateAfterAssetChoice(workspaceView == BuildView));
+		focusedControl = controlOfTool(activeTool);
 	}
 
 	/**
@@ -2885,9 +3564,9 @@ final class CaxecraftEditorScreen {
 
 	/** Open the environment modal at its explicit enabled control. */
 	function openEnvironmentPanel():Void {
-		if (textWorkspaceOpen)
-			closeTextWorkspace();
-		setBuildPointerState(EditorBuildPointerState.Released);
+		if (textWorkspaceOpen && !closeTextWorkspace())
+			return;
+		objectGrab = NoObjectGrab;
 		environmentPanelOpen = true;
 		environmentControl = firstEnvironmentControl();
 	}
@@ -2925,39 +3604,19 @@ final class CaxecraftEditorScreen {
 		invalidatePreview();
 	}
 
-	/**
-	 * Apply one pointer-ownership transition at the native window boundary.
-	 *
-	 * The renderer-independent policy decides the state. This method performs a
-	 * Raylib effect only when ownership changes, so steady Build frames do not
-	 * repeatedly alter the operating-system cursor.
-	 */
-	function setBuildPointerState(next:EditorBuildPointerState):Void {
-		if (next == buildPointerState)
-			return;
-		buildPointerState = next;
-		if (next == EditorBuildPointerState.Captured) {
-			buildCaptureFramePending = true;
-			Raylib.DisableCursor();
-		} else {
-			buildCaptureFramePending = false;
-			objectGrab = NoObjectGrab;
-			Raylib.EnableCursor();
-		}
-	}
-
 	/** Apply one device-neutral direct Build hotbar action. */
 	function applyBuildHotbarAction(action:EditorBuildHotbarAction):Void {
 		switch action {
 			case NoBuildHotbarAction:
 			case SelectBuildHotbarTool(tool):
 				setActiveTool(tool);
+				focusedControl = controlOfTool(tool);
 			case OpenBuildAssetBrowser:
 				openAssetBrowser();
 		}
 	}
 
-	/** Activate a numbered Build card, or cycle tools by one mouse-wheel step. */
+	/** Choose a tool by its number key, or cycle the tools by one step of the mouse wheel. */
 	function selectBuildHotbarTool(wheelDirection:Int):Void {
 		var slot = 0;
 		if (Raylib.IsKeyPressed(KeyboardKey.One))
@@ -2968,55 +3627,127 @@ final class CaxecraftEditorScreen {
 			slot = 3;
 		else if (Raylib.IsKeyPressed(KeyboardKey.Four))
 			slot = 4;
-		else if (Raylib.IsKeyPressed(KeyboardKey.Five))
-			slot = 5;
 		if (slot != 0)
 			applyBuildHotbarAction(buildHotbarAction(slot));
 		else if (wheelDirection != 0)
-			setActiveTool(cycleBuildHotbarTool(activeTool, wheelDirection));
+			applyBuildHotbarAction(SelectBuildHotbarTool(cycleBuildHotbarTool(activeTool, wheelDirection)));
 	}
 
-	/** Leave immediately only when the package draft equals its last saved bytes. */
+	/** Leave immediately only when nothing would be lost. */
 	function requestLeave():EditorScreenAction {
-		setBuildPointerState(EditorBuildPointerState.Released);
-		if (!isDirty())
-			return ReturnToTitle;
-		leavePromptOpen = true;
-		focusedControl = EditorFocusTarget.KeepEditing;
+		objectGrab = NoObjectGrab;
+		// A refused name or line is still on the screen, so leaving would lose it silently.
+		final lineKept = commitOpenTextLine();
+		if (commitOpenNames() && lineKept && !isDirty())
+			return LeaveEditor;
+		openLeaveQuestion(false);
 		return StayInEditor;
 	}
 
-	/** Compare the current history-state identity with the last successful save. */
-	function isDirty():Bool
-		return editorPackage.hasUnsavedChanges();
+	/**
+	 * Answer a click on the window's close button.
+	 *
+	 * True means that the game may close now. False means that this screen asks
+	 * first; `closesGameAfterLeaving` then tells what the answer was for.
+	 */
+	public function mayCloseGame():Bool {
+		if (requestLeave() == LeaveEditor)
+			return true;
+		leavingClosesGame = true;
+		return false;
+	}
 
-	/** Select a World List object through the same stable workspace identity. */
-	function selectObjectFromWorldList():Void {
-		final index = objectList.activeIndex();
-		if (index < 0 || index >= objectGizmos.length)
+	/** True when the last leave answer must also close the game. */
+	public inline function closesGameAfterLeaving():Bool
+		return leavingClosesGame;
+
+	/** New number after the world had to move during this visit, or zero. */
+	public inline function movedToNumber():Int
+		return movedNumber;
+
+	/** True for draft changes and for source text that was not applied yet. */
+	function isDirty():Bool {
+		final document = textDocument;
+		return world.hasUnsavedChanges() || (document != null && document.isDirty());
+	}
+
+	/**
+	 * Choose the thing whose name was clicked in the World List.
+	 *
+	 * The answer is the same as for a click on the thing itself: a waiting rule card
+	 * takes it, or else it becomes the chosen thing.
+	 *
+	 * A list reports a click as `Changed`, not as `Pressed` like a button. A click
+	 * on the marked name makes raygui remove the mark. The thing stays chosen
+	 * then, so the mark comes back. It also comes back to the old name when a
+	 * refused name in the open name field keeps the old thing chosen.
+	 */
+	function applyWorldListResult(result:GuiResult):Void {
+		if (!result.has(GuiResult.Changed))
 			return;
-		selectObject(objectGizmos[index].id);
+		focusedControl = EditorFocusTarget.WorldList;
+		final index = objectList.activeIndex();
+		if (index >= 0 && index < objectGizmos.length)
+			chooseThing(index);
+		markChosenRow();
+	}
+
+	/** Give the clicked thing to a waiting rule card, or choose it. */
+	function chooseThing(index:Int):Void {
+		final id = objectGizmos[index].id;
+		if (!flowWorldPickActive()) {
+			selectObject(id);
+			return;
+		}
+		final picked = presentationObject(id);
+		if (picked != null)
+			applyFlowObjectPick(picked);
+	}
+
+	/**
+	 * Mark the chosen thing in the World List, or no name.
+	 *
+	 * This does not scroll the list, so the marked name can be out of view. raygui
+	 * itself goes back to the first name when the kept place is behind the end.
+	 */
+	function markChosenRow():Void {
+		if (objectList.activeIndex() != selectedObjectGizmoIndex)
+			objectList = new GuiListViewState(selectedObjectGizmoIndex, objectList.firstVisibleIndex());
+	}
+
+	/**
+	 * Change what is selected. Every way of selecting must come through here.
+	 *
+	 * The name field belongs to the selected object, and the next selection fills
+	 * it again. So a typed name is applied first. A refused name keeps the old
+	 * selection, because the creator could not see or repair the name otherwise.
+	 */
+	function changeSelection(target:EditorSelection):Bool {
+		final current = session;
+		if (current == null || !commitOpenObjectName())
+			return false;
+		return switch current.select({baseRevision: current.revision(), selection: target}) {
+			case SelectionApplied(_, _) | SelectionUnchanged(_, _):
+				syncSelection(current.selectedBounds());
+				notice = Ready;
+				true;
+			case SelectionRejected(_, _):
+				notice = Invalid;
+				false;
+		};
 	}
 
 	/** Select one authored object through the shared semantic workspace target. */
 	function selectObject(id:ScenarioId):Void {
-		final current = session;
-		final index = objectIndex(id);
-		if (current == null || index < 0)
+		if (objectIndex(id) < 0)
 			return;
 		objectGrab = NoObjectGrab;
-		switch current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(id))}) {
-			case SelectionApplied(_, _) | SelectionUnchanged(_, _):
-				syncSelection(current.selectedBounds());
-				objectList = new GuiListViewState(index);
-				final world = projection;
-				final currentCamera = camera;
-				if (world != null && currentCamera != null && cameraMode(currentCamera) == EditorCameraMode.OrbitCamera)
-					camera = retargetOrbitCamera(currentCamera, cameraFocus(world).target);
-				notice = Ready;
-			case SelectionRejected(_, _):
-				notice = Invalid;
-		}
+		if (!changeSelection(NodeSelection(ObjectNode(id))))
+			return;
+		final world = projection;
+		final currentCamera = camera;
+		if (world != null && currentCamera != null && cameraMode(currentCamera) == EditorCameraMode.OrbitCamera)
+			camera = retargetOrbitCamera(currentCamera, cameraFocus(world).target);
 	}
 
 	/**
@@ -3123,7 +3854,7 @@ final class CaxecraftEditorScreen {
 		flowWorldPickMode = ConnectZoneWorldPick(zone, current.revision());
 		setWorkspaceView(BuildView);
 		setActiveTool(EditorTool.SelectTool);
-		setBuildPointerState(EditorBuildPointerState.Released);
+		objectGrab = NoObjectGrab;
 		detailsOpen = true;
 		notice = Ready;
 	}
@@ -3136,7 +3867,7 @@ final class CaxecraftEditorScreen {
 		flowWorldPickMode = ReplaceFlowReferenceWorldPick(zone, rule, card, referenceIndex, current.revision());
 		setWorkspaceView(BuildView);
 		setActiveTool(EditorTool.SelectTool);
-		setBuildPointerState(EditorBuildPointerState.Released);
+		objectGrab = NoObjectGrab;
 		detailsOpen = true;
 		notice = Ready;
 	}
@@ -3291,28 +4022,39 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return;
 		}
-		final plan = deleteObjectWithConnectedRules(id, draft.flow.rules);
+		final plan = deleteObjectWithConnectedRules(id, draft);
 		switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(plan.commands)}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
-				objectNameTarget = null;
 				syncSelection(current.selectedBounds());
-				objectList = new GuiListViewState(-1);
 				detailsOpen = false;
-				notice = Ready;
+				notice = noticeAfterDelete(current, id);
 				refreshProjection(false, KeepTerrain);
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(OnlyPlayerStart(_), _):
+				notice = OneStart;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
 	}
 
+	/** Tell the creator at once when a talk or a rule still needs the deleted thing. */
+	static function noticeAfterDelete(current:EditorSession, deleted:ScenarioId):EditorNotice
+		return switch current.query(InspectValidation) {
+			case ValidationObserved(_, validation):
+				switch deletedObjectUse(deleted, validation) {
+					case DeletedObjectUnused: Ready;
+					case DeletedObjectInTalk: StillUsed(EditorScreenMessage.SayStillInTalk, deleted);
+					case DeletedObjectInRule: StillUsed(EditorScreenMessage.SayStillInRule, deleted);
+				}
+			case _: Ready;
+		};
+
 	/** Copy the shared object target through canonical history, then select the copy. */
 	function duplicateSelectedObject():Void {
 		final current = session;
-		final draft = presentationDraft;
-		if (current == null || draft == null)
+		if (current == null)
 			return;
 		final sourceId = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -3323,7 +4065,7 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return;
 		}
-		final duplicate = duplicateObjectWithConnectedRules(sourceId, draft.objects, authoringDraft.flow.rules);
+		final duplicate = duplicateObjectWithConnectedRules(sourceId, authoringDraft);
 		if (duplicate == null) {
 			notice = Invalid;
 			return;
@@ -3335,6 +4077,10 @@ final class CaxecraftEditorScreen {
 				selectObject(duplicate.id);
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(SecondPlayerStart(_), _):
+				notice = OneStart;
+			case MutationRejected(SecondCompanion(_), _):
+				notice = OneCompanion;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -3392,6 +4138,9 @@ final class CaxecraftEditorScreen {
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(NothingToUndo, _):
+				// Pressing the button once too often is not a broken world.
+				notice = Ready;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -3407,6 +4156,9 @@ final class CaxecraftEditorScreen {
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(NothingToRedo, _):
+				// Pressing the button once too often is not a broken world.
+				notice = Ready;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -3420,7 +4172,7 @@ final class CaxecraftEditorScreen {
 	 * acquires the editing lock only after that stronger runtime accepts them.
 	 */
 	function requestTestPlay():EditorScreenAction {
-		setBuildPointerState(EditorBuildPointerState.Released);
+		objectGrab = NoObjectGrab;
 		final current = session;
 		if (current == null) {
 			notice = Invalid;
@@ -3453,12 +4205,19 @@ final class CaxecraftEditorScreen {
 		flowTrace = retainLatestFlowTrace(flowTrace, trace, 12);
 	}
 
-	/** Unlock the same workspace after the disposable game runtime stops. */
-	public function finishTestPlay(started:Bool):Void {
+	/**
+		Unlock the same workspace after the disposable game runtime stops.
+
+		`failure` tells that a rule stopped the rules during the test. The status line
+		then names that rule, because the creator can repair it here. `stoppedItself`
+		tells that the game ended the test because of a fault that has no rule.
+	**/
+	public function finishTestPlay(started:Bool, failure:Null<FlowFailure> = null, stoppedItself:Bool = false):Void {
 		final current = session;
 		if (current != null)
 			current.finishExternalTestPlay();
-		notice = started ? Valid : Invalid;
+		notice = if (!started) Invalid else if (failure != null) RulesStoppedInTest(failure) else if (stoppedItself)
+			InvalidReason(UiMessage.EditorTestStopped) else Valid;
 	}
 
 	/**
@@ -3503,26 +4262,34 @@ final class CaxecraftEditorScreen {
 		return switch current.mutate({baseRevision: current.revision(), mutation: Apply(RenameObject(before, after))}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
-				objectNameTarget = after;
+				objectNameRefused = false;
 				notice = Ready;
 				refreshProjection(false, KeepTerrain);
 				selectObject(after);
+				objectNameTarget = after;
 				true;
 			case MutationUnchanged(_, _):
-				objectNameTarget = before;
-				syncObjectName(before);
+				objectNameRefused = false;
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
-				objectNameTarget = null;
-				syncObjectName(before);
-				notice = Invalid;
+				// The typed name stays in the field, so the creator can repair it.
+				objectNameRefused = true;
+				// Build hides the field while the details are closed.
+				detailsOpen = true;
+				objectGrab = NoObjectGrab;
+				notice = InvalidReason(UiMessage.EditorObjectNameRefused);
 				false;
 		};
 	}
 
 	/** Draw and edit the exact selected layer over the same draft used by Build. */
-	function drawPlanViewport(left:Int, top:Int, width:Int, height:Int):Void {
+	function drawPlanViewport(layout:EditorLayout):Void {
+		worldPrompt = NoBuildTarget;
+		final left = 10;
+		final top = layout.ivvy.y + layout.ivvy.height + 8;
+		final width = (detailsShown() ? layout.details.x : layout.world.width) - 10 - left;
+		final height = (blocksShown() ? layout.strip.y : layout.bench.y) - 10 - top;
 		var currentPlan = planProjection;
 		if (currentPlan == null || width <= 0 || height <= 0)
 			return;
@@ -3530,22 +4297,22 @@ final class CaxecraftEditorScreen {
 		if (grid == null)
 			return;
 
-		final mouse = Raylib.GetMousePosition();
-		final mouseX = Std.int(mouse.x.toFloat());
-		final mouseY = Std.int(mouse.y.toFloat());
-		var hover = pointAtPlan(currentPlan, grid, mouseX, mouseY);
+		final reachable = worldOwns(layout, pointer.x, pointer.y);
+		var hover = reachable ? pointAtPlan(currentPlan, grid, pointer.x, pointer.y) : null;
+		// The second mouse button digs while Blocks is chosen, as in the world view.
+		final digs = pointer.gesture == EditorGesture.SecondTap && activeTool == PaintTool;
 		if (hover == null)
 			invalidatePreview();
 		else {
 			updatePreview(hover, activeTool);
-			if (Raylib.IsMouseButtonPressed(MouseButton.Left)) {
+			if (pointer.gesture == EditorGesture.Tap || digs) {
 				final hoverX = hover.x;
 				final hoverZ = hover.z;
 				final objectIndex = activeTool == SelectTool ? objectIndexAtPlan(hoverX, hoverZ) : -1;
 				if (objectIndex >= 0)
 					selectObject(objectGizmos[objectIndex].id);
 				else
-					applyToolAt(activeTool, hover);
+					applyToolAt(digs ? EraseTool : activeTool, hover);
 				currentPlan = planProjection;
 				if (currentPlan == null)
 					return;
@@ -3610,7 +4377,7 @@ final class CaxecraftEditorScreen {
 					final cellTop = grid.top + bounds.origin.z * grid.cellSize;
 					Raylib.DrawRectangleLines(cellLeft + 2, cellTop + 2, bounds.size.width * grid.cellSize - 4, bounds.size.depth * grid.cellSize - 4,
 						Color.rgba(236, 114, 255));
-					Raylib.DrawTextString(ruleId.text(), cellLeft + 4, cellTop + 4, 10, Color.rgba(255, 210, 255));
+					ui.draw(ruleId.text(), cellLeft + 4, cellTop + 4, 10, Color.rgba(255, 210, 255));
 				case ResolvedZoneRule(_, _, _) | UnresolvedZoneRule(_, _):
 			}
 		if (hover != null) {
@@ -3703,6 +4470,7 @@ final class CaxecraftEditorScreen {
 			objects: draft.objects,
 			ruleIds: draft.ruleIds,
 			dialogueIds: draft.dialogueIds,
+			firstSentence: uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence),
 			recipe: activeRecipeFor(tool)
 		};
 	}
@@ -3716,55 +4484,40 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
-	 * Draw and operate the cached draft through a clipped perspective viewport.
+	 * Draw the world above the workbench, and let the pointer and the keys work in it.
 	 *
-	 * Raylib supplies device state, a screen ray, clipping, and drawing. Camera
-	 * movement, volume lookup, ray picking, and command translation remain
-	 * renderer-independent. Build shows the ordinary terrain atlases when the
-	 * draft fits the gameplay world. A click gives Build the pointer. Mouse
-	 * movement then looks without a held button. In terrain mode, the primary
-	 * button removes a solid and the secondary button places adjacent ground.
-	 * Bracket keys cycle map materials. The middle button picks aimed terrain.
-	 * WASD moves the active camera, and Fly also uses Q/E. The mouse wheel moves
-	 * through the visible hotbar. C changes camera mode, and F refocuses it.
-	 * With Select and one object active, G holds it for one crosshair placement.
-	 * Arrow keys still move it by one camera-relative cell, and R turns an
-	 * eligible object clockwise by one quarter turn.
-	 * Escape cancels a held object first. Another press releases the pointer.
+	 * Raylib supplies a screen ray, clipping, and drawing. Camera movement, volume
+	 * lookup, ray picking, and commands stay independent of the renderer.
+	 *
+	 * The mouse stays free. A tap uses the chosen tool at the pointer. Any drag looks
+	 * around and changes nothing. With Blocks, the second button digs, and a long press
+	 * or the middle button takes the block below the pointer into the row. Enter or a
+	 * controller has no pointer, so it aims at the middle of the view.
+	 *
+	 * WASD moves the camera, and Fly also uses Q and E. The mouse wheel changes the
+	 * tool. The bracket keys change the block. C changes the camera, and F shows the
+	 * chosen thing. With the Hand, G holds the chosen thing until the next tap, the
+	 * arrow keys move it by one cell, and R turns it. Escape first drops a held thing.
 	 */
-	function drawWorldViewport(locale:LocaleCursor, left:Int, top:Int, width:Int, height:Int, resources:EditorRenderResources):Void {
-		if (buildConfirmationSeconds > 0.0) {
-			final elapsed = Raylib.GetFrameTime().toFloat();
-			buildConfirmationSeconds = buildConfirmationSeconds > elapsed ? buildConfirmationSeconds - elapsed : 0.0;
-		}
+	function drawWorldViewport(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		worldPrompt = NoBuildTarget;
+		final left = layout.world.x;
+		final top = layout.world.y;
+		final width = layout.world.width;
+		final height = layout.world.height;
 		var current = projection;
 		var currentCamera = camera;
 		final draft = presentationDraft;
 		if (current == null || currentCamera == null || draft == null || width <= 0 || height <= 0)
 			return;
-		final mouse = Raylib.GetMousePosition();
-		final mouseX = Std.int(mouse.x.toFloat());
-		final mouseY = Std.int(mouse.y.toFloat());
-		final inside = mouseX >= left && mouseY >= top && mouseX < left + width && mouseY < top + height;
-		final overHotbar = buildPointerState == EditorBuildPointerState.Released
-			&& buildHotbarSlotAt(buildHotbarLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), 16), mouseX, mouseY) != 0;
-		final name = worldName;
-		final pointerAvailable = inside && !overHotbar && Raylib.IsWindowFocused() && (name == null || !name.isEditing());
-		final leftPressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
-		final rightPressed = Raylib.IsMouseButtonPressed(MouseButton.Right);
-		final capturePressed = buildPointerState == EditorBuildPointerState.Released && pointerAvailable && (leftPressed || rightPressed);
-		if (capturePressed)
-			setBuildPointerState(nextPointerState(buildPointerState, true, true, true, false));
-		final captureFrame = buildPointerState == EditorBuildPointerState.Captured && buildCaptureFramePending;
-		buildCaptureFramePending = false;
-		final cameraInputEnabled = buildPointerState == EditorBuildPointerState.Captured
-			&& Raylib.IsWindowFocused()
-			&& (name == null || !name.isEditing());
-		final wheel = cameraInputEnabled ? Raylib.GetMouseWheelMove().toFloat() : 0.0;
-		final wheelDirection = wheel > 0.0 ? -1 : wheel < 0.0 ? 1 : 0;
-		final hotbarInputEnabled = Raylib.IsWindowFocused() && (name == null || !name.isEditing());
-		if (hotbarInputEnabled)
-			selectBuildHotbarTool(wheelDirection);
+		final cameraInputEnabled = worldHasKeys();
+		final byKeys = helpDevice != MouseHelp;
+		final reachable = byKeys ? openPanel() == NoPanel : worldOwns(layout, pointer.x, pointer.y);
+		// A tap counts only when it also began in the world and not on a control.
+		final startedHere = reachable && worldOwns(layout, pointer.pressX, pointer.pressY);
+		final tapped = useAtCenter || (startedHere && pointer.gesture == EditorGesture.Tap);
+		final secondTapped = startedHere && pointer.gesture == EditorGesture.SecondTap;
+		final looks = startedHere && pointer.held && pointer.slid;
 		if (cameraInputEnabled && activeTool == PaintTool) {
 			final materialDirection = Raylib.IsKeyPressed(KeyboardKey.LeftBracket) ? -1 : Raylib.IsKeyPressed(KeyboardKey.RightBracket) ? 1 : 0;
 			if (materialDirection != 0)
@@ -3779,14 +4532,13 @@ final class CaxecraftEditorScreen {
 		if (cameraInputEnabled && Raylib.IsKeyPressed(KeyboardKey.F))
 			currentCamera = focusActiveCamera(current, currentCamera);
 		else if (cameraInputEnabled) {
-			final delta = Raylib.GetMouseDelta();
 			final shortcutModified = shortcutModifierDown();
 			currentCamera = stepCamera(current, currentCamera, {
 				forward: axis(!shortcutModified && Raylib.IsKeyDown(KeyboardKey.W), !shortcutModified && Raylib.IsKeyDown(KeyboardKey.S)),
 				right: axis(!shortcutModified && Raylib.IsKeyDown(KeyboardKey.D), !shortcutModified && Raylib.IsKeyDown(KeyboardKey.A)),
 				vertical: axis(Raylib.IsKeyDown(KeyboardKey.E), Raylib.IsKeyDown(KeyboardKey.Q)),
-				yaw: captureFrame ? 0.0 : -delta.x.toFloat() * 0.004,
-				pitch: captureFrame ? 0.0 : -delta.y.toFloat() * 0.004,
+				yaw: looks ? -pointer.moveX * 0.004 : 0.0,
+				pitch: looks ? -pointer.moveY * 0.004 : 0.0,
 				wheel: 0.0
 			}, Raylib.GetFrameTime().toFloat());
 		}
@@ -3796,7 +4548,7 @@ final class CaxecraftEditorScreen {
 		final grabPressed = cameraInputEnabled && Raylib.IsKeyPressed(KeyboardKey.G);
 		var holdingObject = objectGrabActive(objectGrab);
 		final directObjectEdited = applyBuildObjectAction(objectAction({
-			pointerCaptured: cameraInputEnabled,
+			worldHasKeys: cameraInputEnabled,
 			selectToolActive: activeTool == SelectTool,
 			objectSelected: directObjectIndex >= 0 && !holdingObject && !grabPressed,
 			objectCanTurn: objectCanTurn(directObjectIndex),
@@ -3809,7 +4561,6 @@ final class CaxecraftEditorScreen {
 			lookZ: currentPose.lookZ
 		}));
 		if (directObjectEdited) {
-			showBuildConfirmation();
 			final refreshedProjection = projection;
 			final refreshedCamera = camera;
 			if (refreshedProjection == null || refreshedCamera == null)
@@ -3823,10 +4574,9 @@ final class CaxecraftEditorScreen {
 			Vector3.fromFloat(0.0, 1.0, 0.0), c.Float32.fromFloat(52.0), CameraProjection.Perspective);
 		var hover:Null<EditorWorldHit> = null;
 		var hoveredObject = -1;
-		final aiming = buildPointerState == EditorBuildPointerState.Captured;
-		if (inside || aiming) {
-			final pointer = aiming ? Vector2.fromFloat(left + width * 0.5, top + height * 0.5) : mouse;
-			final ray = Raylib.GetScreenToWorldRay(pointer, nativeCamera);
+		if (reachable) {
+			final aim = byKeys ? Vector2.fromFloat(left + width * 0.5, top + height * 0.5) : Vector2.fromFloat(pointer.x, pointer.y);
+			final ray = Raylib.GetScreenToWorldRay(aim, nativeCamera);
 			final origin = ray.position;
 			final direction = ray.direction;
 			hover = pickWorld(current, {x: origin.x.toFloat(), y: origin.y.toFloat(), z: origin.z.toFloat()}, {
@@ -3844,7 +4594,8 @@ final class CaxecraftEditorScreen {
 					hoveredObject = objectIndex(objectHit.id);
 			}
 		}
-		if (cameraInputEnabled && activeTool == PaintTool && Raylib.IsMouseButtonPressed(MouseButton.Middle) && hover != null)
+		final takesBlock = Raylib.IsMouseButtonPressed(MouseButton.Middle) || (startedHere && pointer.gesture == EditorGesture.LongPress);
+		if (cameraInputEnabled && activeTool == PaintTool && takesBlock && hover != null)
 			selectGroundPalette(pickBuildPaletteCode(draft.world.palette, groundPaletteCode, defaultGroundPaletteCode(), hover.solid,
 				paletteCodeAtWorld(current, hover.point.x, hover.point.y, hover.point.z)));
 		final selectedGrabIndex = selectedObjectIndex();
@@ -3885,28 +4636,25 @@ final class CaxecraftEditorScreen {
 			invalidatePreview();
 		else
 			updatePreview(previewPoint, previewTool);
-		if (!captureFrame && !holdingObject && flowWorldPickActive() && hoveredObject >= 0 && leftPressed) {
-			final picked = presentationObject(objectGizmos[hoveredObject].id);
-			if (picked != null && applyFlowObjectPick(picked))
-				showBuildConfirmation();
+		if (!holdingObject && flowWorldPickActive() && hoveredObject >= 0 && tapped) {
+			chooseThing(hoveredObject);
 			current = projection;
 			if (current == null)
 				return;
-		} else if (!captureFrame && aiming && objectPreview != null && leftPressed) {
+		} else if (objectPreview != null && tapped) {
 			final preview = objectPreview;
 			final delta = objectPlacementDelta(objectGizmos[grabbedIndex], preview.origin);
 			final id = objectGizmos[grabbedIndex].id;
 			if (moveObject(id, delta)) {
-				showBuildConfirmation();
 				objectGrab = NoObjectGrab;
 				current = projection;
 				if (current == null)
 					return;
 			}
-		} else if (!captureFrame && aiming && !holdingObject && hoveredObject >= 0 && leftPressed) {
-			selectObject(objectGizmos[hoveredObject].id);
-		} else if (!captureFrame && aiming && !holdingObject && hoveredObject < 0 && terrainMode && hover != null && (leftPressed || rightPressed)) {
-			final edited = switch terrainAction(leftPressed, rightPressed, hover) {
+		} else if (!holdingObject && hoveredObject >= 0 && tapped) {
+			chooseThing(hoveredObject);
+		} else if (!holdingObject && hoveredObject < 0 && terrainMode && hover != null && (tapped || secondTapped)) {
+			final edited = switch terrainAction(activeTool, tapped, secondTapped, hover) {
 				case NoTerrainAction: false;
 				case RemoveTerrain(point): applyToolAt(EditorTool.EraseTool, point);
 				case PlaceTerrain(point): applyToolAt(EditorTool.PaintTool, point);
@@ -3914,22 +4662,17 @@ final class CaxecraftEditorScreen {
 			current = projection;
 			if (current == null)
 				return;
-			if (edited) {
-				showBuildConfirmation();
+			if (edited)
 				invalidatePreview();
-			}
-		} else if (!captureFrame && aiming && !holdingObject && (hover != null || hoveredObject >= 0) && leftPressed) {
-			final applied = hover != null && applyToolAt(activeTool, hover.point);
-			if (applied && activeTool != SelectTool)
-				showBuildConfirmation();
+		} else if (!holdingObject && hover != null && tapped) {
+			applyToolAt(activeTool, hover.point);
 			current = projection;
 			if (current == null)
 				return;
-			if (hoveredObject < 0 && hover != null)
-				updatePreview(hover.point, activeTool);
+			updatePreview(hover.point, activeTool);
 		}
 
-		final prompt = buildPromptFor({
+		worldPrompt = buildPromptFor({
 			tool: activeTool,
 			targetAvailable: hover != null,
 			targetSolid: hover != null && hover.solid,
@@ -3940,7 +4683,7 @@ final class CaxecraftEditorScreen {
 			previewAllowed: previewAllowed
 		});
 		Raylib.DrawRectangle(left, top, width, height, CaxecraftPalette.sky());
-		Raylib.BeginScissorMode(left, top, width, height);
+		// The workbench is drawn later and covers all that falls below the world.
 		Raylib.BeginMode3D(nativeCamera);
 		Raylib.DrawCube(Vector3.fromFloat(current.width * 0.5, -0.04, current.depth * 0.5), c.Float32.fromFloat(current.width), c.Float32.fromFloat(0.08),
 			c.Float32.fromFloat(current.depth), Color.rgba(26, 43, 50));
@@ -3982,7 +4725,11 @@ final class CaxecraftEditorScreen {
 		if (previewPoint != null && hoveredObject < 0 && !selectedCell(previewPoint.x, previewPoint.y, previewPoint.z)) {
 			final previewColor = previewAllowed ? Color.rgba(92, 240, 186) : Color.rgba(255, 104, 82);
 			final previewSolid = paletteCodeAtWorld(current, previewPoint.x, previewPoint.y, previewPoint.z) != 0;
-			drawCellOutline(previewPoint.x, previewPoint.y, previewPoint.z, previewSolid, previewColor, 1.08);
+			// Blocks shows where the new block goes, and Dig shows the block that it takes.
+			if (previewAllowed && (activeTool == PaintTool || (activeTool == EraseTool && previewSolid)))
+				drawBlockBox(currentPose, previewPoint, activeTool == EraseTool);
+			else
+				drawCellOutline(previewPoint.x, previewPoint.y, previewPoint.z, previewSolid, previewColor, 1.08);
 			if (!previewAllowed) {
 				final markerY = previewSolid ? previewPoint.y + 1.02 : previewPoint.y + 0.08;
 				Raylib.DrawLine3D(Vector3.fromFloat(previewPoint.x + 0.1, markerY, previewPoint.z + 0.1),
@@ -3992,61 +4739,11 @@ final class CaxecraftEditorScreen {
 			}
 		}
 		Raylib.EndMode3D();
-		Raylib.EndScissorMode();
-		if (aiming && selectedObjectIndex() >= 0) {
-			final shortcutText = '${uiCatalog.text(locale, UiMessage.EditorDuplicate)}: CTRL/CMD+D  ·  ${uiCatalog.text(locale, UiMessage.EditorDelete)}: BACKSPACE';
-			Raylib.DrawRectangle(left + 8, top + height - 28, width - 16, 22, Color.rgba(8, 20, 24));
-			Raylib.DrawTextString(shortcutText, left + 14, top + height - 24, 14, CaxecraftPalette.hudText());
-		}
-		if (flowWorldPickActive()) {
-			final pickText = uiCatalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []);
-			Raylib.DrawRectangle(left + 8, top + height - 54, width - 16, 22, Color.rgba(8, 20, 24));
-			Raylib.DrawTextString(pickText, left + 14, top + height - 50, 14, CaxecraftPalette.selection());
-		}
-		if (aiming) {
-			final centerX = left + Std.int(width / 2);
-			final centerY = top + Std.int(height / 2);
-			drawBuildCrosshair(centerX, centerY);
-			drawBuildPrompt(locale, left, width, centerY, prompt);
-		}
+		if (reachable && byKeys)
+			drawBuildCrosshair(left + Std.int(width / 2), top + Std.int(height / 2));
 	}
 
-	/** Keep one accepted in-world edit visible long enough to read and Undo. */
-	function showBuildConfirmation():Void
-		buildConfirmationSeconds = 1.2;
-
-	/** Draw the exact typed action below the crosshair, or recent edit success. */
-	function drawBuildPrompt(locale:LocaleCursor, viewportLeft:Int, viewportWidth:Int, centerY:Int, prompt:EditorBuildPrompt):Void {
-		final label = if (buildConfirmationSeconds > 0.0)
-			'✓ ${uiCatalog.text(locale, UiMessage.EditorReady)}  ·  CTRL/CMD+Z ${uiCatalog.text(locale, UiMessage.EditorUndo)}'; else switch prompt {
-			case NoBuildTarget:
-				uiCatalog.text(locale, UiMessage.NoBlockInReach);
-			case TerrainBuildPrompt(canRemove, canPlace):
-				final materialControls = '[MMB] PICK  ·  [ / ] MATERIAL';
-				if (canRemove && canPlace)
-					'[LMB] ${uiCatalog.text(locale, UiMessage.EditorErase)}  ·  [RMB] ${uiCatalog.text(locale, UiMessage.EditorGround)}  ·  $materialControls'; else
-					if (canRemove) '[LMB] ${uiCatalog.text(locale, UiMessage.EditorErase)}  ·  $materialControls'; else
-						'[RMB] ${uiCatalog.text(locale, UiMessage.EditorGround)}  ·  $materialControls';
-			case SelectBuildPrompt(objectTarget):
-				if (objectTarget) '[LMB] ${uiCatalog.text(locale, UiMessage.EditorSelect)}  ·  [G] <->'; else
-					'[LMB] ${uiCatalog.text(locale, UiMessage.EditorSelect)}';
-			case CreateBuildPrompt(allowed):
-				if (allowed) '[LMB] ${immersiveToolLabel(locale, activeTool)}'; else uiCatalog.text(locale, UiMessage.PlaceBlocked);
-			case MoveBuildPrompt(allowed):
-				if (allowed) '[LMB] ✓  ·  [G / ESC] ×'; else '${uiCatalog.text(locale, UiMessage.PlaceBlocked)}  ·  [G / ESC] ×';
-		};
-		final availableWidth = viewportWidth - 32;
-		final width = availableWidth < 820 ? availableWidth : 820;
-		final left = viewportLeft + Std.int((viewportWidth - width) / 2);
-		Raylib.DrawRectangle(left, centerY + 20, width, 30, Color.rgba(8, 20, 24));
-		Raylib.DrawRectangleLines(left, centerY + 20, width, 30, CaxecraftPalette.selection());
-		final tool = immersiveToolLabel(locale, activeTool);
-		Raylib.DrawTextString('${uiCatalog.text(locale, UiMessage.EditorBuild)}  ·  $tool  ·  $label', left
-			+ 12, centerY
-			+ 27, 16, CaxecraftPalette.hudText());
-	}
-
-	/** Draw a compact high-contrast target at the captured Build ray origin. */
+	/** Mark the middle of the view, where Enter uses the chosen tool. */
 	static function drawBuildCrosshair(centerX:Int, centerY:Int):Void {
 		final shadow = Color.rgba(8, 20, 24);
 		final light = CaxecraftPalette.hudText();
@@ -4107,6 +4804,44 @@ final class CaxecraftEditorScreen {
 			case TriggerZoneGizmo: Color.rgba(210, 105, 230);
 			case StatefulObjectGizmo: Color.rgba(255, 145, 55);
 		};
+
+	/**
+	 * Draw a clear box round one block: a light line between two dark ones.
+	 *
+	 * One color alone disappears somewhere: light on sand, dark on dark stone. The
+	 * lines are thin bars and not one-pixel lines, and they grow with the distance, so
+	 * they keep about the same width on the screen. An existing block has its box
+	 * outside. The box of a new block lies inside the empty cell, because the ground
+	 * would hide its lower edge.
+	 */
+	static function drawBlockBox(eye:EditorCameraPose, point:VoxelPoint, outside:Bool):Void {
+		final x = point.x + 0.5 - eye.x;
+		final y = point.y + 0.5 - eye.y;
+		final z = point.z + 0.5 - eye.z;
+		final distance = Math.sqrt(x * x + y * y + z * z);
+		final bar = distance < 5.0 ? 0.02 : distance * 0.004;
+		final step = outside ? bar : -bar;
+		drawBoxBars(point, 1.0 + step, bar, editorColor(EditorColor.Ink));
+		drawBoxBars(point, 1.0 + step * 3.0, bar, editorColor(EditorColor.Cream));
+		drawBoxBars(point, 1.0 + step * 5.0, bar, editorColor(EditorColor.Ink));
+	}
+
+	/** Draw the twelve edges of one box round a cell as thin bars. */
+	static function drawBoxBars(point:VoxelPoint, size:Float, bar:Float, color:Color):Void {
+		final half = size * 0.5;
+		final long = c.Float32.fromFloat(size + bar);
+		final thin = c.Float32.fromFloat(bar);
+		for (corner in 0...4) {
+			final a = corner % 2 == 0 ? -half : half;
+			final b = corner < 2 ? -half : half;
+			final x = point.x + 0.5;
+			final y = point.y + 0.5;
+			final z = point.z + 0.5;
+			Raylib.DrawCube(Vector3.fromFloat(x, y + a, z + b), long, thin, thin, color);
+			Raylib.DrawCube(Vector3.fromFloat(x + a, y, z + b), thin, long, thin, color);
+			Raylib.DrawCube(Vector3.fromFloat(x + a, y + b, z), thin, thin, long, color);
+		}
+	}
 
 	/** Draw one visible solid box or a shallow empty-cell cursor. */
 	static function drawCellOutline(x:Int, y:Int, z:Int, solid:Bool, color:Color, scale:Float):Void {
@@ -4177,17 +4912,12 @@ final class CaxecraftEditorScreen {
 				notice = toolErrorNotice(error);
 				false;
 			case ToolSelectionReady(bounds):
-				switch current.select({baseRevision: current.revision(), selection: VoxelSelection(bounds)}) {
-					case SelectionApplied(_, _) | SelectionUnchanged(_, _):
-						syncSelection(current.selectedBounds());
-						detailsOpen = false;
-						invalidatePreview();
-						notice = Ready;
-						true;
-					case SelectionRejected(_, _):
-						notice = Invalid;
-						false;
+				final selected = changeSelection(VoxelSelection(bounds));
+				if (selected) {
+					detailsOpen = false;
+					invalidatePreview();
 				}
+				selected;
 			case ToolCommandReady(value):
 				switch current.mutate({baseRevision: current.revision(), mutation: Apply(value)}) {
 					case MutationApplied(_, _, _, _, _, _):
@@ -4202,6 +4932,9 @@ final class CaxecraftEditorScreen {
 						invalidatePreview();
 						notice = Ready;
 						true;
+					case MutationRejected(SecondCompanion(_), _):
+						notice = OneCompanion;
+						false;
 					case MutationRejected(_, _):
 						notice = Invalid;
 						false;
@@ -4227,7 +4960,6 @@ final class CaxecraftEditorScreen {
 	function toolErrorNotice(error:EditorError):EditorNotice {
 		return switch error {
 			case MissingEditorObjectRecipe: InvalidReason(UiMessage.EditorToolNeedsAsset);
-			case MissingEditorDialogue: InvalidReason(UiMessage.EditorToolNeedsDialogue);
 			case EditorTemplateNeedsAdjacentCell: InvalidReason(UiMessage.EditorToolNeedsAdjacentCell);
 			case EditorEnemyWaveNeedsSpace: InvalidReason(UiMessage.EditorToolNeedsWaveSpace);
 			case NoSelection: InvalidReason(UiMessage.EditorToolNeedsSelection);
@@ -4259,6 +4991,7 @@ final class CaxecraftEditorScreen {
 			flowRules = [];
 			zoneRuleLinks = [];
 			flowOverlaps = [];
+			lostTalk = null;
 			environment = null;
 			camera = null;
 			syncSelection(null);
@@ -4353,12 +5086,11 @@ final class CaxecraftEditorScreen {
 			flowRules = draft.flowRules;
 			zoneRuleLinks = draft.zoneRuleLinks;
 			flowOverlaps = draft.flowOverlaps;
+			lostTalk = draft.lostTalk;
 			final labels:Array<String> = [];
 			for (gizmo in objectGizmos)
 				labels.push(gizmo.id.text());
 			objectLabels = labels.join(";");
-			if (objectList.activeIndex() < 0 || objectList.activeIndex() >= objectGizmos.length)
-				objectList = new GuiListViewState(-1);
 			syncSelection(current.selectedBounds());
 		}
 		invalidatePreview();
@@ -4405,6 +5137,11 @@ final class CaxecraftEditorScreen {
 					case NoEditorSelection | VoxelSelection(_) | NodeSelection(_): -1;
 				};
 		};
+		// Delete, Undo, and Redo can take away the object whose name is open.
+		final named = objectNameTarget;
+		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
+			forgetObjectName();
+		markChosenRow();
 	}
 
 	/** Combine copied non-terrain details with the retained world projection. */
@@ -4421,7 +5158,8 @@ final class CaxecraftEditorScreen {
 			flowRuleCount: details.flowRuleCount,
 			flowRules: details.flowRules,
 			zoneRuleLinks: details.zoneRuleLinks,
-			flowOverlaps: details.flowOverlaps
+			flowOverlaps: details.flowOverlaps,
+			lostTalk: details.lostTalk
 		};
 	}
 
@@ -4441,6 +5179,7 @@ final class CaxecraftEditorScreen {
 			case Literal(value):
 				name.replace(value);
 			case Message(_):
+				name.clear();
 		}
 	}
 
@@ -4453,6 +5192,7 @@ final class CaxecraftEditorScreen {
 		if (current != null && current.text() == id.text())
 			return;
 		objectNameTarget = id;
+		objectNameRefused = false;
 		name.setEditing(false);
 		name.replace(id.text());
 	}
@@ -4579,9 +5319,397 @@ final class CaxecraftEditorScreen {
 		return -1;
 	}
 
-	/** Publish pilot edits through the same package save action as the toolbar. */
-	public function applyPilotSave():Bool
-		return requestSave();
+	/**
+	 * Save as a child does, with typing that was not confirmed in each kind of field.
+	 *
+	 * Every part starts from a clean saved world and leaves one. A failed part
+	 * prints its name, and the others still run.
+	 */
+	public function applyPilotSave():Bool {
+		// The last picture of this pilot shows the card library, so keep it open.
+		final openCards = flowCardLibraryTarget;
+		flowCardLibraryTarget = NoFlowCardPanel;
+		final selectedIndex = selectedObjectIndex();
+		var passed = pilotSavePart("text with a mistake", pilotSavesAroundBrokenText());
+		passed = pilotSavePart("text, then a world name", pilotSavesTextAndWorldName()) && passed;
+		passed = pilotSavePart("object name", pilotSavesObjectName()) && passed;
+		passed = pilotSavePart("rule name", pilotSavesRuleName()) && passed;
+		passed = pilotSavePart("another object", pilotKeepsNameOfOtherObject()) && passed;
+		passed = pilotSavePart("typed keys", pilotKeepsKeysInFields()) && passed;
+		passed = pilotSavePart("hidden names", pilotFreesHiddenNames()) && passed;
+		passed = pilotSavePart("window closed over More", pilotAsksOverMore()) && passed;
+		passed = pilotSavePart("focus after a question", pilotKeepsFocus()) && passed;
+		flowCardLibraryTarget = openCards;
+		if (selectedIndex >= 0)
+			selectObject(objectGizmos[selectedIndex].id);
+		focusedControl = EditorFocusTarget.Save;
+		return passed;
+	}
+
+	/** Name one failed part, then return to an ordinary screen for the next one. */
+	function pilotSavePart(name:String, passed:Bool):Bool {
+		if (!passed)
+			Sys.println('caxecraft: editor save pilot failed: $name');
+		resetTextWorkspace();
+		textWorkspaceOpen = false;
+		flowDefinitionsOpen = false;
+		cancelFlowDefinitionRename();
+		keepEditing();
+		return passed;
+	}
+
+	/** Replace the end of one source line without confirming it, as before a click on Close. */
+	function pilotTypeTextLine(prefix:String, removed:Int, suffix:String):Bool {
+		openTextWorkspace();
+		final document = textDocument;
+		final lineEditor = textLineEditor;
+		if (!textWorkspaceOpen || document == null || lineEditor == null)
+			return false;
+		final index = pilotTextLineStartingWith(document, prefix);
+		final line = document.lineAt(index);
+		if (line == null)
+			return false;
+		selectTextLine(index);
+		if (!lineEditor.replace(line.substr(0, line.length - removed) + suffix))
+			return false;
+		lineEditor.setEditing(true);
+		return true;
+	}
+
+	/** Text with a mistake cannot close, and only the rest reaches the disk. */
+	function pilotSavesAroundBrokenText():Bool {
+		if (!requestSave() || !pilotTypeTextLine("end-map", 0, " broken"))
+			return false;
+		cancelEditorAction();
+		openAssetBrowser();
+		final document = textDocument;
+		if (!textWorkspaceOpen || assetBrowserOpen || document == null || !document.isDirty() || textNotice != TextInvalid)
+			return false;
+		final staysOpen = switch saveAndLeave() {
+			case StayInEditor: textWorkspaceOpen && document.isDirty();
+			case LeaveEditor | StartTestPlay(_): false;
+		};
+		if (!staysOpen || textNotice != TextNotSaved || world.hasUnsavedChanges())
+			return false;
+		// Reset is the way out that the message names. It asks, and Escape keeps the text.
+		requestTextReset();
+		applyNavigation(NavigationCommand.Cancel);
+		if (leavePromptOpen || !document.isDirty())
+			return false;
+		requestTextReset();
+		if (!leavePromptOpen || !document.isDirty())
+			return false;
+		applyNavigation(NavigationCommand.Down);
+		applyNavigation(NavigationCommand.Confirm);
+		return textWorkspaceOpen && !isDirty() && closeTextWorkspace() && !textWorkspaceOpen;
+	}
+
+	/** Valid text is applied at Close, so a name typed later cannot replace it. */
+	function pilotSavesTextAndWorldName():Bool {
+		final current = session;
+		final name = worldName;
+		if (current == null || name == null || !name.replace("Typed first"))
+			return false;
+		name.setEditing(true);
+		// Opening the text applies the open name, so the text already holds it.
+		if (!pilotTypeTextLine("  sun ", 1, "1") || name.isEditing() || current.canonicalDraft().toString().indexOf('"Typed first"') < 0)
+			return false;
+		final document = textDocument;
+		final sun = document == null ? null : document.lineAt(textSelectedLine);
+		if (sun == null || !closeTextWorkspace() || !name.replace("Typed at last"))
+			return false;
+		name.setEditing(true);
+		if (!requestSave() || isDirty() || name.text() != "Typed at last")
+			return false;
+		final saved = current.canonicalDraft().toString();
+		return saved.indexOf('title literal "Typed at last"') >= 0 && saved.indexOf(sun.substr(0, sun.length - 1) + "1\n") >= 0;
+	}
+
+	/** A refused object name stays visible and stops every Save until it is repaired. */
+	function pilotSavesObjectName():Bool {
+		final name = objectName;
+		if (name == null || !applyPilotSelectFirstObject())
+			return false;
+		final before = objectGizmos[0].id;
+		syncObjectName(before);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		if (requestSave() || requestSave() || name.text() != "wrong name")
+			return false;
+		final named = switch notice {
+			case InvalidReason(UiMessage.EditorObjectNameRefused): true;
+			case _: false;
+		};
+		if (!named || !name.replace("repaired.name"))
+			return false;
+		name.setEditing(true);
+		if (!requestSave() || objectIndex(new ScenarioId("repaired.name")) < 0 || !name.replace(before.text()))
+			return false;
+		name.setEditing(true);
+		return requestSave() && objectIndex(before) >= 0;
+	}
+
+	/** Selecting another object applies a typed name first, and a refused name stops it. */
+	function pilotKeepsNameOfOtherObject():Bool {
+		final name = objectName;
+		if (name == null || objectGizmos.length < 2)
+			return false;
+		final before = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		selectObject(before);
+		syncObjectName(before);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		selectObject(other);
+		detailsOpen = false;
+		// The next Save shows the field again, although More Details was closed.
+		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name")
+			return false;
+		if (!name.replace("typed.name"))
+			return false;
+		name.setEditing(true);
+		selectObject(other);
+		if (objectIndex(new ScenarioId("typed.name")) < 0 || selectedObjectIndex() != objectIndex(other))
+			return false;
+		selectObject(new ScenarioId("typed.name"));
+		syncObjectName(new ScenarioId("typed.name"));
+		if (!name.replace(before.text()))
+			return false;
+		name.setEditing(true);
+		return requestSave() && objectIndex(before) >= 0;
+	}
+
+	/** A key that means "confirm" elsewhere stays with the text in every field. */
+	function pilotKeepsKeysInFields():Bool {
+		final draft = currentDraftScenario();
+		final current = session;
+		final rule = flowDefinitionName;
+		if (draft == null || current == null || rule == null || draft.flow.variables.length == 0 || !applyPilotSelectFirstObject())
+			return false;
+		syncObjectName(objectGizmos[0].id);
+		final revision = current.revision();
+		var passed = pilotFieldKeepsKeys(worldName, "typed world") && pilotFieldKeepsKeys(objectName, "typed.object");
+		openAssetBrowser();
+		passed = pilotFieldKeepsKeys(assetSearch, "typed search", false) && passed;
+		closeAssetBrowser();
+		openTextWorkspace();
+		passed = pilotFieldKeepsKeys(textLineEditor, "typed line", false) && passed;
+		resetTextWorkspace();
+		textWorkspaceOpen = false;
+		openFlowDefinitions();
+		final target = VariableDefinitionRename(draft.flow.variables[0].id);
+		beginFlowDefinitionRename(target);
+		passed = pilotFieldKeepsKeys(rule, "typed.rule") && passed;
+		// A mouse press outside the field ends typing. Cancel must still discard the name.
+		beginFlowDefinitionRename(target);
+		if (!rule.replace("typed.rule"))
+			return false;
+		rule.setEditing(false);
+		applyFlowDefinitionPanelAction(finishedNameAction(target, rule.text(), false));
+		applyFlowDefinitionPanelAction(CancelFlowDefinitionRename);
+		return passed && pilotCoveredFieldsKeepNoKeys() && current.revision() == revision;
+	}
+
+	/** A field behind a panel or behind the leave question gets no keys. */
+	function pilotCoveredFieldsKeepNoKeys():Bool {
+		final world = worldName;
+		if (world == null)
+			return false;
+		flowDefinitionsOpen = false;
+		world.setEditing(true);
+		environmentPanelOpen = true;
+		final panel = navigationForKey(KeyboardKey.Space) == NavigationCommand.Confirm;
+		environmentPanelOpen = false;
+		leavePromptOpen = true;
+		final question = navigationForKey(KeyboardKey.Space) == NavigationCommand.Confirm;
+		leavePromptOpen = false;
+		world.setEditing(false);
+		return panel && question;
+	}
+
+	/** Change the saved world a little, so that leaving has something to lose. */
+	function pilotUnsavedName():Bool {
+		final name = worldName;
+		if (name == null || !requestSave() || !name.replace(name.text() == "Typed once" ? "Typed twice" : "Typed once"))
+			return false;
+		name.setEditing(true);
+		return commitOpenNames() && isDirty();
+	}
+
+	/** Closing the window while More is open shows the question, and More takes no click through. */
+	function pilotAsksOverMore():Bool {
+		final layout = editorLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+		final x = Std.int(layout.world.width / 2);
+		final y = layout.strip.y - 20;
+		if (!pilotUnsavedName() || !worldOwns(layout, x, y))
+			return false;
+		focusedControl = EditorFocusTarget.More;
+		applyNavigation(NavigationCommand.Confirm);
+		if (!morePanelOpen || worldOwns(layout, x, y))
+			return false;
+		if (mayCloseGame() || morePanelOpen || openPanel() != LeaveQuestion || focusedControl != EditorFocusTarget.KeepEditing)
+			return false;
+		applyNavigation(NavigationCommand.Cancel);
+		return openPanel() == NoPanel && focusedControl == EditorFocusTarget.More && isDirty() && requestSave();
+	}
+
+	/** After "Keep building" and after Save, the next Enter does not ask or save again. */
+	function pilotKeepsFocus():Bool {
+		if (!pilotUnsavedName())
+			return false;
+		focusedControl = EditorFocusTarget.Back;
+		applyNavigation(NavigationCommand.Confirm);
+		if (!leavePromptOpen)
+			return false;
+		applyNavigation(NavigationCommand.Confirm);
+		if (leavePromptOpen || focusedControl != controlOfTool(activeTool))
+			return false;
+		focusedControl = EditorFocusTarget.CatalogObjectTool;
+		return requestSave() && focusedControl == EditorFocusTarget.CatalogObjectTool;
+	}
+
+	/**
+	 * Press Enter on the world name.
+	 *
+	 * The name must still be closed now, so that raygui never sees the same key. The
+	 * next real frame opens it; `applyPilotSeeNameOpen` checks that one frame later.
+	 */
+	public function applyPilotEnterName():Bool {
+		final name = worldName;
+		focusedControl = EditorFocusTarget.WorldName;
+		applyNavigation(NavigationCommand.Confirm);
+		focusedControl = initialFocus();
+		return name != null && !name.isEditing();
+	}
+
+	/** Prove that the frame after `applyPilotEnterName` opened the name, then close it unchanged. */
+	public function applyPilotSeeNameOpen():Bool {
+		final name = worldName;
+		final opened = name != null && name.isEditing();
+		if (name != null)
+			name.setEditing(false);
+		return opened;
+	}
+
+	/** An object that goes away, or a field that is not drawn, leaves no open name behind. */
+	function pilotFreesHiddenNames():Bool {
+		final name = objectName;
+		if (name == null || objectGizmos.length < 2 || !applyPilotSelectFirstObject())
+			return false;
+		final before = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		duplicateSelectedObject();
+		if (!pilotRefuseSelectedName())
+			return false;
+		// Undo removes the copy together with its refused name.
+		undo();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		// Delete does the same.
+		selectObject(before);
+		duplicateSelectedObject();
+		if (!pilotRefuseSelectedName())
+			return false;
+		deleteSelectedObject();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		// Redo removes an object that was open again after an Undo.
+		selectObject(before);
+		duplicateSelectedObject();
+		final copy = objectGizmos[selectedObjectIndex()].id;
+		deleteSelectedObject();
+		undo();
+		selectObject(copy);
+		if (!pilotRefuseSelectedName())
+			return false;
+		redo();
+		if (!pilotSelectsAndSaves(other))
+			return false;
+		selectObject(before);
+		syncObjectName(before);
+		detailsOpen = true;
+		if (!name.replace("typed.name"))
+			return false;
+		name.setEditing(true);
+		finishHiddenObjectName();
+		if (!name.isEditing())
+			return false;
+		detailsOpen = false;
+		finishHiddenObjectName();
+		final applied = objectIndex(new ScenarioId("typed.name"));
+		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		finishHiddenObjectName();
+		// A refused name brings its field back.
+		if (!detailsShown() || name.text() != "wrong name" || !name.replace(before.text()))
+			return false;
+		return requestSave() && objectIndex(before) >= 0 && !objectNameRefused;
+	}
+
+	/** Type a name that cannot be accepted, and try to save it. */
+	function pilotRefuseSelectedName():Bool {
+		final name = objectName;
+		final index = selectedObjectIndex();
+		if (name == null || index < 0)
+			return false;
+		syncObjectName(objectGizmos[index].id);
+		if (!name.replace("wrong name"))
+			return false;
+		name.setEditing(true);
+		return !requestSave() && objectNameRefused;
+	}
+
+	/** Select one object while its field is hidden. This must work, and so must Save. */
+	function pilotSelectsAndSaves(id:ScenarioId):Bool {
+		selectObject(id);
+		detailsOpen = false;
+		return selectedObjectIndex() == objectIndex(id) && requestSave();
+	}
+
+	/** Press the keys that work elsewhere in one field, then leave it with Escape. */
+	function pilotFieldKeepsKeys(field:Null<GuiTextBoxState>, value:String, escapeRestores:Bool = true):Bool {
+		if (field == null || !field.replace(value))
+			return false;
+		field.setEditing(true);
+		final keeps = navigationForKey(KeyboardKey.Space) == NavigationCommand.None && field.isEditing() && field.text() == value;
+		final escapes = navigationForKey(KeyboardKey.Escape) == NavigationCommand.None && !field.isEditing();
+		return keeps && escapes && (!escapeRestores || flowDefinitionsOpen || field.text() != value);
+	}
+
+	/** A half-typed rule name opens the leave question, and is saved when repaired. */
+	function pilotSavesRuleName():Bool {
+		final draft = currentDraftScenario();
+		final name = flowDefinitionName;
+		if (draft == null || name == null || draft.flow.variables.length == 0)
+			return false;
+		final before = draft.flow.variables[0].id;
+		openFlowDefinitions();
+		beginFlowDefinitionRename(VariableDefinitionRename(before));
+		if (!name.replace("mi regla"))
+			return false;
+		final asked = switch requestLeave() {
+			case StayInEditor: leavePromptOpen;
+			case LeaveEditor | StartTestPlay(_): false;
+		};
+		applyFlowDefinitionPanelAction(CloseFlowDefinitionPanel);
+		if (!asked || !flowDefinitionsOpen || requestSave() || name.text() != "mi regla")
+			return false;
+		final named = switch notice {
+			case InvalidReason(UiMessage.EditorRuleNameRefused): true;
+			case _: false;
+		};
+		if (!named || !name.replace("repaired.rule") || !requestSave())
+			return false;
+		final saved = currentDraftScenario();
+		if (saved != null)
+			for (variable in saved.flow.variables)
+				if (variable.id.text() == "repaired.rule")
+					return !isDirty();
+		return false;
+	}
 
 	/**
 	 * Select a layer and prove that this presentation action changed no draft state.
@@ -4703,7 +5831,7 @@ final class CaxecraftEditorScreen {
 						distance: 0.0,
 						solid: false
 					};
-					return switch terrainAction(false, true, hit) {
+					return switch terrainAction(EditorTool.PaintTool, true, false, hit) {
 						case PlaceTerrain(target): applyToolAt(EditorTool.PaintTool, target) && applyToolAt(EditorTool.SelectTool, target);
 						case NoTerrainAction | RemoveTerrain(_): false;
 					};
@@ -4715,7 +5843,8 @@ final class CaxecraftEditorScreen {
 	/** Open and search the browser while leaving its real modal visible to the pilot. */
 	public function applyPilotCatalogSearch():Bool {
 		final search = assetSearch;
-		if (projection == null || search == null)
+		// The picture before this step shows text with a mistake, which cannot close.
+		if (projection == null || search == null || !resetTextWorkspace())
 			return false;
 		search.clear();
 		assetQuery = "";
@@ -4751,7 +5880,7 @@ final class CaxecraftEditorScreen {
 			return false;
 		chooseAsset(visible[assetSelection]);
 		if (assetBrowserOpen
-			|| buildPointerState != EditorBuildPointerState.Captured
+			|| focusedControl != EditorFocusTarget.CatalogObjectTool
 			|| activeRecipeFor(EditorTool.CatalogObjectTool) == null)
 			return false;
 		var z = current.depth - 1;
@@ -4779,6 +5908,68 @@ final class CaxecraftEditorScreen {
 		return selectedObjectIndex() == 0;
 	}
 
+	/**
+	 * Click the last and the first name of the World List, then the first again.
+	 *
+	 * The pilot sets the mark as raygui leaves it after a click, and sends the
+	 * result that the pinned `GuiListView` returns. The native raygui consumer
+	 * makes real clicks and checks both facts. The end of such a click must not
+	 * press a button of the chosen thing; see `editorPictureChanged`.
+	 */
+	public function applyPilotWorldListClicks():Bool {
+		final last = objectGizmos.length - 1;
+		if (last < 1)
+			return false;
+		final focused = focusedControl;
+		for (row in [last, 0, -1]) {
+			final chosen = row < 0 ? 0 : row;
+			objectList = new GuiListViewState(row, 1);
+			applyWorldListResult(GuiResult.Changed);
+			if (selectedObjectIndex() != chosen || objectList.activeIndex() != chosen || objectList.firstVisibleIndex() != 1)
+				return false;
+		}
+		// Without a change there was no click, so another marked name chooses nothing.
+		objectList = new GuiListViewState(last, 1);
+		applyWorldListResult(GuiResult.None);
+		if (selectedObjectIndex() != 0)
+			return false;
+		markChosenRow();
+		final marked = objectList.activeIndex() == 0;
+		final rested = pilotListPressRests(last);
+		focusedControl = focused;
+		return marked && rested;
+	}
+
+	/**
+	 * Hold the mouse on the last name and say if the end of this press does nothing.
+	 *
+	 * The choice puts other buttons under the mouse. No real button is down in the
+	 * pilot, so the next reading of the mouse is the end of the press.
+	 */
+	function pilotListPressRests(last:Int):Bool {
+		final layout = editorLayout(1280, 720);
+		final listWasOpen = worldListOpen;
+		worldListOpen = true;
+		readPointer(layout);
+		pointer = nextEditorPointer(initialEditorPointer(), {
+			kind: MousePointer,
+			x: layout.details.x + 20,
+			y: layout.details.y + 200,
+			down: true,
+			secondDown: false,
+			otherFinger: false,
+			longPressWorks: false,
+			seconds: 0.016
+		}, layout.slack);
+		objectList = new GuiListViewState(last, 1);
+		applyWorldListResult(GuiResult.Changed);
+		readPointer(layout);
+		final rests = pointer.released && pointer.ignored;
+		worldListOpen = listWasOpen;
+		pointer = initialEditorPointer();
+		return rests && selectedObjectIndex() == last;
+	}
+
 	/** Select the first validated actor visual for the Orbit screenshot. */
 	public function applyPilotSelectFirstActor():Bool {
 		for (index in 0...objectVisuals.length)
@@ -4787,7 +5978,8 @@ final class CaxecraftEditorScreen {
 					setActiveTool(SelectTool);
 					selectObject(objectGizmos[index].id);
 					return selectedObjectIndex() == index;
-				case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | TriggerVolumeVisual | FallbackObjectVisual:
+				case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | CompanionVisual(_) | TriggerVolumeVisual |
+					FallbackObjectVisual:
 			}
 		return false;
 	}
@@ -4811,7 +6003,8 @@ final class CaxecraftEditorScreen {
 				switch objectVisuals[index] {
 					case ActorVisual(_, _):
 						aimed = index;
-					case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | TriggerVolumeVisual | FallbackObjectVisual:
+					case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | CompanionVisual(_) | TriggerVolumeVisual |
+						FallbackObjectVisual:
 				}
 		if (aimed < 0)
 			return false;
@@ -4830,7 +6023,7 @@ final class CaxecraftEditorScreen {
 			return false;
 		final pose = cameraPose(currentCamera);
 		if (!applyBuildObjectAction(objectAction({
-			pointerCaptured: buildPointerState == EditorBuildPointerState.Captured,
+			worldHasKeys: workspaceView == BuildView,
 			selectToolActive: activeTool == SelectTool,
 			objectSelected: true,
 			objectCanTurn: objectCanTurn(selected),
@@ -5158,16 +6351,10 @@ final class CaxecraftEditorScreen {
 		return true;
 	}
 
-	/** Capture Build through the production policy so the review frame shows direct aiming. */
-	public function applyPilotBuildCapture():Bool {
-		setBuildPointerState(nextPointerState(buildPointerState, true, true, true, false));
-		return buildPointerState == EditorBuildPointerState.Captured;
-	}
-
-	/** Select Ground and capture Build for a representative contextual terrain frame. */
+	/** Choose Blocks for a picture of the row of blocks. */
 	public function applyPilotGroundPrompt():Bool {
 		setActiveTool(PaintTool);
-		return applyPilotBuildCapture() && activeTool == PaintTool;
+		return blocksShown() && chosenBlock() >= 0;
 	}
 	#end
 }

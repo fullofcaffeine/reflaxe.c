@@ -32,7 +32,7 @@ class CPrimitiveTypeMapper {
 	public static function mapDirectNonNullable(type:Type, profile:CProfile):Null<CPrimitiveTypeMapping> {
 		return switch type {
 			case TAbstract(reference, parameters) if (parameters.length == 0):
-				final sourceType = primitiveSource(qualifiedName(reference.get()));
+				final sourceType = primitiveSource(reference.toString());
 				if (sourceType == null) {
 					null;
 				} else {
@@ -65,7 +65,7 @@ class CPrimitiveTypeMapper {
 					case _: CTReference(qualifiedName(classType), false);
 				}
 			case TEnum(reference, _):
-				CTUnsupported('enum `${qualifiedName(reference.get())}` awaits its representation-selection pass');
+				CTUnsupported('enum `${reference.toString()}` awaits its representation-selection pass');
 			case TFun(_, _):
 				CTUnsupported("function values await closure/function representation lowering");
 			case TAnonymous(_):

@@ -26,6 +26,9 @@ enum RuntimeSchemaErrorKind {
 	/** A schema array was required at this path. */
 	SchemaExpectedArray(path:String);
 
+	/** An array had fewer or more entries than its schema admits. */
+	SchemaListSize(path:String, minimum:Int, maximum:Int, actual:Int);
+
 	/** An exact object omitted one required field. */
 	SchemaMissingField(path:String, field:String);
 
@@ -216,7 +219,7 @@ final class RuntimeSchemaReader {
 	/** Check one array's count after its closed JSON kind is known. */
 	function boundedArray(node:ContentJsonNode, path:String, minimum:Int, maximum:Int, values:Array<ContentJsonNode>):Null<Array<ContentJsonNode>> {
 		if (values.length < minimum || values.length > maximum) {
-			reject(node, SchemaInvalidInvariant(path));
+			reject(node, SchemaListSize(path, minimum, maximum, values.length));
 			return null;
 		}
 		return values;

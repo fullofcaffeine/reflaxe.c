@@ -1,5 +1,6 @@
 {
   "selectedFeatures": [],
+  "reasonOwners": [],
   "directDecisions": [
     "direct-calls",
     "executable-entry-point",
@@ -57,7 +58,7 @@
   "features": [],
   "artifactDetails": [],
   "status": "analyzed-runtime-free",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "diagnosticProvenance": "direct-define:hxc_runtime_diagnostics",
   "symbols": [],
   "diagnosticMode": "off",
@@ -68,6 +69,6 @@
   "requestedPolicy": "auto",
   "defines": [],
   "planPurpose": "compiler-program",
-  "algorithm": "hxc-runtime-plan-v2",
+  "algorithm": "hxc-runtime-plan-v3",
   "policyProvenance": "profile-preset:portable"
 }

@@ -150,6 +150,11 @@ would be checking its own description of the ABI against itself. Independent
 source proves that the selected header, C/C++ language guards, archive, Raylib
 dependency, and linker order agree outside the Haxe pipeline.
 
+The C11 program also clicks rows of a real list with Raylib's event replay. A
+list view returns `GuiResult.Changed` for a click, never `GuiResult.Pressed`, and
+a click on the marked row removes the mark. An application that asks a list for
+`Pressed` never sees a click.
+
 Caxecraft's build command uses the same provisioner and keeps the resulting
 archive in a content-derived cache. Generated application C is compiled with
 both pinned include directories and linked in this order:

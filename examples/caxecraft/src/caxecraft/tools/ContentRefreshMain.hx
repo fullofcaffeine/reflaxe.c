@@ -1,13 +1,19 @@
 package caxecraft.tools;
 
 import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
-import caxecraft.content.ContentPackageRefresh.ContentRefreshError;
 import caxecraft.content.ContentPackageRefresh.ContentRefreshPlan;
 import caxecraft.content.ContentPackageRefresh.ContentRefreshResult;
+import caxecraft.content.ContentPackageRefresh.contentRefreshErrorText;
 import caxecraft.content.ContentPackageRefresh.planContentPackageRefresh;
 import caxecraft.content.ContentRefreshPublisher.ContentRefreshPublication;
 import caxecraft.content.ContentRefreshPublisher.publishContentRefresh;
 import caxecraft.content.ContentPackageStore;
+import caxecraft.content.ContentPackageManifest;
+import caxecraft.content.ContentPackageManifest.ContentPackageManifestReadResult;
+import caxecraft.content.ContentPackageManifest.decodeContentPackageManifest;
+import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
+import caxecraft.tools.UiCatalogUse.uiCatalogUse;
+import sys.FileSystem;
 
 /**
  * Checks or refreshes Caxecraft package metadata after a content edit.
@@ -61,9 +67,10 @@ final class ContentRefreshMain {
 				return 2;
 			case PackageStoreOpened(value): value;
 		};
+		showHints(store, root, manifest);
 		final plan = switch planContentPackageRefresh(store, manifest, level, null) {
 			case ContentRefreshRejected(error):
-				Sys.stderr().writeString('content-refresh: ${describe(error)}\n');
+				Sys.stderr().writeString('content-refresh: ${contentRefreshErrorText(error)}\n');
 				return 2;
 			case ContentRefreshReady(value): value;
 		};
@@ -88,6 +95,46 @@ final class ContentRefreshMain {
 		};
 	}
 
+	/**
+	 * Name maps that the package does not list, and show how full the text catalog is.
+	 *
+	 * This runs before planning, so a refused catalog still shows its counts. An
+	 * unreadable file prints nothing here, because the plan names that problem.
+	 * A hint does not change the exit status: a new map can be unfinished work.
+	 */
+	static function showHints(store:ContentPackageStore, root:String, manifestPath:String):Void {
+		final manifest = switch store.read(manifestPath) {
+			case PackageBytesRejected(_): return;
+			case PackageBytesRead(content):
+				switch decodeContentPackageManifest(content.bytes) {
+					case ContentPackageManifestRejected(_): return;
+					case ContentPackageManifestReady(value): value;
+				}
+		};
+		for (path in unlistedMaps(root, manifest))
+			Sys.stderr().writeString('content-refresh: hint: the package does not list $path; the game cannot use it without an entry in $manifestPath\n');
+		for (index in 0...manifest.entryCount()) {
+			final entry = manifest.entryAt(index);
+			switch entry.kind {
+				case LocalizationCatalog:
+					final path = entry.logicalPath.text();
+					final uses = switch store.read(path) {
+						case PackageBytesRejected(_): null;
+						case PackageBytesRead(content): uiCatalogUse(content.bytes);
+					};
+					if (uses == null)
+						continue;
+					Sys.println('content-refresh: $path: ${[for (use in uses) use.text()].join(", ")}');
+					for (use in uses) {
+						final warning = use.warning();
+						if (warning != null)
+							Sys.stderr().writeString('content-refresh: warning: $path: $warning\n');
+					}
+				case _:
+			}
+		}
+	}
+
 	/** Show each changed path and its old and new byte counts. */
 	static function showPlan(plan:ContentRefreshPlan):Void {
 		for (index in 0...plan.fileCount()) {
@@ -97,23 +144,49 @@ final class ContentRefreshMain {
 		}
 	}
 
-	/** Convert one closed planning error into an actionable command message. */
-	static function describe(error:ContentRefreshError):String
-		return switch error {
-			case SourceRejected(path, reason): '$path could not be read: ${Std.string(reason)}';
-			case PackageRejected(detail): 'the package manifest is invalid: $detail';
-			case CampaignRejected(path, detail): '$path is invalid: $detail';
-			case PackageGraphRejected(detail): 'the package graph is inconsistent: $detail';
-			case ContentPackRejected(detail): 'the content pack is invalid: $detail';
-			case LevelRejected(path, detail): '$path is invalid: $detail';
-			case UnknownLevel(path): 'the campaign does not own level $path';
-			case ReplacementNeedsLevel: "an in-memory replacement requires one level path";
-		};
-
 	/** Show one usage error and the complete supported command form. */
 	static function usage(error:String):Int {
 		Sys.stderr().writeString('content-refresh: $error\n');
 		Sys.stderr().writeString("usage: ContentRefreshMain [--check] [--package-root DIR] [--manifest PATH] [--level PATH]\n");
 		return 2;
 	}
+}
+
+/**
+ * Find map files that lie beside the listed maps but have no entry.
+ *
+ * The search covers the top folders of the listed maps, for example `scenarios`, and
+ * everything inside them. The planner cannot do this: it reads a package by path, and a
+ * package can also be one archive without folders.
+ */
+function unlistedMaps(root:String, manifest:ContentPackageManifest):Array<String> {
+	final listed = new Map<String, Bool>();
+	final folders:Array<String> = [];
+	for (index in 0...manifest.entryCount()) {
+		final entry = manifest.entryAt(index);
+		switch entry.kind {
+			case Level:
+				final path = entry.logicalPath.text();
+				listed.set(path, true);
+				final top = path.split("/")[0];
+				if (top != path && folders.indexOf(top) < 0)
+					folders.push(top);
+			case _:
+		}
+	}
+	final found:Array<String> = [];
+	for (folder in folders)
+		collectUnlistedMaps(root, folder, listed, found);
+	found.sort((left, right) -> left < right ? -1 : left > right ? 1 : 0);
+	return found;
+}
+
+/** Search one folder and the folders inside it. */
+private function collectUnlistedMaps(root:String, path:String, listed:Map<String, Bool>, found:Array<String>):Void {
+	final file = '$root/$path';
+	if (FileSystem.exists(file) && FileSystem.isDirectory(file)) {
+		for (name in FileSystem.readDirectory(file))
+			collectUnlistedMaps(root, '$path/$name', listed, found);
+	} else if (StringTools.endsWith(path, ".caxemap") && !listed.exists(path))
+		found.push(path);
 }

@@ -67,6 +67,8 @@ extern class Raygui {
 
 	public static function GuiSetAlpha(alpha:c.Float32):Void;
 
+	public static function GuiSetFont(font:raylib.raw.Font):Void;
+
 	public static function GuiSetState(state:c.Int32):Void;
 
 	public static function GuiSetStyle(control:c.Int32, property:c.Int32, value:c.Int32):Void;

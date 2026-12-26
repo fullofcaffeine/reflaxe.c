@@ -148,7 +148,10 @@ uses no runtime. Read it in this order:
    compiler program. `analyzed-native-seed-features` belongs only to independent
    native fixtures.
 3. `rootReasons` answers *why*. Each record names the feature, exact operation,
-   semantic kind, typed surface, normalized source span, and any safe alternative.
+   semantic kind, typed surface, owning Haxe declaration, source places, and any
+   safe alternative. `reasonOwners` gives the file and first line of each owner.
+   A place such as `+3:12..+3:40` counts lines from that first line; see
+   [stable reason names](runtime-feature-planning.md#stable-reason-names).
 4. `selectedFeatures` answers *what*. `root: true` identifies direct semantic
    requests; `root: false` identifies propagated dependencies. `reasonIds`
    links both back to `rootReasons`.
@@ -797,6 +800,20 @@ together. Records with collector-managed children use the separate
 assignments that replace a map owned by a field still require their own typed
 lifetime contracts.
 
+<!-- hxrt-feature:gc-iterator -->
+### `gc-iterator`
+
+An Array whose elements can refer to collected objects belongs to the garbage
+collector. For example, `nodes.iterator()` can be returned from a function after
+the last other reference to `nodes` is gone. The collector counts no references,
+so it would free the Array while the iterator still reads it.
+
+This feature creates the same live cursor as `iterator` and registers the Array
+as one exact root. The last release of the iterator removes the root. The next
+collection can then free the Array. If the root cannot be registered, creation
+returns the error and publishes no iterator. The compiler selects this feature
+only for a collector-owned Array; other Arrays keep the plain cursor.
+
 <!-- hxrt-feature:gc-string-map -->
 ### `gc-string-map`
 
@@ -1031,6 +1048,7 @@ them.
 | `include/hxrt/array.h`, `src/array.c` | Compiler-selectable resizable typed storage, shared Array identity, and element lifecycle. |
 | `include/hxrt/int_map.h`, `src/int_map.c` | Compiler-selectable Int-keyed shared `Map<Int, Bool>` storage with exact unboxed keys, values, and membership. |
 | `include/hxrt/iterator.h`, `src/iterator.c` | Compiler-selectable typed map snapshots and live Array cursors with one position shared by all standard Haxe Iterator aliases. |
+| `include/hxrt/gc_iterator.h`, `src/gc_iterator.c` | Compiler-selectable live Array cursors that keep a collector-owned Array rooted. |
 | `include/hxrt/string_map.h`, `src/string_map.c` | Compiler-selectable String-keyed shared map storage with copied keys and exact unboxed values. |
 | `include/hxrt/typed_map.h`, `src/typed_map.c` | Compiler-selectable exact-layout storage shared by ObjectMap identity and EnumValueMap recursive-value specializations. |
 | `include/hxrt/bytes.h`, `src/bytes.c` | Compiler-selectable fixed-length mutable byte storage, shared identity, checked ranges, and overlap-safe copying. |

@@ -468,7 +468,7 @@ final class EditorSession {
 							terrain = TerrainChanged;
 					}
 				case _:
-					switch reduceCommand(staged.scenario, command, {settings: settings, worldGridEditable: staged.worldGridEditable}) {
+					switch reduceCommand(staged.scenario, command, {settings: settings, worldGridEditable: staged.worldGridEditable, registry: registry}) {
 						case ReductionRejected(error): return StageRejected(error);
 						case ReductionReady(reduction):
 							switch captureReduction(reduction.scenario, staged.worldGridEditable) {
@@ -569,7 +569,7 @@ final class EditorSession {
 				return restorePlayable(before);
 			case _:
 		}
-		return switch reduceCommand(before.scenario, command, {settings: settings, worldGridEditable: before.worldGridEditable}) {
+		return switch reduceCommand(before.scenario, command, {settings: settings, worldGridEditable: before.worldGridEditable, registry: registry}) {
 			case ReductionRejected(error): EditRejected(error);
 			case ReductionReady(reduction):
 				final terrainHistory = terrainHistoryForCommand(before.scenario, command);

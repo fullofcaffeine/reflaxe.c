@@ -88,17 +88,15 @@ function editorAssetHelp(entry:EditorAssetEntry, locale:LocaleCursor):String
 	Project every currently admitted terrain and placeable object recipe.
 
 	Air is intentionally absent because Erase already owns that operation. The
-	registry order is canonical, and category order is fixed above, so filters
+	registry order is canonical, blocks follow their own `editorOrder`, and category
+	order is fixed above, so filters
 	and controller navigation remain deterministic on Eval and generated C.
 **/
 function availableEditorAssets(registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog):Array<EditorAssetEntry> {
 	final result:Array<EditorAssetEntry> = [];
-	for (index in 0...registry.blockCount()) {
-		final id = registry.blockIdAt(index);
-		if (id != null && id.text() != registry.airBlockId().text())
-			result.push(contentEntry(catalog, TerrainAssets, id, TerrainAssetThumbnail(registry.blockStorageCode(id)), PaintTerrainAsset(id),
-				"terrain-" + localId(id)));
-	}
+	for (id in registry.editorBlockIds())
+		result.push(contentEntry(catalog, TerrainAssets, id, TerrainAssetThumbnail(registry.blockStorageCode(id)), PaintTerrainAsset(id),
+			"terrain-" + localId(id)));
 	for (index in 0...registry.itemCount()) {
 		final id = registry.itemIdAt(index);
 		if (id != null)
@@ -108,6 +106,11 @@ function availableEditorAssets(registry:RuntimeContentRegistry, catalog:RuntimeU
 		final id = registry.npcIdAt(index);
 		if (id != null)
 			result.push(contentObjectEntry(registry, catalog, NpcAssets, id, EditorNpc(id), "npc-" + localId(id)));
+	}
+	for (index in 0...registry.companionCount()) {
+		final id = registry.companionIdAt(index);
+		if (id != null)
+			result.push(contentObjectEntry(registry, catalog, NpcAssets, id, EditorEnemy(id), "companion-" + localId(id)));
 	}
 	for (index in 0...registry.enemyCount()) {
 		final id = registry.enemyIdAt(index);

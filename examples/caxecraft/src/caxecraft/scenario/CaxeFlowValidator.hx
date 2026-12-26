@@ -154,6 +154,13 @@ final class CaxeFlowValidator {
 		}
 	}
 
+	/**
+		Check one condition and everything inside it.
+
+		A missing thing is reported with its own name, as in events and actions. The
+		editor needs that name to tell a creator which thing the rule still uses.
+		`InvalidRule` stays for a condition that is wrong in itself.
+	**/
 	function validatePredicate(owner:ScenarioId, coordinate:ScenarioCoordinate, event:FlowEvent, value:FlowPredicate, depth:Int):Void {
 		if (depth > ScenarioLimits.MAX_PREDICATE_DEPTH) {
 			context.addAtCoordinate(InvalidRule(owner), coordinate);
@@ -175,25 +182,34 @@ final class CaxeFlowValidator {
 				if (!context.registry.hasState(state))
 					context.addAtCoordinate(UnresolvedContent(state), coordinate);
 			case ObjectStateIs(id, state):
-				if (!context.hasStatefulObject(id))
-					context.addAtCoordinate(InvalidRule(owner), coordinate);
+				final known = context.hasStatefulObject(id);
+				if (!known)
+					invalidReference(owner, coordinate, "condition.stateful-object", id, "stateful-object");
 				if (!context.registry.hasState(state))
 					context.addAtCoordinate(UnresolvedContent(state), coordinate);
-				else if (!context.statefulObjectHasState(id, state))
+				else if (known && !context.statefulObjectHasState(id, state))
 					context.addAtCoordinate(InvalidRule(owner), coordinate);
 			case InventoryHas(id, item, _, quantity):
-				if (!context.hasObject(id) || quantity < 0)
+				if (!context.hasObject(id))
+					invalidReference(owner, coordinate, "condition.inventory-owner", id, "object");
+				if (quantity < 0)
 					context.addAtCoordinate(InvalidRule(owner), coordinate);
 				if (!context.registry.hasItem(item))
 					context.addAtCoordinate(UnresolvedContent(item), coordinate);
 			case ObjectiveIs(id, _):
 				if (!context.hasObjective(id))
-					context.addAtCoordinate(InvalidRule(owner), coordinate);
+					invalidReference(owner, coordinate, "condition.objective", id, "objective");
 			case NearObject(actor, objectId, maximum):
-				if (!context.hasObject(actor) || !context.hasObject(objectId) || maximum < 0)
+				if (!context.hasObject(actor))
+					invalidReference(owner, coordinate, "condition.near-actor", actor, "object");
+				if (!context.hasObject(objectId))
+					invalidReference(owner, coordinate, "condition.near-object", objectId, "object");
+				if (maximum < 0)
 					context.addAtCoordinate(InvalidRule(owner), coordinate);
 			case EventActorIs(actor):
-				if (!flowEventSupportsActor(event) || !context.hasObject(actor))
+				if (!context.hasObject(actor))
+					invalidReference(owner, coordinate, "condition.event-actor", actor, "object");
+				if (!flowEventSupportsActor(event))
 					context.addAtCoordinate(InvalidRule(owner), coordinate);
 			case EventSweptIs(_):
 				if (!flowEventSupportsSwept(event))

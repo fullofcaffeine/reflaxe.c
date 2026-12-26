@@ -4,9 +4,6 @@ import caxecraft.editor.EditorViewport.EditorTool;
 import caxecraft.editor.EditorWorldViewport.EditorWorldHit;
 import caxecraft.editor.EditorWorldViewport.EditorObjectGizmo;
 import caxecraft.editor.EditorWorldViewport.absolute;
-import caxecraft.editor.EditorFocus.EditorFocusMove;
-import caxecraft.editor.EditorFocus.EditorFocusTarget;
-import caxecraft.editor.EditorFocus.moveFocus;
 import caxecraft.scenario.ScenarioGeometry.VoxelPoint;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioWorld.BlockPaletteEntry;
@@ -15,32 +12,16 @@ import caxecraft.scenario.ScenarioWorld.BlockPaletteEntry;
  * Owns the small device-neutral interaction policy for direct 3D editing.
  *
  * The native screen still translates Raylib events at the application edge.
- * These functions decide when Build owns pointer look, what the number keys
- * select, which controls keyboard focus visits, and what direct terrain or
- * object input does. The native screen converts the result into an ordinary
+ * These functions decide what the number keys select, and what a tap on a block
+ * or a key for an object does. The native screen converts the result into an ordinary
  * editor command. This separation lets the Eval probe protect the input rules
  * without imitating an operating-system mouse or keyboard.
  */
-/** Whether the Build camera or the surrounding editor controls own the pointer. */
-enum abstract EditorBuildPointerState(Int) {
-	var Released = 0;
-	var Captured = 1;
-}
-
-/** One direct activation from a visible Build hotbar slot. */
+/** One direct activation of a numbered tool on the workbench. */
 enum EditorBuildHotbarAction {
 	NoBuildHotbarAction;
 	SelectBuildHotbarTool(tool:EditorTool);
 	OpenBuildAssetBrowser;
-}
-
-/** Pixel geometry shared by Build hotbar drawing and released-pointer input. */
-typedef EditorBuildHotbarLayout = {
-	final left:Int;
-	final top:Int;
-	final slotWidth:Int;
-	final slotHeight:Int;
-	final gap:Int;
 }
 
 /** One direct terrain action, or no action when the target is not safe. */
@@ -50,12 +31,12 @@ enum EditorBuildTerrainAction {
 	PlaceTerrain(point:VoxelPoint);
 }
 
-/** Player-visible meaning of the next captured Build gesture. */
+/** Player-visible meaning of the next tap in the world. */
 enum EditorBuildPrompt {
-	/** The crosshair has no editable world target. */
+	/** The pointer has no editable world target. */
 	NoBuildTarget;
 
-	/** Ground mode can remove, place, or do both at the current target. */
+	/** Blocks and Dig can remove, place, or do both at the current target. */
 	TerrainBuildPrompt(canRemove:Bool, canPlace:Bool);
 
 	/** Select mode points at terrain or at one authored object. */
@@ -125,7 +106,6 @@ enum EditorObjectShortcutAction {
 typedef EditorObjectShortcutInput = {
 	final inputAvailable:Bool;
 	final buildActive:Bool;
-	final pointerCaptured:Bool;
 	final selectToolActive:Bool;
 	final objectSelected:Bool;
 	final objectHeld:Bool;
@@ -136,14 +116,14 @@ typedef EditorObjectShortcutInput = {
 /**
  * Admit one copy or delete key edge only when the active editor view owns it.
  *
- * Plan accepts precise selection shortcuts without pointer capture. Build
- * requires captured Select mode and rejects shortcuts during a hold. Duplicate
+ * Plan accepts the shortcuts with every tool. Build requires the Hand and
+ * rejects shortcuts during a hold. Duplicate
  * wins if both keys start together, so one frame creates at most one revision.
  */
 function objectShortcutAction(input:EditorObjectShortcutInput):EditorObjectShortcutAction {
 	if (!input.inputAvailable || !input.objectSelected)
 		return NoObjectShortcut;
-	if (input.buildActive && (!input.pointerCaptured || !input.selectToolActive || input.objectHeld))
+	if (input.buildActive && (!input.selectToolActive || input.objectHeld))
 		return NoObjectShortcut;
 	if (input.duplicatePressed)
 		return DuplicateSelectedObject;
@@ -171,8 +151,7 @@ function objectGrabCandidate(selected:Null<ScenarioId>, hovered:Null<ScenarioId>
 /**
  * Start, retain, or cancel one selected-object grab without editing the draft.
  *
- * The stable ID must remain selected and Build must retain captured Select
- * input. Pressing Grab a second time cancels. This value owns no transform, so
+ * The stable ID must remain selected and the Hand must stay the active tool. Pressing Grab a second time cancels. This value owns no transform, so
  * aiming cannot create revisions or stale document copies.
  */
 function nextObjectGrab(current:EditorBuildObjectGrab, eligible:Null<ScenarioId>, grabPressed:Bool, cancelPressed:Bool):EditorBuildObjectGrab {
@@ -202,7 +181,9 @@ function objectPlacementDelta(gizmo:EditorObjectGizmo, target:VoxelPoint):VoxelP
 
 /** One frame of device-independent input for a selected object in Build. */
 typedef EditorBuildObjectInput = {
-	final pointerCaptured:Bool;
+	/** True when no field, panel, or lost window focus takes the keys. */
+	final worldHasKeys:Bool;
+
 	final selectToolActive:Bool;
 	final objectSelected:Bool;
 	final objectCanTurn:Bool;
@@ -216,44 +197,22 @@ typedef EditorBuildObjectInput = {
 }
 
 /**
- * Resolve one Build pointer transition from a normalized input edge.
+ * Convert one finished tap into one exact terrain edit.
  *
- * A focused click captures only while Build is active. Cancel, focus loss, or
- * switching to Plan always releases. The caller compares the old and new value
- * before changing the native cursor, so steady frames have no windowing effect.
+ * With Blocks, a tap puts a block into the empty cell before the target. With Dig,
+ * a tap takes the target away. The second mouse button is a shortcut for Dig while
+ * Blocks is chosen, so no work depends on it. A missing target gives no edit.
  */
-function nextPointerState(current:EditorBuildPointerState, buildActive:Bool, windowFocused:Bool, capturePressed:Bool,
-		cancelPressed:Bool):EditorBuildPointerState {
-	if (!buildActive || !windowFocused || cancelPressed)
-		return Released;
-	if (current == Released && capturePressed)
-		return Captured;
-	return current;
-}
-
-/** True when direct Build input replaces the desktop editor controls. */
-function immersiveWorkspaceActive(buildActive:Bool, pointerCaptured:Bool):Bool
-	return buildActive && pointerCaptured;
-
-/** Return to direct world control after a valid asset choice only in Build. */
-function pointerStateAfterAssetChoice(buildActive:Bool):EditorBuildPointerState
-	return buildActive ? Captured : Released;
-
-/**
- * Convert the two terrain mouse buttons into one exact edit.
- *
- * The primary button removes the solid under the crosshair. The secondary
- * button places ground in the empty cell before that solid. Primary wins if
- * both buttons start in one frame. A missing target produces no edit.
- */
-function terrainAction(primaryPressed:Bool, secondaryPressed:Bool, hit:Null<EditorWorldHit>):EditorBuildTerrainAction {
+function terrainAction(tool:EditorTool, tapped:Bool, secondTapped:Bool, hit:Null<EditorWorldHit>):EditorBuildTerrainAction {
 	if (hit == null)
 		return NoTerrainAction;
-	if (primaryPressed && hit.solid)
-		return RemoveTerrain(hit.point);
-	if (secondaryPressed && hit.placement != null)
-		return PlaceTerrain(hit.placement);
-	return NoTerrainAction;
+	final placement = hit.placement;
+	return switch tool {
+		case PaintTool if (tapped && placement != null): PlaceTerrain(placement);
+		case PaintTool if (secondTapped && hit.solid): RemoveTerrain(hit.point);
+		case EraseTool if (tapped && hit.solid): RemoveTerrain(hit.point);
+		case _: NoTerrainAction;
+	};
 }
 
 /**
@@ -266,7 +225,7 @@ function terrainAction(primaryPressed:Bool, secondaryPressed:Bool, hit:Null<Edit
  * Up, Right, Down, then Left; a simultaneous turn waits for another key edge.
  */
 function objectAction(input:EditorBuildObjectInput):EditorBuildObjectAction {
-	if (!input.pointerCaptured || !input.selectToolActive || !input.objectSelected)
+	if (!input.worldHasKeys || !input.selectToolActive || !input.objectSelected)
 		return NoObjectAction;
 	final horizontalMagnitude = absolute(input.lookX) + absolute(input.lookZ);
 	if (horizontalMagnitude > 0.000001 && (input.upPressed || input.rightPressed || input.downPressed || input.leftPressed)) {
@@ -289,7 +248,7 @@ function objectAction(input:EditorBuildObjectInput):EditorBuildObjectAction {
 	return NoObjectAction;
 }
 
-/** True when Build uses direct remove and place controls for the Ground tool. */
+/** True for the two tools that change blocks. */
 function usesDirectTerrainControls(tool:EditorTool):Bool {
 	return switch tool {
 		case PaintTool | EraseTool: true;
@@ -298,29 +257,26 @@ function usesDirectTerrainControls(tool:EditorTool):Bool {
 }
 
 /**
- * Map the five visible creation cards to direct Build hotbar slots.
+ * Map the four large tools of the workbench to the number keys 1 to 4.
  *
- * One terrain card owns both mouse buttons, so Build does not expose a separate
- * Erase mode. Plan keeps the precise Paint and Erase cards. Fill remains an
- * advanced selection action. Values outside the visible range return `null`.
+ * Checkpoint, trigger, and Fill have no number, because the screen shows them in
+ * other places. A number outside the workbench returns `null`.
  */
 function toolForBuildHotbarSlot(slot:Int):Null<EditorTool> {
 	return switch slot {
 		case 1: SelectTool;
 		case 2: PaintTool;
-		case 3: CheckpointTool;
+		case 3: EraseTool;
 		case 4: CatalogObjectTool;
-		case 5: TriggerZoneTool;
 		case _: null;
 	};
 }
 
 /**
- * Give a direct slot press the same meaning as its visible creation card.
+ * Give a number key the same meaning as its visible tool.
  *
- * The object slot opens discovery instead of silently reusing an old choice.
- * Wheel cycling deliberately keeps using `cycleBuildHotbarTool`, so creators
- * can move between placement tools without an unexpected modal interruption.
+ * Things opens the list instead of silently reusing an old choice. The mouse
+ * wheel uses `cycleBuildHotbarTool`, so it never opens a panel.
  */
 function buildHotbarAction(slot:Int):EditorBuildHotbarAction {
 	final tool = toolForBuildHotbarSlot(slot);
@@ -329,52 +285,23 @@ function buildHotbarAction(slot:Int):EditorBuildHotbarAction {
 	return tool == CatalogObjectTool ? OpenBuildAssetBrowser : SelectBuildHotbarTool(tool);
 }
 
-/** Fit the five Build slots at the bottom center of the current window. */
-function buildHotbarLayout(screenWidth:Int, screenHeight:Int, inset:Int):EditorBuildHotbarLayout {
-	final gap = 8;
-	final availableWidth = screenWidth - inset * 2 - 40;
-	final fittedWidth = Std.int((availableWidth - gap * 4) / 5);
-	final slotWidth = fittedWidth < 1 ? 1 : fittedWidth < 170 ? fittedWidth : 170;
-	final barWidth = slotWidth * 5 + gap * 4;
-	return {
-		left: Std.int((screenWidth - barWidth) / 2),
-		top: screenHeight - inset - 78,
-		slotWidth: slotWidth,
-		slotHeight: 42,
-		gap: gap
-	};
-}
-
-/** Return the visible slot under one screen point, or zero outside the cards. */
-function buildHotbarSlotAt(layout:EditorBuildHotbarLayout, x:Int, y:Int):Int {
-	if (y < layout.top || y >= layout.top + layout.slotHeight || x < layout.left)
-		return 0;
-	final stride = layout.slotWidth + layout.gap;
-	final relativeX = x - layout.left;
-	final slotIndex = Std.int(relativeX / stride);
-	if (slotIndex < 0 || slotIndex >= 5 || relativeX - slotIndex * stride >= layout.slotWidth)
-		return 0;
-	return slotIndex + 1;
-}
-
-/** Move by one visible Build hotbar slot and wrap at either end. */
+/** Move by one tool of the workbench and wrap at either end. */
 function cycleBuildHotbarTool(tool:EditorTool, direction:Int):EditorTool {
-	if (direction == 0)
-		return normalizeBuildTool(tool);
 	var slot = switch tool {
 		case SelectTool: 1;
-		case PaintTool | EraseTool | FillTool: 2;
-		case CheckpointTool: 3;
-		case CatalogObjectTool: 4;
-		case TriggerZoneTool: 5;
+		case PaintTool | FillTool: 2;
+		case EraseTool: 3;
+		case CheckpointTool | CatalogObjectTool | TriggerZoneTool: 4;
 	};
+	if (direction == 0)
+		return tool;
 	slot += direction > 0 ? 1 : -1;
 	if (slot < 1)
-		slot = 5;
-	else if (slot > 5)
+		slot = 4;
+	else if (slot > 4)
 		slot = 1;
 	final next = toolForBuildHotbarSlot(slot);
-	return next == null ? normalizeBuildTool(tool) : next;
+	return next == null ? tool : next;
 }
 
 /**
@@ -442,18 +369,4 @@ private function containsBuildPaletteCode(palette:Array<BlockPaletteEntry>, code
 		if (entry.code == code)
 			return true;
 	return false;
-}
-
-/** Replace Plan's hidden Erase mode with Build's direct terrain mode. */
-function normalizeBuildTool(tool:EditorTool):EditorTool
-	return tool == EraseTool ? PaintTool : tool;
-
-/** Keep semantic focus on a control that the Build shelf shows. */
-function normalizeBuildFocus(focus:EditorFocusTarget):EditorFocusTarget
-	return focus == EraseTool ? GroundTool : focus;
-
-/** Move through the shared focus order and skip Plan's hidden Erase card. */
-function moveBuildFocus(current:EditorFocusTarget, direction:EditorFocusMove):EditorFocusTarget {
-	final next = moveFocus(current, direction);
-	return next == EraseTool ? moveFocus(next, direction) : next;
 }

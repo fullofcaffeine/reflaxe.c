@@ -120,6 +120,7 @@ import reflaxe.c.lowering.CBodyFunctionReplayCache.CBodyFunctionReplayEnumReason
 import reflaxe.c.lowering.CBodyFunctionReplayCache.CBodyFunctionReplayIdentity;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperPlan;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperSelection;
+import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwner;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveSemantics;
 import reflaxe.c.semantics.CPrimitiveTypes;
@@ -309,6 +310,9 @@ class CBodyRuntimeRequirement {
 	public final position:Null<Position>;
 	public final kind:String;
 
+	/** The Haxe declaration that the reason belongs to; `null` until its body is complete. */
+	public var owner(default, null):Null<RuntimeReasonOwner> = null;
+
 	/**
 		Semantic ordering key: feature, operation, surface, then source span.
 
@@ -327,6 +331,18 @@ class CBodyRuntimeRequirement {
 		this.position = position;
 		this.kind = kind;
 		this.sortKey = featureId + "\x00" + operationId + "\x00" + surface + "\x00" + source.display();
+	}
+
+	/**
+		Record the owning declaration and return this requirement.
+
+		Lowering code creates requirements deep inside one body, where the owner is
+		always the same. The place that collects finished bodies and types knows it,
+		so it is set there once instead of being passed to every creation site.
+	**/
+	public function ownedBy(owner:RuntimeReasonOwner):CBodyRuntimeRequirement {
+		this.owner = owner;
+		return this;
 	}
 }
 
@@ -506,7 +522,9 @@ class CBodyLowering {
 		// Fail closed before lowering: a throw cannot yet travel from a called
 		// body to a caller's catch in every case Haxe allows, so such a call
 		// would compile to C that aborts where Haxe catches (haxe_c-53k.10).
+		final throwAnalysisTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationThrowAnalysis);
 		final escapingThrows = analyzeEscapingThrows(inputs, constructorInputs, initializers);
+		CPhaseTiming.stopDetail(throwAnalysisTimer);
 		final crossFunctionCatch = escapingThrows.unsupported;
 		if (crossFunctionCatch != null) {
 			throw new CBodyLoweringError(HxcIRDiagnostic.unsupportedTypedAstNode(Std.string(context.profile), crossFunctionCatch.node,
@@ -514,9 +532,14 @@ class CBodyLowering {
 				crossFunctionCatch.position);
 		}
 		final dispatchGraph = inputDispatch == null ? CBodyDispatchGraph.empty() : inputDispatch;
-		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract,
-			programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile));
+		final stringScanTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationStringScan);
+		final createsStrings = programCreatesStrings(inputFunctions, inputGlobals, inputInitializers, inputConstructors, context.profile);
+		CPhaseTiming.stopDetail(stringScanTimer);
+		final aggregateRegistry = new CBodyAggregateRegistry(context, typedProgram, typedContract, createsStrings);
+		final recordBorrowTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationRecordBorrows);
 		final mutableAggregateBorrowPlan = MutableAggregateBorrowPlanner.plan(context, inputs, constructorInputs, dispatchGraph);
+		CPhaseTiming.stopDetail(recordBorrowTimer);
+		final functionSignatureTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFunctions);
 		final prepared:Array<PreparedBodyFunction> = [];
 		final preparedById:Map<String, PreparedBodyFunction> = [];
 		for (input in inputs) {
@@ -527,7 +550,11 @@ class CBodyLowering {
 			prepared.push(fn);
 			preparedById.set(fn.irId, fn);
 		}
+		CPhaseTiming.stopDetail(functionSignatureTimer);
+		final dispatchTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationDispatch);
 		final preparedDispatch:CPreparedBodyDispatch = new CBodyDispatchPreparer(context, dispatchGraph, aggregateRegistry).prepare();
+		CPhaseTiming.stopDetail(dispatchTimer);
+		final constructorTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationConstructors);
 		final constructorSignaturesById:Map<String, PreparedConstructorSignature> = [];
 		for (input in constructorInputs) {
 			final constructorPreparer = new ConstructorPreparer(context, input, aggregateRegistry);
@@ -562,9 +589,13 @@ class CBodyLowering {
 			prepared.push(fn);
 			preparedById.set(fn.irId, fn);
 		}
+		CPhaseTiming.stopDetail(constructorTimer);
 		final globalRegistry = new BodyGlobalRegistry(context, inputGlobals == null ? [] : inputGlobals, deferredInitializersByGlobal);
 		final dynamicRegistry = new CBodyDynamicRegistry(context);
+		final borrowRefinementTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationBorrowRefinement);
 		BorrowContractRefiner.refine(prepared, preparedById);
+		CPhaseTiming.stopDetail(borrowRefinementTimer);
+		final functionLiteralTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFunctionLiterals);
 		final functionLiterals = new FunctionLiteralRegistry(context, aggregateRegistry);
 		for (fn in prepared.copy())
 			functionLiterals.discover(fn, preparedById);
@@ -586,6 +617,8 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("synchronous callback adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		CPhaseTiming.stopDetail(functionLiteralTimer);
+		final enumAdapterTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationEnumAdapters);
 		final enumConstructorAdapters = new EnumConstructorAdapterRegistry(context, aggregateRegistry);
 		for (fn in prepared)
 			enumConstructorAdapters.discover(fn, functionLiterals);
@@ -594,13 +627,18 @@ class CBodyLowering {
 				throw new CBodyEmissionError(("enum-constructor adapter collides with semantic function `" + adapter.irId + "`"));
 			preparedById.set(adapter.irId, adapter);
 		}
+		CPhaseTiming.stopDetail(enumAdapterTimer);
+		final fieldReplacementTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationFieldReplacement);
 		final fieldReplacement = new CBodyFieldReplacement();
 		for (fn in prepared)
 			fieldReplacement.discover(fn.bodyExpression, fn.role.match(PBRConstructor(_)));
+		CPhaseTiming.stopDetail(fieldReplacementTimer);
+		final builderTimer = CPhaseTiming.startDetail(CDTHxcIRPreparationBuilders);
 		final builders:Array<FunctionBuilder> = [];
 		for (fn in prepared)
 			builders.push(new FunctionBuilder(context, fn, preparedById, constructorSignaturesById, globalRegistry, aggregateRegistry, dynamicRegistry,
 				enumConstructorAdapters, functionLiterals, preparedDispatch, fieldReplacement, throwCanLeave(fn, escapingThrows)));
+		CPhaseTiming.stopDetail(builderTimer);
 		CPhaseTiming.stopDetail(functionPreparationTimer);
 		CPhaseTiming.stopProgressDetail(Std.string(CDTHxcIRFunctionPreparation));
 		// Representation is a whole-program decision. Discover local typed containers
@@ -875,58 +913,75 @@ class CBodyLowering {
 		CPhaseTiming.setCounter(CPCounterCASTFunctions, lowered.length);
 		CPhaseTiming.stop(castBodyTimer);
 		final runtimeRequirements:Array<CBodyRuntimeRequirement> = [];
+		final reasonOwnersByFunction:Map<String, RuntimeReasonOwner> = [];
 		for (item in built) {
-			for (requirement in item.runtimeRequirements) {
-				runtimeRequirements.push(requirement);
-			}
+			final owner = reasonOwnerOf(item.prepared);
+			reasonOwnersByFunction.set(item.ir.id, owner);
+			for (requirement in item.runtimeRequirements)
+				runtimeRequirements.push(requirement.ownedBy(owner));
 		}
+		// One representation serves every use of a library type. Its reason belongs
+		// to that type, because the first module that uses it can change.
+		function shared(libraryType:String):RuntimeReasonOwner
+			return new RuntimeReasonOwner(libraryType, null);
 		for (array in preparedArrays) {
 			final feature = array.managedByCollector ? "gc" : "array";
 			runtimeRequirements.push(new CBodyRuntimeRequirement(feature, "managed-type-representation",
-				"ordinary Haxe Array<T> shared container representation", array.source, array.position));
+				"ordinary Haxe Array<T> shared container representation", array.source, array.position).ownedBy(shared("Array")));
 		}
 		for (iterator in retainedIterators) {
 			runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", "managed-type-representation",
-				"standard Haxe Iterator<T> shared cursor representation", iterator.source, iterator.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, iterator.element.irType, iterator.source, iterator.position,
+				"standard Haxe Iterator<T> shared cursor representation", iterator.source, iterator.position).ownedBy(shared("Iterator")));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, shared("Iterator"), iterator.element.irType, iterator.source, iterator.position,
 				"standard Haxe Iterator element carrier");
 		}
 		for (map in preparedStringMaps) {
 			runtimeRequirements.push(new CBodyRuntimeRequirement("string-map", "managed-type-representation",
-				"ordinary Haxe Map<String, V> shared hash-table representation", map.source, map.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.value.irType, map.source, map.position, "ordinary Haxe StringMap value carrier");
+				"ordinary Haxe Map<String, V> shared hash-table representation", map.source, map.position).ownedBy(shared("haxe.ds.StringMap")));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, shared("haxe.ds.StringMap"), map.value.irType, map.source, map.position,
+				"ordinary Haxe StringMap value carrier");
 		}
 		for (map in preparedIntMaps)
 			runtimeRequirements.push(new CBodyRuntimeRequirement("int-map", "managed-type-representation",
-				"ordinary Haxe Map<Int, Bool> shared membership-table representation", map.source, map.position));
+				"ordinary Haxe Map<Int, Bool> shared membership-table representation", map.source, map.position).ownedBy(shared("haxe.ds.IntMap")));
 		for (map in preparedTypedMaps) {
+			final owner = shared(map.libraryType());
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-				("ordinary Haxe " + (map.featureId()) + " exact typed table object"), map.source, map.position));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.key.irType, map.source, map.position,
+				("ordinary Haxe " + (map.featureId()) + " exact typed table object"), map.source, map.position).ownedBy(owner));
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, owner, map.key.irType, map.source, map.position,
 				("ordinary Haxe " + (map.featureId()) + " key carrier"));
-			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, map.value.irType, map.source, map.position,
+			collectDeclarationTypeRuntimeRequirements(runtimeRequirements, owner, map.value.irType, map.source, map.position,
 				("ordinary Haxe " + (map.featureId()) + " value carrier"));
 		}
 		for (value in preparedEnums)
 			if (value.collectorNode())
 				runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-					("recursive Haxe enum `" + value.haxePath + "` shared traced node"), value.source, null));
+					("recursive Haxe enum `" + value.haxePath + "` shared traced node"), value.source,
+					null).ownedBy(new RuntimeReasonOwner(value.haxePath, value.source)));
 		for (value in preparedClasses) {
 			if (!value.managedByCollector)
 				continue;
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "managed-type-representation",
-				("escaping Haxe class `" + value.haxePath + "` stable identity"), value.source, null));
+				("escaping Haxe class `" + value.haxePath + "` stable identity"), value.source, null).ownedBy(owner));
 			runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "class-object-header",
-				("escaping Haxe class `" + value.haxePath + "` exact object layout"), value.source, null));
+				("escaping Haxe class `" + value.haxePath + "` exact object layout"), value.source, null).ownedBy(owner));
 		}
 		for (bytes in preparedBytes)
 			runtimeRequirements.push(new CBodyRuntimeRequirement("bytes", "managed-type-representation",
-				"ordinary haxe.io.Bytes shared fixed-length binary storage", bytes.source, bytes.position));
+				"ordinary haxe.io.Bytes shared fixed-length binary storage", bytes.source, bytes.position).ownedBy(shared("haxe.io.Bytes")));
 		collectDeclarationRuntimeRequirements(runtimeRequirements, preparedAggregates, preparedEnums, preparedClasses);
 		for (module in validatedProgram.modules)
 			for (fn in module.functions) {
-				for (root in publishedManagedRoots(fn))
-					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source, null));
+				final roots = publishedManagedRoots(fn);
+				if (roots.length == 0)
+					continue;
+				final owner = reasonOwnersByFunction.get(fn.id);
+				if (owner == null)
+					throw new CBodyEmissionError("managed root frame of `" + fn.id + "` has no prepared Haxe declaration");
+				for (root in roots)
+					runtimeRequirements.push(new CBodyRuntimeRequirement("gc", "root-frame", "compiler-emitted exact managed root frame", root.source,
+						null).ownedBy(owner));
 			}
 		runtimeRequirements.sort(compareRuntimeRequirements);
 		CPhaseTiming.setCounter(CPCounterRuntimeRequirements, runtimeRequirements.length);
@@ -984,34 +1039,49 @@ class CBodyLowering {
 	 */
 	static function collectDeclarationRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, aggregates:Array<CPreparedBodyAggregate>,
 			enums:Array<CPreparedBodyEnumInstance>, classes:Array<CPreparedBodyClass>):Void {
-		for (aggregate in aggregates)
+		final recordOwners:Map<String, Bool> = [];
+		for (aggregate in aggregates) {
+			final owner = new RuntimeReasonOwner(aggregate.reasonOwnerId(), aggregate.source);
+			if (aggregate.isSourceRecord()) {
+				// The owner name holds only a part of the shape digest. Two shapes
+				// under one name would mix their reasons, so that stops the build.
+				if (recordOwners.exists(owner.id))
+					throw new CBodyEmissionError('two different record shapes share the reason owner `${owner.id}`');
+				recordOwners.set(owner.id, true);
+			}
 			for (field in aggregate.fields)
-				collectDeclarationTypeRuntimeRequirements(output, field.type.irType, field.source, null, ("closed Haxe record field `" + field.name + "`"));
-		for (value in enums)
+				collectDeclarationTypeRuntimeRequirements(output, owner, field.type.irType, field.source, null,
+					("closed Haxe record field `" + field.name + "`"));
+		}
+		for (value in enums) {
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			for (tagCase in value.cases)
 				for (payload in tagCase.payload)
-					collectDeclarationTypeRuntimeRequirements(output, payload.storageType(), payload.source, null,
+					collectDeclarationTypeRuntimeRequirements(output, owner, payload.storageType(), payload.source, null,
 						("Haxe enum `" + value.haxePath + "` payload `" + tagCase.name + "." + payload.name + "`"));
-		for (value in classes)
+		}
+		for (value in classes) {
+			final owner = new RuntimeReasonOwner(value.haxePath, value.source);
 			for (field in value.fields)
-				collectDeclarationTypeRuntimeRequirements(output, field.type.irType, field.source, null,
+				collectDeclarationTypeRuntimeRequirements(output, owner, field.type.irType, field.source, null,
 					("Haxe class `" + value.haxePath + "` field `" + field.name + "`"));
+		}
 	}
 
 	/** Add the direct runtime carriers nested in one stored source type. */
-	static function collectDeclarationTypeRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, type:HxcIRTypeRef, source:HxcSourceSpan,
-			position:Null<Position>, surface:String):Void {
+	static function collectDeclarationTypeRuntimeRequirements(output:Array<CBodyRuntimeRequirement>, owner:RuntimeReasonOwner, type:HxcIRTypeRef,
+			source:HxcSourceSpan, position:Null<Position>, surface:String):Void {
 		switch type {
 			case IRTString:
-				output.push(new CBodyRuntimeRequirement("string-literal", "type-carrier", surface, source, position, "runtime-representation"));
+				output.push(new CBodyRuntimeRequirement("string-literal", "type-carrier", surface, source, position, "runtime-representation").ownedBy(owner));
 			case IRTManagedString:
-				output.push(new CBodyRuntimeRequirement("string", "type-carrier", surface, source, position, "runtime-representation"));
+				output.push(new CBodyRuntimeRequirement("string", "type-carrier", surface, source, position, "runtime-representation").ownedBy(owner));
 			case IRTPointer(pointee, _) | IRTNullable(pointee, _) | IRTFixedArray(pointee, _, _) | IRTSpan(pointee, _):
-				collectDeclarationTypeRuntimeRequirements(output, pointee, source, position, surface);
+				collectDeclarationTypeRuntimeRequirements(output, owner, pointee, source, position, surface);
 			case IRTFunction(parameters, result):
 				for (parameter in parameters)
-					collectDeclarationTypeRuntimeRequirements(output, parameter, source, position, surface);
-				collectDeclarationTypeRuntimeRequirements(output, result, source, position, surface);
+					collectDeclarationTypeRuntimeRequirements(output, owner, parameter, source, position, surface);
+				collectDeclarationTypeRuntimeRequirements(output, owner, result, source, position, surface);
 			case _:
 		}
 	}
@@ -1127,9 +1197,11 @@ class CBodyLowering {
 	static function typedExpressionReplayText(expression:TypedExpr, fallbackPath:String):String {
 		final spans:Array<String> = [];
 		function visit(value:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			spans.push(HaxeSourceSpan.fromPosition(value.pos, fallbackPath).display());
 			TypedExprTools.iter(value, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(expression);
 		return replayPart(canonicalTypedExpressionText(expression)) + replayPart(spans.join("\n"));
 	}
@@ -1686,6 +1758,18 @@ class CBodyLowering {
 	static function compareRuntimeRequirements(left:CBodyRuntimeRequirement, right:CBodyRuntimeRequirement):Int
 		return compareUtf8(left.sortKey, right.sortKey);
 
+	/**
+		Name the Haxe declaration that owns the runtime reasons of one body.
+
+		Every generic copy of a function gives the same answer, because the name
+		and the position are those of the source declaration.
+	**/
+	public static function reasonOwnerOf(fn:PreparedBodyFunction):RuntimeReasonOwner {
+		final known = fn.reasonOwner;
+		return known != null ? known : new RuntimeReasonOwner(fn.declarationPath + "." + fn.fieldName,
+			HaxeSourceSpan.fromPosition(fn.sourcePosition, fn.sourcePath));
+	}
+
 	public static function functionId(declarationPath:String, fieldName:String):String
 		return 'function.$declarationPath.$fieldName';
 
@@ -1773,6 +1857,7 @@ class CBodyLowering {
 		function visit(expression:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			final creates = switch expression.expr {
 				case TCall(callee, arguments):
 					isStringFromCharCode(callee)
@@ -1794,6 +1879,7 @@ class CBodyLowering {
 			}
 			TypedExprTools.iter(expression, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(root);
 		return found;
 	}
@@ -1815,7 +1901,7 @@ class CBodyLowering {
 	public static function isEnumStringPlanningType(type:Type):Bool
 		return switch TypeTools.follow(type) {
 			case TEnum(_, _): true;
-			case TAbstract(reference, _): final value = reference.get(); value.pack.length == 0 && value.name == "EnumValue";
+			case TAbstract(reference, _): reference.toString() == "EnumValue";
 			case TInst(reference, _): switch reference.get().kind {
 					case KTypeParameter(constraints): Lambda.exists(constraints, isEnumStringPlanningType);
 					case _: false;
@@ -1826,10 +1912,13 @@ class CBodyLowering {
 	/** Recognize map calls that publish owned String values or String fields. */
 	static function isMapOwnedStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); final method = field.get()
-					.name; owner.pack.join(".") == "haxe.ds" && ((owner.name == "IntMap" && method == "toString")
-					|| ((owner.name == "ObjectMap" || owner.name == "EnumValueMap") && method == "toString")
-					|| (owner.name == "StringMap" && (method == "toString" || method == "keys" || method == "keyValueIterator")));
+			case TField(_, FInstance(reference, _, field)):
+				final method = field.toString();
+				switch reference.toString() {
+					case "haxe.ds.IntMap" | "haxe.ds.ObjectMap" | "haxe.ds.EnumValueMap": method == "toString";
+					case "haxe.ds.StringMap": method == "toString" || method == "keys" || method == "keyValueIterator";
+					case _: false;
+				}
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isMapOwnedStringCall(inner);
 			case _: false;
@@ -1839,8 +1928,7 @@ class CBodyLowering {
 	/** Recognize the pinned core `Array.join` instance method. */
 	static function isArrayJoinCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "Array" && field.get()
-					.name == "join";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "Array" && field.toString() == "join";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isArrayJoinCall(inner);
 			case _:
@@ -1857,10 +1945,8 @@ class CBodyLowering {
 	 */
 	static function isStringBufferToStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "StringBuf" && field.get()
-					.name == "toString";
-			case TField(_, FClosure(reference, field)) if (reference != null): final owner = reference.c.get(); owner.pack.length == 0 && owner.name == "StringBuf" && field.get()
-					.name == "toString";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "StringBuf" && field.toString() == "toString";
+			case TField(_, FClosure(reference, field)) if (reference != null): reference.c.toString() == "StringBuf" && field.toString() == "toString";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringBufferToStringCall(inner);
 			case _:
@@ -1878,14 +1964,8 @@ class CBodyLowering {
 	 */
 	static function isBytesStringCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)):
-				final owner = reference.get();
-				final name = field.get().name;
-				owner.pack.length == 2
-				&& owner.pack[0] == "haxe"
-				&& owner.pack[1] == "io"
-				&& owner.name == "Bytes"
-				&& (name == "getString" || name == "toString" || name == "toHex");
+			case TField(_, FInstance(reference, _, field)): final name = field.toString(); reference.toString() == "haxe.io.Bytes" && (name == "getString"
+					|| name == "toString" || name == "toHex");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isBytesStringCall(inner);
 			case _:
@@ -1896,8 +1976,7 @@ class CBodyLowering {
 	/** Recognize the pinned standard library's exact static scalar constructor. */
 	public static function isStringFromCharCode(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FStatic(reference, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "String" && field.get()
-					.name == "fromCharCode";
+			case TField(_, FStatic(reference, field)): reference.toString() == "String" && field.toString() == "fromCharCode";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringFromCharCode(inner);
 			case _:
@@ -1908,8 +1987,7 @@ class CBodyLowering {
 	/** Recognize the pinned core instance method that publishes a fresh String. **/
 	static function isStringToLowerCaseCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FInstance(reference, _, field)): final owner = reference.get(); owner.pack.length == 0 && owner.name == "String" && field.get()
-					.name == "toLowerCase";
+			case TField(_, FInstance(reference, _, field)): reference.toString() == "String" && field.toString() == "toLowerCase";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringToLowerCaseCall(inner);
 			case _:
@@ -1920,9 +1998,8 @@ class CBodyLowering {
 	/** Recognize standard calls that format a concrete value as text. */
 	static function isStringFormattingCall(expression:TypedExpr):Bool {
 		return switch expression.expr {
-			case TField(_, FStatic(reference, field)): final owner = reference.get(); final method = field.get()
-					.name; owner.pack.length == 0 && ((owner.name == "Std" && method == "string")
-					|| (owner.name == "Sys" && method == "println"));
+			case TField(_, FStatic(reference, field)): final owner = reference.toString(); (owner == "Std" && field.toString() == "string") || (owner == "Sys"
+					&& field.toString() == "println");
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _):
 				isStringFormattingCall(inner);
 			case _:
@@ -2358,6 +2435,14 @@ private typedef PreparedBodyFunction = {
 		plans of its method calls carry that function's ID. `null` means `irId`.
 	**/
 	final ?dispatchOwnerId:String;
+
+	/**
+		Haxe declaration that owns the runtime reasons of this body.
+
+		Only a body without its own Haxe declaration supplies it: a local function
+		or a callback adapter. `null` means the declaration of this body.
+	**/
+	final ?reasonOwner:RuntimeReasonOwner;
 }
 
 private enum PreparedBodyRole {
@@ -2584,6 +2669,7 @@ private class EnumConstructorAdapterRegistry {
 	/** Discover constructor values with the callback context proven by the source prepass. */
 	public function discover(owner:PreparedBodyFunction, functionLiterals:FunctionLiteralRegistry):Void {
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TCall(callee, arguments):
 					if (enumConstructor(callee) == null)
@@ -2596,6 +2682,7 @@ private class EnumConstructorAdapterRegistry {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(owner.bodyExpression);
 	}
 
@@ -2728,7 +2815,8 @@ private class EnumConstructorAdapterRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			reasonOwner: new RuntimeReasonOwner(enumValue.haxePath, enumValue.source)
 		};
 		byId.set(id, prepared);
 		casesById.set(id, tagCase);
@@ -2937,6 +3025,7 @@ private class FunctionLiteralRegistry {
 	**/
 	public function discover(owner:PreparedBodyFunction, functionsById:Map<String, PreparedBodyFunction>):Void {
 		function visit(expression:TypedExpr, expected:Null<CBodyValueType>):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 					require(expression, owner, expected);
@@ -2963,6 +3052,7 @@ private class FunctionLiteralRegistry {
 					TypedExprTools.iter(expression, child -> visit(child, null));
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(owner.bodyExpression, null);
 	}
 
@@ -3105,7 +3195,8 @@ private class FunctionLiteralRegistry {
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
 			closureEnvironment: closureEnvironment,
-			dispatchOwnerId: dispatchOwnerId(owner)
+			dispatchOwnerId: dispatchOwnerId(owner),
+			reasonOwner: CBodyLowering.reasonOwnerOf(owner)
 		};
 		byKey.set(key, prepared);
 		expectedByKey.set(baseKey, expected);
@@ -3247,7 +3338,8 @@ private class FunctionLiteralRegistry {
 			functionRequest: request,
 			parameterRequests: parameterRequests,
 			mutableAggregateIdentityIds: [],
-			closureEnvironment: null
+			closureEnvironment: null,
+			reasonOwner: CBodyLowering.reasonOwnerOf(target)
 		};
 		staticAdaptersById.set(id, prepared);
 		staticAdapterTargetsById.set(id, target);
@@ -3367,6 +3459,7 @@ private class FunctionLiteralRegistry {
 			owned.set(argument.v.id, true);
 		var nested = false;
 		function collect(current:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch current.expr {
 				case TFunction(_):
 					nested = true;
@@ -3395,6 +3488,7 @@ private class FunctionLiteralRegistry {
 		final positionsById:Map<Int, Position> = [];
 		var capturesSelf = false;
 		function inspect(current:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch current.expr {
 				case TFunction(_):
 				case TLocal(variable) if (!owned.exists(variable.id)):
@@ -3438,8 +3532,7 @@ private class FunctionLiteralRegistry {
 			case TField(_, FStatic(classReference, fieldReference)):
 				if (fieldReference.get().params.length != 0)
 					return null;
-				final owner = classReference.get();
-				final target = functionsById.get(CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name));
+				final target = functionsById.get(CBodyLowering.functionId(classReference.toString(), fieldReference.toString()));
 				return target == null
 					|| target.parameters.length != arguments.length ? null : target.parameters.map(parameter -> parameter.mapping);
 			case _:
@@ -3516,7 +3609,7 @@ private class FunctionLiteralRegistry {
 
 	static function isRestType(type:Type):Bool
 		return switch TypeTools.follow(type) {
-			case TAbstract(reference, _) if (reference.get().pack.join(".") == "haxe" && reference.get().name == "Rest"): true;
+			case TAbstract(reference, _) if (reference.toString() == "haxe.Rest"): true;
 			case _: false;
 		};
 
@@ -3653,8 +3746,10 @@ private class MutableAggregateBorrowPlanner {
 		for (input in constructors)
 			add(functionInfo(input.id, input, input.declarationPath + ".new", input.baseConstructorId));
 
-		for (info in ordered)
+		for (info in ordered) {
+			CPhaseTiming.recordBodyWalk();
 			discoverAliases(info.input, info.body, info.aliases);
+		}
 		for (info in ordered)
 			discoverFacts(context, info, byId, dispatch);
 
@@ -3846,6 +3941,7 @@ private class MutableAggregateBorrowPlanner {
 
 	/** Build exact local-alias components in source order and ignore nested bodies. */
 	static function discoverAliases(input:MutableAggregateBorrowInput, expression:TypedExpr, aliases:Map<Int, Int>):Void {
+		CPhaseTiming.recordNodeVisit();
 		switch expression.expr {
 			case TFunction(_):
 			case TVar(variable, initializer):
@@ -3934,6 +4030,7 @@ private class MutableAggregateBorrowPlanner {
 				});
 		}
 		visit = function(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 					for (captured in capturedRoots(expression, info.aliases))
@@ -4003,6 +4100,7 @@ private class MutableAggregateBorrowPlanner {
 					TypedExprTools.iter(expression, visit);
 			}
 		};
+		CPhaseTiming.recordBodyWalk();
 		visit(info.body);
 	}
 
@@ -4104,6 +4202,7 @@ private class MutableAggregateBorrowPlanner {
 	static function capturedRoots(expression:TypedExpr, aliases:Map<Int, Int>):Array<Int> {
 		final found:Array<Int> = [];
 		function visit(value:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch value.expr {
 				case TLocal(variable):
 					final root = aliases.get(variable.id);
@@ -4390,8 +4489,7 @@ private class FunctionPreparer {
 
 	static function isRestType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.name == "Rest" && (abstractType.pack.join(".") == "haxe"
-					|| abstractType.pack.join(".") == "haxe.extern");
+			case TAbstract(reference, _): reference.toString() == "haxe.Rest" || reference.toString() == "haxe.extern.Rest";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				if (definition.name == "Rest" && definition.pack.join(".") == "haxe.extern") {
@@ -4409,8 +4507,7 @@ private class FunctionPreparer {
 
 	static function isBorrowedSpanType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.pack.join(".") == "c" && (abstractType.name == "Span"
-					|| abstractType.name == "ConstSpan");
+			case TAbstract(reference, _): reference.toString() == "c.Span" || reference.toString() == "c.ConstSpan";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				isBorrowedSpanType(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
@@ -4425,7 +4522,7 @@ private class FunctionPreparer {
 	/** Distinguish the mutable `Span` return, which this lifetime slice rejects. */
 	static function borrowedSpanIsMutable(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final abstractType = reference.get(); abstractType.pack.join(".") == "c" && abstractType.name == "Span";
+			case TAbstract(reference, _): reference.toString() == "c.Span";
 			case TType(reference, parameters):
 				final definition = reference.get();
 				borrowedSpanIsMutable(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
@@ -4452,6 +4549,7 @@ private class FunctionPreparer {
 		function visit(expression:TypedExpr):Void {
 			if (!safe)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TCall(callee, arguments) if (isDirectParameterValue(callee, compilerId)):
 					callCount++;
@@ -4465,6 +4563,7 @@ private class FunctionPreparer {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return safe && callCount > 0;
 	}
@@ -4487,6 +4586,7 @@ private class FunctionPreparer {
 		function visit(expression:TypedExpr):Void {
 			if (!safe)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TVar(_, initializer) if (initializer != null && isDirectParameterValue(initializer, compilerId)):
 					safe = false;
@@ -4517,6 +4617,7 @@ private class FunctionPreparer {
 			if (safe)
 				TypedExprTools.iter(expression, visit);
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return safe && (retained || forwardedToConstructor);
 	}
@@ -4548,6 +4649,7 @@ private class FunctionPreparer {
 		function visit(value:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch value.expr {
 				case TLocal(variable) if (variable.id == compilerId):
 					found = true;
@@ -4707,7 +4809,8 @@ private class BorrowContractRefiner {
 			functionRequest: fn.functionRequest,
 			parameterRequests: fn.parameterRequests,
 			mutableAggregateIdentityIds: fn.mutableAggregateIdentityIds,
-			closureEnvironment: fn.closureEnvironment
+			closureEnvironment: fn.closureEnvironment,
+			reasonOwner: fn.reasonOwner
 		};
 }
 
@@ -4866,8 +4969,7 @@ private class ConstructorPreparer {
 
 	static function isRestType(type:Type):Bool {
 		return switch type {
-			case TAbstract(reference, _): final value = reference.get(); value.name == "Rest" && (value.pack.join(".") == "haxe"
-					|| value.pack.join(".") == "haxe.extern");
+			case TAbstract(reference, _): reference.toString() == "haxe.Rest" || reference.toString() == "haxe.extern.Rest";
 			case TType(reference, parameters): final definition = reference.get(); definition.name == "Rest" && definition.pack.join(".") == "haxe.extern" ? true : isRestType(TypeTools.applyTypeParameters(definition.type,
 					definition.params, parameters));
 			case TMono(reference): final resolved = reference.get(); resolved != null && isRestType(resolved);
@@ -5423,6 +5525,7 @@ private class FunctionBuilder {
 				case _:
 			}
 		function visit(expression:TypedExpr, inCallback:Bool):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TBinop(OpAssign | OpAssignOp(_), target, _) | TUnop(OpIncrement | OpDecrement, _, target) if (inCallback):
 					record(target, expression.pos);
@@ -5431,6 +5534,7 @@ private class FunctionBuilder {
 			final nested = inCallback || expression.expr.match(TFunction(_));
 			TypedExprTools.iter(expression, child -> visit(child, nested));
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body, false);
 		return found;
 	}
@@ -5447,6 +5551,7 @@ private class FunctionBuilder {
 	static function directParameterMutations(body:TypedExpr, parameterIds:Map<Int, Bool>):Map<Int, TypedExpr> {
 		final found:Map<Int, TypedExpr> = [];
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TFunction(_):
 				case TBinop(OpAssign, target, _) | TBinop(OpAssignOp(_), target, _):
@@ -5459,6 +5564,7 @@ private class FunctionBuilder {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(body);
 		return found;
 	}
@@ -5549,8 +5655,7 @@ private class FunctionBuilder {
 		function hasReachableStaticTarget(callee:TypedExpr):Bool {
 			final baseId = switch unwrapExpression(callee).expr {
 				case TField(_, FStatic(classReference, fieldReference)):
-					final owner = classReference.get();
-					CBodyLowering.functionId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+					CBodyLowering.functionId(classReference.toString(), fieldReference.toString());
 				case _: null;
 			};
 			if (baseId == null)
@@ -5561,6 +5666,7 @@ private class FunctionBuilder {
 		}
 
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			switch expression.expr {
 				case TVar(variable, initializer):
 					if (initializer != null) {
@@ -5676,6 +5782,7 @@ private class FunctionBuilder {
 			}
 		}
 
+		CPhaseTiming.recordBodyWalk();
 		visit(prepared.bodyExpression);
 		for (comparison in comparisons) {
 			final leftTypes = possibleDynamicTypes(comparison.left, comparison.leftAdapter);
@@ -6210,8 +6317,8 @@ private class FunctionBuilder {
 		return switch applyCurrentSpecialization(type) {
 			case TDynamic(_): true;
 			// `Any` is `Dynamic` without field access, and C stores both the same way.
-			case TAbstract(reference, []) if (reference.get().name == "Any" && reference.get().pack.length == 0): true;
-			case TAbstract(reference, [inner]) if (reference.get().name == "Null" && reference.get().pack.length == 0):
+			case TAbstract(reference, []) if (reference.toString() == "Any"): true;
+			case TAbstract(reference, [inner]) if (reference.toString() == "Null"):
 				isDynamicSourceType(inner, depth + 1);
 			case TMono(reference): final resolved = reference.get(); resolved != null && isDynamicSourceType(resolved, depth + 1);
 			case TLazy(resolve): isDynamicSourceType(resolve(), depth + 1);
@@ -6230,8 +6337,10 @@ private class FunctionBuilder {
 		order: all uses of one nominal class see the same direct or collector-backed
 		representation.
 	**/
-	public function discoverManagedRepresentations():Void
+	public function discoverManagedRepresentations():Void {
+		CPhaseTiming.recordBodyWalk();
 		discoverManagedExpression(prepared.bodyExpression);
+	}
 
 	/**
 		Remove stack-borrow restrictions after a class gains collector ownership.
@@ -6275,6 +6384,7 @@ private class FunctionBuilder {
 			case PBRFunction | PBRConstructor(_) | PBRClassInitializer:
 		}
 		function visit(expression:TypedExpr):Void {
+			CPhaseTiming.recordNodeVisit();
 			// `trace(value)` includes compiler-created source metadata whose Array
 			// is not application data. Match the representation prepass and inspect
 			// only the user value that ordinary trace lowering consumes.
@@ -6318,8 +6428,7 @@ private class FunctionBuilder {
 					// Haxe static field instead belongs to the program's global set.
 					// Discovering it here gives a replayed load the same destination
 					// that authoritative body construction would register.
-					final owner = classReference.get();
-					final globalId = BodyGlobalRegistry.globalId(owner.pack.concat([owner.name]).join("."), fieldReference.get().name);
+					final globalId = BodyGlobalRegistry.globalId(classReference.toString(), fieldReference.toString());
 					if (imported == null && globalRegistry.admittedForReplayPrepass(globalId))
 						globalRegistry.require(classReference, fieldReference, expression, unsupportedAt);
 				case _:
@@ -6405,6 +6514,7 @@ private class FunctionBuilder {
 					TypedExprTools.iter(expression, visit);
 			}
 		}
+		CPhaseTiming.recordBodyWalk();
 		visit(prepared.bodyExpression);
 	}
 
@@ -6516,6 +6626,7 @@ private class FunctionBuilder {
 	}
 
 	function discoverManagedExpression(expression:TypedExpr):Void {
+		CPhaseTiming.recordNodeVisit();
 		// `trace(value)` arrives from Haxe as `haxe.Log.trace(value, info)`. The
 		// second argument is compiler-built source metadata; custom trace values are
 		// nested inside it as an Array. The trace lowerer validates that metadata and
@@ -6685,9 +6796,11 @@ private class FunctionBuilder {
 		final expressionPositions = if (sourcePlan == null) {
 			final positions:Array<Position> = [];
 			function visit(expression:TypedExpr):Void {
+				CPhaseTiming.recordNodeVisit();
 				positions.push(expression.pos);
 				TypedExprTools.iter(expression, visit);
 			}
+			CPhaseTiming.recordBodyWalk();
 			visit(prepared.sourceExpression);
 			positions;
 		} else {
@@ -8150,6 +8263,7 @@ private class FunctionBuilder {
 		function visit(candidate:TypedExpr):Void {
 			if (found)
 				return;
+			CPhaseTiming.recordNodeVisit();
 			switch candidate.expr {
 				case TLocal(variable) if (variable.id == compilerId):
 					found = true;
@@ -14737,7 +14851,12 @@ private class FunctionBuilder {
 		final arrayResult = resultMapping.arrayValue();
 		final managedArrayResult = arrayResult != null && !arrayResult.managedByCollector;
 		final managedBytesResult = resultMapping.bytesValue() != null;
-		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedEnumResult != null;
+		// Copying the C struct of a record does not create owners for the managed
+		// fields inside it. Its retain helper does, so each branch can give the
+		// join one complete record owner.
+		final aggregateResult = resultMapping.aggregateValue();
+		final managedAggregateResult = aggregateResult != null && aggregateResult.managedLifetime;
+		final managedCarrierResult = managedStringResult || managedArrayResult || managedBytesResult || managedAggregateResult || managedEnumResult != null;
 		final branchInitializesResult = conditionalDirectValue(resultMapping);
 		final tracedDirectResult = branchInitializesResult && resultMapping.containsCollectorManagedReference();
 		final referenceResult = joinsCollectorReference(resultMapping);
@@ -14746,6 +14865,7 @@ private class FunctionBuilder {
 			&& resultMapping.irType != IRTManagedString
 			&& !managedArrayResult
 			&& !managedBytesResult
+			&& !managedAggregateResult
 			&& optionalResult == null
 			&& managedEnumResult == null
 			&& !branchInitializesResult
@@ -14834,6 +14954,8 @@ private class FunctionBuilder {
 			freshManagedArrayValueIds.set(loaded.id, true);
 		if (managedBytesResult)
 			freshManagedBytesValueIds.set(loaded.id, true);
+		if (managedAggregateResult)
+			freshManagedAggregateValueIds.set(loaded.id, true);
 		if (managedStringResult)
 			freshManagedStringValueIds.set(loaded.id, true);
 		if (managedStringResult)
@@ -14853,6 +14975,9 @@ private class FunctionBuilder {
 	 */
 	function appendManagedCarrierAcquire(localId:String, value:LoweredValue, mapping:CBodyValueType, managedEnum:Null<CPreparedBodyEnumInstance>,
 			source:HxcSourceSpan, position:Position, role:String):Void {
+		// Retaining a record keeps its counted fields alive, but not an object
+		// that the record only borrows through an interface field.
+		rejectOwnedClassBorrow(value, position, role + ":borrowed-object-as-result");
 		final fresh = if (mapping.irType == IRTManagedString) {
 			freshManagedStringValueRoles.remove(value.id);
 			freshManagedStringValueIds.remove(value.id);
@@ -15268,7 +15393,7 @@ private class FunctionBuilder {
 		}
 		if (isStdString(call.callee))
 			return lowerStdString(expression, call.arguments);
-		if (isStaticMethod(call.callee, "", "Math", "sqrt"))
+		if (isStaticMethod(call.callee, "Math", "sqrt"))
 			return lowerMathSquareRoot(expression, call.arguments);
 		final iteratorAccess = switch call.callee.expr {
 			case TField(receiver, FAnon(fieldReference)):
@@ -17348,8 +17473,6 @@ private class FunctionBuilder {
 		final array = arrayMapping.arrayValue();
 		if (array == null)
 			return unsupported(arguments[0], "TNew(ArrayIterator:argument-not-Array)");
-		if (array.managedByCollector)
-			return unsupported(arguments[0], "TNew(ArrayIterator:collector-managed-Array-anchor-not-yet-admitted)");
 		switch kind {
 			case CBAIValues:
 				if (typeKey(iterator.element.irType) != typeKey(array.element.irType))
@@ -17375,16 +17498,19 @@ private class FunctionBuilder {
 		receiver = stabilizeFreshManagedArray(receiver, arguments[0].pos, "array-iterator-anchor");
 		final result:HxcIRResult = {id: nextValueId(), type: resultMapping.irType};
 		final operation = kind == CBAIValues ? "create-array-values" : "create-array-key-values";
+		// A reference count cannot keep a collected Array alive, so its cursor also
+		// registers the Array as a collector root.
+		final feature = array.managedByCollector ? "gc-iterator" : "iterator";
 		final source = sourceSpan(expression.pos);
 		appendInstruction(result, IRIOCall({
-			dispatch: IRCDRuntime("iterator", operation),
+			dispatch: IRCDRuntime(feature, operation),
 			arguments: [receiver.id],
 			returnType: result.type,
 			failure: managedArrayFailure()
 		}), source, 'iterator-$operation');
 		registerValueTemporary(result.id, 'iterator-$operation-result');
 		freshManagedIteratorValueIds.set(result.id, true);
-		runtimeRequirements.push(new CBodyRuntimeRequirement("iterator", operation, "standard Haxe Array iterator with live shared Array identity", source,
+		runtimeRequirements.push(new CBodyRuntimeRequirement(feature, operation, "standard Haxe Array iterator with live shared Array identity", source,
 			expression.pos));
 		return {id: result.id, type: result.type, mapping: resultMapping};
 	}
@@ -18448,7 +18574,7 @@ private class FunctionBuilder {
 	}
 
 	static function isSysPrintln(callee:TypedExpr):Bool
-		return isStaticMethod(callee, "", "Sys", "println");
+		return isStaticMethod(callee, "Sys", "println");
 
 	static function isEnumConstructorExpression(expression:TypedExpr):Bool {
 		return switch expression.expr {
@@ -18483,12 +18609,12 @@ private class FunctionBuilder {
 	}
 
 	static function isHaxeLogTrace(callee:TypedExpr):Bool
-		return isStaticMethod(callee, "haxe", "Log", "trace");
+		return isStaticMethod(callee, "haxe.Log", "trace");
 
 	static function coreBytesStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyBytesRecognition.isCoreBytes(classReference)):
-				fieldReference.get().name;
+				fieldReference.toString();
 			case _: null;
 		};
 	}
@@ -18497,7 +18623,7 @@ private class FunctionBuilder {
 	static function coreDateStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isCoreDate(classReference)):
-				final name = fieldReference.get().name;
+				final name = fieldReference.toString();
 				switch name {
 					case "fromTime" | "fromString": name;
 					case _: null;
@@ -18510,7 +18636,7 @@ private class FunctionBuilder {
 	static function dateHostStaticMethod(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
 			case TField(_, FStatic(classReference, fieldReference)) if (CBodyDateRecognition.isDateHost(classReference)):
-				final name = fieldReference.get().name;
+				final name = fieldReference.toString();
 				switch name {
 					case "localToMilliseconds" | "timezoneOffsetAt" | "wallMilliseconds": name;
 					case _: null;
@@ -18522,8 +18648,7 @@ private class FunctionBuilder {
 	/** Recognize the one admitted haxe.Timer operation by exact owner identity. */
 	static function isCoreTimerStamp(callee:TypedExpr):Bool {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.get()
-					.name == "stamp";
+			case TField(_, FStatic(classReference, fieldReference)): CBodyDateRecognition.isCoreTimer(classReference) && fieldReference.toString() == "stamp";
 			case _: false;
 		};
 	}
@@ -18536,10 +18661,10 @@ private class FunctionBuilder {
 	}
 
 	static function integerConversionMode(callee:TypedExpr):Null<IntegerConversionMode> {
-		if (isStaticMethod(callee, "c", "IntConvert", "exact")) {
+		if (isStaticMethod(callee, "c.IntConvert", "exact")) {
 			return ICExact;
 		}
-		return isStaticMethod(callee, "c", "IntConvert", "modulo") ? ICModulo : null;
+		return isStaticMethod(callee, "c.IntConvert", "modulo") ? ICModulo : null;
 	}
 
 	static function float32ConversionMode(callee:TypedExpr):Null<Float32ConversionMode> {
@@ -18549,19 +18674,17 @@ private class FunctionBuilder {
 		return isAbstractMethod(callee, "c.Float32", "toFloat") ? FCWiden : null;
 	}
 
-	static function isStaticMethod(callee:TypedExpr, ownerPackage:String, ownerName:String, fieldName:String):Bool {
+	static function isStaticMethod(callee:TypedExpr, ownerPath:String, fieldName:String):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.join(".") == ownerPackage && owner.name == ownerName && fieldReference.get()
-					.name == fieldName;
-			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStaticMethod(inner, ownerPackage, ownerName, fieldName);
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == ownerPath && fieldReference.toString() == fieldName;
+			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStaticMethod(inner, ownerPath, fieldName);
 			case _: false;
 		};
 	}
 
 	function isStdInt(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.length == 0 && owner.name == "Std" && fieldReference.get()
-					.name == "int";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "Std" && fieldReference.toString() == "int";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStdInt(inner);
 			case _: false;
 		};
@@ -18840,8 +18963,7 @@ private class FunctionBuilder {
 
 	function isStdString(callee:TypedExpr):Bool {
 		return switch callee.expr {
-			case TField(_, FStatic(classReference, fieldReference)): final owner = classReference.get(); owner.pack.length == 0 && owner.name == "Std" && fieldReference.get()
-					.name == "string";
+			case TField(_, FStatic(classReference, fieldReference)): classReference.toString() == "Std" && fieldReference.toString() == "string";
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): isStdString(inner);
 			case _: false;
 		};
@@ -20116,13 +20238,8 @@ private class FunctionBuilder {
 
 	static function isAbstractMethod(callee:TypedExpr, ownerPath:String, methodName:String):Bool {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.get().name == methodName):
-				switch classReference.get().kind {
-					case KAbstractImpl(abstractReference):
-						final owner = abstractReference.get();
-						owner.pack.concat([owner.name]).join(".") == ownerPath;
-					case _: false;
-				}
+			case TField(_, FStatic(classReference, fieldReference)) if (fieldReference.toString() == methodName):
+				CAbstractOwner.isImplementationOf(classReference, ownerPath);
 			case _: false;
 		};
 	}
@@ -20130,12 +20247,8 @@ private class FunctionBuilder {
 	/** Return the exact `c.Atomic` method named by one abstract implementation call. */
 	static function atomicMethodName(callee:TypedExpr):Null<String> {
 		return switch unwrapExpression(callee).expr {
-			case TField(_, FStatic(classReference, fieldReference)):
-				switch classReference.get().kind {
-					case KAbstractImpl(abstractReference): final owner = abstractReference.get(); owner.pack.length == 1 && owner.pack[0] == "c" && owner.name == "Atomic" ? fieldReference.get()
-							.name : null;
-					case _: null;
-				}
+			case TField(_,
+				FStatic(classReference, fieldReference)): CAbstractOwner.isImplementationOf(classReference, "c.Atomic") ? fieldReference.toString() : null;
 			case _: null;
 		};
 	}

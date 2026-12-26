@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
 from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 FIXTURE = CASE / "fixtures"
@@ -302,8 +303,8 @@ def validate_dynamic_runtime_plan(
 
     plan = runtime_plan(project)
     if (
-        plan.get("schemaVersion") != 2
-        or plan.get("algorithm") != "hxc-runtime-plan-v2"
+        plan.get("schemaVersion") != 3
+        or plan.get("algorithm") != "hxc-runtime-plan-v3"
         or plan.get("status") != "analyzed-runtime-features"
         or plan.get("planPurpose") != "compiler-program"
         or plan.get("requestedPolicy") != policy
@@ -326,6 +327,8 @@ def validate_dynamic_runtime_plan(
         for reason in root_reasons
         if isinstance(reason, dict) and reason.get("featureId") == "dynamic"
     ]
+    if len({reason.get("id") for reason in reasons}) != len(reasons):
+        raise DynamicLoweringFailure("two Dynamic runtime reasons share an ID")
     operations = {reason.get("operationId") for reason in reasons}
     if operations != DYNAMIC_OPERATIONS:
         raise DynamicLoweringFailure(
@@ -334,13 +337,14 @@ def validate_dynamic_runtime_plan(
 
     reason_ids: list[str] = []
     operation_lines: set[tuple[str, int]] = set()
-    for reason in reasons:
+    for reason in expanded_reasons(plan):
+        if reason.get("featureId") != "dynamic":
+            continue
         reason_id = reason.get("id")
         source = reason.get("source")
         if (
             not isinstance(reason_id, str)
             or not reason_id
-            or reason_id in reason_ids
             or reason.get("kind") != "runtime-operation"
             or reason.get("surface") != "closed-world Haxe Dynamic operation"
             or not isinstance(source, dict)

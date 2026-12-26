@@ -23,11 +23,13 @@ if str(ROOT) not in sys.path:
 from scripts.test.bounded_process import run as run_bounded_process  # noqa: E402
 from scripts.test.compiler_discovery import sanitizer_execution_environment  # noqa: E402
 from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E402
+from scripts.test.runtime_plan import expanded_reasons  # noqa: E402
 
 CASE = Path(__file__).resolve().parent
 ORACLE_HXML = CASE / "oracle.hxml"
 FIXTURE = CASE / "array_runtime.c"
 JOIN_FIXTURE = CASE / "array_join_runtime.c"
+GC_ITERATOR_FIXTURE = CASE / "gc_iterator_runtime.c"
 INCLUDE = ROOT / "runtime/hxrt/include"
 SOURCES = (
     ROOT / "runtime/hxrt/src/allocator.c",
@@ -40,6 +42,12 @@ JOIN_SOURCES = (
     ROOT / "runtime/hxrt/src/array_join.c",
     ROOT / "runtime/hxrt/src/string.c",
     ROOT / "runtime/hxrt/src/string_scalar.c",
+)
+GC_ITERATOR_SOURCES = (
+    *SOURCES,
+    ROOT / "runtime/hxrt/src/object.c",
+    ROOT / "runtime/hxrt/src/gc.c",
+    ROOT / "runtime/hxrt/src/gc_iterator.c",
 )
 EXPECTED_TRACE = "5:1,3,1,1,0\n"
 GENERATED = CASE / "generated"
@@ -977,8 +985,8 @@ def validate_generated_project(output: Path) -> None:
         "iterator",
     ]:
         raise ArrayRuntimeFailure("generated Array program selected the wrong runtime closure")
-    reasons = plan.get("rootReasons")
-    if not isinstance(reasons, list) or not reasons:
+    reasons = expanded_reasons(plan)
+    if not reasons:
         raise ArrayRuntimeFailure("generated Array program omitted typed runtime reasons")
     retain_surfaces_by_source: dict[str, set[str]] = {}
     for reason in reasons:
@@ -1825,18 +1833,23 @@ def compile_and_run(
     return executable
 
 
-def compile_and_run_join_contract(
-    toolchain: Toolchain, build: Path, flags: tuple[str, ...], label: str
+def compile_and_run_silent_contract(
+    toolchain: Toolchain,
+    build: Path,
+    sources: tuple[Path, ...],
+    fixture: Path,
+    flags: tuple[str, ...],
+    label: str,
 ) -> None:
-    """Run the independent runtime failure/byte-preservation contract."""
+    """Run one independent runtime contract that prints only on failure."""
     executable = build / label
     command = [
         toolchain.compiler,
         *JOIN_STRICT_FLAGS,
         *flags,
         f"-I{INCLUDE}",
-        *(str(source) for source in JOIN_SOURCES),
-        str(JOIN_FIXTURE),
+        *(str(source) for source in sources),
+        str(fixture),
         "-o",
         str(executable),
     ]
@@ -2105,11 +2118,21 @@ def run_native(
                 "array-runtime-sanitized",
                 expected_trace,
             )
-            compile_and_run_join_contract(
+            compile_and_run_silent_contract(
                 toolchain,
                 build,
+                JOIN_SOURCES,
+                JOIN_FIXTURE,
                 SANITIZER_FLAGS,
                 "array-join-runtime-sanitized",
+            )
+            compile_and_run_silent_contract(
+                toolchain,
+                build,
+                GC_ITERATOR_SOURCES,
+                GC_ITERATOR_FIXTURE,
+                SANITIZER_FLAGS,
+                "gc-iterator-runtime-sanitized",
             )
             if generated is not None:
                 compile_and_run_generated(

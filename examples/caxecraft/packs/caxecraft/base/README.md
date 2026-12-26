@@ -21,10 +21,23 @@ available.
 
 Sand is the first water-route material with a complete public item contract:
 the pack declares that it drops `caxecraft:sand-block`, and that item places
-`caxecraft:sand` again. The current bounded gameplay switch implements the
-same rule. Making every terrain edit dispatch generically through these pack
-facts remains part of `haxe_c-xge.20.4`; this agreement is not evidence that
-the broader migration is already complete.
+`caxecraft:sand` again. Mining and placing read both facts from this pack. The
+set of terrain that can be mined at all is still a Haxe rule in `World.remove`;
+moving it into the pack remains part of `haxe_c-xge.20.4`.
+
+## Order of the blocks in the editor
+
+Each block has the required field `editorOrder`. It gives the place of the block
+in the editor's row of blocks. The first block of the row is chosen in a new world.
+
+- Air has the value 0, because nobody can place it.
+- Every other block has its own value from 1 to 255. Two blocks cannot share one.
+- Gaps are allowed, and a new order does not change any saved world.
+
+The game refuses a pack that breaks one of these rules. `schemaVersion` stays 2,
+because there is no release and this repository ships the only pack. A pack that
+was copied before this field existed must add it to each block.
+From the first public release on, a new required field raises `schemaVersion`.
 
 ## Runtime authority
 

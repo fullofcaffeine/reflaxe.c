@@ -433,6 +433,8 @@
         "generated Haxe emits deterministic strict C and five reviewable neutral build plans with exact argument-array libraries, frameworks, headers, and pkg-config facts",
         "the checked Clang-derived raw core lock renders 9 records, 2 struct aliases, 7 enum domains with 167 constants, and 67 functions byte-identically from the pinned header",
         "an independent strict C11 probe verifies every selected layout, alias, constant, and function signature, a handwritten C++17 consumer verifies the gamepad surface, and the generated smoke consumes the public raylib.raw package",
+        "a separate audio selection admits one opaque Sound record and 11 functions; its C probe matches the pinned header, desktop lanes link it with the shipped library, and the memory lane runs a generated Haxe program through Raylib's real mixer with only the null device",
+        "on Linux and macOS, the memory lane runs Caxecraft's sound adapter with the null device: a file with a wrong header never reaches Raylib, the master volume is scaled, and every loaded sound is unloaded once before the device closes",
         "a separate semantic smoke proves typed enum domains, imported struct constructors, aggregate color macros, gamepad queries, and inline forwarding emit the same direct raylib calls with no allocation, reflection, virtual dispatch, or hxrt",
         "the reviewed Texture2D resource family records one load owner, validity check, non-retaining draw borrow, render-thread restriction, and exactly-once unload while the semantic owning load remains deliberately omitted",
         "semantic negative fixtures reject mixed input domains, embedded-NUL strings, out-of-range color literals, invalid dimension types, and the deliberately omitted semantic owning resource API, and leave no output",
@@ -990,8 +992,9 @@
       "assertions": [
         "the typed registry validates stable IDs, is byte-identical across discovery order, and rejects unknown or cyclic dependencies with canonical HXC9000 evidence",
         "every root and transitive selected feature retains source-reason IDs while manual constraints cannot add unused code or remove required dependencies",
+        "a new module, moved declarations, and one more equal operation leave existing reason IDs and relative places unchanged in cold and warm compiler-server builds; generic copies, inlined code, accessors, and macro-made fields keep Haxe declaration owners, and full and summary reports agree",
         "auto, minimal, none, availability, environment, native-only, and reserved-feature policy boundaries emit deterministic HXC2000 evidence; none retains every sorted blocker, typed source fact, alternative, and root-to-leaf dependency chain",
-        "schema-2 empty plans include the nested whole-program eligibility proof, and missing, runtime-intent-bearing, or tampered proofs fail before runtime artifact reads",
+        "schema-3 empty plans include the nested whole-program eligibility proof, and missing, runtime-intent-bearing, or tampered proofs fail before runtime artifact reads",
         "alloc-only, typed-array, Bytes, object-descriptor, collector, and full-string native plans plus the compiler-selected literal-I/O plan package, compile, link, and run exact dependency closures while omitted sources and symbols remain absent",
         "the production compiler retains positive empty primitive plans and selects only runtime-base, status, string-literal, and io for hosted literal output"
       ]
@@ -1351,6 +1354,7 @@
           "test/raylib_provisioning/expected/semantic/src/program.c",
           "test/raylib_provisioning/expected/semantic/hxc.runtime-plan.json",
           "src/raylib/raw",
+          "test/raylib_provisioning/native/audio_abi_probe.c",
           "test/raylib_provisioning/native/core_abi_probe.c",
           "test/raylib_provisioning/native/rlgl_abi_probe.c"
         ],

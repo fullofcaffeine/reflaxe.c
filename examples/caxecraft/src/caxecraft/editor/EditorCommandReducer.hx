@@ -27,6 +27,7 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.Scenario;
+import caxecraft.scenario.ScenarioContentRegistry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
@@ -38,6 +39,7 @@ import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
 import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.ScenarioStory.ScenarioObjective;
+import caxecraft.scenario.ScenarioStory.ScenarioSpeakerName;
 import caxecraft.scenario.ScenarioTag;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioMessages;
@@ -58,6 +60,9 @@ typedef EditorReduction = {
 typedef EditorReductionContext = {
 	final settings:EditorSettings;
 	final worldGridEditable:Bool;
+
+	/** Knows which kinds of thing are companions. */
+	final registry:ScenarioContentRegistry;
 }
 
 /** Internal typed result for candidate command application. */
@@ -113,7 +118,7 @@ function apply(scenario:Scenario, command:EditorCommand, context:EditorReduction
 		case StampPrefab(id, prefabType, tags, transform):
 			stampPrefab(scenario, id, prefabType, tags, transform);
 		case PutObject(object):
-			ready(withObjects(scenario, putObject(scenario.objects, object)), Placement);
+			putPlacedObject(scenario, object, context.registry);
 		case MoveObjectBy(id, delta):
 			moveObjectBy(scenario, id, delta);
 		case RotateObjectBy(id, degrees):
@@ -153,6 +158,7 @@ function apply(scenario:Scenario, command:EditorCommand, context:EditorReduction
 				case FlowSignatureUpdated(variables, sequences, rules): ready(withFlow(scenario, variables, sequences, rules), Rule);
 				case FlowSignatureMissingSequence(id): ReductionRejected(MissingFlowSequence(id));
 				case FlowSignatureInvalidIndex(id, index): ReductionRejected(InvalidFlowSequenceParameter(id, index));
+				case FlowSignatureInvalidName(id): ReductionRejected(InvalidFlowDefinitionName(id));
 				case FlowSignatureDuplicateParameter(id): ReductionRejected(DuplicateFlowParameter(id));
 				case FlowSignatureParameterInUse(id): ReductionRejected(FlowParameterInUse(id));
 			}
@@ -310,10 +316,77 @@ private function stampPrefab(scenario:Scenario, id:ScenarioId, prefabType:Conten
 	return ready(withObjects(scenario, objects), Prefab);
 }
 
+/**
+	Remove one object and the record of its name in the same edit.
+
+	A name without its object makes the level invalid, and a creator cannot see that
+	record in the world. A record with a portrait belongs to a speaker without an
+	object, so it stays.
+
+	The only player start also stays, because a level without it cannot be played and
+	the visible tools cannot place a new one.
+**/
 private function removePlacedObject(scenario:Scenario, id:ScenarioId):EditorReductionResult {
 	if (!hasObject(scenario, id))
 		return ReductionRejected(MissingObject(id));
-	return ready(withObjects(scenario, removeObject(scenario.objects, id)), Placement);
+	if (isPlayerStart(scenario.objects, id) && !hasOtherPlayerStart(scenario.objects, id))
+		return ReductionRejected(OnlyPlayerStart(id));
+	final without = withObjects(scenario, removeObject(scenario.objects, id));
+	final names = [
+		for (speakerName in scenario.story.speakerNames)
+			if (speakerName.portrait != null || !same(speakerName.speaker, id)) speakerName
+	];
+	return ready(withSpeakerNames(without, names), Placement);
+}
+
+/**
+	Add one object, or replace the object with the same ID.
+
+	A new player start or companion is refused while another one exists, because a level
+	with two cannot be saved. One that is already in the level can still change, so a
+	level with two stays repairable.
+**/
+private function putPlacedObject(scenario:Scenario, object:ScenarioObject, registry:ScenarioContentRegistry):EditorReductionResult {
+	final makesNewStart = object.placement.match(PlayerSpawn(_)) && !isPlayerStart(scenario.objects, object.id);
+	if (makesNewStart && hasOtherPlayerStart(scenario.objects, object.id))
+		return ReductionRejected(SecondPlayerStart(object.id));
+	if (isCompanion(object, registry)) {
+		var alreadyCompanion = false;
+		var otherCompanion = false;
+		for (placed in scenario.objects)
+			if (isCompanion(placed, registry)) {
+				if (same(placed.id, object.id))
+					alreadyCompanion = true;
+				else
+					otherCompanion = true;
+			}
+		if (otherCompanion && !alreadyCompanion)
+			return ReductionRejected(SecondCompanion(object.id));
+	}
+	return ready(withObjects(scenario, putObject(scenario.objects, object)), Placement);
+}
+
+/** True for a friend that travels with the player. */
+private function isCompanion(object:ScenarioObject, registry:ScenarioContentRegistry):Bool
+	return switch object.placement {
+		case Entity(entityType, _): registry.isCompanion(entityType);
+		case _: false;
+	};
+
+/** True when the level has a player start with this ID. */
+private function isPlayerStart(objects:Array<ScenarioObject>, id:ScenarioId):Bool {
+	for (object in objects)
+		if (same(object.id, id) && object.placement.match(PlayerSpawn(_)))
+			return true;
+	return false;
+}
+
+/** True when the level has a player start with another ID. */
+private function hasOtherPlayerStart(objects:Array<ScenarioObject>, id:ScenarioId):Bool {
+	for (object in objects)
+		if (!same(object.id, id) && object.placement.match(PlayerSpawn(_)))
+			return true;
+	return false;
 }
 
 /** Move one object while preserving every placement-specific payload field. */
@@ -366,13 +439,20 @@ private function resizeTriggerTo(scenario:Scenario, id:ScenarioId, size:VoxelSiz
 	})), Placement);
 }
 
-/** Rename one object only when its new canonical identity is valid and unused. */
+/**
+	Rename one object only when its new canonical identity is valid and unused.
+
+	A dialogue speaker without an object also uses an identity. Two owners of one ID
+	would become one speaker on the next rename, so the ID of such a speaker is taken.
+	The name record of a removed character does not take its ID: a replacement needs
+	exactly that ID to get the name and the dialogue lines back.
+**/
 private function renamePlacedObject(scenario:Scenario, before:ScenarioId, after:ScenarioId):EditorReductionResult {
 	if (!hasObject(scenario, before))
 		return ReductionRejected(MissingObject(before));
 	if (!isValidScenarioIdText(after.text()))
 		return ReductionRejected(InvalidObjectName(after));
-	if (!same(before, after) && hasObject(scenario, after))
+	if (!same(before, after) && (hasObject(scenario, after) || hasAbsentSpeaker(scenario, after)))
 		return ReductionRejected(DuplicateObject(after));
 	return ready(renameScenarioObject(scenario, before, after), Placement);
 }
@@ -725,9 +805,25 @@ private function putObjective(values:Array<ScenarioObjective>, replacement:Scena
 private function removeObjective(values:Array<ScenarioObjective>, id:ScenarioId):Array<ScenarioObjective>
 	return [for (value in values) if (!same(value.id, id)) value];
 
+/**
+	Replace one rule at its place, or add a new one at the end.
+
+	The editor shows the rules of a thing in this order. A rule that moves after an
+	edit would put another rule under the mouse. Talks, goals, water, and texts may
+	still move to the end, because no screen shows them in the order of the draft.
+**/
 private function putRule(values:Array<FlowRule>, replacement:FlowRule):Array<FlowRule> {
-	final result = [for (value in values) if (!same(value.id, replacement.id)) value];
-	result.push(copyFlowRule(replacement));
+	final result:Array<FlowRule> = [];
+	var replaced = false;
+	for (value in values)
+		if (same(value.id, replacement.id)) {
+			if (!replaced)
+				result.push(copyFlowRule(replacement));
+			replaced = true;
+		} else
+			result.push(value);
+	if (!replaced)
+		result.push(copyFlowRule(replacement));
 	return result;
 }
 
@@ -868,6 +964,39 @@ private function withFlow(scenario:Scenario, variables:Array<FlowVariable>, sequ
 			rules: [for (rule in rules) copyFlowRule(rule)]
 		},
 		extensions: scenario.extensions.copy()
+	};
+
+/** True when a speaker with its own portrait, and thus without an object, uses this ID. */
+private function hasAbsentSpeaker(scenario:Scenario, id:ScenarioId):Bool {
+	for (speakerName in scenario.story.speakerNames)
+		if (speakerName.portrait != null && same(speakerName.speaker, id))
+			return true;
+	return false;
+}
+
+/** Copy one scenario with other names of its speakers. */
+private function withSpeakerNames(scenario:Scenario, names:Array<ScenarioSpeakerName>):Scenario
+	return {
+		formatVersion: scenario.formatVersion,
+		requiredFeatures: scenario.requiredFeatures,
+		optionalFeatures: scenario.optionalFeatures,
+		id: scenario.id,
+		assetPack: scenario.assetPack,
+		messages: scenario.messages,
+		title: scenario.title,
+		mode: scenario.mode,
+		environment: scenario.environment,
+		world: scenario.world,
+		objects: scenario.objects,
+		story: {
+			speakerNames: names,
+			dialogues: scenario.story.dialogues,
+			journal: scenario.story.journal,
+			objectives: scenario.story.objectives,
+			routes: scenario.story.routes
+		},
+		flow: scenario.flow,
+		extensions: scenario.extensions
 	};
 
 private function withMessages(scenario:Scenario, messages:ScenarioMessages):Scenario

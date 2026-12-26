@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "raylib-6.0-free-voxel-model-normals",
+  "reason": "Raylib 6.0 copies the surface directions (normals) of a MagicaVoxel model into its mesh, but never frees the temporary list, so each LoadModel call for a .vox file loses that memory. Raylib commit 51d713d54d0b adds the same missing line.",
+  "upstreamCommit": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+  "platforms": [
+    "linux",
+    "macos",
+    "windows"
+  ],
+  "configurations": [
+    "memory-software",
+    "desktop"
+  ],
+  "files": [
+    {
+      "path": "src/external/vox_loader.h",
+      "beforeSha256": "72c248fdfdc4461045da5d40a63e1be1ff6207bccaa0417ea70a84d7765d4f43",
+      "afterSha256": "e364d63faa26457644e84f33e709d33a02fc2f0be1259b1bb7b75dfdaf8a6e9d",
+      "replacements": [
+        {
+          "before": "\tfreeArrayVector3(&voxarray->vertices);\n\tfreeArrayUShort(&voxarray->indices);",
+          "after": "\tfreeArrayVector3(&voxarray->vertices);\n\tfreeArrayVector3(&voxarray->normals);\n\tfreeArrayUShort(&voxarray->indices);"
+        }
+      ]
+    }
+  ]
+}

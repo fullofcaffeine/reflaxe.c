@@ -105,6 +105,14 @@ class CPreparedBodyTypedMap {
 			case CBTMString: "gc-string-map";
 		};
 
+	/** Name the Haxe library type that this table implements. */
+	public function libraryType():String
+		return switch family {
+			case CBTMObject: "haxe.ds.ObjectMap";
+			case CBTMEnumValue: "haxe.ds.EnumValueMap";
+			case CBTMString: "haxe.ds.StringMap";
+		};
+
 	/** Describe one shared mutable Haxe map object. */
 	public function declaration():HxcIRTypeDeclaration
 		return {
@@ -394,7 +402,7 @@ class CBodyTypedMapRegistry {
 
 	static function mapParameters(type:Type):Null<{family:Null<CBodyTypedMapFamily>, types:Array<Type>}>
 		return switch type {
-			case TAbstract(reference, parameters) if (isMapAbstract(reference.get())):
+			case TAbstract(reference, parameters) if (isMapAbstract(reference)):
 				{family: null, types: parameters};
 			case TInst(reference, parameters) if (CBodyTypedMapRecognition.family(reference) != null):
 				{family: CBodyTypedMapRecognition.family(reference), types: parameters};
@@ -408,8 +416,8 @@ class CBodyTypedMapRegistry {
 			case _: null;
 		};
 
-	static function isMapAbstract(value:AbstractType):Bool
-		return value.name == "Map" && (value.pack.length == 0 || value.pack.join(".") == "haxe.ds");
+	static function isMapAbstract(reference:Ref<AbstractType>):Bool
+		return reference.toString() == "Map" || reference.toString() == "haxe.ds.Map";
 
 	static function callbackRequest(root:Array<String>, role:String, rank:Int):CSymbolRequest
 		return new CSymbolRequest(CSKMethod, root.concat([role]), CNSOrdinary("translation-unit"), CSVInternal, null, [], [], rank, ["typed_map", role]);
@@ -446,7 +454,7 @@ class CBodyTypedMapRegistry {
 class CBodyTypedMapRecognition {
 	/** Return the standard map family, or null for an ordinary class. */
 	public static function family(reference:Ref<ClassType>):Null<CBodyTypedMapFamily>
-		return familyForDeclaration(reference.get());
+		return familyForPath(reference.toString());
 
 	/** Read concrete map identity from a declaration already decoded by the caller. */
 	public static function familyForDeclaration(value:ClassType):Null<CBodyTypedMapFamily>

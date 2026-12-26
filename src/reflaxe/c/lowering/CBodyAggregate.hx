@@ -661,6 +661,9 @@ private typedef CBodySyntheticAggregateField = {
 	final position:Position;
 }
 
+/** Starts the shape text of every record that Haxe source can write. */
+private inline final CLOSED_RECORD_SHAPE = "closed-record-v1";
+
 /** One shape-deduplicated anonymous record before symbol finalization. */
 class CPreparedBodyAggregate {
 	public final shapeKey:String;
@@ -692,6 +695,30 @@ class CPreparedBodyAggregate {
 		this.typeRequest = typeRequest;
 		this.fields = [];
 		this.representation = representation == null ? IRRDirect : representation;
+	}
+
+	/** Tell a record that Haxe source can write from a closure record of the compiler. */
+	public function isSourceRecord():Bool
+		return StringTools.startsWith(shapeKey, CLOSED_RECORD_SHAPE);
+
+	/**
+		Name this record as the owner of runtime reasons.
+
+		Haxe records with equal fields are one C struct, and `displayName` is only
+		the typedef that the compiler saw first. A new module can change which one
+		that is. The owner name therefore comes from the shape, for example
+		`record(age,name).h0123456789abcdef`: up to four field names for the reader,
+		then the start of the shape digest. A closure record that the compiler makes
+		has no typedef to compete with, so it keeps its own name.
+	**/
+	public function reasonOwnerId():String {
+		final closureName = displayName;
+		if (closureName != null && !isSourceRecord())
+			return closureName;
+		final names = fields.slice(0, 4).map(field -> field.name);
+		if (fields.length > names.length)
+			names.push('+${fields.length - names.length}');
+		return 'record(${names.join(",")}).h${digest.substr(0, 16)}';
 	}
 
 	public function declaration():HxcIRTypeDeclaration {
@@ -961,17 +988,16 @@ class CBodyAggregateRegistry {
 		return switch resolved {
 			case TDynamic(_):
 				CBodyValueType.dynamicValue();
-			case TAbstract(reference, parameters) if (isSpan(reference.get(), parameters)):
-				final span = reference.get();
+			case TAbstract(reference, parameters) if (isSpan(reference, parameters)):
 				final element = admittedSpanElement(parameters[0], position, fail, node);
-				CBodyValueType.span(element, span.name == "Span");
+				CBodyValueType.span(element, reference.toString() == "c.Span");
 			case TInst(reference, parameters) if (!reference.get().isExtern && reference.get().isInterface):
 				CBodyValueType.interfaceReference(interfaceRegistry.require(reference, parameters, position, sourcePath, fail, node));
 			case TInst(reference, parameters) if (!reference.get().isExtern):
 				classRegistry.valueType(reference, parameters, position, ownerModule, sourcePath, fail, node);
 			case TEnum(reference, parameters):
 				enumRegistry.valueType(reference, parameters, position, ownerModule, sourcePath, fail, node);
-			case TAbstract(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Null" && parameters.length == 1):
+			case TAbstract(reference, parameters) if (reference.toString() == "Null" && parameters.length == 1):
 				final nullable = valueType(parameters[0], position, ownerModule, sourcePath, fail, '$node.nullable');
 				if (nullable.hasExactNullCarrier()) {
 					nullable;
@@ -999,8 +1025,7 @@ class CBodyAggregateRegistry {
 			node:String):Null<CBodyValueType> {
 		return switch type {
 			case TAbstract(reference, parameters):
-				final definition = reference.get();
-				if (definition.pack.length == 1 && definition.pack[0] == "c" && definition.name == "Atomic" && parameters.length == 1) {
+				if (parameters.length == 1 && reference.toString() == "c.Atomic") {
 					final element = valueType(parameters[0], position, ownerModule, sourcePath, fail, '$node.atomic-element');
 					if (element.atomicElement() != null || element.irType == IRTVoid)
 						return rejected(fail, position, '$node:atomic-element-not-a-value:${element.cSpelling}');
@@ -1210,8 +1235,8 @@ class CBodyAggregateRegistry {
 		};
 	}
 
-	static function isSpan(value:AbstractType, parameters:Array<Type>):Bool
-		return parameters.length == 1 && value.pack.join(".") == "c" && (value.name == "Span" || value.name == "ConstSpan");
+	static function isSpan(reference:Ref<AbstractType>, parameters:Array<Type>):Bool
+		return parameters.length == 1 && (reference.toString() == "c.Span" || reference.toString() == "c.ConstSpan");
 
 	/**
 		Classify the narrow mutable pointer accepted by direct imported-C calls.
@@ -1225,7 +1250,7 @@ class CBodyAggregateRegistry {
 	function nativeRefValueType(type:Type, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,
 			node:String):Null<CBodyValueType> {
 		return switch type {
-			case TAbstract(reference, parameters) if (reference.get().pack.join(".") == "c" && reference.get().name == "Ref"):
+			case TAbstract(reference, parameters) if (reference.toString() == "c.Ref"):
 				if (parameters.length != 1)
 					rejected(fail, position, '$node:c.Ref-requires-one-pointee');
 				final primitive = directPrimitiveValueType(parameters[0]);
@@ -1240,8 +1265,7 @@ class CBodyAggregateRegistry {
 	/** Recognize the one call-scoped mutable `char *` carrier. */
 	static function cStringBufferRefValueType(type:Type):Null<CBodyValueType> {
 		return switch type {
-			case TAbstract(reference, parameters)
-				if (parameters.length == 0 && reference.get().pack.join(".") == "c" && reference.get().name == "CStringBufferRef"):
+			case TAbstract(reference, parameters) if (parameters.length == 0 && reference.toString() == "c.CStringBufferRef"):
 				CBodyValueType.cStringBufferRef();
 			case _: null;
 		};
@@ -1251,9 +1275,7 @@ class CBodyAggregateRegistry {
 	static function cStringRefValueType(type:Type):Null<CBodyValueType> {
 		return switch type {
 			case TAbstract(reference, parameters)
-				if (parameters.length == 0
-					&& reference.get().pack.join(".") == "c"
-					&& (reference.get().name == "CStringRef" || reference.get().name == "CStringArg")):
+				if (parameters.length == 0 && (reference.toString() == "c.CStringRef" || reference.toString() == "c.CStringArg")):
 				CBodyValueType.cStringRef();
 			case _: null;
 		};
@@ -1647,7 +1669,7 @@ class CBodyAggregateRegistry {
 				+ canonicalPart(access)
 				+ canonicalPart(typeShape(field.type, nextStack, fieldPosition, ownerModule, sourcePath, fail, '$node.field:${field.name}')));
 		}
-		return 'closed-record-v1(${parts.join("")})';
+		return '$CLOSED_RECORD_SHAPE(${parts.join("")})';
 	}
 
 	function typeShape(type:Type, stack:Array<Ref<AnonType>>, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,
@@ -1702,7 +1724,7 @@ class CBodyAggregateRegistry {
 			return "haxe-bytes-reference-v1";
 		return switch resolved {
 			case TAnonymous(reference): anonymousShape(reference, stack, position, ownerModule, sourcePath, fail, node);
-			case TAbstract(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Null" && parameters.length == 1):
+			case TAbstract(reference, parameters) if (reference.toString() == "Null" && parameters.length == 1):
 				final payload = valueType(parameters[0], position, ownerModule, sourcePath, fail, '$node.nullable');
 				if (payload.hasExactNullCarrier()) {
 					typeShape(parameters[0], stack, position, ownerModule, sourcePath, fail, '$node.nullable-carrier');

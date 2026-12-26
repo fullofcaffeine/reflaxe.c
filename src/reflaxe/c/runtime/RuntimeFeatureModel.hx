@@ -7,6 +7,7 @@ import reflaxe.c.CRuntimePolicy;
 import reflaxe.c.CDiagnostic.CDiagnosticId;
 import reflaxe.c.emit.GeneratedFile.GeneratedFileKind;
 import reflaxe.c.ir.HxcSourceSpan;
+import reflaxe.c.runtime.RuntimeReasonIdentity.canonicalPlaces;
 
 /** Validated stable identity used by runtime definitions, reasons, and plans. */
 abstract RuntimeFeatureId(String) {
@@ -207,6 +208,7 @@ class RuntimeFeatureReservation {
 
 /** One analyzer input describing why a reachable runtime intent exists. */
 class RuntimeRequirementCandidate {
+	public final owner:RuntimeReasonOwner;
 	public final featureId:RuntimeFeatureId;
 	public final operationId:String;
 	public final kind:String;
@@ -214,7 +216,9 @@ class RuntimeRequirementCandidate {
 	public final source:HxcSourceSpan;
 	public final alternative:Null<String>;
 
-	public function new(featureId:RuntimeFeatureId, operationId:String, kind:String, surface:String, source:HxcSourceSpan, ?alternative:String) {
+	public function new(owner:RuntimeReasonOwner, featureId:RuntimeFeatureId, operationId:String, kind:String, surface:String, source:HxcSourceSpan,
+			?alternative:String) {
+		this.owner = owner;
 		this.featureId = featureId;
 		this.operationId = operationId;
 		this.kind = kind;
@@ -224,23 +228,49 @@ class RuntimeRequirementCandidate {
 	}
 }
 
-/** One deduplicated actionable semantic root; dependencies inherit its ID. */
+/**
+	The Haxe declaration that a runtime reason belongs to.
+
+	`id` is a Haxe name such as `game.Inventory.add`, never a file path or a
+	generated C name. A generic copy, a local function, and a callback adapter
+	belong to the declaration that they come from. `declaration` is `null` for a
+	representation that the whole program shares, such as `Array`: no single
+	module owns it, so a new user of it must not change the reason.
+**/
+class RuntimeReasonOwner {
+	public final id:String;
+	public final declaration:Null<HxcSourceSpan>;
+
+	public function new(id:String, declaration:Null<HxcSourceSpan>) {
+		this.id = id;
+		this.declaration = declaration;
+	}
+}
+
+/**
+	One deduplicated actionable semantic root; dependencies inherit its ID.
+
+	`places` holds every source range with this meaning, sorted and never empty.
+**/
 class RuntimeRequirementReason {
 	public final id:String;
 	public final featureId:RuntimeFeatureId;
 	public final operationId:String;
 	public final kind:String;
 	public final surface:String;
-	public final source:HxcSourceSpan;
+	public final owner:RuntimeReasonOwner;
+	public final places:Array<HxcSourceSpan>;
 	public final alternative:Null<String>;
 
-	public function new(id:String, featureId:RuntimeFeatureId, operationId:String, kind:String, surface:String, source:HxcSourceSpan, ?alternative:String) {
+	public function new(id:String, featureId:RuntimeFeatureId, operationId:String, kind:String, surface:String, owner:RuntimeReasonOwner,
+			places:Array<HxcSourceSpan>, ?alternative:String) {
 		this.id = id;
 		this.featureId = featureId;
 		this.operationId = operationId;
 		this.kind = kind;
 		this.surface = surface;
-		this.source = source;
+		this.owner = owner;
+		this.places = canonicalPlaces(places);
 		this.alternative = alternative;
 	}
 }
@@ -347,13 +377,26 @@ typedef RuntimeSourceSpanRecord = {
 	final end:RuntimeSourcePointRecord;
 }
 
+/**
+	Where the places of one owner start counting.
+
+	Both `file` and `line` are `null` when the program shares the owner.
+**/
+typedef RuntimeReasonOwnerRecord = {
+	final id:String;
+	final file:Null<String>;
+	final line:Null<Int>;
+}
+
+/** `owner` names one `RuntimeReasonOwnerRecord`; see `RuntimeReasonIdentity.placeText`. */
 typedef RuntimeReasonRecord = {
 	final id:String;
 	final featureId:String;
 	final operationId:String;
 	final kind:String;
 	final surface:String;
-	final source:RuntimeSourceSpanRecord;
+	final owner:String;
+	final places:Array<String>;
 	final alternative:Null<String>;
 }
 
@@ -394,7 +437,7 @@ typedef RuntimePolicyBlockerRecord = {
 	final operationId:String;
 	final kind:String;
 	final surface:String;
-	final source:RuntimeSourceSpanRecord;
+	final sources:Array<RuntimeSourceSpanRecord>;
 	final alternative:Null<String>;
 	final dependencyChains:Array<Array<String>>;
 }
@@ -443,6 +486,7 @@ typedef RuntimeFeaturePlanSnapshot = {
 	final diagnosticMode:CRuntimeDiagnostics;
 	final diagnosticProvenance:String;
 	final environment:CEnvironment;
+	final reasonOwners:Array<RuntimeReasonOwnerRecord>;
 	final rootReasons:Array<RuntimeReasonRecord>;
 	final manualOverrides:Array<RuntimeOverrideRecord>;
 	final directDecisions:Array<String>;

@@ -25,10 +25,13 @@ typedef GamepadInputSnapshot = {
 	/** True while the application intentionally stops simulation. */
 	final paused:Bool;
 
+	/** True when this stick already asked to run in the frame before; see `stickAsksToRun`. */
+	final stickRan:Bool;
+
 	/** Bounded rendered-frame duration used to make stick look rate-independent. */
 	final frameSeconds:Float;
 
-	/** Raw left-stick horizontal position in the inclusive range -1...1. */
+	/** Raw left-stick horizontal position in the inclusive range -1...1; a far push runs. */
 	final leftX:Float;
 
 	/** Raw left-stick vertical position in the inclusive range -1...1. */
@@ -75,20 +78,34 @@ typedef GamepadInputSnapshot = {
 }
 
 /**
+ * Part of the stick's way from its center to its rim that starts a run.
+ *
+ * Real sticks wear out, and some end near 0.89. The start is therefore well below 1.0.
+ */
+private inline final RUN_START_TRAVEL:Float = 0.85;
+
+/** A stick that already runs goes on running until it is pushed less far than this. */
+private inline final RUN_KEEP_TRAVEL:Float = 0.75;
+
+/** Stick drift inside this part of the way does nothing. */
+private inline final DEAD_ZONE:Float = 0.20;
+
+/**
  * Map one raw controller snapshot to a complete device-neutral frame.
  *
  * A disconnected or unfocused controller produces no intent. Paused snapshots
  * retain only menu, resume, and pause actions; world movement, hotbar changes,
  * and combat cannot leak through the pause screen. Analog look is measured per
- * second, while movement remains a normalized direction.
+ * second, while movement is a direction whose length says how far the stick is pushed.
  */
 function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 	if (!snapshot.connected || !snapshot.focused)
 		return GameInputFrames.idle();
 
 	final worldActive = snapshot.captured && !snapshot.paused;
-	final moveRight = worldActive ? gamepadAxis(snapshot.leftX) : 0.0;
-	final moveForward = worldActive ? -gamepadAxis(snapshot.leftY) : 0.0;
+	final stickX = boundedAxis(snapshot.leftX);
+	final stickY = boundedAxis(snapshot.leftY);
+	final move = moveStick(stickX, stickY);
 	final elapsed = boundedFrameSeconds(snapshot.frameSeconds);
 	final lookYaw = worldActive ? -gamepadAxis(snapshot.rightX) * 2.2 * elapsed : 0.0;
 	final lookPitch = worldActive ? -gamepadAxis(snapshot.rightY) * 2.2 * elapsed : 0.0;
@@ -97,13 +114,14 @@ function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 		hotbarCycle = snapshot.leftBumperPressed ? -1 : 1;
 
 	return {
-		moveForward: moveForward,
-		moveRight: moveRight,
+		moveForward: worldActive ? -move.y : 0.0,
+		moveRight: worldActive ? move.x : 0.0,
 		lookYaw: lookYaw,
 		lookPitch: lookPitch,
 		jumpPressed: worldActive && snapshot.bottomPressed,
 		riseHeld: worldActive && snapshot.bottomHeld,
 		descendHeld: worldActive && snapshot.rightHeld,
+		runHeld: worldActive && stickAsksToRun(stickX, stickY, snapshot.stickRan),
 		primaryPressed: worldActive && snapshot.rightTriggerPressed,
 		secondaryPressed: worldActive && snapshot.leftTriggerPressed,
 		interactPressed: worldActive && snapshot.leftPressed,
@@ -137,6 +155,7 @@ function mergeGameInput(primary:GameInputFrame, secondary:GameInputFrame):GameIn
 		jumpPressed: primary.jumpPressed || secondary.jumpPressed,
 		riseHeld: primary.riseHeld || secondary.riseHeld,
 		descendHeld: primary.descendHeld || secondary.descendHeld,
+		runHeld: primary.runHeld || secondary.runHeld,
 		primaryPressed: primary.primaryPressed || secondary.primaryPressed,
 		secondaryPressed: primary.secondaryPressed || secondary.secondaryPressed,
 		interactPressed: primary.interactPressed || secondary.interactPressed,
@@ -151,13 +170,52 @@ function mergeGameInput(primary:GameInputFrame, secondary:GameInputFrame):GameIn
 	};
 }
 
-/** Remove stick drift, then rescale the remaining travel back to -1...1. */
+/**
+ * True when the movement stick asks to run.
+ *
+ * A gamepad needs no extra button to run, because running never changes how far a jump
+ * goes. The distance from the center counts, not one axis, so a corner works like a
+ * straight push.
+ *
+ * A run starts at `RUN_START_TRAVEL` and lasts down to `RUN_KEEP_TRAVEL`. With only one
+ * limit, a thumb that rests on it would switch between two speeds many times each
+ * second. The adapter gives back the answer of the frame before as `stickRan`. That is
+ * the only memory: the simulation gets a plain wish in each tick and remembers nothing.
+ */
+private function stickAsksToRun(x:Float, y:Float, stickRan:Bool):Bool {
+	final travel = stickRan ? RUN_KEEP_TRAVEL : RUN_START_TRAVEL;
+	return x * x + y * y >= travel * travel;
+}
+
+/** One stick position after its drift is removed; the length is never greater than one. */
+private typedef StickDirection = {
+	final x:Float;
+	final y:Float;
+}
+
+/**
+ * Remove drift from the movement stick and keep the direction of the push.
+ *
+ * The dead zone is one circle around the center. A dead zone for each axis would bend a
+ * push near an axis toward it and make every slanted push shorter. From the edge of the
+ * circle to the rim, the length grows evenly from zero to one. Some sticks report more
+ * than one in a corner; that push has the length one, too.
+ */
+private function moveStick(x:Float, y:Float):StickDirection {
+	final travel = Math.sqrt(x * x + y * y);
+	if (travel <= DEAD_ZONE)
+		return {x: 0.0, y: 0.0};
+	final length = travel >= 1.0 ? 1.0 : (travel - DEAD_ZONE) / (1.0 - DEAD_ZONE);
+	return {x: x / travel * length, y: y / travel * length};
+}
+
+/** Remove drift from one axis of the look stick, then rescale the remaining travel back to -1...1. */
 private function gamepadAxis(value:Float):Float {
 	final bounded = boundedAxis(value);
 	final magnitude = bounded < 0.0 ? -bounded : bounded;
-	if (magnitude <= 0.20)
+	if (magnitude <= DEAD_ZONE)
 		return 0.0;
-	final scaled = (magnitude - 0.20) / 0.80;
+	final scaled = (magnitude - DEAD_ZONE) / (1.0 - DEAD_ZONE);
 	return bounded < 0.0 ? -scaled : scaled;
 }
 

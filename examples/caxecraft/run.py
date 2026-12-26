@@ -497,8 +497,8 @@ def text_list(value: object, label: str) -> list[str]:
 def validate_runtime_plan(plan: dict[str, object]) -> None:
     proof = plan.get("noRuntimeProof")
     if (
-        plan.get("schemaVersion") != 2
-        or plan.get("algorithm") != "hxc-runtime-plan-v2"
+        plan.get("schemaVersion") != 3
+        or plan.get("algorithm") != "hxc-runtime-plan-v3"
         or plan.get("status") != "analyzed-runtime-free"
         or plan.get("profile") != "portable"
         or plan.get("environment") != "hosted"

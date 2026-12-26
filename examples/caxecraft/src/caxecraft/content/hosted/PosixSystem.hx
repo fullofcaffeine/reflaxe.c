@@ -158,6 +158,10 @@ extern class PosixSystem {
 	@:c.name("write")
 	public static function writeBytes(descriptor:Int, input:c.Ref<c.UInt8>, count:c.UInt64):c.Int64;
 
+	/** Ask the system to put written bytes on the disk before a later rename. */
+	@:c.name("fsync")
+	public static function syncDescriptor(descriptor:Int):Int;
+
 	/** Atomically rename one child while both names remain under one directory. */
 	@:c.name("renameat")
 	public static function renameAt(oldDirectoryDescriptor:Int, oldPath:c.CStringBufferRef, newDirectoryDescriptor:Int, newPath:c.CStringBufferRef):Int;

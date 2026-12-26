@@ -1,10 +1,14 @@
 package caxecraft.editor;
 
+import caxecraft.editor.EditorCharacterTalk.characterTalk;
+import caxecraft.editor.EditorCharacterTalk.copyCharacterTalk;
+import caxecraft.editor.EditorPlacement.talkRule;
 import caxecraft.editor.EditorTypes.EditorCommand;
 import caxecraft.scenario.CaxeFlow.FlowEvent;
 import caxecraft.scenario.CaxeFlow.FlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowActions;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowPredicate;
+import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
 import caxecraft.scenario.ScenarioId;
@@ -24,7 +28,7 @@ typedef EditorObjectDuplicate = {
 	final command:EditorCommand;
 }
 
-/** One normal duplicate gesture, including connected trigger behavior. */
+/** One normal duplicate gesture, including the rules of a trigger or the talk of a character. */
 typedef EditorObjectDuplicatePlan = {
 	final id:ScenarioId;
 	final commands:Array<EditorCommand>;
@@ -53,14 +57,17 @@ function duplicateObject(sourceId:ScenarioId, objects:Array<ScenarioObject>):Nul
 }
 
 /**
-	Duplicate an object and the rules whose event source is that trigger volume.
+	Duplicate an object with the rules of a trigger volume or the talk of a character.
 
 	Only the WHEN source changes to the copied trigger. Predicate and action
 	references retain their original meaning, and every copied rule receives a
-	fresh stable ID. Non-trigger objects produce the ordinary one-command plan.
+	fresh stable ID. A character gets its own words and one plain rule that opens them.
+	So the copy always speaks, and new words for it do not change the source. Other
+	objects produce the ordinary one-command plan.
 **/
-function duplicateObjectWithConnectedRules(sourceId:ScenarioId, objects:Array<ScenarioObject>, rules:Array<FlowRule>):Null<EditorObjectDuplicatePlan> {
-	final duplicate = duplicateObject(sourceId, objects);
+function duplicateObjectWithConnectedRules(sourceId:ScenarioId, scenario:Scenario):Null<EditorObjectDuplicatePlan> {
+	final rules = scenario.flow.rules;
+	final duplicate = duplicateObject(sourceId, scenario.objects);
 	if (duplicate == null)
 		return null;
 	final commands:Array<EditorCommand> = [duplicate.command];
@@ -80,8 +87,29 @@ function duplicateObjectWithConnectedRules(sourceId:ScenarioId, objects:Array<Sc
 				actions: copyFlowActions(rule.actions)
 			}));
 	}
+	final talk = characterTalk(sourceId, scenario);
+	if (talk == null)
+		return {id: duplicate.id, commands: commands};
+	final words = copyCharacterTalk(talk.dialogue, sourceId, duplicate.id, scenario);
+	commands[0] = withWords(duplicate.command, words.id);
+	for (command in words.commands)
+		commands.push(command);
+	// A condition of the source can keep a copy silent for the whole level, so it stays out.
+	final ruleSource = talk.rules.length == 0 ? new ScenarioId("editor.rule.talk") : talk.rules[0].id;
+	commands.push(talkRule(nextCopiedRuleId(ruleSource, rules, commands), duplicate.id, words.id));
 	return {id: duplicate.id, commands: commands};
 }
+
+/** Let the copied character name its own words. */
+private function withWords(command:EditorCommand, words:ScenarioId):EditorCommand
+	return switch command {
+		case PutObject(object):
+			switch object.placement {
+				case Npc(npcType, _, transform): PutObject({id: object.id, tags: object.tags, placement: Npc(npcType, words, transform)});
+				case _: command;
+			}
+		case _: command;
+	};
 
 /** Find one object by semantic ID without trusting a presentation index. */
 private function findObject(expected:ScenarioId, objects:Array<ScenarioObject>):Null<ScenarioObject> {

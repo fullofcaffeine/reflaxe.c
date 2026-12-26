@@ -213,6 +213,25 @@ class ToolchainShardTests(unittest.TestCase):
             ],
         )
 
+        # These files decide how full the text catalog is, so its count must run.
+        for path in (
+            "examples/caxecraft/locales/ui.json",
+            "examples/caxecraft/src/caxecraft/localization/RuntimeUiCatalog.hx",
+            "examples/caxecraft/src/caxecraft/localization/UiTypes.hx",
+            # Only the content check reads a starter map as "New world" does.
+            "examples/caxecraft/scenarios/starters/meadow.caxemap",
+        ):
+            with self.subTest(path=path):
+                text_plan = self.route_selector.build_test_plan((path,))
+                self.assertIn(
+                    "test:caxecraft-content-refresh",
+                    [owner["script"] for owner in text_plan["taskOwners"]],
+                )
+        self.assertIn(
+            "test:caxecraft-domain",
+            [owner["script"] for owner in text_plan["taskOwners"]],
+        )
+
         shared_plan = self.route_selector.build_test_plan(
             ("examples/caxecraft/src/caxecraft/text/Utf8Decoder.hx",)
         )
@@ -291,12 +310,15 @@ class ToolchainShardTests(unittest.TestCase):
         for path in focused_paths:
             with self.subTest(path=path):
                 plan = self.route_selector.build_test_plan((path,))
+                # The catalog's limits also decide what the content check counts.
+                counted = path.endswith("RuntimeUiCatalog.hx")
                 self.assertEqual(
                     [owner["script"] for owner in plan["taskOwners"]],
-                    ["test:caxecraft-runtime-schemas"],
+                    (["test:caxecraft-content-refresh"] if counted else [])
+                    + ["test:caxecraft-runtime-schemas"],
                 )
                 self.assertEqual(
-                    plan["taskOwners"][0]["productSurfaces"],
+                    plan["taskOwners"][-1]["productSurfaces"],
                     ["compiler-admitted-slices", "runtime-memory-lifetime"],
                 )
                 self.assertFalse(plan["fullBackstop"]["required"])
@@ -879,7 +901,7 @@ class ToolchainShardTests(unittest.TestCase):
     def test_actual_partition_and_local_isolation_are_exact(self) -> None:
         scripts = self.runner.load_scripts()
         canonical = self.runner.validate_partition(scripts)
-        self.assertEqual(len(canonical), 96)
+        self.assertEqual(len(canonical), 98)
         self.assertEqual(tuple(self.runner.SHARDS), self.runner.SHARD_ORDER)
         # haxe_c-wlap.23 keeps these two Caxecraft checks at the end of the
         # slice that comes just before the caxecraft shard.
@@ -988,6 +1010,36 @@ class ToolchainShardTests(unittest.TestCase):
         self.assertEqual(report["commands"][0]["exitCode"], 7)
         self.assertEqual(report["commands"][0]["durationMs"], 5)
         self.assertEqual(report["durationMs"], 8)
+
+    def test_keep_going_runs_every_command_and_names_every_failure(self) -> None:
+        commands = ("one", "two", "three", "four")
+        exits = {"one": 0, "two": 7, "three": 0, "four": 9}
+        for keep_going, expected in ((False, ["one", "two"]), (True, list(commands))):
+            with self.subTest(keep_going=keep_going), tempfile.TemporaryDirectory() as temporary:
+                report_path = Path(temporary) / "timing.json"
+                with (
+                    mock.patch.object(self.runner, "SHARDS", {"sample": commands}),
+                    mock.patch.object(
+                        self.runner.subprocess,
+                        "run",
+                        side_effect=lambda arguments, **_: self.runner.subprocess.CompletedProcess(
+                            arguments, exits[arguments[-1]]
+                        ),
+                    ),
+                    self.assertRaises(self.runner.ToolchainShardFailure) as raised,
+                ):
+                    self.runner.run_shard(
+                        "sample",
+                        {},
+                        timing_report=report_path,
+                        stream=io.StringIO(),
+                        keep_going=keep_going,
+                    )
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertEqual([record["script"] for record in report["commands"]], expected)
+                self.assertEqual(report["outcome"], "failed")
+                self.assertIn("exit 7", str(raised.exception))
+                self.assertEqual("exit 9" in str(raised.exception), keep_going)
 
     def test_parallel_job_count_is_bounded(self) -> None:
         self.assertEqual(self.runner.requested_jobs(1), 1)
@@ -1891,9 +1943,28 @@ class ToolchainShardTests(unittest.TestCase):
         self.assertIn('HXC_LOCAL_TIMEOUT_SCALE="${HXC_TEST_TIMEOUT_SCALE:-}"', hook)
         self.assertIn("unset HXC_TEST_TIMEOUT_SCALE", hook)
         self.assertIn(
-            'HXC_TEST_TIMEOUT_SCALE="$HXC_LOCAL_TIMEOUT_SCALE" npm run --silent test:local-gate',
+            'env -u HXC_LOCAL_TIMEOUT_SCALE HXC_TEST_TIMEOUT_SCALE="$HXC_LOCAL_TIMEOUT_SCALE" "$@"',
             hook,
         )
+        self.assertIn("run_with_local_scale npm run --silent test:local-gate", hook)
+        # Governance is a separate process: without the export it sees no factor.
+        self.assertIn("\n  export HXC_LOCAL_TIMEOUT_SCALE\n", hook)
+        # A wrong factor stops the hook before it announces any limit.
+        self.assertIn(
+            'if ! [[ "$HXC_LOCAL_TIMEOUT_SCALE" =~ ^([1-9]|[12][0-9]|30)$ ]]; then\n'
+            '    echo "[pre-commit] ERROR: HXC_TEST_TIMEOUT_SCALE must be an integer '
+            'from 1 through 30." >&2\n    exit 1\n  fi\n  export',
+            hook,
+        )
+        self.assertLess(
+            hook.index("must be an integer from 1 through 30"),
+            hook.index("time limits are multiplied by"),
+        )
+        # The hook runs Hello itself, before governance, and skips only that
+        # owner in the later list. Governance itself keeps its normal limits.
+        hello = hook.index("\n  run_with_local_scale npm run test:hello\n")
+        self.assertLess(hello, hook.index("\n  npm run test:governance\n"))
+        self.assertIn('|| [ "$owner_script" = "test:hello" ]; then\n      continue', hook)
         self.assertIn('npm run "$owner_script"', hook)
         self.assertIn(
             "npm run test:governance",
