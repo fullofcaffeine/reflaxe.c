@@ -116,15 +116,15 @@ final class PilotProbe {
 	static function checkCombat():Int {
 		final name = PilotScriptName.CombatDrop;
 		require(PilotScript.sample(name, 75).hotbarSelection == 4, "combat script lost semantic sword selection");
-		require(PilotScript.sample(name, 92).primaryPressed
-			&& PilotScript.sample(name, 96).primaryPressed
-			&& PilotScript.sample(name, 100).primaryPressed,
+		require(PilotScript.sample(name, 94).primaryPressed
+			&& PilotScript.sample(name, 98).primaryPressed
+			&& PilotScript.sample(name, 102).primaryPressed,
 			"combat script lost its three fixed-step strikes");
-		require(!PilotScript.sample(name, 93).primaryPressed, "combat script stopped respecting the sword cooldown");
-		require(PilotScript.sample(name, 74).lookYaw > 0.0, "combat script no longer turns to face the Mossling");
+		require(!PilotScript.sample(name, 95).primaryPressed, "combat script stopped respecting the sword cooldown");
+		require(PilotScript.sample(name, 70).lookYaw > 0.0, "combat script no longer turns to face the Mossling");
 		// A drop within 1.5 blocks is collected before it can be drawn.
-		require(PilotScript.sample(name, 91).moveForward < 0.0, "combat script no longer steps out of pickup range before it strikes");
-		final screenshot = PilotScript.checkpoint(name, 123);
+		require(PilotScript.sample(name, 93).moveForward < 0.0, "combat script no longer steps out of pickup range before it strikes");
+		final screenshot = PilotScript.checkpoint(name, 131);
 		require(screenshot != null && screenshot.kind == CaptureScreenshot && screenshot.label == "combat-drop.frame",
 			"combat drop screenshot checkpoint changed");
 		return 1;
@@ -223,8 +223,8 @@ final class PilotProbe {
 		require(PilotScript.sample(name, 2).hotbarCycle == 1
 			&& PilotScript.sample(name, 3).pausePressed
 			&& PilotScript.sample(name, 5).hotbarCycle == 1
-			&& PilotScript.sample(name, 6).pausePressed,
-			"editor-shell script must mutate and stop two disposable runs");
+			&& !PilotScript.sample(name, 6).pausePressed,
+			"editor-shell script must change two test runs and leave the second stop to the injected fault");
 		final expectedLabels = [
 			"editor-shell.terrain-prompt",
 			"editor-shell.test-play",

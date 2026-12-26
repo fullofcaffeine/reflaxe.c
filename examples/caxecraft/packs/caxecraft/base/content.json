@@ -827,6 +827,66 @@
       ]
     },
     {
+      "id": "caxecraft:plank-bridge",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 3000, "heightMilli": 250, "depthMilli": 2000 },
+      "states": [
+        {
+          "id": "caxecraft:lowered",
+          "collision": "solid",
+          "render": "visible",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        },
+        {
+          "id": "caxecraft:raised",
+          "collision": "passable",
+          "render": "hidden",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:sign-board",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 200, "heightMilli": 1150, "depthMilli": 1250 },
+      "states": [
+        {
+          "id": "caxecraft:waiting",
+          "collision": "solid",
+          "render": "visible",
+          "presentation": {
+            "asset": "terrain",
+            "cell": "oak-planks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "caxecraft:sign-browser",
+      "interaction": "none",
+      "interactionRadiusMilli": 0,
+      "bounds": { "widthMilli": 2, "heightMilli": 2000, "depthMilli": 1000 },
+      "states": [
+        {
+          "id": "caxecraft:waiting",
+          "collision": "passable",
+          "render": "visible",
+          "presentation": {
+            "asset": "adventure-characters",
+            "cell": "browser-front"
+          }
+        }
+      ]
+    },
+    {
       "id": "caxecraft:vault-gate",
       "interaction": "none",
       "interactionRadiusMilli": 0,

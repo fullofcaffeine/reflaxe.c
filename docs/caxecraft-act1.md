@@ -27,7 +27,7 @@ All times are targets to test. They add up to about 22 minutes.
 
 | Place and time | The player does | The player learns | The player feels |
 | --- | --- | --- | --- |
-| **Evergrove**, 5 min | meets Nia, looks around the village, goes out by the west gate | move, look, talk, pick up, hit, eat berries | safe, then curious |
+| **Evergrove**, 5 min | meets Nia, looks around the village, asks the forge for a bridge, crosses it | move, look, talk, use a machine, pick up, hit, eat berries | safe, then curious |
 | **Western Falls**, 10 min | picks a high or low path, finds the Fallskeeper, solves the four marks, earns Tideweave, dives for a lantern | clues open doors; exploring pays; how to dive and rise | clever, then powerful |
 | **Flooded Ruins**, 7 min | picks a safe or a fast underwater path, finds air, opens the tide gate, climbs out | plan a dive; use a new power under pressure | brave, then relieved |
 
@@ -35,13 +35,19 @@ All times are targets to test. They add up to about 22 minutes.
 
 **Evergrove: a home worth leaving**
 
-1. *Look around (1 min).* Today: a house, garden, well, bridge and stream. No
+1. *Look around.* Today: a house, garden, well, stream and Ivvy the cat. No
    enemy can notice the player at the start or beside Nia.
-2. *Meet Nia (1 min).* Today: Nia says who Ceesh and Browser are and that he
-   took her to the Forge Archive, points west, and has left berries beside her.
-3. *First small fight (2 min).* Today: one Mossling stands beside the west road
-   and warns before it hits.
-4. *Go west (1 min).* Today: the gate shows the next level through a doorway.
+2. *Meet Nia.* Today: three short pages say that Haxirio is home, that Browser
+   took Ceesh and the plans to his castle, and that he broke the bridge.
+3. *Use the good idea.* Today: beside the river, Browser's sign orders the bridge
+   to be built by hand, again and again. The player asks the forge for a safe
+   bridge, and the whole bridge appears. Then Ceesh's message names what the
+   player just did. The journal keeps it. The forge repeats the message.
+4. *Small fight, by choice.* Today: one Mossling lives in the south meadow and
+   warns before it hits. It does not notice a player at the forge.
+5. *Go west.* Today: only the new bridge opens the way to the next level. A
+   player who crosses the water without it hears where the forge is. Each result
+   belongs to the rule, not to the pages, so a skipped talk loses nothing.
 
 **Western Falls: a clue, a lock and a reward**
 
@@ -116,8 +122,8 @@ Mossling and the two roads out of Western Falls, but no count here.
 | Level size in blocks (x, y, z) | 32 × 16 × 32 | 64 × 16 × 32 | 64 × 16 × 32 |
 | Enemies | 1 Mossling | 1 Mossling | 1 Ember Wisp |
 | Characters | 1: Nia | 2: Moss, Fallskeeper | 1: Fallskeeper |
-| Objectives | 2 | 4 | 3 |
-| Journal entries | 0 | 3 | 3 |
+| Objectives | 3 | 4 | 3 |
+| Journal entries | 1 | 3 | 3 |
 | Item pickups | 2: berries, berries | 4: berries, bread, lantern, Tideweave | 2: berries, Tideweave |
 | Checkpoints | 0 | 0 | 0 |
 | Shortest route, straight lines | about 15 blocks | about 80 blocks | about 54 blocks |
@@ -151,7 +157,7 @@ This is a reading of the data and code, not a score.
   Wisp's text promises a lantern, but the pickup code always adds berries. The
   game has no sound.
 - **Pacing: the first minute is calm.** The Evergrove Mossling is placed about
-  10 blocks from the player's start and 13 blocks from Nia, beside the west road.
+  13 blocks from the player's start and 10 blocks from the forge, in the south meadow.
   It wanders at most 1 block along each axis and notices players within 6 blocks
   ([`content.json`][pack]), so the player must walk toward it first.
 - **Recovery: weak.** A fallen player returns to the level start with full

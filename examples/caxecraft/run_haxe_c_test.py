@@ -98,6 +98,8 @@ class HaxeCTestCase:
     native_defines: tuple[str, ...] = ()
     haxe_defines: tuple[str, ...] = ()
     native_runs_from_case_root: bool = False
+    # A test that writes files gets these empty folders before every process.
+    empty_directories: tuple[str, ...] = ()
     compile_javascript: bool = False
     eval_timeout_seconds: int = 30
     c_build_timeout_seconds: int = 60
@@ -239,10 +241,10 @@ EVAL_CASES = {
             EvalProbe(
                 "editor.hxml",
 				"caxemap-editor: 22 command round trips, 51 protocol checks, "
-				"49 focus checks, 18 navigation checks, 68 Build-control checks, "
+				"51 focus checks, 18 navigation checks, 68 Build-control checks, "
 				"28 2D checks, 31 3D "
 				"checks, 31 runtime-terrain checks, 13 active-level checks, 18 advanced-text checks, "
-				"1891 canonical bytes; bounded history/test-play/recovery; trace=946018288\n",
+				"1891 canonical bytes; bounded history/test-play/recovery; trace=946014202\n",
             ),
             EvalProbe(
                 "editor-package-session.hxml",
@@ -280,10 +282,10 @@ EVAL_CASES = {
     "scenario-model": EvalTestCase(
         case_id="scenario-model",
         probes=(
-            EvalProbe("scenario-model.hxml", "scenario-model: -1919555730\n"),
+            EvalProbe("scenario-model.hxml", "scenario-model: -550569708\n"),
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 16747 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 23105 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),
@@ -310,7 +312,7 @@ EVAL_CASES = {
         probes=(
             EvalProbe(
                 "scenario-codec.hxml",
-                "scenario-codec: 1192 + 4027 + 16747 bytes, staged round-trip and "
+                "scenario-codec: 1192 + 4027 + 23105 bytes, staged round-trip and "
                 "exact malformed-input audit\n",
             ),
         ),
@@ -608,6 +610,64 @@ CASES = {
         native_defines=("_POSIX_C_SOURCE=200809L", "_DARWIN_C_SOURCE=1"),
         native_runs_from_case_root=True,
     ),
+    "creator-worlds": HaxeCTestCase(
+        case_id="creator-worlds",
+        eval_hxml="creator-worlds.hxml",
+        c_hxml="creator-worlds-c.hxml",
+        native_harness="test/native/creator_worlds_harness.c",
+        generated_source="src/modules/caxecraft/content/CreatorWorldStore.c",
+        required_source_markers=(
+            "CreatorWorldStore_open",
+            "CreatorWorldStore_list",
+            "CreatorWorldStore_save",
+        ),
+        forbidden_source_markers=("sys.io.File", "Dynamic", "Reflect", "goto "),
+        output_line_count=1,
+        success_line="0",
+        expected_runtime_features=(
+            "runtime-base",
+            "status",
+            "alloc",
+            "array",
+            "string-literal",
+            "string-scalar",
+            "string",
+            "array-join",
+            "bytes",
+            "bytes-string",
+            "object",
+            "gc",
+            "iterator",
+            "typed-map",
+            "gc-string-map",
+            "int-map",
+            "string-map",
+            "string-split",
+        ),
+        split_source_checks=(
+            GeneratedSourceCheck(
+                path="src/modules/caxecraft/content/PackageFileReplacement.c",
+                required_markers=(
+                    "PackageFileReplacement_replacePackageFile",
+                    "PosixPackageApi_renameSibling",
+                ),
+                forbidden_markers=("sys.io.File", "goto "),
+            ),
+        ),
+        runs_generated_main=True,
+        haxe_defines=(
+            "caxecraft_package_store_testing",
+            "caxecraft_posix_hosted",
+        ),
+        native_defines=("_POSIX_C_SOURCE=200809L", "_DARWIN_C_SOURCE=1"),
+        native_include_directories=("native/include",),
+        native_runs_from_case_root=True,
+        # The second folder takes the place of the first one during the story.
+        empty_directories=("_build/creator-worlds/user", "_build/creator-worlds/spare"),
+        # The story starts the ordinary engine for several worlds and fills the
+        # whole folder in unoptimized C. This is a hang boundary, not a budget.
+        native_timeout_seconds=60,
+    ),
     "package-manifest": HaxeCTestCase(
         case_id="package-manifest",
         eval_hxml="package-manifest.hxml",
@@ -651,6 +711,45 @@ CASES = {
         native_runs_from_case_root=True,
         eval_timeout_seconds=120,
         native_timeout_seconds=120,
+    ),
+    "sound": HaxeCTestCase(
+        case_id="sound",
+        eval_hxml="sound.hxml",
+        c_hxml="sound-c.hxml",
+        native_harness="test/native/sound_harness.c",
+        generated_source="src/modules/caxecraft/audio/GameAudio.c",
+        required_source_markers=("GameAudio_play", "GameAudio_toggle", "GameAudio_close"),
+        # The rules must stay free of any device; only the application adds one.
+        forbidden_source_markers=("InitAudioDevice", "PlaySound", "Dynamic", "Reflect", "goto "),
+        output_line_count=1,
+        success_line="0",
+        # The probe plays a whole level, so this is the closure of level loading.
+        expected_runtime_features=(
+            "runtime-base",
+            "status",
+            "alloc",
+            "array",
+            "string-literal",
+            "bytes",
+            "string-scalar",
+            "string",
+            "bytes-string",
+            "object",
+            "gc",
+            "iterator",
+            "typed-map",
+            "gc-string-map",
+            "int-map",
+            "string-map",
+            "string-split",
+        ),
+        runs_generated_main=True,
+        haxe_defines=("caxecraft_posix_hosted",),
+        native_defines=("_POSIX_C_SOURCE=200809L", "_DARWIN_C_SOURCE=1"),
+        native_runs_from_case_root=True,
+        eval_timeout_seconds=120,
+        c_build_timeout_seconds=180,
+        native_timeout_seconds=60,
     ),
     "package-zip-source": HaxeCTestCase(
         case_id="package-zip-source",
@@ -2545,6 +2644,7 @@ def execute(
         for path in test_case.native_include_directories
     )
     compiler = native_compiler(requested_compiler)
+    prepare_empty_directories(test_case)
     with tempfile.TemporaryDirectory(prefix=f"hxc-caxecraft-{test_case.case_id}-") as temporary:
         temporary_root = Path(temporary)
         eval_archive = (
@@ -2696,6 +2796,7 @@ def execute(
             support_include_roots=support_include_roots,
             native_defines=test_case.native_defines,
         )
+        prepare_empty_directories(test_case)
         native_output = run(
             [str(executable)],
             cwd=CASE_ROOT if test_case.native_runs_from_case_root else ROOT,
@@ -2735,6 +2836,7 @@ def execute(
             family = compiler_family(compiler) if sys.platform == "darwin" else "other"
             if family is None:
                 raise HaxeCTestFailure("cannot identify selected sanitizer compiler")
+            prepare_empty_directories(test_case)
             sanitized_output = run(
                 [str(sanitized)],
                 cwd=CASE_ROOT if test_case.native_runs_from_case_root else ROOT,
@@ -2756,6 +2858,15 @@ def execute(
                     f"{test_case.case_id} sanitizer run changed the test result"
                 )
         return sanitizer_ran
+
+
+def prepare_empty_directories(test_case: HaxeCTestCase) -> None:
+    """Give one writing process empty folders that belong only to this test."""
+
+    for name in test_case.empty_directories:
+        shutil.rmtree((CASE_ROOT / name).parent, ignore_errors=True)
+    for name in test_case.empty_directories:
+        (CASE_ROOT / name).mkdir(parents=True)
 
 
 def create_transient_fixture(test_case: HaxeCTestCase) -> Path | None:
@@ -2842,6 +2953,8 @@ def main() -> int:
         return 1
     finally:
         _phase_receipts = None
+        for name in test_case.empty_directories:
+            shutil.rmtree((CASE_ROOT / name).parent, ignore_errors=True)
         if transient_fixture is not None:
             transient_fixture.unlink(missing_ok=True)
     sanitizer_status = "ran" if sanitizer_ran else "unavailable"

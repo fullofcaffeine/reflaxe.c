@@ -34,8 +34,8 @@ final class TitleMenu {
 	}
 
 	/** Draw the title controls and the runtime-selected Adventure summary. */
-	public static inline function draw(title:Texture2D, titleReady:Bool, wordmark:Texture2D, wordmarkReady:Bool, selected:GameMode, locale:LocaleCursor,
-			catalog:RuntimeUiCatalog, adventureTagline:String, promptDevice:ControlPromptDevice):Void {
+	public static inline function draw(title:Texture2D, titleReady:Bool, wordmark:Texture2D, wordmarkReady:Bool, selected:GameMode, myWorldsHighlighted:Bool,
+			locale:LocaleCursor, catalog:RuntimeUiCatalog, adventureTagline:String, promptDevice:ControlPromptDevice):Void {
 		final width = Raylib.GetScreenWidth();
 		final height = Raylib.GetScreenHeight();
 		if (titleReady)
@@ -52,12 +52,13 @@ final class TitleMenu {
 			drawUiText(catalog, locale, UiMessage.TitleFallback, Std.int(width / 2) - 92, 52, 34, Color.rgba(242, 249, 245));
 
 		final firstTop = buttonTop(height);
-		drawButton(firstTop, selected == GameMode.Creative, UiMessage.MenuCreative, locale, width, catalog);
-		drawButton(firstTop + BUTTON_HEIGHT + BUTTON_GAP, selected == GameMode.Adventure, UiMessage.MenuAdventure, locale, width, catalog);
-		drawButton(firstTop + (BUTTON_HEIGHT + BUTTON_GAP) * 2, false, UiMessage.MenuEditor, locale, width, catalog);
+		drawButton(firstTop, !myWorldsHighlighted && selected == GameMode.Creative, UiMessage.MenuCreative, locale, width, catalog);
+		drawButton(firstTop + BUTTON_HEIGHT + BUTTON_GAP, !myWorldsHighlighted && selected == GameMode.Adventure, UiMessage.MenuAdventure, locale, width,
+			catalog);
+		drawButton(firstTop + (BUTTON_HEIGHT + BUTTON_GAP) * 2, myWorldsHighlighted, UiMessage.MenuEditor, locale, width, catalog);
 		drawUiText(catalog, locale, menuInstructionsMessage(promptDevice), Std.int(width / 2) - 330, height - 58, 16, Color.rgba(229, 241, 235));
 		drawUiText(catalog, locale, controlsMessage(promptDevice), 18, height - 30, 13, Color.rgba(142, 210, 205));
-		if (selected == GameMode.Adventure && adventureTagline.length > 0)
+		if (!myWorldsHighlighted && selected == GameMode.Adventure && adventureTagline.length > 0)
 			Raylib.DrawTextString(adventureTagline, Std.int(width / 2) - 230, firstTop - 36, 17, Color.rgba(255, 205, 91));
 	}
 

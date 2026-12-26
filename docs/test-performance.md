@@ -192,7 +192,9 @@ tools, not automatic per-commit work.
 
 The Caxecraft launcher keeps its normal Haxe-to-C limit at 120 seconds. On a
 loaded developer host, one correctness-only run can declare a larger local
-limit, up to 600 seconds, with `--haxe-timeout-seconds`. This option does not
+limit, up to 600 seconds, with `--haxe-timeout-seconds`. A command that only
+prepares the game, `--build-only` or `--compile-only`, can declare up to 3600
+seconds, because nobody waits for its window. This option does not
 change a test or continuous-integration budget, and a pass with it is not
 performance evidence. It only lets a developer distinguish a slow successful
 compile from a semantic failure while the recorded bottleneck is repaired.
@@ -1123,7 +1125,8 @@ beside that build variant. On the next request it performs these checks in
 order:
 
 1. hash every reviewed Haxe, nested HXML, compiler, Reflaxe, runtime, binding,
-   build-script, executable asset, pinned Haxe, and standard-library input;
+   build-script, output-license, native-include, executable asset, pinned Haxe,
+   and standard-library input;
 2. compare the requested configuration, selected native tools, flags, and
    environment with the request that produced the executable;
 3. re-hash the exact Raylib/Raygui headers and libraries used by that native
@@ -1172,8 +1175,65 @@ and current-content restage, and none entered a compiler or linker path.
 The default interactive fast path is deliberately separate from correctness
 evidence. `--no-build-cache` rebuilds while retaining the developer's normal
 Haxe-server policy. `--cold` (or `HAXE_NO_SERVER=1`) bypasses reuse and starts a
-fresh Haxe process. Pilots, snapshots, sanitizers, and compile/build-only modes
-do not turn an old interactive executable into passing test evidence.
+fresh Haxe process. `--haxe-server off` alone only selects how a needed compile
+runs; it does not force one. Pilots, snapshots, sanitizers, and
+compile/build-only modes do not turn an old interactive executable into passing
+test evidence.
+
+### Caxecraft finished-compile receipt
+
+Beads issue `haxe_c-wlap.48` keeps a finished Haxe-to-C compile usable when the
+complete build record does not match. Before this change, `--compile-only` left
+no record of its inputs, so the next play repeated the compile.
+
+Each finished compile, also one from `--compile-only`, writes
+`hxc-play-generation-inputs.json` beside its immutable `generated/` folder. The
+receipt names the generation and holds the exact request that produced it: the
+Haxe arguments, the Haxe environment, and a hash of every file that can change
+the C. It is part of the existing generation, not a second cache.
+
+After a miss on the complete record, play, pilots, and `--build-only` compare
+the receipt with the current request:
+
+| Change since the compile | Haxe | Native build |
+| --- | --- | --- |
+| nothing, after `--compile-only` | not run | run |
+| C compiler, optimization level, launcher script, `package.json`, native include | not run | run or checked |
+| game source, compiler, runtime, license policy, Haxe argument, pinned Haxe | run | run |
+| damaged generated file, pointer, or receipt | run | run |
+
+The key leaves out a file only when it cannot reach the generated C. Launcher
+scripts and the pilot catalog act through Haxe arguments, which the receipt
+stores as values, and through checks that run again on each reused project.
+`package.json` selects the Haxe shim, whose bytes are in the key. The Raylib and
+Raygui tools run after the C exists.
+
+One traced cold compile on macOS checked the list. The trace recorded each file
+that the pinned Haxe process opened, and every repository and Haxe library file
+was in the key. `test_every_compiler_file_reader_has_a_reviewed_input` helps to
+keep the list complete. It is a text search over the compiler, `std`, vendored
+Reflaxe, and game files with macros. It finds the ordinary spellings of a file,
+process, or environment read and counts the file reads of each module. It does
+not prove completeness: a read through a new kind of helper can escape it. A new
+way to read outside Haxe still needs a review of the key.
+
+Haxe also searches the folder in which it runs, `examples/caxecraft`, after its
+class paths. A `.hx` file there is therefore in the key, except below `test` and
+`tools`, which no package path names. A `.haxerc` in that folder stops the
+build. The launcher removes `SCOPE_DIR` from the environment of Haxe, because
+that variable could select the libraries of another checkout.
+
+A receipt is not written when the origin is uncertain:
+
+- the content of an input changed during the compile;
+- an input was written, replaced, added, or removed during the compile, also
+  when its content is the same again. The launcher compares inode and change
+  times in memory for this check, and it stops the Haxe server of this worktree;
+- the compile used a borrowed server (`--haxe-server attach`);
+- the receipt could not be stored, for example on a full disk.
+
+The first three cases also leave no complete build record. The finished C stays
+usable for that command, and the next command compiles again.
 
 After the input boundary was finalized, the end-to-end hit hashed 3,067 input
 files, 239 reusable outputs, and nine external native inputs in 635.0ms; the
@@ -1194,6 +1254,45 @@ no Haxe process, C compiler, or linker. The local shell had no usable desktop
 display, so Raylib rejected window creation after the content had loaded; this
 sample proves the build/content boundary and startup path, not graphical play.
 These are diagnostic samples, not a percentile claim.
+
+### Shared Caxecraft compiles
+
+Beads issue `haxe_c-wlap.49` lets several worktrees of one user share finished
+compiles. After a compile with a receipt, the launcher copies the generation and
+its receipt to one folder of the user. When the local generation does not match,
+play, pilots, and `--build-only` look there for the exact request before they
+run Haxe. A return to earlier source is therefore also found.
+
+- **Place.** `~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on
+  Linux, `%LOCALAPPDATA%` on Windows, each with `haxe.c/caxecraft-compiles-v1`.
+  `CAXECRAFT_SHARED_COMPILES` names another absolute folder or `off`. A folder
+  in a Git repository, or one that other users can read, is refused.
+- **Deletion.** The launcher deletes only real folders with the exact names that
+  it gives them, and it never follows a link to them. Other files in the store
+  stay. If a folder of the store is a link, the store is not used.
+- **Trust.** The store is only a copy, and you can delete it at any time. The
+  launcher copies an entry into the worktree, then checks its receipt and the
+  hash of every file there. A damaged entry is a miss with a reason, and the
+  next compile replaces it. It uses copies and not hard links, because a hard
+  link would let an edit in one worktree change the C of another.
+- **Several processes.** One lock covers each copy and removal. A new entry
+  appears with one rename. A killed writer or a full disk leaves no entry. After
+  30 seconds of waiting, the store counts as a miss.
+- **Size.** At most 1 GiB, about 43 interactive projects. The entries that were
+  unused for the longest time go first.
+- **Cold evidence.** `--cold`, `--no-build-cache`, `--compile-only`, and
+  `--benchmark-renderer` still compile. `HAXE_NO_SERVER=1` also forces a compile,
+  except with `--build-only`: that command can use a finished compile, also one
+  from the store. When `CI` is set, the store is neither read nor written.
+
+Two separate macOS compiles of equal source, in two worktrees, gave 462 equal
+files without a worktree path. If equal inputs ever give different C, the
+launcher removes the entry and says so. A project that names its worktree or
+output folder, or C that names the home folder, is not stored either. This check
+finds only the plain spelling of a path, not an escaped or encoded one.
+
+Two worktrees that compile the same source at the same time still compile twice.
+Different pilots need different Haxe arguments, so they do not share a compile.
 
 ### Caxecraft immutable generated projects
 

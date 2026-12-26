@@ -32,10 +32,12 @@ lists the available levels and connections. Ivvy has a first small form: she
 follows or stays, catches up, waits beside water, travels between levels, and
 purrs. Her help cues, retrieval, checkpoint comfort, and bubble collar remain
 unimplemented. Broader combat and enemies, persistence, complete localization,
-additional Adventure-cast art, and audio also remain unimplemented.
+additional Adventure-cast art, music, and most sounds also remain unimplemented.
+Five short sounds exist: place, mine, pick up, menu, and goal.
 
-Evergrove now has one authored west gate. After Nia gives the player the river
-objective, that gate loads a 64 by 16 by 32 outdoor level. The level joins an
+Evergrove now has one authored west road, and its bridge is broken. The player asks
+the forge beside the river for a safe bridge. The bridge appears, and then the road
+loads a 64 by 16 by 32 outdoor level. The level joins an
 Evergrove river road to Western Falls. It includes a ridge route, a lower
 streambank route, and an overlook story beat. A walk-through root arch frames
 the split. A bread cache and Ceesh survey note reward the quieter lower side.
@@ -727,9 +729,9 @@ round-trip through this public path with byte and semantic parity.
 The renderer-independent part of that contract is now executable: closed
 commands, bounded exact undo/redo, last-playable recovery, in-memory canonical
 reload, and disposable CaxeFlow test play are documented in
-[Caxecraft editor semantics](caxecraft-editor.md). Native file save/load and the
-child-friendly Raylib presentation remain separate gates; the Eval proof must
-not be described as a shipped visual editor.
+[Caxecraft editor semantics](caxecraft-editor.md). The native editor creates,
+saves, and opens player-made levels through
+[My Worlds](caxecraft-editor.md#my-worlds-the-players-own-levels).
 
 ## Music, sound, and audio authoring
 
@@ -754,9 +756,10 @@ output hash is recorded. A clean build never calls an online music service.
 Shared gameplay emits typed requests using stable content IDs; it does not
 load files or own a native audio handle. CaxeFlow's shipped `PlayEffect` action
 already produces a target-neutral `EffectRequested` value in deterministic
-action order. No sound is loaded or played by that semantic step. The future
-Raylib adapter will resolve the ID, stream music, limit simultaneous effects,
-apply master/music/effects/ambience volumes, and release every resource.
+action order. That semantic step loads and plays nothing. The application's one sound
+owner, `GameAudio`, receives the value after the tick. It finds the cue, limits
+how often and how many sounds play, and releases every resource. Later work adds
+music streams and separate music, effects, and ambience volumes.
 CaxeMap asset packs will map audio IDs to logical files. Music selection,
 stopping, restart, fade, and missing-asset behavior remain unadmitted until
 their exact semantics are specified. Scenario rules never contain host paths.
@@ -768,12 +771,33 @@ caption; puzzles, Ivvy hints, danger warnings, and objectives never depend on
 hearing alone. Settings and captions support English and es-MX, while stored
 audio identity remains language-neutral.
 
-This is planned work under `haxe_c-bf3`. The current locked RaylibHx core
-deliberately omitted resource-owning audio APIs, and CAXEMAP currently carries
-only the semantic effect ID—not audio files, buses, music policy, or native
-resources. The audio issue owns that binding extension, the original
-source/runtime assets, typed game adapter, language/editor surface, packaging,
-native QA, and generated-C inspection.
+The first part works now (`haxe_c-bf3.1`): five original effects for placing a
+block, mining a block, picking up an item, menus, and a complete objective. The
+[sound section of the asset guide](../examples/caxecraft/assets/README.md#sounds)
+explains how to change one. The rules are:
+
+- **One direction.** The game announces a moment, and `GameAudio` decides if a
+  sound starts. No game rule reads sound state. `npm run test:caxecraft-sound`
+  plays one level with sound, muted, and without a device, and compares the
+  complete traces.
+- **Quiet by default.** The game starts at 50 percent. M turns sound off and on,
+  except in the editor, where M is a letter. A short sign answers the key during
+  play, and the Pause panel shows the state. Both use the player's language. The
+  choice is not saved yet. Each cue has volume 100 in the cue sheet, so a later
+  volume menu can still make the game louder.
+- **Nobody hears a test.** Pilots, agent sessions, benchmarks, and builds without
+  a window write `caxecraft: sound-cue=<id>` to the log and contain no audio call.
+- **No device, no problem.** The game writes one line and continues in silence.
+- **Never only a sound.** The cue sheet names the visible sign of each cue. A
+  complete objective shows a short sign in Adventure and in Creative. A talk does
+  not use up its time.
+- **Only our own files.** The game compares the complete header of each file before
+  Raylib gets it, because a wrong header can make Raylib write outside of its
+  memory. A refused file means one log line and one silent cue.
+
+Music, steps, damage, water, the forge, Ivvy, a volume menu, captions, and the
+editor surface remain planned work under `haxe_c-bf3`. No level uses `PlayEffect`
+yet. CAXEMAP carries only the effect ID, not files, buses, or native resources.
 
 ## UX, accessibility, and localization
 

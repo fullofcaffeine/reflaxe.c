@@ -28,15 +28,74 @@ button starts a fresh ordinary game level from the editor's in-memory CAXEMAP
 bytes. The editor keeps the draft, camera, selection, tools, panels, history,
 and recovery state.
 
-Save and Ctrl/Cmd+S validate the draft, replace its package level, and update
-the campaign, runtime-content, and outer-package receipts as one planned
-operation. The native editor uses one package-backed `EditorSession`; Save and
-the visual controls cannot drift into separate drafts. A failed publication
-keeps the draft, history, and previous clean-state marker so the creator can
-retry. The current visual CaxeFlow slice edits canonical rules; the broader
+Save and Ctrl/Cmd+S write the world to the player's own folder, described in
+[My Worlds](#my-worlds-the-players-own-levels). Save and the visual controls use
+one `EditorSession`, so they cannot drift into separate drafts. A failed save
+keeps the draft, the history, and the last good file so the creator can retry. The current visual CaxeFlow slice edits canonical rules; the broader
 child card library and cutscene editor remain separate work. A local JSON Lines
 process can also open, inspect, edit,
 validate, and save one verified package level.
+
+## My Worlds: the player's own levels
+
+The title's third choice opens **My Worlds**. A child can make a level with one
+more press:
+
+```text
+title -> My Worlds -> + New World -> editor -> Test Play -> editor -> Save
+              ^                                                         |
+              +------------------- Back: the world is in the list <-----+
+```
+
+The list has three kinds of rows. **New World** is first and already selected.
+Saved worlds follow, each with its number, because two worlds may have the same
+name. The last row starts a copy of the shipped Evergrove level. Mouse,
+keyboard, and controller all reach every row.
+
+New World starts from `scenarios/starters/meadow.caxemap`, a small flat level
+with a tree, loose blocks, and berries. It is ordinary CAXEMAP data, so its
+shape can change without a rebuild. The new world can be played at once.
+
+A world exists only in the editor until its first Save. Leaving with unsaved
+work asks **Keep editing**, **Save and leave**, or **Leave without saving**.
+Closing the window asks the same question, and also stops Test Play first. The
+letter Q does not close the game in My Worlds, the editor, or Test Play.
+
+Mistakes in the child's own level do not close the game either. A broken rule
+shows a message in Test Play, and the editor then names that rule. If the engine
+finds a level state that it cannot continue, Test Play stops and returns to the
+draft. The same fault in a campaign level still closes the game.
+
+**The folder.** Each world is one file, `world-001.caxemap` to
+`world-099.caxemap`, in one ordinary content package outside the game's own
+files. The names come from numbers, never from the title, so any title is safe.
+`play.py` selects the folder and writes its path to `caxecraft-user-folder.txt`
+beside the executable. `--user-folder PATH` selects another folder. Pilots and
+agent sessions use an empty isolated folder, so they cannot change real worlds.
+
+**What Save guarantees.** `CreatorWorldStore` writes the new bytes beside the old
+file, reads them back, and then renames them over the old file. Before the
+rename, a failure leaves the old world as it was. No path from this screen writes
+to a shipped level.
+
+Save first reads the draft with the same parser that opens a world. If a name or
+rule could not be read again, Save refuses, the old file stays, and the message
+advises Undo. The editor also refuses such names when they are typed.
+
+If another window changed the same world, or took the same new number, Save uses
+the next free number, keeps both, and shows the new number. If the player's folder
+was moved or deleted, Save says "not saved" and the draft stays open. Each Save
+looks for the folder again, so it works when the folder is back.
+
+Open text fields belong to the Save. Changes in a closed Text workspace are
+applied first. If they contain a mistake, the rest of the world is saved, and the
+message says that the text is missing from it.
+
+The world files are the authority, and the package manifest is derived from them.
+A damaged manifest is moved to `caxecraft.package.damaged.json` and written
+again. More damaged ones get the names `caxecraft.package.damaged-2.json` and so
+on, so none replaces another. A damaged world stays in the list as "needs repair", and its file is not
+changed. The list cannot yet delete, reorder, or share worlds.
 
 ## What this layer owns
 
@@ -173,7 +232,7 @@ of the map.
 ```text
 current CAXEMAP draft
     |
-    | accepted edit / undo / redo / New World
+    | accepted edit / undo / redo / open another world
     v
 cached read-only voxel volume
     |
@@ -382,11 +441,10 @@ projection and pixel-edge mapping. The shipped Plan view uses it directly.
 Layer changes copy one compact slice from the cached volume instead of parsing
 or serializing CAXEMAP again.
 
-Opening the editor starts from a copy of the active runtime generation. The
-copy prevents an editor change from changing the running game without a
-validated publication step. The New World button creates a separate 12 by 1 by
-12 draft. Caxecraft supplies its Air and default-editor block IDs at the
-application edge. The reusable editor factory does not know campaign names.
+The editor opens only a world from [My Worlds](#my-worlds-the-players-own-levels):
+a new one, a saved one, or a copy of the shipped level. The running game and
+its shipped levels are never the editor's document. The reusable editor factory
+receives the starter level and the name; it does not know campaign names.
 
 ## Draft versus playable scenario
 

@@ -256,7 +256,7 @@ final class RuntimeLevelPresentation {
 		environmentHorizonMaskValue = horizonMask;
 		speakerNames = [];
 		for (speakerName in scenario.story.speakerNames)
-			speakerNames.push({speaker: speakerName.speaker, name: speakerName.name});
+			speakerNames.push({speaker: speakerName.speaker, name: speakerName.name, portrait: speakerName.portrait});
 		dialogues = [];
 		for (dialogue in scenario.story.dialogues) {
 			final lines:Array<ScenarioDialogueLine> = [];
@@ -421,7 +421,7 @@ final class RuntimeLevelPresentation {
 		return null;
 	}
 
-	/** Resolve one NPC's authored display name, or empty text for an older map. */
+	/** Resolve one speaker's authored display name, or empty text for an older map. */
 	public function speakerName(speaker:Null<ScenarioId>, locale:LocaleId):String {
 		if (speaker == null)
 			return "";

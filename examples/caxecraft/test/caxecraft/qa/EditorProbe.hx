@@ -277,6 +277,7 @@ final class EditorProbe {
 		checkObjectMovement();
 		checkObjectRotation();
 		checkObjectRename();
+		checkUnseenSpeakerEditing();
 		checkTriggerResize();
 		checkCheckpointPlacement();
 		checkTriggerPlacement();
@@ -2122,15 +2123,16 @@ final class EditorProbe {
 			require(focus == expected, "backward editor focus order drifted");
 			checks++;
 		}
-		require(moveFocus(EditorFocusTarget.KeepEditing, EditorFocusMove.Forward) == EditorFocusTarget.LeaveWithoutSaving,
-			"leave prompt did not reach its destructive choice");
-		require(moveFocus(EditorFocusTarget.LeaveWithoutSaving, EditorFocusMove.Forward) == EditorFocusTarget.KeepEditing,
-			"leave prompt did not wrap to its safe choice");
-		require(moveFocus(EditorFocusTarget.KeepEditing, EditorFocusMove.Backward) == EditorFocusTarget.LeaveWithoutSaving,
-			"reverse leave-prompt focus did not reach its destructive choice");
-		require(moveFocus(EditorFocusTarget.LeaveWithoutSaving, EditorFocusMove.Backward) == EditorFocusTarget.KeepEditing,
-			"reverse leave-prompt focus did not wrap to its safe choice");
-		checks += 4;
+		final leaveOrder = [
+			EditorFocusTarget.KeepEditing,
+			EditorFocusTarget.SaveAndLeave,
+			EditorFocusTarget.LeaveWithoutSaving
+		];
+		for (index in 0...3) {
+			require(moveFocus(leaveOrder[index], EditorFocusMove.Forward) == leaveOrder[(index + 1) % 3], "forward leave-prompt order drifted");
+			require(moveFocus(leaveOrder[(index + 1) % 3], EditorFocusMove.Backward) == leaveOrder[index], "backward leave-prompt order drifted");
+			checks += 2;
+		}
 		return checks;
 	}
 
@@ -4632,6 +4634,90 @@ final class EditorProbe {
 		require(session.canonicalDraft().compare(after) == 0, "object rename redo did not restore exact bytes");
 	}
 
+	/**
+		A speaker without an object survives every ordinary edit of its level.
+
+		Its record belongs to the story, so an edit of a placed object must not drop
+		it. An object cannot take the ID of such a speaker, because a later rename of
+		that object would then rename the speaker as well.
+	**/
+	static function checkUnseenSpeakerEditing():Void {
+		final voice = id("voice.friend");
+		final portrait = content("caxecraft:ivvy");
+		final session = switch EditorSession.open(withUnseenSpeaker(baseScenario(), voice, portrait), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'unseen speaker did not open: $error';
+		};
+		final record = 'speaker voice.friend name literal "Far Friend" portrait caxecraft:ivvy\n';
+		expectApplied(session.apply(SetTitle(Literal("Voices"))), DocumentMetadata, "edit beside an unseen speaker");
+		expectApplied(session.apply(PutObject({id: CHECKPOINT, tags: [], placement: Checkpoint(transform(500, 0, 500))})), Placement,
+			"place an object beside an unseen speaker");
+		final duplicate = duplicateObject(CHECKPOINT, session.draftSnapshot().objects);
+		require(duplicate != null, "object beside an unseen speaker did not duplicate");
+		if (duplicate != null)
+			expectApplied(session.apply(duplicate.command), Placement, "duplicate an object beside an unseen speaker");
+		expectApplied(session.apply(RenameObject(PLAYER, id("player.renamed"))), Placement, "rename an object beside an unseen speaker");
+		final saved = expectValid(session, "level with an unseen speaker");
+		require(saved.toString().indexOf(record) >= 0, "an ordinary edit lost the unseen speaker or its portrait");
+		expectCodecRoundTrip(saved);
+		expectRejected(session.apply(RenameObject(CHECKPOINT, voice)), error -> switch error {
+			case DuplicateObject(taken): taken.text() == voice.text();
+			case _: false;
+		}, "reject the name of an unseen speaker");
+		require(session.canonicalDraft().compare(saved) == 0, "rejected speaker name changed canonical bytes");
+		checkReplacedSpeaker();
+	}
+
+	/**
+		A named character can leave its level and return under the same ID.
+
+		Its name record stays while it is absent, and the diagnostic asks the author to
+		place the character again. The new object must be able to take the old ID.
+	**/
+	static function checkReplacedSpeaker():Void {
+		final session = switch EditorSession.open(withUnseenSpeaker(baseScenario(), IVVY, null), new Registry(), defaultEditorSettings()) {
+			case EditorOpened(value): value;
+			case EditorOpenRejected(error): throw 'named speaker did not open: $error';
+		};
+		final dialogue = id("dialogue.unseen");
+		final replacement = id("npc.replacement");
+		expectApplied(session.apply(PutObject({id: IVVY, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
+			"place a named speaker");
+		expectApplied(session.apply(RemoveObject(IVVY)), Placement, "remove a named speaker");
+		requireValidationFailure(session, "name record without its character");
+		expectApplied(session.apply(PutObject({id: replacement, tags: [], placement: Npc(NPC, dialogue, transform(500, 0, 500))})), Placement,
+			"place a replacement speaker");
+		expectApplied(session.apply(RenameObject(replacement, IVVY)), Placement, "give the replacement the ID of the removed speaker");
+		expectCodecRoundTrip(expectValid(session, "level with a replaced speaker"));
+	}
+
+	/** Copy one document and let a named `speaker` say a line; a portrait makes it a voice. */
+	static function withUnseenSpeaker(source:Scenario, speaker:ScenarioId, portrait:Null<ContentId>):Scenario
+		return {
+			formatVersion: source.formatVersion,
+			requiredFeatures: source.requiredFeatures,
+			optionalFeatures: source.optionalFeatures,
+			id: source.id,
+			assetPack: source.assetPack,
+			messages: source.messages,
+			title: source.title,
+			mode: source.mode,
+			environment: source.environment,
+			world: source.world,
+			objects: source.objects,
+			story: {
+				speakerNames: [{speaker: speaker, name: Literal("Far Friend"), portrait: portrait}],
+				dialogues: [
+					{id: id("dialogue.unseen"), lines: [{speaker: speaker, text: Literal("Can you hear me?")}]}
+				],
+				journal: source.story.journal,
+				objectives: source.story.objectives,
+				routes: source.story.routes
+			},
+			flow: source.flow,
+			extensions: source.extensions
+		};
+
 	/** Unwrap one expected side-effect-free authoring result for compact checks. */
 	static function authoredRule(result:EditorFlowAuthoringResult, label:String):caxecraft.scenario.CaxeFlow.FlowRule
 		return switch result {
@@ -5069,7 +5155,7 @@ final class EditorProbe {
 	static function expectValid(session:EditorSession, label:String):Bytes {
 		return switch session.validate() {
 			case ValidationPassed(bytes): bytes;
-			case ValidationFailed(diagnostics): throw '$label failed with ${diagnostics.length} semantic diagnostics';
+			case ValidationFailed(diagnostics): throw '$label failed with ${diagnostics.length} semantic diagnostics: ${[for (d in diagnostics) scenarioDiagnosticMessage(d)]}';
 			case ValidationBlocked(_): throw '$label could not be represented';
 		}
 	}

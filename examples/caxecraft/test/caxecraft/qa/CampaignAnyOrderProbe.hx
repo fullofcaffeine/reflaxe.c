@@ -1,5 +1,6 @@
 package caxecraft.qa;
 
+import caxecraft.app.HudLayout.hudWrappedTextFits;
 import caxecraft.content.CampaignManifest;
 import caxecraft.content.CampaignRuntime.loadCampaignLevel;
 import caxecraft.content.CampaignRuntime.loadCampaignManifest;
@@ -19,7 +20,9 @@ import caxecraft.scenario.CaxeFlowSnapshot;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLexer;
+import caxecraft.scenario.ScenarioMessages.ScenarioMessageCatalog;
 import caxecraft.scenario.ScenarioParser;
+import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioValidator;
 
 /**
@@ -33,6 +36,9 @@ import caxecraft.scenario.ScenarioValidator;
  *
  * The search ignores walls and distance on purpose: a player can build over a
  * wall, so a rule must not depend on one. It is an Eval-only content check.
+ *
+ * The probe also checks that each page of a conversation fits its panel, in every
+ * language. A longer page would lose its last words without any other error.
  */
 /** One thing that a player can do. An item or enemy exists only once. */
 private typedef PlayerDeed = {
@@ -53,9 +59,38 @@ private typedef VisitedState = {
 /** One authored story promise that the general search cannot see. */
 private typedef StoryCheck = {
 	final level:String;
-	final deeds:Array<String>;
+	final deeds:Array<StoryDeed>;
 	final goal:String;
 	final lastDialogue:String;
+
+	/** Objects that the player must now see in one exact state. */
+	final ?objects:Array<{id:String, state:String}>;
+
+	/** Every journal entry that the player must now have, in order. */
+	final ?journal:Array<String>;
+}
+
+/** One step of an authored order. A plain name means that the player does it. */
+private abstract StoryDeed({name:String, byCompanion:Bool}) {
+	inline function new(name:String, byCompanion:Bool)
+		this = {name: name, byCompanion: byCompanion};
+
+	@:from static function byPlayer(name:String):StoryDeed
+		return new StoryDeed(name, false);
+
+	/** Ivvy walks everywhere, so a zone must know her from the player. */
+	public static function byIvvy(name:String):StoryDeed
+		return new StoryDeed(name, true);
+
+	public var name(get, never):String;
+
+	inline function get_name():String
+		return this.name;
+
+	public var byCompanion(get, never):Bool;
+
+	inline function get_byCompanion():Bool
+		return this.byCompanion;
 }
 
 /**
@@ -64,6 +99,74 @@ private typedef StoryCheck = {
  * lantern that the player already carries.
  */
 private final STORY_CHECKS:Array<StoryCheck> = [
+	{
+		level: "evergrove",
+		deeds: ["guide.nia", "guide.nia", "zone.river-sign", "guide.nia"],
+		goal: "objective.ask-forge",
+		lastDialogue: "dialogue.nia.story",
+		objects: [
+			{
+				id: "bridge.river",
+				state: "caxecraft:raised"
+			}
+		],
+		journal: []
+	},
+	{
+		level: "evergrove",
+		deeds: ["guide.nia", "zone.river-sign", "forge.river"],
+		goal: "objective.explore",
+		lastDialogue: "dialogue.ceesh.idea",
+		objects: [{id: "bridge.river", state: "caxecraft:lowered"}],
+		journal: ["journal.good-idea"]
+	},
+	{
+		level: "evergrove",
+		deeds: ["forge.river", "guide.nia"],
+		goal: "objective.explore",
+		lastDialogue: "dialogue.nia.late"
+	},
+	{
+		level: "evergrove",
+		deeds: ["guide.nia", "forge.river", "guide.nia", "forge.river", "guide.nia"],
+		goal: "objective.explore",
+		lastDialogue: "dialogue.nia.again"
+	},
+	{
+		level: "evergrove",
+		deeds: ["guide.nia", "zone.evergrove-west-road"],
+		goal: "objective.ask-forge",
+		lastDialogue: "dialogue.nia.broken-bridge"
+	},
+	{
+		level: "evergrove",
+		deeds: [
+			"forge.river",
+			"zone.river-sign",
+			"guide.nia",
+			"forge.river",
+			"guide.nia",
+			"forge.river"
+		],
+		goal: "objective.explore",
+		lastDialogue: "dialogue.ceesh.idea"
+	},
+	{
+		level: "evergrove",
+		deeds: [
+			"guide.nia",
+			StoryDeed.byIvvy("zone.river-sign"),
+			StoryDeed.byIvvy("zone.evergrove-west-road")
+		],
+		goal: "objective.ask-forge",
+		lastDialogue: "dialogue.nia.welcome"
+	},
+	{
+		level: "evergrove",
+		deeds: ["guide.nia", "forge.river", StoryDeed.byIvvy("zone.evergrove-west-road")],
+		goal: "objective.explore",
+		lastDialogue: "dialogue.ceesh.idea"
+	},
 	{
 		level: "frostmere",
 		deeds: [
@@ -111,8 +214,16 @@ private final STORY_CHECKS:Array<StoryCheck> = [
 	}
 ];
 
+/** The longest wait, in ticks of 50 ms, between a deed and the end of its result. */
+private inline final MAXIMUM_WAIT_TICKS:Int = 40;
+
 /** Stop a runaway search with a clear failure instead of a slow test. */
 private inline final MAXIMUM_STATES:Int = 60000;
+
+/** Letters in one line, and lines in one page, of the panel in a 1280 x 720 window. */
+private inline final PAGE_CHARACTERS:Int = 70;
+
+private inline final PAGE_LINES:Int = 3;
 
 function main():Void {
 	final store = switch ContentPackageStore.open(".", "caxecraft-campaign", ContentPackageStore.MAXIMUM_PACKAGE_BYTES) {
@@ -146,6 +257,7 @@ function main():Void {
 		}
 		final scenario = readScenario(store, level.logicalPath, registry);
 		exploreEveryOrder(name, scenario, registry, problems);
+		checkPages(name, scenario, problems);
 		for (check in STORY_CHECKS)
 			if (check.level == name)
 				checkStory(check, scenario, registry, problems);
@@ -155,6 +267,26 @@ function main():Void {
 	if (problems.length > 0)
 		Sys.exit(1);
 	Sys.println('campaign-any-order: ${campaign.levelCount()} levels can be finished after every order of play');
+}
+
+/** Report each conversation page that needs more lines than the panel shows. */
+private function checkPages(name:String, scenario:Scenario, problems:Array<String>):Void {
+	final catalog:Null<ScenarioMessageCatalog> = switch scenario.messages {
+		case EmbeddedMessageCatalog(value): value;
+		case NoMessageCatalog: null;
+	};
+	if (catalog == null)
+		return;
+	for (dialogue in scenario.story.dialogues)
+		for (line in dialogue.lines)
+			switch line.text {
+				case Message(id):
+					for (locale in catalog.locales)
+						for (message in locale.messages)
+							if (message.id.text() == id.text() && !hudWrappedTextFits(message.text, PAGE_CHARACTERS, PAGE_LINES))
+								problems.push('$name: ${id.text()} (${locale.id.text()}) is too long for one conversation page');
+				case Literal(_):
+			}
 }
 
 /** Read the typed rules from the same package bytes that the game loads. */
@@ -200,22 +332,24 @@ private function sameSource(left:PlayerDeed, right:PlayerDeed):Bool
 private typedef DeedResult = {
 	final leftLevel:Bool;
 	final lastDialogue:Null<String>;
+	final ticks:Int;
 }
 
 /** Do one deed, then let every rule that it started come to rest. */
-private function perform(executor:CaxeFlowExecutor, scenario:Scenario, deed:PlayerDeed):DeedResult {
-	final player = playerOf(scenario);
+private function perform(executor:CaxeFlowExecutor, scenario:Scenario, deed:PlayerDeed, actor:ScenarioId):DeedResult {
 	final nowhere:FlowEventPosition = {xMilli: 0, yMilli: 0, zMilli: 0};
 	final contexts:Array<FlowEventContext> = [
-		ActorEventContext(player),
-		SpatialEventContext(player, nowhere, nowhere, false),
+		ActorEventContext(actor),
+		SpatialEventContext(actor, nowhere, nowhere, false),
 		NoEventContext
 	];
 	final context = Lambda.find(contexts, candidate -> flowEventContextMatches(deed.event, candidate));
 	var events = [flowEventOccurrence(deed.event, context)];
 	var leftLevel = false;
 	var lastDialogue:Null<String> = null;
+	var ticks = 0;
 	do {
+		ticks++;
 		final result = executor.runTick({events: events, positions: []});
 		if (result.diagnostics.length > 0)
 			throw '${scenario.id.text()}: ${deed.name}: ${result.diagnostics}';
@@ -229,7 +363,7 @@ private function perform(executor:CaxeFlowExecutor, scenario:Scenario, deed:Play
 			}
 		events = [];
 	} while (executor.snapshot().deferred.length > 0);
-	return {leftLevel: leftLevel, lastDialogue: lastDialogue};
+	return {leftLevel: leftLevel, lastDialogue: lastDialogue, ticks: ticks};
 }
 
 private function playerOf(scenario:Scenario):ScenarioId {
@@ -246,6 +380,7 @@ private function playerOf(scenario:Scenario):ScenarioId {
 private function exploreEveryOrder(name:String, scenario:Scenario, registry:RuntimeContentRegistry, problems:Array<String>):Void {
 	final deeds = deedsOf(scenario);
 	final executor = new CaxeFlowExecutor(scenario, registry);
+	final player = playerOf(scenario);
 	final states:Array<VisitedState> = [
 		{
 			snapshot: executor.snapshot(),
@@ -277,7 +412,7 @@ private function exploreEveryOrder(name:String, scenario:Scenario, registry:Runt
 				continue;
 			if (!executor.restore(state.snapshot))
 				throw '$name: a snapshot of this level was rejected';
-			final leftLevel = perform(executor, scenario, deeds[index]).leftLevel;
+			final leftLevel = perform(executor, scenario, deeds[index], player).leftLevel;
 			final snapshot = executor.snapshot();
 			final spent = state.spent.copy();
 			spent[index] = deeds[index].onlyOnce;
@@ -350,20 +485,36 @@ private function stateKey(state:VisitedState, scenario:Scenario):String {
 /** Play one authored order and compare the goal and last words with the story. */
 private function checkStory(check:StoryCheck, scenario:Scenario, registry:RuntimeContentRegistry, problems:Array<String>):Void {
 	final executor = new CaxeFlowExecutor(scenario, registry);
+	final player = playerOf(scenario);
 	final deeds = deedsOf(scenario);
 	var lastDialogue:Null<String> = null;
-	for (name in check.deeds) {
-		final deed = Lambda.find(deeds, candidate -> candidate.name == name);
+	final names:Array<String> = [];
+	for (step in check.deeds) {
+		final deed = Lambda.find(deeds, candidate -> candidate.name == step.name);
 		if (deed == null)
-			throw '${check.level}: no rule listens to $name';
-		final spoken = perform(executor, scenario, deed).lastDialogue;
-		if (spoken != null)
-			lastDialogue = spoken;
+			throw '${check.level}: no rule listens to ${step.name}';
+		names.push(step.byCompanion ? 'Ivvy at ${step.name}' : step.name);
+		final result = perform(executor, scenario, deed, step.byCompanion ? new ScenarioId("companion.ivvy") : player);
+		if (result.lastDialogue != null)
+			lastDialogue = result.lastDialogue;
+		if (result.ticks > MAXIMUM_WAIT_TICKS)
+			problems.push('${check.level}: ${names.join(" > ")} takes ${result.ticks} ticks, and the player waits at most $MAXIMUM_WAIT_TICKS');
 	}
-	final goals = [
-		for (goal in executor.snapshot().state.objectives)
-			if (goal.state == Active) goal.id.text()
-	].join(", ");
+	final state = executor.snapshot().state;
+	final after = '${check.level}: after ${names.join(" > ")} the player sees';
+	final goals = [for (goal in state.objectives) if (goal.state == Active) goal.id.text()].join(", ");
 	if (goals != check.goal || lastDialogue != check.lastDialogue)
-		problems.push('${check.level}: after ${check.deeds.join(" > ")} the player sees goal $goals and $lastDialogue, not ${check.goal} and ${check.lastDialogue}');
+		problems.push('$after goal $goals and $lastDialogue, not ${check.goal} and ${check.lastDialogue}');
+	if (check.objects != null)
+		for (expected in check.objects) {
+			final object = Lambda.find(state.objects, candidate -> candidate.id.text() == expected.id);
+			final shown = object == null || object.state == null ? "nothing" : object.state.text();
+			if (shown != expected.state)
+				problems.push('$after ${expected.id} as $shown, not ${expected.state}');
+		}
+	if (check.journal != null) {
+		final entries = [for (entry in state.journal) entry.text()].join(", ");
+		if (entries != check.journal.join(", "))
+			problems.push('$after journal [$entries], not [${check.journal.join(", ")}]');
+	}
 }

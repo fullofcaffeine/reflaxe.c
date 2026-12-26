@@ -105,7 +105,7 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 
 	/** Admit the bounded-water definition used by current focused maps. */
 	public function hasFluid(id:ContentId):Bool
-		return id.text() == "caxecraft:water";
+		return id.text() == "caxecraft:water" || id.text() == "caxecraft:mist";
 
 	/** Report whether the fixture owns a stable item code for this ID. */
 	public function hasItem(id:ContentId):Bool
@@ -127,33 +127,40 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		}
 	}
 
-	/** Admit the one enemy profile used by current focused maps. */
+	/** Admit the enemy of the focused maps, and Browser, who only speaks in Evergrove. */
 	public function hasEntity(id:ContentId):Bool
-		return id.text() == "caxecraft:mossling" || isCompanion(id);
+		return id.text() == "caxecraft:mossling" || id.text() == "caxecraft:browser" || isCompanion(id);
 
 	/** Admit the one companion that the shipped Evergrove level places. */
 	public function isCompanion(id:ContentId):Bool
 		return id.text() == "caxecraft:ivvy";
 
-	/** Admit the one non-player character used by current focused maps. */
+	/** Admit the guide of the focused maps, and Ceesh, who only speaks in Evergrove. */
 	public function hasNpc(id:ContentId):Bool
-		return id.text() == "caxecraft:nia";
+		return id.text() == "caxecraft:nia" || id.text() == "caxecraft:ceesh";
 
 	/** Prefab definitions are outside this fixture's admitted slice. */
 	public function hasPrefab(id:ContentId):Bool
 		return false;
 
-	/** Admit one generic control profile used by the focused level-plan contract. */
+	/** Admit the generic test control and the objects that the shipped Evergrove level places. */
 	public function hasStatefulObject(id:ContentId):Bool
-		return id.text() == "caxecraft:glyph-control";
+		return statefulObjectStates(id).length > 0;
 
-	/** Admit the two closed visual states used by the generic control fixture. */
+	/** Admit every state that one of the known objects can have. */
 	public function hasState(id:ContentId):Bool
-		return id.text() == "caxecraft:active" || id.text() == "caxecraft:idle";
+		return switch id.text() {
+			case "caxecraft:active" | "caxecraft:idle" | "caxecraft:raised" | "caxecraft:lowered" | "caxecraft:waiting" | "caxecraft:entered": true;
+			case _: false;
+		};
 
-	/** Keep the fixture's two states bound to its one generic object type. */
-	public function statefulObjectHasState(objectType:ContentId, state:ContentId):Bool
-		return hasStatefulObject(objectType) && hasState(state);
+	/** Keep each state bound to the objects that own it. */
+	public function statefulObjectHasState(objectType:ContentId, state:ContentId):Bool {
+		for (known in statefulObjectStates(objectType))
+			if (known.state.text() == state.text())
+				return true;
+		return false;
+	}
 
 	/** Admit the two feedback effects referenced by existing scenario tests. */
 	public function hasEffect(id:ContentId):Bool
@@ -204,8 +211,8 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 	}
 
 	/** Resolve water into the bounded simulator and reviewed atlas cell. */
-	public function resolveFluid(id:ContentId):FluidContentResolution
-		return hasFluid(id) ? FluidContentResolved(LevelFluidSimulation.BoundedWater, 5) : UnknownFluidContent;
+	public function resolveFluid(id:ContentId):FluidContentResolution // Mist has another picture than water, so one level with both is ambiguous.
+		return hasFluid(id) ? FluidContentResolved(LevelFluidSimulation.BoundedWater, id.text() == "caxecraft:water" ? 5 : 6) : UnknownFluidContent;
 
 	/** Resolve one known item ID into its pack-local storage value. */
 	public function resolveItem(id:ContentId):ItemContentResolution {
@@ -218,23 +225,45 @@ final class FocusedContentRegistry implements ScenarioContentRegistry implements
 		return switch id.text() {
 			case "caxecraft:nia": ActorPresentationResolved("fixture-actors", 4);
 			case "caxecraft:mossling": ActorPresentationResolved("entities", 8);
+			case "caxecraft:browser" | "caxecraft:ceesh": ActorPresentationResolved("fixture-actors", 5);
 			case _: UnknownActorPresentation;
 		}
 	}
 
-	/** Resolve the manually authored range and state visuals for one generic control. */
+	/**
+	 * Resolve one known object in one of its states.
+	 *
+	 * Every object has the same size and picture here, because the focused tests
+	 * compare states and rules. The real sizes belong to the content pack.
+	 */
 	public function resolveStatefulObject(id:ContentId, state:ContentId):StatefulObjectContentResolution {
-		if (!hasStatefulObject(id))
-			return UnknownStatefulObjectContent;
-		final states:Array<StatefulObjectStateMechanics> = [
-			{state: new ContentId("caxecraft:active"), collision: StatefulObjectSolid, visible: true},
-			{state: new ContentId("caxecraft:idle"), collision: StatefulObjectPassable, visible: false}
-		];
+		final states = statefulObjectStates(id);
 		final bounds:StatefulObjectBounds = {widthMilli: 1000, heightMilli: 1000, depthMilli: 1000};
-		return switch state.text() {
-			case "caxecraft:active": StatefulObjectContentResolved(2500, bounds, states, "adventure-items", 1);
-			case "caxecraft:idle": StatefulObjectContentResolved(2500, bounds, states, "adventure-items", 2);
-			case _: UnknownStatefulObjectContent;
+		for (index in 0...states.length)
+			if (states[index].state.text() == state.text())
+				return StatefulObjectContentResolved(2500, bounds, states, "adventure-items", index + 1);
+		return UnknownStatefulObjectContent;
+	}
+
+	/** List the states of one known object, or no state for an unknown object. */
+	function statefulObjectStates(id:ContentId):Array<StatefulObjectStateMechanics> {
+		return switch id.text() {
+			case "caxecraft:glyph-control": [
+					{state: new ContentId("caxecraft:active"), collision: StatefulObjectSolid, visible: true},
+					{state: new ContentId("caxecraft:idle"), collision: StatefulObjectPassable, visible: false}
+				];
+			case "caxecraft:plank-bridge": [
+					{state: new ContentId("caxecraft:lowered"), collision: StatefulObjectSolid, visible: true},
+					{state: new ContentId("caxecraft:raised"), collision: StatefulObjectPassable, visible: false}
+				];
+			case "caxecraft:gate-relay": [
+					{state: new ContentId("caxecraft:waiting"), collision: StatefulObjectSolid, visible: true},
+					{state: new ContentId("caxecraft:entered"), collision: StatefulObjectSolid, visible: true}
+				];
+			case "caxecraft:sign-board" | "caxecraft:sign-browser": [
+					{state: new ContentId("caxecraft:waiting"), collision: StatefulObjectPassable, visible: true}
+				];
+			case _: [];
 		};
 	}
 

@@ -95,6 +95,10 @@ The first record is exactly:
 CAXEMAP 1
 ```
 
+Version 1 can gain optional records and optional parts of a record. An older
+build rejects a map that uses them, names the line, and never reads that map with
+a wrong meaning.
+
 The remaining top-level records appear in this canonical order:
 
 1. required features, sorted by content ID;
@@ -107,7 +111,7 @@ The remaining top-level records appear in this canonical order:
 7. chunks sorted by origin `z`, then `y`, then `x`, then ID;
 8. fluids sorted by ID;
 9. objects sorted by ID;
-10. speaker names sorted by speaker object ID;
+10. speaker names sorted by speaker ID;
 11. dialogues, journal entries, objectives, and routes, each sorted by ID;
 12. variables sorted by scope (`map`, `player`, `quest`, then `local` by owning
    sequence ID) and then variable ID;
@@ -290,16 +294,17 @@ connections between levels.
 
 Text is either `message <message-id>` or `literal "<user text>"`. Built-in
 English and Spanish content uses message IDs. A speaker-name record gives one
-NPC a player-facing name. The record uses the same object ID as dialogue lines.
-An old map can omit the record. The game then shows a readable name from the
-object ID.
+speaker a player-facing name. The record uses the same ID as dialogue lines.
+An old map can omit the record for a placed object. The game then shows a
+readable name from the object ID.
 
 ```text
-speaker <speaker-object-id> name <text>
+speaker <npc-object-id> name <text>
+speaker <speaker-id> name <text> portrait <character-content-id>
 
 dialogue <id>
   line narrator message <message-id>
-  line speaker <speaker-object-id> literal "<user text>"
+  line speaker <speaker-id> literal "<user text>"
 end dialogue
 
 journal <id> title <text>
@@ -315,16 +320,36 @@ route <id> title <text>
 end route
 ```
 
-`narrator` means that no world object is speaking. A dialogue speaker uses the
-explicit `line speaker <object-id>` form. Thus, an object can use `narrator` as
+`narrator` means that nobody is speaking. A dialogue speaker uses the
+explicit `line speaker <speaker-id>` form. Thus, an object can use `narrator` as
 its ID without ambiguity.
 
 Dialogue line and route objective order is semantic. All referenced speakers,
-dialogues, and objectives must exist. A speaker-name record must refer to an
-NPC object, and one NPC can have one name record. The reader accepts the early
-`line <speaker-object-id> <text>` spelling and the canonical writer makes it
-explicit as `line speaker <speaker-object-id> <text>`. Version 1 admits at most
-1,024 dialogues, 128 lines per dialogue, 512 objectives, and 64 routes.
+dialogues, and objectives must exist. A speaker-name record without `portrait`
+must refer to an NPC object, and one speaker can have one name record. The error
+message for a wrong speaker names that speaker and tells how to repair it. The
+reader accepts the early `line <speaker-id> <text>` spelling and the canonical
+writer makes it explicit as `line speaker <speaker-id> <text>`. Version 1 admits
+at most 1,024 dialogues, 128 lines per dialogue, 512 objectives, and 64 routes.
+
+### A speaker who is not in the level
+
+A speaker can be somewhere else, for example a friend on a radio. Add
+`portrait` and the content ID of a character to the speaker record. No object
+is necessary:
+
+```text
+speaker voice.friend name message speaker.friend.name portrait caxecraft:nia
+
+dialogue dialogue.radio
+  line speaker voice.friend literal "Can you hear me?"
+end dialogue
+```
+
+The conversation shows the authored name and the picture of that character. The
+character can be an NPC or an enemy of the content pack. The speaker is only a
+voice: the player cannot meet it, and CaxeFlow cannot use its ID as an object.
+Thus its ID must be different from every object ID in the level.
 
 ## CaxeFlow variables and values
 

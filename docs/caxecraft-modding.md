@@ -154,8 +154,8 @@ loads pass Eval, generated native C, and sanitizers.
 Inventory setup, dialogue progression, rewards, HUD copy, and rule composition
 still contain temporary Haxe wiring. `haxe_c-xge.20.4` owns that remaining
 coupling. The first campaign loads its manifest from the confined staged root.
-It starts in Evergrove. After the player talks to Nia, an authored west-gate
-zone requests the transition to Western Falls. The destination is prepared
+It starts in Evergrove. After the player asks the forge for a bridge, an authored
+west-road zone requests the transition to Western Falls. The destination is prepared
 privately. It replaces the active level only after all checks pass. Return
 travel, save persistence, arbitrary campaign discovery, and arbitrary pack
 discovery remain separate work.

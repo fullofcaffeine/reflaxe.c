@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.domain.RaycastHit;
 import caxecraft.domain.VitalsState;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
@@ -7,6 +8,7 @@ import caxecraft.gameplay.InventoryFullReason;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.gameplay.RecoveryDecision;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.app.InteractionPrompt.InteractionPrompt;
@@ -44,6 +46,9 @@ typedef HudView = {
 
 	/** True when the current application screen pauses fixed simulation. */
 	final paused:Bool;
+
+	/** Sound state for the Pause panel. No game rule reads it. */
+	final soundStatus:SoundStatus;
 
 	/** True when the current application screen owns relative mouse input. */
 	final pointerCaptured:Bool;
@@ -167,6 +172,9 @@ typedef HudFeedbackView = {
 
 	/** Whether an enemy attack connected during the feedback window. */
 	final enemyAttacked:Bool;
+
+	/** Short sign for a reached goal or for the sound key, or null. */
+	final shortSign:Null<UiMessage>;
 
 	/** Whether a pickup message is visible. */
 	final pickedUp:Bool;

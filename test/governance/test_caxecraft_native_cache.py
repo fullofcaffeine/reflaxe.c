@@ -299,7 +299,8 @@ class NativeObjectProofTests(unittest.TestCase):
                     "dependencies": native.dependency_snapshot((self.source, self.header), self.roots),
                     "objectSha256": object_sha}
         key = native.canonical_digest(semantic)
-        directory = cache.cache_root / ("objects" if enabled else "transactions") / key
+        # A cache-off object stays in the private folder that ``mkdtemp`` named.
+        directory = cache.cache_root / (f"objects/{key}" if enabled else f"transactions/object-{key[:8]}")
         directory.mkdir()
         obj = directory / "object.o"
         obj.write_bytes(object_bytes)

@@ -10,6 +10,7 @@ import caxecraft.scenario.ScenarioDiagnostic;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioDiagnosticKind;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioExpectedRecord;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioLimitKind;
+import caxecraft.scenario.ScenarioDiagnostic.ScenarioSpeakerProblem;
 import caxecraft.scenario.ScenarioLexer;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioMessages;
@@ -77,6 +78,7 @@ final class ScenarioCodecProbe {
 		checkDiagnosticPayloads(canonical, fullCanonical);
 		checkRoleSpecificReferences(canonical, fullCanonical);
 		checkNarratorIdentity(canonical);
+		checkUnseenSpeaker(File.getBytes("test/fixtures/caxemap/runtime-unseen-speaker.caxemap"));
 		checkFlowVariableScopes(fullCanonical);
 		checkCampaignExitAction(fullCanonical);
 		checkFlowBoundsAndGrammar(canonical, fullCanonical);
@@ -122,6 +124,76 @@ final class ScenarioCodecProbe {
 		require(speaker != null && speaker.text() == "narrator", "an object named narrator became narration");
 		require(ScenarioWriter.write(scenario).compare(source) == 0, "the explicit narrator speaker did not round-trip byte-identically");
 	}
+
+	/**
+		A speaker record with a portrait needs no object in the level.
+
+		The two voices keep their bytes, and every mistake that an author can make
+		in such a record names the speaker and points at the line to repair.
+	**/
+	static function checkUnseenSpeaker(canonical:Bytes):Void {
+		final scenario = readValid(canonical);
+		require(ScenarioWriter.write(scenario).compare(canonical) == 0, "unseen speakers did not round-trip byte-identically");
+		require(ScenarioWriter.write(reverseUnordered(scenario)).compare(canonical) == 0, "reversed speakers did not converge on canonical bytes");
+		final names = scenario.story.speakerNames;
+		require(names.length == 3
+			&& names[0].portrait == null
+			&& hasPortrait(names[1].portrait, "caxecraft:mossling")
+			&& hasPortrait(names[2].portrait, "caxecraft:nia"),
+			"a speaker record lost its portrait, or gained one that its author did not write");
+
+		final voice = "speaker voice.friend name message speaker.voice.name";
+		expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', '$voice portrait caxecraft:stranger'), "unknown-character", "voice.friend",
+			UnknownCharacter(new ContentId("caxecraft:stranger")), 46);
+		expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', '$voice portrait'), "portrait-without-character", "voice.friend",
+			PortraitNeedsCharacter, 46);
+		expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', '$voice portrait "caxecraft:nia"'), "quoted-character", "voice.friend",
+			PortraitNeedsCharacter, 46);
+		expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', voice), "name-without-character", "voice.friend", NotInLevel, 46);
+		expectSpeakerProblem(replace(canonical, "speaker voice.enemy name", "speaker voice.friend name"), "duplicate-voice", "voice.friend", Repeated, 46);
+		expectSpeakerProblem(replace(canonical, "speaker guide.nia name message speaker.guide.name",
+			"speaker guide.nia name message speaker.guide.name portrait caxecraft:nia"),
+			"voice-with-object-id", "guide.nia", IsPlacedObject, 44);
+		expectSpeakerProblem(replace(canonical, "line speaker voice.friend", "line speaker voice.stranger"), "line-of-unknown-speaker", "voice.stranger",
+			Undeclared, 47);
+		for (portrait in ["nia", "Nia", "caxecraft:nia extra"])
+			expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', '$voice portrait $portrait'), 'portrait-$portrait', "voice.friend",
+				PortraitNeedsCharacter, 46);
+		// The player and other objects that cannot talk already own their IDs.
+		expectSpeakerProblem(replace(canonical, voice, "speaker player.start name message speaker.voice.name"), "voice-with-player-id", "player.start",
+			IsPlacedObject, 46);
+		expectSpeakerProblem(replace(canonical, '$voice portrait caxecraft:nia', "speaker player.start name message speaker.voice.name"),
+			"name-of-the-player", "player.start", IsPlacedObject, 46);
+
+		final reply = "  line speaker guide.nia message dialogue.guide.reply\n";
+		final spoken = replace(canonical, reply, "  line speaker voice.friend message dialogue.guide.reply\n");
+		expectOneFailure(replace(spoken, '$voice portrait caxecraft:nia', '$voice portrait caxecraft:stranger'), "wrong portrait with two lines");
+		expectOneFailure(replace(spoken, '$voice portrait caxecraft:nia', voice), "missing portrait with two lines");
+		expectOneFailure(replace(spoken, '$voice portrait caxecraft:nia\n', ""), "missing record with two lines");
+		final strangers = failures(replace(replace(canonical, reply, "  line speaker voice.other message dialogue.guide.reply\n"),
+			"line speaker voice.friend", "line speaker voice.stranger"));
+		require(strangers.length == 2, 'two unknown speakers gave ${strangers.length} diagnostics instead of two');
+		expectOneFailure(replace(canonical, '$voice portrait caxecraft:nia', '$voice portrait caxecraft:nia\n$voice\n$voice'), "speaker with three records");
+		expectFailureAt(replace(canonical, '$voice portrait caxecraft:nia', '$voice picture caxecraft:nia'), "unknown-speaker-tail", "invalid-token", 46, 1,
+			-1);
+	}
+
+	/** Match an optional portrait without assuming that the record has one. */
+	static function hasPortrait(actual:Null<ContentId>, expected:String):Bool
+		return actual != null && actual.text() == expected;
+
+	/** One mistake must give one diagnostic, also when several lines depend on it. */
+	static function expectOneFailure(bytes:Bytes, label:String):Void {
+		final found = failures(bytes);
+		require(found.length == 1, '$label gave ${found.length} diagnostics instead of one: ${[for (value in found) Std.string(value.kind)]}');
+	}
+
+	/** Require the first diagnostic to name this speaker, this problem, and this line. */
+	static function expectSpeakerProblem(bytes:Bytes, label:String, speaker:String, problem:ScenarioSpeakerProblem, line:Int):Void
+		expectExactFailureAt(bytes, label, line, 1, -1, 'InvalidSpeaker($speaker, ${Std.string(problem)})', kind -> switch kind {
+			case InvalidSpeaker(id, actual): id.text() == speaker && Type.enumEq(actual, problem);
+			case _: false;
+		});
 
 	static function checkIntegerSpellings(fullCanonical:Bytes):Void {
 		expectCanonicalMutation(fullCanonical, "variable player.score player counter 0", "variable player.score player counter 2147483647");
@@ -204,10 +276,10 @@ final class ScenarioCodecProbe {
 		expectFailure(replace(canonical, "title message scenario.tutorial.title", "title message scenario.missing"), "unresolved-message",
 			"unresolved-message", 20);
 		expectFailure(replace(canonical, "speaker guide.ivvy name message speaker.ivvy.name", "speaker player.start name message speaker.ivvy.name"),
-			"speaker-name-on-player", "unresolved-reference", 43);
+			"speaker-name-on-player", "invalid-speaker", 43);
 		expectFailure(replace(canonical, "speaker guide.ivvy name message speaker.ivvy.name",
 			"speaker guide.ivvy name message speaker.ivvy.name\nspeaker guide.ivvy name literal \"Duplicate\""),
-			"duplicate-speaker-name", "duplicate-id", 44);
+			"duplicate-speaker-name", "invalid-speaker", 44);
 		expectFailure(replace(canonical, "default-locale en\n", ""), "missing-default-locale", "missing-record", 1);
 		expectFailure(truncateAfterLast(canonical, '  message scenario.tutorial.title "Tutorial del primer mapa"\n'), "missing-end-locale", "missing-record",
 			13);
@@ -517,16 +589,20 @@ final class ScenarioCodecProbe {
 			case _: false;
 		});
 
-	static function firstFailure(bytes:Bytes):Null<ScenarioDiagnostic> {
+	static function firstFailure(bytes:Bytes):Null<ScenarioDiagnostic>
+		return failures(bytes)[0];
+
+	/** Return every diagnostic of the first stage that rejects the bytes, or none. */
+	static function failures(bytes:Bytes):Array<ScenarioDiagnostic> {
 		return switch ScenarioLexer.read(bytes) {
-			case ReadError(diagnostics): diagnostics[0];
+			case ReadError(diagnostics): diagnostics;
 			case ReadOk(records):
 				switch ScenarioParser.parse(records) {
-					case ReadError(diagnostics): diagnostics[0];
+					case ReadError(diagnostics): diagnostics;
 					case ReadOk(parsed):
 						switch ScenarioValidator.validate(parsed, new ProbeContentRegistry()) {
-							case ReadError(diagnostics): diagnostics[0];
-							case ReadOk(_): null;
+							case ReadError(diagnostics): diagnostics;
+							case ReadOk(_): [];
 						}
 				}
 		}
@@ -566,6 +642,7 @@ final class ScenarioCodecProbe {
 			case MissingTranslation(_, _): "missing-translation";
 			case UnknownTranslation(_, _): "unknown-translation";
 			case UnresolvedReference(_): "unresolved-reference";
+			case InvalidSpeaker(_, _): "invalid-speaker";
 			case UnresolvedContent(_): "unresolved-content";
 			case ImpossiblePlacement(_): "impossible-placement";
 			case InvalidRule(_): "invalid-rule";
@@ -743,16 +820,23 @@ private final class ProbeContentRegistry implements ScenarioContentRegistry {
 		return id.text() == "caxecraft:ivvy";
 
 	public function hasNpc(id:ContentId):Bool
-		return id.text() == "caxecraft:ivvy" || id.text() == "caxecraft:nia";
+		return id.text() == "caxecraft:ivvy" || id.text() == "caxecraft:nia" || id.text() == "caxecraft:ceesh";
 
 	public function hasPrefab(id:ContentId):Bool
 		return id.text() == "caxecraft:house";
 
+	/** The shipped Evergrove level adds the relay, the plank bridge, and the sign. */
 	public function hasStatefulObject(id:ContentId):Bool
-		return id.text() == "caxecraft:bridge";
+		return switch id.text() {
+			case "caxecraft:bridge" | "caxecraft:gate-relay" | "caxecraft:plank-bridge" | "caxecraft:sign-board" | "caxecraft:sign-browser": true;
+			case _: false;
+		};
 
 	public function hasState(id:ContentId):Bool
-		return id.text() == "caxecraft:closed" || id.text() == "caxecraft:open";
+		return switch id.text() {
+			case "caxecraft:closed" | "caxecraft:open" | "caxecraft:waiting" | "caxecraft:entered" | "caxecraft:raised" | "caxecraft:lowered": true;
+			case _: false;
+		};
 
 	public function statefulObjectHasState(objectType:ContentId, state:ContentId):Bool
 		return hasStatefulObject(objectType) && hasState(state);

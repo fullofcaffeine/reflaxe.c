@@ -25,20 +25,20 @@
     {
       "id": "castle-underworks",
       "path": "scenarios/first-adventure/castle-underworks.caxemap",
-      "byteLength": 26369,
-      "sha256": "4efdadfc5702b979e3a9695fe74248e8d879cc6e44d33b1bab7120d1f3359074"
+      "byteLength": 26402,
+      "sha256": "c0c13d9c394427ac05d3e827f88ca6b655a9503cdb7a900ebd60c23f4489d80a"
     },
     {
       "id": "evergrove",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 16747,
-      "sha256": "c6984aa22124f6575c58af6ef5bb6a6314eafa5edb0c02956a1cea0d3268c31c"
+      "byteLength": 23105,
+      "sha256": "679fdf6de719e570c10d8090a8fcd523186a8b9da802153e00078ad46cf6927c"
     },
     {
       "id": "flooded-ruins",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 28701,
-      "sha256": "443e81a8a713b4fac80b5fe01e604c6877391f42c875865a6228ffaa36d1292b"
+      "byteLength": 28926,
+      "sha256": "981b40df5d1f52e3e009fbf41b9a47066a02e96e124bac9edf284dd2bd1a269e"
     },
     {
       "id": "forge-archive",
@@ -55,8 +55,8 @@
     {
       "id": "western-falls",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 47800,
-      "sha256": "d654c3227b66e2eab745a52eda84d4a0daa696258b92b68aa16171700a7fe225"
+      "byteLength": 47984,
+      "sha256": "1ef7919df54c5b9c372e7fe59143561b36f83f8c1dca394b386a41a0223101a1"
     }
   ],
   "transitions": [

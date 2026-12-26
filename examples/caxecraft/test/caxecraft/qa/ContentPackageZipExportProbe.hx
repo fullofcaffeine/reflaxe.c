@@ -221,13 +221,35 @@ function unselectedAssetRejects(source:ContentPackageSource):Bool {
 		case PackageBytesRead(content): content.bytes;
 	};
 	final inventoryText = inventoryBytes.toString();
-	final withoutTerrain = replaceOnce(inventoryText, ',\n      "terrain"\n    ],', '\n    ],');
+	final withoutTerrain = replaceOnce(inventoryText, '\n      "terrain",', '');
 	if (withoutTerrain == inventoryText)
 		return false;
-	return switch verifyContentPackageAssetClosure(manifest, Bytes.ofString(withoutTerrain)) {
+	final terrainMissed = switch verifyContentPackageAssetClosure(manifest, Bytes.ofString(withoutTerrain)) {
 		case AssetClosureRejected(UnselectedAssetEntry("assets/atlases/terrain.png")): true;
 		case _: false;
 	};
+	// A sound record has its own exact fields, so a field of a picture record is wrong there.
+	// Its details describe one exact file form, so other names and numbers are wrong too.
+	final wrongRecords = [
+		replaceOnce(inventoryText, '"details": {}', '"details": {}, "width": 1'),
+		replaceOnce(inventoryText, '"details": {}', '"details": {"surprise": 1}'),
+		replaceOnce(inventoryText, '"channels": 1,', '"channels": 1, "surprise": 1,'),
+		replaceOnce(inventoryText, '"sampleRateHertz": 22050', '"sampleRateHertz": 1'),
+		replaceOnce(inventoryText, '"channels": 1,', '"channels": 300,'),
+		replaceOnce(inventoryText, '"bitsPerSample": 16', '"bitsPerSample": 8'),
+		replaceOnce(inventoryText, '"sampleCount": 2646', '"sampleCount": 2000000000'),
+		replaceOnce(inventoryText, '"sampleCount": 2646', '"sampleCount": 0')
+	];
+	for (wrong in wrongRecords) {
+		if (wrong == inventoryText)
+			return false;
+		switch verifyContentPackageAssetClosure(manifest, Bytes.ofString(wrong)) {
+			case AssetClosureRejected(AssetInventorySchemaRejected(_)):
+			case _:
+				return false;
+		}
+	}
+	return terrainMissed;
 }
 
 /** Prove the archive ceiling rejects from declared facts before payload reads. */

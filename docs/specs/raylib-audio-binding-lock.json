@@ -1,0 +1,302 @@
+{
+  "declarationSha256": "954882499ff61246c965eb3d2d1fda87fd329d74ad315733858b5af81f468392",
+  "declarations": {
+    "functions": [
+      {
+        "name": "CloseAudioDevice",
+        "parameters": [],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1663
+      },
+      {
+        "name": "InitAudioDevice",
+        "parameters": [],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1662
+      },
+      {
+        "name": "IsAudioDeviceReady",
+        "parameters": [],
+        "returnType": {
+          "cType": "bool",
+          "canonicalCType": "_Bool",
+          "haxeType": "Bool"
+        },
+        "sourceLine": 1664
+      },
+      {
+        "name": "IsSoundPlaying",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "bool",
+          "canonicalCType": "_Bool",
+          "haxeType": "Bool"
+        },
+        "sourceLine": 1688
+      },
+      {
+        "name": "IsSoundValid",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "bool",
+          "canonicalCType": "_Bool",
+          "haxeType": "Bool"
+        },
+        "sourceLine": 1675
+      },
+      {
+        "name": "LoadSound",
+        "parameters": [
+          {
+            "name": "fileName",
+            "type": {
+              "cType": "const char *",
+              "canonicalCType": "const char *",
+              "haxeType": "c.CString"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "Sound",
+          "canonicalCType": "Sound",
+          "haxeType": "raylib.raw.Sound"
+        },
+        "sourceLine": 1672
+      },
+      {
+        "name": "PlaySound",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1684
+      },
+      {
+        "name": "SetMasterVolume",
+        "parameters": [
+          {
+            "name": "volume",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1665
+      },
+      {
+        "name": "SetSoundPitch",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          },
+          {
+            "name": "pitch",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1690
+      },
+      {
+        "name": "SetSoundVolume",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          },
+          {
+            "name": "volume",
+            "type": {
+              "cType": "float",
+              "canonicalCType": "float",
+              "haxeType": "c.Float32"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1689
+      },
+      {
+        "name": "UnloadSound",
+        "parameters": [
+          {
+            "name": "sound",
+            "type": {
+              "cType": "Sound",
+              "canonicalCType": "struct Sound",
+              "haxeType": "raylib.raw.Sound"
+            }
+          }
+        ],
+        "returnType": {
+          "cType": "void",
+          "canonicalCType": "void",
+          "haxeType": "Void"
+        },
+        "sourceLine": 1678
+      }
+    ],
+    "records": [
+      {
+        "canonicalAbi": {
+          "alignment": 8,
+          "offsets": {},
+          "size": 40
+        },
+        "fields": [],
+        "headerComplete": true,
+        "name": "Sound",
+        "sourceLine": 487
+      }
+    ]
+  },
+  "extraction": {
+    "arguments": [
+      "--target=x86_64-unknown-linux-gnu",
+      "-x",
+      "c",
+      "-std=c11",
+      "-ffreestanding",
+      "-DRAYLIB_NO_DEPRECATED",
+      "-I",
+      "${RAYLIB_INCLUDE}",
+      "-Xclang",
+      "-ast-dump=json",
+      "-fsyntax-only",
+      "${RAYLIB_HEADER}"
+    ],
+    "authority": "clang-ast-json",
+    "clang": {
+      "dumpMachine": "arm64-apple-darwin24.4.0",
+      "family": "clang",
+      "version": "Apple clang version 17.0.0 (clang-1700.0.13.3)"
+    },
+    "requestedTarget": "x86_64-unknown-linux-gnu"
+  },
+  "generatedPaths": [
+    "src/raylib/raw/RaylibAudio.hx",
+    "src/raylib/raw/Sound.hx",
+    "test/raylib_provisioning/native/audio_abi_probe.c"
+  ],
+  "generator": {
+    "algorithm": "hxc-raylib-clang-audio-v1",
+    "path": "scripts/raylib/audio_binding.py"
+  },
+  "schemaVersion": 1,
+  "selection": {
+    "counts": {
+      "functions": 11,
+      "omittedFamilies": 2,
+      "records": 1
+    },
+    "coverageState": "caxecraft-short-effects-only",
+    "omissions": [
+      {
+        "family": "streamed-music",
+        "owner": "haxe_c-bf3",
+        "reason": "Music streams need one update call for each frame and a loop policy; the first Caxecraft sounds are short effects that load completely."
+      },
+      {
+        "family": "remaining-audio-api",
+        "owner": "haxe_c-xge.10",
+        "reason": "Waves, sound aliases, raw streams, sample pointers, stream callbacks, processors, pan, pause, and export stay out until a reviewed game need gives each one an owner and a lifetime."
+      }
+    ],
+    "path": "docs/specs/raylib-audio-selection.json",
+    "resourceContracts": [
+      {
+        "borrow": [
+          "IsSoundPlaying",
+          "PlaySound",
+          "SetSoundPitch",
+          "SetSoundVolume"
+        ],
+        "failure": "LoadSound trusts the file header: a wrong sample rate can make it write outside of its buffer, so callers check the complete header first. It returns an invalid value for a missing file or when no audio device is open. An invalid value can still own a buffer, for example for a file without samples; callers do not play it but unload it, and unloading a value without a buffer does nothing.",
+        "load": "LoadSound",
+        "ownership": "A successful load creates one caller-owned sample buffer inside the open audio device; copying the value aliases that same buffer and never creates another owner.",
+        "resource": "Sound",
+        "semanticStatus": "raw-only-until-explicit-cleanup-edges",
+        "thread": "All calls run on the main thread while the audio device is open. The device's own mixer thread reads the sample buffer until the sound ends or is unloaded.",
+        "unload": "UnloadSound",
+        "validate": "IsSoundValid"
+      }
+    ],
+    "sha256": "e9d73d045ff18fba522e5ccc57dd6922dae87f5f58362952e0af8934a8a5a590"
+  },
+  "upstream": {
+    "commit": "dbc56a87da87d973a9c5baa4e7438a9d20121d28",
+    "header": {
+      "path": "src/raylib.h",
+      "sha256": "047e7255f93f8c34039cab906ad76136706b5c7b4c5b5b065d84141963ee9b6b"
+    },
+    "licenseExpression": "Zlib",
+    "licenseUrl": "https://github.com/raysan5/raylib/blob/dbc56a87da87d973a9c5baa4e7438a9d20121d28/LICENSE",
+    "name": "raylib",
+    "release": "6.0"
+  }
+}

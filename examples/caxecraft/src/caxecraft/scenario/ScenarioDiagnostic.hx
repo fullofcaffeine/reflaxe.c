@@ -35,6 +35,7 @@ enum ScenarioDiagnosticKind {
 	MissingTranslation(locale:LocaleId, message:MessageId);
 	UnknownTranslation(locale:LocaleId, message:MessageId);
 	UnresolvedReference(id:ScenarioId);
+	InvalidSpeaker(speaker:ScenarioId, problem:ScenarioSpeakerProblem);
 	UnresolvedContent(id:ContentId);
 	ImpossiblePlacement(id:ScenarioId);
 	InvalidRule(id:ScenarioId);
@@ -43,6 +44,32 @@ enum ScenarioDiagnosticKind {
 	InvalidExtension(id:ScenarioId);
 	EventBudgetExhausted(maximum:Int);
 	PersistenceFailed(stage:PersistenceStage);
+}
+
+/**
+	What is wrong with one dialogue speaker, so that its author knows the repair.
+
+	A plain unresolved reference would name only an ID. These cases separate the
+	repairs: place a character, choose another picture, or choose another ID.
+**/
+enum ScenarioSpeakerProblem {
+	/** A dialogue line uses a speaker that is neither an object nor a named voice. */
+	Undeclared;
+
+	/** The record names nobody in the level, and it has no portrait. */
+	NotInLevel;
+
+	/** Two records name the same speaker. */
+	Repeated;
+
+	/** An object owns this ID, and it cannot talk or the record gives it a second picture. */
+	IsPlacedObject;
+
+	/** Not exactly one valid content ID follows the word `portrait`. */
+	PortraitNeedsCharacter;
+
+	/** The content pack has no NPC or enemy with this ID. */
+	UnknownCharacter(character:ContentId);
 }
 
 /** Closed list of required records so diagnostics never depend on prose tags. */

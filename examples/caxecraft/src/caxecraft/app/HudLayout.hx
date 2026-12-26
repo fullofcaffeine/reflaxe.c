@@ -217,7 +217,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final text = rectangle(textX, textY, textRight - textX, help.y - 8 - textY);
 	final pauseDesiredWidth = hasJournal ? 660 : 340;
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
-	final pauseHeight = hasJournal ? 220 : 96;
+	final pauseHeight = hasJournal ? 220 : 120;
 	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
 	final leaveWidth = 620;
 	final defeatWidth = width - 24 < 500 ? width - 24 : 500;

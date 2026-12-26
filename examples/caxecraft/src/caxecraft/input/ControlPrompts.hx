@@ -1,5 +1,6 @@
 package caxecraft.input;
 
+import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.localization.UiTypes.UiMessage;
 
 /**
@@ -33,6 +34,14 @@ function capturePromptMessage(device:ControlPromptDevice):UiMessage
 /** Select pause-screen resume and quit help. */
 function pauseHelpMessage(device:ControlPromptDevice):UiMessage
 	return device == Gamepad ? UiMessage.PauseHelpGamepad : UiMessage.PauseHelp;
+
+/** Say if sound is on, and name the key that changes it. */
+function soundMessage(status:SoundStatus):UiMessage
+	return switch status {
+		case SoundOn: UiMessage.SoundOn;
+		case SoundOff: UiMessage.SoundOff;
+		case SoundUnavailable: UiMessage.SoundUnavailable;
+	};
 
 /** Select the recovery action shown after the player is defeated. */
 function returnPromptMessage(device:ControlPromptDevice):UiMessage

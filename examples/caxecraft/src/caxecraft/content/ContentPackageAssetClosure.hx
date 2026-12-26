@@ -1,5 +1,6 @@
 package caxecraft.content;
 
+import caxecraft.audio.SoundFile.SOUND_SAMPLE_RATE;
 import caxecraft.content.ContentJson.ContentJsonField;
 import caxecraft.content.ContentJson.ContentJsonNode;
 import caxecraft.content.ContentJson.ContentJsonValue;
@@ -226,39 +227,77 @@ private function decodeAssetInventory(input:Bytes):ContentPackageAssetInventoryR
 			reader.reject(shaNode, SchemaInvalidString(base + ".sha256"));
 			return inventoryRejected(reader);
 		}
+		final details = reader.field(fields, "details");
+		if (details != null && !validSoundDetails(reader, details, base + ".details"))
+			return inventoryRejected(reader);
 		assets.push(new ContentPackageAssetFact(id, logicalPath, sha));
 	}
 	return AssetInventoryReady(new ContentPackageAssetInventory(selected, assets));
 }
 
-/** Admit either exact asset-record shape, depending on whether it owns a grid. */
+/**
+	Admit one of the exact asset-record shapes.
+
+	A picture says how large it is, and may own a grid. A sound record has no size
+	and says who made the file, from what, and who reviewed it. Its `madeBy` field
+	selects that shape. Unknown or missing fields stay an error in every shape.
+**/
 private function assetFields(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String):Null<Array<ContentJsonField>> {
-	final hasGrid = switch node.value {
-		case JsonObject(fields):
-			var found = false;
-			for (field in fields)
-				if (field.name == "grid")
-					found = true;
-			found;
-		case _: false;
-	};
-	final hasDepth = switch node.value {
-		case JsonObject(fields):
-			var found = false;
-			for (field in fields)
-				if (field.name == "depth")
-					found = true;
-			found;
-		case _: false;
-	};
+	if (hasField(node, "madeBy"))
+		return reader.object(node, path, [
+			"id",
+			"purpose",
+			"kind",
+			"path",
+			"sha256",
+			"madeBy",
+			"input",
+			"reproducible",
+			"createdAt",
+			"rights",
+			"review",
+			"details"
+		]);
 	final names = ["id", "path", "kind", "width", "height", "sha256", "generationRecord", "rights"];
-	if (hasDepth)
-		names.push("depth");
-	else
-		names.push("alpha");
-	if (hasGrid)
+	names.push(hasField(node, "depth") ? "depth" : "alpha");
+	if (hasField(node, "grid"))
 		names.push("grid");
 	return reader.object(node, path, names);
+}
+
+/**
+	Check what a record says about a sound file.
+
+	The cue sheet has no such facts. Every sound has the same form, so only the
+	number of samples can differ, and two seconds is the longest sound.
+**/
+private function validSoundDetails(reader:RuntimeSchemaReader, node:ContentJsonNode, path:String):Bool {
+	switch node.value {
+		case JsonObject(fields) if (fields.length == 0):
+			return true;
+		case _:
+	}
+	final fields = reader.object(node, path, ["sampleRateHertz", "channels", "bitsPerSample", "sampleCount"]);
+	return fields != null
+		&& validDetail(reader, fields, path, "sampleRateHertz", SOUND_SAMPLE_RATE, SOUND_SAMPLE_RATE)
+		&& validDetail(reader, fields, path, "channels", 1, 1)
+		&& validDetail(reader, fields, path, "bitsPerSample", 16, 16)
+		&& validDetail(reader, fields, path, "sampleCount", 1, SOUND_SAMPLE_RATE * 2);
+}
+
+private function validDetail(reader:RuntimeSchemaReader, fields:Array<ContentJsonField>, path:String, name:String, minimum:Int, maximum:Int):Bool
+	return reader.integer(reader.field(fields, name), path + "." + name, minimum, maximum) != null;
+
+/** Find out if a record has one named field. */
+private function hasField(node:ContentJsonNode, name:String):Bool {
+	switch node.value {
+		case JsonObject(fields):
+			for (field in fields)
+				if (field.name == name)
+					return true;
+		case _:
+	}
+	return false;
 }
 
 /** Match the package manifest's lowercase SHA-256 spelling exactly. */

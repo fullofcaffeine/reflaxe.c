@@ -154,12 +154,14 @@ final class ContentJson {
 	/**
 	 * Largest JSON source admitted by this bounded content schema.
 	 *
-	 * Sixty-four KiB admits the reviewed runtime UI catalog as creator and input
-	 * help grows, while keeping untrusted syntax and allocation work bounded. The
-	 * focused content-JSON and runtime-schema tracers supply generated-C timing,
-	 * exact limit-edge, and sanitizer evidence for this limit.
+	 * This hard limit stops hostile or damaged files before any text is decoded.
+	 * The UI catalog is the largest shipped file. With the texts of the story and
+	 * of My Worlds in two languages it passed 64 KiB, so the limit is now 128 KiB.
+	 * The decoded text lives in a growing array on the heap; no fixed buffer has
+	 * this size. The content-JSON test accepts a file of exactly this size and
+	 * refuses one more byte, in Eval and in native C with sanitizers.
 	 */
-	public static inline final MAXIMUM_BYTES:Int = 64 * 1024;
+	public static inline final MAXIMUM_BYTES:Int = 128 * 1024;
 
 	/** Deep enough for the current schemas while bounding recursive work. */
 	public static inline final MAXIMUM_DEPTH:Int = 24;
@@ -168,8 +170,7 @@ final class ContentJson {
 	 * Whole-document value bound, independent of source byte length.
 	 *
 	 * This leaves headroom above the validated UI and content catalogs while
-	 * keeping a limit-edge parse inside the native feedback budget. The 64 KiB
-	 * byte cap remains the tighter bound for ordinary text-heavy catalogs.
+	 * keeping a limit-edge parse inside the native feedback budget.
 	 * Changes require a representative generated-C timing and memory check.
 	 */
 	public static inline final MAXIMUM_NODES:Int = 2048;
@@ -178,7 +179,7 @@ final class ContentJson {
 	 * Per-object and per-array entry bound with room above shipped catalogs.
 	 *
 	 * The child-facing editor templates make the UI catalog the largest current
-	 * collection at 170 entries. The 256-entry ceiling retains useful headroom
+	 * collection at 235 entries. The 256-entry ceiling retains some headroom
 	 * while the byte and whole-document node budgets still bound total work.
 	 */
 	public static inline final MAXIMUM_COLLECTION_ENTRIES:Int = 256;

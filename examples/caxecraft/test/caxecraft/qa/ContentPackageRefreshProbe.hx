@@ -69,6 +69,17 @@ final class ContentPackageRefreshProbe {
 		for (index in 0...changed.fileCount())
 			require(changed.fileAt(index).changed(), 'planned dependency did not change: ${changed.fileAt(index).logicalPath}');
 
+		// The author of a level reads the repair, not only a line number.
+		final wrongSpeaker = Bytes.ofString(StringTools.replace(canonical.toString(), "\nend-map",
+			"\nspeaker voice.friend name literal \"Far Friend\" portrait caxecraft:stranger\nend-map"));
+		switch planContentPackageRefresh(store, "caxecraft.package.json", levelPath, wrongSpeaker) {
+			case ContentRefreshRejected(LevelRejected(path, detail)):
+				require(path == levelPath && detail.indexOf("Speaker voice.friend: the pack has no character caxecraft:stranger.") == 0,
+					'a wrong speaker did not name its repair: $detail');
+			case _:
+				throw new haxe.Exception("a speaker with an unknown portrait produced a plausible refresh plan");
+		}
+
 		final contentPath = "packs/caxecraft/base/content.json";
 		final contentBytes = File.getBytes(contentPath);
 		final changedContent = Bytes.ofString("\n" + contentBytes.toString());

@@ -5,6 +5,7 @@ import caxecraft.scenario.ScenarioDiagnostic.ScenarioDiagnostic;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioDiagnosticKind;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioExpectedRecord;
 import caxecraft.scenario.ScenarioDiagnostic.ScenarioLimitKind;
+import caxecraft.scenario.ScenarioDiagnostic.ScenarioSpeakerProblem;
 
 /**
 	Maps CAXEMAP failures to locale-data keys and typed replacement arguments.
@@ -42,6 +43,7 @@ function scenarioDiagnosticMessage(diagnostic:ScenarioDiagnostic):ScenarioDiagno
 		case MissingTranslation(locale, messageId): located("missing-translation", [messageId.text(), locale.text()], position);
 		case UnknownTranslation(locale, messageId): located("unknown-translation", [messageId.text(), locale.text()], position);
 		case UnresolvedReference(id): located("stale-reference", [id.text()], position);
+		case InvalidSpeaker(speaker, problem): speakerProblem(speaker, problem, position);
 		case UnresolvedContent(id): located("missing-content", [id.text()], position);
 		case ImpossiblePlacement(id): located("placement", [id.text()], position);
 		case InvalidRule(id): located("invalid-rule", [id.text()], position);
@@ -81,12 +83,29 @@ function requiredScenarioDiagnosticMessageIds():Array<MessageId>
 		new MessageId("scenario.diagnostic.placement"),
 		new MessageId("scenario.diagnostic.rule-cycle"),
 		new MessageId("scenario.diagnostic.run-total"),
+		new MessageId("scenario.diagnostic.speaker-is-object"),
+		new MessageId("scenario.diagnostic.speaker-not-in-level"),
+		new MessageId("scenario.diagnostic.speaker-portrait"),
+		new MessageId("scenario.diagnostic.speaker-repeated"),
+		new MessageId("scenario.diagnostic.speaker-undeclared"),
+		new MessageId("scenario.diagnostic.speaker-unknown-character"),
 		new MessageId("scenario.diagnostic.stale-reference"),
 		new MessageId("scenario.diagnostic.unexpected-record"),
 		new MessageId("scenario.diagnostic.unknown-feature"),
 		new MessageId("scenario.diagnostic.unknown-translation"),
 		new MessageId("scenario.diagnostic.unknown-version")
 	];
+
+/** Choose the message that tells the author how to repair this speaker. */
+private function speakerProblem(speaker:ScenarioId, problem:ScenarioSpeakerProblem, position:Array<String>):ScenarioDiagnosticMessage
+	return switch problem {
+		case Undeclared: located("speaker-undeclared", [speaker.text()], position);
+		case NotInLevel: located("speaker-not-in-level", [speaker.text()], position);
+		case Repeated: located("speaker-repeated", [speaker.text()], position);
+		case IsPlacedObject: located("speaker-is-object", [speaker.text()], position);
+		case PortraitNeedsCharacter: located("speaker-portrait", [speaker.text()], position);
+		case UnknownCharacter(character): located("speaker-unknown-character", [speaker.text(), character.text()], position);
+	};
 
 private function located(id:String, values:Array<String>, position:Array<String>):ScenarioDiagnosticMessage {
 	final arguments = values.copy();

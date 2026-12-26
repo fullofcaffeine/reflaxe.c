@@ -1,6 +1,6 @@
 PILOSCRIPT 1
 name adventure-journey
-frames 173
+frames 203
 
 # Enter Adventure and launch the campaign's real Evergrove entry level.
 action 0 menu-next
@@ -22,32 +22,49 @@ expect 2 objective objective.prologue
 expect 2 generation 3
 expect 2 publications 1
 
-# Walk to Nia, receive the western-road objective, and read both lines
-# of the dialogue: each line takes one press to finish and one to go on.
+# Walk to Nia and read her three pages. Each page takes one press to
+# finish and one to go on. She sends the player to the forge at the river.
 hold 3 10 forward
 action 11 interact
 expect 15 dialogue dialogue.nia.welcome
-expect 15 objective objective.explore
+expect 15 objective objective.ask-forge
 action 16 interact
 action 17 interact
 action 18 interact
 action 19 interact
+action 20 interact
+action 21 interact
 
-# Leave through Evergrove's authored west gate. This is the only expectation
-# needed for the compact introduction: detailed village tuning remains content.
-hold 20 83 left
-hold 84 99 backward
-hold 100 123 left-jump
-expect 128 screen playing
-expect 128 level western-falls
-expect 128 objective objective.find-fallskeeper
-expect 128 generation 4
-expect 128 publications 2
+# Walk to the river. Browser's sign speaks on the way.
+hold 22 45 backward
+hold 46 69 left
+expect 70 dialogue dialogue.browser.sign
+action 71 interact
+action 72 interact
 
-hold 129 162 turn-left
-action 163 toggle-camera
-action 164 pause
-checkpoint 164 capture final
-expect 164 screen paused
-expect 164 level western-falls
+# Ask the forge for the bridge, and hear Ceesh explain the good idea.
+hold 73 79 left
+action 80 interact
+expect 92 dialogue dialogue.ceesh.idea
+expect 92 objective objective.explore
+action 93 interact
+action 94 interact
+action 95 interact
+action 96 interact
+
+# Cross the new bridge. The west bank leads into the next level.
+hold 98 108 backward
+hold 109 153 left
+expect 158 screen playing
+expect 158 level western-falls
+expect 158 objective objective.find-fallskeeper
+expect 158 generation 4
+expect 158 publications 2
+
+hold 159 192 turn-left
+action 193 toggle-camera
+action 194 pause
+checkpoint 194 capture final
+expect 194 screen paused
+expect 194 level western-falls
 end

@@ -14,7 +14,7 @@ locale en
   message enemy_hit_warning "ATTACK COMING: DODGE"
   message enemy_windup "MOSSLING GETS READY: DODGE"
   message fallskeeper_again "USE RIVER, LEAF, MOON, THEN FLAME. START AT THE WOODEN BRIDGE BELOW MY LEDGE."
-  message fallskeeper_first "BROWSER'S RAIDERS BROKE THE OLD ROAD. THEY DID NOT FIND CEESH'S TIDEWEAVE VAULT."
+  message fallskeeper_first "CEESH BUILT THIS VAULT. BROWSER COULD NOT OPEN IT. HE WAS TOO PROUD TO ASK FOR THE MARKS."
   message fallskeeper_lantern "THE LANTERN IS IN THE FLOODED CAVE BELOW MY LEDGE. TAKE A BREATH. THEN DIVE."
   message fallskeeper_marks "THE FOUR MARKS OPEN IT. USE RIVER, LEAF, MOON, THEN FLAME. A MISTAKE RESETS THEM."
   message fallskeeper_task "LOOK DOWN FROM MY LEDGE. THE RIVER MARK IS ON THE WOODEN BRIDGE BY THE WATERFALL."
@@ -47,10 +47,11 @@ locale en
   message road_locked "THIS ROAD IS SHUT. FIND TIDEWEAVE AND THE LANTERN FIRST. THE FALLSKEEPER CAN HELP."
   message scenario_title "Caxecraft: Western Falls"
   message snow_gate_ready "THE SNOW GATE IS OPEN. WALK THROUGH IT TO GO TO FROSTMERE. THE OTHER ROAD STARTS AT THE TIDE SWITCH BY THE CAVE."
+  message speaker_ceesh_name "Ceesh"
   message speaker_fallskeeper_name "Fallskeeper"
   message speaker_moss_name "Moss"
   message survey_note_body "CEESH FOUND TWO SAFE WAYS DOWN: THE ROOT BRIDGE AND THE LOWER RIVERBANK. BOTH MEET AT THE FALLSKEEPER'S SHRINE."
-  message survey_note_found "CEESH'S MAP: THE ROOT BRIDGE AND RIVERBANK MEET BY THE FALLSKEEPER."
+  message survey_note_found "MY MAP: THE ROOT BRIDGE AND RIVERBANK MEET BY THE FALLSKEEPER."
   message survey_note_title "CEESH'S RIVER MAP"
   message tide_gate_ready "THE WATER GATE IN THE CAVE IS OPEN. SWIM THROUGH IT TO GO TO THE FLOODED RUINS. THE OTHER ROAD IS THE SNOW GATE IN THE WEST MEADOW."
   message tideweave_found "HAXIRIO PUTS ON TIDEWEAVE. HOLD SHIFT TO DIVE. HOLD SPACE TO RISE."
@@ -68,7 +69,7 @@ locale es-mx
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
   message fallskeeper_again "USA RÍO, HOJA, LUNA Y LLAMA. EMPIEZA EN EL PUENTE DE MADERA, ABAJO DE AQUÍ."
-  message fallskeeper_first "LA BANDA DE BROWSER ROMPIÓ EL CAMINO. NO ENCONTRÓ LA BÓVEDA DE TIDEWEAVE."
+  message fallskeeper_first "CEESH HIZO ESTA BÓVEDA. BROWSER NO PUDO ABRIRLA. FUE TAN ORGULLOSO QUE NO PREGUNTÓ POR LAS MARCAS."
   message fallskeeper_lantern "LA LINTERNA ESTÁ EN LA CUEVA INUNDADA, ABAJO DE AQUÍ. TOMA AIRE. LUEGO BUCEA."
   message fallskeeper_marks "LAS CUATRO MARCAS LA ABREN. USA RÍO, HOJA, LUNA Y LLAMA. UN ERROR LAS REINICIA."
   message fallskeeper_task "MIRA ABAJO DESDE AQUÍ. LA MARCA DEL RÍO ESTÁ EN EL PUENTE DE MADERA JUNTO A LA CASCADA."
@@ -101,10 +102,11 @@ locale es-mx
   message road_locked "ESTE CAMINO ESTÁ CERRADO. PRIMERO ENCUENTRA TIDEWEAVE Y LA LINTERNA. EL GUARDIÁN PUEDE AYUDARTE."
   message scenario_title "Caxecraft: Western Falls"
   message snow_gate_ready "LA PUERTA DE NIEVE ESTÁ ABIERTA. CRÚZALA PARA IR A FROSTMERE. EL OTRO CAMINO EMPIEZA EN EL INTERRUPTOR DE MAREA JUNTO A LA CUEVA."
+  message speaker_ceesh_name "Ceesh"
   message speaker_fallskeeper_name "Guardián de las Cataratas"
   message speaker_moss_name "Moss"
   message survey_note_body "CEESH ENCONTRÓ DOS CAMINOS SEGUROS: EL PUENTE DE RAÍCES Y LA ORILLA BAJA. AMBOS LLEGAN AL SANTUARIO."
-  message survey_note_found "MAPA DE CEESH: EL PUENTE DE RAÍCES Y LA ORILLA LLEGAN AL GUARDIÁN."
+  message survey_note_found "MI MAPA: EL PUENTE DE RAÍCES Y LA ORILLA LLEGAN AL GUARDIÁN."
   message survey_note_title "MAPA DEL RÍO DE CEESH"
   message tide_gate_ready "LA PUERTA DE AGUA DE LA CUEVA ESTÁ ABIERTA. CRÚZALA NADANDO PARA IR A LAS RUINAS INUNDADAS. EL OTRO CAMINO ES LA PUERTA DE NIEVE DEL PRADO OESTE."
   message tideweave_found "HAXIRIO SE PONE TIDEWEAVE. MANTÉN SHIFT PARA BUCEAR. MANTÉN ESPACIO PARA SUBIR."
@@ -2274,6 +2276,7 @@ object zone.western-overlook
 end object
 speaker guide.fallskeeper name message speaker_fallskeeper_name
 speaker guide.moss name message speaker_moss_name
+speaker voice.ceesh name message speaker_ceesh_name portrait caxecraft:ceesh
 dialogue dialogue.fallskeeper.again
   line speaker guide.fallskeeper message fallskeeper_again
 end dialogue
@@ -2325,7 +2328,7 @@ dialogue dialogue.snow-gate
   line narrator message snow_gate_ready
 end dialogue
 dialogue dialogue.survey.note
-  line narrator message survey_note_found
+  line speaker voice.ceesh message survey_note_found
 end dialogue
 dialogue dialogue.tideweave.found
   line narrator message tideweave_found

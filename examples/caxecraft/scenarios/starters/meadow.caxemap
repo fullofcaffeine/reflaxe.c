@@ -1,0 +1,333 @@
+CAXEMAP 1
+feature required caxecraft:core
+map starter.meadow
+asset-pack packs/caxecraft/base
+title literal "Meadow"
+mode adventure
+environment voxel-horizon
+  sky 126 190 201
+  sun 54 31 -76 3400
+  clouds 4 600 817
+  edges north south east west
+  continue-water false
+end environment
+world 64 16 32
+palette 0 caxecraft:air
+palette 1 caxecraft:bedrock
+palette 2 caxecraft:dirt
+palette 3 caxecraft:grass
+palette 4 caxecraft:leaves
+palette 5 caxecraft:sand
+palette 6 caxecraft:stone
+palette 7 caxecraft:wood
+chunk meadow.west 0 0 0 32 16 32
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 123
+  run 4 3
+  run 0 29
+  run 4 3
+  run 0 226
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 122
+  run 4 5
+  run 0 27
+  run 4 5
+  run 0 29
+  run 4 1
+  run 0 195
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 28
+  run 7 1
+  run 0 31
+  run 7 1
+  run 0 31
+  run 7 1
+  run 0 29
+  run 4 2
+  run 7 1
+  run 4 2
+  run 0 27
+  run 4 5
+  run 0 28
+  run 4 3
+  run 0 194
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 122
+  run 4 5
+  run 0 27
+  run 4 5
+  run 0 29
+  run 4 1
+  run 0 195
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 123
+  run 4 3
+  run 0 29
+  run 4 3
+  run 0 226
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+end chunk
+chunk meadow.east 32 0 0 32 16 32
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 3
+  run 7 2
+  run 0 31
+  run 7 1
+  run 0 347
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 6
+  run 6 1
+  run 0 377
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 3
+  run 5 1
+  run 0 380
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+  run 1 32
+  run 2 64
+  run 3 32
+  run 0 384
+end chunk
+object item.meadow-berries
+  tag gift
+  placement item caxecraft:berries 3 32500 4000 13500 0
+end object
+object player.start
+  tag player
+  placement player-spawn 32500 4000 20500 0
+end object
+end-map

@@ -141,7 +141,7 @@ function levelProblemIsVisible(screen:AppScreen, defeated:Bool, talking:Bool):Bo
 	return switch screen {
 		case CampaignSelect: true;
 		case Playing | EditorTestPlay: hudReplacementState(defeated, false, talking) == NormalHud;
-		case Title | Paused | Loading | Editor: false;
+		case Title | Paused | Loading | MyWorlds | Editor: false;
 	};
 
 /**

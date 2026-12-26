@@ -4,22 +4,33 @@ map adventure.first-playable
 asset-pack packs/caxecraft/base
 default-locale en
 locale en
-  message adventure_progress "ASK NIA ABOUT THE WESTERN ROAD"
-  message adventure_tagline "CEESH WENT WEST BY THE RIVER. NIA KNOWS THE WAY."
+  message adventure_progress "TALK TO NIA"
+  message adventure_tagline "HELP HAXIRIO AND IVVY FIND CEESH AND STOP KING BROWSER."
   message attack_hit "COPPER STRIKE"
   message berry_stack_full "NO ROOM FOR MORE BERRIES: USE ONE FIRST"
   message block_stack_full "NO ROOM FOR MORE BLOCKS: USE ONE FIRST"
+  message bridge_broken "THE BRIDGE IS BROKEN. ASK THE FORGE BESIDE THE ROAD FOR A NEW ONE."
+  message browser_sign "NO FORGES. BUILD THIS BRIDGE BY HAND. THEN DO IT ALL AGAIN."
+  message ceesh_idea "CEESH HERE. YOU SAID CLEARLY WHAT YOU NEED, AND OUR FORGE DID THE SLOW WORK WITH CARE. THAT IS OUR GOOD IDEA."
+  message ceesh_trail "FOLLOW MY TRAIL TO THE CASTLE. WE WILL STOP BROWSER TOGETHER."
   message enemy_alert "MOSSLING ALERT"
   message enemy_dropped_items "MOSSLING DROPPED BERRIES"
   message enemy_hit_warning "ATTACK COMING: DODGE"
   message enemy_windup "MOSSLING GETS READY: DODGE"
-  message guide_again "TAKE THE SAND ROAD WEST AND CROSS THE WOODEN BRIDGE. IF THE MOSSLING GETS READY, STEP BACK. THEN STRIKE."
+  message guide_again "CROSS THE NEW BRIDGE. IF A MOSSLING GETS READY, STEP BACK. THEN STRIKE."
+  message guide_ceesh "HE TOOK PRINCESS CEESH, YOUR PARTNER, TO HIS CASTLE. HE TOOK ALL YOUR PLANS TOO."
+  message guide_forge "TAKE THE SAND ROAD WEST. ASK THE FORGE BY THE RIVER FOR A BRIDGE."
+  message guide_home "HAXIRIO, YOU ARE HOME AT LAST. BROWSER, THE GRUMPY T-REX KING, WAS HERE."
+  message guide_river "HE BROKE OUR BRIDGE TOO. TAKE YOUR CAT IVVY. GO WEST TO THE RIVER."
+  message guide_story "BROWSER HAS CEESH AND YOUR PLANS IN HIS CASTLE. HE WANTS ALL WORK DONE SLOWLY, BY HAND."
   message guide_talk "E  TALK TO NIA"
-  message guide_welcome "PRINCESS CEESH BUILDS GREAT MACHINES WITH YOU. BROWSER, A LOUD AND MEAN T-REX, TOOK HER AND THE FORGE ARCHIVE."
-  message guide_west "NOW EVERYBODY MUST DO THE OLD, SLOW WORK BY HAND. FOLLOW THE RIVER WEST. JOIN CEESH AND STOP BROWSER. I LEFT BERRIES FOR YOU."
+  message idea_body "SAY CLEARLY WHAT YOU NEED. THE FORGE DOES THE SLOW WORK."
+  message idea_title "OUR GOOD IDEA"
   message item_on_ground "NO ROOM: THE ITEM IS ON THE GROUND"
-  message object_use "E  USE"
-  message objective_west_body "GO THROUGH EVERGROVE'S WEST GATE. FOLLOW THE RIVER TO THE FALLS."
+  message object_use "E  USE THE FORGE"
+  message objective_forge_body "THE FORGE STANDS BESIDE THE ROAD, NEAR THE RIVER. ASK IT FOR A SAFE BRIDGE."
+  message objective_forge_title "GO WEST. ASK THE FORGE FOR A BRIDGE"
+  message objective_west_body "CROSS THE NEW BRIDGE. FOLLOW THE RIVER TO THE FALLS."
   message objective_west_title "FOLLOW CEESH'S TRAIL WEST"
   message pickup_many "+2 BERRIES"
   message pickup_one "+1 BERRY"
@@ -28,25 +39,38 @@ locale en
   message recovery_used "BERRIES: +1 HEART"
   message return_prompt "E  RETURN TO THE MEADOW"
   message scenario_title "Caxecraft: Evergrove"
+  message speaker_browser_sign_name "Browser's sign"
+  message speaker_ceesh_name "Ceesh"
   message speaker_nia_name "Nia"
 end locale
 locale es-mx
-  message adventure_progress "PREGUNTA A NIA POR EL CAMINO AL OESTE"
-  message adventure_tagline "CEESH FUE AL OESTE POR EL RÍO. NIA CONOCE EL CAMINO."
+  message adventure_progress "HABLA CON NIA"
+  message adventure_tagline "AYUDA A HAXIRIO Y A IVVY A HALLAR A CEESH Y DETENER A BROWSER."
   message attack_hit "GOLPE DE COBRE"
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
+  message bridge_broken "EL PUENTE ESTÁ ROTO. PIDE UNO NUEVO A LA FORJA JUNTO AL CAMINO."
+  message browser_sign "NADA DE FORJAS. HAGAN ESTE PUENTE A MANO. LUEGO, HÁGANLO TODO OTRA VEZ."
+  message ceesh_idea "SOY CEESH. TÚ DIJISTE CON CLARIDAD LO QUE NECESITAS, Y NUESTRA FORJA HIZO CON CUIDADO EL TRABAJO LENTO. ESA ES NUESTRA BUENA IDEA."
+  message ceesh_trail "SIGUE MI RASTRO HASTA EL CASTILLO. JUNTOS VAMOS A DETENER A BROWSER."
   message enemy_alert "MUSGUITO ALERTA"
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"
-  message guide_again "SIGUE EL CAMINO DE ARENA AL OESTE Y CRUZA EL PUENTE DE MADERA. SI EL MUSGUITO SE PREPARA, HAZTE PARA ATRÁS. LUEGO ATACA."
+  message guide_again "CRUZA EL PUENTE NUEVO. SI UN MUSGUITO SE PREPARA, HAZTE PARA ATRÁS. LUEGO ATACA."
+  message guide_ceesh "SE LLEVÓ A LA PRINCESA CEESH, TU COMPAÑERA, A SU CASTILLO. TAMBIÉN SE LLEVÓ LOS PLANOS DE USTEDES."
+  message guide_forge "SIGUE EL CAMINO DE ARENA AL OESTE. PIDE UN PUENTE A LA FORJA JUNTO AL RÍO."
+  message guide_home "QUÉ BUENO QUE LLEGASTE A CASA, HAXIRIO. VINO BROWSER, EL REY T-REX GRUÑÓN."
+  message guide_river "TAMBIÉN ROMPIÓ NUESTRO PUENTE. LLEVA A TU GATA IVVY. VE AL OESTE, HACIA EL RÍO."
+  message guide_story "BROWSER TIENE EN SU CASTILLO A CEESH Y LOS PLANOS DE USTEDES. QUIERE QUE TODO SE HAGA DESPACIO Y A MANO."
   message guide_talk "E  HABLAR CON NIA"
-  message guide_welcome "LA PRINCESA CEESH CONSTRUYE GRANDES MÁQUINAS CONTIGO. BROWSER, UN T-REX RUIDOSO Y MALO, SE LLEVÓ A CEESH Y TOMÓ EL ARCHIVO DE LA FORJA."
-  message guide_west "AHORA TODOS HACEN A MANO EL TRABAJO VIEJO Y LENTO. SIGUE EL RÍO AL OESTE. ÚNETE A CEESH Y DETÉN A BROWSER. DEJÉ BAYAS PARA TI."
+  message idea_body "DI CON CLARIDAD LO QUE NECESITAS. LA FORJA HACE LO LENTO."
+  message idea_title "NUESTRA BUENA IDEA"
   message item_on_ground "NO HAY LUGAR: EL OBJETO ESTÁ EN EL SUELO"
-  message object_use "E  USAR"
-  message objective_west_body "PASA POR LA PUERTA OESTE DE EVERGROVE. SIGUE EL RÍO HASTA LAS CATARATAS."
+  message object_use "E  USAR LA FORJA"
+  message objective_forge_body "LA FORJA ESTÁ JUNTO AL CAMINO, CERCA DEL RÍO. PÍDELE UN BUEN PUENTE."
+  message objective_forge_title "VE AL OESTE. PIDE UN PUENTE A LA FORJA"
+  message objective_west_body "CRUZA EL PUENTE NUEVO. SIGUE EL RÍO HASTA LAS CATARATAS."
   message objective_west_title "SIGUE EL RASTRO DE CEESH AL OESTE"
   message pickup_many "+2 BAYAS"
   message pickup_one "+1 BAYA"
@@ -55,6 +79,8 @@ locale es-mx
   message recovery_used "BAYAS: +1 CORAZÓN"
   message return_prompt "E  VOLVER AL PRADO"
   message scenario_title "Caxecraft: Evergrove"
+  message speaker_browser_sign_name "Letrero de Browser"
+  message speaker_ceesh_name "Ceesh"
   message speaker_nia_name "Nia"
 end locale
 title message scenario_title
@@ -709,9 +735,7 @@ chunk world.base 0 0 0 32 16 32
   run 3 2
   run 4 11
   run 3 11
-  run 0 8
-  run 6 2
-  run 0 20
+  run 0 30
   run 6 2
   run 0 85
   run 6 10
@@ -725,7 +749,9 @@ chunk world.base 0 0 0 32 16 32
   run 0 3
   run 2 25
   run 3 3
-  run 5 5
+  run 5 1
+  run 0 3
+  run 5 1
   run 3 2
   run 4 11
   run 3 1
@@ -759,7 +785,9 @@ chunk world.base 0 0 0 32 16 32
   run 0 3
   run 2 25
   run 3 3
-  run 5 5
+  run 5 1
+  run 0 3
+  run 5 1
   run 3 2
   run 4 11
   run 3 1
@@ -1111,17 +1139,40 @@ chunk world.base 0 0 0 32 16 32
   run 0 352
 end chunk
 fluid water.evergrove-stream-north caxecraft:water volume 4 3 0 3 2 21
-fluid water.evergrove-stream-source caxecraft:water source 4 4 4
+fluid water.evergrove-stream-source caxecraft:water source 5 4 1
+fluid water.evergrove-stream-source-a caxecraft:water source 5 4 3
+fluid water.evergrove-stream-source-b caxecraft:water source 5 4 5
+fluid water.evergrove-stream-source-c caxecraft:water source 5 4 7
+fluid water.evergrove-stream-source-d caxecraft:water source 5 4 9
+fluid water.evergrove-stream-source-e caxecraft:water source 5 4 11
+fluid water.evergrove-stream-source-f caxecraft:water source 5 4 13
+fluid water.evergrove-stream-source-g caxecraft:water source 5 4 15
+fluid water.evergrove-stream-source-h caxecraft:water source 5 4 17
+fluid water.evergrove-stream-source-i caxecraft:water source 5 4 19
+fluid water.evergrove-stream-source-j caxecraft:water source 5 4 21
+fluid water.evergrove-stream-source-k caxecraft:water source 5 4 23
+fluid water.evergrove-stream-source-l caxecraft:water source 5 4 25
+fluid water.evergrove-stream-source-m caxecraft:water source 5 4 27
+fluid water.evergrove-stream-source-n caxecraft:water source 5 4 29
+fluid water.evergrove-stream-source-o caxecraft:water source 5 4 31
 fluid water.evergrove-stream-south caxecraft:water volume 4 3 23 3 2 9
-fluid water.evergrove-stream-under-bridge caxecraft:water volume 4 3 21 3 1 2
+fluid water.evergrove-stream-under-bridge caxecraft:water volume 4 3 21 3 2 2
 fluid water.village-well caxecraft:water volume 12 5 22 1 1 1
+object bridge.river
+  tag landmark
+  placement stateful caxecraft:plank-bridge caxecraft:raised 5500 4750 22000 0
+end object
 object companion.ivvy
   tag companion
   placement entity caxecraft:ivvy 12500 5000 8500 0
 end object
 object enemy.mossling
   tag enemy
-  placement entity caxecraft:mossling 9500 5000 24500 0
+  placement entity caxecraft:mossling 12500 5000 29500 0
+end object
+object forge.river
+  tag mechanism
+  placement stateful caxecraft:gate-relay caxecraft:waiting 9500 5000 19500 0
 end object
 object guide.nia
   tag friend
@@ -1140,39 +1191,121 @@ object player.start
   tag player
   placement player-spawn 16500 5000 16500 0
 end object
+object sign.river-board
+  tag story
+  placement stateful caxecraft:sign-board caxecraft:waiting 8500 5000 24000 0
+end object
+object sign.river-picture
+  tag story
+  placement stateful caxecraft:sign-browser caxecraft:waiting 8604 4000 24000 0
+end object
 object zone.evergrove-west-road
   tag destination
-  placement trigger-zone 3 0 16 3 16 8
+  placement trigger-zone 0 0 16 3 16 8
+end object
+object zone.river-sign
+  tag story
+  placement trigger-zone 9 0 16 3 16 12
 end object
 speaker guide.nia name message speaker_nia_name
+speaker voice.browser-sign name message speaker_browser_sign_name portrait caxecraft:browser
+speaker voice.ceesh name message speaker_ceesh_name portrait caxecraft:ceesh
+dialogue dialogue.browser.sign
+  line speaker voice.browser-sign message browser_sign
+end dialogue
+dialogue dialogue.ceesh.idea
+  line speaker voice.ceesh message ceesh_idea
+  line speaker voice.ceesh message ceesh_trail
+end dialogue
 dialogue dialogue.nia.again
   line speaker guide.nia message guide_again
 end dialogue
-dialogue dialogue.nia.welcome
-  line speaker guide.nia message guide_welcome
-  line speaker guide.nia message guide_west
+dialogue dialogue.nia.broken-bridge
+  line speaker guide.nia message bridge_broken
 end dialogue
+dialogue dialogue.nia.late
+  line speaker guide.nia message guide_home
+  line speaker guide.nia message guide_ceesh
+  line speaker guide.nia message guide_again
+end dialogue
+dialogue dialogue.nia.story
+  line speaker guide.nia message guide_story
+  line speaker guide.nia message guide_forge
+end dialogue
+dialogue dialogue.nia.welcome
+  line speaker guide.nia message guide_home
+  line speaker guide.nia message guide_ceesh
+  line speaker guide.nia message guide_river
+end dialogue
+journal journal.good-idea title message idea_title
+  body message idea_body
+end journal
+objective objective.ask-forge hidden title message objective_forge_title
+  body message objective_forge_body
+end objective
 objective objective.explore hidden title message objective_west_title
   body message objective_west_body
 end objective
 objective objective.prologue active title message adventure_progress
   body message adventure_tagline
 end objective
-rule rule.nia-repeats-the-way-west priority 110 repeat
-  when interact guide.nia
+variable quest.nia-met quest flag false
+sequence sequence.bridge-is-ready
+  do dialogue dialogue.ceesh.idea
+  do journal journal.good-idea
+  do objective objective.prologue complete
+  do objective objective.ask-forge complete
+  do objective objective.explore active
+end sequence
+rule rule.broken-bridge-points-to-the-forge priority 100 cooldown 100
+  when enter-zone zone.evergrove-west-road
+  if (all (event-actor player.start) (object-state bridge.river caxecraft:raised))
+  do dialogue dialogue.nia.broken-bridge
+end rule
+rule rule.forge-builds-the-bridge priority 100 once
+  when interact forge.river
+  if (object-state bridge.river caxecraft:raised)
+  do set-object-state forge.river caxecraft:entered
+  do set-object-state bridge.river caxecraft:lowered
+  do schedule timer.bridge-is-ready 8 sequence.bridge-is-ready
+end rule
+rule rule.forge-repeats-the-idea priority 110 repeat
+  when interact forge.river
   if (objective objective.explore active)
+  do dialogue dialogue.ceesh.idea
+end rule
+rule rule.nia-gives-advice priority 110 repeat
+  when interact guide.nia
+  if (all (objective objective.explore active) (flag quest.nia-met true))
   do dialogue dialogue.nia.again
 end rule
-rule rule.nia-starts-exploration priority 100 once
+rule rule.nia-meets-the-builder priority 100 once
   when interact guide.nia
-  if (always)
+  if (all (objective objective.explore active) (flag quest.nia-met false))
+  do dialogue dialogue.nia.late
+  do set-flag quest.nia-met true
+end rule
+rule rule.nia-repeats-the-story priority 110 repeat
+  when interact guide.nia
+  if (objective objective.ask-forge active)
+  do dialogue dialogue.nia.story
+end rule
+rule rule.nia-tells-the-story priority 100 once
+  when interact guide.nia
+  if (objective objective.prologue active)
   do dialogue dialogue.nia.welcome
+  do set-flag quest.nia-met true
   do objective objective.prologue complete
-  do objective objective.explore active
+  do objective objective.ask-forge active
+end rule
+rule rule.sign-gives-the-order priority 100 once
+  when enter-zone zone.river-sign
+  if (all (event-actor player.start) (object-state bridge.river caxecraft:raised))
+  do dialogue dialogue.browser.sign
 end rule
 rule rule.west-road-enters-the-broad-world priority 100 once
   when enter-zone zone.evergrove-west-road
-  if (objective objective.explore active)
+  if (all (event-actor player.start) (objective objective.explore active))
   do objective objective.explore complete
   do campaign-exit evergrove-west
 end rule

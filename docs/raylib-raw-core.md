@@ -47,6 +47,32 @@ not expose matrices, shaders, buffers, framebuffers, or general graphics-state
 control. Caxecraft owns when that narrow region is used; RaylibHx does not hide
 a voxel engine in the binding.
 
+### A separate, optional audio slice
+
+Sound effects are part of `raylib.h`, but not every Raylib library contains
+them: the library for rendering without a window has no audio code. The audio
+surface is therefore a separate selection and not a larger core:
+
+- [`raylib-audio-selection.json`](specs/raylib-audio-selection.json) admits the
+  `Sound` value and 11 functions: open, check, and close the device; set its
+  volume; load, check, play, and unload a sound; ask if it still plays; and set
+  its volume and pitch;
+- [`raylib-audio-binding-lock.json`](specs/raylib-audio-binding-lock.json)
+  records the Clang facts for them; and
+- `raylib.raw.RaylibAudio`, `raylib.raw.Sound`, and `native/audio_abi_probe.c`
+  are generated from that lock.
+
+Import `RaylibAudio` only in code that a desktop build selects. A program that
+does not call it keeps the same generated C and links with either library.
+
+`Sound` hides its native fields, because they include pointers that the mixer
+thread uses. The ownership rule has one more step than for a texture. A valid
+load has one owner, and a copied value is only an alias. `PlaySound` returns at
+once while the mixer thread continues to read the sample data, so the owner must
+live until the sound ends or is unloaded. Unload every valid sound exactly once,
+then close the device. When the device never became ready, call nothing else.
+There is no semantic owner type yet, for the same reason as for textures.
+
 The selection digest treats its repository-owned JSON as UTF-8 text and
 normalizes LF, CRLF, and legacy CR separators to LF before hashing. This makes
 the same closed selection portable across Git checkout policies without
@@ -78,6 +104,12 @@ python3 scripts/raylib/rlgl_binding.py verify \
   --clang clang
 
 python3 scripts/raylib/rlgl_binding.py render --check
+
+python3 scripts/raylib/audio_binding.py verify \
+  --source-root /explicit/raylib-6.0-source \
+  --clang clang
+
+python3 scripts/raylib/audio_binding.py render --check
 ```
 
 To intentionally create a replacement lock for review, write it outside the
@@ -180,7 +212,7 @@ Native integration additionally:
 1. provisions the exact raylib source and library;
 2. re-extracts the selected declarations with Clang;
 3. compiles the generated Haxe consumer through the production C target;
-4. compiles and links the independent strict C11 core/`rlgl` ABI probes and a
+4. compiles and links the independent strict C11 core/`rlgl`/audio ABI probes and a
    handwritten C++17 gamepad consumer; and
 5. in the memory/software lane, runs all three native consumers plus the
    generated executable and checks exact output.
@@ -195,6 +227,11 @@ The separate generated `rlgl` slice contains ten functions. Eight own one
 texture-bound quad batch and explicit current-frame flush. The remaining two
 disable and restore depth writes around a sorted transparent pass. Depth
 testing stays enabled, so already-drawn solid terrain can still hide water.
+
+The generated audio probe checks the size and alignment of `Sound` and the
+type of all 11 audio functions. It takes their addresses and never opens a
+device. [Raylib 6.0 provisioning](raylib-provisioning.md#audio-is-a-desktop-fact)
+explains how the runner executes the audio path without sound.
 
 ## Deliberate omissions
 

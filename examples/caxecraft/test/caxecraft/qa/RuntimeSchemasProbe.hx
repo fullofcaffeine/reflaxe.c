@@ -43,6 +43,7 @@ import caxecraft.input.ControlPrompts.menuInstructionsMessage;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
 import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.WorldUiMessage.allWorldUiMessages;
 import caxecraft.localization.RuntimeUiCatalog.RuntimeUiCatalogResult;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
@@ -54,7 +55,9 @@ import caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateDescriptors;
 import caxecraft.qa.LevelProblemTextProbe.levelProblemTextFailure;
 import caxecraft.app.LevelProblem.requiredLevelProblemMessageIds;
 import caxecraft.scenario.CaxeFlowDiagnosticText.requiredCaxeFlowDiagnosticMessageIds;
+import caxecraft.scenario.ScenarioDiagnostic.ScenarioSpeakerProblem;
 import caxecraft.scenario.ScenarioDiagnosticText.requiredScenarioDiagnosticMessageIds;
+import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
@@ -375,7 +378,14 @@ function selfCheck():Int {
 		UiMessage.EditorToolNeedsAsset,
 		UiMessage.EditorToolNeedsDialogue,
 		UiMessage.EditorToolNeedsSelection,
-		UiMessage.EditorToolNeedsWaveSpace
+		UiMessage.EditorToolNeedsWaveSpace,
+		UiMessage.EditorSaved,
+		UiMessage.EditorSaveFailed,
+		UiMessage.EditorSaveTextWaiting,
+		UiMessage.EditorSaveUnreadable,
+		UiMessage.EditorTestStopped,
+		UiMessage.MyWorldsNoFolder,
+		UiMessage.MyWorldsStartFailed
 	])
 		if (catalog.text(LocaleCursor.Locale0, message).length == 0 || catalog.text(LocaleCursor.Locale1, message).length == 0)
 			return 77;
@@ -397,6 +407,8 @@ function selfCheck():Int {
 		|| diagnostic.indexOf("5") < 0
 		|| catalog.format(Locale0, new MessageId("scenario.diagnostic.stale-reference"), ["object.gone"]) != "")
 		return 72;
+	if (!speakerRepairsAreReadable(catalog))
+		return 79;
 	final mismatchedPlaceholders = removeFirstOccurrence(ui.bytes.toString(), "{1}");
 	if (!rejectsUi(mismatchedPlaceholders, IncompatibleTypedCatalog))
 		return 73;
@@ -405,6 +417,51 @@ function selfCheck():Int {
 		return 36;
 
 	return negativeChecks();
+}
+
+/**
+	Check the author-facing text of each speaker mistake.
+
+	The exact English texts keep each problem on its own message with its arguments
+	in order. The editor shows at most 150 characters of a diagnostic, so with IDs
+	and a position of realistic length both languages must stay complete there.
+**/
+function speakerRepairsAreReadable(catalog:RuntimeUiCatalog):Bool {
+	final character = new ContentId("caxecraft:browser-guard");
+	final cases:Array<{final problem:ScenarioSpeakerProblem; final text:String;}> = [
+		{
+			problem: Undeclared,
+			text: "Nobody here is speaker voice.workshop-friend. Place that character, or add a speaker line with a portrait. Check line 1147, column 1."
+		},
+		{
+			problem: NotInLevel,
+			text: "Speaker voice.workshop-friend is not in this level. Place it, or add portrait and a character ID to its line. Check line 1147, column 1."
+		},
+		{problem: Repeated, text: "Speaker voice.workshop-friend has more than one speaker line. Keep one and remove the others. Check line 1147, column 1."},
+		{
+			problem: IsPlacedObject,
+			text: "Speaker voice.workshop-friend needs its own ID, because an object uses this one. A placed character needs no portrait. Check line 1147, column 1."
+		},
+		{
+			problem: PortraitNeedsCharacter,
+			text: "Speaker voice.workshop-friend needs one character ID after portrait, for example caxecraft:nia. Check line 1147, column 1."
+		},
+		{
+			problem: UnknownCharacter(character),
+			text: "Speaker voice.workshop-friend: the pack has no character caxecraft:browser-guard. Choose one that it has. Check line 1147, column 1."
+		}
+	];
+	for (entry in cases) {
+		final message = scenarioDiagnosticMessage({
+			coordinate: {line: 1147, column: 1, record: 1147},
+			kind: InvalidSpeaker(new ScenarioId("voice.workshop-friend"), entry.problem)
+		});
+		final english = catalog.format(Locale0, message.message, message.arguments);
+		final spanish = catalog.format(Locale1, message.message, message.arguments);
+		if (english != entry.text || english.length > 150 || spanish.length == 0 || spanish.length > 150)
+			return false;
+	}
+	return true;
 }
 
 /** Verify one feature-owned recipe without mirroring the complete data catalog. */
@@ -484,6 +541,10 @@ function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
 			return false;
 	for (message in allEditorFlowUiMessages())
 		if (!catalog.hasTemplate(message.messageId()))
+			return false;
+	for (message in allWorldUiMessages())
+		if (catalog.format(Locale0, message.messageId(), ["7"]).indexOf("7") < 0
+			|| catalog.format(Locale1, message.messageId(), ["7"]).indexOf("7") < 0)
 			return false;
 	for (descriptor in allFlowEventDescriptors())
 		if (!catalog.hasTemplate(descriptor.editorLabel) || !catalog.hasTemplate(descriptor.editorHelp))

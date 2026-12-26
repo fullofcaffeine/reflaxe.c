@@ -106,7 +106,7 @@ npm run caxecraft:play -- --pilot aquatic-gear
 # display intervals and prove the camera rendered between simulation states.
 npm run caxecraft:play -- --pilot smooth-motion
 
-# Enter through the real title-to-editor transition, draw the native raygui
+# Open a copied world through My Worlds, draw the native raygui
 # shell twice, validate its working regions and typed screen state, then quit.
 npm run caxecraft:play -- --pilot editor-shell
 
@@ -193,11 +193,11 @@ images byte-for-byte because drivers and platforms may rasterize the same
 scene differently. Exact pixel goldens belong to the separately pinned
 software renderer.
 
-The combat pilot intentionally has a different actor check. Its 125
-fixed frames walk to the Mossling beside the west road and turn to face it. The
+The combat pilot intentionally has a different actor check. Its 133
+fixed frames walk to the Mossling in the south meadow and turn to face it. The
 Mossling warns and lands one bounded attack. The pilot then steps back and
-spaces three sword actions across the four-tick cooldown. Finally, it backs
-into the open meadow, turns north, and looks up.
+spaces three sword actions across the four-tick cooldown. Finally, it walks
+around the drop, turns north, and looks up a little.
 
 The step back is necessary. The game collects a drop within 1.5 blocks at once,
 before it draws the frame, and a Mossling bites from within 1.4 blocks. If the
@@ -277,6 +277,11 @@ rasterization. Faster localization and editor-domain tests own exact labels
 and command behavior. Protocol version 8 retains a distinct editor-screen bit
 so a title or gameplay frame cannot accidentally satisfy this proof.
 
+Its first Test Play ends with Escape. For the second one, the pilot build injects a
+level fault. The run can only finish if that fault returns to the draft instead of
+closing the game. The pilot then saves with a broken line in the Text workspace,
+checks that the message says so, repairs the line, and saves again.
+
 The campaign-travel pilot sends one target-neutral “continue” action. The
 manifest supplies the sole outgoing typed edge; the script contains no level
 path or destination name. The app prepares Western Falls through the ordinary
@@ -288,8 +293,8 @@ receipts, missing destinations, and unchanged-state failures. Neither owner
 freezes the destination's spawn coordinates or decoration.
 
 The default Adventure journey starts in Evergrove. It opens the campaign
-from the title screen, talks to Nia, and walks through the west gate.
-At the gate, the pilot checks that Western Falls is active and that the
+from the title screen, talks to Nia, asks the forge for a bridge, and crosses it.
+On the other side, the pilot checks that Western Falls is active and that the
 player has the objective to find the Fallskeeper. Its final frame shows
 the game paused in Western Falls. The expected screens, objectives, and
 level changes live in the [reloadable journey](../examples/caxecraft/pilots/active.piloscript).
@@ -590,6 +595,10 @@ session. A missing completion marker, stale sequence, unexpected screenshot
 name, or incomplete response fails the batch instead of returning a checkpoint
 as its result. Ordinary checkpoint runs retain their existing screenshots.
 
+A session never plays a sound. When a player would hear one, the reply has a
+`soundCues` list with the names in order, for example `["mine", "pick-up"]`.
+The list is absent when there was no sound.
+
 For the memory-software renderer, the host corrects the known Raylib row and
 channel convention before it publishes each response. The screenshot path can
 therefore be reviewed directly. Desktop captures do not use this conversion.
@@ -605,6 +614,12 @@ Add `inspect-radius 0` through `inspect-radius 6` to a request for a smaller or
 larger surface map. The radius remains bounded and never requests the complete
 world. Use `action 0 quit` in the final batch to close the game through its
 normal input path.
+
+In My Worlds and the editor, `menu-next` moves to the next control,
+`menu-confirm` presses it, and `pause` goes back. On the title and in My Worlds,
+`change-language` selects the next language. The observed screen names are
+`my-worlds` and `editor`. A session starts without saved worlds, in an isolated
+folder. To keep worlds between sessions, add `--user-folder <directory>`.
 
 Add `--agent-record-dir <empty-directory>` to preserve each accepted batch.
 The host writes the exact validated bytes as numbered `.piloscript` files. Each

@@ -444,8 +444,8 @@
     {
       "id": "editor_ready",
       "text": {
-        "en": "READY — EDITS USE THE REAL CAXEMAP SESSION",
-        "es-MX": "LISTO — LOS CAMBIOS USAN LA SESIÓN CAXEMAP REAL"
+        "en": "READY TO BUILD.",
+        "es-MX": "LISTO PARA CONSTRUIR."
       }
     },
     {
@@ -463,17 +463,38 @@
       }
     },
     {
+      "id": "editor_save_and_leave",
+      "text": {
+        "en": "SAVE AND LEAVE",
+        "es-MX": "GUARDAR Y SALIR"
+      }
+    },
+    {
       "id": "editor_save_failed",
       "text": {
-        "en": "SAVE FAILED — YOUR DRAFT IS STILL OPEN",
-        "es-MX": "NO SE GUARDÓ — TU BORRADOR SIGUE ABIERTO"
+        "en": "NOT SAVED. YOUR WORLD IS STILL OPEN HERE. TRY AGAIN.",
+        "es-MX": "NO SE GUARDÓ. TU MUNDO SIGUE ABIERTO AQUÍ. INTÉNTALO OTRA VEZ."
+      }
+    },
+    {
+      "id": "editor_save_text_waiting",
+      "text": {
+        "en": "SAVED WITHOUT YOUR TEXT CHANGES. PRESS TEXT TO FINISH THEM.",
+        "es-MX": "GUARDADO SIN TUS CAMBIOS DE TEXTO. PULSA TEXTO PARA TERMINARLOS."
+      }
+    },
+    {
+      "id": "editor_save_unreadable",
+      "text": {
+        "en": "NOT SAVED. A NAME OR A RULE CANNOT BE READ. PRESS UNDO, THEN SAVE.",
+        "es-MX": "NO SE GUARDÓ. UN NOMBRE O UNA REGLA NO SE PUEDE LEER. PULSA DESHACER Y GUARDA."
       }
     },
     {
       "id": "editor_saved",
       "text": {
-        "en": "SAVED — SAFE TO LEAVE",
-        "es-MX": "GUARDADO — PUEDES SALIR"
+        "en": "SAVED. YOU CAN LEAVE.",
+        "es-MX": "GUARDADO. PUEDES SALIR."
       }
     },
     {
@@ -502,6 +523,13 @@
       "text": {
         "en": "TEST PLAY",
         "es-MX": "PROBAR"
+      }
+    },
+    {
+      "id": "editor_test_stopped",
+      "text": {
+        "en": "THE TEST STOPPED BY ITSELF. YOUR WORLD IS SAFE HERE.",
+        "es-MX": "LA PRUEBA SE DETUVO SOLA. TU MUNDO ESTÁ A SALVO AQUÍ."
       }
     },
     {
@@ -605,8 +633,8 @@
     {
       "id": "editor_text_title",
       "text": {
-        "en": "CAXEMAP TEXT — ADVANCED",
-        "es-MX": "TEXTO CAXEMAP — AVANZADO"
+        "en": "CAXEMAP TEXT (ADVANCED)",
+        "es-MX": "TEXTO CAXEMAP (AVANZADO)"
       }
     },
     {
@@ -682,8 +710,8 @@
     {
       "id": "editor_valid",
       "text": {
-        "en": "VALID CAXEMAP — READY TO TEST",
-        "es-MX": "CAXEMAP VÁLIDO — LISTO PARA PROBAR"
+        "en": "VALID CAXEMAP. READY TO TEST",
+        "es-MX": "CAXEMAP VÁLIDO. LISTO PARA PROBAR"
       }
     },
     {
@@ -698,6 +726,13 @@
       "text": {
         "en": "WORLD LIST",
         "es-MX": "LISTA DEL MUNDO"
+      }
+    },
+    {
+      "id": "goal_reached",
+      "text": {
+        "en": "GOAL REACHED!",
+        "es-MX": "¡META LOGRADA!"
       }
     },
     {
@@ -731,8 +766,8 @@
     {
       "id": "menu_editor",
       "text": {
-        "en": "WORLD EDITOR",
-        "es-MX": "EDITOR DE MUNDOS"
+        "en": "MY WORLDS",
+        "es-MX": "MIS MUNDOS"
       }
     },
     {
@@ -747,6 +782,27 @@
       "text": {
         "en": "D-PAD CHOOSE   BOTTOM PLAY   START BACK",
         "es-MX": "CRUCETA ELEGIR   ABAJO JUGAR   START VOLVER"
+      }
+    },
+    {
+      "id": "my_worlds_help",
+      "text": {
+        "en": "ARROWS OR MOUSE: CHOOSE   ENTER: OPEN   ESC: BACK   L: ESPAÑOL",
+        "es-MX": "FLECHAS O RATÓN: ELEGIR   ENTER: ABRIR   ESC: VOLVER   L: ENGLISH"
+      }
+    },
+    {
+      "id": "my_worlds_no_folder",
+      "text": {
+        "en": "THE GAME CANNOT FIND THE FOLDER FOR YOUR WORLDS.",
+        "es-MX": "EL JUEGO NO ENCUENTRA LA CARPETA DE TUS MUNDOS."
+      }
+    },
+    {
+      "id": "my_worlds_start_failed",
+      "text": {
+        "en": "THIS WORLD COULD NOT START. NOTHING WAS CHANGED.",
+        "es-MX": "ESTE MUNDO NO PUDO EMPEZAR. NADA CAMBIÓ."
       }
     },
     {
@@ -803,6 +859,27 @@
       "text": {
         "en": "LEFT FACE  RETURN TO THE MEADOW",
         "es-MX": "FRONTAL IZQ  VOLVER AL PRADO"
+      }
+    },
+    {
+      "id": "sound_off",
+      "text": {
+        "en": "SOUND OFF  //  M TO TURN ON",
+        "es-MX": "SIN SONIDO  //  M PARA ACTIVAR"
+      }
+    },
+    {
+      "id": "sound_on",
+      "text": {
+        "en": "SOUND ON  //  M TO TURN OFF",
+        "es-MX": "CON SONIDO  //  M PARA APAGAR"
+      }
+    },
+    {
+      "id": "sound_unavailable",
+      "text": {
+        "en": "NO SOUND ON THIS COMPUTER",
+        "es-MX": "SIN SONIDO EN ESTE EQUIPO"
       }
     },
     {
@@ -1697,6 +1774,13 @@
       }
     },
     {
+      "id": "editor.flow.name-help",
+      "text": {
+        "en": "USE SMALL LETTERS a TO z. NUMBERS AND DASHES MAY FOLLOW A LETTER.",
+        "es-MX": "USA LETRAS MINÚSCULAS DE LA a A LA z. TRAS UNA LETRA PUEDES PONER NÚMEROS Y GUIONES."
+      }
+    },
+    {
       "id": "editor.flow.overlap",
       "text": {
         "en": "{0} overlaps {1}; both can fire. Priority then rule ID decides order.",
@@ -2173,6 +2257,41 @@
       }
     },
     {
+      "id": "my-worlds.copy",
+      "text": {
+        "en": "Copy of {0}",
+        "es-MX": "Copia de {0}"
+      }
+    },
+    {
+      "id": "my-worlds.default-name",
+      "text": {
+        "en": "My World {0}",
+        "es-MX": "Mi mundo {0}"
+      }
+    },
+    {
+      "id": "my-worlds.full",
+      "text": {
+        "en": "YOUR FOLDER HAS {0} WORLDS AND IS FULL.",
+        "es-MX": "TU CARPETA TIENE {0} MUNDOS Y ESTÁ LLENA."
+      }
+    },
+    {
+      "id": "my-worlds.needs-repair",
+      "text": {
+        "en": "World {0} needs repair. Its file is still there.",
+        "es-MX": "El mundo {0} necesita reparación. Su archivo sigue ahí."
+      }
+    },
+    {
+      "id": "my-worlds.saved-as",
+      "text": {
+        "en": "SAVED AS WORLD {0}. THE OTHER WORLD WAS KEPT.",
+        "es-MX": "GUARDADO COMO MUNDO {0}. EL OTRO MUNDO SE CONSERVÓ."
+      }
+    },
+    {
       "id": "scenario.diagnostic.default-locale",
       "text": {
         "en": "Default locale {0} has no message catalog. Check line {1}, column {2}.",
@@ -2338,6 +2457,48 @@
       "text": {
         "en": "Chunk {0} needs {1} cells but provides {2}. Check line {3}, column {4}.",
         "es-MX": "El bloque {0} necesita {1} celdas, pero contiene {2}. Revisa la línea {3}, columna {4}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-is-object",
+      "text": {
+        "en": "Speaker {0} needs its own ID, because an object uses this one. A placed character needs no portrait. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} necesita otro ID: un objeto ya usa este. Un personaje colocado no lleva portrait. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-not-in-level",
+      "text": {
+        "en": "Speaker {0} is not in this level. Place it, or add portrait and a character ID to its line. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} no está en este nivel. Colócalo, o agrega portrait y el ID de un personaje. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-portrait",
+      "text": {
+        "en": "Speaker {0} needs one character ID after portrait, for example caxecraft:nia. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} necesita un ID de personaje después de portrait, por ejemplo caxecraft:nia. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-repeated",
+      "text": {
+        "en": "Speaker {0} has more than one speaker line. Keep one and remove the others. Check line {1}, column {2}.",
+        "es-MX": "El hablante {0} tiene más de una línea speaker. Deja una y quita las demás. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-undeclared",
+      "text": {
+        "en": "Nobody here is speaker {0}. Place that character, or add a speaker line with a portrait. Check line {1}, column {2}.",
+        "es-MX": "Nadie aquí es el hablante {0}. Coloca ese personaje, o agrega una línea speaker con portrait. Revisa la línea {1}, columna {2}."
+      }
+    },
+    {
+      "id": "scenario.diagnostic.speaker-unknown-character",
+      "text": {
+        "en": "Speaker {0}: the pack has no character {1}. Choose one that it has. Check line {2}, column {3}.",
+        "es-MX": "Hablante {0}: el paquete no tiene el personaje {1}. Elige uno que sí tenga. Revisa la línea {2}, columna {3}."
       }
     },
     {

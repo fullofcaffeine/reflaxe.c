@@ -6,7 +6,7 @@ default-locale en
 locale en
   message adventure_progress "CROSS THE FLOODED RUINS"
   message adventure_tagline "PUT ON TIDEWEAVE. FIND AIR. OPEN THE CASTLE WATER GATE."
-  message air_pocket_body "CEESH MARKED THIS HIGH CAVE. BREATHE HERE. THEN CROSS THE MAIN HALL."
+  message air_pocket_body "I MARKED THIS HIGH CAVE FOR YOU. BREATHE HERE. THEN CROSS THE MAIN HALL."
   message air_pocket_title "CEESH'S SAFE AIR"
   message arrival_body "THE NORTH PATH HAS SAFE AIR. THE SOUTH PATH IS FASTER, BUT AN ENEMY GUARDS IT."
   message arrival_title "THE FLOODED MAIN HALL"
@@ -35,14 +35,15 @@ locale en
   message recovery_empty "NO BERRIES LEFT"
   message recovery_used "BERRIES: +1 HEART"
   message scenario_title "Caxecraft: Flooded Ruins"
+  message speaker_ceesh_name "Ceesh"
   message speaker_fallskeeper_name "Fallskeeper"
-  message tide_lock_body "TIDEWEAVE STARTS THE SWITCH. THE CASTLE WATER GATE OPENS."
+  message tide_lock_body "THE WATER GATE OPENS. CEESH IS IN THE CASTLE AHEAD. BROWSER WILL NOT LIKE THIS."
   message tideweave_station "TAKE TIDEWEAVE. YOU WILL NEED IT UNDERWATER."
 end locale
 locale es-mx
   message adventure_progress "CRUZA LAS RUINAS INUNDADAS"
   message adventure_tagline "USA TIDEWEAVE. BUSCA AIRE. ABRE LA PUERTA DEL AGUA DEL CASTILLO."
-  message air_pocket_body "CEESH MARCÓ ESTA CUEVA ALTA. RESPIRA AQUÍ. DESPUÉS CRUZA LA SALA PRINCIPAL."
+  message air_pocket_body "MARQUÉ ESTA CUEVA ALTA PARA TI. RESPIRA AQUÍ. DESPUÉS CRUZA LA SALA PRINCIPAL."
   message air_pocket_title "AIRE SEGURO DE CEESH"
   message arrival_body "EL CAMINO NORTE TIENE AIRE. EL CAMINO SUR ES MÁS RÁPIDO, PERO UN ENEMIGO LO CUIDA."
   message arrival_title "LA SALA PRINCIPAL INUNDADA"
@@ -71,8 +72,9 @@ locale es-mx
   message recovery_empty "NO QUEDAN BAYAS"
   message recovery_used "BAYAS: +1 CORAZÓN"
   message scenario_title "Caxecraft: Ruinas Inundadas"
+  message speaker_ceesh_name "Ceesh"
   message speaker_fallskeeper_name "Guardián de las Cataratas"
-  message tide_lock_body "TIDEWEAVE ACTIVA EL INTERRUPTOR. LA PUERTA DEL AGUA SE ABRE."
+  message tide_lock_body "LA PUERTA DEL AGUA SE ABRE. CEESH ESTÁ EN EL CASTILLO, ADELANTE. A BROWSER NO LE VA A GUSTAR."
   message tideweave_station "TOMA TIDEWEAVE. LO NECESITARÁS BAJO EL AGUA."
 end locale
 title message scenario_title
@@ -1783,8 +1785,9 @@ object zone.nave-arrival
   placement trigger-zone 8 2 12 5 7 9
 end object
 speaker guide.fallskeeper name message speaker_fallskeeper_name
+speaker voice.ceesh name message speaker_ceesh_name portrait caxecraft:ceesh
 dialogue dialogue.air-pocket
-  line narrator message air_pocket_body
+  line speaker voice.ceesh message air_pocket_body
 end dialogue
 dialogue dialogue.arrival
   line narrator message arrival_body

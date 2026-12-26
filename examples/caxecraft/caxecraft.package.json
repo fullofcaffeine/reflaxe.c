@@ -79,8 +79,8 @@
     {
       "kind": "asset-manifest",
       "path": "assets/manifest.json",
-      "byteLength": 34461,
-      "sha256": "3f287a23884b728988dc352a00620e6c0481b16bff592f6c0a523a01f7dbf7b4"
+      "byteLength": 40107,
+      "sha256": "7dfbf95c1512602e1ed4fa496d75f68a74fadb4b398cd272ef55f3fe694a0a0c"
     },
     {
       "kind": "asset",
@@ -233,28 +233,64 @@
       "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f"
     },
     {
+      "kind": "asset",
+      "path": "assets/sounds/cues.json",
+      "byteLength": 2474,
+      "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/sounds/goal.wav",
+      "byteLength": 39734,
+      "sha256": "8ca3f1f16d5294f34a8ecdc7aec94d8b87d8f2999852843cd4a83b62164d5c06"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/sounds/menu.wav",
+      "byteLength": 3130,
+      "sha256": "9819fb07de71b83b64bc2d43812e588c8a4c177186bcc6b50109a552c65ea161"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/sounds/mine.wav",
+      "byteLength": 6218,
+      "sha256": "4288620fd7fdbdfd23444bdf756e956526da32eb5b3cca4115d501a69c5b2862"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/sounds/pick-up.wav",
+      "byteLength": 9746,
+      "sha256": "df77c70f85bd2ee1d4b5623a6452d17912c4cd95cbd1f5828fb530d9d12ffe0c"
+    },
+    {
+      "kind": "asset",
+      "path": "assets/sounds/place.wav",
+      "byteLength": 5336,
+      "sha256": "0be623f9ffda921b25958992594bb8045d8a5a0a03dc9bbce49ffaa69f96d64a"
+    },
+    {
       "kind": "campaign",
       "path": "campaigns/first-adventure/campaign.json",
       "byteLength": 4458,
-      "sha256": "91391af35e7f194cacac50bf9f63be6e86b2be6064e51d314bcba7a3361e5af6"
+      "sha256": "73882d49dacdaf281c44732ea0bcf4c1f2da752019caf20d9d62a37e23bc077c"
     },
     {
       "kind": "localization",
       "path": "locales/ui.json",
-      "byteLength": 61130,
-      "sha256": "f25503a1bbe1818ba910e3704e664f1fafc0bbb666e927bef1bc1dcadda06c1f"
+      "byteLength": 66502,
+      "sha256": "ab489e5a59e1f0ea3e116500ae5e7c46a6845b8195341ba7fb2522cc7f2ed6ca"
     },
     {
       "kind": "content-pack",
       "path": "packs/caxecraft/base/content.json",
-      "byteLength": 28785,
-      "sha256": "f9748cd558a17e6d3886cbf78de31928dcb6f9e99824dfd7bb79f6b389fbd4ef"
+      "byteLength": 30365,
+      "sha256": "83f7012cda189c4dc71e0e7b1054868d72c7f7025be259c7bb84728c7e8b01cd"
     },
     {
       "kind": "runtime-content",
       "path": "packs/caxecraft/base/runtime-content.json",
       "byteLength": 900,
-      "sha256": "e29335def5080ec041836ebb1dd950434d54f709b0d62a2e8942a689ed7b8177"
+      "sha256": "144a50840045937119d0fd5a63a73b5bc0aa06fb04e32b0db995bc91e728ee72"
     },
     {
       "kind": "level",
@@ -277,14 +313,14 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/castle-underworks.caxemap",
-      "byteLength": 26369,
-      "sha256": "4efdadfc5702b979e3a9695fe74248e8d879cc6e44d33b1bab7120d1f3359074"
+      "byteLength": 26402,
+      "sha256": "c0c13d9c394427ac05d3e827f88ca6b655a9503cdb7a900ebd60c23f4489d80a"
     },
     {
       "kind": "level",
       "path": "scenarios/first-adventure/flooded-ruins.caxemap",
-      "byteLength": 28701,
-      "sha256": "443e81a8a713b4fac80b5fe01e604c6877391f42c875865a6228ffaa36d1292b"
+      "byteLength": 28926,
+      "sha256": "981b40df5d1f52e3e009fbf41b9a47066a02e96e124bac9edf284dd2bd1a269e"
     },
     {
       "kind": "level",
@@ -301,14 +337,20 @@
     {
       "kind": "level",
       "path": "scenarios/first-adventure/western-falls.caxemap",
-      "byteLength": 47800,
-      "sha256": "d654c3227b66e2eab745a52eda84d4a0daa696258b92b68aa16171700a7fe225"
+      "byteLength": 47984,
+      "sha256": "1ef7919df54c5b9c372e7fe59143561b36f83f8c1dca394b386a41a0223101a1"
     },
     {
       "kind": "level",
       "path": "scenarios/first-playable/map.caxemap",
-      "byteLength": 16747,
-      "sha256": "c6984aa22124f6575c58af6ef5bb6a6314eafa5edb0c02956a1cea0d3268c31c"
+      "byteLength": 23105,
+      "sha256": "679fdf6de719e570c10d8090a8fcd523186a8b9da802153e00078ad46cf6927c"
+    },
+    {
+      "kind": "level",
+      "path": "scenarios/starters/meadow.caxemap",
+      "byteLength": 4114,
+      "sha256": "62217ede05d3ad1f2e6a9fb360b7f9bf23b4b691a20f42bacb6c2e1dbeb2fd83"
     }
   ],
   "dependencies": []

@@ -18,6 +18,7 @@ import caxecraft.app.LevelProblem.levelProblemText;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
 import caxecraft.app.LevelProblem.stoppedSignIsVisible;
 import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors;
 import caxecraft.scenario.CaxeFlowRuntime.FlowExecutionLimit;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
@@ -82,6 +83,15 @@ function levelProblemTextFailure(catalog:RuntimeUiCatalog):Int {
 				|| stoppedLevelSign(catalog, locale, reader).length == 0)
 				return 8;
 		}
+		// The small action notice has two short lines on a narrow screen.
+		for (sign in [
+			UiMessage.GoalReached,
+			UiMessage.SoundOff,
+			UiMessage.SoundOn,
+			UiMessage.SoundUnavailable
+		])
+			if (catalog.text(locale, sign).length == 0 || !hudWrappedTextFits(catalog.text(locale, sign), 31, 2))
+				return 20;
 		// Creative keeps the same level and the building, so it must not promise a new start.
 		if (levelProblemText(catalog, locale, RulesStopped(failures[0]),
 			CreativePlayer) == levelProblemText(catalog, locale, RulesStopped(failures[0]), AdventurePlayer)

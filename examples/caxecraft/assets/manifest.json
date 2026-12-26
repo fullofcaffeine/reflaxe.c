@@ -50,7 +50,13 @@
       "vault-glyph-river-lighting-model",
       "vault-glyph-river-model",
       "ivvy",
-      "terrain"
+      "terrain",
+      "sound-cues",
+      "sound-goal",
+      "sound-menu",
+      "sound-mine",
+      "sound-pick-up",
+      "sound-place"
     ],
     "designOnlyAssets": [
       "cutscene-editor"
@@ -63,7 +69,7 @@
     "caxecraft-original": {
       "kind": "repository-original-reviewed-source-art",
       "licenseExpression": "GPL-3.0-only",
-      "notice": "Original Caxecraft visual design contributed under the repository license; no Minecraft or other game asset was used as an input."
+      "notice": "Original Caxecraft visual and sound design contributed under the repository license; no Minecraft or other game asset was used as an input."
     }
   },
   "generationRecords": {
@@ -894,6 +900,181 @@
       "sha256": "845d6073d27f61e82d1dd019aaa7a548783a26875cfbf014efe7b57bb13e4e1f",
       "generationRecord": "panorama",
       "rights": "caxecraft-original"
+    },
+    {
+      "id": "sound-cues",
+      "purpose": "Settings and recipes of all sounds.",
+      "kind": "sound-cue-sheet",
+      "path": "sounds/cues.json",
+      "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d",
+      "madeBy": {
+        "tool": "text editor",
+        "version": "unknown",
+        "toolSha256": null
+      },
+      "input": {
+        "text": "Accepted plan for the first sounds, haxe_c-bf3.1, 2026-12-24: place, mine, pick up, menu, and goal; short, soft, and with a visible sign for each.",
+        "sha256": "bb997032f383ff16a702b701cdd0d27920e603a296a25dfe1e8e1130d3c30f8a"
+      },
+      "reproducible": false,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {}
+    },
+    {
+      "id": "sound-goal",
+      "purpose": "An objective is complete.",
+      "kind": "sound-effect",
+      "path": "sounds/goal.wav",
+      "sha256": "8ca3f1f16d5294f34a8ecdc7aec94d8b87d8f2999852843cd4a83b62164d5c06",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 19845
+      }
+    },
+    {
+      "id": "sound-menu",
+      "purpose": "A menu choice moves, or the player confirms it.",
+      "kind": "sound-effect",
+      "path": "sounds/menu.wav",
+      "sha256": "9819fb07de71b83b64bc2d43812e588c8a4c177186bcc6b50109a552c65ea161",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 1543
+      }
+    },
+    {
+      "id": "sound-mine",
+      "purpose": "The player mines a block.",
+      "kind": "sound-effect",
+      "path": "sounds/mine.wav",
+      "sha256": "4288620fd7fdbdfd23444bdf756e956526da32eb5b3cca4115d501a69c5b2862",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 3087
+      }
+    },
+    {
+      "id": "sound-pick-up",
+      "purpose": "The player picks up an item from the world.",
+      "kind": "sound-effect",
+      "path": "sounds/pick-up.wav",
+      "sha256": "df77c70f85bd2ee1d4b5623a6452d17912c4cd95cbd1f5828fb530d9d12ffe0c",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 4851
+      }
+    },
+    {
+      "id": "sound-place",
+      "purpose": "The player places a block.",
+      "kind": "sound-effect",
+      "path": "sounds/place.wav",
+      "sha256": "0be623f9ffda921b25958992594bb8045d8a5a0a03dc9bbce49ffaa69f96d64a",
+      "madeBy": {
+        "tool": "tools/CaxecraftSounds.hx",
+        "version": "haxe 5.0.0-preview.1",
+        "toolSha256": "4dd6262b55f0ad79c62177ff57447438925feabea72beadc39942a5ebde5440b"
+      },
+      "input": {
+        "path": "sounds/cues.json",
+        "sha256": "09360ab8e8d1e5cb88415502d956b40e05737807654fa430e34100b807c8396d"
+      },
+      "reproducible": true,
+      "createdAt": "2026-12-24",
+      "rights": "caxecraft-original",
+      "review": {
+        "by": null,
+        "decision": "pending",
+        "date": null
+      },
+      "details": {
+        "sampleRateHertz": 22050,
+        "channels": 1,
+        "bitsPerSample": 16,
+        "sampleCount": 2646
+      }
     }
   ]
 }

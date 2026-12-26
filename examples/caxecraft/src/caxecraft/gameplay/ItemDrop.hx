@@ -32,6 +32,9 @@ typedef DropCollection = {
 	/** Drops that still hold items, in their earlier order. */
 	final remaining:Array<ItemDropState>;
 
+	/** All items collected, of every kind. */
+	final collected:Int;
+
 	/** Healing items collected; other items have no pickup notice yet. */
 	final healingCollected:Int;
 
@@ -138,6 +141,7 @@ function collectAmount(state:ItemDropState, amount:Int):ItemDropState {
 **/
 function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, playerX:Float, playerY:Float, playerZ:Float):DropCollection {
 	var held = inventory;
+	var collected = 0;
 	var healing = 0;
 	var refused = InventoryFullReason.None;
 	final remaining:Array<ItemDropState> = [];
@@ -146,6 +150,7 @@ function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, pl
 		if (isInRange(drop, playerX, playerY, playerZ)) {
 			final accepted = Inventory.acceptedAmount(held, drop.item, drop.amount);
 			held = Inventory.collectItem(held, drop.item, accepted);
+			collected += accepted;
 			kept = collectAmount(drop, accepted);
 			final heals = drop.item.use == ConsumeOneHeart;
 			if (heals)
@@ -159,6 +164,7 @@ function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, pl
 	return {
 		inventory: held,
 		remaining: remaining,
+		collected: collected,
 		healingCollected: healing,
 		refused: refused
 	};

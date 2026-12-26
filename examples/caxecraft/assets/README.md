@@ -48,6 +48,51 @@ Git/LFS growth policy, and human review before these assets can be called
 shipped art. The primary runtime files need no regeneration recipe because
 packaging copies the hash-verified primary bytes without changing them.
 
+## Sounds
+
+`sounds/` holds five short original effects: `place`, `mine`, `pick-up`, `menu`,
+and `goal`. No recording and no other game's sound was used.
+
+`sounds/cues.json` is the editable authority. For each cue it gives the file, the
+volume, the shortest time between two starts, the visible sign for a player who
+does not hear it, and the **recipe**. The Haxe source in
+`tools/CaxecraftSounds.hx` turns a recipe into a WAV file:
+
+| Recipe setting | Effect |
+| --- | --- |
+| `milliseconds` | length of the sound |
+| `startHertz`, `endHertz` | pitch at the start and the end; a rise sounds happy, a fall sounds heavy |
+| `tone`, `noise` | amount of clear tone and of rough noise, 0 to 256 |
+| `brightness` | how sharp the noise is, 1 (dull) to 256 |
+| `attackMilliseconds` | time to full strength; a longer attack sounds softer |
+| `peak` | loudest sample; 12,000 is common here |
+
+To change a sound, edit its recipe and run:
+
+```bash
+npm run caxecraft:sounds:refresh
+npm run test:caxecraft-sound
+```
+
+The first command writes the WAV files, updates their digests in `manifest.json`
+and `caxecraft.package.json`, and checks every limit. The synthesizer uses only
+whole numbers, so each computer writes the same bytes.
+
+The limits are a careful project choice for children and small speakers. They
+are not a hearing standard. Each file is mono, 16-bit, and 22,050 Hz:
+
+- the peak is at most -8 dBFS, and -12 dBFS for the menu (**dBFS** counts
+  decibels below the loudest value that a file can hold);
+- the loudest 50 ms have an average level from -26 to -12 dBFS;
+- the sound needs at least 4 ms to become loud, and starts and ends at zero, so
+  it does not click;
+- at most 10 percent of the energy is above 4 kHz and 60 percent below 200 Hz.
+
+Each sound has a record in `manifest.json` with its purpose, tool, input, date,
+rights, and review. The record's `review` starts as `pending`. A person listens
+and writes `keep`, `change`, or `remove`. New bytes always reset the review to
+`pending`.
+
 ## Voxel world props
 
 The files below `models/` are original voxel props. They include the forge

@@ -153,6 +153,7 @@ function apply(scenario:Scenario, command:EditorCommand, context:EditorReduction
 				case FlowSignatureUpdated(variables, sequences, rules): ready(withFlow(scenario, variables, sequences, rules), Rule);
 				case FlowSignatureMissingSequence(id): ReductionRejected(MissingFlowSequence(id));
 				case FlowSignatureInvalidIndex(id, index): ReductionRejected(InvalidFlowSequenceParameter(id, index));
+				case FlowSignatureInvalidName(id): ReductionRejected(InvalidFlowDefinitionName(id));
 				case FlowSignatureDuplicateParameter(id): ReductionRejected(DuplicateFlowParameter(id));
 				case FlowSignatureParameterInUse(id): ReductionRejected(FlowParameterInUse(id));
 			}
@@ -366,13 +367,20 @@ private function resizeTriggerTo(scenario:Scenario, id:ScenarioId, size:VoxelSiz
 	})), Placement);
 }
 
-/** Rename one object only when its new canonical identity is valid and unused. */
+/**
+	Rename one object only when its new canonical identity is valid and unused.
+
+	A dialogue speaker without an object also uses an identity. Two owners of one ID
+	would become one speaker on the next rename, so the ID of such a speaker is taken.
+	The name record of a removed character does not take its ID: a replacement needs
+	exactly that ID to get the name and the dialogue lines back.
+**/
 private function renamePlacedObject(scenario:Scenario, before:ScenarioId, after:ScenarioId):EditorReductionResult {
 	if (!hasObject(scenario, before))
 		return ReductionRejected(MissingObject(before));
 	if (!isValidScenarioIdText(after.text()))
 		return ReductionRejected(InvalidObjectName(after));
-	if (!same(before, after) && hasObject(scenario, after))
+	if (!same(before, after) && (hasObject(scenario, after) || hasAbsentSpeaker(scenario, after)))
 		return ReductionRejected(DuplicateObject(after));
 	return ready(renameScenarioObject(scenario, before, after), Placement);
 }
@@ -869,6 +877,14 @@ private function withFlow(scenario:Scenario, variables:Array<FlowVariable>, sequ
 		},
 		extensions: scenario.extensions.copy()
 	};
+
+/** True when a speaker with its own portrait, and thus without an object, uses this ID. */
+private function hasAbsentSpeaker(scenario:Scenario, id:ScenarioId):Bool {
+	for (speakerName in scenario.story.speakerNames)
+		if (speakerName.portrait != null && same(speakerName.speaker, id))
+			return true;
+	return false;
+}
 
 private function withMessages(scenario:Scenario, messages:ScenarioMessages):Scenario
 	return copy(scenario, messages, scenario.title, scenario.world, scenario.objects, scenario.story.dialogues, scenario.story.objectives, scenario.flow.rules);

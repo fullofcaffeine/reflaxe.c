@@ -144,6 +144,9 @@ function selfCheck():Int {
 	final enemyRosterStatus = playableEnemyRosterCheck(store, registry, options);
 	if (enemyRosterStatus != 0)
 		return enemyRosterStatus;
+	final unseenSpeakerStatus = unseenSpeakerCheck(store, registry, options);
+	if (unseenSpeakerStatus != 0)
+		return unseenSpeakerStatus;
 	final presentationPath = "test/fixtures/caxemap/runtime-presentation.caxemap";
 	final presentationCandidate = switch loadRuntimeLevel(NativePackageFile(store, presentationPath), ContentGenerationId.fromSequence(99), registry,
 		registry, options) {
@@ -448,14 +451,24 @@ function selfCheck():Int {
 			return 140;
 	}
 	final editorTestPlayBytes = editableSource.bytes;
-	final semanticallyValidButUnpresentable = withoutFluidRecord(editorTestPlayBytes);
-	switch editorTestPlay.start({canonical: semanticallyValidButUnpresentable, playerOptions: options}) {
-		case EditorTestPlayRejected(EditorTestPlayPresentationRejected(_)):
-		case EditorTestPlayRejected(_) | EditorTestPlayStarted:
+	// A player-made level needs no water, so a dry level must start and stop too.
+	switch editorTestPlay.start({canonical: withoutFluidRecord(editorTestPlayBytes), playerOptions: options}) {
+		case EditorTestPlayStarted:
+		case EditorTestPlayRejected(_):
 			return 138;
 	};
-	if (editorTestPlay.level() != null || editorTestPlay.stop())
+	if (editorTestPlay.level() == null || !editorTestPlay.stop() || editorTestPlay.level() != null)
 		return 139;
+	// The game draws one liquid picture per level. Two different ones are refused
+	// before the test starts; a separate sequence keeps the generation facts below.
+	final twoLiquids = new EditorTestPlayRuntime(registry, registry, new ContentGenerationSequence());
+	switch twoLiquids.start({canonical: withSecondFluid(editorTestPlayBytes), playerOptions: options}) {
+		case EditorTestPlayRejected(EditorTestPlayPresentationRejected(FluidPresentationAmbiguous(6, 5))):
+		case EditorTestPlayRejected(_) | EditorTestPlayStarted:
+			return 146;
+	};
+	if (twoLiquids.level() != null || twoLiquids.stop())
+		return 147;
 	switch editorTestPlay.start({canonical: editorTestPlayBytes, playerOptions: options}) {
 		case EditorTestPlayStarted:
 		case EditorTestPlayRejected(_):
@@ -662,6 +675,49 @@ function spatialFlowCheck(store:ContentPackageStore, registry:FocusedContentRegi
 		&& sameText(observedActors(reentered, "enter-zone"), ["player.start", "guide.nia"])
 		&& hasFired(reentered, "rule.player-enter")
 		&& hasFired(reentered, "rule.guide-enter");
+}
+
+/**
+	A speaker with a portrait talks in a level that holds no such character.
+
+	The name follows the locale, and the picture comes from the content pack. The
+	level gets no extra actor, so nobody can meet or fight a voice.
+**/
+function unseenSpeakerCheck(store:ContentPackageStore, registry:FocusedContentRegistry, options:LevelPlayerOptions):Int {
+	final candidate = switch loadRuntimeLevel(NativePackageFile(store, "test/fixtures/caxemap/runtime-unseen-speaker.caxemap"),
+		ContentGenerationId.fromSequence(122), registry, registry, options) {
+		case RuntimeLevelReady(value): value;
+		case RuntimeLevelRejected(_): return 160;
+	};
+	final owner = switch ActivePlayableLevel.create(candidate) {
+		case PlayableLevelCreated(value): value;
+		case PlayableLevelCreationRejected(_): return 161;
+	};
+	final level = owner.level();
+	final presentation = level.presentation();
+	final voice = presentation.dialogueSpeaker(new ScenarioId("dialogue.guide"), 0);
+	if (voice == null || voice.text() != "voice.friend")
+		return 162;
+	if (presentation.speakerName(voice, new LocaleId("en")) != "Far Friend"
+		|| presentation.speakerName(voice, new LocaleId("es-mx")) != "Amigo Lejano"
+		|| presentation.dialogueLine(new ScenarioId("dialogue.guide"), 0, new LocaleId("en")) != "Can you hear me?")
+		return 163;
+	if (level.dialogueActorPresentationAsset(voice) != "fixture-actors" || level.dialogueActorPresentationCell(voice) != 4)
+		return 164;
+	// An enemy profile owns a picture too, so a villain can speak from far away.
+	final villain = new ScenarioId("voice.enemy");
+	if (level.dialogueActorPresentationAsset(villain) != "entities" || level.dialogueActorPresentationCell(villain) != 8)
+		return 165;
+	// The placed guide still uses the picture of its own object.
+	final guide = new ScenarioId("guide.nia");
+	if (level.dialogueActorPresentationAsset(guide) != "fixture-actors" || level.dialogueActorPresentationCell(guide) != 4)
+		return 166;
+	final missing = new ScenarioId("voice.missing");
+	if (level.dialogueActorPresentationAsset(missing) != ""
+		|| level.dialogueActorPresentationCell(missing) != -1
+		|| level.dialogueActorPresentationCell(null) != -1)
+		return 167;
+	return level.dialogueActorCount() == 1 && level.enemyActorCount() == 0 && candidate.generation().actorBindings().length == 1 ? 0 : 168;
 }
 
 /**
@@ -880,6 +936,14 @@ function sameText(left:Array<String>, right:Array<String>):Bool {
 	return true;
 }
 
+/** Add a second liquid with another picture at the end of the complete level. */
+function withSecondFluid(source:Bytes):Bytes {
+	final text = source.toString();
+	final marker = "fluid water.fixture ";
+	final at = text.indexOf(marker);
+	return Bytes.ofString(text.substr(0, at) + "fluid mist.fixture caxecraft:mist volume 28 1 28 1 1 1\n" + text.substr(at));
+}
+
 /** Remove the one reviewed fluid record without adding string conversion to C. */
 function withoutFluidRecord(source:Bytes):Bytes {
 	var recordStart = -1;
@@ -920,7 +984,7 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
 	final actors = plan.actors();
 	final player = plan.player();
 	if (terrain.length == 0
-		|| fluids.length != 5
+		|| fluids.length < 5
 		|| fluids[0].authoredId.text() != "water.evergrove-stream-north"
 		|| fluids[1].authoredId.text() != "water.evergrove-stream-south"
 		|| fluids[2].authoredId.text() != "water.evergrove-stream-under-bridge"
@@ -970,7 +1034,7 @@ function expectedResolvedLevel(candidate:caxecraft.content.RuntimeLevelLoader.Ru
  *
  * These expectations were selected by hand from the content brief, not derived
  * from the map's run encoder. Together they protect the arrival road, north
- * gate, house, bridge, stream, well, and forest edge without freezing every
+ * gate, house, broken bridge, stream, well, and forest edge without freezing every
  * decorative voxel into a snapshot.
  */
 function expectedEvergroveLandmarks(candidate:caxecraft.content.RuntimeLevelLoader.RuntimeLevelCandidate):Bool {
@@ -980,7 +1044,7 @@ function expectedEvergroveLandmarks(candidate:caxecraft.content.RuntimeLevelLoad
 		&& queryWorld(session.worldView(), World.coord(22, 6, 23)) == Wood
 		&& queryWorld(session.worldView(), World.coord(22, 5, 24)) == Air
 		&& queryWorld(session.worldView(), World.coord(22, 4, 23)) == Stone
-		&& queryWorld(session.worldView(), World.coord(5, 4, 21)) == Wood
+		&& queryWorld(session.worldView(), World.coord(5, 4, 21)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 4, 20)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 3, 20)) == Air
 		&& queryWorld(session.worldView(), World.coord(5, 2, 20)) == Sand

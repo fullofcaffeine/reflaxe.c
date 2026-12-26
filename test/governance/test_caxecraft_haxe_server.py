@@ -53,6 +53,14 @@ def assert_process_absent(test: unittest.TestCase, pid: int) -> None:
             os.kill(pid, 0)
 
 
+def setUpModule() -> None:
+    """Keep the real shared compiles of the developer out of these tests."""
+
+    environment = patch.dict(os.environ, {"CAXECRAFT_SHARED_COMPILES": "off"})
+    environment.start()
+    unittest.addModuleCleanup(environment.stop)
+
+
 class ProcessAbsenceAssertionTests(unittest.TestCase):
     """Check the observer's platform choice without starting or signaling children."""
 
@@ -281,12 +289,15 @@ class HaxeSourceFreshnessTests(unittest.TestCase):
             patch.dict(os.environ, {"HAXE_NO_SERVER": "0"}),
             patch.object(play, "VariantLock", RecordingLock),
             patch.object(play, "pinned_haxe_installation", return_value=self.installation),
+            patch.object(play, "haxe_generation_inputs", return_value=[]),
             patch.object(play, "verify_pinned_haxe"),
             patch.object(play, "haxe_server_compatibility", return_value={}),
             patch.object(play, "OwnedHaxeServer", return_value=owner),
             patch.object(play, "play_request_snapshot", return_value={"files": []}),
+            patch.object(play, "play_build_inputs", return_value=[]),
             patch.object(play, "compile_haxe", side_effect=compile_request),
-            patch.object(play, "finalize_transaction", side_effect=lambda root, txn: SimpleNamespace(generated=txn.generated)),
+            patch.object(play, "finalize_transaction", side_effect=lambda root, txn: SimpleNamespace(root=txn.root, generated=txn.generated)),
+            patch.object(play, "record_generation_inputs"),
             patch.object(play, "publish_pointer", side_effect=lambda root, generation: generation),
             patch.object(play, "provision_raylib", side_effect=native_failure),
             redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()),
@@ -362,6 +373,7 @@ class PlayActiveLeaseFailureTests(unittest.TestCase):
             with (
                 patch.dict(os.environ, {"HAXE_NO_SERVER": "0"}),
                 patch.object(play, "pinned_haxe_installation", return_value=installation),
+                patch.object(play, "haxe_generation_inputs", return_value=[]),
                 patch.object(play, "verify_pinned_haxe"),
                 patch.object(play, "haxe_server_compatibility", return_value={k: v for k, v in owner.compatibility.items() if k != "canonicalServerStateRoot"}),
                 patch.object(play, "haxe_game_source_snapshot", return_value={}),
@@ -451,6 +463,7 @@ class PlayActiveLeaseFailureTests(unittest.TestCase):
             with (
                 patch.dict(os.environ, {"HAXE_NO_SERVER": "0"}),
                 patch.object(play, "pinned_haxe_installation", return_value=installation),
+                patch.object(play, "haxe_generation_inputs", return_value=[]),
                 patch.object(play, "verify_pinned_haxe"),
                 patch.object(play, "attached_server", return_value=lease),
                 patch.object(play, "OwnedHaxeServer") as owner,
@@ -785,6 +798,7 @@ class CaxecraftHaxeServerTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"HAXE_NO_SERVER": "0"}),
             patch.object(play, "pinned_haxe_installation", return_value=self.installation),
+            patch.object(play, "haxe_generation_inputs", return_value=[]),
             patch.object(play, "verify_pinned_haxe"),
             patch.object(play, "haxe_server_compatibility", return_value={k: v for k, v in owner.compatibility.items() if k != "canonicalServerStateRoot"}),
             patch.object(play, "haxe_game_source_snapshot", return_value={}),

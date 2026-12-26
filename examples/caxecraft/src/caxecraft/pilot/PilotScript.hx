@@ -69,6 +69,7 @@ enum abstract PilotAction(Int) to Int {
 	var LeftDescend = 36;
 	var RightRise = 37;
 	var ToggleCamera = 38;
+	var ChangeLanguage = 39;
 }
 
 /**
@@ -138,8 +139,10 @@ final class PilotScript {
 		}
 		if (name == SmoothMotion)
 			return frameNumber == 8 ? ForwardJump : Forward;
+		// Escape ends the first editor test. The application injects a level fault to
+		// end the second one, so both ways back to the draft run in the real game.
 		if (name == EditorShell)
-			return frameNumber == 3 || frameNumber == 6 ? Pause : frameNumber == 2 || frameNumber == 5 ? SelectNext : Idle;
+			return frameNumber == 3 ? Pause : frameNumber == 2 || frameNumber == 5 ? SelectNext : Idle;
 		if (name == CampaignTravel)
 			return frameNumber == 0 ? Travel : Idle;
 		return fullInventoryMiningAction(frameNumber);
@@ -207,6 +210,10 @@ final class PilotScript {
 	public static inline function capturePressed(action:PilotAction):Bool
 		return action == Capture;
 
+	/** Request the next menu language, like the letter L. */
+	public static inline function changeLanguagePressed(action:PilotAction):Bool
+		return action == ChangeLanguage;
+
 	/** Request the same first-/third-person camera transition as interactive F5. */
 	public static inline function cameraTogglePressed(action:PilotAction):Bool
 		return action == ToggleCamera;
@@ -233,7 +240,7 @@ final class PilotScript {
 			case PauseRecapture:
 				pauseCheckpoint(frameNumber);
 			case CombatDrop:
-				frameNumber == 123 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
+				frameNumber == 131 ? new PilotCheckpoint("combat-drop.frame", CaptureScreenshot, PilotScreenshot.Combat) : null;
 			case RecoveryUse:
 				frameNumber == 2 ? new PilotCheckpoint("recovery-use.frame", CaptureScreenshot, PilotScreenshot.Recovery) : null;
 			case FullInventoryMining:
@@ -343,30 +350,30 @@ final class PilotScript {
 	/**
 	 * Stage one complete fight that a player would recognize.
 	 *
-	 * The pilot walks to the road, turns to face the Mossling, and takes one
-	 * bite. It then steps back before it strikes. That distance matters: the
-	 * game collects a drop within 1.5 blocks at once, before it can be drawn,
-	 * and a Mossling must come within 1.4 blocks to bite. After the third
-	 * strike the pilot backs into the open meadow, turns north, and looks up,
-	 * so the captured frame shows the berries on the ground under the sky.
+	 * The pilot walks to the south meadow, turns to face the Mossling, and
+	 * takes one bite. It then steps back before it strikes. That distance
+	 * matters: the game collects a drop within 1.5 blocks at once, before it
+	 * can be drawn, and a Mossling must come within 1.4 blocks to bite. After
+	 * the third strike the pilot walks around the drop, turns north, and looks
+	 * up a little, so the captured frame shows the berries on the ground under
+	 * the sun.
 	 */
 	static function combatAction(frameNumber:Int):PilotAction {
-		if (frameNumber < 50)
+		if (frameNumber < 60)
 			return Backward;
-		if (frameNumber < 64)
-			return Left;
-		if (frameNumber < 75)
+		if (frameNumber < 71)
 			return TurnLeft;
-		if (frameNumber >= 86 && frameNumber < 92)
+		if (frameNumber >= 84 && frameNumber < 94)
 			return Backward;
-		if (frameNumber >= 102 && frameNumber < 114)
-			return Backward;
-		if (frameNumber >= 114 && frameNumber < 122)
+		if (frameNumber >= 104 && frameNumber < 119)
+			return Left;
+		if (frameNumber >= 119 && frameNumber < 127)
 			return TurnRight;
+		if (frameNumber >= 127 && frameNumber < 131)
+			return RightLook;
 		return switch frameNumber {
 			case 75: SelectSword;
-			case 92 | 96 | 100: Strike;
-			case 122: LookUp;
+			case 94 | 98 | 102: Strike;
 			case _: Idle;
 		};
 	}

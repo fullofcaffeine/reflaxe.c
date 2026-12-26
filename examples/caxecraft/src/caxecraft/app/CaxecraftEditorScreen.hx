@@ -33,9 +33,9 @@ import caxecraft.editor.EditorBuildControls.pickBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.pointerStateAfterAssetChoice;
 import caxecraft.editor.EditorBuildControls.toolForBuildHotbarSlot;
 import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
-import caxecraft.editor.EditorPackageSession;
-import caxecraft.editor.EditorPackageSession.EditorPackageSaveResult;
-import caxecraft.editor.EditorPackageSession.editorPackageErrorMessage;
+import caxecraft.content.CreatorWorldStore;
+import caxecraft.content.CreatorWorldStore.CreatorWorldSaveResult;
+import caxecraft.editor.CreatorWorldSession;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
 import caxecraft.editor.EditorTerrainRefresh.forBatch as terrainRefreshForBatch;
@@ -179,6 +179,7 @@ import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
+import caxecraft.localization.WorldUiMessage;
 import caxecraft.scenario.ScenarioGeometry.VoxelBounds;
 import caxecraft.scenario.ScenarioGeometry.VoxelPoint;
 import caxecraft.scenario.ScenarioGeometry.VoxelSize;
@@ -226,7 +227,7 @@ import raylib.Vector3;
 /** What the application should do after handling one editor frame. */
 enum EditorScreenAction {
 	StayInEditor;
-	ReturnToTitle;
+	LeaveEditor;
 	StartTestPlay(canonical:Bytes);
 }
 
@@ -238,7 +239,12 @@ private enum EditorNotice {
 	Testing;
 	RulesStoppedInTest(failure:FlowFailure);
 	Saved;
+
+	/** Another window or program had the old number, so both versions exist. */
+	SavedAsNumber(number:Int);
+
 	SaveFailed;
+	NoRoomToSave;
 }
 
 /** Visible state of the isolated advanced-text draft. */
@@ -300,7 +306,7 @@ private typedef EditorCameraFocus = {
 final class CaxecraftEditorScreen {
 	final contentRegistry:RuntimeContentRegistry;
 	final uiCatalog:RuntimeUiCatalog;
-	final editorPackage:EditorPackageSession;
+	final world:CreatorWorldSession;
 	final terrainPresentation:EditorTerrainPresentation;
 	var session:Null<EditorSession>;
 	var notice:EditorNotice;
@@ -362,6 +368,13 @@ final class CaxecraftEditorScreen {
 	var environmentControl:EditorEnvironmentControl;
 	var environment:Null<ScenarioEnvironment>;
 	var leavePromptOpen:Bool;
+
+	/** Number that the last moved save received, or zero; see `movedToNumber`. */
+	var movedNumber:Int;
+
+	/** True when the open question came from closing the game window. */
+	var leavingClosesGame:Bool;
+
 	var previewPoint:Null<VoxelPoint>;
 	var previewRevision:Int;
 	var previewTool:EditorTool;
@@ -415,13 +428,13 @@ final class CaxecraftEditorScreen {
 	/** Stable object whose identity currently appears in `objectName`. */
 	var objectNameTarget:Null<ScenarioId>;
 
-	/** Start with the package-backed session opened from the active game generation. */
-	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, editorPackage:EditorPackageSession) {
+	/** Start with one world that the player owns; the shipped levels stay out of reach. */
+	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, world:CreatorWorldSession) {
 		this.contentRegistry = contentRegistry;
 		this.uiCatalog = uiCatalog;
-		this.editorPackage = editorPackage;
+		this.world = world;
 		terrainPresentation = new EditorTerrainPresentation();
-		session = editorPackage.workspace();
+		session = world.workspace();
 		notice = Ready;
 		presentationDraft = null;
 		flowAuthoringDraft = null;
@@ -481,6 +494,8 @@ final class CaxecraftEditorScreen {
 		environmentControl = firstEnvironmentControl();
 		environment = null;
 		leavePromptOpen = false;
+		movedNumber = 0;
+		leavingClosesGame = false;
 		previewPoint = null;
 		previewRevision = -1;
 		previewTool = SelectTool;
@@ -550,7 +565,7 @@ final class CaxecraftEditorScreen {
 		final navigationAction = applyNavigation(navigation);
 		switch navigationAction {
 			case StayInEditor:
-			case ReturnToTitle | StartTestPlay(_):
+			case LeaveEditor | StartTestPlay(_):
 				return navigationAction;
 		}
 		final shortcutInputAvailable = !leavePromptOpen
@@ -579,6 +594,11 @@ final class CaxecraftEditorScreen {
 				deleteSelectedObject();
 		}
 		Raylib.ClearBackground(Color.rgba(12, 28, 36));
+		// The window can close while a full-screen panel is open. The question
+		// must stay visible then, and the panel keeps its own unfinished input.
+		if (leavePromptOpen
+			&& (textWorkspaceOpen || assetBrowserOpen || environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen() || flowDefinitionsOpen))
+			return drawLeavePrompt(locale, width, height);
 		if (textWorkspaceOpen) {
 			drawTextWorkspace(locale, width, height);
 			return StayInEditor;
@@ -642,7 +662,7 @@ final class CaxecraftEditorScreen {
 			final leaveAction = requestLeave();
 			switch leaveAction {
 				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
+				case LeaveEditor | StartTestPlay(_):
 					return leaveAction;
 			}
 		}
@@ -652,7 +672,7 @@ final class CaxecraftEditorScreen {
 			final leaveAction = requestLeave();
 			switch leaveAction {
 				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
+				case LeaveEditor | StartTestPlay(_):
 					return leaveAction;
 			}
 		}
@@ -703,7 +723,7 @@ final class CaxecraftEditorScreen {
 			final testAction = requestTestPlay();
 			switch testAction {
 				case StayInEditor:
-				case ReturnToTitle | StartTestPlay(_):
+				case LeaveEditor | StartTestPlay(_):
 					return testAction;
 			}
 		}
@@ -904,13 +924,15 @@ final class CaxecraftEditorScreen {
 			case Testing: uiCatalog.text(locale, UiMessage.EditorTesting);
 			case RulesStoppedInTest(failure): stoppedRuleText(uiCatalog, locale, failure);
 			case Saved: uiCatalog.text(locale, UiMessage.EditorSaved);
+			case SavedAsNumber(number): uiCatalog.format(locale, WorldUiMessage.SavedAsMessage.messageId(), ['$number']);
 			case SaveFailed: uiCatalog.text(locale, UiMessage.EditorSaveFailed);
+			case NoRoomToSave: uiCatalog.format(locale, WorldUiMessage.FullMessage.messageId(), ['${CreatorWorldStore.MAXIMUM_WORLDS}']);
 		};
 		final invalid = switch notice {
-			case Invalid | InvalidReason(_) | RulesStoppedInTest(_): true;
-			case Ready | Valid | Testing | Saved | SaveFailed: false;
+			case Invalid | InvalidReason(_) | RulesStoppedInTest(_) | SaveFailed | NoRoomToSave: true;
+			case Ready | Valid | Testing | Saved | SavedAsNumber(_): false;
 		};
-		Raylib.DrawTextString(status, left + 12, top + height - 24, 14, invalid ? Color.rgba(255, 154, 112) : CaxecraftPalette.hudText());
+		Raylib.DrawTextString(status, left + 12, top + height - 24, 14, invalid ? Color.rgba(166, 48, 16) : CaxecraftPalette.panelText());
 	}
 
 	/** Draw one large tool card with a non-text color mark and selected border. */
@@ -1828,8 +1850,8 @@ final class CaxecraftEditorScreen {
 		flowDefinitionRenameTarget = target;
 	}
 
-	/** Commit one stable-ID rename through the matching canonical command. */
-	function commitFlowDefinitionRename(target:CaxecraftFlowDefinitionRenameTarget, value:String):Void {
+	/** Commit one stable-ID rename; false keeps the field open for a correction. */
+	function commitFlowDefinitionRename(target:CaxecraftFlowDefinitionRenameTarget, value:String):Bool {
 		final after = new ScenarioId(value);
 		final command:Null<EditorCommand> = switch target {
 			case NoFlowDefinitionRename: null;
@@ -1848,10 +1870,12 @@ final class CaxecraftEditorScreen {
 		};
 		if (command == null) {
 			notice = Invalid;
-			return;
+			return false;
 		}
-		if (commitFlowDefinition(command))
-			cancelFlowDefinitionRename();
+		if (!commitFlowDefinition(command))
+			return false;
+		cancelFlowDefinitionRename();
+		return true;
 	}
 
 	/** Discard only temporary text; the canonical Flow document is unchanged. */
@@ -2164,24 +2188,33 @@ final class CaxecraftEditorScreen {
 			resizeSelectedTrigger(target);
 	}
 
-	/** Draw a modal leave decision because this editor does not yet claim Save. */
+	/**
+	 * Ask before unsaved work can disappear.
+	 *
+	 * The three answers have equal size, and the safe one comes first and has the
+	 * focus. A failed save returns to the editor with its reason in view.
+	 */
 	function drawLeavePrompt(locale:LocaleCursor, width:Int, height:Int):EditorScreenAction {
 		Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 210));
-		final panelWidth = width >= 700 ? 560 : width - 80;
-		final panelHeight = 176;
+		final panelWidth = 480;
+		final panelHeight = 262;
 		final left = Std.int((width - panelWidth) / 2);
 		final top = Std.int((height - panelHeight) / 2);
 		Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTitle));
-		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), left + 28, top + 52, 20, CaxecraftPalette.hudText());
-		if (focusedButtonSized(EditorFocusTarget.KeepEditing, left + 28, top + 106, 196.0, 40.0, uiCatalog.text(locale, UiMessage.EditorKeepEditing))) {
-			leavePromptOpen = false;
-			focusedControl = EditorFocusTarget.Back;
-			return StayInEditor;
-		}
-		if (focusedButtonSized(EditorFocusTarget.LeaveWithoutSaving, left + panelWidth - 264, top + 106, 236.0, 40.0,
+		Raylib.DrawTextString(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), left + 28, top + 44, 20, CaxecraftPalette.panelText());
+		final buttonLeft = left + 28.0;
+		final buttonWidth = panelWidth - 56.0;
+		if (focusedButtonSized(EditorFocusTarget.KeepEditing, buttonLeft, top + 84, buttonWidth, 46.0, uiCatalog.text(locale, UiMessage.EditorKeepEditing)))
+			focusedControl = EditorFocusTarget.KeepEditing;
+		else if (focusedButtonSized(EditorFocusTarget.SaveAndLeave, buttonLeft, top + 140, buttonWidth, 46.0,
+			uiCatalog.text(locale, UiMessage.EditorSaveAndLeave)))
+			focusedControl = EditorFocusTarget.SaveAndLeave;
+		else if (focusedButtonSized(EditorFocusTarget.LeaveWithoutSaving, buttonLeft, top + 196, buttonWidth, 46.0,
 			uiCatalog.text(locale, UiMessage.EditorLeaveWithoutSaving)))
-			return ReturnToTitle;
-		return StayInEditor;
+			focusedControl = EditorFocusTarget.LeaveWithoutSaving;
+		else
+			return StayInEditor;
+		return activateFocusedControl();
 	}
 
 	/**
@@ -2293,6 +2326,20 @@ final class CaxecraftEditorScreen {
 	 * Keyboard, controller, and pilot commands all enter this one handler.
 	 */
 	public function applyNavigation(command:NavigationCommand):EditorScreenAction {
+		if (leavePromptOpen) {
+			switch command {
+				case Up | Left:
+					focusedControl = moveFocus(focusedControl, Backward);
+				case Right | Down:
+					focusedControl = moveFocus(focusedControl, Forward);
+				case Confirm:
+					return activateFocusedControl();
+				case Cancel:
+					keepEditing();
+				case None:
+			}
+			return StayInEditor;
+		}
 		if (textWorkspaceOpen) {
 			applyTextNavigation(command);
 			return StayInEditor;
@@ -2389,19 +2436,6 @@ final class CaxecraftEditorScreen {
 						applyEnvironmentControl(environmentControl, EditorEnvironmentDirection.Increase);
 				case Cancel:
 					closeEnvironmentPanel();
-				case None:
-			}
-			return StayInEditor;
-		}
-		if (leavePromptOpen) {
-			switch command {
-				case Up | Left | Right | Down:
-					focusedControl = focusedControl == EditorFocusTarget.KeepEditing ? EditorFocusTarget.LeaveWithoutSaving : EditorFocusTarget.KeepEditing;
-				case Confirm:
-					return activateFocusedControl();
-				case Cancel:
-					leavePromptOpen = false;
-					focusedControl = EditorFocusTarget.Back;
 				case None:
 			}
 			return StayInEditor;
@@ -2519,56 +2553,99 @@ final class CaxecraftEditorScreen {
 			case WorldList:
 				worldListOpen = !worldListOpen;
 			case KeepEditing:
-				leavePromptOpen = false;
-				focusedControl = EditorFocusTarget.Back;
+				keepEditing();
+			case SaveAndLeave:
+				return saveAndLeave();
 			case LeaveWithoutSaving:
-				return ReturnToTitle;
+				return LeaveEditor;
 		}
 		return StayInEditor;
 	}
 
 	/**
-	 * Publish the current draft and update the clean baseline after success.
+	 * Save this world in the player's folder.
 	 *
-	 * A save first commits the temporary title and object-name buffers. Package validation and
-	 * publication then run through `EditorPackageSession`. Rejection keeps the
-	 * draft, history, and previous clean baseline available for another attempt.
+	 * A save first takes the changes from the Text workspace and from the text
+	 * boxes that are still open. Text that cannot be applied does not stop the
+	 * save, because the rest of the world is safe on disk then. The status line
+	 * says that the text is not included, and the result is false. Rejection
+	 * keeps the draft, its history, and the file from the last good save.
 	 */
 	function requestSave():Bool {
-		final current = session;
-		if (current == null) {
+		final document = textDocument;
+		final textIncluded = document == null || !document.isDirty() || applyTextWorkspace();
+		if (!commitOpenNames()) {
 			notice = SaveFailed;
 			return false;
 		}
+		final shownNumber = world.worldNumber();
+		return switch world.save() {
+			case CreatorWorldSaved(number, manifestCurrent):
+				if (!manifestCurrent)
+					Sys.println("caxecraft: the world is saved, but its package list was not written");
+				keepEditing();
+				focusedControl = EditorFocusTarget.Save;
+				if (number != shownNumber)
+					movedNumber = number;
+				notice = !textIncluded ? InvalidReason(UiMessage.EditorSaveTextWaiting) : number == shownNumber ? Saved : SavedAsNumber(number);
+				textIncluded;
+			case CreatorWorldUnreadable:
+				Sys.println("caxecraft: world save refused: the draft does not open again");
+				notice = InvalidReason(UiMessage.EditorSaveUnreadable);
+				false;
+			case CreatorWorldsFull:
+				notice = NoRoomToSave;
+				false;
+			case CreatorWorldNotWritten(detail):
+				Sys.println('caxecraft: world save failed: $detail');
+				notice = SaveFailed;
+				false;
+		};
+	}
+
+	/** Finish typing in every open name field, so visible text is never left behind. */
+	function commitOpenNames():Bool {
 		final name = worldName;
 		if (name != null && name.isEditing()) {
 			name.setEditing(false);
-			if (!commitWorldName(name.text())) {
-				notice = SaveFailed;
+			if (!commitWorldName(name.text()))
 				return false;
-			}
 		}
 		final selectedName = objectName;
 		if (selectedName != null && selectedName.isEditing()) {
 			selectedName.setEditing(false);
-			if (!commitObjectName(selectedName.text())) {
-				notice = SaveFailed;
+			if (!commitObjectName(selectedName.text()))
 				return false;
-			}
 		}
-		return switch editorPackage.save(current.revision()) {
-			case EditorPackageSaved(_, _, warnings):
-				for (warning in warnings)
-					Sys.println('caxecraft: editor save cleanup warning: $warning');
-				leavePromptOpen = false;
-				focusedControl = EditorFocusTarget.Save;
-				notice = Saved;
-				true;
-			case EditorPackageSaveRejected(error):
-				Sys.println('caxecraft: editor save rejected: ${editorPackageErrorMessage(error)}');
-				notice = SaveFailed;
-				false;
+		final ruleName = flowDefinitionName;
+		return switch flowDefinitionRenameTarget {
+			case NoFlowDefinitionRename: true;
+			case target: ruleName == null || commitFlowDefinitionRename(target, ruleName.text());
 		};
+	}
+
+	/** Close the question and stay with the same draft. */
+	function keepEditing():Void {
+		leavePromptOpen = false;
+		leavingClosesGame = false;
+		focusedControl = EditorFocusTarget.Back;
+	}
+
+	/** Leave only after everything visible, including open text, was saved. */
+	function saveAndLeave():EditorScreenAction {
+		final closesGame = leavingClosesGame;
+		if (!requestSave()) {
+			final reason = notice;
+			keepEditing();
+			notice = reason;
+			final document = textDocument;
+			// The Text workspace shows which line must be repaired first.
+			if (document != null && document.isDirty())
+				textWorkspaceOpen = true;
+			return StayInEditor;
+		}
+		leavingClosesGame = closesGame;
+		return LeaveEditor;
 	}
 
 	/** Close the nearest presentation layer before offering to leave the draft. */
@@ -2979,19 +3056,48 @@ final class CaxecraftEditorScreen {
 			setActiveTool(cycleBuildHotbarTool(activeTool, wheelDirection));
 	}
 
-	/** Leave immediately only when the package draft equals its last saved bytes. */
+	/** Leave immediately only when nothing would be lost. */
 	function requestLeave():EditorScreenAction {
 		setBuildPointerState(EditorBuildPointerState.Released);
-		if (!isDirty())
-			return ReturnToTitle;
+		final line = textLineEditor;
+		if (line != null && line.isEditing()) {
+			line.setEditing(false);
+			commitTextLine();
+		}
+		// A refused name is still on the screen, so leaving would lose it silently.
+		if (commitOpenNames() && !isDirty())
+			return LeaveEditor;
 		leavePromptOpen = true;
 		focusedControl = EditorFocusTarget.KeepEditing;
 		return StayInEditor;
 	}
 
-	/** Compare the current history-state identity with the last successful save. */
-	function isDirty():Bool
-		return editorPackage.hasUnsavedChanges();
+	/**
+	 * Answer a click on the window's close button.
+	 *
+	 * True means that the game may close now. False means that this screen asks
+	 * first; `closesGameAfterLeaving` then tells what the answer was for.
+	 */
+	public function mayCloseGame():Bool {
+		if (requestLeave() == LeaveEditor)
+			return true;
+		leavingClosesGame = true;
+		return false;
+	}
+
+	/** True when the last leave answer must also close the game. */
+	public inline function closesGameAfterLeaving():Bool
+		return leavingClosesGame;
+
+	/** New number after the world had to move during this visit, or zero. */
+	public inline function movedToNumber():Int
+		return movedNumber;
+
+	/** True for draft changes and for source text that was not applied yet. */
+	function isDirty():Bool {
+		final document = textDocument;
+		return world.hasUnsavedChanges() || (document != null && document.isDirty());
+	}
 
 	/** Select a World List object through the same stable workspace identity. */
 	function selectObjectFromWorldList():Void {
@@ -3395,6 +3501,9 @@ final class CaxecraftEditorScreen {
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
 				notice = Ready;
+			case MutationRejected(NothingToUndo, _):
+				// Pressing the button once too often is not a broken world.
+				notice = Ready;
 			case MutationRejected(_, _):
 				notice = Invalid;
 		}
@@ -3409,6 +3518,9 @@ final class CaxecraftEditorScreen {
 				notice = Ready;
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 			case MutationUnchanged(_, _):
+				notice = Ready;
+			case MutationRejected(NothingToRedo, _):
+				// Pressing the button once too often is not a broken world.
 				notice = Ready;
 			case MutationRejected(_, _):
 				notice = Invalid;
@@ -3460,13 +3572,15 @@ final class CaxecraftEditorScreen {
 		Unlock the same workspace after the disposable game runtime stops.
 
 		`failure` tells that a rule stopped the rules during the test. The status line
-		then names that rule, because the creator can repair it here.
+		then names that rule, because the creator can repair it here. `stoppedItself`
+		tells that the game ended the test because of a fault that has no rule.
 	**/
-	public function finishTestPlay(started:Bool, failure:Null<FlowFailure> = null):Void {
+	public function finishTestPlay(started:Bool, failure:Null<FlowFailure> = null, stoppedItself:Bool = false):Void {
 		final current = session;
 		if (current != null)
 			current.finishExternalTestPlay();
-		notice = !started ? Invalid : failure == null ? Valid : RulesStoppedInTest(failure);
+		notice = if (!started) Invalid else if (failure != null) RulesStoppedInTest(failure) else if (stoppedItself)
+			InvalidReason(UiMessage.EditorTestStopped) else Valid;
 	}
 
 	/**
@@ -4587,9 +4701,40 @@ final class CaxecraftEditorScreen {
 		return -1;
 	}
 
-	/** Publish pilot edits through the same package save action as the toolbar. */
-	public function applyPilotSave():Bool
-		return requestSave();
+	/**
+	 * Save as a child does, with changes that wait in the closed Text workspace.
+	 *
+	 * `applyPilotTextAuthoring` leaves one broken line there. The first save must
+	 * say that this text is missing. After Reset, a good line must reach the saved
+	 * world without a visit to the Text workspace.
+	 */
+	public function applyPilotSave():Bool {
+		final current = session;
+		final lineEditor = textLineEditor;
+		if (current == null || lineEditor == null || requestSave() || world.hasUnsavedChanges())
+			return false;
+		final saidSo = switch notice {
+			case InvalidReason(UiMessage.EditorSaveTextWaiting): true;
+			case _: false;
+		};
+		if (!saidSo || !resetTextWorkspace())
+			return false;
+		// The last picture of this pilot shows the card library, so keep it open.
+		final openCards = flowCardLibraryTarget;
+		openTextWorkspace();
+		final document = textDocument;
+		if (document == null)
+			return false;
+		selectTextLine(pilotTextLineStartingWith(document, "title "));
+		if (!lineEditor.replace('title literal "Saved from text"'))
+			return false;
+		closeTextWorkspace();
+		flowCardLibraryTarget = openCards;
+		return document.isDirty()
+			&& requestSave()
+			&& !isDirty()
+			&& current.canonicalDraft().toString().indexOf('title literal "Saved from text"') >= 0;
+	}
 
 	/**
 	 * Select a layer and prove that this presentation action changed no draft state.
