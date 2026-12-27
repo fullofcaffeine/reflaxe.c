@@ -107,7 +107,7 @@ function step(cells:WorldView, original:Character, intent:CharacterIntent, damag
 
 /** Advance one character against terrain and runtime-authored solid boxes. */
 function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:Character, intent:CharacterIntent,
-		damagePolicy:CharacterDamagePolicy):CharacterStep {
+		damagePolicy:CharacterDamagePolicy, skyHeight:Int = 0):CharacterStep {
 	if (vitalsAreDefeated(original.vitals)) {
 		return {
 			character: original,
@@ -116,7 +116,7 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 		};
 	}
 
-	final aquaticStep = stepAquaticsWithCollisions(cells, collisions, original.body, original.aquatic, intent, original.aquaticProfile);
+	final aquaticStep = stepAquaticsWithCollisions(cells, collisions, original.body, original.aquatic, intent, original.aquaticProfile, skyHeight);
 	var vitals = original.vitals;
 	if (damagePolicy == CharacterDamagePolicy.Survival) {
 		vitals = stepVitals(vitals);
@@ -143,7 +143,7 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	decides about health, so harm from other sources follows the usual rules.
 **/
 function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:Character, intent:CharacterIntent,
-		damagePolicy:CharacterDamagePolicy):CharacterStep {
+		damagePolicy:CharacterDamagePolicy, skyHeight:Int = 0):CharacterStep {
 	if (vitalsAreDefeated(original.vitals)) {
 		return {
 			character: original,
@@ -152,7 +152,7 @@ function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox
 		};
 	}
 
-	final aquaticStep = flyAquaticsWithCollisions(cells, collisions, original.body, original.aquatic, intent, original.aquaticProfile);
+	final aquaticStep = flyAquaticsWithCollisions(cells, collisions, original.body, original.aquatic, intent, original.aquaticProfile, skyHeight);
 	return {
 		character: {
 			id: original.id,

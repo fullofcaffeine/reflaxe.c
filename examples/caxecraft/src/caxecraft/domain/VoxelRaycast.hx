@@ -6,12 +6,18 @@ import caxecraft.domain.WorldRead.query as queryWorld;
 final class VoxelRaycast {
 	static inline final MAX_VISITS:Int = World.WIDTH + World.HEIGHT + World.DEPTH + 8;
 
+	/**
+		Find the first solid block along a line of sight.
+
+		With `skyHeight` the line may start in the free sky above the level or cross it.
+		The cell before the hit can then lie above the level, where no block fits.
+	**/
 	public static function trace(cells:WorldView, originX:Float, originY:Float, originZ:Float, directionX:Float, directionY:Float, directionZ:Float,
-			maximumDistance:Float):RaycastHit {
+			maximumDistance:Float, skyHeight:Int = 0):RaycastHit {
 		var cellX = floorToInt(originX);
 		var cellY = floorToInt(originY);
 		var cellZ = floorToInt(originZ);
-		if (maximumDistance < 0.0 || !World.contains(World.coord(cellX, cellY, cellZ)))
+		if (maximumDistance < 0.0 || !World.hasRoom(World.coord(cellX, cellY, cellZ), skyHeight))
 			return miss(cellX, cellY, cellZ, 0.0, 0);
 
 		if (World.isSolid(queryWorld(cells, World.coord(cellX, cellY, cellZ))))
@@ -68,7 +74,7 @@ final class VoxelRaycast {
 			if (distance > maximumDistance)
 				return miss(previousX, previousY, previousZ, distance, visited);
 			final coord = World.coord(cellX, cellY, cellZ);
-			if (!World.contains(coord))
+			if (!World.hasRoom(coord, skyHeight))
 				return miss(previousX, previousY, previousZ, distance, visited);
 			if (World.isSolid(queryWorld(cells, coord)))
 				return hit(cellX, cellY, cellZ, previousX, previousY, previousZ, normalX, normalY, normalZ, distance, visited);

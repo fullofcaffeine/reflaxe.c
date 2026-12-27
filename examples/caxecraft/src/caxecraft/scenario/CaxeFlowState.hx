@@ -496,14 +496,18 @@ final class CaxeFlowState {
 		};
 	}
 
-	/** Keep runtime and restored positions inside the validated level volume. */
+	/**
+		Keep runtime and restored positions inside the level or the free sky above it.
+
+		A refused position stops all rules of the level. A flying player is therefore
+		admitted up to the end of the sky.
+	**/
 	function positionIsInsideWorld(xMilli:Int, yMilli:Int, zMilli:Int):Bool
 		return xMilli >= 0
 			&& yMilli >= 0
 			&& zMilli >= 0
 			&& xMilli < scenario.world.size.width * 1000
-			&& yMilli < scenario.world.size.height * 1000
-			&& zMilli < scenario.world.size.depth * 1000;
+			&& yMilli < (scenario.world.size.height + ScenarioLimits.SKY_HEIGHT) * 1000 && zMilli < scenario.world.size.depth * 1000;
 
 	/** True only for a journal entry authored by this scenario. */
 	function scenarioHasJournal(id:ScenarioId):Bool {

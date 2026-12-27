@@ -323,6 +323,7 @@ final class UiTextFitProbe {
 		for (message in [
 			UiMessage.ExitForAdventure,
 			UiMessage.PlaceBlocked,
+			UiMessage.BuildLower,
 			UiMessage.HealthFull,
 			UiMessage.AquaticGearEquipped
 		])

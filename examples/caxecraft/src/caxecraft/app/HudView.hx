@@ -183,6 +183,9 @@ typedef HudFeedbackView = {
 	/** Whether the most recent placement attempt was rejected. */
 	final placementBlocked:Bool;
 
+	/** Whether that attempt was above the level, so the sign says to build lower. */
+	final placementAboveLevel:Bool;
+
 	/** Whether the player's current strike connected. */
 	final strikeHit:Bool;
 

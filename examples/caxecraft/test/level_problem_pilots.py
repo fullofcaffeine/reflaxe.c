@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Play six short journeys through a small level in the real game.
+"""Play seven short journeys through a small level in the real game.
 
 What it protects: a faulty rule or a damaged next level must never close the game
 or trap the player. The probes check the rules of that promise. This check covers
 the wiring between them, which lives in `CaxecraftApp` and runs only in the real
 program: message, pause, menu, restart, a talk that hides the message, the return after
-a defeat with a question in between, and an exit in Creative.
+a defeat with a question in between, an exit in Creative, and the free sky above a level.
 
 How it works: the check copies the verified game, gives it the small level
 `test/fixtures/caxemap/runtime-level-problem.caxemap` as its first level, or for the
@@ -88,6 +88,22 @@ def make_content(destination: Path, small_level: str, exits: tuple[str, ...]) ->
     return following["path"]
 
 
+def with_roof(level: str) -> str:
+    """Close the top layer over eight rows of the small level, so a player can land on it.
+
+    Each row lists its 16 layers from the bottom, 32 cells in each. The roof of one row
+    and the floor of the next touch in the list, so they are one run.
+    """
+
+    row = "  run 1 32\n  run 0 480\n"
+    first, count = 6, 8
+    if row * (first + count + 1) not in level:
+        raise LevelProblemPilotFailure("the small level no longer has a flat floor")
+    before = row * first
+    roofed = "  run 1 32\n  run 0 448\n" + "  run 1 64\n  run 0 448\n" * (count - 1) + "  run 1 64\n  run 0 480\n"
+    return level.replace(before + row * (count + 1), before + roofed, 1)
+
+
 def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, damaged_level: str | None) -> list[dict[str, object]]:
     """Run one script in a private copy of the game and return its observations in order."""
 
@@ -107,7 +123,7 @@ def play_journey(bin_directory: Path, content: Path, run: Path, pilot: str, dama
 def expect_events(pilot: str, observations: list[dict[str, object]], expected: list[str]) -> None:
     """Compare the message, sign, or warning that the game drew at each checkpoint; "" means none."""
 
-    known = {"level-problem", "level-stopped", "question:erase-building", "question:leave-level", "question:close-game", "defeat-panel", "exit-for-adventure"}
+    known = {"level-problem", "level-stopped", "question:erase-building", "question:leave-level", "question:close-game", "defeat-panel", "exit-for-adventure", "placement-above-level", "placement-blocked"}
     seen = [" ".join(sorted(known.intersection(observation["events"]))) for observation in observations]
     if seen != expected:
         raise LevelProblemPilotFailure(f"{pilot}: at the checkpoints the game drew {seen}, expected {expected}")
@@ -157,7 +173,7 @@ def require_current_build() -> Path:
 
 
 def check_journeys(bin_directory: Path) -> None:
-    """Play the six journeys with the given game."""
+    """Play the seven journeys with the given game."""
 
     with tempfile.TemporaryDirectory(prefix="caxecraft-level-problem-") as scratch:
         root = Path(scratch)
@@ -201,6 +217,15 @@ def check_journeys(bin_directory: Path) -> None:
             play_journey(bin_directory, content, root / way_out, way_out, None),
             ["", "exit-for-adventure", "exit-for-adventure", "exit-for-adventure"],
         )
+        # The sky above the level is free in Creative, and only there. No block fits in it.
+        roof_content = root / "roof-content"
+        make_content(roof_content, with_roof(LEVEL.read_text(encoding="utf-8")), ("exit.gate", "exit.road"))
+        sky = "level-creative-sky"
+        expect_events(
+            sky,
+            play_journey(bin_directory, roof_content, root / sky, sky, None),
+            ["", "placement-above-level", "", ""],
+        )
         # The question covers the defeat for a moment, and then the player can still return.
         enemy_content = root / "enemy-content"
         # A campaign needs one exit. No rule of this level opens it.
@@ -219,7 +244,7 @@ def main() -> int:
     except (LevelProblemPilotFailure, play.PlayFailure) as error:
         print(f"level_problem_pilots: {error}", file=sys.stderr)
         return 1
-    print("level_problem_pilots: a rule fault, a broken exit, a building and an exit in Creative, a hole from the Adventure, and a defeat are handled")
+    print("level_problem_pilots: a rule fault, a broken exit, a building and an exit in Creative, a hole from the Adventure, the sky above a level, and a defeat are handled")
     return 0
 
 

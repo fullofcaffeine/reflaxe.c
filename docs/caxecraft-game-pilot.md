@@ -140,10 +140,10 @@ In a live agent session each request needs the record; one without it ends the f
 npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/creative-fly.piloscript
 ```
 
-Six more journeys use small levels with a faulty rule, a damaged next level, or two
+Seven more journeys use small levels with a faulty rule, a damaged next level, or two
 enemies. They prove message, pause, menu, restart, the question before a building is
-erased, the return after a defeat with a question in between, and the sign at an exit in
-Creative, in the real program.
+erased, the return after a defeat with a question in between, the sign at an exit in
+Creative, and the free sky above a level, in the real program.
 They need a built game. They refuse an older one, and one that was built with another
 PATH or compiler; the refusal names the cause:
 

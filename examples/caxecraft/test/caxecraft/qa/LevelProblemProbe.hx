@@ -22,6 +22,7 @@ import caxecraft.content.RuntimeLevelLoader.loadRuntimeLevel;
 import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.BlockKind;
 import caxecraft.domain.CharacterDamagePolicy;
+import caxecraft.domain.CharacterMovementPolicy;
 import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
@@ -78,7 +79,10 @@ function checkLevelProblems(map:Bytes, registry:RuntimeContentRegistry, store:Co
 	if (placeFailure != 0)
 		return placeFailure;
 	final sequenceFailure = checkFaultInSequence(map, registry);
-	return sequenceFailure != 0 ? sequenceFailure : checkRestart(map, registry);
+	if (sequenceFailure != 0)
+		return sequenceFailure;
+	final skyFailure = checkRulesUnderSky(map, registry);
+	return skyFailure != 0 ? skyFailure : checkRestart(map, registry);
 }
 
 /**
@@ -345,6 +349,36 @@ private function checkFaultInSequence(map:Bytes, registry:RuntimeContentRegistry
 	return failure != null && failure.rule != null && failure.rule.text() == "sequence.tangle-all" ? 0 : 402;
 }
 
+/**
+	The rules go on while the player flies above the level, and answer after the landing.
+
+	Each tick gives the place of the player to the rules, and a refused place stops them
+	all. A flight in a level without rules cannot show that.
+**/
+private function checkRulesUnderSky(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = openProbeLevel(map, registry, 10);
+	if (active == null)
+		return 750;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	session.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	if (!session.togglePlayerFlight())
+		return 751;
+	for (_ in 0...100)
+		play.rise();
+	if (session.view().localPlayer.body.y < World.HEIGHT + 6.0)
+		return 752;
+	if (session.ruleFailure() != null)
+		return 753;
+	session.togglePlayerFlight();
+	for (_ in 0...80)
+		play.step();
+	if (!session.view().localPlayer.body.grounded || !session.interactWithStatefulObject(new ScenarioId("note.door")))
+		return 754;
+	play.step();
+	return Inventory.countItem(play.hotbar, new ContentId("caxecraft:lantern")) == 1 && session.ruleFailure() == null ? 0 : 755;
+}
+
 /** A restart gives back what the player had on arrival, not what the broken run left. */
 private function checkRestart(map:Bytes, registry:RuntimeContentRegistry):Int {
 	final active = openProbeLevel(map, registry, 8);
@@ -516,6 +550,10 @@ final class ProblemPlay {
 			waterUpdateBudget: 64,
 			inventory: hotbar
 		}).inventory;
+
+	/** Fly up for one tick; the session must allow the flight and have it started. */
+	public function rise():Void
+		swim(0.0, 0.0, false);
 
 	/** Run some ticks and count the requests for one exit; another exit counts as many. */
 	public function countExitRequests(exit:ScenarioId, ticks:Int):Int {

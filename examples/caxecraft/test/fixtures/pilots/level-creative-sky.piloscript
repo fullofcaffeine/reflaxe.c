@@ -1,0 +1,52 @@
+PILOSCRIPT 1
+name level-creative-sky
+frames 210
+allow flight
+
+# Start the small test level in Creative. A roof covers a part of it in the top layer.
+action 0 menu-confirm
+expect 1 screen playing
+expect 1 mode creative
+expect 1 position 1,1,3
+
+# Fly up beside the roof into the free sky, and back until the roof lies below.
+action 4 fly
+hold 6 73 rise
+expect 74 position 1,18,3
+hold 75 96 backward
+expect 97 position 1,18,12
+checkpoint 98 capture title-selection
+
+# Land on the top layer and look down at it.
+hold 99 110 descend
+expect 111 position 1,16,12
+hold 112 120 look-down
+
+# No block fits above the level. The sign says to build lower.
+action 124 place
+checkpoint 128 capture campaign-selection
+expect 128 position 1,16,12
+
+# Go up again and leave. Nothing was built, so the Adventure starts without a question.
+action 130 fly
+hold 131 150 rise
+action 152 pause
+action 154 menu-next
+action 155 menu-confirm
+expect 155 screen title
+action 157 menu-next
+action 159 menu-confirm
+expect 159 screen campaign
+action 163 menu-confirm
+expect 163 screen playing
+expect 163 mode adventure
+expect 163 publications 1
+
+# The new start is on the ground, and the player stays there without a flight.
+expect 175 position 1,1,3
+action 176 fly
+hold 178 186 rise
+expect 195 position 1,1,3
+checkpoint 195 capture level-selection
+checkpoint 200 capture final
+end

@@ -14,9 +14,14 @@ import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.CharacterPhysics.flyWithCollisions;
 import caxecraft.domain.EntityId;
 import caxecraft.domain.GameSession;
+import caxecraft.domain.PlayerCamera.DESIRED_BOOM_DISTANCE;
+import caxecraft.domain.PlayerCamera.PlayerCameraMode;
+import caxecraft.domain.VoxelRaycast;
 import caxecraft.domain.World;
 import caxecraft.gameplay.Inventory;
+import caxecraft.gameplay.ItemUse;
 import caxecraft.qa.FocusedContentFixture.standardAquaticProfile;
+import caxecraft.qa.FocusedContentFixture.testItem;
 
 /**
 	Tests for flight in Creative: speeds, solid things, water, landing, and permission.
@@ -45,7 +50,10 @@ function checkFlight():Int {
 	if (water != 0)
 		return water;
 	final end = checkEnd();
-	return end != 0 ? end : checkControls();
+	if (end != 0)
+		return end;
+	final sky = checkSky();
+	return sky != 0 ? sky : checkControls();
 }
 
 /** Only a living, bound player in a session that allows flight can fly. */
@@ -190,14 +198,6 @@ private function checkSolids():Int {
 	if (!at(buried, 8.5, 8.0, 8.5))
 		return 124;
 
-	// Today the sky ends with the highest layer of the level.
-	final sky = flyingLevel(8.5, 8.0, 8.5);
-	for (frame in 0...80)
-		move(sky, -1.0, -1.0, true, false);
-	final corner = sky.readLocalPlayer().body;
-	if (corner.y + 1.8 > World.HEIGHT + TOLERANCE || corner.x < 0.3 - TOLERANCE || corner.z < 0.3 - TOLERANCE)
-		return 122;
-
 	// A closed door is an authored box, not terrain.
 	final cells = new GameSession();
 	cells.resetEmptyWorld();
@@ -296,6 +296,183 @@ private function checkEnd():Int {
 	if (!landed.body.grounded || landed.body.y < FLOOR - TOLERANCE || landed.body.y > FLOOR + 0.25)
 		return 144;
 	return landed.vitals.health == 6 ? 0 : 145;
+}
+
+/**
+	The free sky above the level: its end, its borders, the way down, and the block aim.
+
+	The highest layer of the level is 15, so a player on top of it stands at height 16.
+	Eight free blocks follow. The body is 1.8 high, so its feet stop at 22.2.
+**/
+private function checkSky():Int {
+	// The sky ends after eight blocks, and the borders of the level stay closed up there.
+	final sky = flyingLevel(8.5, 8.0, 8.5);
+	for (frame in 0...120)
+		move(sky, -1.0, -1.0, true, false);
+	final corner = sky.readLocalPlayer().body;
+	if (corner.y > 22.2 + TOLERANCE || corner.y < 21.9 || !sky.playerIsFlying())
+		return 190;
+	if (corner.x < 0.3 - TOLERANCE || corner.x > 0.7 || corner.z < 0.3 - TOLERANCE || corner.z > 0.7)
+		return 191;
+	// The wall at x 30 reaches the top layer. In the sky the way over it is free.
+	for (frame in 0...100)
+		move(sky, 1.0, 0.0, false, false);
+	if (sky.readLocalPlayer().body.x < 40.0)
+		return 192;
+	// The two far borders are closed up there too.
+	for (frame in 0...100)
+		move(sky, 1.0, 1.0, false, false);
+	final far = sky.readLocalPlayer().body;
+	if (far.x > World.WIDTH - 0.3 + TOLERANCE || far.x < 63.3 || far.z > World.DEPTH - 0.3 + TOLERANCE || far.z < 31.3)
+		return 214;
+
+	// Without a flight the player falls from there and lands, and is never lifted.
+	final falling = flyingLevel(8.5, 20.0, 8.5);
+	falling.togglePlayerFlight();
+	if (!landsWithoutRising(falling, FLOOR))
+		return 193;
+
+	// The permission ends in the sky. The body still falls through the top of the level.
+	final lost = flyingLevel(8.5, 20.0, 8.5);
+	lost.setPlayerMovement(CharacterMovementPolicy.GroundOnly);
+	if (lost.playerIsFlying() || !landsWithoutRising(lost, FLOOR))
+		return 194;
+	// Back in the level, the top is closed again.
+	if (lost.freeSkyHeight() != 0)
+		return 195;
+	// No height at the top of the level lifts the body, however little the head is above it.
+	for (part in 0...40) {
+		final height = 14.19 + part * 0.002;
+		lost.reviveLocalPlayerAt(createBody(8.5, height, 8.5));
+		move(lost, 0.0, 0.0, false, false);
+		if (lost.readLocalPlayer().body.y > height)
+			return 213;
+	}
+	// The same on the top layer: the player can walk off the wall and comes down.
+	final stranded = flyingLevel(30.5, 16.0, 8.5);
+	stranded.setPlayerMovement(CharacterMovementPolicy.GroundOnly);
+	for (frame in 0...10)
+		move(stranded, 0.0, 0.0, false, false);
+	if (!at(stranded, 30.5, 16.0, 8.5))
+		return 196;
+	for (frame in 0...10)
+		move(stranded, 1.0, 0.0, false, false);
+	if (stranded.readLocalPlayer().body.x < 31.3 || !landsWithoutRising(stranded, FLOOR))
+		return 197;
+
+	// On foot on the top layer: stand, walk along the wall, and jump.
+	final top = openLevel(30.5, 16.0, 8.5);
+	top.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	for (frame in 0...20)
+		move(top, 0.0, 1.0, false, false);
+	final walked = top.readLocalPlayer().body;
+	if (top.playerIsFlying() || !walked.grounded || !near(walked.y, 16.0) || !near(walked.z, 12.5))
+		return 198;
+	move(top, 0.0, 0.0, true, false);
+	var highest = 0.0;
+	for (frame in 0...30) {
+		move(top, 0.0, 0.0, false, false);
+		final height = top.readLocalPlayer().body.y;
+		if (height > highest)
+			highest = height;
+	}
+	final jumped = top.readLocalPlayer().body;
+	if (highest < 16.9 || highest > 17.4 || !jumped.grounded || jumped.y < 16.0 - TOLERANCE || jumped.y > 16.1)
+		return 199;
+
+	// A flight in an Adventure is refused, and a jump under the top stops there as before.
+	final story = openLevel(30.5, 13.0, 8.5);
+	story.replaceTerrainDuringLoad(World.coord(30, 15, 8), Air);
+	story.replaceTerrainDuringLoad(World.coord(30, 14, 8), Air);
+	story.replaceTerrainDuringLoad(World.coord(30, 13, 8), Air);
+	for (frame in 0...60) {
+		move(story, 0.0, 0.0, true, false);
+		if (story.freeSkyHeight() != 0 || story.readLocalPlayer().body.y + 1.8 > World.HEIGHT + TOLERANCE)
+			return 200;
+	}
+
+	// Starting the level again from the sky: a new session with the start place, on foot.
+	final before = flyingLevel(8.5, 20.0, 8.5);
+	move(before, 0.0, 0.0, true, false);
+	final again = openLevel(8.5, FLOOR, 8.5);
+	again.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	move(again, 0.0, 0.0, false, false);
+	if (again.playerIsFlying() || !at(again, 8.5, FLOOR, 8.5))
+		return 201;
+	// A new life at a checkpoint in the same session does the same.
+	before.reviveLocalPlayerAt(createBody(12.5, FLOOR, 8.5));
+	move(before, 0.0, 0.0, false, false);
+	if (before.playerIsFlying() || !at(before, 12.5, FLOOR, 8.5))
+		return 202;
+
+	// Another character has no sky: a jump on a high block stops at the top of the level.
+	final pair = flyingLevel(8.5, 20.0, 8.5);
+	final other = EntityId.fromValidatedStorageCode(2);
+	if (!pair.addCharacter(startCharacter(other, createBody(20.5, 14.0, 8.5), standardAquaticProfile(), 6)))
+		return 203;
+	pair.replaceTerrainDuringLoad(World.coord(20, 13, 8), Grass);
+	for (frame in 0...20) {
+		final step = pair.stepCharacter(other, aquaticInput(0.0, 0.0, true, false), CharacterDamagePolicy.Invulnerable);
+		if (step.character.body.y + 1.8 > World.HEIGHT + TOLERANCE)
+			return 204;
+	}
+	return checkSkyAim();
+}
+
+/** The block aim and the camera from the sky, and the refused block above the level. */
+private function checkSkyAim():Int {
+	final session = openLevel(30.5, 18.0, 8.5);
+	session.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	session.togglePlayerFlight();
+	final sky = session.freeSkyHeight();
+	final down = VoxelRaycast.trace(session.worldView(), 30.5, 19.62, 8.5, 0.0, -1.0, 0.0, 6.0, sky);
+	if (!down.hit || down.cellY != 15 || down.previousY != 16)
+		return 205;
+	// The same aim with a closed top finds nothing.
+	if (VoxelRaycast.trace(session.worldView(), 30.5, 19.62, 8.5, 0.0, -1.0, 0.0, 6.0).hit)
+		return 206;
+	// No block fits above the level. The block below the aim can go away.
+	final above = World.coord(down.previousX, down.previousY, down.previousZ);
+	if (session.placeTerrain(above, Grass) || session.playerChangedBlocks())
+		return 207;
+	if (!session.removeTerrain(World.coord(down.cellX, down.cellY, down.cellZ)))
+		return 208;
+
+	// The camera behind the player keeps its distance, also at the upper end of the sky.
+	final high = flyingLevel(16.5, 22.2, 16.5);
+	final level = high.playerCamera(PlayerCameraMode.BehindPlayer, high.readLocalPlayer().body, 0.0, 0.0, -1.0);
+	final steep = high.playerCamera(PlayerCameraMode.BehindPlayer, high.readLocalPlayer().body, 0.0, -0.9, -0.5);
+	if (!near(level.boomDistance, DESIRED_BOOM_DISTANCE) || !near(steep.boomDistance, DESIRED_BOOM_DISTANCE))
+		return 209;
+
+	// A gift that falls to a player in the sky lies on the ground below.
+	final gifts = high.dropGifts([{item: testItem("flight.gift", ItemUse.LightSource, Air), quantity: 1}]);
+	if (gifts.length != 1 || gifts[0].y >= FLOOR + 1.0 || gifts[0].y < FLOOR)
+		return 210;
+	// A gift on the top layer falls when the block below it goes away.
+	final top = openLevel(30.5, 16.0, 12.5);
+	top.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	final resting = top.dropGifts([{item: testItem("flight.gift", ItemUse.LightSource, Air), quantity: 1}]);
+	if (resting.length != 1 || resting[0].y < 16.0 || top.settleGifts(resting)[0].y != resting[0].y)
+		return 211;
+	for (blockZ in 11...14)
+		top.removeTerrain(World.coord(30, 15, blockZ));
+	return top.settleGifts(resting)[0].y < 16.0 ? 0 : 212;
+}
+
+/** Let a player without a flight fall, and return whether the way goes only down to `floor`. */
+private function landsWithoutRising(session:GameSession, floor:Float):Bool {
+	var last = session.readLocalPlayer().body.y;
+	for (frame in 0...120) {
+		move(session, 0.0, 0.0, false, false);
+		final body = session.readLocalPlayer().body;
+		if (body.y > last + TOLERANCE)
+			return false;
+		last = body.y;
+		if (body.grounded)
+			return body.y >= floor - TOLERANCE && body.y <= floor + 0.25;
+	}
+	return false;
 }
 
 /** Commit one tick in the way that Creative does. */
