@@ -117,7 +117,9 @@ abruptly. That proof is tied to exact one-time ownership:
   disjoint, including two branch edges that initially target the same block;
 - an already-owned block cannot enter a new arm prefix;
 - a direct break or continue target becomes an empty region with a typed escape
-  completion rather than being traversed as an ordinary block; and
+  completion rather than being traversed as an ordinary block;
+- the candidate and the code after it must not read a local that is declared
+  inside one of the arms; and
 - when a nested construct is being built toward an enclosing stop and that stop
   satisfies the proof, it is preferred over a locally attractive candidate.
 
@@ -126,6 +128,25 @@ emitted twice. The planner may separately prove that one arm returns, throws,
 breaks, or continues while the other is the continuation, or that both arms
 complete. Nested early returns remain inside their owning branch and loop
 regions.
+
+The rule about locals exists because a C local ends at the closing brace of the
+block that declares it. Take three nested switches in which every other case
+returns or does nothing. The innermost block is then the only code that
+continues, so it can look like the place where the outermost switch meets. If the
+planner chose it, C would print that code after the outermost switch, where a
+local of the middle case no longer exists. The planner refuses the candidate, and
+the code stays in its case, as in the Haxe source.
+
+One more choice keeps such code in place. When the best candidate is deep inside
+one arm, every path from it also leaves the function, and two or more arms end at
+one common `return` or `throw`, the planner uses that common end as the join if
+the same proof accepts it.
+
+`CLocalScopeCheck` is a separate guard behind these rules. It walks each finished
+C function body once. If a local is used outside the block that declares it, the
+build stops with `HXC9000` at the Haxe function, before any file is written. It
+reads only the C tree, so it also catches a mistake that the planner and its
+verifier share.
 
 Completion proofs use a reverse worklist. The planner first counts how many
 successors of each block are not yet known to reach the candidate join or an
@@ -234,7 +255,10 @@ The focused evaluation-order probe covers:
   outer entry, with exact fallback proofs;
 - CAST/printer output for the bounded jump and nested irreducible fallback,
   compiled and executed as strict C11 under the native O0/O2 matrix (including
-  a backedge to the labeled function entry); and
+  a backedge to the labeled function entry);
+- nested cases that keep their code beside the local they read, a common return
+  of several arms, and a deliberately wrong plan that both the plan verifier and
+  the C scope check refuse; and
 - negative overlapping-prefix normal joins, unreachable blocks,
   cleanup-bearing edges, instruction failure-to-block edges, malformed regions,
   swapped edges, and reordered sequence plans.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import importlib.util
 import sys
 import threading
@@ -39,10 +40,27 @@ class GcRuntimeRunnerTests(unittest.TestCase):
             return label, []
 
         with patch.object(runner, "render_generated_root_frame", side_effect=fake_render):
-            first, second = runner.render_generated_root_frames()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+                first, second = (render.result() for render in runner.render_generated_root_frames(executor))
 
         self.assertEqual(first, ("first generated root-frame render", []))
         self.assertEqual(second, ("second generated root-frame render", []))
+
+    def test_the_first_failure_in_the_fixed_order_is_reported(self) -> None:
+        runner = load_runner()
+        later_failed = threading.Event()
+
+        def earlier() -> None:
+            later_failed.wait(timeout=10)
+            raise runner.GcTestFailure("earlier lane")
+
+        def later() -> None:
+            later_failed.set()
+            raise runner.GcTestFailure("later lane")
+
+        with self.assertRaisesRegex(runner.GcTestFailure, "earlier lane"), runner.Work() as work:
+            work.add(earlier, later)
+            work.finish()
 
 
 if __name__ == "__main__":

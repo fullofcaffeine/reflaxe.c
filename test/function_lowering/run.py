@@ -47,6 +47,7 @@ FIELD_REPLACEMENT = FIXTURES / "field_replacement"
 CAPTURED_REPLACEMENT = FIXTURES / "captured_replacement"
 NEW_RECORD_WRITE = FIXTURES / "new_record_write"
 LOOP_JUMPS = FIXTURES / "loop_jumps"
+NESTED_EXITS = FIXTURES / "nested_exits"
 PRIVATE_OVERRIDE = FIXTURES / "private_override"
 COLLECTED_OVERRIDE = FIXTURES / "collected_override"
 NESTED_COLLECTED_ARRAY = FIXTURES / "nested_collected_array"
@@ -1812,6 +1813,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "captured-replacement", CAPTURED_REPLACEMENT, "captured:")
         check_balanced_program(args.toolchain, "new-record-write", NEW_RECORD_WRITE, "new-record:")
         check_balanced_program(args.toolchain, "loop-jumps", LOOP_JUMPS, "jumps:")
+        check_balanced_program(args.toolchain, "nested-exits", NESTED_EXITS, "nested:")
         check_balanced_program(args.toolchain, "private-override", PRIVATE_OVERRIDE, "override:")
         check_balanced_program(args.toolchain, "collected-override", COLLECTED_OVERRIDE, "collected:")
         check_balanced_program(args.toolchain, "nested-collected-array", NESTED_COLLECTED_ARRAY, "rows 10 0")

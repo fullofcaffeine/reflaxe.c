@@ -5,6 +5,7 @@ import haxe.io.Bytes;
 import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
 import reflaxe.c.ast.CAST;
+import reflaxe.c.ast.CLocalScopeCheck;
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRUseDef;
 import reflaxe.c.ir.HxcIRManagedRootFrame.publishedManagedRoots;
@@ -693,9 +694,43 @@ class CBodyEmitter {
 			if (fn.blocks.length != 1) {
 				fail(("tail-loop lowering in `" + fn.id + "` requires one HxcIR block"));
 			}
-			return SBlock([SWhile(EInt(CIntegerLiteral.decimal("1")), SBlock(statements))]);
+			return requireLocalsInScope(SBlock([SWhile(EInt(CIntegerLiteral.decimal("1")), SBlock(statements))]), state, fn);
 		}
-		return SBlock(statements);
+		return requireLocalsInScope(SBlock(statements), state, fn);
+	}
+
+	/**
+		Refuse a finished body that uses a local outside the block that declares it.
+
+		Such C does not compile, or in a later design could read storage that has
+		ended. The structuring rules must prevent it; this is the last check before
+		the body can reach a file. The error names the C local and the Haxe source
+		of its declaration, because the C tree itself has no source positions.
+	**/
+	static function requireLocalsInScope(body:CStmt, state:CBodyEmissionState, fn:HxcIRFunction):CStmt {
+		final name = new CLocalScopeCheck().firstUseOutsideScope(body);
+		if (name != null)
+			fail('generated C for `${fn.id}` uses local `$name` outside the block that declares it; the Haxe source of the local is '
+				+ sourceOfCName(name, state, fn).stableForDiagnostic().display());
+		return body;
+	}
+
+	/** Find the Haxe source behind one C local or temporary; other names belong to the function. */
+	static function sourceOfCName(name:String, state:CBodyEmissionState, fn:HxcIRFunction):HxcSourceSpan {
+		for (local in fn.locals)
+			for (names in [state.localNames, state.spanLengthNames]) {
+				final candidate = names.get(local.id);
+				if (candidate != null && candidate.value == name)
+					return local.source;
+			}
+		for (block in fn.blocks)
+			for (instruction in block.instructions)
+				if (instruction.result != null) {
+					final candidate = state.temporaryNames.get(instruction.result.id);
+					if (candidate != null && candidate.value == name)
+						return instruction.source;
+				}
+		return fn.source;
 	}
 
 	/**

@@ -24,7 +24,7 @@ import reflaxe.c.lowering.CBodyControlFlow.CBodyControlFlowPlanningResult;
 @:noCompletion
 class CBodyControlFlowPlanCache {
 	/** Bump this when the cached plan contract or canonical key changes. */
-	public static inline final SCHEMA_VERSION = 1;
+	public static inline final SCHEMA_VERSION = 2;
 
 	/** Disable reuse while retaining the authoritative planning path. */
 	public static inline final DISABLE_DEFINE = "reflaxe_c_test_disable_control_flow_plan_cache";

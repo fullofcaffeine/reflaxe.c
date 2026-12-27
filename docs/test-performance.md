@@ -177,6 +177,16 @@ the measured result has about 9.7 seconds of local margin. A deterministic unit
 test also requires both render jobs to overlap and preserves their result order.
 These values are one before/after sample, not a cross-platform percentile claim.
 
+On December 26, 2026 the same suite had grown to seven Haxe compiles and 70 commands.
+It used about 42 seconds of processor time, and it exceeded the 30-second limit on a
+busy computer although no single step was slow. All its Haxe compiles, C builds, and
+test programs now share four workers, and the first failure in a fixed order is the
+one that is reported. Eight runs in turns, at a system load of 26 to 59 on 12
+processors, took 38 to 59 seconds before the change (49 on average) and 26 to 42
+seconds after it (36 on average). The commands and their processor time did not
+change, so a very busy computer can still exceed the limit. The seven compiles use
+about 31 of the 42 seconds; fewer compiles would be the next saving.
+
 For an AI-agent loop, “focused owner passes” is the normal signal to continue
 implementation. “R1 passes” is the normal signal to create the task commit.
 R2 through R5 are independent hosted or qualification evidence: an agent

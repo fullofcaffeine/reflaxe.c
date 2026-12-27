@@ -2,7 +2,10 @@ package reflaxe.c.lowering;
 
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRBlockGraph;
+import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
+import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalVisitor;
 import reflaxe.c.ir.HxcIRTraversal.instructionFailureEdge;
+import reflaxe.c.ir.HxcIRTraversal.walkBlock;
 #if (macro || reflaxe_runtime)
 import reflaxe.c.CPhaseTiming;
 import reflaxe.c.CPhaseTiming.CDetailTimingId;
@@ -1634,6 +1637,9 @@ private class CBodyControlFlowAnalysis {
 	/** Facts for the whole-function region `reachable`, built on first use. */
 	var wholeFunctionFacts:Null<CBodyRegionFacts> = null;
 
+	/** Which blocks share a local, built when the first join proof has code inside an arm. */
+	var localScopes:Null<CBodyLocalScopes> = null;
+
 	/** The region facts that the last proof used; consecutive proofs usually share one region. */
 	var lastRegionFacts:Null<CBodyRegionFacts> = null;
 
@@ -1938,7 +1944,11 @@ private class CBodyControlFlowAnalysis {
 			while (candidate != null) {
 				if (isNormalJoinWithAvailability(candidate, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
 					ranking.settledReachFacts(candidate), preference, preferredCandidate)) {
-					result = candidate;
+					final sharedTail = sharedAbruptTail(candidate, starts, allowed, escapeTargets);
+					result = sharedTail != null
+						&& !unavailable.exists(sharedTail)
+						&& isNormalJoinWithAvailability(sharedTail, starts, allowed, escapeTargets, iterationBypassTargets, unavailable,
+							ranking.settledReachFacts(sharedTail), preference, preferredCandidate) ? sharedTail : candidate;
 					break;
 				}
 				candidate = ranking.next();
@@ -2084,8 +2094,10 @@ private class CBodyControlFlowAnalysis {
 		}
 		final continuation = new CBodyContinuation(this, continuationIndex(facts, escapeTargets), candidate);
 		final complete = completionIncludesStarts(candidate, starts, facts, escapeTargets, continuation);
+		final armBlocks:Array<String> = [];
 		final disjoint = complete
-			&& prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation, enclosingStop);
+			&& prefixesAreDisjoint(candidate, starts, allowed, escapeTargets, unavailable, continuation, enclosingStop, armBlocks)
+			&& !leavesDeclaringArm(candidate, armBlocks, continuation);
 		continuationQueries += continuation.queries;
 		continuationSearchBlockVisits += continuation.searchVisits;
 		forwardReachabilityBlockVisits += continuation.searchVisits;
@@ -2555,9 +2567,12 @@ private class CBodyControlFlowAnalysis {
 		the last work of an outer `if` took the `break` as the place where both
 		arms meet (haxe_c-oogu.28). The rule does not apply to a stop that returns
 		or throws, or that is an escape target, such as the end of a loop body.
+
+		The walk adds every block that stays inside an arm to `armBlocks`, in visit
+		order, so `leavesDeclaringArm` does not have to walk the arms again.
 	**/
 	function prefixesAreDisjoint(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>,
-			unavailable:Map<String, Bool>, continuation:CBodyContinuation, enclosingStop:Null<String>):Bool {
+			unavailable:Map<String, Bool>, continuation:CBodyContinuation, enclosingStop:Null<String>, armBlocks:Array<String>):Bool {
 		prefixDisjointSearches++;
 		final ownerByBlock:Map<String, Int> = [];
 		// A block reached after the candidate belongs to the shared continuation.
@@ -2592,12 +2607,101 @@ private class CBodyControlFlowAnalysis {
 				if (owner != null && owner != armIndex)
 					return false;
 				ownerByBlock.set(current, armIndex);
+				armBlocks.push(current);
 				for (target in successors(current))
 					if (target != candidate && !escapeTargets.exists(target) && !seen.exists(target))
 						pending.push(target);
 			}
 		}
 		return true;
+	}
+
+	/**
+		Find the return or throw where several arms meet, when the candidate is inside one arm.
+
+		**What.** The ranking tries every other block before a `return` or `throw`
+		block. So a block deep inside one arm can win although two arms go on to the
+		same final `return`. When every path from that deep block also leaves the
+		function, nothing continues there. This function then finds the common
+		`return`, and the caller uses it as the join when its own proof holds.
+
+		**Why.** The code of the one arm would be printed after the branch, and the
+		common `return` inside each arm. The next deeper branch then has no place
+		where its own arms can meet, and the planner stopped with an internal error
+		(haxe_c-oogu.114).
+
+		**How.** A candidate that starts an arm is the ordinary guard clause and stays
+		first. Otherwise each arm is walked as far as the candidate or its abrupt ends,
+		and the first end that a second arm also reaches is the answer.
+	**/
+	function sharedAbruptTail(candidate:String, starts:Array<String>, allowed:Map<String, Bool>, escapeTargets:Map<String, Bool>):Null<String> {
+		if (starts.contains(candidate)
+			|| isAbruptTerminal(requireBlock(candidate))
+			|| !abruptCompletionFor(regionFacts(allowed)).exists(candidate))
+			return null;
+		final firstArmByTail:Map<String, Int> = [];
+		for (armIndex => start in starts) {
+			final pending:Array<String> = [start];
+			final seen:Map<String, Bool> = [start => true];
+			var index = 0;
+			while (index < pending.length) {
+				final current = pending[index++];
+				if (current == candidate || escapeTargets.exists(current) || !allowed.exists(current))
+					continue;
+				if (isAbruptTerminal(requireBlock(current))) {
+					final firstArm = firstArmByTail.get(current);
+					if (firstArm != null && firstArm != armIndex)
+						return current;
+					firstArmByTail.set(current, armIndex);
+					continue;
+				}
+				for (target in successors(current))
+					if (!seen.exists(target)) {
+						seen.set(target, true);
+						pending.push(target);
+					}
+			}
+		}
+		return null;
+	}
+
+	/**
+		Check whether the code after a join would read a local declared inside an arm.
+
+		**What.** The structured form prints `armBlocks` inside the braces of an arm,
+		and the candidate with its whole continuation after the branch. A C local
+		ends with the braces that declare it. So the candidate is no join when an
+		arm block declares a local and a block after the join still names it.
+
+		**Why.** When all other arms return, a block deep inside the one arm that
+		continues can look like the place where the branch meets. With three nested
+		switches, the code of the innermost case was printed after the outermost
+		switch and named a local of the middle one (haxe_c-oogu.114). Refusing the
+		candidate keeps that code in its case, as the Haxe source has it.
+
+		**How.** Only a declaration on every path to the candidate can be read after
+		it, so a dominance test removes most arm blocks before any use is looked at.
+		Locals that the emitter declares at the top of the function for cleanup are
+		not exempt: their storage would survive, but a value inside them can point
+		at storage that ended with the arm, and the C would also leave its case.
+	**/
+	function leavesDeclaringArm(candidate:String, armBlocks:Array<String>, continuation:CBodyContinuation):Bool {
+		if (armBlocks.length == 0)
+			return false;
+		var scopes = localScopes;
+		if (scopes == null) {
+			scopes = new CBodyLocalScopes(fn);
+			localScopes = scopes;
+		}
+		for (armBlock in armBlocks) {
+			final readElsewhere = scopes.blocksReadingLocalsOf(armBlock);
+			if (readElsewhere.length == 0 || !dominates(armBlock, candidate))
+				continue;
+			for (reader in readElsewhere)
+				if (continuation.contains(reader))
+					return true;
+		}
+		return false;
 	}
 
 	/**
@@ -3542,6 +3646,141 @@ private class CBodyContinuation {
 		parkedComponents[position] = lastComponent;
 		return top;
 	}
+}
+
+/**
+	For each block, the other blocks that name a local it declares.
+
+	Most locals are declared and used in one block, so most blocks have no entry.
+	A block counts as a user when an instruction, a branch, or a cleanup step on
+	one of its exits names the local, because C prints that name in the block.
+
+	The table is built from one walk over the function, and only for a function
+	whose join proof has code inside an arm. It is a class with the one question a
+	proof asks, not a pair of public maps, so a proof cannot change the shared
+	answer.
+**/
+private class CBodyLocalScopes {
+	static final NONE:Array<String> = [];
+
+	final readersByDeclaringBlock:Map<String, Array<String>> = [];
+
+	public function new(fn:HxcIRFunction) {
+		final declaringBlocks:Map<String, Array<String>> = [];
+		final users = new CBodyLocalUsers(fn);
+		final site = new HxcIRTraversalSite(null, fn.id, null, fn.source);
+		for (block in fn.blocks) {
+			for (instruction in block.instructions) {
+				final localId = declaredLocal(instruction.kind);
+				if (localId != null)
+					addOnce(declaringBlocks, localId, block.id);
+			}
+			users.blockId = block.id;
+			walkBlock(block, site, users);
+		}
+		for (local in fn.locals) {
+			final declaring = declaringBlocks.get(local.id);
+			final userBlocks = users.blocksByLocal.get(local.id);
+			if (declaring == null || userBlocks == null)
+				continue;
+			if (userBlocks.length < 2)
+				continue;
+			for (owner in declaring)
+				for (user in userBlocks)
+					if (user != owner)
+						addOnce(readersByDeclaringBlock, owner, user);
+		}
+	}
+
+	/** Every other block that names a local declared in `blockId`, in block order for each local. */
+	public function blocksReadingLocalsOf(blockId:String):Array<String> {
+		final readers = readersByDeclaringBlock.get(blockId);
+		return readers == null ? NONE : readers;
+	}
+
+	/** The local whose C declaration the emitter prints at this instruction. */
+	static function declaredLocal(kind:HxcIRInstructionKind):Null<String>
+		return switch kind {
+			case IRIODeclareUninitialized(IRPLocal(localId)) | IRIODeclareManagedCarrier(IRPLocal(localId), _) |
+				IRIODefaultInitialize(IRPLocal(localId), IRISUninitialized, _) | IRIOInitialize(IRPLocal(localId), _, IRISUninitialized, _) |
+				IRIOInitializeFixedArray(IRPLocal(localId), _, IRISUninitialized, _) | IRIOZeroInitializeFixedArray(IRPLocal(localId), IRISUninitialized, _) |
+				IRIOInitializeSpan(IRPLocal(localId), _, IRISUninitialized, _):
+				localId;
+			case _: null;
+		};
+
+	static function addOnce(index:Map<String, Array<String>>, key:String, blockId:String):Void {
+		var blocks = index.get(key);
+		if (blocks == null) {
+			blocks = [];
+			index.set(key, blocks);
+		}
+		if (blocks.indexOf(blockId) == -1)
+			blocks.push(blockId);
+	}
+}
+
+/**
+	Collects, for each local, the blocks whose C names it.
+
+	`CBodyLocalScopes` sets `blockId` before it walks each block. A cleanup step
+	names an action by ID, so the constructor first resolves each action to the
+	locals in its place.
+**/
+private class CBodyLocalUsers extends HxcIRTraversalVisitor {
+	public final blocksByLocal:Map<String, Array<String>> = [];
+	public var blockId:String = "";
+
+	final localsByCleanupAction:Map<String, String> = [];
+
+	public function new(fn:HxcIRFunction) {
+		super();
+		for (region in fn.cleanupRegions)
+			for (action in region.actions)
+				switch action.kind {
+					case IRCADestroy(place, _, _) | IRCARelease(place, _) | IRCADeallocate(place, _):
+						final localId = rootLocal(place);
+						if (localId != null)
+							localsByCleanupAction.set(actionKey(region.id, action.id), localId);
+					case IRCAFinally(_):
+				}
+	}
+
+	override public function onPlace(place:HxcIRPlace, site:HxcIRTraversalSite):Void {
+		switch place {
+			case IRPLocal(localId):
+				addUse(localId);
+			case _:
+		}
+	}
+
+	override public function onCleanupStep(step:HxcIRCleanupStep, site:HxcIRTraversalSite):Void {
+		final localId = localsByCleanupAction.get(actionKey(step.regionId, step.actionId));
+		if (localId != null)
+			addUse(localId);
+	}
+
+	function addUse(localId:String):Void {
+		var blocks = blocksByLocal.get(localId);
+		if (blocks == null) {
+			blocks = [];
+			blocksByLocal.set(localId, blocks);
+		}
+		// Blocks are walked one after another, so a repeated use is always the last entry.
+		if (blocks.length == 0 || blocks[blocks.length - 1] != blockId)
+			blocks.push(blockId);
+	}
+
+	/** The length prefix keeps two different region and action pairs from sharing one key. */
+	static function actionKey(regionId:String, actionId:String):String
+		return regionId.length + ":" + regionId + actionId;
+
+	static function rootLocal(place:HxcIRPlace):Null<String>
+		return switch place {
+			case IRPLocal(localId): localId;
+			case IRPField(base, _) | IRPIndex(base, _): rootLocal(base);
+			case IRPGlobal(_) | IRPDereference(_): null;
+		};
 }
 
 /**
