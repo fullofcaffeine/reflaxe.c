@@ -1327,7 +1327,7 @@ final class CaxecraftEditorScreen {
 		final name = worldName;
 		final place = layout.name;
 		if (name != null && name.isEditing() && openPanel() == NoPanel) {
-			final result = drawEditorField(name, place);
+			final result = drawEditorField(ui, name, place, layout.textSize);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitWorldName(name.text());
 		} else {
@@ -2198,7 +2198,7 @@ final class CaxecraftEditorScreen {
 		if (name == null)
 			ui.draw(thingNames[index], card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
 		else {
-			final result = drawEditorField(name, card.name);
+			final result = drawEditorField(ui, name, card.name, layout.textSize);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitObjectName(name.text());
 			// A name without room in its field shows its first letters over the empty field.
@@ -2239,7 +2239,7 @@ final class CaxecraftEditorScreen {
 		ui.drawCentered('${sentenceShown + 1} / ${words.length}', places.part.x + Std.int(places.part.width / 2), places.part.y, places.part.size,
 			editorColor(Cream));
 		if (target.editable) {
-			final result = drawEditorField(field, places.field);
+			final result = drawEditorField(ui, field, places.field, layout.textSize);
 			if (result.has(GuiResult.Pressed) && !field.isEditing())
 				commitOpenSentenceText(field.text());
 		}

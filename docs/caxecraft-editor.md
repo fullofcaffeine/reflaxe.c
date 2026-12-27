@@ -589,7 +589,9 @@ one Undo takes it back, and the card then shows the sentence that changed.
   they do nothing, so Backspace cannot take the words away with their character. A
   refused name does not stop them, because a name is quick to type again.
 - The fields for names and sentences have dark letters on a light surface, also while a
-  child types. `drawEditorField` sets these colors only for the drawing of one field.
+  child types. The letters are as large as the ones on the buttons, because they are the
+  own words of the child. `drawEditorField` sets the colors and the size only for the
+  drawing of one field.
 - When the speech bubble of the game cannot show the whole sentence, a warning stands
   below the field. The sentence is still kept. The smallest window decides, so the
   words fit for every player.

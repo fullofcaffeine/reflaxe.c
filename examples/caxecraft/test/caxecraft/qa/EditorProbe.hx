@@ -2443,6 +2443,8 @@ final class EditorProbe {
 			}
 		], card.body, '$place words with a note');
 		require(hudTextLineLimit(shorter) >= 2, '$place: a note leaves no room for the sentence');
+		for (field in [card.name, shared.field, layout.name])
+			require(field.height >= layout.textSize + 8, '$place: a field has no room for its large letters');
 		final say = editorSayPlaces(layout, false);
 		final preview = say.preview;
 		checks += expectApart([

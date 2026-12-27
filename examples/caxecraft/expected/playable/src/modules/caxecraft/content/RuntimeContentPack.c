@@ -17512,6 +17512,27 @@ bool hxc_caxecraft_content_RuntimeContentRegistry_statefulObjectHasState(struct 
   return hxc_l_tmp_short_circuit_result_n4;
 }
 
+int32_t hxc_caxecraft_content_RuntimeContentRegistry_statefulObjectInteractionRadiusMilli(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, hxc_string hxc_l_id)
+{
+  if (hxc_l_self == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_content_RuntimeContentRegistry_findStatefulObject(hxc_l_self, hxc_l_id);
+  struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_object = hxc_l_tmp_instance_call_result_n0;
+  if (!(hxc_l_object == NULL))
+  {
+    struct hxc_caxecraft_content_RuntimeContentPack_RuntimeStatefulObjectDefinition *hxc_l_tmp_load_result_n2 = hxc_l_object;
+    if (hxc_l_tmp_load_result_n2 == NULL)
+    {
+      abort();
+    }
+    int32_t hxc_l_tmp_class_field_load_result_n3 = (*hxc_l_tmp_load_result_n2).hxc_interactionRadiusMilli;
+    return hxc_l_tmp_class_field_load_result_n3;
+  }
+  return 0;
+}
+
 struct hxc_caxecraft_content_RuntimePresentation *hxc_caxecraft_content_RuntimeContentRegistry_statefulObjectPresentation(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_self, hxc_string hxc_l_id, hxc_string hxc_l_state)
 {
   if (hxc_l_self == NULL)

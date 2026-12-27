@@ -155,10 +155,22 @@ final class UiText {
 	/**
 	 * Give raygui, which draws the editor's buttons, the same font.
 	 *
-	 * raygui keeps only a borrowed handle. Call this once after the window opens.
+	 * raygui keeps only a borrowed handle. Call this after the window opens, and again
+	 * after each use of `styleControls`.
 	 */
-	public function styleEditorControls():Void {
-		final face = faceFor(EDITOR_CONTROL_SIZE);
+	public function styleEditorControls():Void
+		styleControls(EDITOR_CONTROL_SIZE);
+
+	/**
+	 * Give raygui another text size, for example for one field that a child types in.
+	 *
+	 * The size belongs to all of raygui. So the caller goes back with
+	 * `styleEditorControls` after the drawing.
+	 */
+	public function styleControls(size:Int):Void {
+		if (released)
+			return;
+		final face = faceFor(size);
 		Raygui.SetFont(face.font);
 		Raygui.SetDefaultStyle(GuiDefaultProperty.TextSize, face.height);
 		Raygui.SetDefaultStyle(GuiDefaultProperty.TextSpacing, face.spacing);

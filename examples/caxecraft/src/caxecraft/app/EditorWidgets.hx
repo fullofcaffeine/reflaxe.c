@@ -59,13 +59,16 @@ function editorColor(value:EditorColor):Color {
 }
 
 /**
- * Draw one text field of a creator, with dark letters on a light surface.
+ * Draw one text field of a creator, with large dark letters on a light surface.
+ *
+ * `size` is the size of the text around the field, because these letters are the own
+ * words of a child. The small size of the other raygui controls comes back at the end.
  *
  * raygui turns the letters pale blue under the pointer and while a child types, and
  * that is hard to read. Only these fields change: other panels have dark surfaces and
  * keep the colors of raygui, so the old colors come back after the drawing.
  */
-function drawEditorField(field:GuiTextBoxState, place:HudRectangle):GuiResult {
+function drawEditorField(ui:UiText, field:GuiTextBoxState, place:HudRectangle, size:Int):GuiResult {
 	final normal = Raygui.GetControlStyle(TextBox, TextColorNormal);
 	final focused = Raygui.GetControlStyle(TextBox, TextColorFocused);
 	final typed = Raygui.GetControlStyle(TextBox, TextColorPressed);
@@ -76,7 +79,9 @@ function drawEditorField(field:GuiTextBoxState, place:HudRectangle):GuiResult {
 	Raygui.SetControlStyle(TextBox, BaseColorPressed, nativeStyleColor(Light));
 	// raygui fills the field only while a child types, so it needs a surface of its own.
 	Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Cream));
+	ui.styleControls(size);
 	final result = field.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+	ui.styleEditorControls();
 	Raygui.SetControlStyle(TextBox, TextColorNormal, normal);
 	Raygui.SetControlStyle(TextBox, TextColorFocused, focused);
 	Raygui.SetControlStyle(TextBox, TextColorPressed, typed);
