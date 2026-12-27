@@ -28,6 +28,7 @@ import reflaxe.c.lowering.CGenericSpecialization.CGenericCallResolver;
 import reflaxe.c.lowering.CGenericSpecializationContract;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CClassIdentity;
 
 /** Module anchor for reachable program-local virtual dispatch. */
 class CBodyDispatch {
@@ -1299,27 +1300,9 @@ class CBodyDispatchCatalog {
 		final receiver = receiverClass(access.receiver);
 		final parts = [
 			methodId,
-			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : receiverIdentity(receiver)
+			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : receiver.toString()
 		];
 		return CGenericSpecializationContract.canonicalArray(parts.concat(arguments.map(argument -> argument.key)));
-	}
-
-	/**
-		Name a receiver type so that a type parameter never equals a class.
-
-		Haxe prints the `T` of a method or local function `f<T>` as `f.T`, exactly
-		like a class `T` in a package `f`. A call through the class can go straight
-		to one function while a call through the parameter needs the method table.
-		Only a name with one dot can be such a parameter, so only that name needs a
-		read of the declaration. The type parameter of a class prints the name of
-		the class first, and a package name never starts like a class name.
-	**/
-	static function receiverIdentity(receiver:Ref<ClassType>):String {
-		final path = receiver.toString();
-		final dot = path.indexOf(".");
-		if (dot == -1 || dot != path.lastIndexOf("."))
-			return path;
-		return receiver.get().kind.match(KTypeParameter(_)) ? 'type-parameter:$path' : path;
 	}
 
 	public static function isSuperReceiver(receiver:TypedExpr):Bool {
@@ -1358,9 +1341,16 @@ class CBodyDispatchCatalog {
 		return owner.get().isFinal ? "final-declaring-class" : null;
 	}
 
+	/**
+		Find the class that the source gives the receiver, or `null`.
+
+		A type parameter such as `T` in `f<T:Base<Int>>` is not a class. The object
+		can have any class that its constraint admits, so the caller must then use
+		the class that declares the method.
+	**/
 	static function receiverClass(expression:TypedExpr):Null<Ref<ClassType>> {
 		return switch TypeTools.follow(expression.t) {
-			case TInst(reference, _): reference;
+			case TInst(reference, _) if (CClassIdentity.declaredPath(reference) != null): reference;
 			case _: null;
 		};
 	}

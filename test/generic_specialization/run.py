@@ -693,6 +693,14 @@ NEGATIVE_EXPECTATIONS = {
         "Main.hx:33: characters 22-30",
         "unrelated-class-reference-conversion:OptionalBox->Box",
     ),
+    "constant_beside_class": (
+        "Main.hx:5: characters 2-13",
+        "field:mark:constant-type-argument-as-value:I3",
+    ),
+    "parameter_beside_class": (
+        "Main.hx:10: lines 10-11",
+        "TFunction(lambda-argument:value):open-class-type-parameter:pick.T",
+    ),
 }
 
 

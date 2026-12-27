@@ -280,6 +280,8 @@ class CBodyClassRegistry {
 			case KNormal:
 			case KTypeParameter(_):
 				return rejected(fail, position, '$node:open-class-type-parameter:$path');
+			case KExpr(_):
+				return rejected(fail, position, '$node:constant-type-argument-as-value:$path');
 			case _:
 				return rejected(fail, position, "" + node + ":unsupported-class-kind:" + Std.string(definition.kind) + ":" + path);
 		}

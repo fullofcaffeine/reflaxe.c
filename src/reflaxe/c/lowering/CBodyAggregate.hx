@@ -45,6 +45,7 @@ import reflaxe.c.lowering.CBodyTypedMap.CBodyTypedMapRegistry;
 import reflaxe.c.lowering.CBodyTypedMap.CPreparedBodyTypedMap;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CClassIdentity;
 import reflaxe.c.semantics.CPrimitiveSemantics;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveTypes;
@@ -1113,9 +1114,10 @@ class CBodyAggregateRegistry {
 	function cachedExactNominalValueType(type:Type):Null<CBodyValueType> {
 		return switch type {
 			case TInst(reference, parameters) if (parameters.length == 0):
-				// Compiler-owned class references expose the same declaration path without
-				// encoding the full class (including its initializer) on every cache hit.
-				final cached = exactNominalValues.get(reference.toString());
+				// The name of most classes excludes a type parameter or a constant with the
+				// same printed name, so a hit seldom encodes the full class.
+				final path = CClassIdentity.declaredPath(reference);
+				final cached = path == null ? null : exactNominalValues.get(path);
 				if (cached != null) {
 					exactNominalCacheHits++;
 				} else {
@@ -1149,15 +1151,16 @@ class CBodyAggregateRegistry {
 				if (definition.isExtern) {
 					null;
 				} else {
-					final path = definition.pack.concat([definition.name]).join(".");
-					final cached = exactNominalValues.get(path);
+					final path = CClassIdentity.declaredPath(reference);
+					final cached = path == null ? null : exactNominalValues.get(path);
 					if (cached != null) {
 						exactNominalCacheHits++;
 						cached;
 					} else {
 						final prepared = definition.isInterface ? CBodyValueType.interfaceReference(interfaceRegistry.require(reference, parameters, position,
 							sourcePath, fail, node)) : classRegistry.valueType(reference, parameters, position, ownerModule, sourcePath, fail, node);
-						exactNominalValues.set(path, prepared);
+						if (path != null)
+							exactNominalValues.set(path, prepared);
 						exactNominalCacheMisses++;
 						prepared;
 					}

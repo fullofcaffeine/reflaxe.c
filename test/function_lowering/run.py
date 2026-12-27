@@ -56,6 +56,7 @@ GENERIC_OVERRIDE = FIXTURES / "generic_override"
 GENERIC_SUPERCLASS = FIXTURES / "generic_superclass"
 INLINED_METHOD_CALLS = FIXTURES / "inlined_method_calls"
 GENERIC_ROOT_OVERRIDE = FIXTURES / "generic_root_override"
+CONSTRAINED_RECEIVERS = FIXTURES / "constrained_receivers"
 INTERFACE_OVERRIDE = FIXTURES / "interface_override"
 INTERFACE_UNCREATED_BASE = FIXTURES / "interface_uncreated_base"
 COVARIANT_RETURN = FIXTURES / "covariant_return"
@@ -1822,6 +1823,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "generic-superclass", GENERIC_SUPERCLASS, "superclass:")
         check_balanced_program(args.toolchain, "inlined-method-calls", INLINED_METHOD_CALLS, "area 23 35")
         check_balanced_program(args.toolchain, "generic-root-override", GENERIC_ROOT_OVERRIDE, "slot 3 1 10")
+        check_balanced_program(args.toolchain, "constrained-receivers", CONSTRAINED_RECEIVERS, "ask 2:21 3:30 1:4 1:9")
         check_balanced_program(args.toolchain, "interface-override", INTERFACE_OVERRIDE, "item 1:4 crate")
         check_balanced_program(args.toolchain, "interface-uncreated-base", INTERFACE_UNCREATED_BASE, "44shape:40 11line:10")
         check_balanced_program(args.toolchain, "covariant-return", COVARIANT_RETURN, "shop part1:part1part1")
