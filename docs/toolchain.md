@@ -213,6 +213,17 @@ bounded seed/interop claims.
 
 Direct Haxe/HXML use remains the compiler foundation:
 
+```sh
+haxe -lib reflaxe.c --custom-target c=build/c -main Main
+```
+
+This command writes a C project only when the compiler accepts the whole
+program. At the first unsupported signature or expression it reports `HXC1001`
+with the source position and writes no output. `c_output`, Eval, and the `hxc`
+command are not other ways to compile a user program.
+
+Inside the compiler, that command starts this sequence:
+
 ```text
 -lib reflaxe.c
 --custom-target c=<directory>

@@ -4,6 +4,28 @@
 
 One compiler pipeline serves both `portable` and `metal`. Profiles select representation policy, fallback permission, diagnostics, and runtime constraints; they do not fork the compiler.
 
+## The path from Haxe to C
+
+A program takes this path through the compiler:
+
+```text
+Haxe typed AST
+  -> target-owned semantic IR
+  -> explicit evaluation, lifetime, and cleanup edges
+  -> structured C AST
+  -> deterministic C printer
+  -> C sources, headers, runtime slices, manifests, and ABI reports
+```
+
+An *AST* (abstract syntax tree) is a program stored as a tree of typed nodes
+instead of text. The *IR* (intermediate representation) is the compiler's own
+form of the program between Haxe and C. It is named HxcIR and described in
+[the HxcIR contract](hxc-ir.md).
+
+Strict hosted C11 is the working default. Generated code must preserve Haxe
+evaluation order, avoid C undefined behavior, compile warning-clean, and remain
+deterministic across repeated builds.
+
 ## Components
 
 ```text

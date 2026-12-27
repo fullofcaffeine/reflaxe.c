@@ -213,6 +213,32 @@ storage. The same rule admits a fully initialized, complete imported struct
 such as a header-owned `struct stat`; the callee may update it during that call
 but may not retain its address.
 
+Here is that struct form from the [C import test](../test/c_import/). The Haxe
+declaration names a struct that a C header owns, and the call lends one local
+value to a C function:
+
+```haxe
+@:c.layout(c.Layout.Struct)
+@:c.name("pointlib_point")
+@:c.include("pointlib.h", c.IncludeKind.Local)
+extern class Point {
+	public var x:Coord; // a 32-bit integer, named in the C header
+	public var y:Coord;
+}
+
+PointLib.translateInPlace(c.Ref.to(inPlace), PointLib.one, PointLib.five);
+```
+
+The [generated C](../test/c_import/expected/program.c) uses the struct, the
+function, and the constants of the C header directly:
+
+```c
+struct pointlib_point *hxc_l_tmp_native_call_ref_n3 = &hxc_l_inPlace;
+pointlib_point_translate_in_place(hxc_l_tmp_native_call_ref_n3, POINTLIB_COORD_ONE, POINTLIB_COORD_FIVE);
+```
+
+The extra pointer variable is noise that we want to remove.
+
 This first contract is intentionally smaller than a general borrow checker.
 The reference cannot be stored in another Haxe value, returned, passed through
 an indirect function, made from a temporary such as `c.Ref.to(true)`, or used
