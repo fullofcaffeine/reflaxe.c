@@ -212,7 +212,7 @@ function editorRuleNestedCards(sentence:EditorRuleSentence, part:EditorRulePart)
 	Read an ID as a name.
 
 	A name of a child is the ID of its thing, for example `old-bridge`. The first part of a
-	ready-made ID says only which kind it is, and `n1` is its number.
+	ready-made ID says only which kind it is, and `n1` behind a name is its number.
 **/
 function editorThingName(id:ScenarioId):String {
 	final parts = id.text().split(".");
@@ -220,7 +220,7 @@ function editorThingName(id:ScenarioId):String {
 	var name = "";
 	for (index in first...parts.length) {
 		final part = parts[index];
-		final word = index == parts.length - 1 && isNumbered(part) ? part.substr(1) : part.split("-").join(" ");
+		final word = index > first && index == parts.length - 1 && isNumbered(part) ? part.substr(1) : part.split("-").join(" ");
 		name += name.length == 0 ? word : " " + word;
 	}
 	return name;

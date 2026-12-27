@@ -623,7 +623,9 @@ final class UiTextFitProbe {
 		for (message in [WorldUiMessage.SavedAsMessage, WorldUiMessage.FullMessage])
 			box("editor message", catalog.format(locale, message.messageId(), [number]), sentence);
 		final nameHelp = catalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), []);
-		box("object name refused", '${catalog.text(locale, UiMessage.EditorObjectNameRefused)} $nameHelp', sentence);
+		box("object name refused",
+			'${catalog.text(locale, UiMessage.EditorObjectNameRefused)} ${catalog.format(locale, EditorScreenMessage.SayThingLetters.messageId(), [])}',
+			sentence);
 		box("pick object", catalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []), sentence);
 		final panel = flowDefinitionPanelArea(width, height);
 		box("rule name title", catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []), ruleNameTitleText(panel));

@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.editor.EditorRuleCards.cutRuleName;
+import caxecraft.editor.EditorThingNames.editorShownName;
 import caxecraft.app.HudLayout.hudReplacementState;
 import caxecraft.content.CampaignManifest;
 import caxecraft.content.CampaignManifest.CampaignLevel;
@@ -293,7 +295,7 @@ function lostTalkText(catalog:RuntimeUiCatalog, locale:LocaleCursor, lost:LostTa
 
 /** Say that a talk or a rule still needs a thing that the creator just deleted. */
 function stillUsedText(catalog:RuntimeUiCatalog, locale:LocaleCursor, message:EditorScreenMessage, deleted:ScenarioId):String
-	return catalog.format(locale, message.messageId(), [shownName(deleted, HINT_NAME_LENGTH)]);
+	return catalog.format(locale, message.messageId(), [cutRuleName(editorShownName(deleted), HINT_NAME_LENGTH)]);
 
 /** Shorten a very long name for the screen; the log keeps the full name. */
 private function shownName(id:ScenarioId, longest:Int = SHOWN_NAME_LENGTH):String {

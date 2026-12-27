@@ -92,6 +92,9 @@ import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
 import caxecraft.editor.EditorRuleCards.editorRuleSentences;
 import caxecraft.editor.EditorRuleCards.editorRuleWordText;
 import caxecraft.editor.EditorRuleCards.editorThingName;
+import caxecraft.editor.EditorThingNames.editorShownName;
+import caxecraft.editor.EditorThingNames.editorThingNames;
+import caxecraft.editor.EditorThingNames.thingIdOfName;
 import caxecraft.editor.EditorRuleCards.nextEditorRuleRepeat;
 import caxecraft.editor.EditorRuleCards.withoutRuleCondition;
 import caxecraft.app.EditorPlate.EditorRuleAction;
@@ -501,6 +504,10 @@ final class CaxecraftEditorScreen {
 	var projection:Null<EditorWorldProjection>;
 	var planProjection:Null<EditorViewportProjection>;
 	var objectGizmos:Array<EditorObjectGizmo>;
+
+	/** Names of the same things for the card and the list, in the same order. */
+	var thingNames:Array<String>;
+
 	var objectVisuals:Array<EditorObjectVisual>;
 	var flowRuleCount:Int;
 	var flowRules:Array<EditorFlowRuleProjection>;
@@ -718,6 +725,7 @@ final class CaxecraftEditorScreen {
 		projection = null;
 		planProjection = null;
 		objectGizmos = [];
+		thingNames = [];
 		objectVisuals = [];
 		flowRuleCount = 0;
 		flowRules = [];
@@ -1453,8 +1461,10 @@ final class CaxecraftEditorScreen {
 	function refusalText(locale:LocaleCursor, message:UiMessage):String {
 		final text = uiCatalog.text(locale, message);
 		final name = objectName;
-		final needsNameHelp = message == UiMessage.EditorObjectNameRefused && name != null && !isValidScenarioIdText(name.text());
-		return needsNameHelp ? '$text ${uiCatalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), [])}' : text;
+		final needsNameHelp = message == UiMessage.EditorObjectNameRefused
+			&& name != null
+			&& !isValidScenarioIdText(thingIdOfName(name.text()).text());
+		return needsNameHelp ? '$text ${uiCatalog.format(locale, EditorScreenMessage.SayThingLetters.messageId(), [])}' : text;
 	}
 
 	/** Say what the next tap or key press does with the chosen tool. */
@@ -2056,7 +2066,7 @@ final class CaxecraftEditorScreen {
 			final thing = list.first + row;
 			final chosen = thing == selectedObjectIndex();
 			Raylib.DrawRectangle(place.x, place.y, place.width, place.height - 2, editorColor(chosen ? Sun : DarkBark));
-			final text = thing < objectGizmos.length ? objectGizmos[thing].id.text() : otherRulesText(locale);
+			final text = thing < objectGizmos.length ? thingNames[thing] : otherRulesText(locale);
 			ui.draw(shortEditorText(ui, text, size, place.width - 16), place.x + 8, place.y + Std.int((place.height - 2 - size) / 2) - 1, size,
 				editorColor(chosen ? Ink : Cream));
 		}
@@ -2122,7 +2132,7 @@ final class CaxecraftEditorScreen {
 		}
 		final name = objectName;
 		if (name == null)
-			ui.draw(gizmo.id.text(), card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
+			ui.draw(thingNames[index], card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
 		else {
 			final result = drawEditorField(name, card.name);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
@@ -5506,7 +5516,8 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return false;
 		}
-		final after = new ScenarioId(value);
+		// A child who types nothing new changes nothing, also when the name has a number of the list.
+		final after = value == shownThingName(before) ? before : thingIdOfName(value);
 		return switch current.mutate({baseRevision: current.revision(), mutation: Apply(RenameObject(before, after))}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
@@ -5517,10 +5528,12 @@ final class CaxecraftEditorScreen {
 				current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(after))});
 				refreshProjection(false, KeepTerrain);
 				selectObject(after);
-				objectNameTarget = after;
+				objectNameTarget = null;
+				syncObjectName(after);
 				true;
 			case MutationUnchanged(_, _):
-				objectNameRefused = false;
+				objectNameTarget = null;
+				syncObjectName(before);
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
@@ -6252,6 +6265,7 @@ final class CaxecraftEditorScreen {
 			planProjection = null;
 			editLayerY = 0;
 			objectGizmos = [];
+			thingNames = [];
 			objectVisuals = [];
 			flowRuleCount = 0;
 			flowRules = [];
@@ -6347,6 +6361,7 @@ final class CaxecraftEditorScreen {
 		};
 		if (!retainedPresentation) {
 			objectGizmos = projectObjects(draft.objects);
+			thingNames = editorThingNames([for (gizmo in objectGizmos) gizmo.id]);
 			objectVisuals = [for (object in draft.objects) objectVisualFor(contentRegistry, object)];
 			flowRuleCount = draft.flowRuleCount;
 			flowRules = draft.flowRules;
@@ -6472,18 +6487,30 @@ final class CaxecraftEditorScreen {
 		}
 	}
 
-	/** Replace the temporary object-name buffer only when selection identity changes. */
+	/** Return the name of one thing as the card and the list show it. */
+	function shownThingName(id:ScenarioId):String {
+		final index = objectIndex(id);
+		return index < 0 ? editorShownName(id) : thingNames[index];
+	}
+
+	/**
+	 * Show the name of the chosen thing in its field.
+	 *
+	 * Text that is being typed or was refused stays. Another thing can take the number of
+	 * this name away, so the name can change while the same thing is chosen.
+	 */
 	function syncObjectName(id:ScenarioId):Void {
 		final name = objectName;
 		if (name == null)
 			return;
 		final current = objectNameTarget;
-		if (current != null && current.text() == id.text())
+		final shown = shownThingName(id);
+		if (current != null && current.text() == id.text() && (objectNameIsOpen() || name.text() == shown))
 			return;
 		objectNameTarget = id;
 		objectNameRefused = false;
 		name.setEditing(false);
-		name.replace(id.text());
+		name.replace(shown);
 	}
 
 	#if caxecraft_pilot
@@ -6721,19 +6748,22 @@ final class CaxecraftEditorScreen {
 			return false;
 		final before = objectGizmos[0].id;
 		syncObjectName(before);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
-		if (requestSave() || requestSave() || name.text() != "wrong name")
+		if (requestSave() || requestSave() || name.text() != "wrong name!")
 			return false;
 		final named = switch notice {
 			case InvalidReason(UiMessage.EditorObjectNameRefused): true;
 			case _: false;
 		};
-		if (!named || !name.replace("repaired.name"))
+		if (!named || !name.replace("Mended wheel 2"))
 			return false;
 		name.setEditing(true);
-		if (!requestSave() || objectIndex(new ScenarioId("repaired.name")) < 0 || !name.replace(before.text()))
+		// A name with spaces is an ID in the level, and the field still shows the name.
+		if (!requestSave() || objectIndex(new ScenarioId("mended-wheel.n2")) < 0 || name.text() != "Mended wheel 2")
+			return false;
+		if (!name.replace(before.text()))
 			return false;
 		name.setEditing(true);
 		return requestSave() && objectIndex(before) >= 0;
@@ -6748,13 +6778,13 @@ final class CaxecraftEditorScreen {
 		final other = objectGizmos[1].id;
 		selectObject(before);
 		syncObjectName(before);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
 		selectObject(other);
 		detailsOpen = false;
 		// The next Save shows the field again, although More Details was closed.
-		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name")
+		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name!")
 			return false;
 		if (!name.replace("typed.name"))
 			return false;
@@ -6895,7 +6925,7 @@ final class CaxecraftEditorScreen {
 		// Undo leaves a refused name in its field. After Escape it removes the copy.
 		final copies = objectGizmos.length;
 		undo();
-		if (objectGizmos.length != copies || !objectNameRefused || name.text() != "wrong name")
+		if (objectGizmos.length != copies || !objectNameRefused || name.text() != "wrong name!")
 			return false;
 		restoreObjectName();
 		undo();
@@ -6940,12 +6970,12 @@ final class CaxecraftEditorScreen {
 		detailsOpen = false;
 		finishHiddenText();
 		final applied = objectIndex(new ScenarioId("typed.name"));
-		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name"))
+		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
 		finishHiddenText();
 		// A refused name brings its field back.
-		if (platePage() != CardPage || name.text() != "wrong name" || !name.replace(before.text()))
+		if (platePage() != CardPage || name.text() != "wrong name!" || !name.replace(before.text()))
 			return false;
 		return requestSave() && objectIndex(before) >= 0 && !objectNameRefused;
 	}
@@ -6957,7 +6987,7 @@ final class CaxecraftEditorScreen {
 		if (name == null || index < 0)
 			return false;
 		syncObjectName(objectGizmos[index].id);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
 		return !requestSave() && objectNameRefused;

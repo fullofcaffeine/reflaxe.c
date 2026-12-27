@@ -89,8 +89,8 @@ looks for the folder again, so it works when the folder is back.
 
 Open text fields belong to the Save. If a typed name is refused, nothing is
 saved, the typed name stays in its field, and the message names that field. If
-the name has a space, a capital, or an accent, the message also lists the allowed
-letters. When the card of the thing was closed, it opens again to show the field.
+the name has an accent or another letter that a level cannot store, the message also
+lists the allowed letters. When the card of the thing was closed, it opens again to show the field.
 
 Selecting another object also applies a typed name first. A refused name keeps
 the old object selected, so the creator can repair the name. If the field
@@ -427,6 +427,14 @@ gets the place. `EditorPlate` decides the page and computes its rows.
   wheel does the same, but it stops at both ends and turns one part at a time. The list
   opens at the chosen thing. A click on a name opens the card of that thing. When a
   rule waits for a thing, the click answers the rule instead.
+- **Names.** The card, the list, and Ivvy show a name to read and not the ID: `garden-wheel`
+  is "Garden wheel", and `editor.nia.n2` is "Nia 2". When two things would read alike, the
+  second one gets the next free number. Only the Text workspace shows IDs. The field on the
+  card still renames the thing itself: the typed name becomes its new ID, and every rule and
+  talk that names the thing follows in the same step of Undo. Spaces become dashes, large
+  letters become small, and a number stands at the end. A child can also type an ID.
+  **Known limits:** the rule cards do not count things that read alike, so there two of them
+  can have the same name. The names come from IDs, so they are not translated.
 - **The card** has the name of the thing and its sides. **Change** holds the place,
   moves, turns, the size of a trigger, copy, and delete. **Rules** holds every rule
   that names the thing. When the rules need more room than the card has, `<` and `>`

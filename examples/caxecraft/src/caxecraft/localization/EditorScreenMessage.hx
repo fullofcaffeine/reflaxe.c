@@ -72,6 +72,9 @@ enum abstract EditorScreenMessage(String) {
 	/** The field cannot hold a sentence that came from the Text workspace. */
 	var WordsLockedMessage = "editor.words.locked";
 
+	/** The letters that the name of a thing can have. */
+	var SayThingLetters = "editor.say.thing-letters";
+
 	/** The world did not take the typed sentence. */
 	var SayWordsRefused = "editor.say.words-refused";
 
@@ -154,7 +157,7 @@ function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
 			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
-			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied: 0;
+			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayThingLetters: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule |
 			SayStillInOtherRules: 1;
 		case SayPutKey: 2;
@@ -183,6 +186,7 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayRuleWithText,
 		SayRuleRemoved,
 		SayWordsCopied,
+		SayThingLetters,
 		SayOneStart,
 		SayOneCompanion,
 		CardChangeMessage,

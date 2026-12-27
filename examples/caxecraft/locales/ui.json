@@ -3006,6 +3006,13 @@
       }
     },
     {
+      "id": "editor.say.thing-letters",
+      "text": {
+        "en": "Use the letters a to z and spaces. A number goes at the end.",
+        "es-MX": "Usa letras de la a a la z, sin acentos, y espacios. El número va al final."
+      }
+    },
+    {
       "id": "editor.say.words-copied",
       "text": {
         "en": "Only this place has the new words. The other place keeps the old ones.",

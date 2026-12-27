@@ -37,6 +37,9 @@ import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
 import caxecraft.editor.EditorRuleCards.editorRuleSentences;
 import caxecraft.editor.EditorRuleCards.editorRuleWordText;
 import caxecraft.editor.EditorRuleCards.editorThingName;
+import caxecraft.editor.EditorThingNames.editorShownName;
+import caxecraft.editor.EditorThingNames.editorThingNames;
+import caxecraft.editor.EditorThingNames.thingIdOfName;
 import caxecraft.editor.EditorRuleCards.isRuleCardAsText;
 import caxecraft.editor.EditorRuleCards.nextEditorRuleRepeat;
 import caxecraft.editor.EditorRuleCards.withoutRuleCondition;
@@ -53,6 +56,7 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.ScenarioLexer;
 import caxecraft.scenario.ScenarioParser;
 import caxecraft.scenario.ScenarioWriter;
@@ -310,7 +314,7 @@ private function checkNames():Int {
 		"zone.castle-road" => "castle road",
 		"editor.bridge-switch.source.n12" => "bridge switch source 12",
 		"guide.moss.copy.n2" => "guide moss copy 2",
-		"n1" => "1",
+		"n1" => "n1",
 		"zone" => "zone",
 		"nest" => "nest"
 	];
@@ -319,7 +323,38 @@ private function checkNames():Int {
 		require(editorThingName(new ScenarioId(id)) == name, 'the ID $id reads as "${editorThingName(new ScenarioId(id))}"');
 		checks++;
 	}
-	return checks;
+	// The card and the list tell all things apart, whatever their IDs are.
+	final ids = [
+		"nia",
+		"zone.nia",
+		"editor.nia.n2",
+		"castle",
+		"zone.castle",
+		"nia.n4",
+		"editor.nia.n4"
+	];
+	final shown = editorThingNames([for (id in ids) new ScenarioId(id)]);
+	require(shown.join("|") == "Nia|Nia 3|Nia 2|Castle|Castle 2|Nia 4|Nia 5", 'things that read alike have the names $shown');
+	// A typed name becomes an ID that reads as the same name.
+	final typed = [
+		"Garden wheel" => "garden-wheel",
+		" big  old Bridge " => "big-old-bridge",
+		"Nia 2" => "nia.n2",
+		"Zone 2" => "zone.zone.n2",
+		"N5" => "n5",
+		"editor.nia.n1" => "editor.nia.n1"
+	];
+	for (name => id in typed) {
+		final made = thingIdOfName(name);
+		require(made.text() == id && isValidScenarioIdText(id), 'the name $name becomes the ID ${made.text()}');
+		if (name.indexOf(".") < 0)
+			require(editorShownName(made).toLowerCase() == [for (word in name.split(" ")) if (word.length > 0) word].join(" ").toLowerCase(),
+				'the name $name reads as ${editorShownName(made)}');
+		checks++;
+	}
+	for (name in ["", "   ", "Niña", "2 bridges", "wrong name!", "gate 2 north"])
+		require(!isValidScenarioIdText(thingIdOfName(name).text()), 'the name $name is not refused');
+	return checks + 2;
 }
 
 /** Removing one condition keeps all others, and removing the last one leaves a rule that always runs. */
