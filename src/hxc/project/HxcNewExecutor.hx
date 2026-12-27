@@ -161,7 +161,7 @@ class HxcNewExecutor implements HxcCliExecutor {
 				"Use an uppercase Haxe identifier of at most 128 characters that is not a built-in type or reserved device name.");
 		}
 		if (LICENSES.indexOf(license) < 0) {
-			usage('unsupported license identifier `$license`', 'Use one of: ${LICENSES.join(", ")}');
+			usage('unsupported license identifier `$license`', "Use one of: " + LICENSES.join(", "));
 		}
 		return new HxcNewOptions(name, kind, selectedModule, license, mode);
 	}
@@ -172,10 +172,11 @@ class HxcNewExecutor implements HxcCliExecutor {
 		if (targetExists)
 			rejectLink(target, options.name);
 		if (targetExists && !FileSystem.isDirectory(target)) {
-			conflict('target `${options.name}` exists and is not a directory', "Choose another project name or move the existing file.");
+			conflict("target `" + options.name + "` exists and is not a directory", "Choose another project name or move the existing file.");
 		}
 		if (targetExists && options.mode == HxcNewWriteMode.NewDirectory) {
-			conflict('target directory `${options.name}` already exists', "Use --merge to preserve existing files or --force to replace template-owned files.");
+			conflict("target directory `" + options.name + "` already exists",
+				"Use --merge to preserve existing files or --force to replace template-owned files.");
 		}
 
 		final rendered:Array<HxcNewRenderedFile> = [];
@@ -191,7 +192,7 @@ class HxcNewExecutor implements HxcCliExecutor {
 		}
 		rendered.sort(function(left, right) return HxcProjectConfig.compareUtf8(left.path, right.path));
 		if (rendered.length == 0) {
-			throw new HxcNewFailure(HxcCliExitCategory.Internal, "HXC-CLI-0299", 'no embedded files exist for `${options.kind}`',
+			throw new HxcNewFailure(HxcCliExitCategory.Internal, "HXC-CLI-0299", "no embedded files exist for `" + options.kind + "`",
 				"Reinstall hxc from a complete package.");
 		}
 
@@ -201,7 +202,7 @@ class HxcNewExecutor implements HxcCliExecutor {
 			if (FileSystem.exists(output)) {
 				rejectLink(output, entry.path);
 				if (FileSystem.isDirectory(output)) {
-					conflict('template file `${entry.path}` is an existing directory', "Move it, or choose another project name.");
+					conflict("template file `" + entry.path + "` is an existing directory", "Move it, or choose another project name.");
 				}
 				if (options.mode == HxcNewWriteMode.Merge)
 					preserved++;
@@ -220,7 +221,18 @@ class HxcNewExecutor implements HxcCliExecutor {
 		}
 		final suffix = preserved == 0 ? "" : '; preserved $preserved existing template file' + (preserved == 1 ? "" : "s");
 		return new HxcCliExecution(HxcCliExitCategory.Success, 0,
-			'Created ${options.kind} project `${options.name}` in ${options.name}/ (${rendered.length} template files$suffix).\n', "");
+			"Created "
+			+ options.kind
+			+ " project `"
+			+ options.name
+			+ "` in "
+			+ options.name
+			+ "/ ("
+			+ rendered.length
+			+ " template files"
+			+ suffix
+			+ ").\n",
+			"");
 	}
 
 	static function optionValue(arguments:Array<String>, index:Int, option:String):String {

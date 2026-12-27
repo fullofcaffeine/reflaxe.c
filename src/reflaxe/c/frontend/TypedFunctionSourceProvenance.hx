@@ -217,11 +217,11 @@ class TypedFunctionSourceProvenance {
 		}
 		final angleMarker = ~/\[(Arg|Local|Var) ([^<\r\n]+)<([0-9]+)>/g;
 		final angleCanonical = mapWithinLines(TypedExprTools.toString(expression, false), angleMarker, marker -> {
-			return '[${marker.matched(1)} ${marker.matched(2)}<${stable(marker.matched(3))}>';
+			return "[" + marker.matched(1) + " " + marker.matched(2) + "<" + stable(marker.matched(3)) + ">";
 		});
 		final parenthesizedMarker = ~/\[(Local|Var) ([^(\r\n]+)\(([0-9]+)\):/g;
 		return mapWithinLines(angleCanonical, parenthesizedMarker, marker -> {
-			return '[${marker.matched(1)} ${marker.matched(2)}(${stable(marker.matched(3))}):';
+			return "[" + marker.matched(1) + " " + marker.matched(2) + "(" + stable(marker.matched(3)) + "):";
 		});
 	}
 

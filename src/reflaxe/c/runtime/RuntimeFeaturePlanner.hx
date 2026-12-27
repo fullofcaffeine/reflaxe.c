@@ -261,7 +261,7 @@ class RuntimeFeaturePlanner {
 				policyViolation('runtime feature `$featureId` is native-seed evidence and cannot be selected by generated Haxe', [featureId]);
 			}
 			if (definition.environments.indexOf(request.environment) == -1) {
-				policyViolation('runtime feature `$featureId` is unavailable in environment `${request.environment}`', [featureId]);
+				policyViolation("runtime feature `" + featureId + "` is unavailable in environment `" + request.environment + "`", [featureId]);
 			}
 			if (request.runtimePolicy == CRuntimePolicy.Minimal && !definition.minimalAllowed) {
 				policyViolation('runtime feature `$featureId` is outside the minimal allowlist', [featureId]);
@@ -270,7 +270,7 @@ class RuntimeFeaturePlanner {
 		}
 		final reserved = registry.reservationByText(featureId);
 		if (reserved != null) {
-			policyViolation('runtime feature `$featureId` is reserved for ${reserved.ownerTask} and is not implemented', [featureId]);
+			policyViolation("runtime feature `" + featureId + "` is reserved for " + reserved.ownerTask + " and is not implemented", [featureId]);
 		}
 		return policyViolation('runtime feature `$featureId` is not registered', [featureId]);
 	}
@@ -318,26 +318,26 @@ class RuntimeFeaturePlanner {
 		var previous:Null<String> = null;
 		for (reason in reasons) {
 			if (!~/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.match(reason.id)) {
-				internal('runtime reason ID must be stable lowercase dotted or kebab text: `${reason.id}`');
+				internal("runtime reason ID must be stable lowercase dotted or kebab text: `" + reason.id + "`");
 			}
 			if (previous == reason.id) {
-				internal('runtime reason ID `${reason.id}` is duplicated');
+				internal("runtime reason ID `" + reason.id + "` is duplicated");
 			}
 			previous = reason.id;
-			validateStableId(reason.operationId, 'runtime reason `${reason.id}` operation');
-			validateText(reason.kind, 'runtime reason `${reason.id}` kind');
-			validateText(reason.surface, 'runtime reason `${reason.id}` typed surface');
+			validateStableId(reason.operationId, "runtime reason `" + reason.id + "` operation");
+			validateText(reason.kind, "runtime reason `" + reason.id + "` kind");
+			validateText(reason.surface, "runtime reason `" + reason.id + "` typed surface");
 			if (reason.alternative != null) {
-				validateText(reason.alternative, 'runtime reason `${reason.id}` alternative');
+				validateText(reason.alternative, "runtime reason `" + reason.id + "` alternative");
 			}
-			validateText(reason.owner.id, 'runtime reason `${reason.id}` owner');
+			validateText(reason.owner.id, "runtime reason `" + reason.id + "` owner");
 			if (reason.places.length == 0)
-				internal('runtime reason `${reason.id}` has no source place');
+				internal("runtime reason `" + reason.id + "` has no source place");
 			for (place in reason.places)
 				validateSpan(place, reason.id);
 			if (registry.definitionByText(reason.featureId.text()) == null
 				&& registry.reservationByText(reason.featureId.text()) == null) {
-				policyViolation('runtime reason `${reason.id}` requests unknown feature `${reason.featureId}`', [reason.featureId.text()]);
+				policyViolation("runtime reason `" + reason.id + "` requests unknown feature `" + reason.featureId + "`", [reason.featureId.text()]);
 			}
 		}
 		return reasons;
@@ -360,7 +360,7 @@ class RuntimeFeaturePlanner {
 			switch manual.action {
 				case RuntimeFeatureOverrideAction.Require | RuntimeFeatureOverrideAction.Forbid:
 				case _:
-					policyViolation('runtime feature `$featureId` has unknown override action `${Std.string(manual.action)}`', [featureId]);
+					policyViolation("runtime feature `" + featureId + "` has unknown override action `" + Std.string(manual.action) + "`", [featureId]);
 			}
 			if (registry.definitionByText(featureId) == null) {
 				policyViolation('manual override names unavailable runtime feature `$featureId`', [featureId]);
@@ -392,27 +392,27 @@ class RuntimeFeaturePlanner {
 		switch request.purpose {
 			case RuntimePlanningPurpose.CompilerProgram | RuntimePlanningPurpose.NativeSeedFixture:
 			case _:
-				internal('unknown runtime planning purpose `${Std.string(request.purpose)}`');
+				internal("unknown runtime planning purpose `" + Std.string(request.purpose) + "`");
 		}
 		switch request.profile {
 			case CProfile.Portable | CProfile.Metal:
 			case _:
-				internal('unknown runtime planning profile `${Std.string(request.profile)}`');
+				internal("unknown runtime planning profile `" + Std.string(request.profile) + "`");
 		}
 		switch request.environment {
 			case CEnvironment.Hosted | CEnvironment.Freestanding | CEnvironment.Wasi | CEnvironment.Emscripten:
 			case _:
-				internal('unknown runtime planning environment `${Std.string(request.environment)}`');
+				internal("unknown runtime planning environment `" + Std.string(request.environment) + "`");
 		}
 		switch request.runtimePolicy {
 			case CRuntimePolicy.Auto | CRuntimePolicy.Minimal | CRuntimePolicy.None:
 			case _:
-				internal('unknown runtime policy `${Std.string(request.runtimePolicy)}`');
+				internal("unknown runtime policy `" + Std.string(request.runtimePolicy) + "`");
 		}
 		switch request.runtimeDiagnostics {
 			case CRuntimeDiagnostics.Off | CRuntimeDiagnostics.Summary | CRuntimeDiagnostics.Warn:
 			case _:
-				internal('unknown runtime diagnostic mode `${Std.string(request.runtimeDiagnostics)}`');
+				internal("unknown runtime diagnostic mode `" + Std.string(request.runtimeDiagnostics) + "`");
 		}
 		validateText(request.runtimePolicyProvenance, "runtime policy provenance");
 		validateText(request.runtimeDiagnosticsProvenance, "runtime diagnostic provenance");
@@ -435,7 +435,7 @@ class RuntimeFeaturePlanner {
 	static function reasonRecord(reason:RuntimeRequirementReason, ownersById:Map<String, RuntimeReasonOwnerRecord>):RuntimeReasonRecord {
 		final owner = ownersById.get(reason.owner.id);
 		if (owner == null)
-			return internal('runtime reason `${reason.id}` lost its owner `${reason.owner.id}`');
+			return internal("runtime reason `" + reason.id + "` lost its owner `" + reason.owner.id + "`");
 		return {
 			id: reason.id,
 			featureId: reason.featureId.text(),
@@ -459,7 +459,7 @@ class RuntimeFeaturePlanner {
 			|| source.endColumn < 1
 			|| source.endLine == source.startLine
 			&& source.endColumn < source.startColumn) {
-			internal('runtime reason `$reasonId` has malformed source `${source.file}`');
+			internal("runtime reason `" + reasonId + "` has malformed source `" + source.file + "`");
 		}
 	}
 
@@ -538,7 +538,7 @@ class RuntimeFeaturePlanner {
 				reflaxe.c.runtime.RuntimeFeatureModel.RuntimeNoRuntimeScope.NativeSeedFixture
 			]:
 			case _:
-				internal('no-runtime evidence scope `${evidence.scope}` does not match planning purpose `${purpose}`');
+				internal("no-runtime evidence scope `" + evidence.scope + "` does not match planning purpose `" + purpose + "`");
 		}
 		for (helperId in evidence.programLocalHelpers) {
 			validateStableId(helperId, "program-local helper ID");

@@ -497,7 +497,7 @@ private class CBodyControlFlowBuilder {
 		final root = buildSequence(fn.entryBlockId, null, null, true, analysis.reachable, null);
 		for (blockId in analysis.orderedReachable) {
 			if (!planned.exists(blockId))
-				fail('structural plan for `${fn.id}` omitted reachable block `$blockId`');
+				fail("structural plan for `" + fn.id + "` omitted reachable block `" + blockId + "`");
 		}
 		final targets = [for (blockId in deferredBreakTargets.keys()) blockId];
 		targets.sort(analysis.compareBlockIds);
@@ -512,14 +512,16 @@ private class CBodyControlFlowBuilder {
 			if (current == stopBlockId)
 				return new CBodyControlFlowRegion(nodes, CFCFallthrough);
 			if (!allowed.exists(current))
-				fail('structural sequence in `${fn.id}` escaped its admitted region through `$current`'
-					+ ' [start=$startBlockId, stop=${stopBlockId == null ? "none" : stopBlockId}, loop=${loop == null ? "none" : loop.headerBlockId}]');
+				fail(("structural sequence in `" + fn.id + "` escaped its admitted region through `" + current + "`")
+					+ (" [start=" + startBlockId + ", stop=" + (stopBlockId == null ? "none" : stopBlockId) + ", loop="
+						+ (loop == null ? "none" : loop.headerBlockId) + "]"));
 			if (planned.exists(current)) {
 				final predecessors = analysis.predecessorIds(current);
 				predecessors.sort(analysis.compareBlockIds);
-				fail('structural sequence in `${fn.id}` would emit block `$current` more than once'
-					+ ' [start=$startBlockId, stop=${stopBlockId == null ? "none" : stopBlockId}, loop=${loop == null ? "none" : loop.headerBlockId}, '
-					+ 'predecessors=${predecessors.join(",")}]');
+				fail(("structural sequence in `" + fn.id + "` would emit block `" + current + "` more than once")
+					+ (" [start=" + startBlockId + ", stop=" + (stopBlockId == null ? "none" : stopBlockId) + ", loop="
+						+ (loop == null ? "none" : loop.headerBlockId) + ", ")
+					+ ("predecessors=" + predecessors.join(",") + "]"));
 			}
 
 			final naturalLoop = analysis.loopsByHeader.get(current);
@@ -663,7 +665,7 @@ private class CBodyControlFlowBuilder {
 			final trueRegion = buildSequence(trueTarget, null, loop, breakIsDirect, allowed, suppressedLoopHeader);
 			final falseRegion = buildSequence(falseTarget, null, loop, breakIsDirect, allowed, suppressedLoopHeader);
 			if (fallsThrough(trueRegion.completion) || fallsThrough(falseRegion.completion))
-				fail('reducible branch `${block.id}` in `${fn.id}` has no verified continuation');
+				fail("reducible branch `" + block.id + "` in `" + fn.id + "` has no verified continuation");
 			return {
 				node: CFNIf(block.id, conditionValueId, trueRegion, falseRegion, CBPClosed),
 				continuationBlockId: null
@@ -717,7 +719,7 @@ private class CBodyControlFlowBuilder {
 		if (join == null) {
 			for (arm in arms)
 				if (fallsThrough(arm.body.completion))
-					fail('switch `${block.id}` in `${fn.id}` has an arm without a verified completion');
+					fail("switch `" + block.id + "` in `" + fn.id + "` has an arm without a verified completion");
 		}
 		return {
 			node: tagged ? CFNTagSwitch(block.id, valueId, arms, proof) : CFNSwitch(block.id, valueId, arms, proof),
@@ -769,7 +771,7 @@ private class CBodyControlFlowBuilder {
 		final conditionPrefix = loop.headerBlockId == decision.blockId ? CBodyControlFlowRegion.empty() : buildSequence(loop.headerBlockId, decision.blockId,
 			null, true, loop.nodes, loop.headerBlockId);
 		if (!fallsThrough(conditionPrefix.completion))
-			fail('pre-test loop `${loop.headerBlockId}` in `${fn.id}` has a non-completing condition prefix');
+			fail("pre-test loop `" + loop.headerBlockId + "` in `" + fn.id + "` has a non-completing condition prefix");
 		final conditionNodes = conditionPrefix.nodes.copy();
 		claim(decision.blockId);
 		conditionNodes.push(CFNBlock(decision.blockId));
@@ -838,7 +840,13 @@ private class CBodyControlFlowBuilder {
 			});
 		};
 		if (candidates.length != 1)
-			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` has ${candidates.length} structural decisions; expected one');
+			fail("natural loop `"
+				+ loop.headerBlockId
+				+ "` in `"
+				+ fn.id
+				+ "` has "
+				+ candidates.length
+				+ " structural decisions; expected one");
 		final result = candidates[0];
 		absorbEscapeRegions(loop, result.exitBlockId);
 		final exits:Map<String, Bool> = [];
@@ -850,8 +858,14 @@ private class CBodyControlFlowBuilder {
 		exitIds.sort(analysis.compareBlockIds);
 		if (exitIds.length != 0) {
 			final details = exitIds.map(id -> describeUnownedExit(loop, id));
-			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` has unowned exits [${exitIds.join(", ")}], expected only '
-				+ '`${result.exitBlockId}` or explicit abrupt tails; ${details.join("; ")}');
+			fail(("natural loop `"
+				+ loop.headerBlockId
+				+ "` in `"
+				+ fn.id
+				+ "` has unowned exits ["
+				+ exitIds.join(", ")
+				+ "], expected only ")
+				+ ("`" + result.exitBlockId + "` or explicit abrupt tails; " + details.join("; ")));
 		}
 		return result;
 	}
@@ -871,18 +885,18 @@ private class CBodyControlFlowBuilder {
 		final terminator = requireTerminator(analysis.requireBlock(targetBlockId));
 		final shape = switch terminator.kind {
 			case IRTJump(edge):
-				'jump->${edge.targetBlockId}';
+				"jump->" + edge.targetBlockId;
 			case IRTBranch(_, whenTrue, whenFalse):
-				'branch->${whenTrue.targetBlockId},${whenFalse.targetBlockId}';
+				"branch->" + whenTrue.targetBlockId + "," + whenFalse.targetBlockId;
 			case IRTSwitch(_, cases, defaultEdge):
 				final targets = cases.map(item -> item.edge.targetBlockId);
 				targets.push(defaultEdge.targetBlockId);
-				'switch->[${targets.join(",")}]';
+				("switch->[" + targets.join(",") + "]");
 			case IRTTagSwitch(_, cases, defaultEdge):
 				final targets = cases.map(item -> item.edge.targetBlockId);
 				if (defaultEdge != null)
 					targets.push(defaultEdge.targetBlockId);
-				'tag-switch->[${targets.join(",")}]';
+				("tag-switch->[" + targets.join(",") + "]");
 			case IRTReturn(_, _):
 				"return";
 			case IRTThrow(_, _):
@@ -890,7 +904,7 @@ private class CBodyControlFlowBuilder {
 			case IRTUnreachable:
 				"unreachable";
 		};
-		return '$targetBlockId from [${owners.join(",")}] is $shape';
+		return "" + targetBlockId + " from [" + owners.join(",") + "] is " + shape;
 	}
 
 	/**
@@ -907,7 +921,11 @@ private class CBodyControlFlowBuilder {
 	**/
 	function absorbEscapeRegions(loop:CBodyNaturalLoop, exitBlockId:String):Void {
 		if (loop.nodesFrozen)
-			fail('natural loop `${loop.headerBlockId}` in `${fn.id}` was asked to absorb escape regions after its node set was frozen');
+			fail("natural loop `"
+				+ loop.headerBlockId
+				+ "` in `"
+				+ fn.id
+				+ "` was asked to absorb escape regions after its node set was frozen");
 		final absorbed:Map<String, Bool> = [];
 		var changed = true;
 		while (changed) {
@@ -1102,7 +1120,7 @@ private class CBodyControlFlowBuilder {
 
 	function claim(blockId:String):Void {
 		if (planned.exists(blockId))
-			fail('structural plan for `${fn.id}` claimed block `$blockId` twice');
+			fail("structural plan for `" + fn.id + "` claimed block `" + blockId + "` twice");
 		planned.set(blockId, true);
 	}
 
@@ -1117,7 +1135,7 @@ private class CBodyControlFlowBuilder {
 
 	static function requireTerminator(block:HxcIRBlock):HxcIRTerminator {
 		if (block.terminator == null)
-			return fail('validated block `${block.id}` lost its terminator before control-flow planning');
+			return fail("validated block `" + block.id + "` lost its terminator before control-flow planning");
 		return block.terminator;
 	}
 
@@ -1151,42 +1169,42 @@ private class CBodyControlFlowPlanValidator {
 			case CCFExceptionContinuations(targets):
 				final expected = analysis.exceptionContinuationTargets();
 				if (expected.length == 0)
-					fail('exception control-flow fallback for `${fn.id}` has no exception continuation');
+					fail("exception control-flow fallback for `" + fn.id + "` has no exception continuation");
 				if (targets.length != expected.length)
-					fail('exception control-flow fallback for `${fn.id}` has an incomplete target proof');
+					fail("exception control-flow fallback for `" + fn.id + "` has an incomplete target proof");
 				for (index in 0...targets.length)
 					if (targets[index] != expected[index])
-						fail('exception control-flow fallback for `${fn.id}` has invalid target `${targets[index]}`');
+						fail("exception control-flow fallback for `" + fn.id + "` has invalid target `" + targets[index] + "`");
 			case CCFLegacyIrreducible(entries):
 				if (analysis.irreducibleEntries.length == 0)
-					fail('legacy control-flow fallback for reducible function `${fn.id}` is not admitted');
+					fail("legacy control-flow fallback for reducible function `" + fn.id + "` is not admitted");
 				if (entries.length != analysis.irreducibleEntries.length)
-					fail('legacy control-flow fallback for `${fn.id}` has an incomplete irreducible entry proof');
+					fail("legacy control-flow fallback for `" + fn.id + "` has an incomplete irreducible entry proof");
 				for (index in 0...entries.length)
 					if (entries[index] != analysis.irreducibleEntries[index])
-						fail('legacy control-flow fallback for `${fn.id}` has invalid irreducible entry `${entries[index]}`');
+						fail("legacy control-flow fallback for `" + fn.id + "` has invalid irreducible entry `" + entries[index] + "`");
 			case CCFStructured(root, plannedDeferredBreakTargets):
 				if (analysis.irreducibleEntries.length > 0)
-					fail('structured plan for irreducible function `${fn.id}` is not admitted');
+					fail("structured plan for irreducible function `" + fn.id + "` is not admitted");
 				final orderedTargets = plannedDeferredBreakTargets.copy();
 				orderedTargets.sort(analysis.compareBlockIds);
 				for (target in orderedTargets) {
 					if (deferredBreakTargets.exists(target) || !analysis.reachable.exists(target))
-						fail('structured plan for `${fn.id}` has an invalid deferred-break target `$target`');
+						fail("structured plan for `" + fn.id + "` has an invalid deferred-break target `" + target + "`");
 					deferredBreakTargets.set(target, true);
 				}
 				validateRegion(root, null, true);
 				requireRegionEntry(root, fn.entryBlockId, fn.entryBlockId, null);
 				if (fallsThrough(root.completion))
-					fail('structured root for `${fn.id}` has no explicit completion');
+					fail("structured root for `" + fn.id + "` has no explicit completion");
 				for (blockId in analysis.orderedReachable) {
 					final count = counts.get(blockId);
 					if (count == null || count != 1)
-						fail('structured plan for `${fn.id}` covers block `$blockId` ${count == null ? 0 : count} times');
+						fail("structured plan for `" + fn.id + "` covers block `" + blockId + "` " + (count == null ? 0 : count) + " times");
 				}
 				for (target in orderedTargets)
 					if (!usedDeferredBreakTargets.exists(target))
-						fail('structured plan for `${fn.id}` declares unused deferred-break target `$target`');
+						fail("structured plan for `" + fn.id + "` declares unused deferred-break target `" + target + "`");
 		}
 	}
 
@@ -1207,7 +1225,7 @@ private class CBodyControlFlowPlanValidator {
 				final targets = switch requireTerminator(block).kind {
 					case IRTBranch(actual, whenTrueEdge, whenFalseEdge) if (actual == conditionValueId):
 						{whenTrue: whenTrueEdge.targetBlockId, whenFalse: whenFalseEdge.targetBlockId};
-					case _: fail('if region `$blockId` in `${fn.id}` no longer matches its HxcIR branch');
+					case _: fail("if region `" + blockId + "` in `" + fn.id + "` no longer matches its HxcIR branch");
 				};
 				analysis.requireValueAtTerminator(block, conditionValueId);
 				validateRegion(whenTrue, loop, breakIsDirect);
@@ -1215,37 +1233,37 @@ private class CBodyControlFlowPlanValidator {
 				switch proof {
 					case CBPPostDominator(joinBlockId):
 						if (analysis.immediatePostDominator(blockId) != joinBlockId)
-							fail('if region `$blockId` in `${fn.id}` lost post-dominator `$joinBlockId`');
+							fail("if region `" + blockId + "` in `" + fn.id + "` lost post-dominator `" + joinBlockId + "`");
 						requireRegionEntry(whenTrue, targets.whenTrue, blockId, joinBlockId);
 						requireRegionEntry(whenFalse, targets.whenFalse, blockId, joinBlockId);
 						requireRegionFallthrough(whenTrue, joinBlockId, blockId);
 						requireRegionFallthrough(whenFalse, joinBlockId, blockId);
 					case CBPNormalJoin(joinBlockId):
 						if (!isNormalOrBoundaryJoin(joinBlockId, [targets.whenTrue, targets.whenFalse], loop))
-							fail('if region `$blockId` in `${fn.id}` lost normal join `$joinBlockId`');
+							fail("if region `" + blockId + "` in `" + fn.id + "` lost normal join `" + joinBlockId + "`");
 						requireRegionEntry(whenTrue, targets.whenTrue, blockId, joinBlockId);
 						requireRegionEntry(whenFalse, targets.whenFalse, blockId, joinBlockId);
 						requireRegionFallthrough(whenTrue, joinBlockId, blockId);
 						requireRegionFallthrough(whenFalse, joinBlockId, blockId);
 					case CBPTrueEscape(continuationBlockId):
 						if (continuationBlockId != targets.whenFalse)
-							fail('if region `$blockId` in `${fn.id}` has a false continuation that is not its HxcIR edge');
+							fail("if region `" + blockId + "` in `" + fn.id + "` has a false continuation that is not its HxcIR edge");
 						if (fallsThrough(whenTrue.completion))
-							fail('if region `$blockId` in `${fn.id}` claims a falling-through true escape');
+							fail("if region `" + blockId + "` in `" + fn.id + "` claims a falling-through true escape");
 						requireRegionEntry(whenTrue, targets.whenTrue, blockId, continuationBlockId);
 						requireRegionEntry(whenFalse, targets.whenFalse, blockId, continuationBlockId);
 						requireRegionFallthrough(whenFalse, continuationBlockId, blockId);
 					case CBPFalseEscape(continuationBlockId):
 						if (continuationBlockId != targets.whenTrue)
-							fail('if region `$blockId` in `${fn.id}` has a true continuation that is not its HxcIR edge');
+							fail("if region `" + blockId + "` in `" + fn.id + "` has a true continuation that is not its HxcIR edge");
 						if (fallsThrough(whenFalse.completion))
-							fail('if region `$blockId` in `${fn.id}` claims a falling-through false escape');
+							fail("if region `" + blockId + "` in `" + fn.id + "` claims a falling-through false escape");
 						requireRegionEntry(whenTrue, targets.whenTrue, blockId, continuationBlockId);
 						requireRegionEntry(whenFalse, targets.whenFalse, blockId, continuationBlockId);
 						requireRegionFallthrough(whenTrue, continuationBlockId, blockId);
 					case CBPClosed:
 						if (fallsThrough(whenTrue.completion) || fallsThrough(whenFalse.completion))
-							fail('closed if region `$blockId` in `${fn.id}` has a falling-through arm');
+							fail("closed if region `" + blockId + "` in `" + fn.id + "` has a falling-through arm");
 						requireRegionEntry(whenTrue, targets.whenTrue, blockId, null);
 						requireRegionEntry(whenFalse, targets.whenFalse, blockId, null);
 				}
@@ -1264,19 +1282,19 @@ private class CBodyControlFlowPlanValidator {
 			body:CBodyControlFlowRegion, exitBlockId:String, postTest:Bool):Void {
 		final optionalLoop = analysis.loopsByHeader.get(headerBlockId);
 		if (optionalLoop == null)
-			return fail('loop region `$headerBlockId` in `${fn.id}` lost its natural-loop proof');
+			return fail("loop region `" + headerBlockId + "` in `" + fn.id + "` lost its natural-loop proof");
 		final naturalLoop:CBodyNaturalLoop = optionalLoop;
 		if (!naturalLoop.nodes.exists(decisionBlockId))
-			fail('loop region `$headerBlockId` in `${fn.id}` lost decision `$decisionBlockId`');
+			fail("loop region `" + headerBlockId + "` in `" + fn.id + "` lost decision `" + decisionBlockId + "`");
 		final decision = analysis.requireBlock(decisionBlockId);
 		final insideBlockId = switch requireTerminator(decision).kind {
 			case IRTBranch(actual, whenTrue, whenFalse)
 				if (actual == conditionValueId && (continuesWhenTrue ? whenFalse.targetBlockId : whenTrue.targetBlockId) == exitBlockId):
 				continuesWhenTrue ? whenTrue.targetBlockId : whenFalse.targetBlockId;
-			case _: fail('loop decision `$decisionBlockId` in `${fn.id}` no longer owns exit `$exitBlockId`');
+			case _: fail("loop decision `" + decisionBlockId + "` in `" + fn.id + "` no longer owns exit `" + exitBlockId + "`");
 		};
 		if (!naturalLoop.nodes.exists(insideBlockId) || (postTest && insideBlockId != headerBlockId))
-			fail('loop decision `$decisionBlockId` in `${fn.id}` no longer enters its natural loop');
+			fail("loop decision `" + decisionBlockId + "` in `" + fn.id + "` no longer enters its natural loop");
 		analysis.requireValueAtTerminator(decision, conditionValueId);
 		final context:CBodyLoopContext = {
 			headerBlockId: headerBlockId,
@@ -1287,7 +1305,7 @@ private class CBodyControlFlowPlanValidator {
 		validateRegion(condition, context, true);
 		validateRegion(body, context, true);
 		if (!fallsThrough(condition.completion))
-			fail('loop condition `$decisionBlockId` in `${fn.id}` does not reach its owned decision');
+			fail("loop condition `" + decisionBlockId + "` in `" + fn.id + "` does not reach its owned decision");
 		requireRegionEntry(condition, postTest ? decisionBlockId : headerBlockId, decisionBlockId, null);
 		requireRegionEntry(body, postTest ? headerBlockId : insideBlockId, decisionBlockId, postTest ? decisionBlockId : headerBlockId);
 		if (fallsThrough(body.completion))
@@ -1314,34 +1332,34 @@ private class CBodyControlFlowPlanValidator {
 			case _: false;
 		};
 		if (!matches)
-			fail('switch region `$blockId` in `${fn.id}` no longer matches its HxcIR terminator');
+			fail("switch region `" + blockId + "` in `" + fn.id + "` no longer matches its HxcIR terminator");
 		analysis.requireValueAtTerminator(block, valueId);
 		if (arms.length != expected.length)
-			fail('switch region `$blockId` in `${fn.id}` has ${arms.length} arms, expected ${expected.length}');
+			fail("switch region `" + blockId + "` in `" + fn.id + "` has " + arms.length + " arms, expected " + expected.length);
 		for (index in 0...arms.length) {
 			final arm = arms[index];
 			final expectedArm = expected[index];
 			if (arm.targetBlockId != expectedArm.targetBlockId || arm.labels.length != expectedArm.labels.length)
-				fail('switch region `$blockId` in `${fn.id}` has a target/label shape that differs from HxcIR');
+				fail("switch region `" + blockId + "` in `" + fn.id + "` has a target/label shape that differs from HxcIR");
 			for (labelIndex in 0...arm.labels.length)
 				if (!sameSwitchLabel(arm.labels[labelIndex], expectedArm.labels[labelIndex]))
-					fail('switch region `$blockId` in `${fn.id}` has a label that differs from HxcIR');
+					fail("switch region `" + blockId + "` in `" + fn.id + "` has a label that differs from HxcIR");
 			validateRegion(arm.body, loop, false);
 		}
 		var join:Null<String> = null;
 		switch proof {
 			case CSPPostDominator(joinBlockId):
 				if (analysis.immediatePostDominator(blockId) != joinBlockId)
-					fail('switch region `$blockId` in `${fn.id}` lost post-dominator `$joinBlockId`');
+					fail("switch region `" + blockId + "` in `" + fn.id + "` lost post-dominator `" + joinBlockId + "`");
 				join = joinBlockId;
 			case CSPNormalJoin(joinBlockId):
 				if (!isNormalOrBoundaryJoin(joinBlockId, arms.map(arm -> arm.targetBlockId), loop))
-					fail('switch region `$blockId` in `${fn.id}` lost normal join `$joinBlockId`');
+					fail("switch region `" + blockId + "` in `" + fn.id + "` lost normal join `" + joinBlockId + "`");
 				join = joinBlockId;
 			case CSPClosed:
 				for (arm in arms)
 					if (fallsThrough(arm.body.completion))
-						fail('closed switch region `$blockId` in `${fn.id}` has a falling-through arm');
+						fail("closed switch region `" + blockId + "` in `" + fn.id + "` has a falling-through arm");
 		}
 		for (arm in arms)
 			requireRegionEntry(arm.body, arm.targetBlockId, blockId, join);
@@ -1367,18 +1385,19 @@ private class CBodyControlFlowPlanValidator {
 				requireCompletion(ownerBlockId, completion, kind -> kind == IRTUnreachable);
 			case CFCBreak(ownerBlockId, targetBlockId):
 				if (loop == null || !breakIsDirect || loop.breakTargetBlockId != targetBlockId)
-					fail('structured break `$ownerBlockId` -> `$targetBlockId` in `${fn.id}` is outside its proven loop');
+					fail("structured break `" + ownerBlockId + "` -> `" + targetBlockId + "` in `" + fn.id + "` is outside its proven loop");
 				requireEdgeCompletion(ownerBlockId, targetBlockId);
 			case CFCContinue(ownerBlockId, targetBlockId):
 				if (loop == null || loop.continueTargetBlockId == null || loop.continueTargetBlockId != targetBlockId)
-					fail('structured continue `$ownerBlockId` -> `$targetBlockId` in `${fn.id}` is outside its proven loop');
+					fail("structured continue `" + ownerBlockId + "` -> `" + targetBlockId + "` in `" + fn.id + "` is outside its proven loop");
 				requireEdgeCompletion(ownerBlockId, targetBlockId);
 			case CFCSharedAbrupt(ownerBlockId, targetBlockId):
 				requireEdgeCompletion(ownerBlockId, targetBlockId);
 				switch requireTerminator(analysis.requireBlock(targetBlockId)).kind {
 					case IRTReturn(_, _) | IRTThrow(_, _) | IRTUnreachable:
 					case _:
-						fail('shared abrupt completion `$ownerBlockId` -> `$targetBlockId` in `${fn.id}` reaches a normally continuing target');
+						fail("shared abrupt completion `" + ownerBlockId + "` -> `" + targetBlockId + "` in `" + fn.id
+							+ "` reaches a normally continuing target");
 				}
 				// Several mutually exclusive completions may render the same
 				// abrupt tail, but it remains one HxcIR block with one semantic
@@ -1394,7 +1413,7 @@ private class CBodyControlFlowPlanValidator {
 					|| breakIsDirect
 					|| loop.breakTargetBlockId != targetBlockId
 					|| !deferredBreakTargets.exists(targetBlockId))
-					fail('deferred break `$ownerBlockId` -> `$targetBlockId` in `${fn.id}` has no admitted loop owner');
+					fail("deferred break `" + ownerBlockId + "` -> `" + targetBlockId + "` in `" + fn.id + "` has no admitted loop owner");
 				usedDeferredBreakTargets.set(targetBlockId, true);
 				requireEdgeCompletion(ownerBlockId, targetBlockId);
 		}
@@ -1431,7 +1450,7 @@ private class CBodyControlFlowPlanValidator {
 		} else {
 			final naturalLoop = analysis.loopsByHeader.get(loop.headerBlockId);
 			if (naturalLoop == null)
-				return fail('normal-join validation in `${fn.id}` lost loop `${loop.headerBlockId}`');
+				return fail("normal-join validation in `" + fn.id + "` lost loop `" + loop.headerBlockId + "`");
 			naturalLoop.nodes;
 		};
 		return loop != null
@@ -1442,7 +1461,7 @@ private class CBodyControlFlowPlanValidator {
 	function requireRegionEntry(region:CBodyControlFlowRegion, expectedBlockId:String, ownerBlockId:String, fallthroughTarget:Null<String>):Void {
 		if (region.nodes.length > 0) {
 			if (nodeEntryBlockId(region.nodes[0]) != expectedBlockId)
-				fail('region owned by `$ownerBlockId` in `${fn.id}` does not begin at HxcIR edge `$expectedBlockId`');
+				fail("region owned by `" + ownerBlockId + "` in `" + fn.id + "` does not begin at HxcIR edge `" + expectedBlockId + "`");
 			return;
 		}
 		final matches = switch region.completion {
@@ -1452,7 +1471,13 @@ private class CBodyControlFlowPlanValidator {
 			case _: false;
 		};
 		if (!matches)
-			fail('empty region owned by `$ownerBlockId` in `${fn.id}` does not represent HxcIR edge `$expectedBlockId`');
+			fail("empty region owned by `"
+				+ ownerBlockId
+				+ "` in `"
+				+ fn.id
+				+ "` does not represent HxcIR edge `"
+				+ expectedBlockId
+				+ "`");
 	}
 
 	function validateRegionSequence(region:CBodyControlFlowRegion):Void {
@@ -1461,7 +1486,7 @@ private class CBodyControlFlowPlanValidator {
 				requireNodeContinuation(region.nodes[index], nodeEntryBlockId(region.nodes[index + 1]));
 		if (region.nodes.length == 0) {
 			if (region.completion == CFCClosed)
-				fail('structured region in `${fn.id}` is empty but claims closed completion');
+				fail("structured region in `" + fn.id + "` is empty but claims closed completion");
 			return;
 		}
 		final last = region.nodes[region.nodes.length - 1];
@@ -1469,7 +1494,7 @@ private class CBodyControlFlowPlanValidator {
 			case CFCFallthrough:
 			case CFCClosed:
 				if (nodeContinuation(last) != null)
-					fail('closed structured region in `${fn.id}` retains a normal continuation');
+					fail("closed structured region in `" + fn.id + "` retains a normal continuation");
 			case CFCReturn(ownerBlockId) | CFCThrow(ownerBlockId) | CFCUnreachable(ownerBlockId):
 				requireLastBlockOwner(last, ownerBlockId);
 			case CFCBreak(ownerBlockId, targetBlockId) | CFCContinue(ownerBlockId, targetBlockId) | CFCSharedAbrupt(ownerBlockId, targetBlockId) |
@@ -1485,7 +1510,7 @@ private class CBodyControlFlowPlanValidator {
 		if (region.nodes.length > 0) {
 			requireNodeContinuation(region.nodes[region.nodes.length - 1], targetBlockId);
 		} else if (targetBlockId == ownerBlockId) {
-			fail('empty region in `${fn.id}` cannot fall through to its own owner `$ownerBlockId`');
+			fail("empty region in `" + fn.id + "` cannot fall through to its own owner `" + ownerBlockId + "`");
 		}
 	}
 
@@ -1493,7 +1518,15 @@ private class CBodyControlFlowPlanValidator {
 		final actual = nodeContinuation(node);
 		final actualLabel = actual == null ? "none" : actual;
 		if (actual != expectedBlockId)
-			fail('structured node `${nodeEntryBlockId(node)}` in `${fn.id}` continues to `$actualLabel`, expected `$expectedBlockId`');
+			fail("structured node `"
+				+ nodeEntryBlockId(node)
+				+ "` in `"
+				+ fn.id
+				+ "` continues to `"
+				+ actualLabel
+				+ "`, expected `"
+				+ expectedBlockId
+				+ "`");
 	}
 
 	function nodeContinuation(node:CBodyControlFlowNode):Null<String>
@@ -1518,7 +1551,7 @@ private class CBodyControlFlowPlanValidator {
 		switch node {
 			case CFNBlock(blockId) if (blockId == ownerBlockId):
 			case _:
-				fail('structured completion owner `$ownerBlockId` in `${fn.id}` is not the region final HxcIR block');
+				fail("structured completion owner `" + ownerBlockId + "` in `" + fn.id + "` is not the region final HxcIR block");
 		}
 	}
 
@@ -1562,12 +1595,12 @@ private class CBodyControlFlowPlanValidator {
 	function requireCompletion(ownerBlockId:String, completion:CBodyControlFlowCompletion, accepts:HxcIRTerminatorKind->Bool):Void {
 		final block = analysis.requireBlock(ownerBlockId);
 		if (!accepts(requireTerminator(block).kind))
-			fail('completion `$completion` in `${fn.id}` does not match owner block `$ownerBlockId`');
+			fail("completion `" + completion + "` in `" + fn.id + "` does not match owner block `" + ownerBlockId + "`");
 	}
 
 	function requireEdgeCompletion(ownerBlockId:String, targetBlockId:String):Void {
 		if (analysis.successors(ownerBlockId).indexOf(targetBlockId) == -1)
-			fail('structured escape `$ownerBlockId` -> `$targetBlockId` in `${fn.id}` is not an HxcIR edge');
+			fail("structured escape `" + ownerBlockId + "` -> `" + targetBlockId + "` in `" + fn.id + "` is not an HxcIR edge");
 	}
 
 	function count(blockId:String):Void {
@@ -1581,7 +1614,7 @@ private class CBodyControlFlowPlanValidator {
 
 	static function requireTerminator(block:HxcIRBlock):HxcIRTerminator {
 		if (block.terminator == null)
-			return fail('validated block `${block.id}` lost its terminator before plan validation');
+			return fail("validated block `" + block.id + "` lost its terminator before plan validation");
 		return block.terminator;
 	}
 
@@ -1703,7 +1736,7 @@ private class CBodyControlFlowAnalysis {
 		#end
 		for (index => block in fn.blocks) {
 			if (blocks.exists(block.id))
-				fail('control-flow analysis for `${fn.id}` received duplicate block `${block.id}`');
+				fail("control-flow analysis for `" + fn.id + "` received duplicate block `" + block.id + "`");
 			blocks.set(block.id, block);
 			blockOrder.set(block.id, index);
 			predecessors.set(block.id, []);
@@ -1733,13 +1766,13 @@ private class CBodyControlFlowAnalysis {
 
 	public function requireAdmittedGraph():Void {
 		if (fn.blocks.length == 0 || fn.blocks[0].id != fn.entryBlockId)
-			fail('control-flow planning requires entry-first blocks in `${fn.id}`');
+			fail("control-flow planning requires entry-first blocks in `" + fn.id + "`");
 		if (orderedReachable.length != fn.blocks.length)
-			fail('control-flow planning for `${fn.id}` rejects unreachable HxcIR blocks');
+			fail("control-flow planning for `" + fn.id + "` rejects unreachable HxcIR blocks");
 		for (blockId in orderedReachable) {
 			final block = requireBlock(blockId);
 			if (block.parameters.length != 0)
-				fail('control-flow planning for `${fn.id}` does not admit block parameters at `$blockId`');
+				fail("control-flow planning for `" + fn.id + "` does not admit block parameters at `" + blockId + "`");
 			for (instruction in block.instructions)
 				requireAdmittedInstructionFailure(block, instruction);
 			final terminator = requireBlockTerminator(block);
@@ -1788,22 +1821,29 @@ private class CBodyControlFlowAnalysis {
 			return;
 		switch failure.target {
 			case IRFTBlock(targetBlockId):
-				fail('control-flow planning for `${fn.id}` does not yet admit instruction failure edge `${block.id}`/`${instruction.id}` -> `$targetBlockId`');
+				fail("control-flow planning for `" + fn.id + "` does not yet admit instruction failure edge `" + block.id + "`/`" + instruction.id
+					+ "` -> `" + targetBlockId + "`");
 			case IRFTPropagate | IRFTUnwind | IRFTAbort:
 		}
 	}
 
 	public function requirePlainEdge(edge:HxcIRBlockEdge, ownerBlockId:String):Void {
 		if (edge.arguments.length != 0 || edge.cleanup.length != 0)
-			fail('structural edge `$ownerBlockId` -> `${edge.targetBlockId}` in `${fn.id}` carries block arguments or cleanup');
+			fail("structural edge `"
+				+ ownerBlockId
+				+ "` -> `"
+				+ edge.targetBlockId
+				+ "` in `"
+				+ fn.id
+				+ "` carries block arguments or cleanup");
 		if (!blocks.exists(edge.targetBlockId))
-			fail('structural edge `$ownerBlockId` in `${fn.id}` targets unknown block `${edge.targetBlockId}`');
+			fail("structural edge `" + ownerBlockId + "` in `" + fn.id + "` targets unknown block `" + edge.targetBlockId + "`");
 	}
 
 	public function requireBlock(blockId:String):HxcIRBlock {
 		final block = blocks.get(blockId);
 		if (block == null)
-			return fail('control-flow plan for `${fn.id}` refers to unknown block `$blockId`');
+			return fail("control-flow plan for `" + fn.id + "` refers to unknown block `" + blockId + "`");
 		return block;
 	}
 
@@ -1811,7 +1851,7 @@ private class CBodyControlFlowAnalysis {
 		final block = requireBlock(blockId);
 		final result = successorsByBlock.get(block.id);
 		if (result == null)
-			return fail('control-flow analysis for `${fn.id}` lost successor set `$blockId`');
+			return fail("control-flow analysis for `" + fn.id + "` lost successor set `" + blockId + "`");
 		return result;
 	}
 
@@ -1890,7 +1930,7 @@ private class CBodyControlFlowAnalysis {
 		for (instruction in block.instructions)
 			if (instruction.result != null && instruction.result.id == valueId)
 				return;
-		fail('terminator in `${fn.id}` block `${block.id}` cannot resolve value `$valueId` locally');
+		fail("terminator in `" + fn.id + "` block `" + block.id + "` cannot resolve value `" + valueId + "` locally");
 	}
 
 	/**
@@ -2065,7 +2105,7 @@ private class CBodyControlFlowAnalysis {
 			return true;
 		normalJoinCandidateProofs++;
 		if (reachesCandidate.length != starts.length)
-			return fail('normal-join proof in `${fn.id}` has ${reachesCandidate.length} reach facts for ${starts.length} starts');
+			return fail("normal-join proof in `" + fn.id + "` has " + reachesCandidate.length + " reach facts for " + starts.length + " starts");
 		if (!allowed.exists(candidate) || escapeTargets.exists(candidate))
 			return false;
 		var candidateReachCount = 0;
@@ -2409,7 +2449,7 @@ private class CBodyControlFlowAnalysis {
 				}
 		}
 		if (found == null)
-			return fail('normal-join proof in `${fn.id}` received an allowed region that is neither the reachable set nor a frozen loop');
+			return fail("normal-join proof in `" + fn.id + "` received an allowed region that is neither the reachable set nor a frozen loop");
 		lastRegionFacts = found;
 		return found;
 	}
@@ -2450,7 +2490,7 @@ private class CBodyControlFlowAnalysis {
 	function continuationIndex(facts:CBodyRegionFacts, escapeTargets:Map<String, Bool>):CBodyContinuationIndex {
 		final escapeIds = [for (blockId in escapeTargets.keys()) blockId];
 		escapeIds.sort((left, right) -> left < right ? -1 : (left > right ? 1 : 0));
-		final key = [for (blockId in escapeIds) '${blockId.length}:$blockId'].join("");
+		final key = [for (blockId in escapeIds) ("" + blockId.length + ":" + blockId)].join("");
 		final known = facts.continuationIndexByEscapes.get(key);
 		if (known != null)
 			return known;
@@ -2493,7 +2533,8 @@ private class CBodyControlFlowAnalysis {
 					if (targetComponent == null || targetComponent == componentIndex)
 						continue;
 					if (targetComponent > componentIndex)
-						return fail('continuation index for `${fn.id}` found component $componentIndex reaching later component $targetComponent');
+						return fail("continuation index for `" + fn.id + "` found component " + componentIndex + " reaching later component " +
+							targetComponent);
 					low = minInt(low, lowByComponent[targetComponent]);
 				}
 			lowByComponent.push(low);
@@ -2775,7 +2816,7 @@ private class CBodyControlFlowAnalysis {
 			final current = pending[index++];
 			final distance = distances.get(current);
 			if (distance == null)
-				return fail('normal-join distance in `${fn.id}` lost block `$current`');
+				return fail("normal-join distance in `" + fn.id + "` lost block `" + current + "`");
 			for (target in successors(current)) {
 				if (allowed.exists(target) && !escapeTargets.exists(target) && !distances.exists(target)) {
 					distances.set(target, distance + 1);
@@ -2806,7 +2847,7 @@ private class CBodyControlFlowAnalysis {
 
 	function computeReachability():Void {
 		if (!blocks.exists(fn.entryBlockId))
-			fail('control-flow analysis for `${fn.id}` cannot find entry `${fn.entryBlockId}`');
+			fail("control-flow analysis for `" + fn.id + "` cannot find entry `" + fn.entryBlockId + "`");
 		final pending:Array<String> = [fn.entryBlockId];
 		var index = 0;
 		while (index < pending.length) {
@@ -2848,14 +2889,14 @@ private class CBodyControlFlowAnalysis {
 	function requirePredecessors(blockId:String):Array<String> {
 		final values = predecessors.get(blockId);
 		if (values == null)
-			return fail('control-flow analysis for `${fn.id}` lost predecessor set `$blockId`');
+			return fail("control-flow analysis for `" + fn.id + "` lost predecessor set `" + blockId + "`");
 		return values;
 	}
 
 	function requireBlockTerminator(block:HxcIRBlock):HxcIRTerminator {
 		final value = block.terminator;
 		if (value == null)
-			return fail('control-flow planning for `${fn.id}` received unterminated block `${block.id}`');
+			return fail("control-flow planning for `" + fn.id + "` received unterminated block `" + block.id + "`");
 		return value;
 	}
 
@@ -3557,7 +3598,7 @@ private class CBodyContinuation {
 		this.candidate = candidate;
 		final component = index.componentByBlock.get(candidate);
 		if (component == null)
-			throw new CBodyEmissionError('continuation candidate `$candidate` in `${analysis.fn.id}` is outside its region or is an escape target');
+			throw new CBodyEmissionError("continuation candidate `" + candidate + "` in `" + analysis.fn.id + "` is outside its region or is an escape target");
 		candidateComponent = component;
 		bound = component;
 	}

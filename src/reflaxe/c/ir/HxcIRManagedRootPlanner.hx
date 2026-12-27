@@ -33,7 +33,7 @@ class HxcIRManagedRootPlanner {
 		for (module in program.modules)
 			for (fn in module.functions) {
 				if (fn.managedRoots == null)
-					throw new HxcIRManagedRootPlanningError('function `${fn.id}` has no schema-28 managed-root list');
+					throw new HxcIRManagedRootPlanningError("function `" + fn.id + "` has no schema-28 managed-root list");
 				fn.managedRoots.resize(0);
 				var ordinal = 0;
 				for (parameter in fn.parameters)
@@ -42,7 +42,8 @@ class HxcIRManagedRootPlanner {
 				for (block in fn.blocks) {
 					for (parameter in block.parameters)
 						if (paths.collect(parameter.type).length > 0)
-							throw new HxcIRManagedRootPlanningError('function `${fn.id}` block `${block.id}` has managed parameter `${parameter.id}`; edge-owned root updates are not admitted yet');
+							throw new HxcIRManagedRootPlanningError("function `" + fn.id + "` block `" + block.id + "` has managed parameter `"
+								+ parameter.id + "`; edge-owned root updates are not admitted yet");
 					for (instruction in block.instructions)
 						if (instruction.result != null)
 							for (path in paths.collect(instruction.result.type))

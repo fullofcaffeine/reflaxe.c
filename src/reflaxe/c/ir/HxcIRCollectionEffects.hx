@@ -247,7 +247,7 @@ class HxcIRCollectionEffects {
 						if (!onCall(target, instruction.source))
 							return;
 					case Possible(reason):
-						onPossible('instruction `${instruction.id}` $reason', instruction.source);
+						onPossible("instruction `" + instruction.id + "` " + reason, instruction.source);
 						return;
 				}
 			final atEnd = terminatorObstacle(block);
@@ -272,7 +272,7 @@ class HxcIRCollectionEffects {
 					case IRCAFinally(_): false;
 				};
 				if (!safe)
-					return {reason: 'cleanup `${action.id}` is not known to be collection-free', source: action.source};
+					return {reason: "cleanup `" + action.id + "` is not known to be collection-free", source: action.source};
 			}
 		return null;
 	}
@@ -281,9 +281,9 @@ class HxcIRCollectionEffects {
 	static function terminatorObstacle(block:HxcIRBlock):Null<HxcIRCollectionObstacle> {
 		final terminator = block.terminator;
 		if (terminator == null)
-			return {reason: 'block `${block.id}` has no terminator', source: block.source};
+			return {reason: "block `" + block.id + "` has no terminator", source: block.source};
 		return switch terminator.kind {
-			case IRTThrow(_, _): {reason: 'block `${block.id}` throws', source: terminator.source};
+			case IRTThrow(_, _): {reason: "block `" + block.id + "` throws", source: terminator.source};
 			case IRTJump(_) | IRTBranch(_, _, _) | IRTSwitch(_, _, _) | IRTTagSwitch(_, _, _) | IRTReturn(_, _) | IRTUnreachable: null;
 		};
 	}

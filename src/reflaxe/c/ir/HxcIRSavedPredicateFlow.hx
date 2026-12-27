@@ -51,7 +51,7 @@ class HxcIRSavedPredicateFlow {
 		// exposure's block table by the same slot numbers, so both must be the
 		// one block graph (internal invariant; never reached from input).
 		if (exposure.graph != graph.graph)
-			throw new haxe.Exception('saved-predicate flow in `${fn.id}`: the exposure and the control-flow facts use different block graphs');
+			throw new haxe.Exception("saved-predicate flow in `" + fn.id + "`: the exposure and the control-flow facts use different block graphs");
 		solveForward(graph.graph, new PredicateProblem(exposure, new PredicateSlots(fn, exposure), fields), IRFSAcyclicCut);
 	}
 

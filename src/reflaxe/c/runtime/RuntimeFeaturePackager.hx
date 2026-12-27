@@ -59,7 +59,11 @@ class RuntimeFeaturePackager {
 	public function packageFiles(plan:RuntimeFeaturePlanSnapshot, source:RuntimeArtifactSource):Array<GeneratedFile> {
 		if (plan.schemaVersion != RuntimeFeaturePlanner.PLAN_SCHEMA_VERSION || plan.algorithm != RuntimeFeaturePlanner.PLAN_ALGORITHM) {
 			throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError,
-				'cannot package runtime plan schema `${plan.schemaVersion}` algorithm `${plan.algorithm}`');
+				"cannot package runtime plan schema `"
+				+ plan.schemaVersion
+				+ "` algorithm `"
+				+ plan.algorithm
+				+ "`");
 		}
 		if (plan.features.length == 0) {
 			if (plan.status != RuntimeFeaturePlanStatus.RuntimeFree || plan.artifactDetails.length != 0 || plan.artifacts.length != 0) {
@@ -78,7 +82,7 @@ class RuntimeFeaturePackager {
 		final expectedStatus = switch plan.planPurpose {
 			case RuntimePlanningPurpose.CompilerProgram: RuntimeFeaturePlanStatus.RuntimeFeatures;
 			case RuntimePlanningPurpose.NativeSeedFixture: RuntimeFeaturePlanStatus.NativeSeedFeatures;
-			case _: invalid('runtime package plan has unknown purpose `${Std.string(plan.planPurpose)}`');
+			case _: invalid("runtime package plan has unknown purpose `" + Std.string(plan.planPurpose) + "`");
 		};
 		if (plan.status != expectedStatus || plan.noRuntimeProof != null) {
 			invalid("runtime-using package plan has an inconsistent status or no-runtime proof");
@@ -89,12 +93,16 @@ class RuntimeFeaturePackager {
 			final contents = source.read(artifact.sourcePath);
 			if (contents == null) {
 				throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError,
-					'selected runtime artifact `${artifact.sourcePath}` for `${artifact.featureId}` is unavailable', [artifact.featureId]);
+					"selected runtime artifact `"
+					+ artifact.sourcePath
+					+ "` for `"
+					+ artifact.featureId
+					+ "` is unavailable", [artifact.featureId]);
 			}
 			final actualSha256 = sha256Hex(Bytes.ofString(contents));
 			if (actualSha256 != registeredSourceSha256(artifact.featureId, artifact.sourcePath)) {
 				throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError,
-					'selected runtime artifact `${artifact.sourcePath}` failed its registered SHA-256 provenance check', [artifact.featureId]);
+					"selected runtime artifact `" + artifact.sourcePath + "` failed its registered SHA-256 provenance check", [artifact.featureId]);
 			}
 			files.push(new GeneratedFile(artifact.outputPath, contents, artifact.kind, {
 				production: GeneratedFileProduction.RepositoryCopy,
@@ -168,7 +176,7 @@ class RuntimeFeaturePackager {
 				|| actual.sourcePath != wanted.sourcePath
 				|| actual.outputPath != wanted.outputPath
 				|| actual.kind != wanted.kind) {
-				invalid('runtime package artifact `${actual.sourcePath}` -> `${actual.outputPath}` is not the registered selection at index $index',
+				invalid("runtime package artifact `" + actual.sourcePath + "` -> `" + actual.outputPath + "` is not the registered selection at index " + index,
 					[actual.featureId]);
 			}
 		}

@@ -139,7 +139,7 @@ class CResolvedGenericCall {
 
 	public function instanceId():String {
 		final specialization = specializationKey();
-		return specialization == null ? baseFunctionId : 'function.specialization.${Sha256.encode(specialization)}';
+		return specialization == null ? baseFunctionId : "function.specialization." + Sha256.encode(specialization);
 	}
 }
 
@@ -173,12 +173,12 @@ class CGenericTypeCanonicalizer {
 			case TInst(reference, parameters):
 				final definition = reference.get();
 				switch definition.kind {
-					case KTypeParameter(_): rejected(fail, position, '$node:open-type-argument:${qualifiedClassName(definition)}');
+					case KTypeParameter(_): rejected(fail, position, "" + node + ":open-type-argument:" + qualifiedClassName(definition));
 					case _:
 						final path = qualifiedClassName(definition);
 						if (path == "String") {
 							if (parameters.length != 0)
-								rejected(fail, position, '$node:String-type-argument-count:${parameters.length}');
+								rejected(fail, position, "" + node + ":String-type-argument-count:" + parameters.length);
 							new CGenericTypeArgument(TInst(reference, []), CGenericSpecializationContract.stringArgumentKey(), "String", ImmutableString);
 						} else if (path != "Array") {
 							if (definition.isExtern || definition.isInterface || definition.meta.has(":c.layout"))
@@ -191,12 +191,12 @@ class CGenericTypeCanonicalizer {
 								CGenericSpecializationContract.classArgumentKey(path, arguments.map(argument -> argument.key)), displayName, ManagedClass);
 						} else {
 							if (parameters.length != 1)
-								rejected(fail, position, '$node:Array-type-argument-count:${parameters.length}');
+								rejected(fail, position, "" + node + ":Array-type-argument-count:" + parameters.length);
 							final element = normalizeType(parameters[0], depth + 1, activeAnonymous, position, fail, '$node:Array-element',
 								allowTransparentRecordFieldAbstract);
 							final normalizedType:Type = TInst(reference, [element.type]);
 							new CGenericTypeArgument(normalizedType, CGenericSpecializationContract.arrayArgumentKey(element.key),
-								'Array<${element.displayName}>', ManagedArray);
+								"Array<" + element.displayName + ">", ManagedArray);
 						}
 				}
 			case TEnum(reference, parameters):
@@ -211,11 +211,11 @@ class CGenericTypeCanonicalizer {
 						+ arguments.map(argument -> argument.displayName).join(", ")
 						+ ">", DirectEnum);
 			case TAbstract(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Null"):
-				if (parameters.length != 1) rejected(fail, position, '$node:Null-type-argument-count:${parameters.length}'); else {
+				if (parameters.length != 1) rejected(fail, position, "" + node + ":Null-type-argument-count:" + parameters.length); else {
 					final value = normalizeType(parameters[0], depth + 1, activeAnonymous, position, fail, '$node:Null-value',
 						allowTransparentRecordFieldAbstract);
 					new CGenericTypeArgument(TAbstract(reference, [value.type]), CGenericSpecializationContract.nullableArgumentKey(value.key),
-						'Null<${value.displayName}>', NullableValue);
+						"Null<" + value.displayName + ">", NullableValue);
 				}
 			case TAbstract(reference, parameters) if (allowTransparentRecordFieldAbstract && !reference.get().meta.has(":coreType")):
 				final directPrimitive = admittedPrimitiveArgument(resolved);
@@ -286,15 +286,15 @@ class CGenericTypeCanonicalizer {
 		final fieldDisplays:Array<String> = [];
 		for (field in fields) {
 			final access = switch field.kind {
-				case FVar(read, write): 'var:${accessKey(read)}:${accessKey(write)}:${field.isFinal ? "final" : "nonfinal"}';
-				case FMethod(_): return rejected(fail, field.pos, '$node.field:${field.name}:method');
+				case FVar(read, write): "var:" + accessKey(read) + ":" + accessKey(write) + ":" + (field.isFinal ? "final" : "nonfinal");
+				case FMethod(_): return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":method");
 			};
-			final fieldType = normalizeType(field.type, depth + 1, nextActive, field.pos, fail, '$node.field:${field.name}', true);
+			final fieldType = normalizeType(field.type, depth + 1, nextActive, field.pos, fail, "" + node + ".field:" + field.name, true);
 			fieldKeys.push(CGenericSpecializationContract.recordFieldKey(field.name, access, fieldType.key));
-			fieldDisplays.push('${field.name}:${fieldType.displayName}');
+			fieldDisplays.push("" + field.name + ":" + fieldType.displayName);
 		}
 		final normalizedType:Type = TAnonymous(reference);
-		return new CGenericTypeArgument(normalizedType, CGenericSpecializationContract.recordArgumentKey(fieldKeys), '{${fieldDisplays.join(", ")}}',
+		return new CGenericTypeArgument(normalizedType, CGenericSpecializationContract.recordArgumentKey(fieldKeys), "{" + fieldDisplays.join(", ") + "}",
 			DirectRecord);
 	}
 
@@ -305,13 +305,13 @@ class CGenericTypeCanonicalizer {
 		return switch CPrimitiveTypeMapper.map(type, profile) {
 			case CTPrimitive(mapping):
 				if (mapping.nullability != CPNonNullable) {
-					return rejected(fail, position, '$node:nullable-type-argument:${mapping.cSpelling}');
+					return rejected(fail, position, "" + node + ":nullable-type-argument:" + mapping.cSpelling);
 				}
-				rejected(fail, position, '$node:unsupported-primitive-type-argument:${mapping.cSpelling}');
+				rejected(fail, position, "" + node + ":unsupported-primitive-type-argument:" + mapping.cSpelling);
 			case CTReference(identity, nullable):
-				rejected(fail, position, '$node:reference-type-argument:$identity:${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":reference-type-argument:" + identity + ":" + (nullable ? "nullable" : "non-null"));
 			case CTNativePointer(identity, nullable):
-				rejected(fail, position, '$node:native-pointer-type-argument:$identity:${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":native-pointer-type-argument:" + identity + ":" + (nullable ? "nullable" : "non-null"));
 			case CTUnsupported(reason):
 				rejected(fail, position, '$node:$reason');
 		};
@@ -386,7 +386,10 @@ class CGenericTypeCanonicalizer {
 			case AccPrivateCall: "private-call";
 			case AccInline: "inline";
 			case AccRequire(requirement, message):
-				'require:${CGenericSpecializationContract.canonicalPart(requirement)}:${CGenericSpecializationContract.canonicalPart(message == null ? "" : message)}';
+				"require:"
+				+ CGenericSpecializationContract.canonicalPart(requirement)
+				+ ":"
+				+ CGenericSpecializationContract.canonicalPart(message == null ? "" : message);
 			case AccCtor: "constructor";
 		};
 	}
@@ -411,7 +414,13 @@ class CGenericCallResolver {
 			case TFun(declaredArguments, _):
 				if (callArgumentTypes.length > declaredArguments.length) {
 					return rejected(fail, position,
-						'TCall(generic-specialization:$baseFunctionId:argument-count:${callArgumentTypes.length}-for-${declaredArguments.length})');
+						"TCall(generic-specialization:"
+						+ baseFunctionId
+						+ ":argument-count:"
+						+ callArgumentTypes.length
+						+ "-for-"
+						+ declaredArguments.length
+						+ ")");
 				}
 				for (index in callArgumentTypes.length...declaredArguments.length) {
 					if (!declaredArguments[index].opt) {
@@ -433,10 +442,16 @@ class CGenericCallResolver {
 		for (index in 0...typeParameters.length) {
 			final bound = bindings[index];
 			if (bound == null) {
-				return rejected(fail, position, 'TCall(generic-specialization:$baseFunctionId:open-type-argument:${typeParameters[index].name})');
+				return rejected(fail, position, "TCall(generic-specialization:"
+					+ baseFunctionId
+					+ ":open-type-argument:"
+					+ typeParameters[index].name + ")");
 			}
 			arguments.push(canonicalizer.normalize(bound, position, fail,
-				'TCall(generic-specialization:$baseFunctionId:type-argument:${typeParameters[index].name})'));
+				"TCall(generic-specialization:"
+				+ baseFunctionId
+				+ ":type-argument:"
+				+ typeParameters[index].name + ")"));
 		}
 		return new CResolvedGenericCall(baseFunctionId, arguments);
 	}
@@ -504,7 +519,7 @@ class CGenericCallResolver {
 				final leftValue = canonicalizer.normalize(left, position, fail, '$node:declared-type');
 				final rightValue = canonicalizer.normalize(right, position, fail, '$node:typed-call');
 				if (leftValue.key != rightValue.key) {
-					rejected(fail, position, '$node:type-mismatch:${leftValue.key}->${rightValue.key}');
+					rejected(fail, position, "" + node + ":type-mismatch:" + leftValue.key + "->" + rightValue.key);
 				}
 		}
 	}
@@ -521,7 +536,7 @@ class CGenericCallResolver {
 		final left = canonicalizer.normalize(existing, position, fail, '$node:repeated-binding');
 		final right = canonicalizer.normalize(resolved, position, fail, '$node:repeated-binding');
 		if (left.key != right.key) {
-			rejected(fail, position, '$node:conflicting-type-argument:${left.key}->${right.key}');
+			rejected(fail, position, "" + node + ":conflicting-type-argument:" + left.key + "->" + right.key);
 		}
 	}
 
@@ -569,16 +584,16 @@ class CGenericCallResolver {
 		return switch type {
 			case TMono(reference):
 				if (remaining < 1)
-					return rejected(fail, position, '$node:alias-expansion-budget:${CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS}');
+					return rejected(fail, position, "" + node + ":alias-expansion-budget:" + CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS);
 				final resolved = reference.get();
 				resolved == null ? rejected(fail, position, '$node:unresolved-monomorph') : unwrapBounded(resolved, remaining - 1, position, fail, node);
 			case TLazy(resolve):
 				remaining < 1 ? rejected(fail, position,
-					'$node:alias-expansion-budget:${CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS}') : unwrapBounded(resolve(), remaining - 1, position,
-					fail, node);
+					"" + node + ":alias-expansion-budget:" + CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS) : unwrapBounded(resolve(), remaining - 1,
+					position, fail, node);
 			case TType(reference, parameters):
 				if (remaining < 1)
-					return rejected(fail, position, '$node:alias-expansion-budget:${CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS}');
+					return rejected(fail, position, "" + node + ":alias-expansion-budget:" + CGenericTypeCanonicalizer.MAX_ALIAS_EXPANSIONS);
 				final definition = reference.get();
 				unwrapBounded(TypeTools.applyTypeParameters(definition.type, definition.params, parameters), remaining - 1, position, fail, node);
 			case _: type;

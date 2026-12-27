@@ -35,6 +35,6 @@ class HxcProductExecutor implements HxcCliExecutor {
 			return inspect.execute(request);
 		if (bindgen.isAvailable(request.command))
 			return bindgen.execute(request);
-		throw 'HxcProductExecutor received unavailable command `${request.command}`';
+		throw("HxcProductExecutor received unavailable command `" + request.command + "`");
 	}
 }

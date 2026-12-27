@@ -130,13 +130,13 @@ class CDeclarationPlanner {
 			}
 		}
 		final body = encoded.toString();
-		return 'HXC_${body == "" ? "HEADER" : body}_INCLUDED';
+		return "HXC_" + (body == "" ? "HEADER" : body) + "_INCLUDED";
 	}
 
 	static function headerGuardName(state:CHeaderGuardState):String {
 		if (state.hashLength == 0)
 			return state.base;
-		final suffix = '_H${state.hash.substr(0, state.hashLength)}_INCLUDED';
+		final suffix = "_H" + state.hash.substr(0, state.hashLength) + "_INCLUDED";
 		final marker = "_INCLUDED";
 		var root = StringTools.endsWith(state.base, marker) ? state.base.substr(0, state.base.length - marker.length) : state.base;
 		final keep = MAX_HEADER_GUARD_LENGTH - suffix.length;
@@ -164,7 +164,9 @@ private class PlanningState {
 		this.snapshot = snapshot;
 		declarations = snapshot.declarations.copy();
 		if (snapshot.schemaVersion != 3) {
-			throw new CDeclarationPlanningError('typed C contract schema ${snapshot.schemaVersion} is unsupported by declaration planning; expected schema 3');
+			throw new CDeclarationPlanningError("typed C contract schema "
+				+ snapshot.schemaVersion
+				+ " is unsupported by declaration planning; expected schema 3");
 		}
 
 		declarations.sort((left, right) -> compareUtf8(left.modulePath, right.modulePath));
@@ -212,7 +214,7 @@ private class PlanningState {
 				fail("typed C declaration has an empty module path");
 			}
 			if (byModule.exists(declaration.modulePath)) {
-				fail('duplicate typed C declaration `${declaration.modulePath}`', [declaration.modulePath]);
+				fail("duplicate typed C declaration `" + declaration.modulePath + "`", [declaration.modulePath]);
 			}
 			validateLayout(declaration);
 			validateHeader(declaration);
@@ -224,7 +226,7 @@ private class PlanningState {
 		switch declaration.layout {
 			case null | "struct" | "union" | "opaque" | "enum":
 			case invalid:
-				fail('declaration `${declaration.modulePath}` has unknown C layout `$invalid`', [declaration.modulePath]);
+				fail("declaration `" + declaration.modulePath + "` has unknown C layout `" + invalid + "`", [declaration.modulePath]);
 		}
 	}
 
@@ -233,14 +235,18 @@ private class PlanningState {
 		final visibility = declaration.headerVisibility;
 		if (path == null) {
 			if (visibility != null) {
-				fail('declaration `${declaration.modulePath}` has header visibility without a header path', [declaration.modulePath]);
+				fail("declaration `" + declaration.modulePath + "` has header visibility without a header path", [declaration.modulePath]);
 			}
 			return;
 		}
 
-		validatePath(path, true, 'generated header for `${declaration.modulePath}`');
+		validatePath(path, true, "generated header for `" + declaration.modulePath + "`");
 		if (visibility != "public" && visibility != "private") {
-			fail('declaration `${declaration.modulePath}` has unknown header visibility `${visibility == null ? "null" : visibility}`',
+			fail("declaration `"
+				+ declaration.modulePath
+				+ "` has unknown header visibility `"
+				+ (visibility == null ? "null" : visibility)
+				+ "`",
 				[declaration.modulePath]);
 		}
 	}
@@ -277,11 +283,12 @@ private class PlanningState {
 
 	function validateDependency(owner:TypedCDeclaration, dependency:TypedCDependency):Void {
 		if (!byModule.exists(dependency.modulePath)) {
-			fail('declaration `${owner.modulePath}` depends on unknown typed C declaration `${dependency.modulePath}`',
+			fail("declaration `" + owner.modulePath + "` depends on unknown typed C declaration `" + dependency.modulePath + "`",
 				[owner.modulePath, dependency.modulePath]);
 		}
 		if (dependency.requirement != "forward" && dependency.requirement != "complete") {
-			fail('declaration `${owner.modulePath}` has unknown dependency requirement `${dependency.requirement}` for `${dependency.modulePath}`',
+			fail("declaration `" + owner.modulePath + "` has unknown dependency requirement `" + dependency.requirement + "` for `" + dependency.modulePath
+				+ "`",
 				[owner.modulePath, dependency.modulePath]);
 		}
 	}
@@ -293,17 +300,17 @@ private class PlanningState {
 			}
 			validatePath(fact.name, false, "typed C include");
 			if (fact.valueKind != "enum" || (fact.value != "system" && fact.value != "local")) {
-				fail('include `${fact.name}` must carry c.IncludeKind.System or c.IncludeKind.Local');
+				fail("include `" + fact.name + "` must carry c.IncludeKind.System or c.IncludeKind.Local");
 			}
 			if (fact.ownerModulePaths.length == 0) {
-				fail('include `${fact.name}` has no declaration provenance');
+				fail("include `" + fact.name + "` has no declaration provenance");
 			}
 
 			final owners = sortedUnique(fact.ownerModulePaths);
 			final kind = fact.value == "system" ? PIKSystem : PIKLocal;
 			for (owner in owners) {
 				if (!byModule.exists(owner)) {
-					fail('include `${fact.name}` is attributed to unknown declaration `$owner`', [owner]);
+					fail("include `" + fact.name + "` is attributed to unknown declaration `" + owner + "`", [owner]);
 				}
 				addInclude(buildIncludes, fact.name, kind, PIRBuildFact(owner));
 				var includes = ownerIncludes.get(owner);
@@ -388,7 +395,11 @@ private class PlanningState {
 	function planCompleteDependency(consumer:TypedCDeclaration, consumerHeader:Null<String>, consumerVisibility:CPlanHeaderVisibility,
 			target:TypedCDeclaration, includes:Array<CPlannedInclude>):Void {
 		if (target.layout == "opaque") {
-			fail('declaration `${consumer.modulePath}` requires opaque `${target.modulePath}` by value; use c.Ptr/c.Ref or provide an authoritative external header',
+			fail("declaration `"
+				+ consumer.modulePath
+				+ "` requires opaque `"
+				+ target.modulePath
+				+ "` by value; use c.Ptr/c.Ref or provide an authoritative external header",
 				[consumer.modulePath, target.modulePath]);
 		}
 
@@ -404,12 +415,17 @@ private class PlanningState {
 			return;
 		}
 		if (targetHeader == null) {
-			fail('header `$consumerHeader` needs complete type `${target.modulePath}`, but that declaration is source-only; move it to a generated header or use an opaque pointer',
+			fail("header `"
+				+ consumerHeader
+				+ "` needs complete type `"
+				+ target.modulePath
+				+ "`, but that declaration is source-only; move it to a generated header or use an opaque pointer",
 				[consumer.modulePath, target.modulePath]);
 			return;
 		}
 		if (consumerVisibility == PHVPublic && headerVisibility(target) == PHVPrivate) {
-			fail('public header `$consumerHeader` needs complete private type `${target.modulePath}` from `$targetHeader`; expose the type publicly or use an opaque pointer',
+			fail("public header `" + consumerHeader + "` needs complete private type `" + target.modulePath + "` from `" + targetHeader
+				+ "`; expose the type publicly or use an opaque pointer",
 				[consumer.modulePath, target.modulePath]);
 		}
 		addInclude(includes, targetHeader, PIKLocal, PIRCompleteType(consumer.modulePath, target.modulePath));
@@ -451,7 +467,9 @@ private class PlanningState {
 					final start = stack.indexOf(target.modulePath);
 					final cycle = stack.slice(start);
 					cycle.push(target.modulePath);
-					fail('impossible complete-type declaration cycle: ${cycle.map(path -> "`" + path + "`").join(" -> ")}; replace at least one by-value edge with c.Ptr/c.Ref or an opaque handle',
+					fail("impossible complete-type declaration cycle: "
+						+ cycle.map(path -> "`" + path + "`").join(" -> ")
+						+ "; replace at least one by-value edge with c.Ptr/c.Ref or an opaque handle",
 						cycle);
 				}
 				visit(target.modulePath);
@@ -507,11 +525,13 @@ private class PlanningState {
 
 	function addForward(output:Array<CPlannedForwardDeclaration>, target:TypedCDeclaration):Void {
 		if (!isForwardDeclarable(target)) {
-			fail('declaration `${target.modulePath}` cannot be forward-declared in strict C11; a complete definition is required', [target.modulePath]);
+			fail("declaration `" + target.modulePath + "` cannot be forward-declared in strict C11; a complete definition is required", [target.modulePath]);
 		}
 		final cName = target.cName;
 		if (cName == null) {
-			fail('declaration `${target.modulePath}` needs a finalized C name before it can be forward-declared; add @:c.name or finalize names before planning',
+			fail("declaration `"
+				+ target.modulePath
+				+ "` needs a finalized C name before it can be forward-declared; add @:c.name or finalize names before planning",
 				[target.modulePath]);
 			return;
 		}

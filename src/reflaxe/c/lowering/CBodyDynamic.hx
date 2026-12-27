@@ -244,7 +244,8 @@ class CBodyDynamicRegistry {
 		if (existing != null)
 			return existing;
 		final digest = Sha256.encode(key);
-		final prepared = new CPreparedBodyDynamicType('dynamic.type.${categoryKey(shape.category)}.$digest', mapping, shape.category, shape.storage, source);
+		final prepared = new CPreparedBodyDynamicType("dynamic.type." + categoryKey(shape.category) + "." + digest, mapping, shape.category, shape.storage,
+			source);
 		registerTypeNames(prepared, digest);
 		typesByKey.set(key, prepared);
 		typesById.set(prepared.id, prepared);
@@ -271,20 +272,20 @@ class CBodyDynamicRegistry {
 
 	/** Register or reuse an exact box operation. */
 	public function requireBox(type:CPreparedBodyDynamicType, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('box:${type.id}', IRDOKBox(type.id), source);
+		return requireOperation("box:" + type.id, IRDOKBox(type.id), source);
 
 	/** Register or reuse an exact checked unbox operation. */
 	public function requireUnbox(type:CPreparedBodyDynamicType, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('unbox:${type.id}', IRDOKUnbox(type.id), source);
+		return requireOperation("unbox:" + type.id, IRDOKUnbox(type.id), source);
 
 	/** Register or reuse exact Dynamic equality for one statically proven pair. */
 	public function requireEqual(left:CPreparedBodyDynamicType, right:CPreparedBodyDynamicType, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('equal:${left.id}:${right.id}', IRDOKEqual(left.id, right.id), source);
+		return requireOperation("equal:" + left.id + ":" + right.id, IRDOKEqual(left.id, right.id), source);
 
 	/** Register one exact field member and its numeric-token operation. */
 	public function requireField(owner:CPreparedBodyDynamicType, name:String, value:CPreparedBodyDynamicType, mutable:Bool,
 			source:HxcSourceSpan):CPreparedBodyDynamicMember {
-		final key = 'field:${owner.id}:$name';
+		final key = "field:" + owner.id + ":" + name;
 		final existing = membersByKey.get(key);
 		if (existing != null)
 			return existing;
@@ -296,7 +297,7 @@ class CBodyDynamicRegistry {
 	/** Register one exact method member without creating a bound function value. */
 	public function requireMethod(owner:CPreparedBodyDynamicType, name:String, shape:CPreparedBodyDynamicCallShape, targetFunctionId:String,
 			source:HxcSourceSpan):CPreparedBodyDynamicMember {
-		final key = 'method:${owner.id}:$name:${shape.id}:$targetFunctionId';
+		final key = "method:" + owner.id + ":" + name + ":" + shape.id + ":" + targetFunctionId;
 		final existing = membersByKey.get(key);
 		if (existing != null)
 			return existing;
@@ -307,11 +308,11 @@ class CBodyDynamicRegistry {
 
 	/** Register the operation that reads one statically named field. */
 	public function requireGet(member:CPreparedBodyDynamicMember, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('get:${member.id}', IRDOKGet(member.id), source);
+		return requireOperation("get:" + member.id, IRDOKGet(member.id), source);
 
 	/** Register the operation that writes one statically named mutable field. */
 	public function requireSet(member:CPreparedBodyDynamicMember, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('set:${member.id}', IRDOKSet(member.id), source);
+		return requireOperation("set:" + member.id, IRDOKSet(member.id), source);
 
 	/**
 		Tell whether the program writes a field of this record type through Dynamic.
@@ -327,7 +328,7 @@ class CBodyDynamicRegistry {
 		if (type.category != IRDCObject || type.storage != IRDSManagedWrapper)
 			return false;
 		for (member in membersByKey)
-			if (member.owner.id == type.id && operationsByKey.exists('set:${member.id}'))
+			if (member.owner.id == type.id && operationsByKey.exists("set:" + member.id))
 				return true;
 		return false;
 	}
@@ -350,7 +351,7 @@ class CBodyDynamicRegistry {
 		// program's operation list complete before function bodies are built.
 		if (resultAdapter != null)
 			requireBox(resultAdapter, source);
-		final key = '(${parameterAdapters.map(value -> value.id).join(",")})->${resultAdapter == null ? "void" : resultAdapter.id}';
+		final key = "(" + parameterAdapters.map(value -> value.id).join(",") + ")->" + (resultAdapter == null ? "void" : resultAdapter.id);
 		final existing = shapesByKey.get(key);
 		if (existing != null)
 			return existing;
@@ -361,11 +362,11 @@ class CBodyDynamicRegistry {
 
 	/** Register a checked call through one exact wrapped function type. */
 	public function requireCall(callable:CPreparedBodyDynamicType, shape:CPreparedBodyDynamicCallShape, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('call:${callable.id}:${shape.id}', IRDOKCall(callable.id, shape.id), source);
+		return requireOperation("call:" + callable.id + ":" + shape.id, IRDOKCall(callable.id, shape.id), source);
 
 	/** Register a checked direct member call that preserves its receiver. */
 	public function requireInvoke(member:CPreparedBodyDynamicMember, shape:CPreparedBodyDynamicCallShape, source:HxcSourceSpan):CPreparedBodyDynamicOperation
-		return requireOperation('invoke:${member.id}:${shape.id}', IRDOKInvoke(member.id, shape.id), source);
+		return requireOperation("invoke:" + member.id + ":" + shape.id, IRDOKInvoke(member.id, shape.id), source);
 
 	/** Publish a deterministic program plan for replay keys and validation. */
 	public function plan():HxcIRDynamicPlan {
@@ -577,15 +578,15 @@ class CBodyDynamicRegistry {
 		};
 
 	static function stableId(prefix:String, key:String):String
-		return '$prefix.${Sha256.encode(key)}';
+		return "" + prefix + "." + Sha256.encode(key);
 
 	static function exactTypeKey(type:HxcIRTypeRef):String
 		return switch type {
 			case IRTBool: "bool";
-			case IRTInt(width, signed): 'int:$width:${signed ? "signed" : "unsigned"}';
+			case IRTInt(width, signed): "int:" + width + ":" + (signed ? "signed" : "unsigned");
 			case IRTAbiInteger(kind): 'abi-int:$kind';
 			case IRTFloat(width): 'float:$width';
-			case IRTAtomic(element): 'atomic<${exactTypeKey(element)}>';
+			case IRTAtomic(element): "atomic<" + exactTypeKey(element) + ">";
 			case IRTString: "string-utf8";
 			case IRTManagedString: "managed-string-utf8";
 			case IRTCString: "cstring";
@@ -593,11 +594,11 @@ class CBodyDynamicRegistry {
 			case IRTMutableCStringBuffer: "mutable-cstring-buffer-call-borrow";
 			case IRTVoid: "void";
 			case IRTInstance(instanceId): 'instance:$instanceId';
-			case IRTPointer(pointee, nullable): 'pointer:${nullable ? "nullable" : "non-null"}<${exactTypeKey(pointee)}>';
-			case IRTNullable(inner, representation): 'nullable:$representation<${exactTypeKey(inner)}>';
-			case IRTFunction(parameters, result): 'function(${parameters.map(exactTypeKey).join(",")})->${exactTypeKey(result)}';
-			case IRTFixedArray(element, length, witnessId): 'fixed-array:$length:$witnessId<${exactTypeKey(element)}>';
-			case IRTSpan(element, mutable): 'span:${mutable ? "mutable" : "const"}<${exactTypeKey(element)}>';
+			case IRTPointer(pointee, nullable): "pointer:" + (nullable ? "nullable" : "non-null") + "<" + exactTypeKey(pointee) + ">";
+			case IRTNullable(inner, representation): "nullable:" + representation + "<" + exactTypeKey(inner) + ">";
+			case IRTFunction(parameters, result): "function(" + parameters.map(exactTypeKey).join(",") + ")->" + exactTypeKey(result);
+			case IRTFixedArray(element, length, witnessId): "fixed-array:" + length + ":" + witnessId + "<" + exactTypeKey(element) + ">";
+			case IRTSpan(element, mutable): "span:" + (mutable ? "mutable" : "const") + "<" + exactTypeKey(element) + ">";
 			case IRTDynamic: "dynamic";
 		};
 

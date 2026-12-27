@@ -1062,7 +1062,7 @@ class CBodyLowering {
 				// The owner name holds only a part of the shape digest. Two shapes
 				// under one name would mix their reasons, so that stops the build.
 				if (recordOwners.exists(owner.id))
-					throw new CBodyEmissionError('two different record shapes share the reason owner `${owner.id}`');
+					throw new CBodyEmissionError("two different record shapes share the reason owner `" + owner.id + "`");
 				recordOwners.set(owner.id, true);
 			}
 			for (field in aggregate.fields)
@@ -6808,7 +6808,7 @@ private class FunctionBuilder {
 		positionsBySource.set(functionSpan.display(), prepared.sourcePosition);
 		final sourcePlan = prepared.functionSourcePlan;
 		if (sourcePlan != null && sourcePlan.canonicalTypedExpressionText == "")
-			throw new CBodyEmissionError('function `${prepared.irId}` has no typed text for its replay key');
+			throw new CBodyEmissionError("function `" + prepared.irId + "` has no typed text for its replay key");
 		final expressionPositions = if (sourcePlan == null) {
 			final positions:Array<Position> = [];
 			function visit(expression:TypedExpr):Void {
@@ -9251,7 +9251,7 @@ private class FunctionBuilder {
 			openOperandDepth++;
 			var value = coerce(lowerValue(argument, parameter.mapping), parameter.mapping, argument.pos, plan.valueNode(index));
 			openOperandDepth--;
-			final role = '${plan.role}-$index';
+			final role = "" + plan.role + "-" + index;
 			value = stabilizeFreshManagedString(value, argument.pos, role);
 			value = stabilizeFreshManagedArray(value, argument.pos, role);
 			value = stabilizeFreshManagedBytes(value, argument.pos, role);
@@ -9264,7 +9264,7 @@ private class FunctionBuilder {
 		}
 		return [
 			for (index => value in staged)
-				restoreStagedLoweredValue(value, '${plan.role}-$index-load').id
+				restoreStagedLoweredValue(value, "" + plan.role + "-" + index + "-load").id
 		];
 	}
 
@@ -13559,10 +13559,10 @@ private class FunctionBuilder {
 			case _: false;
 		};
 		if (!owned)
-			return unsupported(expression, 'TBinop(OpAssign:managed-${shared.typeName}-reassignment-not-admitted)');
+			return unsupported(expression, "TBinop(OpAssign:managed-" + shared.typeName + "-reassignment-not-admitted)");
 		// An enclosing expression can still hold a borrowed read of the old object.
 		if (!statementPosition)
-			return unsupported(expression, 'TBinop(OpAssign:nested-${shared.typeName}-replacement-not-admitted)');
+			return unsupported(expression, "TBinop(OpAssign:nested-" + shared.typeName + "-replacement-not-admitted)");
 		return shared;
 	}
 
@@ -13582,14 +13582,14 @@ private class FunctionBuilder {
 		if (!shared.freshValueIds.remove(value.id)) {
 			final ownerLocalId = createFlowLocal(mapping, value.id, source, role + "-owner");
 			appendInstruction(null, IRIORetain(IRPLocal(ownerLocalId), implementation), source, "retain-" + role + "-replacement");
-			runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "retain", 'ordinary Haxe ${shared.typeName} local replacement', source,
+			runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "retain", "ordinary Haxe " + shared.typeName + " local replacement", source,
 				position));
 			replacement = loadPlace({place: IRPLocal(ownerLocalId), mapping: mapping, mutable: false}, rightPosition, role + "-owned-load");
 		}
 		appendInstruction(null, IRIORelease(place, implementation), source, "release-" + role + "-target");
 		appendInstruction(null, IRIOStore(place, replacement.id), source, "store-" + role + "-replacement");
-		runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "cleanup-release", 'ordinary Haxe ${shared.typeName} local replacement', source,
-			position));
+		runtimeRequirements.push(new CBodyRuntimeRequirement(shared.feature, "cleanup-release", "ordinary Haxe " + shared.typeName + " local replacement",
+			source, position));
 		return replacement;
 	}
 
@@ -18097,7 +18097,7 @@ private class FunctionBuilder {
 			loweredArguments.push(length.id);
 		} else {
 			if (arguments.length != 0)
-				return unsupported(expression, 'TCall(Bytes.toHex:argument-count=${arguments.length})');
+				return unsupported(expression, "TCall(Bytes.toHex:argument-count=" + arguments.length + ")");
 			operation = "to-hex";
 		}
 		final resultMapping = bodyValueType(expression.t, expression.pos, 'TCall(Bytes.$method:result-type)');
@@ -20293,7 +20293,7 @@ private class FunctionBuilder {
 			case _: return unsupported(expression, 'TCall(c.Atomic.$method:not-admitted)');
 		};
 		if (arguments.length != expectedCount)
-			return unsupported(expression, 'TCall(c.Atomic.$method:argument-count=${arguments.length},expected=$expectedCount)');
+			return unsupported(expression, "TCall(c.Atomic." + method + ":argument-count=" + arguments.length + ",expected=" + expectedCount + ")");
 		if (method != "load") {
 			final value = coerce(lowerValue(arguments[1], element), element, arguments[1].pos, 'TCall(c.Atomic.$method:value)');
 			values.push(value.id);

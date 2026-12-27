@@ -439,7 +439,7 @@ class CProjectEmitter {
 			case LoweredProgram:
 				throw new ProjectEmissionError("unreachable generic lowered-program plan passed validation");
 			case _:
-				throw new ProjectEmissionError('unreachable project compilation status `${Std.string(plan.compilationStatus)}`');
+				throw new ProjectEmissionError("unreachable project compilation status `" + Std.string(plan.compilationStatus) + "`");
 		}
 		#if (macro || reflaxe_runtime)
 		final buildAdapterTimer = CPhaseTiming.startDetail(CDTArtifactBuildAdapterConstruction);
@@ -525,11 +525,11 @@ class CProjectEmitter {
 
 	function validatePlan(plan:CProjectEmissionPlan):Void {
 		if (plan.schemaVersion != SCHEMA_VERSION) {
-			fail('project emission schema `${plan.schemaVersion}` is unsupported; expected `$SCHEMA_VERSION`');
+			fail("project emission schema `" + plan.schemaVersion + "` is unsupported; expected `" + SCHEMA_VERSION + "`");
 		}
 		validateLogicalText(plan.projectName, "project name");
 		if (plan.projectName.indexOf("/") != -1 || plan.projectName.indexOf("\\") != -1) {
-			fail('project name must be a logical identity rather than a filesystem path: `${plan.projectName}`');
+			fail("project name must be a logical identity rather than a filesystem path: `" + plan.projectName + "`");
 		}
 		switch plan.compilationStatus {
 			case StructuralFixture:
@@ -538,50 +538,54 @@ class CProjectEmitter {
 			case LoweredProgram:
 				fail("lowered-program project emission remains unavailable until semantic runtime and ABI analyses replace the honest placeholders");
 			case _:
-				fail('unknown project compilation status `${Std.string(plan.compilationStatus)}`');
+				fail("unknown project compilation status `" + Std.string(plan.compilationStatus) + "`");
 		}
 		switch plan.profile {
 			case CProfile.Portable | CProfile.Metal:
 			case _:
-				fail('unknown project profile `${Std.string(plan.profile)}`');
+				fail("unknown project profile `" + Std.string(plan.profile) + "`");
 		}
 		switch plan.environment {
 			case CProjectEnvironment.Hosted | CProjectEnvironment.Freestanding | CProjectEnvironment.Wasi | CProjectEnvironment.Emscripten:
 			case _:
-				fail('unknown project environment `${Std.string(plan.environment)}`');
+				fail("unknown project environment `" + Std.string(plan.environment) + "`");
 		}
 		switch plan.cStandard {
 			case CProjectStandard.C11 | CProjectStandard.C17 | CProjectStandard.C23Experimental:
 			case _:
-				fail('unknown project C standard `${Std.string(plan.cStandard)}`');
+				fail("unknown project C standard `" + Std.string(plan.cStandard) + "`");
 		}
 		switch plan.projectLayout {
 			case CProjectLayout.Split | CProjectLayout.Package | CProjectLayout.Unity:
 			case _:
-				fail('unknown project layout `${Std.string(plan.projectLayout)}`');
+				fail("unknown project layout `" + Std.string(plan.projectLayout) + "`");
 		}
 		switch plan.runtimePolicy {
 			case CProjectRuntimePolicy.Auto | CProjectRuntimePolicy.Minimal | CProjectRuntimePolicy.None:
 			case _:
-				fail('unknown project runtime policy `${Std.string(plan.runtimePolicy)}`');
+				fail("unknown project runtime policy `" + Std.string(plan.runtimePolicy) + "`");
 		}
 		switch plan.runtimeDiagnostics {
 			case CProjectRuntimeDiagnostics.Off | CProjectRuntimeDiagnostics.Summary | CProjectRuntimeDiagnostics.Warn:
 			case _:
-				fail('unknown project runtime diagnostic mode `${Std.string(plan.runtimeDiagnostics)}`');
+				fail("unknown project runtime diagnostic mode `" + Std.string(plan.runtimeDiagnostics) + "`");
 		}
 		switch symbolReportDetail(plan) {
 			case Full | Summary:
 			case _:
-				fail('unknown project symbol-report detail `${Std.string(plan.symbolReportDetail)}`');
+				fail("unknown project symbol-report detail `" + Std.string(plan.symbolReportDetail) + "`");
 		}
 		switch runtimeReportDetail(plan) {
 			case Full | Summary:
 			case _:
-				fail('unknown project runtime-report detail `${Std.string(plan.runtimeReportDetail)}`');
+				fail("unknown project runtime-report detail `" + Std.string(plan.runtimeReportDetail) + "`");
 		}
 		if (plan.symbolTable.schemaVersion != CSymbolRegistry.SCHEMA_VERSION || plan.symbolTable.algorithm != CSymbolRegistry.ALGORITHM) {
-			fail('project emission requires the finalized schema-${CSymbolRegistry.SCHEMA_VERSION} ${CSymbolRegistry.ALGORITHM} symbol table');
+			fail("project emission requires the finalized schema-"
+				+ CSymbolRegistry.SCHEMA_VERSION
+				+ " "
+				+ CSymbolRegistry.ALGORITHM
+				+ " symbol table");
 		}
 		validateInspectionFiles(plan.inspectionFiles);
 		final helperIds = plan.primitiveHelperIds;
@@ -590,7 +594,7 @@ class CProjectEmitter {
 			for (helperId in helperIds) {
 				validateLogicalText(helperId, "primitive helper ID");
 				if (seen.exists(helperId)) {
-					fail('primitive helper ID `${helperId}` is duplicated');
+					fail("primitive helper ID `" + helperId + "` is duplicated");
 				}
 				seen.set(helperId, true);
 			}
@@ -612,9 +616,9 @@ class CProjectEmitter {
 				|| file.relativePath == "hxc.declarations.json"
 				&& file.kind == GeneratedFileKind.DeclarationReport;
 			if (!admitted)
-				fail('inspection artifact `${file.relativePath}` has an unsupported path or role');
+				fail("inspection artifact `" + file.relativePath + "` has an unsupported path or role");
 			if (seen.exists(file.relativePath))
-				fail('inspection artifact `${file.relativePath}` is duplicated');
+				fail("inspection artifact `" + file.relativePath + "` is duplicated");
 			seen.set(file.relativePath, true);
 		}
 	}
@@ -655,7 +659,7 @@ class CProjectEmitter {
 			fail("direct executable emission requires resolved runtime-policy provenance");
 		}
 		if (plan.environment != CProjectEnvironment.Hosted) {
-			fail('direct executable emission requires the hosted environment; found `${plan.environment}`');
+			fail("direct executable emission requires the hosted environment; found `" + plan.environment + "`");
 		}
 		final initialization = requireStaticInitialization(plan);
 		final runtimePlan = requireRuntimePlan(plan);
@@ -690,38 +694,42 @@ class CProjectEmitter {
 			validateLogicalText(dependency.prerequisiteTypeId, "static-initialization prerequisite type ID");
 			validateLogicalText(dependency.reason, "static-initialization dependency reason");
 			if (!typeIds.exists(dependency.dependentTypeId) || !typeIds.exists(dependency.prerequisiteTypeId)) {
-				fail('static-initialization dependency `${dependency.dependentTypeId}` -> `${dependency.prerequisiteTypeId}` escapes type order');
+				fail("static-initialization dependency `"
+					+ dependency.dependentTypeId
+					+ "` -> `"
+					+ dependency.prerequisiteTypeId
+					+ "` escapes type order");
 			}
-			validateInitializationSource(dependency.source, 'dependency `${dependency.dependentTypeId}` -> `${dependency.prerequisiteTypeId}`');
+			validateInitializationSource(dependency.source, "dependency `" + dependency.dependentTypeId + "` -> `" + dependency.prerequisiteTypeId + "`");
 		}
 		final initializerIds:Map<String, Bool> = [];
 		for (index in 0...initialization.initializers.length) {
 			final initializer = initialization.initializers[index];
 			validateLogicalText(initializer.id, "static initializer ID");
 			if (initializerIds.exists(initializer.id) || initialization.executionOrder[index] != initializer.id) {
-				fail('static initializer `${initializer.id}` is duplicated or differs from its execution-order slot');
+				fail("static initializer `" + initializer.id + "` is duplicated or differs from its execution-order slot");
 			}
 			initializerIds.set(initializer.id, true);
 			if (initializer.functionId != initializer.id || !typeIds.exists(initializer.typeId)) {
-				fail('static initializer `${initializer.id}` lost its function or type-order identity');
+				fail("static initializer `" + initializer.id + "` lost its function or type-order identity");
 			}
-			validateInitializationSource(initializer.source, 'initializer `${initializer.id}`');
+			validateInitializationSource(initializer.source, "initializer `" + initializer.id + "`");
 		}
 		for (fact in plan.buildFacts) {
 			if (fact.ownerModulePaths.length == 0)
-				fail('direct executable build fact `${fact.kind}` `${fact.name}` has no source owner');
+				fail("direct executable build fact `" + fact.kind + "` `" + fact.name + "` has no source owner");
 			switch fact.kind {
 				case "include":
 					if (importCount == 0 || fact.valueKind != "enum" || (fact.value != "system" && fact.value != "local"))
-						fail('direct executable header fact `${fact.name}` is not a validated reached C import');
+						fail("direct executable header fact `" + fact.name + "` is not a validated reached C import");
 				case "link":
 					if (fact.value != null || fact.valueKind != null || (importCount == 0 && fact.name != "m"))
-						fail('direct executable link fact `${fact.name}` is neither the C math library nor a reached C import');
+						fail("direct executable link fact `" + fact.name + "` is neither the C math library nor a reached C import");
 				case "pkg-config" | "framework":
 					if (importCount == 0 || fact.value != null || fact.valueKind != null)
-						fail('direct executable build fact `${fact.kind}` `${fact.name}` is not a validated reached C import');
+						fail("direct executable build fact `" + fact.kind + "` `" + fact.name + "` is not a validated reached C import");
 				case _:
-					fail('direct executable emission does not admit build fact `${fact.kind}` `${fact.name}`');
+					fail("direct executable emission does not admit build fact `" + fact.kind + "` `" + fact.name + "`");
 			}
 		}
 		var sources = 0;
@@ -734,9 +742,9 @@ class CProjectEmitter {
 					privateHeaders++;
 				case RuntimeHeader | RuntimeSource:
 				case PublicHeader:
-					fail('direct executable emission cannot package `${Std.string(unit.kind)}` `${unit.relativePath}`', [unit.relativePath]);
+					fail("direct executable emission cannot package `" + Std.string(unit.kind) + "` `" + unit.relativePath + "`", [unit.relativePath]);
 				case _:
-					fail('direct executable payload has invalid kind `${Std.string(unit.kind)}`', [unit.relativePath]);
+					fail("direct executable payload has invalid kind `" + Std.string(unit.kind) + "`", [unit.relativePath]);
 			}
 		}
 		if (sources < 1) {
@@ -759,7 +767,7 @@ class CProjectEmitter {
 				entryPoints++;
 			}
 			if (StringTools.startsWith(symbol.cName, "hxrt_")) {
-				fail('direct executable symbol table contains runtime symbol `${symbol.cName}`');
+				fail("direct executable symbol table contains runtime symbol `" + symbol.cName + "`");
 			}
 		}
 		if (entryPoints != 1) {
@@ -821,7 +829,7 @@ class CProjectEmitter {
 			case RuntimeFeaturePlanStatus.NativeSeedFeatures:
 				fail("generated Haxe cannot use a native-seed runtime plan");
 			case _:
-				fail('direct executable runtime analysis has unknown status `${Std.string(runtimePlan.status)}`');
+				fail("direct executable runtime analysis has unknown status `" + Std.string(runtimePlan.status) + "`");
 		}
 		validateRuntimePayload(plan.units, runtimePlan);
 		final helperIds = plan.primitiveHelperIds == null ? [] : plan.primitiveHelperIds;
@@ -915,7 +923,7 @@ class CProjectEmitter {
 		expectedDirectDecisions.sort(compareUtf8);
 		if (runtimePlan.directDecisions.join("\n") != expectedDirectDecisions.join("\n")) {
 			fail("direct executable runtime analysis differs from compiler-owned direct and program-local decisions: "
-				+ 'expected=[${expectedDirectDecisions.join(", ")}], actual=[${runtimePlan.directDecisions.join(", ")}]');
+				+ ("expected=[" + expectedDirectDecisions.join(", ") + "], actual=[" + runtimePlan.directDecisions.join(", ") + "]"));
 		}
 	}
 
@@ -975,7 +983,7 @@ class CProjectEmitter {
 						case _: false;
 					}):
 				case _:
-					fail('compiler runtime plan contains an unadmitted root reason `${reason.id}`');
+					fail("compiler runtime plan contains an unadmitted root reason `" + reason.id + "`");
 			}
 		}
 	}
@@ -1016,8 +1024,8 @@ class CProjectEmitter {
 			if (specialization.arguments.length == 0
 				|| specialization.reasons.length == 0
 				|| specialization.semanticDigestSha256 != Sha256.encode(specialization.specializationKey)
-				|| specialization.instanceId != 'function.specialization.${specialization.semanticDigestSha256}'
-				&& specialization.instanceId != 'constructor.specialization.${specialization.semanticDigestSha256}'
+				|| specialization.instanceId != ("function.specialization." + specialization.semanticDigestSha256)
+				&& specialization.instanceId != ("constructor.specialization." + specialization.semanticDigestSha256)
 				|| priorFunctionKey != null
 				&& compareUtf8(priorFunctionKey, specialization.specializationKey) >= 0
 				|| specialization.codeSize.metric != "strict-c11-utf8-function-definition-bytes"
@@ -1025,7 +1033,7 @@ class CProjectEmitter {
 				|| specialization.codeSize.irBlocks < 1
 				|| specialization.codeSize.irInstructions < 0
 				|| !~/^[0-9a-f]{64}$/.match(specialization.codeSize.definitionSha256)) {
-				fail('generic function specialization `${specialization.instanceId}` is malformed or out of canonical order');
+				fail("generic function specialization `" + specialization.instanceId + "` is malformed or out of canonical order");
 			}
 			priorFunctionKey = specialization.specializationKey;
 			functionBytes += specialization.codeSize.definitionBytes;
@@ -1038,14 +1046,14 @@ class CProjectEmitter {
 				argumentKeys.push(argument.key);
 			}
 			if (specialization.specializationKey != CGenericSpecializationContract.functionKey(specialization.baseFunctionId, argumentKeys))
-				fail('generic function specialization `${specialization.instanceId}` does not match its base function and arguments');
+				fail("generic function specialization `" + specialization.instanceId + "` does not match its base function and arguments");
 			var priorReasonKey:Null<String> = null;
 			for (reason in specialization.reasons) {
 				validateLogicalText(reason.callerInstanceId, "generic reachability caller ID");
 				validateGenericSource(reason.source, "generic function reachability reason");
 				final reasonKey = reason.callerInstanceId + "\x00" + genericSourceKey(reason.source);
 				if (priorReasonKey != null && compareUtf8(priorReasonKey, reasonKey) >= 0)
-					fail('generic function specialization `${specialization.instanceId}` has duplicate or unordered reasons');
+					fail("generic function specialization `" + specialization.instanceId + "` has duplicate or unordered reasons");
 				priorReasonKey = reasonKey;
 			}
 		}
@@ -1058,8 +1066,8 @@ class CProjectEmitter {
 			if (specialization.arguments.length == 0
 				|| specialization.reasons.length == 0
 				|| specialization.semanticDigestSha256 != Sha256.encode(specialization.specializationKey)
-				|| specialization.instanceId != 'instance.enum.${specialization.semanticDigestSha256}'
-				|| specialization.declarationId != 'type.enum.${specialization.semanticDigestSha256}'
+				|| specialization.instanceId != ("instance.enum." + specialization.semanticDigestSha256)
+				|| specialization.declarationId != ("type.enum." + specialization.semanticDigestSha256)
 				|| priorTypeKey != null
 				&& compareUtf8(priorTypeKey, specialization.specializationKey) >= 0
 				|| specialization.representation != "native-enum"
@@ -1068,7 +1076,7 @@ class CProjectEmitter {
 				|| specialization.codeSize.structuralUnits != 1 + specialization.codeSize.constructorCount + specialization.codeSize.payloadFieldCount
 				|| specialization.codeSize.constructorCount < 1
 				|| specialization.codeSize.payloadFieldCount < 0) {
-				fail('generic type specialization `${specialization.instanceId}` is malformed or out of canonical order');
+				fail("generic type specialization `" + specialization.instanceId + "` is malformed or out of canonical order");
 			}
 			priorTypeKey = specialization.specializationKey;
 			typeReasons += specialization.reasons.length;
@@ -1080,13 +1088,13 @@ class CProjectEmitter {
 				argumentKeys.push(argument.key);
 			}
 			if (specialization.specializationKey != CGenericSpecializationContract.enumInstanceKey(specialization.haxePath, argumentKeys))
-				fail('generic type specialization `${specialization.instanceId}` does not match its Haxe path and arguments');
+				fail("generic type specialization `" + specialization.instanceId + "` does not match its Haxe path and arguments");
 			var priorReasonKey:Null<String> = null;
 			for (reason in specialization.reasons) {
 				validateGenericSource(reason, "generic type reachability reason");
 				final reasonKey = genericSourceKey(reason);
 				if (priorReasonKey != null && compareUtf8(priorReasonKey, reasonKey) >= 0)
-					fail('generic type specialization `${specialization.instanceId}` has duplicate or unordered reasons');
+					fail("generic type specialization `" + specialization.instanceId + "` has duplicate or unordered reasons");
 				priorReasonKey = reasonKey;
 			}
 		}
@@ -1152,11 +1160,11 @@ class CProjectEmitter {
 			switch previousSlotId {
 				case null:
 				case previous if (compareUtf8(previous, slot.id) >= 0):
-					fail('dispatch report has duplicate or unordered virtual slot `${slot.id}`');
+					fail("dispatch report has duplicate or unordered virtual slot `" + slot.id + "`");
 				case _:
 			}
 			if (slotIds.exists(slot.id))
-				fail('dispatch report has duplicate or unordered virtual slot `${slot.id}`');
+				fail("dispatch report has duplicate or unordered virtual slot `" + slot.id + "`");
 			for (parameter in slot.parameterRepresentations)
 				validateLogicalText(parameter, "virtual slot parameter representation");
 			slotIds.set(slot.id, true);
@@ -1171,19 +1179,19 @@ class CProjectEmitter {
 			switch previousLayoutId {
 				case null:
 				case previous if (compareUtf8(previous, layout.id) >= 0):
-					fail('dispatch report has empty, duplicate, or unordered virtual layout `${layout.id}`');
+					fail("dispatch report has empty, duplicate, or unordered virtual layout `" + layout.id + "`");
 				case _:
 			}
 			if (layoutSlots.exists(layout.id) || layout.slotIds.length == 0)
-				fail('dispatch report has empty, duplicate, or unordered virtual layout `${layout.id}`');
+				fail("dispatch report has empty, duplicate, or unordered virtual layout `" + layout.id + "`");
 			var previousMember:Null<String> = null;
 			for (slotId in layout.slotIds) {
 				if (!slotIds.exists(slotId))
-					fail('virtual layout `${layout.id}` has an unknown, duplicate, or unordered slot `$slotId`');
+					fail("virtual layout `" + layout.id + "` has an unknown, duplicate, or unordered slot `" + slotId + "`");
 				switch previousMember {
 					case null:
 					case previous if (compareUtf8(previous, slotId) >= 0):
-						fail('virtual layout `${layout.id}` has an unknown, duplicate, or unordered slot `$slotId`');
+						fail("virtual layout `" + layout.id + "` has an unknown, duplicate, or unordered slot `" + slotId + "`");
 					case _:
 				}
 				previousMember = slotId;
@@ -1202,25 +1210,25 @@ class CProjectEmitter {
 			switch previousTableId {
 				case null:
 				case previous if (compareUtf8(previous, table.id) >= 0):
-					fail('dispatch report has malformed or unordered virtual table `${table.id}`');
+					fail("dispatch report has malformed or unordered virtual table `" + table.id + "`");
 				case _:
 			}
 			if (table.entries.length != expectedSlots.length)
-				fail('dispatch report has malformed or unordered virtual table `${table.id}`');
+				fail("dispatch report has malformed or unordered virtual table `" + table.id + "`");
 			for (index in 0...table.entries.length) {
 				final entry = table.entries[index];
 				if (entry.slotId != expectedSlots[index])
-					fail('virtual table `${table.id}` entry $index differs from its layout slot order');
+					fail("virtual table `" + table.id + "` entry " + index + " differs from its layout slot order");
 				if (entry.implementationFunctionId != null)
 					validateLogicalText(entry.implementationFunctionId, "virtual table implementation function ID");
 				if (entry.objectSlotId != null) {
 					validateLogicalText(entry.objectSlotId, "virtual table object slot ID");
 					if (entry.adapterCName == null)
-						fail('virtual table `${table.id}` reads a class slot without an adapter');
+						fail("virtual table `" + table.id + "` reads a class slot without an adapter");
 				}
 				if (entry.adapterCName != null) {
 					if (entry.implementationFunctionId == null && entry.objectSlotId == null)
-						fail('virtual table `${table.id}` has an adapter without an implementation');
+						fail("virtual table `" + table.id + "` has an adapter without an implementation");
 					validateCIdentifier(entry.adapterCName, "virtual table adapter C name");
 					adapterNames.set(entry.adapterCName, true);
 				}
@@ -1247,23 +1255,23 @@ class CProjectEmitter {
 				case "direct":
 					observedDirect++;
 					if (call.slotId != null)
-						fail('direct dispatch call `${call.id}` lost its target-only choice');
+						fail("direct dispatch call `" + call.id + "` lost its target-only choice");
 					switch call.targetFunctionId {
-						case null: fail('direct dispatch call `${call.id}` lost its target-only choice');
+						case null: fail("direct dispatch call `" + call.id + "` lost its target-only choice");
 						case target: validateLogicalText(target, "direct dispatch target function ID");
 					}
 				case "virtual" | "interface":
 					observedIndirect++;
 					if (call.targetFunctionId != null)
-						fail('indirect dispatch call `${call.id}` lost its reachable slot-only choice');
+						fail("indirect dispatch call `" + call.id + "` lost its reachable slot-only choice");
 					switch call.slotId {
-						case null: fail('indirect dispatch call `${call.id}` lost its reachable slot-only choice');
+						case null: fail("indirect dispatch call `" + call.id + "` lost its reachable slot-only choice");
 						case slotId if (!slotIds.exists(slotId)):
-							fail('indirect dispatch call `${call.id}` refers to unknown reachable slot `$slotId`');
+							fail("indirect dispatch call `" + call.id + "` refers to unknown reachable slot `" + slotId + "`");
 						case _:
 					}
 				case invalid:
-					fail('dispatch call `${call.id}` has unknown choice `$invalid`');
+					fail("dispatch call `" + call.id + "` has unknown choice `" + invalid + "`");
 			}
 		}
 		if (observedDirect != directCount || observedIndirect != indirectCount)
@@ -1292,7 +1300,7 @@ class CProjectEmitter {
 			|| source.endColumn < 1
 			|| source.endLine == source.startLine
 			&& source.endColumn < source.startColumn) {
-			throw new ProjectEmissionError('dispatch call `$label` has malformed source `${source.file}`');
+			throw new ProjectEmissionError("dispatch call `" + label + "` has malformed source `" + source.file + "`");
 		}
 	}
 
@@ -1318,12 +1326,12 @@ class CProjectEmitter {
 			|| source.endColumn < 1
 			|| source.endLine == source.startLine
 			&& source.endColumn < source.startColumn) {
-			throw new ProjectEmissionError('$label has malformed source `${source.file}`');
+			throw new ProjectEmissionError("" + label + " has malformed source `" + source.file + "`");
 		}
 	}
 
 	static function genericSourceKey(source:reflaxe.c.lowering.CGenericSpecializationReport.CGenericSourceSnapshot):String
-		return '${source.file}:${source.startLine}:${source.startColumn}-${source.endLine}:${source.endColumn}';
+		return "" + source.file + ":" + source.startLine + ":" + source.startColumn + "-" + source.endLine + ":" + source.endColumn;
 
 	function validateRuntimePayload(units:Array<GeneratedFile>, runtimePlan:RuntimeFeaturePlanSnapshot):Void {
 		final runtimeUnits:Array<GeneratedFile> = [];
@@ -1338,7 +1346,7 @@ class CProjectEmitter {
 		}
 		for (index in 0...runtimeUnits.length) {
 			if (runtimeUnits[index].kind != runtimePlan.artifactDetails[index].kind) {
-				fail('packaged runtime artifact `${runtimeUnits[index].relativePath}` has the wrong generated-file kind');
+				fail("packaged runtime artifact `" + runtimeUnits[index].relativePath + "` has the wrong generated-file kind");
 			}
 		}
 	}
@@ -1367,7 +1375,7 @@ class CProjectEmitter {
 			|| source.endColumn < 1
 			|| source.endLine == source.startLine
 			&& source.endColumn < source.startColumn) {
-			throw new ProjectEmissionError('static-initialization $label has malformed source `${source.file}`');
+			throw new ProjectEmissionError("static-initialization " + label + " has malformed source `" + source.file + "`");
 		}
 	}
 
@@ -1380,14 +1388,14 @@ class CProjectEmitter {
 			// contents. This pass checks relationships between files, not the same
 			// bytes again.
 			if (!GeneratedFile.isPayloadKind(unit.kind)) {
-				fail('project payload `${unit.relativePath}` uses reserved sidecar kind `${Std.string(unit.kind)}`', [unit.relativePath]);
+				fail("project payload `" + unit.relativePath + "` uses reserved sidecar kind `" + Std.string(unit.kind) + "`", [unit.relativePath]);
 			}
 			if (SIDECAR_PATHS.indexOf(unit.relativePath) != -1) {
-				fail('project payload collides with compiler sidecar `${unit.relativePath}`', [unit.relativePath]);
+				fail("project payload collides with compiler sidecar `" + unit.relativePath + "`", [unit.relativePath]);
 			}
 			validateLayout(unit);
 			if (previous == unit.relativePath) {
-				fail('duplicate generated artifact path `${unit.relativePath}`', [unit.relativePath]);
+				fail("duplicate generated artifact path `" + unit.relativePath + "`", [unit.relativePath]);
 			}
 			previous = unit.relativePath;
 		}
@@ -1403,7 +1411,7 @@ class CProjectEmitter {
 			case _: false;
 		};
 		if (!valid) {
-			fail('generated `${Std.string(file.kind)}` artifact has a non-canonical layout path `${file.relativePath}`', [file.relativePath]);
+			fail("generated `" + Std.string(file.kind) + "` artifact has a non-canonical layout path `" + file.relativePath + "`", [file.relativePath]);
 		}
 	}
 

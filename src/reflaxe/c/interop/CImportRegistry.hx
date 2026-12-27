@@ -365,7 +365,7 @@ class CImportRegistry {
 		this.resolveValueType = resolveValueType;
 		if (snapshot.schemaVersion != 3)
 			throw new CBodyLoweringError(HxcIRDiagnostic.invalidAbiBoundary(Std.string(context.profile), "C import contract",
-				'Unsupported typed C contract schema ${snapshot.schemaVersion}; expected schema 3.', fallbackSource(program)),
+				"Unsupported typed C contract schema " + snapshot.schemaVersion + "; expected schema 3.", fallbackSource(program)),
 				fallbackPosition(program));
 		for (declaration in program.declarations) {
 			declarationsByPath.set(declaration.path, declaration);
@@ -374,7 +374,11 @@ class CImportRegistry {
 			final prior = declarationsByPath.get(importPath);
 			if (prior != null && prior.path != declaration.path)
 				abiFailure(rawPosition(declaration), declaration.sourcePath, 'C import declaration `$importPath`',
-					'Two retained Haxe declarations resolve to the same canonical C-import identity: `${prior.path}` and `${declaration.path}`.');
+					"Two retained Haxe declarations resolve to the same canonical C-import identity: `"
+					+ prior.path
+					+ "` and `"
+					+ declaration.path
+					+ "`.");
 			// Haxe gives private secondary types an internal `_Module` package path.
 			// Typed references and C contracts instead use their authored module path.
 			// Keep both names attached to the same typed declaration so an inlined
@@ -484,7 +488,7 @@ class CImportRegistry {
 		final contract = contractsByPath.get(ownerPath);
 		final fieldContract = contract == null ? null : contractField(contract, field.name, "constant");
 		if (fieldContract == null)
-			abiFailure(field.pos, callerSourcePath, 'imported enum `$ownerPath`', 'Constructor `${field.name}` is missing from the typed C contract.');
+			abiFailure(field.pos, callerSourcePath, 'imported enum `$ownerPath`', "Constructor `" + field.name + "` is missing from the typed C contract.");
 		final importedType = CBodyValueType.imported(prepareType(ownerPath, [], position, callerSourcePath));
 		return prepareEnumConstant(ownerPath, field, fieldContract, importedType, callerSourcePath);
 	}
@@ -562,20 +566,35 @@ class CImportRegistry {
 		for (index in 0...fields.length) {
 			final contractField = fields[index];
 			if (contractField.bitWidth != null || contractField.align != null)
-				abiFailure(rawPosition(declaration), declaration.sourcePath, 'imported field `${prepared.haxePath}.${contractField.name}`',
+				abiFailure(rawPosition(declaration), declaration.sourcePath, "imported field `"
+					+ prepared.haxePath
+					+ "."
+					+ contractField.name
+					+ "`",
 					"Bit-fields and field alignment require the later Clang-derived ABI model.");
 			final raw = requireClassField(declaration, contractField.name);
 			if (raw.rawClassField == null)
-				abiFailure(rawPosition(declaration), declaration.sourcePath, 'imported field `${prepared.haxePath}.${contractField.name}`',
+				abiFailure(rawPosition(declaration), declaration.sourcePath, "imported field `"
+					+ prepared.haxePath
+					+ "."
+					+ contractField.name
+					+ "`",
 					"Typed field storage was not retained.");
 			final field = raw.rawClassField;
 			final type = resolveValueType(field.type, field.pos, declaration.ownerModulePath, declaration.sourcePath, abiRejectFor(declaration.sourcePath),
-				'imported-field:${prepared.haxePath}.${field.name}');
+				"imported-field:"
+				+ prepared.haxePath
+				+ "."
+				+ field.name);
 			if (type.irType == IRTVoid || type.isCString())
-				abiFailure(field.pos, declaration.sourcePath, 'imported field `${prepared.haxePath}.${field.name}`',
+				abiFailure(field.pos, declaration.sourcePath, "imported field `" + prepared.haxePath + "." + field.name + "`",
 					"Void and CString are not by-value struct fields.");
 			final cName = externalName(contractField.cName, field.name, field.pos, declaration.sourcePath,
-				'imported field `${prepared.haxePath}.${field.name}`');
+				"imported field `"
+				+ prepared.haxePath
+				+ "."
+				+ field.name
+				+ "`");
 			final request = new CSymbolRequest(CSKField, prepared.haxePath.split(".").concat([field.name]), CNSMember(prepared.declarationId), CSVExternal,
 				cName, [], [], index);
 			context.symbols.register(request);
@@ -587,17 +606,21 @@ class CImportRegistry {
 	function prepareEnumFields(prepared:CPreparedImportType, contract:TypedCDeclaration, declaration:TypedAstDeclaration):Void {
 		final constants = contract.fields.filter(field -> field.kind == "constant");
 		if (constants.length == 0)
-			abiFailure(rawPosition(declaration), declaration.sourcePath, 'imported enum `${prepared.haxePath}`',
+			abiFailure(rawPosition(declaration), declaration.sourcePath, "imported enum `" + prepared.haxePath + "`",
 				"A closed imported enum must expose at least one named value.");
 		for (field in declaration.fields) {
 			if (field.role != "enum-constructor" || field.rawEnumField == null)
 				continue;
 			final contractField = contractField(contract, field.name, "constant");
 			if (contractField == null)
-				abiFailure(field.rawEnumField.pos, declaration.sourcePath, 'imported enum `${prepared.haxePath}`',
-					'Constructor `${field.name}` is missing from the typed C contract.');
+				abiFailure(field.rawEnumField.pos, declaration.sourcePath, "imported enum `"
+					+ prepared.haxePath
+					+ "`",
+					"Constructor `"
+					+ field.name
+					+ "` is missing from the typed C contract.");
 			if (enumHasPayload(field.rawEnumField.type))
-				abiFailure(field.rawEnumField.pos, declaration.sourcePath, 'imported enum `${prepared.haxePath}.${field.name}`',
+				abiFailure(field.rawEnumField.pos, declaration.sourcePath, "imported enum `" + prepared.haxePath + "." + field.name + "`",
 					"Payload constructors are not C enum constants.");
 			prepareEnumConstant(prepared.haxePath, field.rawEnumField, contractField, CBodyValueType.imported(prepared), declaration.sourcePath);
 		}
@@ -606,61 +629,83 @@ class CImportRegistry {
 	function prepareTypedefTarget(prepared:CPreparedImportType, declaration:TypedAstDeclaration):Void {
 		final raw = switch declaration.raw {
 			case TTypeDecl(reference): reference.get();
-			case _: abiFailure(rawPosition(declaration), declaration.sourcePath, 'imported typedef `${prepared.haxePath}`',
+			case _: abiFailure(rawPosition(declaration), declaration.sourcePath, "imported typedef `" + prepared.haxePath + "`",
 					"The retained declaration is not a typedef.");
 		};
 		if (raw.params.length != 0)
-			abiFailure(raw.pos, declaration.sourcePath, 'imported typedef `${prepared.haxePath}`', "Generic C typedefs are outside this direct slice.");
+			abiFailure(raw.pos, declaration.sourcePath, "imported typedef `" + prepared.haxePath + "`", "Generic C typedefs are outside this direct slice.");
 		final target = resolveValueType(raw.type, raw.pos, declaration.ownerModulePath, declaration.sourcePath, abiRejectFor(declaration.sourcePath),
-			'imported-typedef:${prepared.haxePath}');
+			"imported-typedef:" + prepared.haxePath);
 		if (target.irType == IRTVoid || target.isCString())
-			abiFailure(raw.pos, declaration.sourcePath, 'imported typedef `${prepared.haxePath}`',
+			abiFailure(raw.pos, declaration.sourcePath, "imported typedef `" + prepared.haxePath + "`",
 				"This slice admits a scalar or direct imported-struct typedef target only.");
 		final importedTarget = target.importedValue();
 		if (importedTarget != null && importedTarget.kind != CITStruct)
-			abiFailure(raw.pos, declaration.sourcePath, 'imported typedef `${prepared.haxePath}`',
+			abiFailure(raw.pos, declaration.sourcePath, "imported typedef `" + prepared.haxePath + "`",
 				"An imported typedef may directly alias one header-owned struct; alias chains, enums, and cycles remain unsupported.");
 		prepared.setAliasTarget(target);
 	}
 
 	function prepareFunction(ownerPath:String, field:ClassField, contractField:TypedCContractField, callPosition:Position,
 			callerSourcePath:String):CPreparedImportFunction {
-		final id = 'native.function.$ownerPath.${field.name}';
+		final id = "native.function." + ownerPath + "." + field.name;
 		final existing = preparedFunctions.get(id);
 		if (existing != null)
 			return existing;
 		final declaration = requireDeclaration(ownerPath, callPosition, callerSourcePath);
 		final contract = requireContract(ownerPath, callPosition, callerSourcePath);
 		if (!declaration.isExtern)
-			abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`', "Imported functions must belong to an extern class.");
+			abiFailure(field.pos, declaration.sourcePath, "imported function `" + ownerPath + "." + field.name + "`",
+				"Imported functions must belong to an extern class.");
 		requireAuthoritativeInclude(ownerPath, field.pos, declaration.sourcePath);
 		validateFunctionPolicy(contract, contractField, field, declaration.sourcePath);
-		final signature = functionType(field.type, field.pos, declaration.sourcePath, '$ownerPath.${field.name}');
+		final signature = functionType(field.type, field.pos, declaration.sourcePath, "" + ownerPath + "." + field.name);
 		final parameters:Array<CBodyValueType> = [];
 		final variadic = contractField.variadic;
 		for (index in 0...signature.arguments.length) {
 			final argument = signature.arguments[index];
 			if (argument.opt)
-				abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`',
-					'Optional parameter `${argument.name}` has no exact C ABI.');
+				abiFailure(field.pos, declaration.sourcePath, "imported function `"
+					+ ownerPath
+					+ "."
+					+ field.name
+					+ "`",
+					"Optional parameter `"
+					+ argument.name
+					+ "` has no exact C ABI.");
 			if (isRestType(argument.t)) {
-				abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`',
+				abiFailure(field.pos, declaration.sourcePath, "imported function `" + ownerPath + "." + field.name + "`",
 					'Use `@:c.variadic` with only the admitted fixed-prefix parameters. Haxe Rest values are managed arrays, not C variadic arguments.');
 			}
-			validateBoundaryType(argument.t, field.pos, declaration.sourcePath, '$ownerPath.${field.name} parameter $index', true);
+			validateBoundaryType(argument.t, field.pos, declaration.sourcePath, "" + ownerPath + "." + field.name + " parameter " + index, true);
 			final mapping = resolveValueType(argument.t, field.pos, declaration.ownerModulePath, declaration.sourcePath, abiRejectFor(declaration.sourcePath),
-				'imported-function:$ownerPath.${field.name}:argument:$index');
+				"imported-function:"
+				+ ownerPath
+				+ "."
+				+ field.name
+				+ ":argument:"
+				+ index);
 			if (mapping.irType == IRTVoid)
-				abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`', "A C parameter cannot have semantic Void type.");
+				abiFailure(field.pos, declaration.sourcePath, "imported function `" + ownerPath + "." + field.name + "`",
+					"A C parameter cannot have semantic Void type.");
 			parameters.push(mapping);
 		}
-		validateBoundaryType(signature.result, field.pos, declaration.sourcePath, '$ownerPath.${field.name} result', false);
+		validateBoundaryType(signature.result, field.pos, declaration.sourcePath, "" + ownerPath + "." + field.name + " result", false);
 		final returnType = resolveValueType(signature.result, field.pos, declaration.ownerModulePath, declaration.sourcePath,
-			abiRejectFor(declaration.sourcePath), 'imported-function:$ownerPath.${field.name}:return');
+			abiRejectFor(declaration.sourcePath), "imported-function:"
+			+ ownerPath
+			+ "."
+			+ field.name
+			+ ":return");
 		if (returnType.isCString())
-			abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`',
+			abiFailure(field.pos, declaration.sourcePath, "imported function `" + ownerPath + "." + field.name + "`",
 				"Borrowed CString returns need an explicit lifetime owner.");
-		final cName = externalName(contractField.cName, field.name, field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`');
+		final cName = externalName(contractField.cName, field.name, field.pos, declaration.sourcePath,
+			"imported function `"
+			+ ownerPath
+			+ "."
+			+ field.name
+			+ "`");
 		final abiKey = functionAbiKey(parameters, returnType, variadic);
 		final prior = preparedFunctionsByCName.get(cName);
 		final request = if (prior == null) {
@@ -670,11 +715,19 @@ class CImportRegistry {
 		} else {
 			final priorKey = functionAbiKey(prior.parameters, prior.returnType, prior.variadic);
 			if (priorKey != abiKey)
-				abiFailure(field.pos, declaration.sourcePath, 'imported function `$ownerPath.${field.name}`',
-					'Native symbol `$cName` is already imported by `${prior.haxePath}` with an incompatible C ABI signature.');
+				abiFailure(field.pos, declaration.sourcePath, "imported function `"
+					+ ownerPath
+					+ "."
+					+ field.name
+					+ "`",
+					"Native symbol `"
+					+ cName
+					+ "` is already imported by `"
+					+ prior.haxePath
+					+ "` with an incompatible C ABI signature.");
 			prior.request;
 		};
-		final prepared = new CPreparedImportFunction(id, declaration.ownerModulePath, '$ownerPath.${field.name}', parameters, returnType, variadic,
+		final prepared = new CPreparedImportFunction(id, declaration.ownerModulePath, "" + ownerPath + "." + field.name, parameters, returnType, variadic,
 			HaxeSourceSpan.fromPosition(field.pos, declaration.sourcePath), request);
 		preparedFunctions.set(id, prepared);
 		if (prior == null)
@@ -692,15 +745,15 @@ class CImportRegistry {
 		function; it never makes their Haxe values interchangeable.
 	**/
 	static function functionAbiKey(parameters:Array<CBodyValueType>, returnType:CBodyValueType, variadic:Bool):String
-		return '(${parameters.map(importAbiTypeKey).join(",")})->${importAbiTypeKey(returnType)};variadic=$variadic';
+		return "(" + parameters.map(importAbiTypeKey).join(",") + ")->" + importAbiTypeKey(returnType) + ";variadic=" + variadic;
 
 	/** Map one admitted Haxe carrier to its exact declaration shape at the C ABI. */
 	static function importAbiTypeKey(type:CBodyValueType):String
 		return switch type.kind {
-			case CBVKPrimitive(mapping): 'primitive:${mapping.cSpelling}';
+			case CBVKPrimitive(mapping): "primitive:" + mapping.cSpelling;
 			case CBVKCString | CBVKCStringRef: "pointer:const-char";
 			case CBVKCStringBufferRef: "pointer:char";
-			case CBVKNativeRef(pointee): 'pointer:${importAbiTypeKey(pointee)}';
+			case CBVKNativeRef(pointee): "pointer:" + importAbiTypeKey(pointee);
 			case CBVKImport(value):
 				final spelling = value.request.explicitName ?? value.haxePath;
 				switch value.kind {
@@ -708,26 +761,35 @@ class CImportRegistry {
 					case CITEnum: 'enum:$spelling';
 					case CITTypedef: 'typedef:$spelling';
 				};
-			case _: 'semantic:${type.cSpelling}';
+			case _: "semantic:" + type.cSpelling;
 		};
 
 	function prepareConstant(ownerPath:String, field:ClassField, contractField:TypedCContractField, position:Position, callerSourcePath:String,
 			expected:Null<CBodyValueType>):CPreparedImportConstant {
-		final id = 'native.constant.$ownerPath.${field.name}';
+		final id = "native.constant." + ownerPath + "." + field.name;
 		final existing = preparedConstants.get(id);
 		if (existing != null)
 			return existing;
 		final declaration = requireDeclaration(ownerPath, position, callerSourcePath);
 		requireAuthoritativeInclude(ownerPath, field.pos, declaration.sourcePath);
-		validateBoundaryType(field.type, field.pos, declaration.sourcePath, '$ownerPath.${field.name} constant', false);
+		validateBoundaryType(field.type, field.pos, declaration.sourcePath, "" + ownerPath + "." + field.name + " constant", false);
 		final type = expected == null ? resolveValueType(field.type, field.pos, declaration.ownerModulePath, declaration.sourcePath,
-			abiRejectFor(declaration.sourcePath), 'imported-constant:$ownerPath.${field.name}') : expected;
+			abiRejectFor(declaration.sourcePath), "imported-constant:"
+			+ ownerPath
+			+ "."
+			+ field.name) : expected;
 		if (type.irType == IRTVoid || type.isCString())
-			abiFailure(field.pos, declaration.sourcePath, 'imported constant `$ownerPath.${field.name}`', "Constants must be direct by-value C values.");
-		final cName = externalName(contractField.cName, field.name, field.pos, declaration.sourcePath, 'imported constant `$ownerPath.${field.name}`');
+			abiFailure(field.pos, declaration.sourcePath, "imported constant `" + ownerPath + "." + field.name + "`",
+				"Constants must be direct by-value C values.");
+		final cName = externalName(contractField.cName, field.name, field.pos, declaration.sourcePath,
+			"imported constant `"
+			+ ownerPath
+			+ "."
+			+ field.name
+			+ "`");
 		final request = new CSymbolRequest(CSKField, ownerPath.split(".").concat([field.name]), CNSOrdinary("translation-unit"), CSVExternal, cName);
 		context.symbols.register(request);
-		final prepared = new CPreparedImportConstant(id, declaration.ownerModulePath, '$ownerPath.${field.name}', type,
+		final prepared = new CPreparedImportConstant(id, declaration.ownerModulePath, "" + ownerPath + "." + field.name, type,
 			HaxeSourceSpan.fromPosition(field.pos, declaration.sourcePath), request);
 		preparedConstants.set(id, prepared);
 		reach(ownerPath);
@@ -736,15 +798,15 @@ class CImportRegistry {
 
 	function prepareEnumConstant(ownerPath:String, field:EnumField, contractField:TypedCContractField, type:CBodyValueType,
 			sourcePath:String):CPreparedImportConstant {
-		final id = 'native.constant.$ownerPath.${field.name}';
+		final id = "native.constant." + ownerPath + "." + field.name;
 		final existing = preparedConstants.get(id);
 		if (existing != null)
 			return existing;
-		final cName = externalName(contractField.cName, field.name, field.pos, sourcePath, 'imported enum constant `$ownerPath.${field.name}`');
+		final cName = externalName(contractField.cName, field.name, field.pos, sourcePath, "imported enum constant `" + ownerPath + "." + field.name + "`");
 		final request = new CSymbolRequest(CSKField, ownerPath.split(".").concat([field.name]), CNSOrdinary("translation-unit"), CSVExternal, cName);
 		context.symbols.register(request);
 		final declaration = requireDeclaration(ownerPath, field.pos, sourcePath);
-		final prepared = new CPreparedImportConstant(id, declaration.ownerModulePath, '$ownerPath.${field.name}', type,
+		final prepared = new CPreparedImportConstant(id, declaration.ownerModulePath, "" + ownerPath + "." + field.name, type,
 			HaxeSourceSpan.fromPosition(field.pos, sourcePath), request);
 		preparedConstants.set(id, prepared);
 		reach(ownerPath);
@@ -754,15 +816,16 @@ class CImportRegistry {
 	function validateFunctionPolicy(owner:TypedCDeclaration, field:TypedCContractField, raw:ClassField, sourcePath:String):Void {
 		for (convention in [owner.callingConvention, field.callingConvention]) {
 			if (convention != null && convention != "c")
-				abiFailure(raw.pos, sourcePath, 'imported function `${owner.modulePath}.${raw.name}`',
+				abiFailure(raw.pos, sourcePath, "imported function `" + owner.modulePath + "." + raw.name + "`",
 					'Calling convention `$convention` is not strict portable C in this slice.');
 		}
 		for (linkage in [owner.linkage, field.linkage]) {
 			if (linkage != null && linkage != "external")
-				abiFailure(raw.pos, sourcePath, 'imported function `${owner.modulePath}.${raw.name}`', 'Linkage `$linkage` is not an external C import.');
+				abiFailure(raw.pos, sourcePath, "imported function `" + owner.modulePath + "." + raw.name + "`",
+					'Linkage `$linkage` is not an external C import.');
 		}
 		if (owner.visibility != null || field.visibility != null || owner.section != null || field.section != null || field.exported)
-			abiFailure(raw.pos, sourcePath, 'imported function `${owner.modulePath}.${raw.name}`',
+			abiFailure(raw.pos, sourcePath, "imported function `" + owner.modulePath + "." + raw.name + "`",
 				"Export, visibility, and section controls describe generated declarations, not a header-owned import.");
 	}
 
@@ -815,7 +878,7 @@ class CImportRegistry {
 				continue;
 			owners.sort(compareUtf8);
 			if (fact.kind == "define")
-				abiFailure(fallbackPositionForOwner(owners[0]), sourcePathForOwner(owners[0]), 'C import build fact `${fact.name}`',
+				abiFailure(fallbackPositionForOwner(owners[0]), sourcePathForOwner(owners[0]), "C import build fact `" + fact.name + "`",
 					"Preprocessor definitions require an exact configuration/ABI identity and are outside this direct slice.");
 			result.push({
 				kind: fact.kind,
@@ -837,8 +900,8 @@ class CImportRegistry {
 			final kind = fact.value == "local" ? Local : System;
 			final prior = byPath.get(fact.name);
 			if (prior != null && prior != kind)
-				abiFailure(fallbackPositionForOwner(fact.ownerModulePaths[0]), sourcePathForOwner(fact.ownerModulePaths[0]), 'import include `${fact.name}`',
-					"The same header cannot be both local and system.");
+				abiFailure(fallbackPositionForOwner(fact.ownerModulePaths[0]), sourcePathForOwner(fact.ownerModulePaths[0]),
+					"import include `" + fact.name + "`", "The same header cannot be both local and system.");
 			byPath.set(fact.name, kind);
 		}
 		final paths = [for (path in byPath.keys()) path];
@@ -886,7 +949,8 @@ class CImportRegistry {
 			if (field.name == name && field.rawClassField != null)
 				return field;
 		}
-		return abiFailure(rawPosition(declaration), declaration.sourcePath, 'C import `${declaration.path}.$name`', "The retained typed field is missing.");
+		return abiFailure(rawPosition(declaration), declaration.sourcePath, "C import `" + declaration.path + "." + name + "`",
+			"The retained typed field is missing.");
 	}
 
 	static function contractField(contract:TypedCDeclaration, name:String, kind:String):Null<TypedCContractField> {
@@ -1027,7 +1091,8 @@ class CImportRegistry {
 	}
 
 	static function factKey(fact:TypedCBuildFact):String
-		return '${fact.kind}\x00${fact.name}\x00${fact.valueKind == null ? "" : fact.valueKind}\x00${fact.value == null ? "" : fact.value}\x00${fact.ownerModulePaths.join("\x00")}';
+		return "" + fact.kind + "\x00" + fact.name + "\x00" + (fact.valueKind == null ? "" : fact.valueKind) + "\x00"
+			+ (fact.value == null ? "" : fact.value) + "\x00" + fact.ownerModulePaths.join("\x00");
 
 	static function compareUtf8(left:String, right:String):Int {
 		return reflaxe.c.CUtf8Order.compare(left, right);

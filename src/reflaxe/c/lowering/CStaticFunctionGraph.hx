@@ -91,7 +91,7 @@ class CStaticFunctionGraphCollector {
 		final pendingConstructors:Array<CBodyConstructorInput> = [];
 		final constructorDependencies:Map<String, Array<CConstructorDependency>> = [];
 		if (typeParameters(entry).length != 0) {
-			unsupportedAt(entry.expression.pos, entry.sourcePath, 'entry-point-generic-parameters:${typeParameters(entry).length}');
+			unsupportedAt(entry.expression.pos, entry.sourcePath, "entry-point-generic-parameters:" + typeParameters(entry).length);
 		}
 		add(entry, byId, pending);
 		available.set(CBodyLowering.functionId(entry.declarationPath, entry.fieldName), entry);
@@ -221,7 +221,7 @@ class CStaticFunctionGraphCollector {
 			case TCall(callee, _) if (currentConstructor != null && isSuperCall(callee)):
 				final baseId = currentConstructor.baseConstructorId;
 				if (baseId == null) {
-					unsupportedAt(expression.pos, caller.sourcePath, 'TCall(super:constructor-without-base:${currentConstructor.declarationPath})');
+					unsupportedAt(expression.pos, caller.sourcePath, "TCall(super:constructor-without-base:" + currentConstructor.declarationPath + ")");
 				}
 				final superClass = currentConstructor.classReference.get().superClass;
 				final target = superClass == null ? null : constructorForGraph(superClass.t, superClass.params, caller, expression.pos, availableConstructors);
@@ -470,11 +470,19 @@ class CStaticFunctionGraphCollector {
 			return base;
 		if (definition.params.length != parameters.length)
 			unsupportedAt(position, caller.sourcePath,
-				'TNew(constructor-owner-argument-count:${parameters.length}-for-${definition.params.length}:${base.id})');
+				"TNew(constructor-owner-argument-count:"
+				+ parameters.length
+				+ "-for-"
+				+ definition.params.length
+				+ ":"
+				+ base.id
+				+ ")");
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 		final arguments = parameters.map(parameter ->
 			canonicalizer.normalize(caller.specialization == null ? parameter : caller.specialization.apply(parameter), position,
-			(failurePosition, node) -> unsupportedAt(failurePosition, caller.sourcePath, node), 'TNew(constructor-specialization:${base.id})'));
+			(failurePosition, node) -> unsupportedAt(failurePosition, caller.sourcePath, node), "TNew(constructor-specialization:"
+			+ base.id
+			+ ")"));
 		final reason = new CGenericSpecializationReason(CBodyLowering.functionInputId(caller), HaxeSourceSpan.fromPosition(position, caller.sourcePath),
 			position);
 		final specialization = requireSpecializationParts(base.id, "new", definition.params, [], arguments, reason, "constructor.specialization");
@@ -567,7 +575,8 @@ class CStaticFunctionGraphCollector {
 			methodParameters, arguments.slice(ownerParameters.length), reason, instancePrefix);
 		final priorKey = specializationKeysByDigest.get(specialization.digest);
 		if (priorKey != null && priorKey != specialization.key) {
-			throw new CBodyEmissionError('generic specialization digest collision `${specialization.digest}` between `$priorKey` and `${specialization.key}`');
+			throw new CBodyEmissionError("generic specialization digest collision `" + specialization.digest + "` between `" + priorKey + "` and `"
+				+ specialization.key + "`");
 		}
 		specializationKeysByDigest.set(specialization.digest, specialization.key);
 		specializationsByKey.set(specialization.key, specialization);
@@ -775,7 +784,7 @@ class CStaticFunctionGraphCollector {
 					final owner = selected.get(id);
 					if (owner == null)
 						throw new CBodyEmissionError('constructor cycle analysis lost `$id`');
-					unsupportedAt(edge.position, owner.sourcePath, 'TNew(constructor-cycle:${cycle.map(constructorPath).join(" -> ")})');
+					unsupportedAt(edge.position, owner.sourcePath, "TNew(constructor-cycle:" + cycle.map(constructorPath).join(" -> ") + ")");
 				}
 				validateConstructorAcyclic(edge.targetId, selected, dependencies, state, nextStack);
 			}
@@ -888,7 +897,7 @@ class CStaticFunctionGraphCollector {
 			}
 		}
 		result.sort((left, right) -> {
-			final identity = compareUtf8('${left.declarationPath}\u0000${left.fieldName}', '${right.declarationPath}\u0000${right.fieldName}');
+			final identity = compareUtf8("" + left.declarationPath + "\u0000" + left.fieldName, "" + right.declarationPath + "\u0000" + right.fieldName);
 			return identity != 0 ? identity : left.sourceOrder - right.sourceOrder;
 		});
 		return result;

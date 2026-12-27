@@ -290,7 +290,7 @@ class CStaticInitializationPlanner {
 			cycleEdges.push(edgeStack[index]);
 		}
 		cycleEdges.push(closingEdge);
-		final segments = cycleEdges.map(edge -> '${edge.dependentTypeId} --[${edge.reason} at ${edge.source.display()}]--> ');
+		final segments = cycleEdges.map(edge -> ("" + edge.dependentTypeId + " --[" + edge.reason + " at " + edge.source.display() + "]--> "));
 		final detail = "static initialization cycle: " + segments.join("") + closingEdge.prerequisiteTypeId;
 		throw new CStaticInitializationError(detail, closingEdge.position);
 	}
@@ -360,7 +360,7 @@ class CStaticInitializationPlanner {
 			declarationPath: node.id,
 			readableDeclarationPath: readableDeclarationPath(node.declaration),
 			sourcePath: node.declaration.sourcePath,
-			displayName: 'static-field-${field.name}',
+			displayName: "static-field-" + field.name,
 			sourceOrder: field.sourceOrder + 1,
 			expression: expression,
 			kind: CBIStaticField(CBodyLowering.globalId(node.id, field.name))

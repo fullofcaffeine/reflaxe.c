@@ -830,14 +830,14 @@ private class HxcIRValidationState {
 				case _: false;
 			};
 			if (!interfaceTable || objectSlot == null || !classSlot) {
-				add(path, 'only an interface table entry can read a class slot, but `${entry.slotId}` names `$objectSlotId`', table.source);
+				add(path, "only an interface table entry can read a class slot, but `" + entry.slotId + "` names `" + objectSlotId + "`", table.source);
 				return;
 			}
 			if (!isClassDescendant(table.classInstanceId, objectSlot.ownerInstanceId))
-				add(path, 'class slot `$objectSlotId` does not belong to table class `${table.classInstanceId}`', table.source);
+				add(path, "class slot `" + objectSlotId + "` does not belong to table class `" + table.classInstanceId + "`", table.source);
 			if (objectSlot.parameterTypes.map(typeKey).join(",") != slot.parameterTypes.map(typeKey).join(",")
 				|| !canReturnAs(objectSlot.returnType, slot.returnType))
-				add(path, 'class slot `$objectSlotId` does not preserve the representation of interface slot `${slot.id}`', table.source);
+				add(path, "class slot `" + objectSlotId + "` does not preserve the representation of interface slot `" + slot.id + "`", table.source);
 			return;
 		}
 		if (!interfaceTable)
@@ -848,7 +848,12 @@ private class HxcIRValidationState {
 				&& isClassDescendant(other.classInstanceId, table.classInstanceId)
 				&& Lambda.exists(other.entries,
 					candidate -> candidate.slotId == entry.slotId && candidate.implementationFunctionId != entry.implementationFunctionId))
-				add(path, 'interface table entry `${entry.slotId}` runs a fixed body, but subclass `${other.classInstanceId}` overrides it', table.source);
+				add(path, "interface table entry `"
+					+ entry.slotId
+					+ "` runs a fixed body, but subclass `"
+					+ other.classInstanceId
+					+ "` overrides it",
+					table.source);
 	}
 
 	/**
@@ -2163,7 +2168,7 @@ private class HxcIRValidationState {
 			return target != null && target.collectionFree == true;
 		});
 		if (obstacle != null)
-			add('$path.collectionFree', 'function is marked collection-free, but ${obstacle.reason}', obstacle.source);
+			add('$path.collectionFree', "function is marked collection-free, but " + obstacle.reason, obstacle.source);
 	}
 
 	/**
@@ -2184,8 +2189,17 @@ private class HxcIRValidationState {
 		});
 		for (index => root in roots)
 			if (root.afterLastCollection == true && !late.exists(root.valueId))
-				add('$path.managedRoot:$index:${root.id}',
-					'managed root `${root.id}` is marked as defined after the last possible collection, but a collection can still follow `${root.valueId}`',
+				add(""
+					+ path
+					+ ".managedRoot:"
+					+ index
+					+ ":"
+					+ root.id,
+					"managed root `"
+					+ root.id
+					+ "` is marked as defined after the last possible collection, but a collection can still follow `"
+					+ root.valueId
+					+ "`",
 					root.source);
 	}
 
@@ -2271,26 +2285,26 @@ private class HxcIRValidationState {
 									if (block.id != evidence.origin.block.id) add(evidence.valuePath,
 										"the temporary disposer must remain in the prepare producer's basic block", instruction.source);
 								case _:
-									add(evidence.valuePath, 'call-scoped ${evidence.label} escapes through a non-native call argument $index',
+									add(evidence.valuePath, "call-scoped " + evidence.label + " escapes through a non-native call argument " + index,
 										instruction.source);
 							}
 						}
 						for (dispatchUse in HxcIRUseDef.dispatchValueUses(call.dispatch)) {
 							final evidence = evidenceByValue.get(dispatchUse);
 							if (evidence != null)
-								add(evidence.valuePath, 'call-scoped ${evidence.label} cannot be a dispatch receiver or callable', instruction.source);
+								add(evidence.valuePath, "call-scoped " + evidence.label + " cannot be a dispatch receiver or callable", instruction.source);
 						}
 						if (call.failure != null)
 							for (argument in call.failure.arguments) {
 								final evidence = evidenceByValue.get(argument);
 								if (evidence != null)
-									add(evidence.valuePath, 'call-scoped ${evidence.label} cannot enter a failure edge', instruction.source);
+									add(evidence.valuePath, "call-scoped " + evidence.label + " cannot enter a failure edge", instruction.source);
 							}
 					case other:
 						for (use in HxcIRUseDef.nonCallInstructionValueUses(other)) {
 							final evidence = evidenceByValue.get(use);
 							if (evidence != null)
-								add(evidence.valuePath, 'call-scoped ${evidence.label} escapes through another HxcIR operation', instruction.source);
+								add(evidence.valuePath, "call-scoped " + evidence.label + " escapes through another HxcIR operation", instruction.source);
 						}
 				}
 			}
@@ -2299,17 +2313,21 @@ private class HxcIRValidationState {
 				for (use in HxcIRUseDef.terminatorValueUses(block.terminator.kind)) {
 					final evidence = evidenceByValue.get(use);
 					if (evidence != null)
-						add(evidence.valuePath, 'call-scoped ${evidence.label} escapes through control flow or return', block.terminator.source);
+						add(evidence.valuePath, "call-scoped " + evidence.label + " escapes through control flow or return", block.terminator.source);
 				}
 			}
 		}
 		for (evidence in evidenceByValue) {
 			final source = evidence.origin.instruction.source;
 			if (evidence.nativeUses != 1)
-				add(evidence.valuePath, 'call-scoped ${evidence.label} requires exactly one direct native consumer; found ${evidence.nativeUses}', source);
+				add(evidence.valuePath, "call-scoped " + evidence.label + " requires exactly one direct native consumer; found " + evidence.nativeUses, source);
 			if (evidence.preparedOrigin == true) {
 				if (evidence.disposeUses != 1)
-					add(evidence.valuePath, 'a prepared call-scoped ${evidence.label} requires exactly one disposer; found ${evidence.disposeUses}', source);
+					add(evidence.valuePath, "a prepared call-scoped "
+						+ evidence.label
+						+ " requires exactly one disposer; found "
+						+ evidence.disposeUses,
+						source);
 				if (evidence.nativeInstructionIndex < 0 || evidence.disposeInstructionIndex <= evidence.nativeInstructionIndex)
 					add(evidence.valuePath, "a prepared call-scoped immutable C string must be disposed after its native consumer", source);
 			} else if (evidence.disposeUses != 0) {
@@ -7157,7 +7175,7 @@ private class HxcIRValidationState {
 				switch element {
 					case IRTBool | IRTInt(32, true) | IRTPointer(_, _):
 					case _:
-						add(path, 'atomic storage requires Bool, Int, or a typed managed reference; found `${typeKey(element)}`', source);
+						add(path, "atomic storage requires Bool, Int, or a typed managed reference; found `" + typeKey(element) + "`", source);
 				}
 			case IRTVoid:
 				if (!allowVoid) {
@@ -7370,7 +7388,7 @@ private class HxcIRValidationState {
 			case IRTInt(width, signed): ("" + (signed ? "i" : "u") + width);
 			case IRTAbiInteger(kind): ("abi:" + (abiIntegerKey(kind)));
 			case IRTFloat(width): 'f$width';
-			case IRTAtomic(element): 'atomic<${typeKey(element)}>';
+			case IRTAtomic(element): "atomic<" + typeKey(element) + ">";
 			case IRTString: "string-utf8";
 			case IRTManagedString: "managed-string-utf8";
 			case IRTCString: "cstring-borrowed-literal";

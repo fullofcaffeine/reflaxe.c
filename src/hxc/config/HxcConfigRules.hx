@@ -6,7 +6,7 @@ import reflaxe.c.CEnvironment;
 class HxcConfigRules {
 	public static function validatePatch(patch:HxcConfigPatch):Void {
 		if (patch.hxml != null && !StringTools.endsWith(patch.hxml.value, ".hxml")) {
-			throw new HxcConfigError('hxml path must end in `.hxml`: `${patch.hxml.value}`');
+			throw new HxcConfigError("hxml path must end in `.hxml`: `" + patch.hxml.value + "`");
 		}
 		if (patch.hxml != null && patch.output != null) {
 			validateInputAndOutput(patch.hxml, patch.output);
@@ -21,7 +21,7 @@ class HxcConfigRules {
 
 	public static function validateEffective(config:HxcEffectiveConfig):Void {
 		if (!StringTools.endsWith(config.hxml.value.value, ".hxml")) {
-			throw new HxcConfigError('effective hxml path must end in `.hxml`: `${config.hxml.value.value}`');
+			throw new HxcConfigError("effective hxml path must end in `.hxml`: `" + config.hxml.value.value + "`");
 		}
 		validateInputAndOutput(config.hxml.value, config.output.value);
 		validateEnvironmentArtifact(config.environment.value, config.artifact.value);

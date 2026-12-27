@@ -110,7 +110,7 @@ class HxcConfigResolver {
 				continue;
 			}
 			if (define.name == prior) {
-				throw new HxcConfigError('duplicate direct Haxe define `${define.name}`', "command-line");
+				throw new HxcConfigError("duplicate direct Haxe define `" + define.name + "`", "command-line");
 			}
 			prior = define.name;
 			final source = "command-line";
@@ -137,7 +137,7 @@ class HxcConfigResolver {
 				case name if (StringTools.startsWith(name, "hxc_") || StringTools.startsWith(name, "reflaxe_c_profile")):
 					throw new HxcConfigError('unknown configuration define `$name`', source);
 				case _:
-					throw new HxcConfigError('unclassified configuration define `${define.name}`', source);
+					throw new HxcConfigError("unclassified configuration define `" + define.name + "`", source);
 			}
 		}
 	}

@@ -407,7 +407,18 @@ class CBodyNullCheckCoalescing {
 	static function nullProofKey(valueId:String, policy:HxcIRNullCheckPolicy):String
 		return switch policy {
 			case IRNCPCheckedAbort(profile, buildMode):
-				'${valueId.length}:$valueId\x00${profile.length}:$profile\x00${buildMode.length}:$buildMode';
+				""
+				+ valueId.length
+				+ ":"
+				+ valueId
+				+ "\x00"
+				+ profile.length
+				+ ":"
+				+ profile
+				+ "\x00"
+				+ buildMode.length
+				+ ":"
+				+ buildMode;
 		};
 }
 

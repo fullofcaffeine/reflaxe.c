@@ -227,7 +227,19 @@ class CDiagnosticRecord {
 
 	public function render():String {
 		final contextSuffix = context == "" ? "" : ' [$context]';
-		return '$id $severity [profile=$profile] ${source.display()}$contextSuffix $message Remediation: $remediation';
+		return ""
+			+ id
+			+ " "
+			+ severity
+			+ " [profile="
+			+ profile
+			+ "] "
+			+ source.display()
+			+ contextSuffix
+			+ " "
+			+ message
+			+ " Remediation: "
+			+ remediation;
 	}
 
 	public function toJsonValue():CDiagnosticRecordJson {
@@ -359,7 +371,7 @@ class CDiagnostic {
 	/** Human compiler text. Consumers parse the ID, never the prose or Haxe formatting. */
 	public static function humanMessage(id:CDiagnosticId, detail:String, ?profile:String):String {
 		final registered = definition(id);
-		return '${codeMessage(id, detail)} [profile=${currentProfile(profile)}] Remediation: ${registered.remediation}';
+		return "" + codeMessage(id, detail) + " [profile=" + currentProfile(profile) + "] Remediation: " + registered.remediation;
 	}
 
 	#if macro
@@ -401,7 +413,7 @@ class CDiagnostic {
 
 	public static function requireAllowedSeverity(definition:CDiagnosticDefinition, severity:CDiagnosticSeverity):Void {
 		if (!definition.allowedSeverities.contains(severity)) {
-			throw 'diagnostic ${definition.id} does not allow severity `$severity`';
+			throw("diagnostic " + definition.id + " does not allow severity `" + severity + "`");
 		}
 	}
 

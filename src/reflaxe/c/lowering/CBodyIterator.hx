@@ -92,7 +92,7 @@ class CPreparedBodyIterator {
 	public function declaration():HxcIRTypeDeclaration
 		return {
 			id: declarationId,
-			displayName: 'Iterator<${element.cSpelling}>',
+			displayName: "Iterator<" + element.cSpelling + ">",
 			kind: IRTKReference,
 			source: source
 		};
@@ -140,7 +140,7 @@ class CBodyIteratorRegistry {
 		if (elementType == null)
 			return null;
 		final element = resolveElement(elementType, position, ownerModule, sourcePath, fail, '$node.Iterator-element');
-		final semanticKey = 'haxe-iterator-v1(${canonicalPart(element.cSpelling)})';
+		final semanticKey = "haxe-iterator-v1(" + canonicalPart(element.cSpelling) + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;
@@ -215,7 +215,7 @@ class CBodyIteratorRegistry {
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
-		return '${bytes.length}:$value';
+		return "" + bytes.length + ":" + value;
 	}
 
 	static function rejected<T>(fail:(Position, String) -> Void, position:Position, node:String):T {

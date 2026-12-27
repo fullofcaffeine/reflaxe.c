@@ -42,12 +42,12 @@ class HxcConfigParser {
 				case "schemaVersion":
 					schemaVersionSeen = true;
 					if (numberLexeme(field.value, "schemaVersion", source) != Std.string(HxcProjectConfig.SCHEMA_VERSION)) {
-						failAt(field.value, 'schemaVersion must be the integer `${HxcProjectConfig.SCHEMA_VERSION}`', source);
+						failAt(field.value, "schemaVersion must be the integer `" + HxcProjectConfig.SCHEMA_VERSION + "`", source);
 					}
 				case "$schema":
 					final schemaId = stringValue(field.value, "$schema", source);
 					if (schemaId != HxcProjectConfig.SCHEMA_ID) {
-						failAt(field.value, 'unsupported schema `$schemaId`; expected `${HxcProjectConfig.SCHEMA_ID}`', source);
+						failAt(field.value, "unsupported schema `" + schemaId + "`; expected `" + HxcProjectConfig.SCHEMA_ID + "`", source);
 					}
 				case "overlays":
 					overlays = parseOverlays(field.value, source);
@@ -172,9 +172,9 @@ class HxcConfigParser {
 		final overlays:Array<HxcNamedConfigOverlay> = [];
 		for (field in objectFields(node, "overlays", source)) {
 			if (!~/^[A-Za-z][A-Za-z0-9_-]*$/.match(field.name)) {
-				throw new HxcConfigError('overlay name `${field.name}` must match [A-Za-z][A-Za-z0-9_-]*', source, field.line, field.column);
+				throw new HxcConfigError("overlay name `" + field.name + "` must match [A-Za-z][A-Za-z0-9_-]*", source, field.line, field.column);
 			}
-			final patch = parsePatch(objectFields(field.value, 'overlay `${field.name}`', source), source);
+			final patch = parsePatch(objectFields(field.value, "overlay `" + field.name + "`", source), source);
 			validatePatch(patch, field.value, source);
 			overlays.push(new HxcNamedConfigOverlay(field.name, patch));
 		}

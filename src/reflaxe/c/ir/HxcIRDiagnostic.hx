@@ -50,7 +50,20 @@ class HxcIRDiagnostic {
 	}
 
 	public function render():String {
-		return '$id $severity [profile=$profile] ${source.display()} [$irPath] $message Remediation: $remediation';
+		return ""
+			+ id
+			+ " "
+			+ severity
+			+ " [profile="
+			+ profile
+			+ "] "
+			+ source.display()
+			+ " ["
+			+ irPath
+			+ "] "
+			+ message
+			+ " Remediation: "
+			+ remediation;
 	}
 
 	/**
@@ -62,5 +75,5 @@ class HxcIRDiagnostic {
 	 * absolute path.
 	 */
 	public function compilerDetail():String
-		return '$message [ir=$irPath; source=${source.display()}]';
+		return "" + message + " [ir=" + irPath + "; source=" + source.display() + "]";
 }

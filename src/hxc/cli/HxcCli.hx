@@ -34,12 +34,12 @@ class HxcCli {
 		final first = values[0];
 		if (first == "--help" || first == "-h") {
 			return values.length == 1 ? success(parsed.json, "help",
-				helpText()) : usage(parsed.json, "help", values.slice(1), "HXC-CLI-0002", 'unknown help option `${values[1]}`',
+				helpText()) : usage(parsed.json, "help", values.slice(1), "HXC-CLI-0002", "unknown help option `" + values[1] + "`",
 					"Run `hxc help` without extra options.");
 		}
 		if (first == "--version") {
 			return values.length == 1 ? success(parsed.json, "version",
-				versionText()) : usage(parsed.json, "version", values.slice(1), "HXC-CLI-0002", 'unknown version option `${values[1]}`',
+				versionText()) : usage(parsed.json, "version", values.slice(1), "HXC-CLI-0002", "unknown version option `" + values[1] + "`",
 					"Run `hxc version` without extra options.");
 		}
 		if (StringTools.startsWith(first, "-")) {
@@ -56,7 +56,7 @@ class HxcCli {
 		}
 		if (command == HxcCliCommand.Version) {
 			return commandArguments.length == 0 ? success(parsed.json, command,
-				versionText()) : usage(parsed.json, command, commandArguments, "HXC-CLI-0002", 'unknown version option `${commandArguments[0]}`',
+				versionText()) : usage(parsed.json, command, commandArguments, "HXC-CLI-0002", "unknown version option `" + commandArguments[0] + "`",
 					"Run `hxc version` without extra options.");
 		}
 		if (commandArguments.length == 1 && (commandArguments[0] == "--help" || commandArguments[0] == "-h")) {
@@ -88,7 +88,7 @@ class HxcCli {
 			return usage(json, "help", arguments, "HXC-CLI-0002", "help accepts at most one command name", "Run `hxc help <command>`.");
 		}
 		final command = HxcCliCommand.parse(arguments[0]);
-		return command == null ? usage(json, "help", arguments, "HXC-CLI-0001", 'unknown command `${arguments[0]}`',
+		return command == null ? usage(json, "help", arguments, "HXC-CLI-0001", "unknown command `" + arguments[0] + "`",
 			"Use `hxc help` to list commands.") : success(json, command, commandHelp(command));
 	}
 
@@ -117,7 +117,7 @@ class HxcCli {
 		});
 
 	function versionText():String
-		return 'hxc ${HxcBuildInfo.version()} (CLI schema $CLI_PROTOCOL_VERSION)\n';
+		return "hxc " + HxcBuildInfo.version() + " (CLI schema " + CLI_PROTOCOL_VERSION + ")\n";
 
 	function helpText():String {
 		final output = new StringBuf();
@@ -152,7 +152,7 @@ class HxcCli {
 			case _: "hxc help";
 		};
 		final status = isAvailable(command) ? "" : "\nStatus: unavailable in this build.\n";
-		return 'Usage: $synopsis\n\n${command.summary()}\n$status';
+		return "Usage: " + synopsis + "\n\n" + command.summary() + "\n" + status;
 	}
 
 	function isAvailable(command:HxcCliCommand):Bool

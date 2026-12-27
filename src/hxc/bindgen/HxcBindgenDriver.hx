@@ -262,7 +262,7 @@ class HxcBindgenDriver {
 		final result = defines.copy();
 		for (define in result) {
 			if (seen.exists(define.name))
-				throw new HxcBindgenError(hxc.cli.HxcCliExitCategory.Usage, "HXC-CLI-0801", 'repeated preprocessor definition `${define.name}`',
+				throw new HxcBindgenError(hxc.cli.HxcCliExitCategory.Usage, "HXC-CLI-0801", "repeated preprocessor definition `" + define.name + "`",
 					"Pass each definition name once so its effective value is unambiguous.");
 			seen.set(define.name, true);
 		}

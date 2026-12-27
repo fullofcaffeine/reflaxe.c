@@ -117,11 +117,11 @@ class CBuildPlanBuilder {
 				case Include:
 					final value = fact.value;
 					if (value == null) {
-						fail('include build fact `${fact.name}` lost its kind');
+						fail("include build fact `" + fact.name + "` lost its kind");
 					}
 					final headerKind = value == "system" ? CBuildHeaderKind.System : CBuildHeaderKind.Local;
 					if (headerKinds.exists(fact.name)) {
-						fail('include build fact `${fact.name}` has conflicting system/local kinds');
+						fail("include build fact `" + fact.name + "` has conflicting system/local kinds");
 					}
 					headerKinds.set(fact.name, headerKind);
 					requiredHeaders.push({
@@ -131,7 +131,7 @@ class CBuildPlanBuilder {
 					});
 				case Define:
 					if (definitionNames.exists(fact.name)) {
-						fail('define build fact `${fact.name}` has conflicting literal values or kinds');
+						fail("define build fact `" + fact.name + "` has conflicting literal values or kinds");
 					}
 					definitionNames.set(fact.name, true);
 					switch [fact.value, fact.valueKind] {
@@ -144,7 +144,7 @@ class CBuildPlanBuilder {
 								ownerModulePaths: fact.ownerModulePaths.copy()
 							});
 						case _:
-							fail('define build fact `${fact.name}` lost its typed value');
+							fail("define build fact `" + fact.name + "` lost its typed value");
 					}
 				case Link:
 					libraries.push(libraryRequirement(fact));
@@ -193,9 +193,9 @@ class CBuildPlanBuilder {
 		final byKey:Map<String, CanonicalBuildFact> = [];
 		for (fact in input) {
 			final kind = buildFactKind(fact.kind);
-			validateLogicalText(fact.name, 'build fact `${fact.kind}` name');
+			validateLogicalText(fact.name, "build fact `" + fact.kind + "` name");
 			if (fact.value != null) {
-				validateLogicalText(fact.value, 'build fact `${fact.kind}` value');
+				validateLogicalText(fact.value, "build fact `" + fact.kind + "` value");
 			}
 			final valueKind = buildFactValueKind(kind, fact.value, fact.valueKind);
 			validateBuildFactName(kind, fact.name);
@@ -212,7 +212,7 @@ class CBuildPlanBuilder {
 				byKey.set(key, canonical);
 			}
 			if (fact.ownerModulePaths.length == 0) {
-				fail('build fact `${fact.kind}` `${fact.name}` has no declaration provenance');
+				fail("build fact `" + fact.kind + "` `" + fact.name + "` has no declaration provenance");
 			}
 			for (owner in fact.ownerModulePaths) {
 				validateOwner(owner, fact);
@@ -261,11 +261,11 @@ class CBuildPlanBuilder {
 					case "integer": CBuildDefinitionValueKind.IntegerValue;
 					case "float": CBuildDefinitionValueKind.FloatValue;
 					case "boolean": CBuildDefinitionValueKind.BooleanValue;
-					case _: throw new ProjectEmissionError('define build fact has unknown literal kind `${Std.string(rawKind)}`');
+					case _: throw new ProjectEmissionError("define build fact has unknown literal kind `" + Std.string(rawKind) + "`");
 				}
 			case Link | PkgConfig | Framework:
 				if (value != null || rawKind != null) {
-					fail('`${Std.string(kind)}` build facts must not carry a value');
+					fail("`" + Std.string(kind) + "` build facts must not carry a value");
 				}
 				null;
 		};
@@ -289,7 +289,7 @@ class CBuildPlanBuilder {
 	}
 
 	static function validateOwner(owner:String, fact:TypedCBuildFact):Void {
-		validateLogicalText(owner, 'build fact `${fact.kind}` owner');
+		validateLogicalText(owner, "build fact `" + fact.kind + "` owner");
 		if (owner.indexOf("/") != -1
 			|| owner.indexOf("\\") != -1
 			|| ~/^[A-Za-z]:/.match(owner)
@@ -369,7 +369,7 @@ class CBuildPlanBuilder {
 		switch value {
 			case C11 | C17 | C23Experimental:
 			case _:
-				fail('unknown build C standard `${Std.string(value)}`');
+				fail("unknown build C standard `" + Std.string(value) + "`");
 		}
 	}
 
@@ -398,7 +398,7 @@ class CBuildPlanBuilder {
 			+ canonicalPart(valueKind == null ? "" : Std.string(valueKind));
 
 	static function canonicalPart(value:String):String
-		return '${Bytes.ofString(value).length}:$value';
+		return "" + Bytes.ofString(value).length + ":" + value;
 
 	static function compareUtf8(left:String, right:String):Int {
 		return reflaxe.c.CUtf8Order.compare(left, right);

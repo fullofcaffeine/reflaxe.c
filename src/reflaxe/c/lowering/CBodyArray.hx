@@ -127,7 +127,7 @@ class CPreparedBodyArray {
 	public function declaration():HxcIRTypeDeclaration
 		return {
 			id: declarationId,
-			displayName: 'Array<${element.cSpelling}>',
+			displayName: "Array<" + element.cSpelling + ">",
 			kind: IRTKReference,
 			source: source
 		};
@@ -159,12 +159,12 @@ class CPreparedBodyArray {
 			case IRTNullable(_, IRNTagged):
 				final optional = element.optionalValue();
 				if (optional == null || !optional.managedLifetime)
-					throw new CBodyEmissionError('managed Array `${semanticKey}` lost its optional element plan');
+					throw new CBodyEmissionError("managed Array `" + semanticKey + "` lost its optional element plan");
 				// An optional value has no instance. Its own destroy plan names the
 				// optional type, which the validator compares with the cleanup place.
 				optional.destroyImplementationId();
 			case _:
-				throw new CBodyEmissionError('managed Array `${semanticKey}` has a non-instance element type');
+				throw new CBodyEmissionError("managed Array `" + semanticKey + "` has a non-instance element type");
 		};
 	}
 
@@ -184,7 +184,7 @@ class CPreparedBodyArray {
 			case _:
 				final destroy = destroyImplementationId();
 				if (destroy == null)
-					throw new CBodyEmissionError('managed Array `${semanticKey}` lost its element destroy plan');
+					throw new CBodyEmissionError("managed Array `" + semanticKey + "` lost its element destroy plan");
 				IRIProgramLocal(destroy);
 		};
 	}
@@ -338,13 +338,13 @@ class CBodyArrayRegistry {
 		for (value in canonicalArrays()) {
 			final settled = elementLifecycle(value.element);
 			if (settled == null)
-				throw new CBodyEmissionError('Array `${value.semanticKey}` lost its settled element lifetime');
+				throw new CBodyEmissionError("Array `" + value.semanticKey + "` lost its settled element lifetime");
 			final needsCallbacks = switch settled {
 				case CBAELTrivial | CBAELManagedClass(_): false;
 				case _: true;
 			};
 			if (needsCallbacks && value.copyRequest == null)
-				throw new CBodyEmissionError('Array `${value.semanticKey}` discovered late element ownership after symbol preparation');
+				throw new CBodyEmissionError("Array `" + value.semanticKey + "` discovered late element ownership after symbol preparation");
 			value.lifecycle = settled;
 		}
 	}
@@ -414,16 +414,16 @@ class CBodyArrayRegistry {
 	function require(parameters:Array<Type>, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,
 			node:String):CPreparedBodyArray {
 		if (parameters.length != 1)
-			return rejected(fail, position, '$node:Array-arity:${parameters.length}');
+			return rejected(fail, position, "" + node + ":Array-arity:" + parameters.length);
 		final element = resolveElement(parameters[0], position, ownerModule, sourcePath, fail, '$node.Array-element');
 		final lifecycle = elementLifecycle(element);
 		if (lifecycle == null)
-			return rejected(fail, position, '$node:Array-element-not-yet-admitted:${element.cSpelling}');
+			return rejected(fail, position, "" + node + ":Array-element-not-yet-admitted:" + element.cSpelling);
 		// The source-level element identity is part of Array semantics even when two
 		// element types happen to use the same C spelling. For example, a nominal
 		// abstract and its underlying Int may both emit int32_t while still requiring
 		// different Haxe method and assignment rules.
-		final semanticKey = 'haxe-array-v1(${canonicalPart(elementSemanticKey(element))})';
+		final semanticKey = "haxe-array-v1(" + canonicalPart(elementSemanticKey(element)) + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;
@@ -587,9 +587,9 @@ class CBodyArrayRegistry {
 
 	static function elementSemanticKey(element:CBodyValueType):String
 		return switch element.kind {
-			case CBVKPrimitive(mapping): 'primitive:${mapping.sourceType}:${Std.string(mapping.irType)}';
+			case CBVKPrimitive(mapping): "primitive:" + mapping.sourceType + ":" + Std.string(mapping.irType);
 			case CBVKStaticString(identity): 'static-string:$identity';
-			case CBVKAggregate(aggregate): 'aggregate:${aggregate.digest}';
+			case CBVKAggregate(aggregate): "aggregate:" + aggregate.digest;
 			case _: element.cSpelling;
 		};
 
@@ -614,9 +614,9 @@ class CBodyArrayRegistry {
 				continue;
 			}
 			if (value.copyRequest == null || value.assignRequest == null || value.destroyRequest == null)
-				throw new CBodyEmissionError('managed Array specialization `${value.semanticKey}` lost its callback requests');
+				throw new CBodyEmissionError("managed Array specialization `" + value.semanticKey + "` lost its callback requests");
 			if (value.copyStatusRequest == null || value.assignStatusRequest == null)
-				throw new CBodyEmissionError('managed Array specialization `${value.semanticKey}` lost its callback local requests');
+				throw new CBodyEmissionError("managed Array specialization `" + value.semanticKey + "` lost its callback local requests");
 			result.push(new CLoweredBodyArray(value, symbols.identifierFor(value.copyRequest), symbols.identifierFor(value.assignRequest),
 				symbols.identifierFor(value.destroyRequest), value.copyParameterRequests.map(symbols.identifierFor),
 				value.assignParameterRequests.map(symbols.identifierFor), value.destroyParameterRequests.map(symbols.identifierFor),
@@ -633,7 +633,7 @@ class CBodyArrayRegistry {
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
-		return '${bytes.length}:$value';
+		return "" + bytes.length + ":" + value;
 	}
 
 	static function compareUtf8(left:String, right:String):Int {

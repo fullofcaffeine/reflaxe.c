@@ -296,7 +296,7 @@ class HxcInspectManifest {
 		try {
 			return new HxcJsonParser(text, source).parse();
 		} catch (error:hxc.config.HxcConfigError) {
-			return malformed('$source is not valid deterministic JSON: ${error.message}');
+			return malformed("" + source + " is not valid deterministic JSON: " + error.message);
 		}
 	}
 

@@ -80,11 +80,12 @@ class CObjectDescriptorEmitter {
 		final result:Array<CDecl> = [];
 		for (spec in specs) {
 			if (ids.exists(spec.id))
-				throw new CObjectDescriptorEmissionError('duplicate object descriptor ID `${spec.id}`');
+				throw new CObjectDescriptorEmissionError("duplicate object descriptor ID `" + spec.id + "`");
 			ids.set(spec.id, true);
 			final priorId = names.get(spec.descriptorName.value);
 			if (priorId != null)
-				throw new CObjectDescriptorEmissionError('object descriptors `$priorId` and `${spec.id}` share C name `${spec.descriptorName.value}`');
+				throw new CObjectDescriptorEmissionError("object descriptors `" + priorId + "` and `" + spec.id + "` share C name `"
+					+ spec.descriptorName.value + "`");
 			names.set(spec.descriptorName.value, spec.id);
 			result.push(layoutAssertion(spec));
 			result.push(descriptorDefinition(spec));
@@ -112,7 +113,8 @@ class CObjectDescriptorEmitter {
 	function layoutAssertion(spec:CObjectDescriptorSpec):CDecl {
 		final size = ESizeOfType(spec.payload.type, spec.payload.declarator);
 		final alignment = EAlignOfType(spec.payload.type, spec.payload.declarator);
-		return DStaticAssert(EBinary(Equal, EBinary(Modulo, size, alignment), zero()), 'descriptor `${spec.id}` payload size must be a multiple of alignment');
+		return DStaticAssert(EBinary(Equal, EBinary(Modulo, size, alignment), zero()),
+			"descriptor `" + spec.id + "` payload size must be a multiple of alignment");
 	}
 
 	function descriptorDefinition(spec:CObjectDescriptorSpec):CDecl {

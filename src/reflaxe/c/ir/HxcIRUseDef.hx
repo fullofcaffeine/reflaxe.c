@@ -136,10 +136,10 @@ class HxcIRUseDef {
 	public function new(fn:HxcIRFunction, index:HxcIRInstructionIndex, blocks:HxcIRFunctionIndex) {
 		this.index = index;
 		if (blocks.declarationCount() != fn.blocks.length)
-			throw new haxe.Exception('HxcIR function `${fn.id}` no longer matches its block numbering');
+			throw new haxe.Exception("HxcIR function `" + fn.id + "` no longer matches its block numbering");
 		for (position in 0...fn.blocks.length)
 			if (blocks.declaration(position) != fn.blocks[position])
-				throw new haxe.Exception('HxcIR function `${fn.id}` no longer matches its block numbering');
+				throw new haxe.Exception("HxcIR function `" + fn.id + "` no longer matches its block numbering");
 
 		// Pass 1: translate every operand ID to a slot, once.
 		final operandStarts:Array<Int> = [];

@@ -49,7 +49,7 @@ class CProjectModuleLayout {
 		if (index < 0 || index > 9999) {
 			throw new ProjectEmissionError('split project cannot address non-returning source ordinal `$index` in module `$modulePath`');
 		}
-		return 'src/modules/$relativeStem.nonreturn_${StringTools.lpad(Std.string(index), "0", 4)}.c';
+		return "src/modules/" + relativeStem + ".nonreturn_" + StringTools.lpad(Std.string(index), "0", 4) + ".c";
 	}
 }
 
@@ -69,9 +69,9 @@ class CProjectPackageLayout {
 		this.relativeStem = relativeStem;
 		this.modules = modules.copy();
 		final directory = relativeStem == "" ? "" : '$relativeStem/';
-		headerPath = 'include/hxc/packages/${directory}package.h';
-		headerInclude = 'hxc/packages/${directory}package.h';
-		sourcePath = 'src/packages/${directory}package.c';
+		headerPath = "include/hxc/packages/" + directory + "package.h";
+		headerInclude = "hxc/packages/" + directory + "package.h";
+		sourcePath = "src/packages/" + directory + "package.c";
 	}
 
 	public function nonReturningSourcePath(index:Int):String {
@@ -79,7 +79,7 @@ class CProjectPackageLayout {
 			throw new ProjectEmissionError('package project cannot address non-returning source ordinal `$index` in package `$packagePath`');
 		}
 		final directory = relativeStem == "" ? "" : '$relativeStem/';
-		return 'src/packages/${directory}package.nonreturn_${StringTools.lpad(Std.string(index), "0", 4)}.c';
+		return "src/packages/" + directory + "package.nonreturn_" + StringTools.lpad(Std.string(index), "0", 4) + ".c";
 	}
 }
 
@@ -117,28 +117,30 @@ class CProjectLayoutPlan {
 		this.packages = packages.copy();
 		for (module in modules) {
 			if (modulesByPath.exists(module.modulePath)) {
-				throw new ProjectEmissionError('project layout repeats Haxe module `${module.modulePath}`');
+				throw new ProjectEmissionError("project layout repeats Haxe module `" + module.modulePath + "`");
 			}
 			modulesByPath.set(module.modulePath, module);
 		}
 		for (pack in packages) {
 			if (packagesByPath.exists(pack.packagePath))
-				throw new ProjectEmissionError('project layout repeats Haxe package `${pack.packagePath}`');
+				throw new ProjectEmissionError("project layout repeats Haxe package `" + pack.packagePath + "`");
 			packagesByPath.set(pack.packagePath, pack);
 			for (module in pack.modules) {
 				if (!modulesByPath.exists(module.modulePath))
-					throw new ProjectEmissionError('project layout package `${pack.packagePath}` references unknown Haxe module `${module.modulePath}`');
+					throw new ProjectEmissionError("project layout package `" + pack.packagePath + "` references unknown Haxe module `" + module.modulePath
+						+ "`");
 				if (packagesByModulePath.exists(module.modulePath))
-					throw new ProjectEmissionError('project layout assigns Haxe module `${module.modulePath}` to more than one package');
+					throw new ProjectEmissionError("project layout assigns Haxe module `" + module.modulePath + "` to more than one package");
 				if (module.packagePath != pack.packagePath) {
-					throw new ProjectEmissionError('project layout assigns Haxe module `${module.modulePath}` to package `${pack.packagePath}` instead of `${module.packagePath}`');
+					throw new ProjectEmissionError("project layout assigns Haxe module `" + module.modulePath + "` to package `" + pack.packagePath
+						+ "` instead of `" + module.packagePath + "`");
 				}
 				packagesByModulePath.set(module.modulePath, pack);
 			}
 		}
 		for (module in modules) {
 			if (!packagesByModulePath.exists(module.modulePath))
-				throw new ProjectEmissionError('project layout omits package ownership for Haxe module `${module.modulePath}`');
+				throw new ProjectEmissionError("project layout omits package ownership for Haxe module `" + module.modulePath + "`");
 		}
 		headerPaths = switch layout {
 			case Unity: [UMBRELLA_HEADER_PATH];
@@ -222,7 +224,8 @@ class CProjectLayoutPlanner {
 			final folded = module.headerPath.toLowerCase();
 			final previous = caseFoldedPaths.get(folded);
 			if (previous != null) {
-				throw new ProjectEmissionError('Haxe modules `$previous` and `$modulePath` map to the same case-insensitive generated path `${module.headerPath}`');
+				throw new ProjectEmissionError("Haxe modules `" + previous + "` and `" + modulePath + "` map to the same case-insensitive generated path `"
+					+ module.headerPath + "`");
 			}
 			caseFoldedPaths.set(folded, modulePath);
 			modules.push(module);
@@ -255,7 +258,8 @@ class CProjectLayoutPlanner {
 				final folded = pack.headerPath.toLowerCase();
 				final previous = caseFoldedPackagePaths.get(folded);
 				if (previous != null) {
-					throw new ProjectEmissionError('Haxe packages `$previous` and `$packagePath` map to the same case-insensitive generated path `${pack.headerPath}`');
+					throw new ProjectEmissionError("Haxe packages `" + previous + "` and `" + packagePath
+						+ "` map to the same case-insensitive generated path `" + pack.headerPath + "`");
 				}
 				caseFoldedPackagePaths.set(folded, packagePath);
 			}

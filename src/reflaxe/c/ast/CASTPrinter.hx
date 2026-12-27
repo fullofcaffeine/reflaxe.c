@@ -50,10 +50,10 @@ class CASTPrinter {
 			out.push(switch include.kind {
 				case System:
 					validateIncludePath(include.path, true);
-					'#include <${include.path}>';
+					("#include <" + include.path + ">");
 				case Local:
 					validateIncludePath(include.path, false);
-					'#include "${include.path}"';
+					("#include \"" + include.path + "\"");
 			});
 			lastKind = include.kind;
 		}
@@ -106,9 +106,9 @@ class CASTPrinter {
 		return switch decl {
 			case DComment(text): printComment(text);
 			case DLineDirective(directive): printLineDirective(directive);
-			case DStaticAssert(condition, message): '_Static_assert(${printExpr(condition, 3)}, ${quote(message)});';
-			case DForwardStruct(name, attributes): joinTokens(['struct ${identifier(name)}', printAttributes(attributes)]) + ";";
-			case DForwardUnion(name, attributes): joinTokens(['union ${identifier(name)}', printAttributes(attributes)]) + ";";
+			case DStaticAssert(condition, message): "_Static_assert(" + printExpr(condition, 3) + ", " + quote(message) + ");";
+			case DForwardStruct(name, attributes): joinTokens(["struct " + identifier(name), printAttributes(attributes)]) + ";";
+			case DForwardUnion(name, attributes): joinTokens(["union " + identifier(name), printAttributes(attributes)]) + ";";
 			case DStruct(name, fields, attributes): printAggregate("struct", name, fields, attributes);
 			case DUnion(name, fields, attributes): printAggregate("union", name, fields, attributes);
 			case DEnum(name, values, attributes): printEnum(name, values, attributes);
@@ -168,7 +168,7 @@ class CASTPrinter {
 			case SIf(condition, thenBranch, elseBranch):
 				appendIf(out, condition, thenBranch, elseBranch);
 			case SWhile(condition, body):
-				out.add(line('while (${printExpr(condition)})'));
+				out.add(line("while (" + printExpr(condition) + ")"));
 				out.add("\n");
 				appendControlledBody(out, body);
 			case SDoWhile(body, condition):
@@ -176,7 +176,7 @@ class CASTPrinter {
 				out.add("\n");
 				appendControlledBody(out, body);
 				out.add("\n");
-				out.add(line('while (${printExpr(condition)});'));
+				out.add(line("while (" + printExpr(condition) + ");"));
 			case SFor(init, condition, step, body):
 				final initText = init == null ? "" : printForInit(init);
 				final conditionText = condition == null ? "" : printExpr(condition);
@@ -187,13 +187,13 @@ class CASTPrinter {
 			case SSwitch(value, cases):
 				appendSwitch(out, value, cases);
 			case SReturn(value):
-				out.add(line(value == null ? "return;" : 'return ${printExpr(value)};'));
+				out.add(line(value == null ? "return;" : "return " + printExpr(value) + ";"));
 			case SBreak:
 				out.add(line("break;"));
 			case SContinue:
 				out.add(line("continue;"));
 			case SGoto(labelName):
-				out.add(line('goto ${identifier(labelName)};'));
+				out.add(line("goto " + identifier(labelName) + ";"));
 			case SLabel(labelName, statement):
 				appendLabel(out, labelName, statement);
 		}
@@ -216,18 +216,26 @@ class CASTPrinter {
 			case EUnary(op, value): printUnary(op, value);
 			case EBinary(op, left, right): printBinary(op, left, right);
 			case EConditional(condition, thenValue, elseValue):
-				'${printExpr(condition, 4)} ? ${printExpr(thenValue)} : ${printExpr(elseValue, 3)}';
+				""
+				+ printExpr(condition, 4)
+				+ " ? "
+				+ printExpr(thenValue)
+				+ " : "
+				+ printExpr(elseValue, 3);
 			case ECall(callee, args):
-				'${printExpr(callee, 15)}(${args.map(arg -> printExpr(arg, 2)).join(", ")})';
-			case EIndex(target, index): '${printExpr(target, 15)}[${printExpr(index)}]';
-			case EMember(target, field, throughPointer): '${printExpr(target, 15)}${throughPointer ? "->" : "."}${identifier(field)}';
-			case ECast(type, declarator, value): '(${printTypeName(type, declarator)})${printExpr(value, 14)}';
-			case ESizeOfType(type, declarator): 'sizeof(${printTypeName(type, declarator)})';
-			case EAlignOfType(type, declarator): '_Alignof(${printTypeName(type, declarator)})';
-			case EOffsetOf(type, declarator, member): 'offsetof(${printTypeName(type, declarator)}, ${identifier(member)})';
-			case ECompoundLiteral(type, declarator, initializer): '(${printTypeName(type, declarator)})${printInitializer(initializer)}';
+				"" + printExpr(callee, 15) + "(" + args.map(arg -> printExpr(arg, 2)).join(", ") + ")";
+			case EIndex(target, index): "" + printExpr(target, 15) + "[" + printExpr(index) + "]";
+			case EMember(target, field, throughPointer): "" + printExpr(target, 15) + (throughPointer ? "->" : ".") + identifier(field);
+			case ECast(type, declarator, value): "(" + printTypeName(type, declarator) + ")" + printExpr(value, 14);
+			case ESizeOfType(type, declarator): "sizeof(" + printTypeName(type, declarator) + ")";
+			case EAlignOfType(type, declarator): "_Alignof(" + printTypeName(type, declarator) + ")";
+			case EOffsetOf(type, declarator, member): "offsetof(" + printTypeName(type, declarator) + ", " + identifier(member) + ")";
+			case ECompoundLiteral(type, declarator, initializer): "("
+				+ printTypeName(type, declarator)
+				+ ")"
+				+ printInitializer(initializer);
 			case EGenericSelection(control, associations): printGenericSelection(control, associations);
-			case EParen(value): '(${printExpr(value)})';
+			case EParen(value): "(" + printExpr(value) + ")";
 		}
 		return current < parentPrecedence ? '($rendered)' : rendered;
 	}
@@ -262,16 +270,16 @@ class CASTPrinter {
 			case TLongDouble: "long double";
 			case TComplex(realType): printRealType(realType) + " _Complex";
 			case TNamed(name): identifier(name);
-			case TStruct(name): 'struct ${identifier(name)}';
-			case TUnion(name): 'union ${identifier(name)}';
-			case TEnum(name): 'enum ${identifier(name)}';
+			case TStruct(name): "struct " + identifier(name);
+			case TUnion(name): "union " + identifier(name);
+			case TEnum(name): "enum " + identifier(name);
 			case TStructDefinition(name, fields, attributes): printAggregateSpecifier("struct", name, fields, attributes);
 			case TUnionDefinition(name, fields, attributes): printAggregateSpecifier("union", name, fields, attributes);
 			case TEnumDefinition(name, values, attributes): printEnumSpecifier(name, values, attributes);
 			case TAtomic(atomicType, declarator):
 				if (declaratorIdentifier(declarator) != null)
 					throw "_Atomic(type-name) requires an abstract declarator";
-				'_Atomic(${printTypeName(atomicType, declarator)})';
+				("_Atomic(" + printTypeName(atomicType, declarator) + ")");
 		}
 		return joinTokens([printQualifiers(type.qualifiers), spec]);
 	}
@@ -300,9 +308,9 @@ class CASTPrinter {
 						parts.push("static");
 						parts.push(printExpr(size, 2));
 				}
-				'${printDeclarator(inner)}[${parts.join(" ")}]';
-			case DFunction(inner, parameters): '${printDeclarator(inner)}(${printFunctionParameters(parameters)})';
-			case DGroup(inner): '(${printDeclarator(inner)})';
+				("" + printDeclarator(inner) + "[" + parts.join(" ") + "]");
+			case DFunction(inner, parameters): "" + printDeclarator(inner) + "(" + printFunctionParameters(parameters) + ")";
+			case DGroup(inner): "(" + printDeclarator(inner) + ")";
 			case DAttributed(inner, attributes): joinTokens([printAttributes(attributes), printDeclarator(inner)]);
 		}
 	}
@@ -330,7 +338,7 @@ class CASTPrinter {
 			printDeclarator(variable.declarator),
 			printAttributes(variable.attributes)
 		]);
-		return variable.initializer == null ? left : '$left = ${printInitializer(variable.initializer)}';
+		return variable.initializer == null ? left : "" + left + " = " + printInitializer(variable.initializer);
 	}
 
 	function printInitializer(initializer:CInitializer):String {
@@ -339,12 +347,12 @@ class CASTPrinter {
 			case IList(items):
 				final rendered = items.map(item -> {
 					final prefix = item.designators.map(designator -> switch designator {
-						case DField(name): '.${identifier(name)}';
-						case DIndex(index): '[${printExpr(index)}]';
+						case DField(name): "." + identifier(name);
+						case DIndex(index): "[" + printExpr(index) + "]";
 					}).join("");
 					(prefix == "" ? "" : prefix + " = ") + printInitializer(item.value);
 				});
-				'{ ${rendered.join(", ")} }';
+				("{ " + rendered.join(", ") + " }");
 		}
 	}
 
@@ -355,11 +363,11 @@ class CASTPrinter {
 	function printAggregateSpecifier(keyword:String, name:Null<CIdentifier>, fields:Array<CField>, attributes:Array<CAttribute>):String {
 		if (fields.length == 0)
 			throw 'A complete C11 $keyword definition must contain at least one field';
-		final tag = name == null ? keyword : '$keyword ${identifier(name)}';
+		final tag = name == null ? keyword : "" + keyword + " " + identifier(name);
 		final out:Array<String> = [joinTokens([tag, printAttributes(attributes)]) + " {"];
 		indent++;
 		for (field in fields) {
-			final bit = field.bitWidth == null ? "" : ' : ${printExpr(field.bitWidth, 3)}';
+			final bit = field.bitWidth == null ? "" : " : " + printExpr(field.bitWidth, 3);
 			out.push(line(joinTokens([
 				printAlignments(field.alignments),
 				printTypedDeclarator(field.type, field.declarator),
@@ -378,13 +386,13 @@ class CASTPrinter {
 	function printEnumSpecifier(name:Null<CIdentifier>, values:Array<CEnumerator>, attributes:Array<CAttribute>):String {
 		if (values.length == 0)
 			throw "A complete C11 enum definition must contain at least one enumerator";
-		final tag = name == null ? "enum" : 'enum ${identifier(name)}';
+		final tag = name == null ? "enum" : "enum " + identifier(name);
 		final out:Array<String> = [];
 		out.push(joinTokens([tag, printAttributes(attributes)]) + " {");
 		indent++;
 		for (index in 0...values.length) {
 			final value = values[index];
-			final assignment = value.value == null ? "" : ' = ${printExpr(value.value, 3)}';
+			final assignment = value.value == null ? "" : " = " + printExpr(value.value, 3);
 			final comma = index + 1 < values.length ? "," : "";
 			out.push(line(joinTokens([identifier(value.name), printAttributes(value.attributes)]) + assignment + comma));
 		}
@@ -422,7 +430,7 @@ class CASTPrinter {
 	}
 
 	function appendIf(out:StringBuf, condition:CExpr, thenBranch:CStmt, elseBranch:Null<CStmt>):Void {
-		out.add(line('if (${printExpr(condition)})'));
+		out.add(line("if (" + printExpr(condition) + ")"));
 		out.add("\n");
 		appendControlledBody(out, thenBranch);
 		if (elseBranch != null) {
@@ -436,7 +444,7 @@ class CASTPrinter {
 	function appendLabel(out:StringBuf, labelName:CIdentifier, statement:CStmt):Void {
 		final previous = indent;
 		indent = 0;
-		out.add(line('${identifier(labelName)}:'));
+		out.add(line("" + identifier(labelName) + ":"));
 		indent = previous + 1;
 		out.add("\n");
 		switch statement {
@@ -460,7 +468,7 @@ class CASTPrinter {
 		if (defaultCount > 1)
 			throw "A C switch permits at most one default label";
 
-		out.add(line('switch (${printExpr(value)}) {'));
+		out.add(line("switch (" + printExpr(value) + ") {"));
 		indent++;
 		for (caseData in cases) {
 			if (caseData.isDefault) {
@@ -469,7 +477,7 @@ class CASTPrinter {
 			}
 			for (caseValue in caseData.values) {
 				out.add("\n");
-				out.add(line('case ${printExpr(caseValue, 3)}:'));
+				out.add(line("case " + printExpr(caseValue, 3) + ":"));
 			}
 			indent++;
 			out.add("\n");
@@ -492,7 +500,7 @@ class CASTPrinter {
 
 	function printUnary(op:CUnaryOp, value:CExpr):String {
 		if (op == SizeOfExpr)
-			return 'sizeof(${printExpr(value)})';
+			return "sizeof(" + printExpr(value) + ")";
 
 		final operandPrecedence = switch op {
 			case PostIncrement | PostDecrement: 15;
@@ -520,15 +528,15 @@ class CASTPrinter {
 	function printBinary(op:CBinaryOp, left:CExpr, right:CExpr):String {
 		final p = binaryPrecedence(op);
 		if (isAssignment(op))
-			return '${printAssignmentLeft(left)} ${binaryToken(op)} ${printExpr(right, p)}';
+			return "" + printAssignmentLeft(left) + " " + binaryToken(op) + " " + printExpr(right, p);
 		// Explicit comparison operands preserve the tree and avoid GCC's chained-comparison warning.
 		if (p == binaryPrecedence(Equal) || p == binaryPrecedence(Less)) {
 			final operandPrecedence = binaryPrecedence(Less) + 1;
-			return '${printExpr(left, operandPrecedence)} ${binaryToken(op)} ${printExpr(right, operandPrecedence)}';
+			return "" + printExpr(left, operandPrecedence) + " " + binaryToken(op) + " " + printExpr(right, operandPrecedence);
 		}
 		if (op == Comma)
-			return '${printExpr(left, p)}, ${printExpr(right, p + 1)}';
-		return '${printExpr(left, p)} ${binaryToken(op)} ${printExpr(right, p + 1)}';
+			return "" + printExpr(left, p) + ", " + printExpr(right, p + 1);
+		return "" + printExpr(left, p) + " " + binaryToken(op) + " " + printExpr(right, p + 1);
 	}
 
 	function precedence(expr:CExpr):Int {
@@ -606,10 +614,10 @@ class CASTPrinter {
 	}
 
 	function printAssignmentLeft(expression:CExpr):String
-		return isUnaryExpression(expression) ? printExpr(expression) : '(${printExpr(expression)})';
+		return isUnaryExpression(expression) ? printExpr(expression) : "(" + printExpr(expression) + ")";
 
 	function printUnaryExpressionOperand(expression:CExpr):String
-		return isUnaryExpression(expression) ? printExpr(expression) : '(${printExpr(expression)})';
+		return isUnaryExpression(expression) ? printExpr(expression) : "(" + printExpr(expression) + ")";
 
 	/** Mirrors the C11 `unary-expression` grammar category, not lvalue validity. */
 	function isUnaryExpression(expression:CExpr):Bool {
@@ -639,11 +647,11 @@ class CASTPrinter {
 					throw "A generic association requires an abstract type-name";
 				printTypeName(association.type.type, association.type.declarator);
 			}
-			'$selector: ${printExpr(association.expression, 2)}';
+				("" + selector + ": " + printExpr(association.expression, 2));
 		});
 		if (defaultCount > 1)
 			throw "A C11 generic selection permits at most one default association";
-		return '_Generic(${printExpr(control, 2)}, ${rendered.join(", ")})';
+		return "_Generic(" + printExpr(control, 2) + ", " + rendered.join(", ") + ")";
 	}
 
 	function printIntegerLiteral(literal:CIntegerLiteral):String {
@@ -716,11 +724,11 @@ class CASTPrinter {
 
 	function printAlignments(alignments:Array<CAlignment>):String {
 		return alignments.map(alignment -> switch alignment {
-			case AlignExpr(value): '_Alignas(${printExpr(value, 2)})';
+			case AlignExpr(value): "_Alignas(" + printExpr(value, 2) + ")";
 			case AlignType(type, declarator):
 				if (declaratorIdentifier(declarator) != null)
 					throw "_Alignas(type-name) requires an abstract declarator";
-				'_Alignas(${printTypeName(type, declarator)})';
+				("_Alignas(" + printTypeName(type, declarator) + ")");
 		}).join(" ");
 	}
 
@@ -729,19 +737,19 @@ class CASTPrinter {
 			return "";
 		if (dialect == StrictC11)
 			throw "Compiler-extension attributes require an explicit GNU or Clang C11 dialect";
-		return '__attribute__((${attributes.map(printAttribute).join(", ")}))';
+		return "__attribute__((" + attributes.map(printAttribute).join(", ") + "))";
 	}
 
 	function printAttribute(attribute:CAttribute):String {
 		return switch attribute {
 			case APacked: "packed";
 			case AAligned(null): "aligned";
-			case AAligned(value): 'aligned(${printExpr(value, 2)})';
+			case AAligned(value): "aligned(" + printExpr(value, 2) + ")";
 			case ASection(name):
 				if (name == "")
 					throw "C section attribute name must not be empty";
-				'section(${quote(name)})';
-			case AVisibility(visibility): 'visibility(${quote(visibilityToken(visibility))})';
+				("section(" + quote(name) + ")");
+			case AVisibility(visibility): "visibility(" + quote(visibilityToken(visibility)) + ")";
 			case ACallingConvention(CCVectorcall) if (dialect != ClangC11):
 				throw "vectorcall requires the Clang C11 extension dialect";
 			case ACallingConvention(convention): callingConventionToken(convention);
@@ -877,8 +885,8 @@ class CASTPrinter {
 
 	function printLineDirective(directive:CLineDirective):String {
 		if (directive.line < 1)
-			throw 'C #line number must be positive, got ${directive.line}';
-		return directive.file == null ? '#line ${directive.line}' : '#line ${directive.line} ${quote(directive.file)}';
+			throw("C #line number must be positive, got " + directive.line);
+		return directive.file == null ? ("#line " + directive.line) : "#line " + directive.line + " " + quote(directive.file);
 	}
 
 	function includeKindOrder(kind:CIncludeKind):Int

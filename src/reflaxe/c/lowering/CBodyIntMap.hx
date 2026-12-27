@@ -124,14 +124,14 @@ class CBodyIntMapRegistry {
 		if (parameters == null)
 			return null;
 		if (parameters.length != 2)
-			return rejected(fail, position, '$node:IntMap-arity:${parameters.length}');
+			return rejected(fail, position, "" + node + ":IntMap-arity:" + parameters.length);
 		if (!isInt(parameters[0]))
 			return null;
 		final value = resolveValue(parameters[1], position, ownerModule, sourcePath, fail, '$node.IntMap-value');
 		switch value.kind {
 			case CBVKPrimitive(mapping) if (mapping.irType == IRTBool):
 			case _:
-				return rejected(fail, position, '$node:IntMap-value-not-yet-admitted:${value.cSpelling}');
+				return rejected(fail, position, "" + node + ":IntMap-value-not-yet-admitted:" + value.cSpelling);
 		}
 		final semanticKey = "haxe-int-map-v1(Bool)";
 		final existing = bySemanticKey.get(semanticKey);

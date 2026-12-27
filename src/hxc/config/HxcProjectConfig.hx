@@ -29,7 +29,7 @@ class HxcProjectConfig {
 		var prior:Null<String> = null;
 		for (overlay in this.overlays) {
 			if (prior == overlay.name) {
-				throw new HxcConfigError('duplicate named overlay `${overlay.name}`');
+				throw new HxcConfigError("duplicate named overlay `" + overlay.name + "`");
 			}
 			prior = overlay.name;
 		}

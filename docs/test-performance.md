@@ -304,6 +304,32 @@ background-priority diagnostics remain correctness evidence and must not be
 used to claim that normal-priority budgets failed. Task `haxe_c-w26f` owns the
 repair and its integration evidence. No compiler pin or timeout was changed.
 
+On December 26, 2026, `haxe_c-wlap.15` converted the braced inserts that were
+left, in all files under `src`. For each such insert the pinned Haxe reads
+padding up to the place of the insert, so its cost grows with the text before
+it: 10 strings in the largest file cost almost as much as 169 in a small one.
+One cold build of the small program
+`test/constructor_lowering/fixtures/early_exit` on macOS, two or three runs per
+step that differ by less than one percent:
+
+| Step | Instructions |
+| --- | ---: |
+| before | 33.2 billion |
+| 10 strings in `CBodyLowering` | 30.5 billion |
+| 85 strings in `CBodyControlFlow` | 27.5 billion |
+| 169 strings in `HxcIRDumper` | 24.6 billion |
+| 63 strings in `CBodyDispatch` | 21.7 billion |
+| 69 strings in `CProjectEmitter` | 20.0 billion |
+| 50 strings in `CBodyAggregate` | 18.9 billion |
+| 16 strings in `HxcIRValidator` | 17.8 billion |
+| 593 strings in the other 73 files | 12.1 billion |
+
+The saving is a fixed amount for each cold build: it is large for a small
+program and small for the whole game. Inserts without braces, such as `$name`,
+cost nothing measurable: converting 559 strings with them in `CBodyLowering`
+changed nothing. `test/governance/test_eval_cost_rules.py` refuses new braced
+inserts in `src`.
+
 ## Baseline and trigger
 
 Governance run
@@ -3439,7 +3465,10 @@ to fix first; these rules say how to fix it and what to avoid in new code
    pattern cannot match across a line break, map blocks of whole lines, as
    `TypedFunctionSourceProvenance.canonicalTypedExpressionText` does. A
    single `match` does not have this cost.
-8. **Measure before and after on a hosted runner.** Use
+8. **Write `"x " + name` instead of `'x ${name}'` in `src`.** A braced insert
+   slows every build, also when the line never runs. See
+   [Stock Haxe macro string processing](#stock-haxe-macro-string-processing).
+9. **Measure before and after on a hosted runner.** Use
    `npm run profile:caxecraft-compiler -- --eval-methods` (or the
    compile-baseline workflow) and compare call counts and self time. Do not
    claim a saving from a loaded local host.

@@ -188,6 +188,6 @@ class HxcIRManagedRootPaths {
 			case IRMRPTagPayload(instanceId, tagName, payloadIndex): 'tag($instanceId,$tagName,$payloadIndex)';
 			case IRMRPNullablePayload: "nullable-payload";
 			case IRMRPDynamicPayload: "dynamic-payload";
-			case IRMRPInterfaceObject(instanceId, tableIds): 'interface-object($instanceId,[${tableIds.join(",")}])';
+			case IRMRPInterfaceObject(instanceId, tableIds): "interface-object(" + instanceId + ",[" + tableIds.join(",") + "])";
 		};
 }

@@ -220,7 +220,7 @@ class CStaticFunctionProjectEmitter {
 			lowered.program.requireOwnedFunction(fn.ir);
 		final entry = findFunction(lowered.functions, entryFunctionId);
 		if (entry.ir.parameters.length != 0 || entry.ir.returnType != IRTVoid) {
-			throw new ProjectEmissionError('Haxe executable entry `${entry.ir.id}` must have signature `static function main():Void`');
+			throw new ProjectEmissionError("Haxe executable entry `" + entry.ir.id + "` must have signature `static function main():Void`");
 		}
 		final initializerIds:Map<String, Bool> = [];
 		final orderedInitializers:Array<CLoweredBodyFunction> = [];
@@ -234,7 +234,7 @@ class CStaticFunctionProjectEmitter {
 				}
 				final initializer = findFunction(lowered.functions, initializerFunctionId);
 				if (initializer.ir.parameters.length != 0 || initializer.ir.returnType != IRTVoid) {
-					throw new ProjectEmissionError('static initializer `${initializer.ir.id}` must have signature `():Void`');
+					throw new ProjectEmissionError("static initializer `" + initializer.ir.id + "` must have signature `():Void`");
 				}
 				initializerIds.set(initializerFunctionId, true);
 				orderedInitializers.push(initializer);
@@ -310,7 +310,7 @@ class CStaticFunctionProjectEmitter {
 				if (existing.path != include.path)
 					continue;
 				if (existing.kind != include.kind)
-					throw new ProjectEmissionError('imported header `${include.path}` has conflicting local/system delimiter policy');
+					throw new ProjectEmissionError("imported header `" + include.path + "` has conflicting local/system delimiter policy");
 				duplicate = true;
 			}
 			if (!duplicate)
@@ -326,7 +326,8 @@ class CStaticFunctionProjectEmitter {
 		}
 		if (runtimeAbiMajor != null) {
 			if (runtimeAbiMajor != RuntimeAbiContract.MAJOR) {
-				throw new ProjectEmissionError('generated runtime ABI major `$runtimeAbiMajor` differs from the compiler contract `${RuntimeAbiContract.MAJOR}`');
+				throw new ProjectEmissionError("generated runtime ABI major `" + runtimeAbiMajor + "` differs from the compiler contract `"
+					+ RuntimeAbiContract.MAJOR + "`");
 			}
 			// A negative array bound is rejected by both strict C11 and C++17. This
 			// header-level ABI check therefore stays portable to both consumers;
@@ -450,7 +451,7 @@ class CStaticFunctionProjectEmitter {
 			layout.module(fn.modulePath);
 			final isInitializer = initializerIds.exists(fn.ir.id);
 			if (isInitializer && nonReturningFunctionIds.exists(fn.ir.id)) {
-				throw new ProjectEmissionError('static initializer `${fn.ir.id}` unexpectedly participates in a closed call cycle');
+				throw new ProjectEmissionError("static initializer `" + fn.ir.id + "` unexpectedly participates in a closed call cycle");
 			}
 			final isNonReturning = nonReturningFunctionIds.exists(fn.ir.id);
 			final functionSpecifiers = isNonReturning ? [FNoReturn] : [];
@@ -741,7 +742,7 @@ class CStaticFunctionProjectEmitter {
 			unit.includes.push({path: CProjectLayoutPlan.TYPES_HEADER_INCLUDE, kind: Local});
 			final dependencies = semantic.moduleDependencies.get(module.modulePath);
 			if (dependencies == null)
-				throw new ProjectEmissionError('split project lost complete-type dependencies for `${module.modulePath}`');
+				throw new ProjectEmissionError("split project lost complete-type dependencies for `" + module.modulePath + "`");
 			for (dependency in dependencies)
 				unit.includes.push({path: layout.module(dependency).headerInclude, kind: Local});
 			moduleHeaderUnits.set(module.modulePath, unit);
@@ -779,7 +780,7 @@ class CStaticFunctionProjectEmitter {
 				final module = layout.module(fn.modulePath);
 				final ordinal = nonReturningOrdinals.exists(fn.modulePath) ? nonReturningOrdinals.get(fn.modulePath) : 0;
 				if (ordinal == null)
-					throw new ProjectEmissionError('split project lost non-returning ordinal for `${fn.modulePath}`');
+					throw new ProjectEmissionError("split project lost non-returning ordinal for `" + fn.modulePath + "`");
 				nonReturningOrdinals.set(fn.modulePath, ordinal + 1);
 				final sourcePath = module.nonReturningSourcePath(ordinal);
 				final unit = sourceUnit();
@@ -853,7 +854,7 @@ class CStaticFunctionProjectEmitter {
 			unit.includes.push({path: CProjectLayoutPlan.TYPES_HEADER_INCLUDE, kind: Local});
 			final dependencies = packageDependencies.get(pack.packagePath);
 			if (dependencies == null)
-				throw new ProjectEmissionError('package project lost complete-type dependencies for `${pack.packagePath}`');
+				throw new ProjectEmissionError("package project lost complete-type dependencies for `" + pack.packagePath + "`");
 			for (dependency in dependencies)
 				unit.includes.push({path: layout.packageLayout(dependency).headerInclude, kind: Local});
 			packageHeaderUnits.set(pack.packagePath, unit);
@@ -895,7 +896,7 @@ class CStaticFunctionProjectEmitter {
 			if (fn.isNonReturning) {
 				final ordinal = nonReturningOrdinals.exists(pack.packagePath) ? nonReturningOrdinals.get(pack.packagePath) : 0;
 				if (ordinal == null)
-					throw new ProjectEmissionError('package project lost non-returning ordinal for `${pack.packagePath}`');
+					throw new ProjectEmissionError("package project lost non-returning ordinal for `" + pack.packagePath + "`");
 				nonReturningOrdinals.set(pack.packagePath, ordinal + 1);
 				final sourcePath = pack.nonReturningSourcePath(ordinal);
 				final unit = sourceUnit();
@@ -910,7 +911,7 @@ class CStaticFunctionProjectEmitter {
 		for (pack in layout.packages) {
 			final unit = packageSources.get(pack.packagePath);
 			if (unit == null)
-				throw new ProjectEmissionError('package project lost source unit for `${pack.packagePath}`');
+				throw new ProjectEmissionError("package project lost source unit for `" + pack.packagePath + "`");
 			sources.push({path: pack.sourcePath, unit: unit});
 		}
 		if (semantic.support.length > 0) {
@@ -942,7 +943,7 @@ class CStaticFunctionProjectEmitter {
 	static function packageSource(units:Map<String, CTranslationUnit>, pack:CProjectPackageLayout):CTranslationUnit {
 		final unit = units.get(pack.packagePath);
 		if (unit == null)
-			throw new ProjectEmissionError('package project cannot resolve source unit for `${pack.packagePath}`');
+			throw new ProjectEmissionError("package project cannot resolve source unit for `" + pack.packagePath + "`");
 		return unit;
 	}
 
@@ -1005,7 +1006,7 @@ class CStaticFunctionProjectEmitter {
 		roots.sort((left, right) -> compareStrings(left.instanceId, right.instanceId));
 		for (plan in roots) {
 			if (byId.exists(plan.instanceId))
-				throw new ProjectEmissionError('project repeats complete type `${plan.instanceId}`');
+				throw new ProjectEmissionError("project repeats complete type `" + plan.instanceId + "`");
 			byId.set(plan.instanceId, plan);
 		}
 		final result:Array<CTypeSemanticPlan> = [];
@@ -1020,7 +1021,7 @@ class CStaticFunctionProjectEmitter {
 		if (current == 2)
 			return;
 		if (current == 1)
-			throw new ProjectEmissionError('complete-type dependency cycle reaches `${plan.instanceId}`');
+			throw new ProjectEmissionError("complete-type dependency cycle reaches `" + plan.instanceId + "`");
 		state.set(plan.instanceId, 1);
 		for (dependencyId in plan.completeDependencies) {
 			final dependency = byId.get(dependencyId);
@@ -1041,7 +1042,7 @@ class CStaticFunctionProjectEmitter {
 		final byPackage:Map<String, Array<CTypeSemanticPlan>> = [];
 		for (plan in plans) {
 			if (byId.exists(plan.instanceId))
-				throw new ProjectEmissionError('package project repeats complete type `${plan.instanceId}`');
+				throw new ProjectEmissionError("package project repeats complete type `" + plan.instanceId + "`");
 			byId.set(plan.instanceId, plan);
 			final packagePath = layout.packageForModule(plan.modulePath).packagePath;
 			var grouped = byPackage.get(packagePath);
@@ -1072,7 +1073,7 @@ class CStaticFunctionProjectEmitter {
 		if (current == 2)
 			return;
 		if (current == 1)
-			throw new ProjectEmissionError('complete-type dependency cycle reaches `${plan.instanceId}` inside Haxe package `$packagePath`');
+			throw new ProjectEmissionError("complete-type dependency cycle reaches `" + plan.instanceId + "` inside Haxe package `" + packagePath + "`");
 		state.set(plan.instanceId, 1);
 		for (dependencyId in plan.completeDependencies) {
 			final dependency = byId.get(dependencyId);
@@ -1324,11 +1325,11 @@ class CStaticFunctionProjectEmitter {
 		for (module in layout.modules) {
 			final direct = moduleDependencies.get(module.modulePath);
 			if (direct == null)
-				throw new ProjectEmissionError('package project lost complete-type dependencies for Haxe module `${module.modulePath}`');
+				throw new ProjectEmissionError("package project lost complete-type dependencies for Haxe module `" + module.modulePath + "`");
 			final owner = layout.packageForModule(module.modulePath);
 			final grouped = result.get(owner.packagePath);
 			if (grouped == null)
-				throw new ProjectEmissionError('package project lost dependency set for Haxe package `${owner.packagePath}`');
+				throw new ProjectEmissionError("package project lost dependency set for Haxe package `" + owner.packagePath + "`");
 			for (dependencyModulePath in direct) {
 				final dependency = layout.packageForModule(dependencyModulePath);
 				if (dependency.packagePath != owner.packagePath && grouped.indexOf(dependency.packagePath) == -1)
@@ -1452,7 +1453,7 @@ class CStaticFunctionProjectEmitter {
 		for (fn in functions) {
 			final directTargets = targetsByFunction.get(fn.ir.id);
 			if (directTargets == null) {
-				throw new ProjectEmissionError('static function call graph lost `${fn.ir.id}`');
+				throw new ProjectEmissionError("static function call graph lost `" + fn.ir.id + "`");
 			}
 			for (targetId in directTargets) {
 				if (canReach(targetId, fn.ir.id, targetsByFunction)) {

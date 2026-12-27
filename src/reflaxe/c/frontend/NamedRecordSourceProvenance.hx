@@ -132,7 +132,7 @@ class NamedRecordSourceProvenance {
 		final source = readSource(definitionInfo.file, sourcesByPath, contentDigests);
 		if (source == null) {
 			throw new NamedRecordSourceProvenanceError('Cannot recover declaration positions for named record `$declarationPath`: Haxe reused the type with use-site positions, '
-				+ 'and `${definitionInfo.file}` is not a readable source file. Start a fresh Haxe compiler process for this build.',
+				+ ("and `" + definitionInfo.file + "` is not a readable source file. Start a fresh Haxe compiler process for this build."),
 				definitionPosition);
 		}
 		final key = cacheKey(declarationPath, source.digest, defineDigest);
@@ -232,7 +232,7 @@ class NamedRecordSourceProvenance {
 	static function currentDefineDigest():String {
 		final entries:Array<String> = [];
 		for (name => value in Context.getDefines()) {
-			entries.push('${name.length}:$name:${value.length}:$value');
+			entries.push("" + name.length + ":" + name + ":" + value.length + ":" + value);
 		}
 		entries.sort(compareStrings);
 		// Defines can alter macro typing and may contain checkout-local paths.
@@ -274,8 +274,11 @@ class NamedRecordSourceProvenance {
 		for (field in fields) {
 			final info = Context.getPosInfos(field.pos);
 			if (!validRange(info.min, info.max, sourceLength)) {
-				throw new NamedRecordSourceProvenanceError('Named record `$declarationPath` field `${field.name}` has a declaration range outside its current source bytes.',
-					position);
+				throw new NamedRecordSourceProvenanceError("Named record `"
+					+ declarationPath
+					+ "` field `"
+					+ field.name
+					+ "` has a declaration range outside its current source bytes.", position);
 			}
 		}
 	}
@@ -283,14 +286,16 @@ class NamedRecordSourceProvenance {
 	static function validateCachedFields(declarationPath:String, current:Array<haxe.macro.Type.ClassField>, cached:Array<CachedNamedRecordFieldSource>,
 			sourceLength:Int, position:Position):Void {
 		if (current.length != cached.length) {
-			throw new NamedRecordSourceProvenanceError('Cached declaration positions for named record `$declarationPath` have ${cached.length} fields, '
-				+ 'but the current typed record has ${current.length}.',
+			throw new NamedRecordSourceProvenanceError(("Cached declaration positions for named record `" + declarationPath + "` have " + cached.length
+				+ " fields, ")
+				+ ("but the current typed record has " + current.length + "."),
 				position);
 		}
 		for (index in 0...current.length) {
 			final expected = cached[index];
 			if (current[index].name != expected.name || !validRange(expected.min, expected.max, sourceLength)) {
-				throw new NamedRecordSourceProvenanceError('Cached declaration positions for named record `$declarationPath` do not match current field `${current[index].name}`.',
+				throw new NamedRecordSourceProvenanceError("Cached declaration positions for named record `" + declarationPath
+					+ "` do not match current field `" + current[index].name + "`.",
 					position);
 			}
 		}

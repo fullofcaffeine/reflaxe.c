@@ -61,11 +61,11 @@ class CPrimitiveTypeMapper {
 			case TInst(reference, _):
 				final classType = reference.get();
 				switch classType.kind {
-					case KTypeParameter(_): CTUnsupported('unresolved type parameter `${qualifiedName(classType)}`');
+					case KTypeParameter(_): CTUnsupported("unresolved type parameter `" + qualifiedName(classType) + "`");
 					case _: CTReference(qualifiedName(classType), false);
 				}
 			case TEnum(reference, _):
-				CTUnsupported('enum `${reference.toString()}` awaits its representation-selection pass');
+				CTUnsupported("enum `" + reference.toString() + "` awaits its representation-selection pass");
 			case TFun(_, _):
 				CTUnsupported("function values await closure/function representation lowering");
 			case TAnonymous(_):
