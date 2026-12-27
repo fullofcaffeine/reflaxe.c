@@ -9,6 +9,9 @@ import caxecraft.domain.WorldRead.query as queryWorld;
 	the order in which X, Z, and Y motion is resolved. `Aquatics` calculates
 	water forces, then calls `resolveVelocity` so dry and wet movement cannot
 	disagree about walls, floors, ceilings, or the finite world boundary.
+
+	The functions with `skyHeight` can leave that many blocks free above the level.
+	Only `GameSession` passes a number other than 0, and only for the local player.
 **/
 inline final FIXED_SECONDS:Float = 0.05;
 
@@ -72,10 +75,10 @@ function tryStepUp(cells:WorldView, original:CharacterBody, velocityX:Float, vel
 }
 
 /** Try one block-height step against terrain and runtime-authored solid boxes. */
-function tryStepUpWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, velocityX:Float,
-		velocityZ:Float):CharacterBody {
+function tryStepUpWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, velocityX:Float, velocityZ:Float,
+		skyHeight:Int = 0):CharacterBody {
 	final raisedY = floorToInt(original.y) + 1.0 + EPSILON;
-	if (raisedY - original.y > 1.0 + EPSILON || overlapsWithCollisions(cells, collisions, original.x, raisedY, original.z))
+	if (raisedY - original.y > 1.0 + EPSILON || overlapsWithCollisions(cells, collisions, original.x, raisedY, original.z, skyHeight))
 		return original;
 	final raised:CharacterBody = {
 		x: original.x,
@@ -86,7 +89,7 @@ function tryStepUpWithCollisions(cells:WorldView, collisions:Array<DynamicCollis
 		velocityZ: original.velocityZ,
 		grounded: false
 	};
-	final advanced = resolveVelocityWithCollisions(cells, collisions, raised, velocityX, 0.0, velocityZ);
+	final advanced = resolveVelocityWithCollisions(cells, collisions, raised, velocityX, 0.0, velocityZ, skyHeight);
 	return advanced.x != original.x || advanced.z != original.z ? advanced : original;
 }
 
@@ -121,26 +124,27 @@ function canClimbOut(cells:WorldView, state:CharacterBody, ledgeY:Float, pushX:F
 }
 
 /** Answer `canClimbOut` against terrain and runtime-authored solid boxes. */
-function canClimbOutWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, ledgeY:Float, pushX:Float, pushZ:Float):Bool {
+function canClimbOutWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, ledgeY:Float, pushX:Float, pushZ:Float,
+		skyHeight:Int = 0):Bool {
 	if (ledgeY <= state.y)
 		return false;
 	var height = state.y;
 	while (height < ledgeY) {
-		if (overlapsWithCollisions(cells, collisions, state.x, height, state.z))
+		if (overlapsWithCollisions(cells, collisions, state.x, height, state.z, skyHeight))
 			return false;
 		height += HEIGHT * 0.5;
 	}
-	if (overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z))
+	if (overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z, skyHeight))
 		return false;
 	final sideX = pushX > 0.0 ? CLIMB_REACH : pushX < 0.0 ? -CLIMB_REACH : 0.0;
 	final sideZ = pushZ > 0.0 ? CLIMB_REACH : pushZ < 0.0 ? -CLIMB_REACH : 0.0;
 	final overX = sideX != 0.0
-		&& !overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY, state.z)
-		&& overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY - 0.02, state.z);
+		&& !overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY, state.z, skyHeight)
+		&& overlapsWithCollisions(cells, collisions, state.x + sideX, ledgeY - 0.02, state.z, skyHeight);
 	return overX
 		|| (sideZ != 0.0
-			&& !overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z + sideZ)
-			&& overlapsWithCollisions(cells, collisions, state.x, ledgeY - 0.02, state.z + sideZ));
+			&& !overlapsWithCollisions(cells, collisions, state.x, ledgeY, state.z + sideZ, skyHeight)
+			&& overlapsWithCollisions(cells, collisions, state.x, ledgeY - 0.02, state.z + sideZ, skyHeight));
 }
 
 /** Create one stationary character body at a feet-center position. */
@@ -221,6 +225,15 @@ function recoverSpawn(cells:WorldView, state:CharacterBody):CharacterBody {
 	};
 }
 
+/**
+	True when the head of this body is above the top layer of the level.
+
+	Without a free sky, such a body counts as stuck in a wall. The limit is therefore
+	exactly the one of the collision test, so no height exists between the two answers.
+**/
+function reachesAboveLevel(state:CharacterBody):Bool
+	return state.y + HEIGHT - EPSILON >= World.HEIGHT;
+
 /** True when a body of the shared size touches no terrain and no solid box here. */
 function fits(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Bool
 	return !overlapsWithCollisions(cells, collisions, state.x, state.y, state.z);
@@ -232,11 +245,12 @@ function fits(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:Char
 	boulder, a closed door, or a lowered bridge. The search uses the whole width of
 	the body, as walking does, so a body at the edge of a block still stands on that
 	block. Water does not stop the search. The bottom of the world counts as solid,
-	which gives every body an answer.
+	which gives every body an answer. A search that starts above the level needs the
+	free sky as `skyHeight`; without it the body itself counts as standing up there.
 **/
-function groundBelow(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):Float {
+function groundBelow(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, skyHeight:Int = 0):Float {
 	var blockY = floorToInt(state.y + EPSILON);
-	while (!overlaps(cells, state.x, blockY - 1, state.z))
+	while (!overlaps(cells, state.x, blockY - 1, state.z, skyHeight))
 		blockY--;
 	var ground:Float = blockY;
 	for (box in collisions)
@@ -277,15 +291,16 @@ function step(cells:WorldView, original:CharacterBody, command:StepInput):Charac
 }
 
 /** Advance one tick against terrain and runtime-authored solid boxes. */
-function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, command:StepInput):CharacterBody {
+function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, command:StepInput,
+		skyHeight:Int = 0):CharacterBody {
 	var state = original;
-	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z))
-		state = recoverSpawnWithCollisions(cells, collisions, original);
+	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z, skyHeight))
+		state = recoverSpawnWithCollisions(cells, collisions, original, skyHeight);
 	final speed = levelSpeed(state, command);
 	final velocityX = command.moveX * speed;
 	final velocityZ = command.moveZ * speed;
 	final velocityY = command.jump && state.grounded ? JUMP_SPEED : state.velocityY + GRAVITY * FIXED_SECONDS;
-	return resolveVelocityWithCollisions(cells, collisions, state, velocityX, velocityY, velocityZ);
+	return resolveVelocityWithCollisions(cells, collisions, state, velocityX, velocityY, velocityZ, skyHeight);
 }
 
 /**
@@ -299,13 +314,13 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	therefore starts an ordinary fall and does not throw the body upward. The level
 	velocity stays, so a flight that ends under water glides on for about one block.
 **/
-function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, moveX:Float, moveZ:Float, rise:Bool,
-		sink:Bool):CharacterBody {
+function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, moveX:Float, moveZ:Float, rise:Bool, sink:Bool,
+		skyHeight:Int = 0):CharacterBody {
 	var state = original;
-	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z))
-		state = recoverSpawnWithCollisions(cells, collisions, original);
+	if (overlapsWithCollisions(cells, collisions, original.x, original.y, original.z, skyHeight))
+		state = recoverSpawnWithCollisions(cells, collisions, original, skyHeight);
 	final velocityY = rise == sink ? 0.0 : rise ? FLY_VERTICAL_SPEED : -FLY_VERTICAL_SPEED;
-	final moved = resolveVelocityWithCollisions(cells, collisions, state, moveX * FLY_SPEED, velocityY, moveZ * FLY_SPEED);
+	final moved = resolveVelocityWithCollisions(cells, collisions, state, moveX * FLY_SPEED, velocityY, moveZ * FLY_SPEED, skyHeight);
 	return {
 		x: moved.x,
 		y: moved.y,
@@ -354,16 +369,16 @@ function resolveVelocity(cells:WorldView, state:CharacterBody, velocityX:Float, 
 
 /** Resolve velocity against terrain and runtime-authored solid boxes. */
 function resolveVelocityWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, velocityX:Float, requestedVelocityY:Float,
-		velocityZ:Float):CharacterBody {
+		velocityZ:Float, skyHeight:Int = 0):CharacterBody {
 	var velocityY = requestedVelocityY;
-	final movedX = moveAxisWithCollisions(cells, collisions, state.x, state.y, state.z, velocityX * FIXED_SECONDS, 0);
-	final movedZ = moveAxisWithCollisions(cells, collisions, movedX.x, movedX.y, movedX.z, velocityZ * FIXED_SECONDS, 2);
-	final movedY = moveAxisWithCollisions(cells, collisions, movedZ.x, movedZ.y, movedZ.z, velocityY * FIXED_SECONDS, 1);
+	final movedX = moveAxisWithCollisions(cells, collisions, state.x, state.y, state.z, velocityX * FIXED_SECONDS, 0, skyHeight);
+	final movedZ = moveAxisWithCollisions(cells, collisions, movedX.x, movedX.y, movedX.z, velocityZ * FIXED_SECONDS, 2, skyHeight);
+	final movedY = moveAxisWithCollisions(cells, collisions, movedZ.x, movedZ.y, movedZ.z, velocityY * FIXED_SECONDS, 1, skyHeight);
 	var grounded = movedY.blocked && velocityY <= 0.0;
 	if (movedY.blocked)
 		velocityY = 0.0;
 	if (!grounded)
-		grounded = overlapsWithCollisions(cells, collisions, movedY.x, movedY.y - 0.02, movedY.z);
+		grounded = overlapsWithCollisions(cells, collisions, movedY.x, movedY.y - 0.02, movedY.z, skyHeight);
 	var finalVelocityX = velocityX;
 	if (movedX.blocked)
 		finalVelocityX = 0.0;
@@ -382,7 +397,8 @@ function resolveVelocityWithCollisions(cells:WorldView, collisions:Array<Dynamic
 	};
 }
 
-private function moveAxisWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float, delta:Float, axis:Int):AxisMove {
+private function moveAxisWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float, delta:Float, axis:Int,
+		skyHeight:Int = 0):AxisMove {
 	final magnitude = abs(delta);
 	if (magnitude == 0.0)
 		return {
@@ -406,7 +422,7 @@ private function moveAxisWithCollisions(cells:WorldView, collisions:Array<Dynami
 		final candidateX = axis == 0 ? currentX + increment : currentX;
 		final candidateY = axis == 1 ? currentY + increment : currentY;
 		final candidateZ = axis == 2 ? currentZ + increment : currentZ;
-		if (overlapsWithCollisions(cells, collisions, candidateX, candidateY, candidateZ)) {
+		if (overlapsWithCollisions(cells, collisions, candidateX, candidateY, candidateZ, skyHeight)) {
 			blocked = true;
 			break;
 		}
@@ -464,7 +480,7 @@ private function moveAxis(cells:WorldView, x:Float, y:Float, z:Float, delta:Floa
 	};
 }
 
-private function overlaps(cells:WorldView, x:Float, y:Float, z:Float):Bool {
+private function overlaps(cells:WorldView, x:Float, y:Float, z:Float, skyHeight:Int = 0):Bool {
 	final minimumX = floorToInt(x - HALF_WIDTH + EPSILON);
 	final maximumX = floorToInt(x + HALF_WIDTH - EPSILON);
 	final minimumY = floorToInt(y + EPSILON);
@@ -478,7 +494,7 @@ private function overlaps(cells:WorldView, x:Float, y:Float, z:Float):Bool {
 			var blockX = minimumX;
 			while (blockX <= maximumX) {
 				final coord = World.coord(blockX, blockY, blockZ);
-				if (!World.contains(coord) || World.isSolid(queryWorld(cells, coord)))
+				if (!World.hasRoom(coord, skyHeight) || World.isSolid(queryWorld(cells, coord)))
 					return true;
 				blockX++;
 			}
@@ -489,8 +505,8 @@ private function overlaps(cells:WorldView, x:Float, y:Float, z:Float):Bool {
 	return false;
 }
 
-private function overlapsWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float):Bool {
-	if (overlaps(cells, x, y, z))
+private function overlapsWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float, skyHeight:Int = 0):Bool {
+	if (overlaps(cells, x, y, z, skyHeight))
 		return true;
 	final bodyMinimumX = x - HALF_WIDTH;
 	final bodyMaximumX = x + HALF_WIDTH;
@@ -506,10 +522,10 @@ private function overlapsWithCollisions(cells:WorldView, collisions:Array<Dynami
 }
 
 /** Lift an invalid body until terrain and dynamic boxes both leave it clear. */
-function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody):CharacterBody {
+function recoverSpawnWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, state:CharacterBody, skyHeight:Int = 0):CharacterBody {
 	var recoveredY = state.y;
 	var attempts = 0;
-	while (overlapsWithCollisions(cells, collisions, state.x, recoveredY, state.z) && attempts < World.HEIGHT) {
+	while (overlapsWithCollisions(cells, collisions, state.x, recoveredY, state.z, skyHeight) && attempts < World.HEIGHT) {
 		recoveredY += 1.0;
 		attempts++;
 	}

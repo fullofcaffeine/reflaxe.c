@@ -238,6 +238,15 @@ final class CaxeFlowProbe {
 			&& sameObjectSnapshot(duplicateExecutor.snapshot(), initial, PLAYER),
 			"duplicate position changed state before rejection");
 
+		// A flying player is above the level, and the rules go on. The sky has an end.
+		final skyEnd = (source.world.size.height + ScenarioLimits.SKY_HEIGHT) * 1000;
+		final skyExecutor = newExecutor(source);
+		require(skyExecutor.runTick({events: [], positions: [position(PLAYER, 1000, skyEnd - 1, 1000)]}).diagnostics.length == 0
+			&& skyExecutor.failure() == null,
+			"a player in the free sky stopped the rules");
+		require(skyExecutor.runTick({events: [], positions: [position(PLAYER, 1000, skyEnd, 1000)]}).diagnostics.length == 1,
+			"a position above the free sky was accepted");
+
 		final point:FlowEventPosition = {xMilli: 0, yMilli: 0, zMilli: 0};
 		final staleExecutor = newExecutor(source);
 		final staleEvent = staleExecutor.runTick({

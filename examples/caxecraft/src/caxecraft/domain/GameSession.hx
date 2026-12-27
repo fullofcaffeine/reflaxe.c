@@ -18,6 +18,7 @@ import caxecraft.domain.Character.stepWithCollisions as advanceCharacterState;
 import caxecraft.domain.Character.withVitals as withCharacterVitals;
 import caxecraft.domain.CharacterPhysics.collisionBox as characterCollisionBox;
 import caxecraft.domain.CharacterPhysics.groundBelow;
+import caxecraft.domain.CharacterPhysics.reachesAboveLevel;
 import caxecraft.domain.CharacterPhysics.recoverSpawnWithCollisions;
 import caxecraft.domain.Companion.CompanionPoint;
 import caxecraft.domain.Companion.CompanionProfile;
@@ -998,7 +999,7 @@ final class GameSession extends SessionStorageBase {
 	 * Stateful doors and mechanisms use the same active boxes as movement.
 	 */
 	public function playerCamera(mode:PlayerCameraMode, body:CharacterBody, lookX:Float, lookY:Float, lookZ:Float):PlayerCameraView
-		return resolvePlayerCamera(worldView(), activeStatefulCollision, mode, body, lookX, lookY, lookZ);
+		return resolvePlayerCamera(worldView(), activeStatefulCollision, mode, body, lookX, lookY, lookZ, freeSkyHeight());
 
 	/**
 		Install the one locally controlled character and bind human input to its ID.
@@ -1043,6 +1044,25 @@ final class GameSession extends SessionStorageBase {
 			&& isValidCharacter(player)
 			&& !characterVitalsDefeated(player.vitals);
 		return playerFlies;
+	}
+
+	/**
+		Free blocks above the level for the local player now; 0 means a closed top.
+
+		This is the only owner of the rule. Movement, camera, and block aim ask here, so they
+		cannot disagree. The sky belongs to the permission to fly and not to the flight:
+		a player who stops flying up there falls, and may stand and jump on the top layer.
+
+		When the permission ends while the player is up there, the sky stays free until the
+		body is back in the level. The player comes down by falling. With a closed top the
+		body would count as stuck, and each tick would lift it higher. Enemies and the
+		companion never get this value; for them the top is always closed.
+	**/
+	public function freeSkyHeight():Int {
+		if (playerMovement == CharacterMovementPolicy.MayFly)
+			return World.SKY_HEIGHT;
+		final player = readLocalPlayer();
+		return isValidCharacter(player) && reachesAboveLevel(player.body) ? World.SKY_HEIGHT : 0;
 	}
 
 	/** True while the local player flies. */
@@ -1847,8 +1867,8 @@ final class GameSession extends SessionStorageBase {
 		var drops:Array<ItemDropState> = [];
 		if (gifts.length == 0)
 			return drops;
-		final body = recoverSpawnWithCollisions(worldStorage.constSpan(), activeStatefulCollision, readLocalPlayer().body);
-		final ground = groundBelow(worldStorage.constSpan(), activeStatefulCollision, body);
+		final body = recoverSpawnWithCollisions(worldStorage.constSpan(), activeStatefulCollision, readLocalPlayer().body, freeSkyHeight());
+		final ground = groundBelow(worldStorage.constSpan(), activeStatefulCollision, body, freeSkyHeight());
 		for (rest in gifts)
 			drops = withItemDrop(drops, itemDropFromGift(body, ground, rest));
 		return drops;
@@ -1859,7 +1879,8 @@ final class GameSession extends SessionStorageBase {
 
 		A gift rests on a door, a bridge, or a block like the player does. When the
 		door opens or the block is mined, the gift falls to the next solid thing, so it
-		never hangs out of reach. Enemy drops do not move. The same list comes back
+		never hangs out of reach. That also holds on the top layer, so the search always
+		knows the free sky. Enemy drops do not move. The same list comes back
 		when nothing falls.
 	**/
 	public function settleGifts(drops:Array<ItemDropState>):Array<ItemDropState> {
@@ -1868,7 +1889,7 @@ final class GameSession extends SessionStorageBase {
 			final drop = drops[index];
 			if (!drop.gift)
 				continue;
-			final fallen = fallenItemDrop(drop, groundBelow(worldStorage.constSpan(), activeStatefulCollision, restingBody(drop)));
+			final fallen = fallenItemDrop(drop, groundBelow(worldStorage.constSpan(), activeStatefulCollision, restingBody(drop), World.SKY_HEIGHT));
 			if (fallen.y < drop.y) {
 				if (result == drops)
 					result = drops.copy();
@@ -2094,8 +2115,9 @@ final class GameSession extends SessionStorageBase {
 			refreshLocalPlayerCollision();
 		final collision = local ? activeLocalPlayerCollision : activeStatefulCollision;
 		final flying = local && playerFlies;
-		final result = flying ? flyCharacter(readCells, collision, original, intent,
-			damagePolicy) : advanceCharacterState(readCells, collision, original, intent, damagePolicy);
+		final skyHeight = local ? freeSkyHeight() : 0;
+		final result = flying ? flyCharacter(readCells, collision, original, intent, damagePolicy,
+			skyHeight) : advanceCharacterState(readCells, collision, original, intent, damagePolicy, skyHeight);
 		final resolved = commitCharacter(original.id, result.character);
 		// Sinking onto the ground is the easy way to end a flight.
 		if (flying && resolved && intent.descend && !intent.jump && result.character.body.grounded)

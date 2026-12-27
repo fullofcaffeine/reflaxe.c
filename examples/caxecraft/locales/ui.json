@@ -57,6 +57,13 @@
       }
     },
     {
+      "id": "build_lower",
+      "text": {
+        "en": "TOO HIGH: BUILD A LITTLE LOWER",
+        "es-MX": "MUY ALTO: CONSTRUYE UN POCO MÁS ABAJO"
+      }
+    },
+    {
       "id": "capture_prompt",
       "text": {
         "en": "CLICK TO CAPTURE",

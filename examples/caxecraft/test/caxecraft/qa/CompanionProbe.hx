@@ -220,8 +220,19 @@ private function checkWaitForFlyer(maps:CompanionMaps, registry:RuntimeContentRe
 		if (walk.friend().body.y > 1.01 || walk.wasInsideSolid)
 			return 455;
 	}
+	// The same when the player is in the free sky above the level.
+	walk.climb = 1;
+	walk.wait(60);
+	walk.climb = 0;
+	if (walk.player().y < 17.0)
+		return 458;
+	for (_ in 0...200) {
+		walk.wait(1);
+		if (walk.friend().body.y > 1.01 || walk.wasInsideSolid)
+			return 459;
+	}
 	walk.climb = -1;
-	walk.wait(30);
+	walk.wait(100);
 	walk.climb = 0;
 	if (walk.session.playerIsFlying())
 		return 456;

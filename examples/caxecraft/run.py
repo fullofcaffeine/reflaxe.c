@@ -727,7 +727,7 @@ def validate_generated_text(
         "uint8_t hxc_l_storage[32768]",
         projected_method_name(
             method_symbols,
-            "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64)",
+            "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64, i32)",
         ),
         projected_method_name(
             method_symbols, "caxecraft.domain.CharacterPhysics.step", prefix=True

@@ -507,8 +507,20 @@ A session can also let its local player fly. `CharacterMovementPolicy` says whet
 this is allowed; a new session refuses it, and a refused wish changes nothing.
 `togglePlayerFlight` starts or ends a flight. A flying body moves 0.40 block per tick
 to the side and 0.25 block up or down, with no gravity and no drift. Blocks, closed
-doors, and the border of the level stay solid, so the sky ends at the top layer of the
-level. Water neither slows the body nor takes its breath. Sinking onto the ground ends
+doors, and the sides of the level stay solid.
+
+Above such a level eight blocks of sky are free. `GameSession.freeSkyHeight` is the one
+owner of this number: 8 where the player may fly, and 0 in every other session. Movement,
+the camera, and the aim at a block all ask it. Enemies and the companion never get the
+sky; for them the top of the level is closed. The sky belongs to the permission and not
+to the flight, so a player who stops flying falls from there and can stand and jump on
+the top layer. When the permission ends up there, the sky stays free until the player is
+back in the level. With a closed top the body would count as stuck in a wall and would be
+lifted higher in each tick. Nothing can be built in the sky, because a level stores only
+16 layers. The game then says "Build a little lower". The rules of a level accept a
+player up to the end of the sky (`ScenarioLimits.SKY_HEIGHT`), so they go on working.
+
+Water neither slows a flying body nor takes its breath. Sinking onto the ground ends
 the flight, and so does defeat. After any other end the body falls or swims as usual,
 and no fall does harm. The
 session keeps this state, not the key code, so a key and a recording meet the same rule.

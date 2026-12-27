@@ -293,6 +293,7 @@ private typedef EditorTestPlayShellSnapshot = {
 	final jumpQueued:Bool;
 	final swordQueued:Bool;
 	final placementBlockedFrames:Int;
+	final placementAboveLevel:Bool;
 	final strikeHitFrames:Int;
 	final enemyDefeatedFrames:Int;
 	final pickupFrames:Int;
@@ -902,6 +903,7 @@ final class CaxecraftApp {
 		var myWorldsHighlighted = false;
 		var frameCount = 0;
 		var placementBlockedFrames = 0;
+		var placementAboveLevel = false;
 		var strikeHitFrames = 0;
 		var enemyDefeatedFrames = 0;
 		var pickupFrames = 0;
@@ -1195,6 +1197,7 @@ final class CaxecraftApp {
 					jumpQueued = saved.jumpQueued;
 					swordQueued = saved.swordQueued;
 					placementBlockedFrames = saved.placementBlockedFrames;
+					placementAboveLevel = saved.placementAboveLevel;
 					strikeHitFrames = saved.strikeHitFrames;
 					enemyDefeatedFrames = saved.enemyDefeatedFrames;
 					pickupFrames = saved.pickupFrames;
@@ -2016,7 +2019,7 @@ final class CaxecraftApp {
 			final interactionView = session.playerCamera(PlayerCameraMode.FirstPerson, character.body, lookX, lookY, lookZ);
 			final hit = VoxelRaycast.trace(session.worldView(), interactionView.interactionOriginX, interactionView.interactionOriginY,
 				interactionView.interactionOriginZ, interactionView.interactionDirectionX, interactionView.interactionDirectionY,
-				interactionView.interactionDirectionZ, PICK_DISTANCE);
+				interactionView.interactionDirectionZ, PICK_DISTANCE, session.freeSkyHeight());
 			if (screenCapturesPointer(screen) && conversation == null && !conversationOwnedInput && !recapturedThisFrame && primaryPressed) {
 				if (!characterIsDefeated(character.vitals)) {
 					if (selectedMode == GameMode.Adventure) {
@@ -2090,8 +2093,10 @@ final class CaxecraftApp {
 							|| !session.placeTerrain(placement, selectedBlock, placementItemType)) {
 							if (hasItem && !session.rulesHaveRoomForBlockChange(placement, selectedBlock, placementItemType))
 								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
-							else
+							else {
 								placementBlockedFrames = 60;
+								placementAboveLevel = placement.y >= World.HEIGHT;
+							}
 							#if caxecraft_pilot
 							rejectedEdits++;
 							#end
@@ -2359,6 +2364,7 @@ final class CaxecraftApp {
 					},
 					feedback: {
 						placementBlocked: placementBlockedFrames > 0,
+						placementAboveLevel: placementAboveLevel,
 						strikeHit: strikeHitFrames > 0,
 						enemyDefeated: enemyDefeatedFrames > 0,
 						answerSign: shortSigns.answerSign(),
@@ -2475,7 +2481,7 @@ final class CaxecraftApp {
 					reviewScreenshotObserved = capturePilotScreenshot("caxecraft-pilot-runtime-final.png");
 				final recentEvents:Array<String> = [];
 				if (placementBlockedFrames > 0)
-					recentEvents.push("placement-blocked");
+					recentEvents.push(placementAboveLevel ? "placement-above-level" : "placement-blocked");
 				if (strikeHitFrames > 0)
 					recentEvents.push("strike-hit");
 				if (enemyDefeatedFrames > 0)
@@ -2648,6 +2654,7 @@ final class CaxecraftApp {
 										jumpQueued: jumpQueued,
 										swordQueued: swordQueued,
 										placementBlockedFrames: placementBlockedFrames,
+										placementAboveLevel: placementAboveLevel,
 										strikeHitFrames: strikeHitFrames,
 										enemyDefeatedFrames: enemyDefeatedFrames,
 										pickupFrames: pickupFrames,
@@ -3245,7 +3252,7 @@ final class CaxecraftApp {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.ItemOnGround), scenarioLocale(locale));
 			noticeColor = CaxecraftPalette.inventoryFull();
 		} else if (feedback.placementBlocked)
-			value = uiCatalog.text(locale, UiMessage.PlaceBlocked);
+			value = uiCatalog.text(locale, feedback.placementAboveLevel ? UiMessage.BuildLower : UiMessage.PlaceBlocked);
 		else if (feedback.enemyDefeated)
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.EnemyDroppedItems), scenarioLocale(locale));
 		else if (feedback.strikeHit)

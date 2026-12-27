@@ -14,6 +14,16 @@ final class ScenarioLimits {
 	public static inline final MAX_WORLD_WIDTH:Int = 128;
 	public static inline final MAX_WORLD_HEIGHT:Int = 64;
 	public static inline final MAX_WORLD_DEPTH:Int = 128;
+
+	/**
+		Blocks above the highest layer in which a player can still be.
+
+		A player who may fly leaves the level through its top, and the rules must keep
+		working there. The movement reads the same number as `World.SKY_HEIGHT`. A map
+		cannot place an object in this sky.
+	**/
+	public static inline final SKY_HEIGHT:Int = 8;
+
 	public static inline final MAX_WORLD_CELLS:Int = 1048576;
 	public static inline final MAX_CHUNK_EDGE:Int = 32;
 	public static inline final MAX_PALETTE_ENTRIES:Int = 256;
