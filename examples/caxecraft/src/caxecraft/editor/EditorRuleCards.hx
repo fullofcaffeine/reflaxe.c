@@ -2,6 +2,8 @@ package caxecraft.editor;
 
 import caxecraft.editor.EditorAssetBrowser.contentLabel;
 import caxecraft.editor.EditorCharacterWords.sentenceOf;
+import caxecraft.editor.EditorAreaRule.isPlayerId;
+import caxecraft.editor.EditorAreaRule.playerPart;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
 import caxecraft.editor.EditorFlowAuthoring.isWorldPickableFlowRole;
 import caxecraft.editor.EditorFlowCardLibrary.documentFlowReferenceChoices;
@@ -295,17 +297,21 @@ function nextEditorRuleRepeat(repeat:FlowRepeatPolicy):Null<FlowRepeatPolicy>
 	};
 
 private function ruleSentence(rule:FlowRule, projection:EditorFlowRuleProjection, scenario:Scenario, locale:LocaleId):EditorRuleSentence {
-	final cards:Array<EditorRuleCard> = [eventCard(rule.event, scenario, locale)];
+	// The first card says this condition already.
+	final said = playerPart(rule.event, rule.predicate, scenario);
+	final cards:Array<EditorRuleCard> = [editorEventCard(rule.event, said >= 0, scenario, locale)];
 	switch rule.predicate {
 		case Always:
 		case All(children):
 			var before = 0;
 			for (child in 0...children.length) {
-				cards.push(conditionCard(children[child], child, before, scenario, locale));
+				if (child != said)
+					cards.push(conditionCard(children[child], child, cards.length == 1, before, scenario, locale));
 				before += collectPredicateFlowReferences(children[child]).length;
 			}
 		case single:
-			cards.push(conditionCard(single, null, 0, scenario, locale));
+			if (said < 0)
+				cards.push(conditionCard(single, null, true, 0, scenario, locale));
 	}
 	final always = cards.length == 1;
 	for (index in 0...rule.actions.length)
@@ -326,20 +332,28 @@ private function namesThing(rule:EditorFlowRuleProjection, scenario:Scenario):Bo
 	return false;
 }
 
-private function eventCard(event:FlowEvent, scenario:Scenario, locale:LocaleId):EditorRuleCard {
+/**
+	Return the card of one event. A new rule offers its beginnings with the same words.
+
+	`onlyPlayer` says if only the player can start this rule about an area. Otherwise the card
+	says "somebody", because characters and enemies start it too.
+**/
+function editorEventCard(event:FlowEvent, onlyPlayer:Bool, scenario:Scenario, locale:LocaleId):EditorRuleCard {
 	final references = collectEventFlowReferences(event);
 	var text = eventAsText(event, scenario, locale);
 	var picture = TextPicture;
 	switch event {
 		case Interact(thing):
 			final talks = isCharacter(thing, scenario);
-			text = SentenceCard(talks ? TalkMessage : UseMessage, [LevelText(talks ? speakerName(thing, scenario, locale) : editorThingName(thing))]);
+			text = SentenceCard(talks ? TalkMessage : UseMessage, [
+				LevelText(talks ? editorSpeakerName(thing, scenario, locale) : editorThingName(thing))
+			]);
 			picture = ThingPicture(thing);
 		case EnterZone(zone):
-			text = SentenceCard(EnterMessage, [LevelText(editorThingName(zone))]);
+			text = SentenceCard(onlyPlayer ? EnterMessage : SomebodyEntersMessage, [LevelText(editorThingName(zone))]);
 			picture = ThingPicture(zone);
 		case LeaveZone(zone):
-			text = SentenceCard(LeaveMessage, [LevelText(editorThingName(zone))]);
+			text = SentenceCard(onlyPlayer ? LeaveMessage : SomebodyLeavesMessage, [LevelText(editorThingName(zone))]);
 			picture = ThingPicture(zone);
 		case EntityDefeated(entity):
 			text = SentenceCard(DefeatMessage, [LevelText(editorThingName(entity))]);
@@ -352,7 +366,7 @@ private function eventCard(event:FlowEvent, scenario:Scenario, locale:LocaleId):
 	return finishedCard(WhenWord, EventPart, text, picture, references, 0, WhenCardAddress, scenario);
 }
 
-private function conditionCard(predicate:FlowPredicate, child:Null<Int>, before:Int, scenario:Scenario, locale:LocaleId):EditorRuleCard {
+private function conditionCard(predicate:FlowPredicate, child:Null<Int>, first:Bool, before:Int, scenario:Scenario, locale:LocaleId):EditorRuleCard {
 	final references = collectPredicateFlowReferences(predicate);
 	var text = conditionAsText(predicate, scenario, locale);
 	var picture = TextPicture;
@@ -360,7 +374,7 @@ private function conditionCard(predicate:FlowPredicate, child:Null<Int>, before:
 		case ObjectStateIs(thing, state):
 			text = StateCard(editorThingName(thing), stateName(state), false);
 			picture = ThingPicture(thing);
-		case InventoryHas(owner, item, GreaterOrEqual, count) if (count > 0 && isPlayer(owner, scenario)):
+		case InventoryHas(owner, item, GreaterOrEqual, count) if (count > 0 && isPlayerId(owner, scenario)):
 			text = count == 1 ? SentenceCard(HaveItemMessage, [ItemName(item)]) : SentenceCard(HaveItemsMessage, [ItemName(item), Amount(count)]);
 			picture = ItemPicture(item);
 		case ObjectiveIs(goal, Active):
@@ -371,7 +385,7 @@ private function conditionCard(predicate:FlowPredicate, child:Null<Int>, before:
 			picture = GoalPicture;
 		case _:
 	}
-	return finishedCard(child == null || child == 0 ? OnlyIfWord : AndWord, ConditionPart(child), text, picture, references, before, IfCardAddress, scenario);
+	return finishedCard(first ? OnlyIfWord : AndWord, ConditionPart(child), text, picture, references, before, IfCardAddress, scenario);
 }
 
 private function actionCard(action:FlowAction, index:Int, scenario:Scenario, locale:LocaleId):EditorRuleCard {
@@ -392,7 +406,7 @@ private function actionCard(action:FlowAction, index:Int, scenario:Scenario, loc
 					if (speaker == null) {
 						text = count == 1 ? SentenceCard(ReadMessage, [said]) : SentenceCard(ReadMoreMessage, [said, Amount(count)]);
 					} else {
-						final name = LevelText(speakerName(speaker, scenario, locale));
+						final name = LevelText(editorSpeakerName(speaker, scenario, locale));
 						text = count == 1 ? SentenceCard(SaysMessage, [name, said]) : SentenceCard(SaysMoreMessage, [name, said, Amount(count)]);
 						picture = ThingPicture(speaker);
 					}
@@ -409,7 +423,7 @@ private function actionCard(action:FlowAction, index:Int, scenario:Scenario, loc
 		case RequestCampaignExit(exit):
 			text = SentenceCard(TravelMessage, [LevelText(editorThingName(exit))]);
 			picture = TravelPicture;
-		case GiveItem(owner, item, count) if (isPlayer(owner, scenario)):
+		case GiveItem(owner, item, count) if (isPlayerId(owner, scenario)):
 			text = count == 1 ? SentenceCard(GetItemMessage, [ItemName(item)]) : SentenceCard(GetItemsMessage, [ItemName(item), Amount(count)]);
 			picture = ItemPicture(item);
 		case Spawn(thing):
@@ -456,7 +470,7 @@ private function conditionAsText(predicate:FlowPredicate, scenario:Scenario, loc
 				case AnyOf(children): AsTextCard(NoneTrueMessage, [Amount(children.length)]);
 				case FlagIs(note, expected): AsTextCard(expected ? NotRemembersMessage : RemembersMessage, [LevelText(noteName(note))]);
 				case ObjectStateIs(thing, state): AsTextCard(NotLikeThisMessage, [LevelText(editorThingName(thing)), LevelText(contentName(state))]);
-				case InventoryHas(owner, item, GreaterOrEqual, 1) if (isPlayer(owner, scenario)): AsTextCard(HaveNotMessage, [ItemName(item)]);
+				case InventoryHas(owner, item, GreaterOrEqual, 1) if (isPlayerId(owner, scenario)): AsTextCard(HaveNotMessage, [ItemName(item)]);
 				case _: AsTextCard(NotSoMessage, []);
 			}
 		case FlagIs(note, expected): AsTextCard(expected ? RemembersMessage : NotRemembersMessage, [LevelText(noteName(note))]);
@@ -482,7 +496,7 @@ private function conditionAsText(predicate:FlowPredicate, scenario:Scenario, loc
 		case NearObject(actor, thing, _): AsTextCard(NearMessage, [LevelText(editorThingName(actor)), LevelText(editorThingName(thing))]);
 		case ModeIs(Creative): AsTextCard(BuildModeMessage, []);
 		case ModeIs(Adventure): AsTextCard(AdventureModeMessage, []);
-		case EventActorIs(actor): isPlayer(actor,
+		case EventActorIs(actor): isPlayerId(actor,
 				scenario) ? AsTextCard(PlayerDidItMessage, []) : AsTextCard(DidItMessage, [LevelText(editorThingName(actor))]);
 		case EventSweptIs(expected): AsTextCard(expected ? RushedMessage : NotRushedMessage, []);
 	};
@@ -499,7 +513,7 @@ private function actionAsText(action:FlowAction, scenario:Scenario, locale:Local
 		case SetState(note, state): AsTextCard(RememberAsMessage, [LevelText(noteName(note)), LevelText(contentName(state))]);
 		case GiveItem(owner, item, count): AsTextCard(OtherGetsMessage, [LevelText(editorThingName(owner)), ItemName(item), Amount(count)]);
 		case TakeItem(owner, item,
-			count): isPlayer(owner,
+			count): isPlayerId(owner,
 				scenario) ? AsTextCard(LoseItemMessage,
 				[ItemName(item), Amount(count)]) : AsTextCard(OtherLosesMessage, [LevelText(editorThingName(owner)), ItemName(item), Amount(count)]);
 		case Spawn(thing): AsTextCard(AppearsMessage, [LevelText(editorThingName(thing))]);
@@ -600,15 +614,8 @@ private function isCharacter(id:ScenarioId, scenario:Scenario):Bool {
 	return false;
 }
 
-private function isPlayer(id:ScenarioId, scenario:Scenario):Bool {
-	for (object in scenario.objects)
-		if (object.id.text() == id.text())
-			return object.placement.match(PlayerSpawn(_));
-	return false;
-}
-
-/** Return the name that a conversation shows, or the name of the thing. */
-private function speakerName(id:ScenarioId, scenario:Scenario, locale:LocaleId):String {
+/** Return the name that a level gives a speaker, or else the readable ID in quotes. */
+function editorSpeakerName(id:ScenarioId, scenario:Scenario, locale:LocaleId):String {
 	for (entry in scenario.story.speakerNames)
 		if (entry.speaker.text() == id.text())
 			return sentenceOf(entry.name, locale, scenario);

@@ -2194,6 +2194,48 @@
       }
     },
     {
+      "id": "editor.rule.new",
+      "text": {
+        "en": "+ New rule",
+        "es-MX": "+ Regla nueva"
+      }
+    },
+    {
+      "id": "editor.rule.new.begins",
+      "text": {
+        "en": "How does the rule begin?",
+        "es-MX": "¿Cómo empieza la regla?"
+      }
+    },
+    {
+      "id": "editor.rule.new.happens",
+      "text": {
+        "en": "What happens then?",
+        "es-MX": "¿Qué pasa entonces?"
+      }
+    },
+    {
+      "id": "editor.rule.new.other",
+      "text": {
+        "en": "something else",
+        "es-MX": "otra cosa"
+      }
+    },
+    {
+      "id": "editor.rule.new.reads",
+      "text": {
+        "en": "I read something",
+        "es-MX": "leo algo"
+      }
+    },
+    {
+      "id": "editor.rule.new.says",
+      "text": {
+        "en": "{0} says something",
+        "es-MX": "{0} dice algo"
+      }
+    },
+    {
       "id": "editor.rule.number",
       "text": {
         "en": "Rule {0}",
@@ -2824,10 +2866,24 @@
       }
     },
     {
+      "id": "editor.rule.when.enter.somebody",
+      "text": {
+        "en": "somebody walks into \"{0}\"",
+        "es-MX": "alguien entra en \"{0}\""
+      }
+    },
+    {
       "id": "editor.rule.when.leave",
       "text": {
         "en": "I leave \"{0}\"",
         "es-MX": "salgo de \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.when.leave.somebody",
+      "text": {
+        "en": "somebody leaves \"{0}\"",
+        "es-MX": "alguien sale de \"{0}\""
       }
     },
     {
@@ -2943,6 +2999,20 @@
       }
     },
     {
+      "id": "editor.say.no-more-room",
+      "text": {
+        "en": "This world has no more room for that.",
+        "es-MX": "Este mundo ya no tiene lugar para eso."
+      }
+    },
+    {
+      "id": "editor.say.no-rule-begins",
+      "text": {
+        "en": "No rule can begin with this thing. Choose another one.",
+        "es-MX": "Ninguna regla puede empezar con esta cosa. Elige otra."
+      }
+    },
+    {
       "id": "editor.say.one-companion",
       "text": {
         "en": "Only one friend can travel with you, but you can move it.",
@@ -2968,6 +3038,13 @@
       "text": {
         "en": "Click to put it in the world: {0}.",
         "es-MX": "Clic: ponlo en el mundo: {0}."
+      }
+    },
+    {
+      "id": "editor.say.rule-for-all",
+      "text": {
+        "en": "This rule is for all things of this kind. The list has it below “Other rules”.",
+        "es-MX": "Esta regla es para todas las cosas de este tipo. En la lista está en “Otras reglas”."
       }
     },
     {
@@ -3003,6 +3080,13 @@
       "text": {
         "en": "A talk still needs “{0}”. Undo brings it back.",
         "es-MX": "Una charla todavía necesita “{0}”. Deshacer lo trae de vuelta."
+      }
+    },
+    {
+      "id": "editor.say.talk-is-here",
+      "text": {
+        "en": "This is the rule about the talk. Change it here, or add more with + Then.",
+        "es-MX": "Esta es la regla de la charla. Cámbiala aquí, o agrega más con + Entonces."
       }
     },
     {

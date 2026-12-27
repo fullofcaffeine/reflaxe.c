@@ -22,6 +22,11 @@ enum abstract EditorRuleMessage(String) {
 	var UseMessage = "editor.rule.when.use";
 	var TalkMessage = "editor.rule.when.talk";
 	var EnterMessage = "editor.rule.when.enter";
+
+	/** The same two events when also a character or an enemy starts the rule. */
+	var SomebodyEntersMessage = "editor.rule.when.enter.somebody";
+
+	var SomebodyLeavesMessage = "editor.rule.when.leave.somebody";
 	var LeaveMessage = "editor.rule.when.leave";
 	var DefeatMessage = "editor.rule.when.defeat";
 	var CollectMessage = "editor.rule.when.collect";
@@ -137,6 +142,21 @@ enum abstract EditorRuleMessage(String) {
 	/** Several places show these sentences, and a change gives this one its own copy. */
 	var OnlyHereMessage = "editor.rule.only-here";
 
+	/** Button for a new rule about the chosen thing. */
+	var NewRuleMessage = "editor.rule.new";
+
+	/** Question above the list of beginnings. */
+	var HowBeginsMessage = "editor.rule.new.begins";
+
+	/** Question above the list of what can happen. */
+	var WhatHappensMessage = "editor.rule.new.happens";
+
+	/** Choices of a new action: words of a character, words of nobody, and the older list. */
+	var SaySomethingMessage = "editor.rule.new.says";
+
+	var ReadSomethingMessage = "editor.rule.new.reads";
+	var SomethingElseMessage = "editor.rule.new.other";
+
 	/** Read this stable key as a message of the catalog. */
 	public inline function messageId():MessageId
 		return new MessageId(this);
@@ -153,6 +173,8 @@ function allEditorRuleMessages():Array<EditorRuleMessage>
 		TalkMessage,
 		EnterMessage,
 		LeaveMessage,
+		SomebodyEntersMessage,
+		SomebodyLeavesMessage,
 		DefeatMessage,
 		CollectMessage,
 		HaveItemMessage,
@@ -241,18 +263,25 @@ function allEditorRuleMessages():Array<EditorRuleMessage>
 		OtherRulesHintMessage,
 		ChangeWordsMessage,
 		BackToRuleMessage,
-		OnlyHereMessage
+		OnlyHereMessage,
+		NewRuleMessage,
+		HowBeginsMessage,
+		WhatHappensMessage,
+		SaySomethingMessage,
+		ReadSomethingMessage,
+		SomethingElseMessage
 	];
 
 /** Return how many values one text takes. */
 function editorRuleArgumentCount(message:EditorRuleMessage):Int
 	return switch message {
-		case UseMessage | TalkMessage | EnterMessage | LeaveMessage | DefeatMessage | CollectMessage | HaveItemMessage | GoalActiveMessage | GoalDoneMessage |
-			ReadMessage | NewGoalMessage | FinishGoalMessage | TravelMessage | GetItemMessage | AppearsMessage | DisappearsMessage | WaitMessage |
-			ActorWaitMessage | RuleNumberMessage | NoteChangesMessage | GoalChangesMessage | BlockChangesMessage | UseItemMessage | SignalComesMessage |
-			ClockRingsMessage | ExitUsedMessage | AllTrueMessage | NotAllTrueMessage | OneTrueMessage | NoneTrueMessage | RemembersMessage |
-			NotRemembersMessage | HaveNotMessage | GoalSecretMessage | GoalFailedMessage | DidItMessage | JournalMessage | RememberMessage | ForgetMessage |
-			CheckpointMessage | HideGoalMessage | FailGoalMessage | SendSignalMessage | LaterMessage | StepsMessage | ChanceMessage | OtherRulesMessage: 1;
+		case UseMessage | TalkMessage | EnterMessage | LeaveMessage | SomebodyEntersMessage | SomebodyLeavesMessage | DefeatMessage | CollectMessage |
+			HaveItemMessage | GoalActiveMessage | GoalDoneMessage | ReadMessage | NewGoalMessage | FinishGoalMessage | TravelMessage | GetItemMessage |
+			AppearsMessage | DisappearsMessage | WaitMessage | ActorWaitMessage | RuleNumberMessage | NoteChangesMessage | GoalChangesMessage |
+			BlockChangesMessage | UseItemMessage | SignalComesMessage | ClockRingsMessage | ExitUsedMessage | AllTrueMessage | NotAllTrueMessage |
+			OneTrueMessage | NoneTrueMessage | RemembersMessage | NotRemembersMessage | HaveNotMessage | GoalSecretMessage | GoalFailedMessage |
+			DidItMessage | JournalMessage | RememberMessage | ForgetMessage | CheckpointMessage | HideGoalMessage | FailGoalMessage | SendSignalMessage |
+			LaterMessage | StepsMessage | ChanceMessage | OtherRulesMessage | SaySomethingMessage: 1;
 		case HaveItemsMessage | GetItemsMessage | OtherStateMessage | ChangeStateMessage | SaysMessage | ReadMoreMessage | RemembersAsMessage |
 			CountIsMessage | CountIsNotMessage | CountUnderMessage | CountUpToMessage | CountOverMessage | CountFromMessage | NotLikeThisMessage |
 			NumberHeldMessage | NearMessage | RememberAsMessage | SetCountMessage | AddCountMessage | LoseItemMessage: 2;

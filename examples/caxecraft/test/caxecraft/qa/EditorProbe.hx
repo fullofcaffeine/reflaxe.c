@@ -30,6 +30,7 @@ import caxecraft.app.EditorPlate.editorSayPlaces;
 import caxecraft.app.EditorPlate.nextEditorPlateWheel;
 import caxecraft.app.EditorPlate.restingEditorPlateWheel;
 import caxecraft.app.EditorLayout.EditorPicture;
+import caxecraft.app.EditorLayout.EditorShownQuestion;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.editorContrast;
 import caxecraft.app.EditorPalette.editorTextPairs;
@@ -51,6 +52,7 @@ import caxecraft.localization.EditorScreenMessage.editorHelpMessage;
 import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
 import caxecraft.localization.EditorScreenMessage.nextEditorHelpDevice;
 import caxecraft.content.ContentPackageStore;
+import caxecraft.qa.EditorAreaRuleChecks.checkAreaRules;
 import caxecraft.qa.EditorRuleCardChecks.checkRuleCards;
 import caxecraft.qa.KeyDoorProbe.checkKeyDoor;
 import caxecraft.qa.LevelProblemProbe.checkStoppedTestPlay;
@@ -146,6 +148,13 @@ import caxecraft.editor.EditorCharacterWords.characterWords;
 import caxecraft.editor.EditorCharacterWords.editCharacterWords;
 import caxecraft.editor.EditorCharacterWords.editWords;
 import caxecraft.editor.EditorCharacterWords.onlyWordsDiffer;
+import caxecraft.editor.EditorNewRule.EditorNewWordsPlan;
+import caxecraft.editor.EditorNewRule.EditorRuleOption;
+import caxecraft.editor.EditorNewRule.moreWords;
+import caxecraft.editor.EditorNewRule.newRuleStarts;
+import caxecraft.editor.EditorNewRule.newRuleWithWords;
+import caxecraft.editor.EditorNewRule.newWordsOptions;
+import caxecraft.editor.EditorNewRule.talkPlaceOf;
 import caxecraft.editor.EditorCharacterWords.wordsAreShared;
 import caxecraft.editor.EditorCharacterWords.wordsOf as readWords;
 import caxecraft.editor.EditorCharacterWords.writeNewWords;
@@ -285,6 +294,7 @@ import caxecraft.scenario.ScenarioMessages.resolveScenarioMessage;
 import caxecraft.scenario.ScenarioParser;
 import caxecraft.scenario.ScenarioStory.ObjectiveState;
 import caxecraft.scenario.ScenarioStory.ScenarioSpeakerName;
+import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioTag;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.scenario.ScenarioValidator;
@@ -324,7 +334,7 @@ final class EditorProbe {
 		final focusChecks = checkFocusNavigation();
 		final navigationChecks = checkNavigationInput();
 		final buildControlChecks = checkBuildControls();
-		final screenChecks = checkEditorScreen() + checkRuleCards();
+		final screenChecks = checkEditorScreen() + checkRuleCards() + checkAreaRules();
 		final viewportChecks = checkViewport();
 		final worldViewportChecks = checkWorldViewport();
 		final runtimeTerrainChecks = checkRuntimeTerrainProjection() + checkTerrainHistoryFootprints();
@@ -2528,8 +2538,8 @@ final class EditorProbe {
 		for (actions in [0, 1, 2, 3, 7, 12]) {
 			final rules = editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1), rule("rule.last", 2), rule("rule.middle", actions)]), locale);
 			final rows = editorRuleRows(zone, true, rules, overlaps, 5, true, null);
-			// Connect, the shared room, three heads, three rows to add, three to repeat, all cards, and six rows of the last test.
-			require(rows.length == 2 + 3 * 6 + actions + 3 + 6, '$place: the rules lose a row');
+			// New rule, connect, the shared room, three heads, three rows to add, three to repeat, all cards, and six rows of the last test.
+			require(rows.length == 3 + 3 * 6 + actions + 3 + 6, '$place: the rules lose a row');
 			final parts = editorRowParts(rows, layout);
 			var next = 0;
 			for (index in 0...parts.length) {
@@ -2552,14 +2562,29 @@ final class EditorProbe {
 			require(opened == 3, '$place: a marked card of text shows $opened rows inside');
 			counted++;
 		}
+		// A level with many characters has many speakers to choose from.
+		final speakers:Array<EditorRuleRow> = [for (option in 0...41) ChoiceRow(option)];
+		final pages = editorRowParts(speakers, layout);
+		var offered = 0;
+		for (page in pages) {
+			require(page.first == offered
+				&& page.count > 0
+				&& page.count * editorRuleRowHeight(ChoiceRow(0), layout.compact) <= room.part.height,
+				'$place: a page of choices loses a choice or leaves the plate');
+			offered += page.count;
+		}
+		require(offered == speakers.length, '$place: the last choice has no page');
 		final short = editorRuleRows(zone, true, [], [], 0, false, null);
-		require(short.length == 2 && short[1].match(NoRulesRow) && editorRowParts(short, layout).length == 1,
+		require(short.length == 3
+			&& short[0].match(NewRuleRow)
+			&& short[2].match(NoRulesRow)
+			&& editorRowParts(short, layout).length == 1,
 			'$place: a zone without rules does not say so on one part');
 		// The steps of the last test may follow, but the sentence comes first.
 		final free = editorRuleRows(id("thing.free"), false, editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1)]), locale), overlaps, 1,
 			false, null);
-		require(free.length == 2 && free[0].match(NoRulesRow), '$place: a thing without rules does not say so');
-		return counted + 2;
+		require(free.length == 3 && free[0].match(NewRuleRow) && free[1].match(NoRulesRow), '$place: a thing without rules does not say so');
+		return counted + 3;
 	}
 
 	/** Prove that a notch of a mouse is one step, and that a swipe on a trackpad is only a few. */
@@ -2763,11 +2788,15 @@ final class EditorProbe {
 			tab: RulesTab,
 			chosen: 3,
 			placeChosen: true,
-			cards: 6
+			cards: 6,
+			question: NoQuestion
 		}), "the rows of a chosen place are not a new picture");
 		require(editorPictureChanged(chosen, picture(MorePanel, CardPage, RulesTab, 3, 6))
 			&& editorPictureChanged(chosen, picture(NoPanel, NoPage, RulesTab, 3, 6)),
 			"a panel or the end of the plate is not a new picture");
+		// With one character, an area has two beginnings and two results.
+		require(editorPictureChanged(picture(NoPanel, CardPage, RulesTab, 3, 2, BeginningQuestion), picture(NoPanel, CardPage, RulesTab, 3, 2, ResultQuestion)),
+			"a double click answers two questions");
 		require(!editorPictureChanged(chosen, chosen), "an equal picture stops quick clicks on the same button");
 		require(!editorPictureChanged(picture(NoPanel, NoPage, ChangeTab, 3, 6), picture(NoPanel, NoPage, RulesTab, 5, 9)), "a closed plate stops the pointer");
 		// The press chooses a name. The next frame shows the buttons of that thing below the mouse.
@@ -2782,7 +2811,7 @@ final class EditorProbe {
 		pointer = pointerAfter(pointerAfter(pointer, x, y, true), x, y, false);
 		require(!nativeWidgetsMayPress(pointer, details), "a double click on a name pressed a button of the thing");
 		checkCardCount();
-		return 16;
+		return 17;
 	}
 
 	/** Prove which edits of a rule change the number of cards, also with more cards than fit. */
@@ -2809,14 +2838,16 @@ final class EditorProbe {
 	}
 
 	/** Describe one frame for the check of moved buttons. */
-	static function picture(panel:EditorOpenPanel, page:EditorPlatePage, tab:EditorCardTab, chosen:Int, cards:Int):EditorPicture
+	static function picture(panel:EditorOpenPanel, page:EditorPlatePage, tab:EditorCardTab, chosen:Int, cards:Int,
+			question:EditorShownQuestion = NoQuestion):EditorPicture
 		return {
 			panel: panel,
 			page: page,
 			tab: tab,
 			chosen: chosen,
 			placeChosen: false,
-			cards: cards
+			cards: cards,
+			question: question
 		};
 
 	/** Prove that a press that began in the world never works on a button of raygui. */
@@ -5606,6 +5637,123 @@ final class EditorProbe {
 		checkRepeatedTexts();
 		checkTalkRulesOfCopy();
 		checkWordsOfRules();
+		checkNewRules();
+	}
+
+	/** Apply a plan for new words, and return the rule as the level has it then. */
+	static function addWords(session:EditorSession, plan:Null<EditorNewWordsPlan>, label:String):FlowRule {
+		if (plan == null)
+			throw '$label has no plan';
+		applyPlan(session, plan.commands, label);
+		for (rule in session.draftSnapshot().flow.rules)
+			if (rule.id.text() == plan.rule.text())
+				return rule;
+		throw '$label made no rule';
+	}
+
+	/** Return who says the first sentence of one card. An empty text means nobody. */
+	static function speakerOf(session:EditorSession, rule:FlowRule, action:Int):String {
+		for (dialogue in session.draftSnapshot().story.dialogues)
+			if (rule.actions[action].match(ShowDialogue(_)) && showsWords(rule.actions[action], dialogue.id, 1)) {
+				final speaker = dialogue.lines[0].speaker;
+				return speaker == null ? "" : speaker.text();
+			}
+		throw "a card shows no words";
+	}
+
+	/**
+		Prove that a child makes only rules that work.
+
+		A rule begins with something that the game does for this kind of thing. It is one
+		step, it is valid at once, and a new talk belongs to its character.
+	**/
+	static function checkNewRules():Void {
+		final session = openTalkLevel();
+		final character = placeCharacter(session, "Hello!");
+		final wheel = id("wheel");
+		final zone = id("door");
+		final thing = function(placement:ObjectPlacement):ScenarioObject return {id: wheel, tags: [], placement: placement};
+		final place = transform(500, 0, 500);
+		final machine = StatefulObject(content("caxecraft:wheel"), content("caxecraft:waiting"), place);
+		require(newRuleStarts(thing(machine), true, false).length == 1 && newRuleStarts(thing(machine), false, false).length == 0,
+			"a rule can begin with the use of something that nobody can use");
+		final being = Entity(content("caxecraft:ivvy"), place);
+		require(newRuleStarts(thing(being), false, true).length == 0 && newRuleStarts(thing(being), false, false).length == 1,
+			"a rule can wait for the defeat of the friend");
+		require(newRuleStarts(thing(PlayerSpawn(place)), false, false).length == 0, "a rule can begin with the start of the player");
+		require(newRuleStarts(thing(Item(content("caxecraft:item"), 1, place)), false, false)[0].match(BeginsWith(ItemCollected(_))),
+			"a rule about an item does not wait until I get it");
+
+		// A character that already talks keeps its one talk rule.
+		final before = session.draftSnapshot();
+		final talk = talkPlaceOf(character, before);
+		require(talk != null && talk.action == 0, "the talk of a character is not found");
+		if (talk == null)
+			return;
+		expectApplied(session.apply(RemoveRule(talk.rule)), Rule, "take the talk rule away");
+		final silent = session.draftSnapshot();
+		require(talkPlaceOf(character, silent) == null, "a removed talk is still there");
+		final starts = newWordsOptions(Interact(character), silent);
+		require(starts.length == 1 && starts[0].match(SpeaksWords(_)), "somebody else can speak first in a talk");
+		final again = addWords(session, newRuleWithWords(Interact(character), starts[0], "New", silent), "a new talk");
+		require(again.repeat == Repeat
+			&& speakerOf(session, again, 0) == character.text(), "a new talk stops after one time, or nobody speaks");
+		requireWords(session, character, EN, "Hello!", "a new talk rule lost the words of its character");
+		requireRuleWords(session, again.id, 0, "Hello!", "a new talk shows other words than its character has");
+		expectValid(session, "level with a new talk rule");
+		// A character can lose its words in the Text workspace. A new talk then writes them again.
+		final lost = switch again.actions[0] {
+			case ShowDialogue(words): words;
+			case _: throw "a new talk shows no words";
+		};
+		applyPlan(session, [RemoveRule(again.id), RemoveDialogue(lost)], "lose the words");
+		addWords(session, newRuleWithWords(Interact(character), SpeaksWords(character), "Hello again", session.draftSnapshot()), "a talk without words");
+		requireWords(session, character, EN, "Hello again", "a new talk left the words of its character missing");
+		expectValid(session, "level with written words");
+
+		applyPlan(session, [
+			PutObject({
+				id: zone,
+				tags: [],
+				placement: TriggerZone({
+					origin: {x: 0, y: 0, z: 0},
+					size: {width: 1, height: 1, depth: 1}
+				})
+			})
+		], "a door");
+		final ready = session.canonicalDraft();
+		final draft = session.draftSnapshot();
+		final speakers = newWordsOptions(EnterZone(zone), draft);
+		require(speakers.length >= 2 && speakers[0].match(ReadsWords), "nobody is not the first choice of a rule without a talk");
+		for (option in speakers) {
+			final rule = addWords(session, newRuleWithWords(EnterZone(zone), option, "Welcome!", session.draftSnapshot()), "a rule about a door");
+			final expected = switch option {
+				case SpeaksWords(speaker): speaker.text();
+				case _: "";
+			};
+			require(rule.repeat == Once
+				&& rule.priority == 0
+				&& rule.predicate.match(EventActorIs(_))
+				&& speakerOf(session, rule, 0) == expected,
+				"a new rule has another speaker or another beginning");
+			expectCodecRoundTrip(expectValid(session, "level with a new rule"));
+			final more = addWords(session, moreWords(rule, ReadsWords, "And more", session.draftSnapshot()), "more words");
+			require(more.actions.length == 2 && speakerOf(session, more, 1) == "", "more words are not the last action");
+			requireRuleWords(session, rule.id, 0, "Welcome!", "more words changed the first ones");
+			for (_ in 0...2)
+				expectHistory(session.undo(), Transaction, "undo new words");
+			require(session.canonicalDraft().compare(ready) == 0, "a new rule is more than one step");
+		}
+
+		final full = [for (_ in 0...ScenarioLimits.MAX_ACTIONS_PER_RULE) ShowDialogue(id("words"))];
+		require(moreWords({
+			id: wheel,
+			priority: 0,
+			repeat: Once,
+			event: EnterZone(zone),
+			predicate: Always,
+			actions: full
+		}, ReadsWords, "x", draft) == null, "a full rule takes one more action");
 	}
 
 	/** Change the words of one card as the screen does. */

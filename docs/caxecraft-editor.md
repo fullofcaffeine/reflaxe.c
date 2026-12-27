@@ -480,7 +480,8 @@ only a view, so showing them never changes the level.
   talk (Spanish: **Frases**), the arrows move an action, and **Remove** takes the card away. The order of conditions changes nothing, so
   they have no arrows. The beginning of a rule cannot go alone. The buttons work only on a
   card that shows. Another chosen thing, Undo, and Redo take the mark away.
-- **+ Then** and **+ Only if** below the cards add an action or the first condition.
+- **+ Then** below the cards asks who says something new, and **something else** opens the
+  older list of all actions. **+ Only if** adds the first condition from the older list.
 - The last line says how often the rule happens. A tap changes between "only one time" and
   "every time". A wait or a rule for each character comes from the text of the level, so a
   tap on it opens that text and never loses the value.
@@ -517,6 +518,36 @@ before and after this change, and Ivvy repeats it. The text, the copy, and the c
 are one step of Undo. Words that a removed card showed stay in the level, because the
 Text workspace can still use them. **Known limit:** a card can no longer point to the words
 of another talk. Only the Text workspace can do that.
+
+**A new rule.** **+ New rule** is the first row on the Rules side of a thing. The editor asks
+"How does the rule begin?" and then "What happens then?". A question with only one answer is
+left out. The answers are cards with the same words as in the finished rule.
+
+- The first question offers only what the game does with this kind of thing. A character
+  begins with a talk, a mechanism with its use, an enemy with its defeat, an area with going
+  in or out, and an item with getting it. A mechanism that nobody can use, a friend that
+  follows the player, a start, and a checkpoint begin no rule. Their button is grey, and
+  a tap on it says so.
+- For now, a new rule always shows words. In a talk, the character itself speaks, with the
+  words that it already has. In every other rule, the first answer is "I read something",
+  which has no speaker, and then come the characters of the level.
+- A character has one talk rule here. When it has one already, the button goes to it, also
+  when that rule has a condition. **Known limit:** "with the lantern Nia says this, and
+  without it that" needs a second talk rule, which only the Text workspace can add.
+- The game reports an area for everyone who goes in or out, also for a character that stands
+  there at the start. So a new rule about an area, and one from **Connect**, has the
+  condition that the player did it. "I walk into" on the first card says this, and the
+  condition has no card of its own. Without it, the card says "somebody walks into". When
+  **Change** gives the rule another beginning, this condition goes or comes with the area.
+- A talk happens every time, and every other new rule happens one time. The last line of the
+  rule changes this.
+- An item starts a rule for every item of its kind. So this rule stands under **Other
+  rules**, and Ivvy says so.
+- The level changes only with the last answer. The words and the rule are then one step of
+  Undo, and the sentences open. **Back to the rule**, X, Undo, Redo, Save, Play, and another
+  thing drop the open questions and change nothing else.
+
+`EditorNewRule` has the answers and makes the commands from them.
 
 **Other rules.** A rule can name no thing at all, for example "when I get the lantern". It
 can also lose its last thing, when that thing is deleted. The last row of the list then
@@ -568,7 +599,8 @@ one Undo takes it back, and the card then shows the sentence that changed.
 **Known limit:** only the mouse reaches the names, the sides, `<`, `>`, the field, Add,
 Remove, the rule cards, and X. The sizes of the plate for touch are not designed yet; the
 tests check its rows at the two mouse sizes. `haxe_c-xge.19.6.14` owns both, and also the
-simple choice of a new card: until then, Change and + Then open the older list of all cards.
+simple choice of the other cards: until then, **Change**, **+ Only if**, and **something else**
+open the older list of all cards.
 
 The probe also checks that every pair of letters and surface in `EditorPalette` has a contrast of at
 least 4.5 to 1. The font test measures each word in both languages.

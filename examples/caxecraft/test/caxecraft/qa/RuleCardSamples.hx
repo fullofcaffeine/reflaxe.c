@@ -25,6 +25,8 @@ function sampleRuleStarts(name:String, item:ContentId):Array<EditorRuleCard>
 			SentenceCard(TalkMessage, [LevelText(name)]),
 			SentenceCard(EnterMessage, [LevelText(name)]),
 			SentenceCard(LeaveMessage, [LevelText(name)]),
+			SentenceCard(SomebodyEntersMessage, [LevelText(name)]),
+			SentenceCard(SomebodyLeavesMessage, [LevelText(name)]),
 			SentenceCard(DefeatMessage, [LevelText(name)]),
 			SentenceCard(CollectMessage, [ItemName(item)]),
 			GoneCard(LostThing),
@@ -62,6 +64,9 @@ function sampleRuleActions(name:String, item:ContentId):Array<EditorRuleCard> {
 		SentenceCard(GetItemsMessage, [ItemName(item), Amount(9999)]),
 		SentenceCard(AppearsMessage, [LevelText(name)]),
 		SentenceCard(DisappearsMessage, [LevelText(name)]),
+		SentenceCard(SaySomethingMessage, [LevelText(name)]),
+		SentenceCard(ReadSomethingMessage, []),
+		SentenceCard(SomethingElseMessage, []),
 		GoneCard(LostThing),
 		GoneCard(LostWords),
 		GoneCard(LostInText)

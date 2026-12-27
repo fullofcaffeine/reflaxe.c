@@ -150,6 +150,16 @@ typedef EditorPicture = {
 
 	/** Rule cards or sentences on the open side of the card, or -1 without them; see `cardRowCount`. */
 	final cards:Int;
+
+	/** The question of a new rule that shows. Two questions can have equally many answers. */
+	final question:EditorShownQuestion;
+}
+
+/** Which question of a new rule the plate shows. */
+enum abstract EditorShownQuestion(Int) {
+	var NoQuestion = 0;
+	var BeginningQuestion = 1;
+	var ResultQuestion = 2;
 }
 
 /** Places of the question about unsaved work. */
@@ -418,7 +428,8 @@ function editorPictureChanged(before:EditorPicture, now:EditorPicture):Bool
 			&& (before.tab != now.tab
 				|| before.chosen != now.chosen
 				|| before.placeChosen != now.placeChosen
-				|| before.cards != now.cards));
+				|| before.cards != now.cards
+				|| before.question != now.question));
 
 /**
  * Say if a press at one point belongs to the world and not to a control.

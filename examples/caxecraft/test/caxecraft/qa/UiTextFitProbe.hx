@@ -604,7 +604,8 @@ final class UiTextFitProbe {
 
 	/** Measure the messages, the name help, and the panels of the editor. */
 	function measureEditorStatus(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
-		final sentence = editorLayout(width, height).sentence;
+		final layout = editorLayout(width, height);
+		final sentence = layout.sentence;
 		for (message in [
 			UiMessage.EditorInvalid,
 			UiMessage.EditorSaved,
@@ -641,6 +642,18 @@ final class UiTextFitProbe {
 			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
 		// Longer than the longest name that the game shows, so the worst case is here.
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
+		final question = editorRuleLineText(layout, editorRuleRoom(layout).bar);
+		for (message in [EditorRuleMessage.HowBeginsMessage, EditorRuleMessage.WhatHappensMessage])
+			box("question about a new rule", catalog.format(locale, message.messageId(), []), question);
+		line("new rule", catalog.format(locale, EditorRuleMessage.NewRuleMessage.messageId(), []), editorRuleRoom(layout).part.width - 8,
+			layout.compact ? 14 : 16);
+		for (message in [
+			EditorScreenMessage.SayTalkIsHere,
+			EditorScreenMessage.SayNoRuleBegins,
+			EditorScreenMessage.SayRuleForAll,
+			EditorScreenMessage.SayNoMoreRoom
+		])
+			box("hint about a new rule", catalog.format(locale, message.messageId(), []), sentence);
 		for (message in [
 			EditorScreenMessage.SayStillInTalk,
 			EditorScreenMessage.SayStillInRule,

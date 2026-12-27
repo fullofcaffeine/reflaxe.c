@@ -156,7 +156,12 @@ private function checkShippedRules(catalog:RuntimeUiCatalog):Void {
 					case All(children): children.length;
 					case _: 1;
 				};
-				require(sentence.cards.length == 1 + conditions + rule.actions.length, '$place: a part of the rule has no card');
+				// The first card says "I walk into" for the condition that the player did it.
+				final said = saidByFirstCard(rule);
+				require(sentence.cards.length == 1 + conditions - said + rule.actions.length, '$place: a part of the rule has no card');
+				if (rule.event.match(EnterZone(_) | LeaveZone(_)))
+					require(sentence.cards[0].text.match(SentenceCard(EnterMessage | LeaveMessage, _)) == (said > 0),
+						'$place: the first card says I or somebody wrongly');
 				for (card in sentence.cards)
 					checkSentence(card, catalog, locale, place);
 				if (locale == Locale0)
@@ -166,6 +171,24 @@ private function checkShippedRules(catalog:RuntimeUiCatalog):Void {
 		require(ScenarioWriter.write(level).compare(before) == 0, '$path: reading the cards changed the level');
 	}
 	require(rules > 0, "no shipped rule was found");
+}
+
+/** Count the conditions "the player did it" of a rule about an area. All shipped levels name the player alike. */
+private function saidByFirstCard(rule:FlowRule):Int {
+	if (!rule.event.match(EnterZone(_) | LeaveZone(_)))
+		return 0;
+	final conditions = switch rule.predicate {
+		case All(children): children;
+		case single: [single];
+	};
+	var said = 0;
+	for (condition in conditions)
+		switch condition {
+			case EventActorIs(actor) if (actor.text() == "player.start"):
+				said++;
+			case _:
+		}
+	return said;
 }
 
 /** A card says something in every length, and never shows a technical name to a child. */
@@ -625,7 +648,7 @@ private function withActions(rule:FlowRule, actions:Array<FlowAction>):FlowRule
 		actions: actions
 	};
 
-private function withObjects(source:Scenario, objects:Array<ScenarioObject>):Scenario
+function withObjects(source:Scenario, objects:Array<ScenarioObject>):Scenario
 	return {
 		formatVersion: source.formatVersion,
 		requiredFeatures: source.requiredFeatures,
@@ -643,7 +666,7 @@ private function withObjects(source:Scenario, objects:Array<ScenarioObject>):Sce
 		extensions: source.extensions
 	};
 
-private function withRules(source:Scenario, rules:Array<FlowRule>):Scenario
+function withRules(source:Scenario, rules:Array<FlowRule>):Scenario
 	return {
 		formatVersion: source.formatVersion,
 		requiredFeatures: source.requiredFeatures,

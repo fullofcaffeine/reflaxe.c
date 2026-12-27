@@ -153,6 +153,12 @@ typedef EditorSayPlaces = {
 
 /** One row on the Rules side of a card. The numbers are positions in the lists of the screen. */
 enum EditorRuleRow {
+	/** Button that starts a new rule about this thing. */
+	NewRuleRow;
+
+	/** One entry of the choices for a new rule or a new action. */
+	ChoiceRow(option:Int);
+
 	/** Button that connects a zone with another thing. */
 	ConnectRow;
 
@@ -420,7 +426,7 @@ function editorChangeRows(layout:EditorLayout, turns:Bool, resizes:Bool):EditorC
  */
 function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSentence>, overlaps:Array<EditorTriggerOverlap>, traceRows:Int, traceCut:Bool,
 		mark:Null<EditorRuleMark>):Array<EditorRuleRow> {
-	final rows:Array<EditorRuleRow> = [];
+	final rows:Array<EditorRuleRow> = [NewRuleRow];
 	if (isZone) {
 		rows.push(ConnectRow);
 		for (index in 0...overlaps.length)
@@ -517,11 +523,11 @@ function editorRuleMarkShows(mark:EditorRuleMark, rules:Array<EditorRuleSentence
 /** Return the height of one row together with the free line below it. */
 function editorRuleRowHeight(row:EditorRuleRow, compact:Bool):Int
 	return switch row {
-		case ConnectRow: compact ? 34 : 42;
+		case ConnectRow | NewRuleRow: compact ? 34 : 42;
 		case OverlapRow(_): compact ? 46 : 50;
 		case NoRulesRow: compact ? 44 : 60;
 		case RuleHeadRow(_, _): compact ? 24 : 32;
-		case RuleCardRow(_, _): compact ? 44 : 62;
+		case RuleCardRow(_, _) | ChoiceRow(_): compact ? 44 : 62;
 		case NestedCardRow(_, _): 30;
 		case RuleAddRow(_): compact ? 32 : 42;
 		case RuleRepeatRow(_): compact ? 46 : 54;

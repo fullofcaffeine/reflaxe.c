@@ -45,6 +45,18 @@ enum abstract EditorScreenMessage(String) {
 	/** A change gave one place its own copy of shared sentences. */
 	var SayWordsCopied = "editor.say.words-copied";
 
+	/** The character has a talk rule, so the screen shows this one instead of a second. */
+	var SayTalkIsHere = "editor.say.talk-is-here";
+
+	/** The game has no event for the chosen thing. */
+	var SayNoRuleBegins = "editor.say.no-rule-begins";
+
+	/** A new rule waits for a kind of item, so it stands on the page of the other rules. */
+	var SayRuleForAll = "editor.say.rule-for-all";
+
+	/** The level cannot hold another rule, action, or talk. */
+	var SayNoMoreRoom = "editor.say.no-more-room";
+
 	/** A world keeps exactly one player start, so a delete or a copy of it is refused. */
 	var SayOneStart = "editor.say.one-start";
 
@@ -157,7 +169,8 @@ function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
 			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
-			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayThingLetters: 0;
+			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayTalkIsHere | SayNoRuleBegins | SayRuleForAll | SayNoMoreRoom |
+			SayThingLetters: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule |
 			SayStillInOtherRules: 1;
 		case SayPutKey: 2;
@@ -187,6 +200,10 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayRuleRemoved,
 		SayWordsCopied,
 		SayThingLetters,
+		SayTalkIsHere,
+		SayNoRuleBegins,
+		SayRuleForAll,
+		SayNoMoreRoom,
 		SayOneStart,
 		SayOneCompanion,
 		CardChangeMessage,

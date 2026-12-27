@@ -355,6 +355,22 @@ private function isCharacter(id:ScenarioId, scenario:Scenario):Bool {
 	return false;
 }
 
+/** Return an ID for new words that the level does not use. */
+function freeWordsId(scenario:Scenario):ScenarioId {
+	var number = 1;
+	while (hasWords('editor.words.n$number', scenario))
+		number++;
+	return new ScenarioId('editor.words.n$number');
+}
+
+/** True when the level has words with this ID. */
+function hasWords(id:String, scenario:Scenario):Bool {
+	for (dialogue in scenario.story.dialogues)
+		if (dialogue.id.text() == id)
+			return true;
+	return false;
+}
+
 /** Return the position of the first sentence that differs, or -1 when both talks are the same. */
 function changedSentence(before:Array<String>, after:Array<String>):Int {
 	final common = before.length < after.length ? before.length : after.length;
