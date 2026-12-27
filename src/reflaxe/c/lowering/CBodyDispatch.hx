@@ -1299,9 +1299,27 @@ class CBodyDispatchCatalog {
 		final receiver = receiverClass(access.receiver);
 		final parts = [
 			methodId,
-			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : receiver.toString()
+			isSuperReceiver(access.receiver) ? "super" : receiver == null ? "" : receiverIdentity(receiver)
 		];
 		return CGenericSpecializationContract.canonicalArray(parts.concat(arguments.map(argument -> argument.key)));
+	}
+
+	/**
+		Name a receiver type so that a type parameter never equals a class.
+
+		Haxe prints the `T` of a method or local function `f<T>` as `f.T`, exactly
+		like a class `T` in a package `f`. A call through the class can go straight
+		to one function while a call through the parameter needs the method table.
+		Only a name with one dot can be such a parameter, so only that name needs a
+		read of the declaration. The type parameter of a class prints the name of
+		the class first, and a package name never starts like a class name.
+	**/
+	static function receiverIdentity(receiver:Ref<ClassType>):String {
+		final path = receiver.toString();
+		final dot = path.indexOf(".");
+		if (dot == -1 || dot != path.lastIndexOf("."))
+			return path;
+		return receiver.get().kind.match(KTypeParameter(_)) ? 'type-parameter:$path' : path;
 	}
 
 	public static function isSuperReceiver(receiver:TypedExpr):Bool {
