@@ -83,6 +83,13 @@ locale es-mx
 end locale
 title message scenario_title
 mode adventure
+environment voxel-horizon
+  sky 150 160 165
+  sun none
+  clouds 3 350 2207
+  edges north south east west
+  continue-water false
+end environment
 world 32 16 32
 palette 0 caxecraft:air
 palette 1 caxecraft:bedrock
@@ -95,11 +102,80 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 9 142
   run 5 5
   run 9 21
-  run 0 16
+  run 0 1
+  run 8 1
+  run 0 12
+  run 9 1
+  run 0 1
   run 9 13
-  run 0 22
+  run 0 4
+  run 8 1
+  run 0 12
+  run 9 1
+  run 0 4
   run 9 5
-  run 0 256
+  run 0 9
+  run 9 1
+  run 0 12
+  run 9 1
+  run 0 233
+  run 1 32
+  run 9 142
+  run 5 5
+  run 9 23
+  run 0 12
+  run 8 2
+  run 9 18
+  run 0 12
+  run 8 5
+  run 9 5
+  run 0 1
+  run 8 1
+  run 9 8
+  run 0 12
+  run 9 2
+  run 8 6
+  run 9 1
+  run 0 2
+  run 9 9
+  run 0 14
+  run 9 4
+  run 8 1
+  run 9 2
+  run 0 29
+  run 9 3
+  run 0 161
+  run 1 32
+  run 9 142
+  run 5 5
+  run 9 21
+  run 0 2
+  run 9 3
+  run 0 7
+  run 9 2
+  run 0 2
+  run 9 13
+  run 0 5
+  run 9 3
+  run 0 7
+  run 9 2
+  run 0 5
+  run 9 5
+  run 0 1
+  run 9 1
+  run 0 8
+  run 9 3
+  run 0 7
+  run 9 2
+  run 0 8
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 190
   run 1 32
   run 9 142
   run 5 5
@@ -108,119 +184,269 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 9 13
   run 0 22
   run 9 5
-  run 0 256
-  run 1 32
-  run 9 142
-  run 5 5
-  run 9 21
-  run 0 16
-  run 9 13
-  run 0 22
-  run 9 5
-  run 0 256
-  run 1 32
-  run 9 142
-  run 5 5
-  run 9 21
-  run 0 16
-  run 9 13
-  run 0 22
-  run 9 5
-  run 0 256
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
   run 9 142
   run 5 5
   run 9 21
   run 0 16
   run 9 8
-  run 0 288
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
   run 9 142
   run 5 5
   run 9 13
-  run 0 320
+  run 0 1
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 31
+  run 9 1
+  run 0 161
   run 1 32
   run 9 96
-  run 0 12
+  run 0 1
+  run 8 1
+  run 0 10
   run 9 2
   run 5 5
   run 9 13
-  run 0 12
+  run 0 1
+  run 8 1
+  run 0 10
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 9 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 190
   run 1 32
   run 9 96
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 9 6
   run 0 2
   run 9 2
   run 5 5
   run 9 13
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 6
   run 0 2
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 225
   run 1 32
   run 9 96
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 9 6
   run 5 2
   run 9 2
   run 5 5
   run 9 13
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 6
   run 0 2
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 9 6
   run 5 2
   run 9 2
   run 5 5
   run 9 13
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 6
   run 0 2
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 31
+  run 9 1
+  run 0 225
   run 1 32
   run 9 96
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 9 6
   run 0 2
   run 9 2
   run 5 5
   run 9 13
-  run 0 4
+  run 0 1
+  run 8 1
+  run 0 2
   run 8 6
   run 0 2
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 254
   run 1 32
   run 9 96
-  run 0 12
+  run 0 1
+  run 9 1
+  run 0 10
   run 9 2
   run 5 5
   run 9 13
-  run 0 12
+  run 0 1
+  run 9 1
+  run 0 10
   run 9 2
   run 0 5
   run 9 2
-  run 0 331
+  run 0 9
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 31
+  run 9 1
+  run 0 225
+  run 1 32
+  run 9 99
+  run 8 12
+  run 5 3
+  run 8 11
+  run 9 6
+  run 0 26
+  run 9 5
+  run 0 28
+  run 9 4
+  run 0 28
+  run 9 2
+  run 0 256
+  run 1 32
+  run 9 99
+  run 8 12
+  run 5 3
+  run 8 11
+  run 9 6
+  run 0 26
+  run 9 5
+  run 0 28
+  run 9 4
+  run 0 28
+  run 9 2
+  run 0 256
   run 1 32
   run 9 99
   run 8 12
@@ -231,34 +457,53 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 9 5
   run 0 28
   run 9 3
-  run 0 30
+  run 8 1
+  run 0 28
+  run 9 2
+  run 0 1
   run 9 1
-  run 0 256
+  run 0 254
   run 1 32
   run 9 99
-  run 8 12
-  run 5 3
   run 8 11
+  run 5 5
+  run 8 10
   run 9 6
   run 0 26
   run 9 5
   run 0 28
-  run 9 3
+  run 9 4
+  run 0 28
+  run 8 1
+  run 9 1
   run 0 30
   run 9 1
-  run 0 256
+  run 0 225
   run 1 32
   run 9 99
-  run 8 12
-  run 5 3
   run 8 11
+  run 5 5
+  run 8 10
   run 9 6
   run 0 26
   run 9 5
   run 0 28
-  run 9 3
-  run 0 30
-  run 9 1
+  run 9 4
+  run 0 28
+  run 9 2
+  run 0 256
+  run 1 32
+  run 9 99
+  run 8 11
+  run 5 5
+  run 8 10
+  run 9 6
+  run 0 26
+  run 9 5
+  run 0 28
+  run 9 4
+  run 0 28
+  run 9 2
   run 0 256
   run 1 32
   run 9 99
@@ -270,48 +515,12 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 9 5
   run 0 28
   run 9 3
-  run 0 30
-  run 9 1
-  run 0 256
-  run 1 32
-  run 9 99
-  run 8 11
-  run 5 5
-  run 8 10
-  run 9 6
-  run 0 26
-  run 9 5
+  run 8 1
   run 0 28
-  run 9 3
-  run 0 30
+  run 9 2
+  run 0 1
   run 9 1
-  run 0 256
-  run 1 32
-  run 9 99
-  run 8 11
-  run 5 5
-  run 8 10
-  run 9 6
-  run 0 26
-  run 9 5
-  run 0 28
-  run 9 3
-  run 0 30
-  run 9 1
-  run 0 256
-  run 1 32
-  run 9 99
-  run 8 11
-  run 5 5
-  run 8 10
-  run 9 6
-  run 0 26
-  run 9 5
-  run 0 28
-  run 9 3
-  run 0 30
-  run 9 1
-  run 0 256
+  run 0 254
   run 1 32
   run 9 96
   run 8 4
@@ -319,11 +528,25 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 8
   run 0 8
   run 8 9
-  run 0 323
+  run 0 1
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 31
+  run 9 1
+  run 0 225
   run 1 32
   run 9 96
   run 8 4
@@ -331,7 +554,9 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 2
   run 5 4
   run 8 2
@@ -339,7 +564,17 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 1
   run 9 7
   run 8 1
-  run 0 323
+  run 0 1
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 8 4
@@ -347,7 +582,9 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 2
   run 5 4
   run 8 2
@@ -355,7 +592,17 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 1
   run 9 7
   run 8 1
-  run 0 323
+  run 0 1
+  run 9 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 8 4
@@ -363,7 +610,9 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 8 1
+  run 0 2
   run 8 2
   run 5 4
   run 8 2
@@ -371,7 +620,19 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 1
   run 9 7
   run 8 1
-  run 0 323
+  run 0 1
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 8 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 254
   run 1 32
   run 9 96
   run 8 4
@@ -379,7 +640,9 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 2
   run 5 4
   run 8 2
@@ -387,7 +650,19 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 1
   run 9 7
   run 8 1
-  run 0 323
+  run 0 1
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 31
+  run 9 1
+  run 0 225
   run 1 32
   run 9 96
   run 8 4
@@ -395,13 +670,25 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 8
   run 9 9
   run 8 3
-  run 0 4
+  run 0 1
+  run 9 1
+  run 0 2
   run 8 8
   run 0 8
   run 8 1
   run 9 7
   run 8 1
-  run 0 323
+  run 0 1
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 8 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 7 3
@@ -420,7 +707,19 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 8 1
   run 7 3
   run 8 1
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 7 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 7 2
@@ -440,23 +739,104 @@ chunk world.ashfall-shaped 0 0 0 32 16 32
   run 7 3
   run 8 1
   run 7 1
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 7 1
+  run 0 2
+  run 9 1
+  run 0 254
   run 1 32
   run 9 96
   run 7 32
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 7 1
+  run 0 28
+  run 9 1
+  run 0 31
+  run 7 1
+  run 0 225
   run 1 32
   run 9 96
   run 7 32
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 7 1
+  run 0 28
+  run 7 1
+  run 0 289
   run 1 32
   run 9 96
   run 7 32
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 7 1
+  run 0 28
+  run 9 1
+  run 0 289
   run 1 32
   run 9 96
   run 7 32
-  run 0 352
+  run 0 1
+  run 9 30
+  run 0 2
+  run 7 1
+  run 9 3
+  run 7 3
+  run 9 1
+  run 7 2
+  run 9 2
+  run 7 1
+  run 9 5
+  run 7 1
+  run 9 1
+  run 7 1
+  run 9 1
+  run 7 1
+  run 9 1
+  run 7 1
+  run 9 2
+  run 7 1
+  run 9 2
+  run 0 4
+  run 7 1
+  run 9 1
+  run 0 6
+  run 9 1
+  run 0 4
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 7 1
+  run 0 6
+  run 9 1
+  run 0 1
+  run 9 1
+  run 7 1
+  run 0 257
   run 1 32
   run 9 96
   run 7 32
