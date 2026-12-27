@@ -209,12 +209,12 @@ function step(cells:WorldView, original:CharacterBody, aquatic:AquaticState, com
 
 /** Advance movement and breath against terrain plus runtime-authored solids. */
 function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, aquatic:AquaticState, command:CharacterIntent,
-		capability:AquaticProfile):AquaticStep {
+		capability:AquaticProfile, skyHeight:Int = 0):AquaticStep {
 	final before = observe(cells, original);
 	final beforeMedium = classifyMedium(aquatic.medium, before);
 	var moved = original;
 	if (beforeMedium == Dry) {
-		moved = stepOnLandWithCollisions(cells, collisions, original, landInput(command.moveX, command.moveZ, command.jump, command.run));
+		moved = stepOnLandWithCollisions(cells, collisions, original, landInput(command.moveX, command.moveZ, command.jump, command.run), skyHeight);
 	} else {
 		final wet = before.submersion;
 		final speed = MIN_WATER_SPEED + WATER_SPEED_RANGE * capability.horizontalControl;
@@ -231,15 +231,15 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 			verticalAcceleration -= capability.descentAcceleration * wet;
 		var velocityY = (original.velocityY + verticalAcceleration * FIXED_SECONDS) * drag;
 		velocityY = clamp(velocityY, -MAX_VERTICAL_SPEED, MAX_VERTICAL_SPEED);
-		moved = resolveVelocityWithCollisions(cells, collisions, original, velocityX, velocityY, velocityZ);
+		moved = resolveVelocityWithCollisions(cells, collisions, original, velocityX, velocityY, velocityZ, skyHeight);
 		final horizontalBlocked = (command.moveX != 0.0 && moved.velocityX == 0.0) || (command.moveZ != 0.0 && moved.velocityZ == 0.0);
 		if (command.jump && horizontalBlocked) {
-			final stepped = tryStepUpWithCollisions(cells, collisions, original, velocityX, velocityZ);
+			final stepped = tryStepUpWithCollisions(cells, collisions, original, velocityX, velocityZ, skyHeight);
 			if (stepped.x != original.x || stepped.y != original.y || stepped.z != original.z)
 				moved = stepped;
 			else if (!before.headWet
-				&& canClimbOutWithCollisions(cells, collisions, original, climbableLedge(cells, original), command.moveX, command.moveZ))
-				moved = resolveVelocityWithCollisions(cells, collisions, original, velocityX, JUMP_SPEED, velocityZ);
+				&& canClimbOutWithCollisions(cells, collisions, original, climbableLedge(cells, original), command.moveX, command.moveZ, skyHeight))
+				moved = resolveVelocityWithCollisions(cells, collisions, original, velocityX, JUMP_SPEED, velocityZ, skyHeight);
 		}
 	}
 
@@ -268,8 +268,8 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 	sounds need it, and because a flight that ends under water must go on as a swim.
 **/
 function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:CharacterBody, aquatic:AquaticState, command:CharacterIntent,
-		capability:AquaticProfile):AquaticStep {
-	final moved = flyThroughAirWithCollisions(cells, collisions, original, command.moveX, command.moveZ, command.jump, command.descend);
+		capability:AquaticProfile, skyHeight:Int = 0):AquaticStep {
+	final moved = flyThroughAirWithCollisions(cells, collisions, original, command.moveX, command.moveZ, command.jump, command.descend, skyHeight);
 	final after = observe(cells, moved);
 	return {
 		body: moved,

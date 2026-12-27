@@ -516,7 +516,8 @@ Shift is held but the player stands, is in the air, or is in water.
 
 In Creative the player can fly: press Space twice quickly, or F. A gamepad uses its bottom
 button twice, or its top button. In the air Space goes up and Shift goes down; a wing stands
-where the boot would be. The same buttons end the flight, and so does Shift on the ground.
+where the boot would be. Eight blocks above the level are free for the flight, but nothing can
+be built there. The same buttons end the flight, and so does Shift on the ground.
 A Shift that was held before the flight counts only after it was released once, so a child
 who runs and then flies is not pressed back to the ground. The Adventure and Test Play in the
 editor have no flight, because walls and gaps are part of their puzzles.

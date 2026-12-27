@@ -93,7 +93,7 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.overlaps(span:const<u8>, f64, f64, f64)",
+      "sourceSymbol": "caxecraft.domain._CharacterPhysics.CharacterPhysics_Fields_.overlaps(span:const<u8>, f64, f64, f64, i32)",
       "readableSymbol": "caxecraft.domain.CharacterPhysics.overlaps",
       "cName": "hxc_caxecraft_domain_CharacterPhysics_overlaps",
       "kind": "method"
@@ -141,15 +141,9 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64)",
+      "sourceSymbol": "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64, i32)",
       "readableSymbol": "caxecraft.domain.VoxelRaycast.trace",
       "cName": "hxc_caxecraft_domain_VoxelRaycast_trace",
-      "kind": "method"
-    },
-    {
-      "sourceSymbol": "caxecraft.domain.World.contains(instance:instance.closed-record.4aec2e39ec8810b7a1e1fcaf6d9e8d814f0669cbda1d84c602ab5badb7373793)",
-      "readableSymbol": "caxecraft.domain.World.contains",
-      "cName": "hxc_caxecraft_domain_World_contains",
       "kind": "method"
     },
     {
@@ -162,6 +156,12 @@
       "sourceSymbol": "caxecraft.domain.World.generate(span:mutable<u8>, i32)",
       "readableSymbol": "caxecraft.domain.World.generate",
       "cName": "hxc_caxecraft_domain_World_generate",
+      "kind": "method"
+    },
+    {
+      "sourceSymbol": "caxecraft.domain.World.hasRoom(instance:instance.closed-record.4aec2e39ec8810b7a1e1fcaf6d9e8d814f0669cbda1d84c602ab5badb7373793, i32)",
+      "readableSymbol": "caxecraft.domain.World.hasRoom",
+      "cName": "hxc_caxecraft_domain_World_hasRoom",
       "kind": "method"
     },
     {

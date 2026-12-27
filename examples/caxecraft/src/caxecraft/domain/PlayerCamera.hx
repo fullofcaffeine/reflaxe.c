@@ -64,6 +64,15 @@ inline final CAMERA_RADIUS:Float = 0.18;
 inline final BOOM_STEP:Float = 0.1;
 inline final EYE_HEIGHT:Float = 1.62;
 
+/**
+	Blocks that only the camera has above the free sky of the player.
+
+	A player at the upper end of the sky who looks down has the camera above the head.
+	Without this room it would jump into the head there. The arm of the camera is
+	shorter than these blocks.
+**/
+private inline final ROOM_ABOVE_SKY:Int = 5;
+
 /** Switch between the two admitted views without changing gameplay state. */
 function togglePlayerCamera(mode:PlayerCameraMode):PlayerCameraMode
 	return mode == FirstPerson ? BehindPlayer : FirstPerson;
@@ -116,10 +125,11 @@ function advancePlayerLookFrame(input:PlayerLookFrameInput):PlayerLookFrameOutco
  *
  * The returned interaction ray is identical in both modes. A zero-length look
  * falls back to the conventional negative-Z heading, so camera math cannot
- * create an invalid native vector.
+ * create an invalid native vector. `skyHeight` is the free sky above the level; with 0
+ * the top of the level stops the camera like a wall.
  */
 function resolvePlayerCamera(cells:WorldView, collisions:Array<DynamicCollisionBox>, mode:PlayerCameraMode, body:CharacterBody, lookX:Float, lookY:Float,
-		lookZ:Float):PlayerCameraView {
+		lookZ:Float, skyHeight:Int = 0):PlayerCameraView {
 	final lengthSquared = lookX * lookX + lookY * lookY + lookZ * lookZ;
 	final inverseLength = lengthSquared <= 0.000001 ? 0.0 : 1.0 / Math.sqrt(lengthSquared);
 	final directionX = inverseLength == 0.0 ? 0.0 : lookX * inverseLength;
@@ -128,7 +138,8 @@ function resolvePlayerCamera(cells:WorldView, collisions:Array<DynamicCollisionB
 	final eyeX = body.x;
 	final eyeY = body.y + EYE_HEIGHT;
 	final eyeZ = body.z;
-	final distance = mode == FirstPerson ? 0.0 : clearBoomDistance(cells, collisions, eyeX, eyeY, eyeZ, -directionX, -directionY, -directionZ);
+	final distance = mode == FirstPerson ? 0.0 : clearBoomDistance(cells, collisions, eyeX, eyeY, eyeZ, -directionX, -directionY, -directionZ,
+		skyHeight > 0 ? skyHeight + ROOM_ABOVE_SKY : 0);
 	return {
 		mode: mode,
 		positionX: eyeX - directionX * distance,
@@ -149,14 +160,14 @@ function resolvePlayerCamera(cells:WorldView, collisions:Array<DynamicCollisionB
 
 /** Return the furthest sampled distance whose camera volume stays clear. */
 private function clearBoomDistance(cells:WorldView, collisions:Array<DynamicCollisionBox>, originX:Float, originY:Float, originZ:Float, directionX:Float,
-		directionY:Float, directionZ:Float):Float {
+		directionY:Float, directionZ:Float, skyHeight:Int):Float {
 	var clearDistance = 0.0;
 	var candidate = BOOM_STEP;
 	while (candidate <= DESIRED_BOOM_DISTANCE + 0.0001) {
 		final x = originX + directionX * candidate;
 		final y = originY + directionY * candidate;
 		final z = originZ + directionZ * candidate;
-		if (cameraVolumeBlocked(cells, collisions, x, y, z))
+		if (cameraVolumeBlocked(cells, collisions, x, y, z, skyHeight))
 			return clearDistance;
 		clearDistance = candidate;
 		candidate += BOOM_STEP;
@@ -165,7 +176,7 @@ private function clearBoomDistance(cells:WorldView, collisions:Array<DynamicColl
 }
 
 /** Test one small camera volume against terrain and authored AABBs. */
-private function cameraVolumeBlocked(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float):Bool {
+private function cameraVolumeBlocked(cells:WorldView, collisions:Array<DynamicCollisionBox>, x:Float, y:Float, z:Float, skyHeight:Int):Bool {
 	final minimumX = floorToInt(x - CAMERA_RADIUS);
 	final maximumX = floorToInt(x + CAMERA_RADIUS);
 	final minimumY = floorToInt(y - CAMERA_RADIUS);
@@ -176,7 +187,7 @@ private function cameraVolumeBlocked(cells:WorldView, collisions:Array<DynamicCo
 		for (cellY in minimumY...maximumY + 1)
 			for (cellZ in minimumZ...maximumZ + 1) {
 				final coordinate = World.coord(cellX, cellY, cellZ);
-				if (!World.contains(coordinate) || World.isSolid(queryWorld(cells, coordinate)))
+				if (!World.hasRoom(coordinate, skyHeight) || World.isSolid(queryWorld(cells, coordinate)))
 					return true;
 			}
 	for (box in collisions)

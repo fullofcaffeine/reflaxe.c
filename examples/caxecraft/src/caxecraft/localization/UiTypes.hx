@@ -95,6 +95,7 @@ enum abstract UiMessage(String) {
 	var SoundOff = "sound_off";
 	var SoundOn = "sound_on";
 	var SoundUnavailable = "sound_unavailable";
+	var BuildLower = "build_lower";
 	var PlaceBlocked = "place_blocked";
 	var TitleFallback = "title_fallback";
 	var EditorBuild = "editor_build";

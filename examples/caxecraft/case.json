@@ -78,6 +78,7 @@
     "examples/caxecraft/src/caxecraft/domain/WorldCells.hx",
     "examples/caxecraft/src/caxecraft/domain/WorldStorage.hx",
     "examples/caxecraft/src/caxecraft/domain/WorldVolume.hx",
+    "examples/caxecraft/src/caxecraft/scenario/ScenarioLimits.hx",
     "examples/caxecraft/test/caxecraft/qa/DomainProbe.hx",
     "examples/caxecraft/test/native/domain_harness.c",
     "examples/caxecraft/test/native/generated_program.c",

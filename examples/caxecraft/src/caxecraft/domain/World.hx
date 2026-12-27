@@ -1,5 +1,7 @@
 package caxecraft.domain;
 
+import caxecraft.scenario.ScenarioLimits;
+
 /**
 	Finite voxel storage, deterministic terrain, and edit rules.
 
@@ -14,6 +16,15 @@ final class World {
 	public static inline final WIDTH:Int = 64;
 	public static inline final HEIGHT:Int = 16;
 	public static inline final DEPTH:Int = 32;
+
+	/**
+		Free blocks above a level in a session that lets the player fly.
+
+		This sky has no storage: nothing can be built in it. Higher levels would give
+		room to build too, but they would change the storage and every saved map.
+	**/
+	public static inline final SKY_HEIGHT:Int = ScenarioLimits.SKY_HEIGHT;
+
 	public static inline final VOLUME:Int = WIDTH * HEIGHT * DEPTH;
 
 	/**
@@ -30,8 +41,21 @@ final class World {
 		return {x: x, y: y, z: z};
 	}
 
-	public static function contains(coord:BlockCoord):Bool {
-		return coord.x >= 0 && coord.x < WIDTH && coord.y >= 0 && coord.y < HEIGHT && coord.z >= 0 && coord.z < DEPTH;
+	/** True when the level stores this cell. It is the room of `hasRoom` without a sky. **/
+	public static inline function contains(coord:BlockCoord):Bool {
+		return hasRoom(coord, 0);
+	}
+
+	/**
+		True inside the level, and also in the free sky above it.
+
+		`skyHeight` is the number of free blocks above the level. With 0 the top of the
+		level is closed, as it is for enemies, the companion, and the Adventure. The sides
+		and the bottom stay closed with every value. A reader of storage must still call
+		`contains`, because a cell of the sky has no place there.
+	**/
+	public static function hasRoom(coord:BlockCoord, skyHeight:Int):Bool {
+		return coord.x >= 0 && coord.x < WIDTH && coord.y >= 0 && coord.y < HEIGHT + skyHeight && coord.z >= 0 && coord.z < DEPTH;
 	}
 
 	/**

@@ -81,7 +81,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 5;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n12 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n12 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_axis = hxc_l_tmp_call_result_n12;
   bool hxc_l_tmp_record_field_load_result_n13 = hxc_l_axis.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n4 = !hxc_l_tmp_record_field_load_result_n13;
@@ -130,7 +130,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 10;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n29 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 12.5, 8.5, 8.5, -1.0, 0.0, 0.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n29 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 12.5, 8.5, 8.5, -1.0, 0.0, 0.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_negative = hxc_l_tmp_call_result_n29;
   bool hxc_l_tmp_record_field_load_result_n30 = hxc_l_negative.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n12 = !hxc_l_tmp_record_field_load_result_n30;
@@ -159,7 +159,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n38, hxc_caxecraft_domain_BlockKind_Air);
   struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n40 = hxc_caxecraft_domain_World_coord(10, 10, 10);
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n40, hxc_caxecraft_domain_BlockKind_Stone);
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n42 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n42 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_diagonal = hxc_l_tmp_call_result_n42;
   bool hxc_l_tmp_record_field_load_result_n43 = hxc_l_diagonal.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n16 = !hxc_l_tmp_record_field_load_result_n43;
@@ -191,7 +191,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   }
   struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n52 = hxc_caxecraft_domain_World_coord(8, 7, 7);
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n52, hxc_caxecraft_domain_BlockKind_Stone);
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n54 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n54 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_tieX = hxc_l_tmp_call_result_n54;
   bool hxc_l_tmp_record_field_load_result_n55 = hxc_l_tieX.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n21 = !hxc_l_tmp_record_field_load_result_n55;
@@ -231,7 +231,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n66, hxc_caxecraft_domain_BlockKind_Air);
   struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n68 = hxc_caxecraft_domain_World_coord(8, 8, 7);
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n68, hxc_caxecraft_domain_BlockKind_Stone);
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n70 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n70 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_tieY = hxc_l_tmp_call_result_n70;
   bool hxc_l_tmp_record_field_load_result_n71 = hxc_l_tieY.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n27 = !hxc_l_tmp_record_field_load_result_n71;
@@ -271,7 +271,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n82, hxc_caxecraft_domain_BlockKind_Air);
   struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n84 = hxc_caxecraft_domain_World_coord(8, 8, 8);
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n84, hxc_caxecraft_domain_BlockKind_Stone);
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n86 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n86 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 7.5, 7.5, 7.5, 1.0, 1.0, 1.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_tieZ = hxc_l_tmp_call_result_n86;
   bool hxc_l_tmp_record_field_load_result_n87 = hxc_l_tieZ.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n33 = !hxc_l_tmp_record_field_load_result_n87;
@@ -307,7 +307,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 23;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n98 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 12.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n98 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 12.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_zeroDirection = hxc_l_tmp_call_result_n98;
   bool hxc_l_tmp_record_field_load_result_n99 = hxc_l_zeroDirection.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n39 = hxc_l_tmp_record_field_load_result_n99;
@@ -319,7 +319,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 13;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n102 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 9.0, 8.5, 8.5, -1.0, 0.0, 0.0, 2.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n102 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 9.0, 8.5, 8.5, -1.0, 0.0, 0.0, 2.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_exactBoundary = hxc_l_tmp_call_result_n102;
   bool hxc_l_tmp_record_field_load_result_n103 = hxc_l_exactBoundary.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n41 = !hxc_l_tmp_record_field_load_result_n103;
@@ -338,7 +338,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 14;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n109 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 8.5, 8.5, 8.5, 0.0, 1.0, 0.0, 2.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n109 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 8.5, 8.5, 8.5, 0.0, 1.0, 0.0, 2.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_inside = hxc_l_tmp_call_result_n109;
   bool hxc_l_tmp_record_field_load_result_n110 = hxc_l_inside.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n44 = !hxc_l_tmp_record_field_load_result_n110;
@@ -363,7 +363,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 15;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n118 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 5.49);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n118 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 5.49, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_tooShort = hxc_l_tmp_call_result_n118;
   bool hxc_l_tmp_record_field_load_result_n119 = hxc_l_tooShort.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n48 = hxc_l_tmp_record_field_load_result_n119;
@@ -375,7 +375,7 @@ int32_t hxc_caxecraft_qa_DomainProbe_selfCheck(void)
   {
     return 16;
   }
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n122 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 62.5, 14.5, 30.5, 1.0, 0.0, 0.0, 8.0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n122 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 62.5, 14.5, 30.5, 1.0, 0.0, 0.0, 8.0, 0);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_worldEdge = hxc_l_tmp_call_result_n122;
   bool hxc_l_tmp_record_field_load_result_n123 = hxc_l_worldEdge.hxc_hit;
   bool hxc_l_tmp_short_circuit_result_n50 = hxc_l_tmp_record_field_load_result_n123;
