@@ -433,6 +433,8 @@ gets the place. `EditorPlate` decides the page and computes its rows.
   card still renames the thing itself: the typed name becomes its new ID, and every rule and
   talk that names the thing follows in the same step of Undo. Spaces become dashes, large
   letters become small, and a number stands at the end. A child can also type an ID.
+  A level file can hold a name that is too long for the field. The field is then empty,
+  the card shows the first letters, and the name stays until somebody types a new one.
   **Known limits:** the rule cards do not count things that read alike, so there two of them
   can have the same name. The names come from IDs, so they are not translated.
 - **The card** has the name of the thing and its sides. **Change** holds the place,

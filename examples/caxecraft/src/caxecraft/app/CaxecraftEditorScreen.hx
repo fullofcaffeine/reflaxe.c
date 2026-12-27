@@ -91,6 +91,8 @@ import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
 import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
 import caxecraft.editor.EditorRuleCards.editorRuleSentences;
 import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.editor.EditorFieldText.editorFieldText;
+import caxecraft.editor.EditorFieldText.isFieldUntouched;
 import caxecraft.editor.EditorRuleCards.editorThingName;
 import caxecraft.editor.EditorThingNames.editorShownName;
 import caxecraft.editor.EditorThingNames.editorThingNames;
@@ -448,6 +450,9 @@ private typedef EditorSentenceTarget = {
 	/** False for a sentence that has no room in the field. It only shows. */
 	final editable:Bool;
 }
+
+/** Bytes for the name of the world or of a thing, and its end mark. */
+private inline final NAME_FIELD_BYTES:Int = 64;
 
 /** Bytes for one typed sentence and its end mark. The bubble of the game shows less than this. */
 private inline final SENTENCE_BYTES:Int = 1024;
@@ -819,8 +824,8 @@ final class CaxecraftEditorScreen {
 		previewTool = SelectTool;
 		previewPaletteCode = -1;
 		previewAllowed = false;
-		worldName = GuiTextBoxState.create(64);
-		objectName = GuiTextBoxState.create(64);
+		worldName = GuiTextBoxState.create(NAME_FIELD_BYTES);
+		objectName = GuiTextBoxState.create(NAME_FIELD_BYTES);
 		objectNameTarget = null;
 		sentence = GuiTextBoxState.create(SENTENCE_BYTES);
 		sentenceTarget = null;
@@ -1278,7 +1283,7 @@ final class CaxecraftEditorScreen {
 			final iconSize = 24;
 			drawEditorIcon(resources, PencilIcon, place.x + place.width - iconSize - 10, place.y + Std.int((place.height - iconSize) / 2), iconSize);
 			final room = place.width - iconSize - 32;
-			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.textSize, room);
+			final shown = name == null ? "" : shortEditorText(ui, shownWorldName(name.text()), layout.textSize, room);
 			ui.drawCentered(shown, place.x + 10 + Std.int(room / 2), place.y + Std.int((place.height - layout.textSize) / 2) - 1, layout.textSize,
 				editorColor(Cream));
 		}
@@ -2137,6 +2142,10 @@ final class CaxecraftEditorScreen {
 			final result = drawEditorField(name, card.name);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitObjectName(name.text());
+			// A name without room in its field shows its first letters over the empty field.
+			if (!isTyping(name) && name.text().length == 0)
+				ui.draw(shortEditorText(ui, thingNames[index], layout.textSize, card.name.width - 16), card.name.x + 8,
+					card.name.y + Std.int((card.name.height - layout.textSize) / 2), layout.textSize, editorColor(Ink));
 		}
 		if (ruleWords != null) {
 			drawRuleWords(locale, layout);
@@ -3246,7 +3255,7 @@ final class CaxecraftEditorScreen {
 		else {
 			final name = worldName;
 			// Half of the two lines stays free for the words around a very long name.
-			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.explanation.size, layout.explanation.width);
+			final shown = name == null ? "" : shortEditorText(ui, shownWorldName(name.text()), layout.explanation.size, layout.explanation.width);
 			ui.drawIn(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), layout.title, editorColor(Cream));
 			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.UnsavedMessage.messageId(), [shown]), layout.explanation, editorColor(Cream));
 		}
@@ -5493,6 +5502,12 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return false;
 		}
+		// A name that its field cannot show stays, unless a child types a new one.
+		final draft = currentDraftScenario();
+		if (value.length == 0 && draft != null && worldFieldIsEmptyFor(draft.title)) {
+			notice = Ready;
+			return true;
+		}
 		final accepted = switch current.mutate({
 			baseRevision: current.revision(),
 			mutation: Apply(SetTitle(ScenarioText.Literal(value)))
@@ -5517,7 +5532,7 @@ final class CaxecraftEditorScreen {
 			return false;
 		}
 		// A child who types nothing new changes nothing, also when the name has a number of the list.
-		final after = value == shownThingName(before) ? before : thingIdOfName(value);
+		final after = isFieldUntouched(value, shownThingName(before), NAME_FIELD_BYTES) ? before : thingIdOfName(value);
 		return switch current.mutate({baseRevision: current.revision(), mutation: Apply(RenameObject(before, after))}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
@@ -6481,11 +6496,29 @@ final class CaxecraftEditorScreen {
 			return;
 		switch title {
 			case Literal(value):
-				name.replace(value);
+				name.replace(editorFieldText(value, NAME_FIELD_BYTES));
 			case Message(_):
 				name.clear();
 		}
 	}
+
+	/** Return the text of the field, or the name from the level when it has no room there. */
+	function shownWorldName(typed:String):String {
+		final draft = presentationDraft;
+		if (typed.length > 0 || draft == null)
+			return typed;
+		return switch draft.title {
+			case Literal(value): value;
+			case Message(_): typed;
+		};
+	}
+
+	/** True for a name from the text catalog, and for one that has no room in the field. */
+	function worldFieldIsEmptyFor(title:ScenarioText):Bool
+		return switch title {
+			case Literal(value): value.length > 0 && editorFieldText(value, NAME_FIELD_BYTES).length == 0;
+			case Message(_): true;
+		};
 
 	/** Return the name of one thing as the card and the list show it. */
 	function shownThingName(id:ScenarioId):String {
@@ -6504,7 +6537,7 @@ final class CaxecraftEditorScreen {
 		if (name == null)
 			return;
 		final current = objectNameTarget;
-		final shown = shownThingName(id);
+		final shown = editorFieldText(shownThingName(id), NAME_FIELD_BYTES);
 		if (current != null && current.text() == id.text() && (objectNameIsOpen() || name.text() == shown))
 			return;
 		objectNameTarget = id;
@@ -6653,6 +6686,7 @@ final class CaxecraftEditorScreen {
 		passed = pilotSavePart("another object", pilotKeepsNameOfOtherObject()) && passed;
 		passed = pilotSavePart("typed keys", pilotKeepsKeysInFields()) && passed;
 		passed = pilotSavePart("hidden names", pilotFreesHiddenNames()) && passed;
+		passed = pilotSavePart("long names", pilotKeepsLongNames()) && passed;
 		passed = pilotSavePart("window closed over More", pilotAsksOverMore()) && passed;
 		passed = pilotSavePart("focus after a question", pilotKeepsFocus()) && passed;
 		flowCardLibraryTarget = openCards;
@@ -6910,6 +6944,54 @@ final class CaxecraftEditorScreen {
 		if (name != null)
 			name.setEditing(false);
 		return opened;
+	}
+
+	/**
+	 * A name that is too long for its field never becomes the name of another thing.
+	 *
+	 * Only a level file can hold such names, so the pilot writes them past the fields.
+	 */
+	function pilotKeepsLongNames():Bool {
+		final current = session;
+		final thing = objectName;
+		final world = worldName;
+		final draft = currentDraftScenario();
+		if (current == null || thing == null || world == null || draft == null || objectGizmos.length < 2)
+			return false;
+		final first = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		final long = "castle";
+		var text = long;
+		while (text.length < NAME_FIELD_BYTES)
+			text += "-" + long;
+		final longId = new ScenarioId(text);
+		final edits = [RenameObject(first, longId), SetTitle(ScenarioText.Literal(text))];
+		for (edit in edits)
+			switch current.mutate({baseRevision: current.revision(), mutation: Apply(edit)}) {
+				case MutationApplied(_, _, _, _, _, _):
+				case _:
+					return false;
+			}
+		refreshProjection(false, KeepTerrain);
+		syncWorldName(ScenarioText.Literal(text));
+		selectObject(other);
+		syncObjectName(other);
+		selectObject(longId);
+		syncObjectName(longId);
+		final revision = current.revision();
+		thing.setEditing(true);
+		world.setEditing(true);
+		// Each field is empty and finishing it changes nothing.
+		var passed = thing.text() == "" && world.text() == "" && commitOpenNames() && current.revision() == revision;
+		passed = objectIndex(longId) >= 0 && objectIndex(other) >= 0 && passed;
+		// A new name still replaces the long one.
+		passed = thing.replace("Short again") && passed;
+		thing.setEditing(true);
+		passed = commitOpenNames() && objectIndex(new ScenarioId("short-again")) >= 0 && passed;
+		undo();
+		undo();
+		undo();
+		return objectIndex(first) >= 0 && passed;
 	}
 
 	/** An object that goes away, or a field that is not drawn, leaves no open name behind. */

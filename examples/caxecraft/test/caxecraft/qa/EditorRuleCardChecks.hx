@@ -36,6 +36,8 @@ import caxecraft.editor.EditorRuleCards.editorRuleNestedCards;
 import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
 import caxecraft.editor.EditorRuleCards.editorRuleSentences;
 import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.editor.EditorFieldText.editorFieldText;
+import caxecraft.editor.EditorFieldText.isFieldUntouched;
 import caxecraft.editor.EditorRuleCards.editorThingName;
 import caxecraft.editor.EditorThingNames.editorShownName;
 import caxecraft.editor.EditorThingNames.editorThingNames;
@@ -321,6 +323,13 @@ private function checkNames():Int {
 	var checks = 0;
 	for (id => name in names) {
 		require(editorThingName(new ScenarioId(id)) == name, 'the ID $id reads as "${editorThingName(new ScenarioId(id))}"');
+		checks++;
+	}
+	// A name without room leaves its field empty, and an empty field that was not touched changes nothing.
+	for (room in [["Castle", "Castle"], ["Castles", "Castles"], ["Castles!", ""], ["Niñas 2", ""]]) {
+		require(editorFieldText(room[0], 8) == room[1], 'the field shows "${editorFieldText(room[0], 8)}" for ${room[0]}');
+		require(isFieldUntouched(room[1], room[0], 8)
+			&& !isFieldUntouched("Nia", room[0], 8), 'the field of ${room[0]} does not know its own text');
 		checks++;
 	}
 	// The card and the list tell all things apart, whatever their IDs are.
