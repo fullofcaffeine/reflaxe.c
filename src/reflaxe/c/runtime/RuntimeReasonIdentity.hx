@@ -59,7 +59,12 @@ function joinRuntimeReasons(candidates:Array<RuntimeRequirementCandidate>, ?dige
 			known.places.push(candidate.source);
 			continue;
 		}
-		final id = 'runtime.${candidate.featureId.text()}.${candidate.operationId}.h${digestText(meaning).substr(0, ID_DIGEST_LENGTH)}';
+		final id = "runtime."
+			+ candidate.featureId.text()
+			+ "."
+			+ candidate.operationId
+			+ ".h"
+			+ digestText(meaning).substr(0, ID_DIGEST_LENGTH);
 		if (usedIds.exists(id))
 			throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError, 'two different runtime reasons share the ID `$id`',
 				[candidate.featureId.text()]);
@@ -125,8 +130,15 @@ function ownerRecords(reasons:Array<RuntimeRequirementReason>):Array<RuntimeReas
 function placeText(place:HxcSourceSpan, owner:RuntimeReasonOwnerRecord):String {
 	final line = owner.line;
 	if (line == null || owner.file != place.file)
-		return '${place.file}:${place.startLine}:${place.startColumn}..${place.endLine}:${place.endColumn}';
-	return '${signed(place.startLine - line)}:${place.startColumn}..${signed(place.endLine - line)}:${place.endColumn}';
+		return "" + place.file + ":" + place.startLine + ":" + place.startColumn + ".." + place.endLine + ":" + place.endColumn;
+	return ""
+		+ signed(place.startLine - line)
+		+ ":"
+		+ place.startColumn
+		+ ".."
+		+ signed(place.endLine - line)
+		+ ":"
+		+ place.endColumn;
 }
 
 private function signed(value:Int):String

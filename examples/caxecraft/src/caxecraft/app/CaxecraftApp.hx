@@ -104,6 +104,7 @@ import caxecraft.app.MotionInterpolation.start as startMotion;
 import caxecraft.app.MotionInterpolation.MotionHistory;
 import caxecraft.app.GameSound.openGameAudio;
 import caxecraft.app.ShortSigns;
+import caxecraft.app.ShortSigns.goalSignMustWait;
 import caxecraft.app.HudLayout.HudLayout;
 import caxecraft.app.HudLayout.HudBreathGlyph;
 import caxecraft.app.HudLayout.HudRectangle;
@@ -176,7 +177,6 @@ import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
 import caxecraft.domain.WorldView;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
-import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
@@ -208,6 +208,7 @@ import caxecraft.gameplay.WorldItemPickup.isInRange as authoredItemIsInRange;
 import caxecraft.app.GameplayMessage.gameplayMessageId;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.scenarioLocale;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
@@ -502,6 +503,8 @@ final class CaxecraftApp {
 			if (!editorScreen.applyPilotCatalogObject())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotWorldListClicks())
+				rejectedEditCount++;
+			if (!editorScreen.applyPilotCharacterWords())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotSecondCompanion())
 				rejectedEditCount++;
@@ -2019,7 +2022,7 @@ final class CaxecraftApp {
 			final interactionView = session.playerCamera(PlayerCameraMode.FirstPerson, character.body, lookX, lookY, lookZ);
 			final hit = VoxelRaycast.trace(session.worldView(), interactionView.interactionOriginX, interactionView.interactionOriginY,
 				interactionView.interactionOriginZ, interactionView.interactionDirectionX, interactionView.interactionDirectionY,
-				interactionView.interactionDirectionZ, PICK_DISTANCE, session.freeSkyHeight());
+				interactionView.interactionDirectionZ, PICK_DISTANCE, session.freeSkyHeight(), session.levelWidth());
 			if (screenCapturesPointer(screen) && conversation == null && !conversationOwnedInput && !recapturedThisFrame && primaryPressed) {
 				if (!characterIsDefeated(character.vitals)) {
 					if (selectedMode == GameMode.Adventure) {
@@ -2278,11 +2281,12 @@ final class CaxecraftApp {
 				#end
 				if (portalVisible) {
 					final preview = portal.staged();
-					portalTerrainRenderer.drawTranslated(preview.session().worldView(), terrainTexture, terrainTextureReady, adventureTerrainTexture,
-						adventureTerrainTextureReady, renderPosition.x, renderPosition.z, portal.offsetX(), portal.offsetY(), portal.offsetZ());
+					portalTerrainRenderer.drawTranslated(preview.session().worldView(), preview.session().levelWidth(), terrainTexture, terrainTextureReady,
+						adventureTerrainTexture, adventureTerrainTextureReady, renderPosition.x, renderPosition.z, portal.offsetX(), portal.offsetY(),
+						portal.offsetZ());
 				}
-				final renderCounters = terrainRenderer.draw(session.worldView(), terrainTexture, terrainTextureReady, adventureTerrainTexture,
-					adventureTerrainTextureReady, renderPosition.x, renderPosition.z);
+				final renderCounters = terrainRenderer.draw(session.worldView(), session.levelWidth(), terrainTexture, terrainTextureReady,
+					adventureTerrainTexture, adventureTerrainTextureReady, renderPosition.x, renderPosition.z);
 				#if caxecraft_render_benchmark
 				if (frameCount >= 2) {
 					measuredTerrainMicroseconds += Std.int((Raylib.GetTime() - terrainStarted) * 1000000.0);
@@ -2341,7 +2345,7 @@ final class CaxecraftApp {
 				final problemReader = levelProblemReader(screen, selectedMode);
 				final enemyAlert = alertEnemy(enemies, character.body.x, character.body.z);
 				final enemyAlertWords = enemyAlertText(levelView.presentation(), enemyAlert, scenarioLocale(locale));
-				enemyAlertIsShown = enemyAlertWords.length > 0;
+				enemyAlertIsShown = goalSignMustWait(enemyAlertWords, availableInteractionPrompt);
 				final hudView:HudView = {
 					debugMetricsVisible: debugHudVisible,
 					metrics: {
@@ -2550,7 +2554,7 @@ final class CaxecraftApp {
 					target: agentTarget(hit, session.worldView()),
 					nearby: agentNearby(session, levelView, character, lookX, lookZ),
 					terrainRadius: runtimePilot.inspectionRadius(),
-					terrain: agentTerrain(session.worldView(), playerCellX, playerCellY, playerCellZ, runtimePilot.inspectionRadius()),
+					terrain: agentTerrain(session.worldView(), session.levelWidth(), playerCellX, playerCellY, playerCellZ, runtimePilot.inspectionRadius()),
 					events: recentEvents,
 					screenshot: reviewScreenshotObserved ? observationScreenshot : "none"
 				}));
@@ -3367,14 +3371,6 @@ final class CaxecraftApp {
 		if (editor != null)
 			editor.finishTestPlay(started, failure, stoppedItself);
 	}
-
-	/** Map the closed UI locale cursor to the spelling used by CAXEMAP catalogs. */
-	static inline function scenarioLocale(locale:LocaleCursor):LocaleId
-		return switch locale {
-			case Locale0: new LocaleId("en");
-			case Locale1: new LocaleId("es-mx");
-			case _: new LocaleId("en");
-		};
 
 	/** Draw ten bubbles from deterministic fixed-tick breath, with no text. */
 	static function drawBreath(breathTicks:Int, maximumBreathTicks:Int, layout:HudLayout, width:Int):Void {

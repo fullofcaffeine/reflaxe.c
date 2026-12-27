@@ -57,6 +57,17 @@ class Tag<T> {
 		return value;
 }
 
+/** Its type parameter prints as `Holder.T`, a name that no class can have. */
+class Holder<T:Shape> {
+	final own:T;
+
+	public function new(own:T)
+		this.own = own;
+
+	public function compare(other:choose.T):Int
+		return Main.widths(own, other);
+}
+
 /** Array element that only a built-in Array call receives. */
 private typedef StoredEntry = {
 	final after:haxe.io.Bytes;
@@ -69,6 +80,18 @@ class Main {
 
 	static inline function sum(left:Shape, right:Shape):Int
 		return left.width() * 1000 + right.height() * 100 + left.height() * 10 + right.width();
+
+	public static inline function widths<A:Shape, B:Shape>(left:A, right:B):Int
+		return left.width() * 10 + right.width();
+
+	/**
+		Haxe prints this type parameter as `choose.T`, like the final class.
+
+		The call through the parameter needs the method table. The call through the
+		final class goes straight to one function.
+	**/
+	static function choose<T:Shape>(own:T, other:choose.T):String
+		return widths(own, other) + " " + widths(other, own);
 
 	static function area(shape:Shape):Int
 		return shape.area();
@@ -98,6 +121,8 @@ class Main {
 		final number = new Tag<Int>(7);
 		final text = new Tag<String>("t");
 		Sys.println(label(number, text));
+		final wideHolder = new Holder(new Wide(2, 3));
+		Sys.println("same name " + choose(new Wide(2, 3), new choose.T(2, 3)) + " " + wideHolder.compare(new choose.T(2, 3)));
 		stored();
 	}
 }

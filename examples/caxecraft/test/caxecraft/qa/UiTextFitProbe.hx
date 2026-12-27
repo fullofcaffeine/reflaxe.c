@@ -9,8 +9,40 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorPlate.editorRuleAddPlaces;
+import caxecraft.app.EditorPlate.editorRuleBar;
+import caxecraft.app.EditorPlate.editorRuleCardArea;
+import caxecraft.app.EditorPlate.editorRuleLineText;
+import caxecraft.app.EditorPlate.editorRuleRoom;
+import caxecraft.app.EditorPlate.editorRuleRowPlace;
+import caxecraft.app.EditorPlate.EditorRuleRow;
+import caxecraft.app.EditorWidgets.editorRuleActionText;
+import caxecraft.app.EditorWidgets.editorRuleCardLines;
+import caxecraft.editor.EditorAssetBrowser.contentLabel;
+import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
+import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.EditorRuleCardText;
+import caxecraft.editor.EditorRuleCards.EditorRulePart;
+import caxecraft.editor.EditorRuleCards.EditorRulePicture;
+import caxecraft.editor.EditorRuleCards.EditorRuleTarget;
+import caxecraft.editor.EditorRuleCards.EditorRuleWord;
+import caxecraft.editor.EditorRuleCards.cutRuleName;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
+import caxecraft.localization.EditorRuleMessage;
+import caxecraft.qa.RuleCardSamples.sampleRuleActions;
+import caxecraft.qa.RuleCardSamples.sampleRuleConditions;
+import caxecraft.qa.RuleCardSamples.sampleRuleStarts;
+import caxecraft.qa.RuleCardSamples.sampleRuleTexts;
+import caxecraft.scenario.CaxeFlow.FlowRepeatPolicy;
+import caxecraft.scenario.ContentId;
+import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorCardTabs;
 import caxecraft.app.EditorPlate.editorListPlaces;
+import caxecraft.app.EditorPlate.editorSayPlaces;
+import caxecraft.app.EditorPlate.editorBackToRule;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
@@ -243,6 +275,8 @@ final class UiTextFitProbe {
 		for (locale in [first, second]) {
 			measureEditorScreen(catalog, registry, locale, 800, 450);
 			measureEditorScreen(catalog, registry, locale, 1280, 720);
+			measureRuleCards(catalog, registry, locale, 800, 450);
+			measureRuleCards(catalog, registry, locale, 1280, 720);
 		}
 		measureMenus(catalog, second, 800, 450);
 		measureMenus(catalog, second, 1280, 720);
@@ -434,8 +468,32 @@ final class UiTextFitProbe {
 		if (part != null)
 			box("world list part", '${list.index + 1} / ${list.count}', part);
 		final card = editorCardPlaces(layout);
-		box("card tab", catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), editorButtonText(card.change, size, false));
-		box("card tab", catalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), editorButtonText(card.rules, size, false));
+		// Three tabs have the least room.
+		for (entry in editorCardTabs(layout, true)) {
+			final label = switch entry.tab {
+				case ChangeTab: EditorScreenMessage.CardChangeMessage;
+				case RulesTab: EditorScreenMessage.CardRulesMessage;
+				case SayTab: EditorScreenMessage.CardSayMessage;
+			};
+			box("card tab", catalog.format(locale, label.messageId(), []), editorButtonText(entry.place, size, false));
+		}
+		final say = editorSayPlaces(layout, true);
+		final note = say.note;
+		if (note == null)
+			misfits++;
+		else
+			box("a change stays here", catalog.format(locale, EditorRuleMessage.OnlyHereMessage.messageId(), []), note);
+		final back = editorBackToRule(layout);
+		box("back to the rule", catalog.format(locale, EditorRuleMessage.BackToRuleMessage.messageId(), []), editorButtonText(back, size, false));
+		box("why other rules", catalog.format(locale, EditorRuleMessage.OtherRulesHintMessage.messageId(), []), editorRuleLineText(layout, back));
+		final others = catalog.format(locale, EditorRuleMessage.OtherRulesMessage.messageId(), ["9999"]);
+		line("other rules title", others, card.name.width - 4, layout.compact ? 16 : 20);
+		line("other rules in the list", others, card.body.width - 16, layout.compact ? 14 : 16);
+		box("add a sentence", catalog.format(locale, EditorScreenMessage.WordsAddMessage.messageId(), []), editorButtonText(say.add, size, false));
+		box("remove a sentence", catalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []), editorButtonText(say.remove, size, false));
+		box("sentence number", "128 / 128", say.part);
+		for (message in [EditorScreenMessage.WordsTooLongMessage, EditorScreenMessage.WordsLockedMessage])
+			box("sentence warning", catalog.format(locale, message.messageId(), []), say.preview);
 		box("card without rules", catalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []),
 
 			CaxecraftEditorScreen.cardNoRulesText(layout, card.body.x, card.body.y, card.body.width));
@@ -451,13 +509,103 @@ final class UiTextFitProbe {
 		box("leave button", catalog.text(locale, UiMessage.EditorTextDiscard), editorButtonText(discard.leave, size + 2, true));
 	}
 
+	/**
+	 * Measure every card of the Rules side: each beginning, each condition and each action.
+	 *
+	 * The longest possible name may be cut, but never the words around it. A name of
+	 * ordinary length must show as a whole, also in the small window.
+	 */
+	function measureRuleCards(catalog:RuntimeUiCatalog, registry:RuntimeContentRegistry, locale:LocaleCursor, width:Int, height:Int):Void {
+		final layout = editorLayout(width, height);
+		final room = editorRuleRoom(layout);
+		final area = editorRuleCardArea(layout, room.all.x, room.all.y, room.all.width).text;
+		var item = new ContentId("caxecraft:berries");
+		var longest = 0;
+		for (index in 0...registry.itemCount()) {
+			final id = registry.itemIdAt(index);
+			if (id == null)
+				continue;
+			final wide = ui.width(contentLabel(catalog, id, locale), area.size);
+			if (wide > longest) {
+				longest = wide;
+				item = id;
+			}
+		}
+		// One name of many words, one word without any space, and one name as a child writes it.
+		final names = [
+			"my very old and very long wooden bridge behind the seven snowy mountains of the north",
+			"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+			"old stone gate 12"
+		];
+		for (name in names) {
+			final whole = name == "old stone gate 12";
+			// Every card has a place of its own, so a sentence fits when each of its cards fits.
+			// Measuring all combinations would only measure the same cards a thousand times.
+			final cards = sampleRuleStarts(name,
+				item).concat(sampleRuleConditions(name, item)).concat(sampleRuleActions(name, item)).concat(sampleRuleTexts(name, item));
+			for (card in cards) {
+				final text = editorRuleCardLines(ui, catalog, locale, card, area).join(" ");
+				box("rule card", text, area);
+				// A talk has two names. Only its words may be cut, so it is not a part of this rule.
+				final talk = card.text.match(SentenceCard(SaysMessage | SaysMoreMessage, _));
+				// The words of a grey card need the room, and the text of the level has the whole name.
+				final written = card.text.match(AsTextCard(_, _));
+				if (whole && !talk && !written && text.indexOf("…") >= 0) {
+					misfits++;
+					Sys.println('misfit: an ordinary name is cut on a rule card: $text');
+				}
+			}
+		}
+		final row = editorRuleRowPlace(layout, RuleRepeatRow(0), room.all.x, 0, room.all.width);
+		for (repeat in [Once, Repeat, Cooldown(199995), OncePerActor, CooldownPerActor(199995)])
+			box("how often a rule happens", editorRuleRepeatText(repeat, catalog, locale), editorRuleLineText(layout, row));
+		box("rule card hint", catalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, room.bar));
+		final size = layout.compact ? 14 : 16;
+		line("rule number", catalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ["9999"]), room.all.width - 16, size + 2);
+		final add = editorRuleAddPlaces(room.all.x, 0, room.all.width, layout.compact, true);
+		box("add an action", catalog.format(locale, EditorRuleMessage.AddThenMessage.messageId(), []), editorButtonText(add.action, size, false));
+		final condition = add.condition;
+		if (condition != null)
+			box("add a condition", catalog.format(locale, EditorRuleMessage.AddOnlyIfMessage.messageId(), []), editorButtonText(condition, size, false));
+		final overlap = editorRuleRowPlace(layout, OverlapRow(0), room.all.x, 0, room.all.width);
+		final short = editorRuleNameLengths()[editorRuleNameLengths().length - 1];
+		box("zones share room",
+			catalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [cutRuleName(names[1], short), cutRuleName(names[1], short)]),
+			editorRuleLineText(layout, overlap));
+		// An action with a target has the most buttons, and a rule without a card has the widest.
+		final target:EditorRuleTarget = {address: DoCardAddress(0), index: 0, reference: {id: new ScenarioId("thing"), role: WorldObjectFlowReference}};
+		final spoken:EditorRuleTarget = {address: DoCardAddress(0), index: 0, reference: {id: new ScenarioId("words"), role: DialogueFlowReference}};
+		for (example in sampleRuleActions(names[2], item))
+			for (target in [target, spoken]) {
+				final marked:EditorRuleCard = {
+					word: example.word,
+					part: example.part,
+					text: example.text,
+					picture: example.picture,
+					target: target
+				};
+				for (button in editorRuleBar(layout, marked))
+					box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
+			}
+		final written:EditorRuleCard = {
+			word: ThenWord,
+			part: ActionPart(0),
+			text: AsTextCard(EffectMessage, []),
+			picture: TextPicture,
+			target: null
+		};
+		for (button in editorRuleBar(layout, written).concat(editorRuleBar(layout, null)))
+			box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
+	}
+
 	/** Measure the word below the picture of one large tool. */
 	function tool(text:String, area:HudRectangle, size:Int):Void
 		line("editor tool", text, area.width - 12, size);
 
 	/** Measure the messages, the name help, and the panels of the editor. */
 	function measureEditorStatus(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
-		final sentence = editorLayout(width, height).sentence;
+		final layout = editorLayout(width, height);
+		final sentence = layout.sentence;
 		for (message in [
 			UiMessage.EditorInvalid,
 			UiMessage.EditorSaved,
@@ -476,7 +624,9 @@ final class UiTextFitProbe {
 		for (message in [WorldUiMessage.SavedAsMessage, WorldUiMessage.FullMessage])
 			box("editor message", catalog.format(locale, message.messageId(), [number]), sentence);
 		final nameHelp = catalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), []);
-		box("object name refused", '${catalog.text(locale, UiMessage.EditorObjectNameRefused)} $nameHelp', sentence);
+		box("object name refused",
+			'${catalog.text(locale, UiMessage.EditorObjectNameRefused)} ${catalog.format(locale, EditorScreenMessage.SayThingLetters.messageId(), [])}',
+			sentence);
 		box("pick object", catalog.format(locale, EditorFlowUiMessage.PickObjectMessage.messageId(), []), sentence);
 		final panel = flowDefinitionPanelArea(width, height);
 		box("rule name title", catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []), ruleNameTitleText(panel));
@@ -492,8 +642,25 @@ final class UiTextFitProbe {
 			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
 		// Longer than the longest name that the game shows, so the worst case is here.
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
-		for (message in [EditorScreenMessage.SayStillInTalk, EditorScreenMessage.SayStillInRule])
+		final question = editorRuleLineText(layout, editorRuleRoom(layout).bar);
+		for (message in [EditorRuleMessage.HowBeginsMessage, EditorRuleMessage.WhatHappensMessage])
+			box("question about a new rule", catalog.format(locale, message.messageId(), []), question);
+		line("new rule", catalog.format(locale, EditorRuleMessage.NewRuleMessage.messageId(), []), editorRuleRoom(layout).part.width - 8,
+			layout.compact ? 14 : 16);
+		for (message in [
+			EditorScreenMessage.SayTalkIsHere,
+			EditorScreenMessage.SayNoRuleBegins,
+			EditorScreenMessage.SayRuleForAll,
+			EditorScreenMessage.SayNoMoreRoom
+		])
+			box("hint about a new rule", catalog.format(locale, message.messageId(), []), sentence);
+		for (message in [
+			EditorScreenMessage.SayStillInTalk,
+			EditorScreenMessage.SayStillInRule,
+			EditorScreenMessage.SayStillInOtherRules
+		])
 			box("still used", stillUsedText(catalog, locale, message, name), sentence);
+		box("words are copied", catalog.format(locale, EditorScreenMessage.SayWordsCopied.messageId(), []), sentence);
 		box("one start", catalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []), sentence);
 		box("one companion", catalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []), sentence);
 		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);

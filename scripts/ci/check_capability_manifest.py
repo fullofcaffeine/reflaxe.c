@@ -17,8 +17,8 @@ SCHEMA_PATH = "docs/specs/bootstrap-inventory.schema.json"
 README_PATH = "README.md"
 CAPABILITIES_PATH = "docs/capabilities.md"
 # The front page is an invitation that a visitor reads in a few minutes.
-# 945 words of visible text today (code blocks do not count), plus room for
-# one more Caxecraft section of about 100 words with four pictures.
+# 1090 words of visible text today (code blocks do not count), with the section
+# about the level editor. A new sentence needs the place of an old one.
 README_WORD_LIMIT = 1100
 # A paragraph this long that is also in docs/ was copied, not linked.
 README_DUPLICATE_PARAGRAPH_CHARS = 200

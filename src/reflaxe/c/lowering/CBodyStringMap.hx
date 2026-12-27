@@ -119,7 +119,7 @@ class CPreparedBodyStringMap {
 	public function declaration():HxcIRTypeDeclaration
 		return {
 			id: declarationId,
-			displayName: 'Map<String, ${value.cSpelling}>',
+			displayName: "Map<String, " + value.cSpelling + ">",
 			kind: IRTKReference,
 			source: source
 		};
@@ -219,14 +219,14 @@ class CBodyStringMapRegistry {
 		if (parameters == null)
 			return null;
 		if (parameters.length != 2)
-			return rejected(fail, position, '$node:StringMap-arity:${parameters.length}');
+			return rejected(fail, position, "" + node + ":StringMap-arity:" + parameters.length);
 		if (!isString(parameters[0]))
 			return null;
 		final value = resolveValue(parameters[1], position, ownerModule, sourcePath, fail, '$node.StringMap-value');
 		final lifecycle = valueLifecycle(value);
 		if (lifecycle == null)
-			return rejected(fail, position, '$node:StringMap-value-not-yet-admitted:${value.cSpelling}');
-		final semanticKey = 'haxe-string-map-v1(${canonicalPart(value.cSpelling)})';
+			return rejected(fail, position, "" + node + ":StringMap-value-not-yet-admitted:" + value.cSpelling);
+		final semanticKey = "haxe-string-map-v1(" + canonicalPart(value.cSpelling) + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;
@@ -446,9 +446,9 @@ class CBodyStringMapRegistry {
 				continue;
 			}
 			if (value.copyRequest == null || value.assignRequest == null || value.destroyRequest == null)
-				throw new CBodyEmissionError('managed StringMap specialization `${value.semanticKey}` lost its callback requests');
+				throw new CBodyEmissionError("managed StringMap specialization `" + value.semanticKey + "` lost its callback requests");
 			if (value.copyStatusRequest == null || value.assignStatusRequest == null)
-				throw new CBodyEmissionError('managed StringMap specialization `${value.semanticKey}` lost its callback locals');
+				throw new CBodyEmissionError("managed StringMap specialization `" + value.semanticKey + "` lost its callback locals");
 			result.push(new CLoweredBodyStringMap(value, symbols.identifierFor(value.copyRequest), symbols.identifierFor(value.assignRequest),
 				symbols.identifierFor(value.destroyRequest), value.copyParameterRequests.map(symbols.identifierFor),
 				value.assignParameterRequests.map(symbols.identifierFor), value.destroyParameterRequests.map(symbols.identifierFor),
@@ -488,7 +488,7 @@ class CBodyStringMapRegistry {
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
-		return '${bytes.length}:$value';
+		return "" + bytes.length + ":" + value;
 	}
 
 	static function compareUtf8(left:String, right:String):Int {

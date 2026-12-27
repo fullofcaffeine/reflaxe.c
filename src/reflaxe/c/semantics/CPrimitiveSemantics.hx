@@ -110,7 +110,7 @@ class CPrimitiveSemantics {
 			}
 			if (targetInteger.signed) {
 				return allowed(source, target, use, CPTwosComplementBits(targetInteger.width), IRCNumericWrapping,
-					IRIProgramLocal('hxc.integer.to.i${targetInteger.width}.wrapping'), false);
+					IRIProgramLocal("hxc.integer.to.i" + targetInteger.width + ".wrapping"), false);
 			}
 			return allowed(source, target, use, CPModuloBits(targetInteger.width), IRCNumericWrapping, IRIStatic, false);
 		}
@@ -283,7 +283,7 @@ class CPrimitiveSemantics {
 			case CPHaxeUInt: "UInt";
 			case CPHaxeFloat: "Float";
 			case CPCFloat32: "c.Float32";
-			case CPCExactInteger(width, signed): 'c.${signed ? "Int" : "UInt"}$width';
+			case CPCExactInteger(width, signed): "c." + (signed ? "Int" : "UInt") + width;
 			case CPCSize: "c.Size";
 			case CPCPtrDiff: "c.PtrDiff";
 			case CPCIntPtr: "c.IntPtr";
@@ -417,7 +417,7 @@ class CPrimitiveSemantics {
 		}
 		final common = commonNumericOperand(left, right);
 		return common == null ? CPBOperationRejected("equality operands require a common primitive numeric type") : binaryAllowed(common, common, result,
-			'haxe.${numericKey(common)}.$suffix', null);
+			"haxe." + numericKey(common) + "." + suffix, null);
 	}
 
 	static function comparisonOperation(operation:CPrimitiveBinaryOperator, left:CPrimitiveTypeMapping, right:CPrimitiveTypeMapping,
@@ -436,7 +436,7 @@ class CPrimitiveSemantics {
 			case CPBOGreaterEqual: "greater-equal";
 			case _: return CPBOperationRejected("non-comparison operator reached ordered comparison selection");
 		};
-		return binaryAllowed(common, common, result, 'haxe.${numericKey(common)}.$suffix', null);
+		return binaryAllowed(common, common, result, "haxe." + numericKey(common) + "." + suffix, null);
 	}
 
 	static function commonNumericOperand(left:CPrimitiveTypeMapping, right:CPrimitiveTypeMapping):Null<CPrimitiveTypeMapping> {
@@ -544,7 +544,7 @@ class CPrimitiveSemantics {
 		if (width != 8 && width != 16 && width != 32 && width != 64) {
 			throw 'Unsupported exact primitive integer width: $width';
 		}
-		return new CPrimitiveTypeMapping(sourceType, CPNonNullable, '${signed ? "int" : "uint"}${width}_t', "stdint.h", CPWidthExact(width),
+		return new CPrimitiveTypeMapping(sourceType, CPNonNullable, "" + (signed ? "int" : "uint") + width + "_t", "stdint.h", CPWidthExact(width),
 			signed ? CPSignSigned : CPSignUnsigned, CPStorageScalar, IRTInt(width, signed));
 	}
 
@@ -570,7 +570,7 @@ class CPrimitiveSemantics {
 	}
 
 	static function checkedHelperId(target:CPrimitiveTypeMapping):String
-		return 'hxc.primitive.to.${sourceTypeKey(target.sourceType)}.checked';
+		return "hxc.primitive.to." + sourceTypeKey(target.sourceType) + ".checked";
 
 	static function sameMapping(left:CPrimitiveTypeMapping, right:CPrimitiveTypeMapping):Bool
 		return sameValueType(left, right) && left.nullability == right.nullability;

@@ -295,7 +295,7 @@ class HxcBindgenPaths {
 	public function logicalExecutable(executable:String):String {
 		if (!isAbsolute(executable))
 			return executable;
-		return '$$TOOL/${Path.withoutDirectory(executable)}';
+		return "$TOOL/" + Path.withoutDirectory(executable);
 	}
 
 	static function below(path:String, root:String, marker:String):Null<String> {

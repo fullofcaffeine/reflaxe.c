@@ -168,6 +168,116 @@ def check_declaration_names() -> None:
         )
 
 
+def check_declaration_facts() -> None:
+    """Compare remembered declaration facts with fresh reads, also across requests."""
+
+    result = run_bounded_process(
+        [
+            development_tool("haxe"),
+            "--cwd",
+            str(FIXTURES / "declaration_facts"),
+            "build.hxml",
+        ],
+        cwd=ROOT,
+        env={**os.environ, "HAXE_NO_SERVER": "1", "LC_ALL": "C"},
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if result.returncode != 0 or result.stdout or result.stderr:
+        raise GenericSpecializationFailure(
+            "declaration-facts fixture failed\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+
+
+def check_declaration_change_on_server() -> None:
+    """Change one declaration between requests to a warm compiler server.
+
+    `Shape` is a class, then an interface, then a class again. The compiler
+    accepts only the class as a type argument. A fact kept from the previous
+    request, successful or failed, would give the previous answer.
+    """
+
+    port = available_port()
+    endpoint = str(port)
+    environment = {**os.environ, "LC_ALL": "C"}
+    environment.pop("HAXE_NO_SERVER", None)
+    server = subprocess.Popen(
+        [development_tool("haxe"), "--wait", endpoint],
+        cwd=ROOT,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        wait_for_server(server, port, development_tool("haxe"), GenericSpecializationFailure)
+        with tempfile.TemporaryDirectory(prefix="hxc-declaration-change-") as temporary:
+            root = Path(temporary)
+            sources = root / "source"
+            # Only a class in a package of two or more parts is remembered.
+            shape = sources / "pack" / "deep" / "Shape.hx"
+            shape.parent.mkdir(parents=True)
+            accepted: list[dict[str, bytes]] = []
+            for index, kind in enumerate(("class", "interface", "class")):
+                shape.write_text(
+                    f"package pack.deep;\n\n{kind} Shape {{}}\n", encoding="utf-8"
+                )
+                # The server compares whole seconds; give each version its own.
+                stamp = 1_700_000_000 + index * 10
+                os.utime(shape, (stamp, stamp))
+                output = root / f"{index}-{kind}"
+                result = run_bounded_process(
+                    [
+                        development_tool("haxe"),
+                        "--connect",
+                        endpoint,
+                        "--cwd",
+                        str(FIXTURES / "declaration_change"),
+                        "build.hxml",
+                        "-cp",
+                        str(sources),
+                        "-D",
+                        "hxc_runtime_diagnostics=off",
+                        "--custom-target",
+                        f"c={output}",
+                    ],
+                    cwd=ROOT,
+                    env=environment,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                rejected = (
+                    result.returncode != 0
+                    and "HXC1001" in result.stderr
+                    and "class-type-argument-not-managed:pack.deep.Shape" in result.stderr
+                )
+                if rejected != (kind == "interface") or (
+                    kind == "class" and result.returncode != 0
+                ):
+                    raise GenericSpecializationFailure(
+                        f"warm request {index} gave a wrong answer for `{kind} Shape`\n"
+                        f"exit={result.returncode}\nstdout:\n{result.stdout}\n"
+                        f"stderr:\n{result.stderr}"
+                    )
+                if kind == "class":
+                    accepted.append(read_artifacts(output))
+            assert_artifacts_equal(
+                accepted[0], accepted[1], "declaration restored after a rejected request"
+            )
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)
+
+
 def load_json(path: Path, label: str) -> dict[str, object]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -692,6 +802,14 @@ NEGATIVE_EXPECTATIONS = {
     "generic_owner_null_argument": (
         "Main.hx:33: characters 22-30",
         "unrelated-class-reference-conversion:OptionalBox->Box",
+    ),
+    "constant_beside_class": (
+        "Main.hx:5: characters 2-13",
+        "field:mark:constant-type-argument-as-value:I3",
+    ),
+    "parameter_beside_class": (
+        "Main.hx:10: lines 10-11",
+        "TFunction(lambda-argument:value):open-class-type-parameter:pick.T",
     ),
 }
 
@@ -1342,6 +1460,8 @@ def main(arguments: Iterable[str] = ()) -> int:
             return 0
         check_structural_type_identity()
         check_declaration_names()
+        check_declaration_facts()
+        check_declaration_change_on_server()
         check_expected_snapshot()
         for fixture in NEGATIVE_EXPECTATIONS:
             check_negative(fixture)

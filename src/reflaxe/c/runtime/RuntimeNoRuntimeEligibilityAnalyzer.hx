@@ -86,10 +86,10 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 		final expectedScope = switch purpose {
 			case RuntimePlanningPurpose.CompilerProgram: RuntimeNoRuntimeScope.ReachableWholeProgram;
 			case RuntimePlanningPurpose.NativeSeedFixture: RuntimeNoRuntimeScope.NativeSeedFixture;
-			case _: return internal('no-runtime eligibility proof has unknown planning purpose `${Std.string(purpose)}`');
+			case _: return internal("no-runtime eligibility proof has unknown planning purpose `" + Std.string(purpose) + "`");
 		};
 		if (proof.scope != expectedScope) {
-			internal('no-runtime eligibility scope `${proof.scope}` does not match planning purpose `${purpose}`');
+			internal("no-runtime eligibility scope `" + proof.scope + "` does not match planning purpose `" + purpose + "`");
 		}
 		validateText(proof.semanticProof, "no-runtime semantic proof");
 		if (proof.reachability.modules < 1
@@ -165,14 +165,16 @@ class RuntimeNoRuntimeEligibilityAnalyzer {
 
 	static function blockerMessage(blockers:Array<RuntimePolicyBlockerRecord>):String {
 		final lines = [
-			'runtime policy `none` found ${blockers.length} deduplicated runtime blocker(s):'
+			"runtime policy `none` found " + blockers.length + " deduplicated runtime blocker(s):"
 		];
 		for (blocker in blockers) {
-			final sources = blocker.sources.map(source -> '${source.file}:${source.start.line}:${source.start.column}-${source.end.line}:${source.end.column}')
+			final sources = blocker.sources.map(source -> ("" + source.file + ":" + source.start.line + ":" + source.start.column + "-" + source.end.line
+				+ ":" + source.end.column))
 				.join(", ");
 			final chains = blocker.dependencyChains.map(chain -> chain.join(" -> ")).join("; ");
 			final alternative = blocker.alternative == null ? "none available" : blocker.alternative;
-			lines.push('- ${blocker.id} kind=${blocker.kind} operation=${blocker.operationId} surface=`${blocker.surface}` source=$sources feature=${blocker.featureId} dependency-chains=[$chains] alternative=`$alternative`');
+			lines.push("- " + blocker.id + " kind=" + blocker.kind + " operation=" + blocker.operationId + " surface=`" + blocker.surface + "` source="
+				+ sources + " feature=" + blocker.featureId + " dependency-chains=[" + chains + "] alternative=`" + alternative + "`");
 		}
 		return lines.join("\n");
 	}

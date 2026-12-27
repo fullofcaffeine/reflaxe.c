@@ -161,7 +161,7 @@ class CCompiler {
 			final typedCContract = TypedCContractMacro.collect(program.rawModules);
 			if (configuration.environment != CProjectEnvironment.Hosted) {
 				CDiagnostic.fatal(CDiagnosticId.LoweringNotImplemented,
-					'direct executable entry emission currently requires the hosted environment; `${configuration.environment}` remains fail-closed.',
+					"direct executable entry emission currently requires the hosted environment; `" + configuration.environment + "` remains fail-closed.",
 					input.expression.pos, context.profile);
 			}
 			CPhaseTiming.stop(configurationTimer);
@@ -569,7 +569,7 @@ class CCompiler {
 			final owner = requirement.owner;
 			if (owner == null)
 				throw new RuntimeFeatureError(CDiagnosticId.InternalCompilerError,
-					'runtime requirement `${requirement.surface}` has no owning Haxe declaration', [requirement.featureId]);
+					"runtime requirement `" + requirement.surface + "` has no owning Haxe declaration", [requirement.featureId]);
 			candidates.push(new RuntimeRequirementCandidate(owner, RuntimeFeatureId.parse(requirement.featureId), requirement.operationId, requirement.kind,
 				requirement.surface, requirement.source));
 		}
@@ -619,13 +619,23 @@ class CCompiler {
 		}
 		if (mode == CProjectRuntimeDiagnostics.Summary) {
 			CDiagnostic.info(CDiagnosticId.RuntimeFeatureSelected,
-				'hxrt selected ${plan.features.length} dependency-closed feature(s) for ${requirements.length} typed runtime root(s): ${plan.features.join(", ")}.',
+				"hxrt selected "
+				+ plan.features.length
+				+ " dependency-closed feature(s) for "
+				+ requirements.length
+				+ " typed runtime root(s): "
+				+ plan.features.join(", ")
+				+ ".",
 				summaryPosition, Std.string(plan.profile));
 			return;
 		}
 		for (requirement in requirements) {
 			CDiagnostic.warning(CDiagnosticId.RuntimeFeatureSelected,
-				'Runtime feature `${requirement.featureId}` was selected for `${requirement.surface}`; transitive dependencies are recorded only in hxc.runtime-plan.json.',
+				"Runtime feature `"
+				+ requirement.featureId
+				+ "` was selected for `"
+				+ requirement.surface
+				+ "`; transitive dependencies are recorded only in hxc.runtime-plan.json.",
 				requirement.position == null ? summaryPosition : requirement.position, Std.string(plan.profile));
 		}
 	}
@@ -795,7 +805,7 @@ class CCompiler {
 			case "wasi": CProjectEnvironment.Wasi;
 			case "emscripten": CProjectEnvironment.Emscripten;
 			case value:
-				CDiagnostic.fatal(CDiagnosticId.InvalidConfiguration, 'C platform has unresolved environment `${value == null ? "null" : value}`.',
+				CDiagnostic.fatal(CDiagnosticId.InvalidConfiguration, "C platform has unresolved environment `" + (value == null ? "null" : value) + "`.",
 					compilationPosition(), "unresolved");
 		};
 	}

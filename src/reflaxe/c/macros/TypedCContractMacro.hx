@@ -177,7 +177,7 @@ class TypedCContractMacro {
 		final buildFacts:Array<TypedCBuildFact> = [];
 		final explicitSymbols:Map<String, SymbolOrigin> = [];
 		for (shell in shells) {
-			validateKnownMetadata(shell.meta, TYPE_METADATA, 'declaration `${shell.path}`');
+			validateKnownMetadata(shell.meta, TYPE_METADATA, "declaration `" + shell.path + "`");
 			final draft = collectDeclaration(shell, profile, layouts, buildFacts, explicitSymbols);
 			drafts.push(draft);
 			declarations.push(draft.declaration);
@@ -303,7 +303,7 @@ class TypedCContractMacro {
 			error("c.Layout.Enum must annotate a Haxe enum", entry.pos);
 		}
 		if ((layout == "struct" || layout == "union" || layout == "opaque") && shell.sourceKind != "class") {
-			error('c.Layout.${capitalize(layout)} must annotate a Haxe class', entry.pos);
+			error("c.Layout." + capitalize(layout) + " must annotate a Haxe class", entry.pos);
 		}
 		if (layout == "opaque" && shell.classType != null && !shell.classType.isExtern) {
 			error("c.Layout.Opaque declarations must be extern classes", entry.pos);
@@ -336,13 +336,13 @@ class TypedCContractMacro {
 		final constructors = [for (field in enumType.constructs) field];
 		constructors.sort(compareEnumFieldsByPosition);
 		for (field in constructors) {
-			validateKnownMetadata(field.meta, FIELD_METADATA, 'enum constructor `${shell.path}.${field.name}`');
-			final cNameEntry = single(field.meta, "c.name", '${shell.path}.${field.name}');
+			validateKnownMetadata(field.meta, FIELD_METADATA, "enum constructor `" + shell.path + "." + field.name + "`");
+			final cNameEntry = single(field.meta, "c.name", "" + shell.path + "." + field.name);
 			if (cNameEntry != null)
 				requireArity(cNameEntry, 1);
 			final cName = cNameEntry == null ? null : readCIdentifier(cNameEntry, 0, "C enum constant name");
 			if (cName != null) {
-				registerSymbol(cName, '${shell.path}.${field.name}', "ordinary:translation-unit", cNameEntry.pos, explicitSymbols);
+				registerSymbol(cName, "" + shell.path + "." + field.name, "ordinary:translation-unit", cNameEntry.pos, explicitSymbols);
 			} else if (entries(shell.meta, "c.include").length > 0) {
 				validateCIdentifier(field.name, "inferred C enum constant name", field.pos);
 			}
@@ -357,8 +357,8 @@ class TypedCContractMacro {
 				"c.export",
 				"c.constant"
 			]) {
-				if (single(field.meta, name, '${shell.path}.${field.name}') != null)
-					error('`@:$name` is not valid on a C enum constant', single(field.meta, name, '${shell.path}.${field.name}').pos);
+				if (single(field.meta, name, "" + shell.path + "." + field.name) != null)
+					error('`@:$name` is not valid on a C enum constant', single(field.meta, name, "" + shell.path + "." + field.name).pos);
 			}
 			fields.push({
 				name: field.name,
@@ -379,7 +379,7 @@ class TypedCContractMacro {
 
 	static function collectField(shell:DeclarationShell, field:ClassField, isStatic:Bool, layout:Null<String>, layouts:Map<String, String>,
 			fields:Array<TypedCContractField>, dependencies:Array<DependencyEdge>, explicitSymbols:Map<String, SymbolOrigin>):Void {
-		validateKnownMetadata(field.meta, FIELD_METADATA, 'field `${shell.path}.${field.name}`');
+		validateKnownMetadata(field.meta, FIELD_METADATA, "field `" + shell.path + "." + field.name + "`");
 		final hasMetadata = hasCMetadata(field.meta);
 		final isVariable = switch field.kind {
 			case FVar(_, _): true;
@@ -395,7 +395,7 @@ class TypedCContractMacro {
 			return;
 		}
 
-		final bitFieldEntry = single(field.meta, "c.bitField", '${shell.path}.${field.name}');
+		final bitFieldEntry = single(field.meta, "c.bitField", "" + shell.path + "." + field.name);
 		var bitWidth:Null<Int> = null;
 		if (bitFieldEntry != null) {
 			requireArity(bitFieldEntry, 1);
@@ -404,14 +404,14 @@ class TypedCContractMacro {
 			}
 			bitWidth = readPositiveInt(bitFieldEntry, 0, "bit-field width");
 		}
-		final fieldAlign = single(field.meta, "c.align", '${shell.path}.${field.name}');
+		final fieldAlign = single(field.meta, "c.align", "" + shell.path + "." + field.name);
 		var align:Null<Int> = null;
 		if (fieldAlign != null) {
 			requireArity(fieldAlign, 1);
 			align = readPowerOfTwo(fieldAlign, 0, 4096, "field alignment");
 		}
 
-		final cNameEntry = single(field.meta, "c.name", '${shell.path}.${field.name}');
+		final cNameEntry = single(field.meta, "c.name", "" + shell.path + "." + field.name);
 		if (cNameEntry != null) {
 			requireArity(cNameEntry, 1);
 		}
@@ -419,25 +419,29 @@ class TypedCContractMacro {
 		if (cName == null && entries(shell.meta, "c.include").length > 0) {
 			validateCIdentifier(field.name, "inferred C field or symbol name", field.pos);
 		}
-		final exported = marker(field.meta, "c.export", '${shell.path}.${field.name}');
-		final constant = marker(field.meta, "c.constant", '${shell.path}.${field.name}');
+		final exported = marker(field.meta, "c.export", "" + shell.path + "." + field.name);
+		final constant = marker(field.meta, "c.constant", "" + shell.path + "." + field.name);
 		if (constant && (!isStatic || !isVariable)) {
-			error("c.constant is valid only on a static value field", single(field.meta, "c.constant", '${shell.path}.${field.name}').pos);
+			error("c.constant is valid only on a static value field", single(field.meta, "c.constant", "" + shell.path + "." + field.name).pos);
 		}
 		if (cName != null) {
-			final symbolNamespace = !isStatic && isVariable ? 'member:${shell.path}' : "ordinary:translation-unit";
-			registerSymbol(cName, '${shell.path}.${field.name}', symbolNamespace, cNameEntry.pos, explicitSymbols, identityExternalFunction);
+			final symbolNamespace = !isStatic && isVariable ? ("member:" + shell.path) : "ordinary:translation-unit";
+			registerSymbol(cName, "" + shell.path + "." + field.name, symbolNamespace, cNameEntry.pos, explicitSymbols, identityExternalFunction);
 		}
 
-		final linkage = readOptionalEnum(field.meta, "c.linkage", "c.Linkage", ["External", "Internal", "Static", "Inline"], '${shell.path}.${field.name}');
+		final linkage = readOptionalEnum(field.meta, "c.linkage", "c.Linkage", ["External", "Internal", "Static", "Inline"],
+			"" + shell.path + "." + field.name);
 		final callingConvention = readOptionalEnum(field.meta, "c.callingConvention", "c.CallingConvention",
-			["C", "Cdecl", "Stdcall", "Fastcall", "Vectorcall"], '${shell.path}.${field.name}');
-		final variadic = marker(field.meta, "c.variadic", '${shell.path}.${field.name}');
+			["C", "Cdecl", "Stdcall", "Fastcall", "Vectorcall"], ""
+			+ shell.path
+			+ "."
+			+ field.name);
+		final variadic = marker(field.meta, "c.variadic", "" + shell.path + "." + field.name);
 		if (variadic && !identityExternalFunction)
 			error("c.variadic is valid only on a static function imported from an authoritative C header",
-				single(field.meta, "c.variadic", '${shell.path}.${field.name}').pos);
-		final visibility = readOptionalEnum(field.meta, "c.visibility", "c.Visibility", ["Default", "Hidden"], '${shell.path}.${field.name}');
-		final section = readOptionalSection(field.meta, '${shell.path}.${field.name}');
+				single(field.meta, "c.variadic", "" + shell.path + "." + field.name).pos);
+		final visibility = readOptionalEnum(field.meta, "c.visibility", "c.Visibility", ["Default", "Hidden"], "" + shell.path + "." + field.name);
+		final section = readOptionalSection(field.meta, "" + shell.path + "." + field.name);
 
 		final byValueDependency = layoutField ? directByValueDependency(field.type, layouts) : null;
 		final referencedDependencies:Array<String> = [];
@@ -522,7 +526,8 @@ class TypedCContractMacro {
 			byPath.set(draft.shell.path, draft);
 			for (edge in draft.dependencies) {
 				if (edge.byValue && layouts.get(edge.target) == "opaque") {
-					error('opaque C declaration `${edge.target}` cannot be embedded by value in `${draft.shell.path}.${edge.field}`; use a typed pointer',
+					error("opaque C declaration `" + edge.target + "` cannot be embedded by value in `" + draft.shell.path + "." + edge.field
+						+ "`; use a typed pointer",
 						edge.pos);
 				}
 			}
@@ -549,7 +554,7 @@ class TypedCContractMacro {
 					}
 					if (visiting.exists(edge.target)) {
 						final cycle = stack.slice(stack.indexOf(edge.target)).concat([edge.target]);
-						error('impossible by-value C declaration cycle: ${cycle.join(" -> ")}; use a typed pointer or opaque handle', edge.pos);
+						error("impossible by-value C declaration cycle: " + cycle.join(" -> ") + "; use a typed pointer or opaque handle", edge.pos);
 					} else {
 						visit(edge.target);
 					}
@@ -779,7 +784,7 @@ class TypedCContractMacro {
 		requireParameter(entry, index);
 		final path = expressionPath(entry.params[index]);
 		if (path == null || !StringTools.startsWith(path, enumPath + ".")) {
-			error('`@:${metadataName(entry)}` parameter ${index + 1} must use a typed `$enumPath` value', entry.params[index].pos);
+			error("`@:" + metadataName(entry) + "` parameter " + (index + 1) + " must use a typed `" + enumPath + "` value", entry.params[index].pos);
 			return members[0].toLowerCase();
 		}
 		final member = path.substr(enumPath.length + 1);
@@ -958,7 +963,15 @@ class TypedCContractMacro {
 		final key = namespace + "\x00" + name;
 		final existing = symbols.get(key);
 		if (existing != null && !(existing.externalFunction && externalFunction)) {
-			error('duplicate explicit C symbol `$name` in `$namespace` on `$owner`; first declared by `${existing.owner}`', pos);
+			error("duplicate explicit C symbol `"
+				+ name
+				+ "` in `"
+				+ namespace
+				+ "` on `"
+				+ owner
+				+ "`; first declared by `"
+				+ existing.owner
+				+ "`", pos);
 		} else if (existing == null) {
 			// Two extern declarations may intentionally describe the same function
 			// through different Haxe lifetime views. Typed lowering compares their
@@ -997,13 +1010,13 @@ class TypedCContractMacro {
 
 	static function requireArity(entry:MetadataEntry, expected:Int):Void {
 		if (entry.params.length != expected) {
-			error('`@:${metadataName(entry)}` expects $expected parameter(s), received ${entry.params.length}', entry.pos);
+			error("`@:" + metadataName(entry) + "` expects " + expected + " parameter(s), received " + entry.params.length, entry.pos);
 		}
 	}
 
 	static function requireParameter(entry:MetadataEntry, index:Int):Void {
 		if (entry.params.length <= index) {
-			error('`@:${metadataName(entry)}` is missing parameter ${index + 1}', entry.pos);
+			error("`@:" + metadataName(entry) + "` is missing parameter " + (index + 1), entry.pos);
 		}
 	}
 

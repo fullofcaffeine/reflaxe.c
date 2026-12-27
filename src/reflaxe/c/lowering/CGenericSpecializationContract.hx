@@ -15,18 +15,18 @@ class CGenericSpecializationContract {
 	public static inline final MAX_ESTIMATED_SPECIALIZATION_C_BYTES = 524288;
 
 	public static function functionKey(baseFunctionId:String, argumentKeys:Array<String>):String
-		return 'generic-function-v1(${canonicalPart(baseFunctionId)}${canonicalArray(argumentKeys)})';
+		return "generic-function-v1(" + canonicalPart(baseFunctionId) + canonicalArray(argumentKeys) + ")";
 
 	public static function enumArgumentKey(haxePath:String, argumentKeys:Array<String>):String
-		return 'enum(${canonicalPart(haxePath)}${canonicalArray(argumentKeys)})';
+		return "enum(" + canonicalPart(haxePath) + canonicalArray(argumentKeys) + ")";
 
 	/** Keep a closed class's nominal path and every nested owner argument exact. */
 	public static function classArgumentKey(haxePath:String, argumentKeys:Array<String>):String
-		return 'class(${canonicalPart(haxePath)}${canonicalArray(argumentKeys)})';
+		return "class(" + canonicalPart(haxePath) + canonicalArray(argumentKeys) + ")";
 
 	/** Preserve each nested element identity instead of collapsing every Array to one key. */
 	public static function arrayArgumentKey(elementKey:String):String
-		return 'array(${canonicalPart(elementKey)})';
+		return "array(" + canonicalPart(elementKey) + ")";
 
 	public static function stringArgumentKey():String
 		return "string(utf8-scalar-indexed)";
@@ -41,28 +41,31 @@ class CGenericSpecializationContract {
 		value.
 	**/
 	public static function transparentAbstractArgumentKey(haxePath:String, argumentKeys:Array<String>, carrierKey:String):String
-		return 'transparent-abstract(${canonicalPart(haxePath)}${canonicalArray(argumentKeys)}${canonicalPart(carrierKey)})';
+		return "transparent-abstract(" + canonicalPart(haxePath) + canonicalArray(argumentKeys) + canonicalPart(carrierKey) + ")";
 
 	/** Preserve a closed inner identity when Haxe's `Null<T>` wrapper is inferred. */
 	public static function nullableArgumentKey(valueKey:String):String
-		return 'nullable(${canonicalPart(valueKey)})';
+		return "nullable(" + canonicalPart(valueKey) + ")";
 
 	public static function recordArgumentKey(fieldKeys:Array<String>):String
-		return 'closed-record(${canonicalArray(fieldKeys)})';
+		return "closed-record(" + canonicalArray(fieldKeys) + ")";
 
 	public static function recordFieldKey(name:String, access:String, typeKey:String):String
-		return '${canonicalPart(name)}${canonicalPart(access)}${canonicalPart(typeKey)}';
+		return "" + canonicalPart(name) + canonicalPart(access) + canonicalPart(typeKey);
 
 	public static function enumInstanceKey(haxePath:String, argumentKeys:Array<String>):String
-		return 'haxe-enum-v1(${canonicalPart(haxePath)}${canonicalArray(argumentKeys)})';
+		return "haxe-enum-v1(" + canonicalPart(haxePath) + canonicalArray(argumentKeys) + ")";
 
 	/** Add owner arguments without renaming the established non-generic identity. */
 	public static function classInstanceKey(haxePath:String, argumentKeys:Array<String>):String
-		return argumentKeys.length == 0 ? 'haxe-class-v1(${canonicalPart(haxePath)})' : 'haxe-class-v1(${canonicalPart(haxePath)}${canonicalArray(argumentKeys)})';
+		return argumentKeys.length == 0 ? ("haxe-class-v1(" + canonicalPart(haxePath) + ")") : "haxe-class-v1("
+			+ canonicalPart(haxePath)
+			+ canonicalArray(argumentKeys)
+			+ ")";
 
 	public static function canonicalArray(values:Array<String>):String
-		return '${values.length}:${values.map(canonicalPart).join("")}';
+		return "" + values.length + ":" + values.map(canonicalPart).join("");
 
 	public static function canonicalPart(value:String):String
-		return '${Bytes.ofString(value).length}:$value';
+		return "" + Bytes.ofString(value).length + ":" + value;
 }

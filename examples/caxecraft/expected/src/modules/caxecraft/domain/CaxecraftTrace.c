@@ -115,7 +115,7 @@ int32_t hxc_caxecraft_domain_CaxecraftTrace_propertyTrace(int32_t hxc_l_seed)
   const uint8_t *hxc_l_view = hxc_l_storage;
   size_t hxc_l_tmp_length_n6 = sizeof(hxc_l_storage) / sizeof(hxc_l_storage[0]);
   int32_t hxc_l_tmp_load_result_n7 = hxc_l_x;
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n9 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n6, (double)hxc_l_tmp_load_result_n7 + 0.5, 15.5, (double)hxc_l_z + 0.5, 0.25, -1.0, 0.5, 24.0, 0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n9 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n6, (double)hxc_l_tmp_load_result_n7 + 0.5, 15.5, (double)hxc_l_z + 0.5, 0.25, -1.0, 0.5, 24.0, 0, 64);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_ray = hxc_l_tmp_call_result_n9;
   double hxc_l_tmp_conditional_result_n9 = 0.0;
   if (hxc_i32_bit_and(hxc_l_seed, 1) == 0)
@@ -190,7 +190,7 @@ int32_t hxc_caxecraft_domain_CaxecraftTrace_rayTrace(void)
   hxc_caxecraft_domain_World_replace(hxc_l_cells, hxc_l_tmp_length_n1, hxc_l_tmp_call_result_n0, hxc_caxecraft_domain_BlockKind_Stone);
   const uint8_t *hxc_l_view = hxc_l_storage;
   size_t hxc_l_tmp_length_n2 = sizeof(hxc_l_storage) / sizeof(hxc_l_storage[0]);
-  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n2 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 12.0, 0);
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n2 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_view, hxc_l_tmp_length_n2, 2.5, 8.5, 8.5, 1.0, 0.0, 0.0, 12.0, 0, 64);
   struct hxc_caxecraft_domain_RaycastHit hxc_l_hit = hxc_l_tmp_call_result_n2;
   bool hxc_l_tmp_record_field_load_result_n3 = hxc_l_hit.hxc_hit;
   int32_t hxc_l_tmp_conditional_result_n5 = 0;

@@ -22,6 +22,7 @@ from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Iterator, TypeVar
+import gzip
 import hashlib
 import json
 import multiprocessing
@@ -31,6 +32,7 @@ import shlex
 import subprocess
 import sys
 import time
+import zlib
 
 from renderer_diagnostics import PARSER_POLICY_VERSION, PROOF_FLAGS, matching_library
 import renderer_diagnostics
@@ -368,6 +370,46 @@ class ExtractedUnit:
     graph: tuple[str, _Program] | None = field(default=None, compare=False, repr=False)
 
 
+def _store_ast(path: Path, data: bytes) -> dict[str, object]:
+    """Write one syntax tree compressed; return the receipt fields that name it.
+
+    A syntax tree is about 57 MB of repetitive JSON, and every later evidence
+    check reads the stored file again. The fastest gzip level makes it about 14
+    times smaller, and gunzip still restores it. astSha256 and astBytes name the
+    original bytes, which are what the certificates and the call graph describe.
+    astStoredSha256 names the compressed file for those later checks.
+    """
+    stored = gzip.compress(data, compresslevel=1, mtime=0)
+    path.write_bytes(stored)
+    return {"ast": str(path), "astSha256": hashlib.sha256(data).hexdigest(), "astBytes": len(data),
+            "astStoredSha256": hashlib.sha256(stored).hexdigest()}
+
+
+def _stored_ast(record: dict[str, object]) -> bytes:
+    """Return the original bytes of a stored syntax tree, or fail.
+
+    The compressed file must have its recorded hash and unpack to exactly the
+    recorded size and hash. Unpacking stops one byte after the recorded size, so
+    a changed file cannot fill the memory. Bytes after the gzip data also fail.
+    """
+    size = record.get("astBytes")
+    if type(size) is not int or size < 0:
+        raise CoverageFailure("extracted AST has no recorded size")
+    stored = Path(str(record.get("ast"))).read_bytes()
+    if hashlib.sha256(stored).hexdigest() != record.get("astStoredSha256"):
+        raise CoverageFailure("extracted AST identity changed")
+    unpacker = zlib.decompressobj(wbits=zlib.MAX_WBITS | 16)
+    try:
+        data = unpacker.decompress(stored, size + 1)
+    except zlib.error as error:
+        raise CoverageFailure(f"extracted AST cannot be unpacked: {error}") from error
+    if len(data) != size or not unpacker.eof or unpacker.unused_data:
+        raise CoverageFailure("extracted AST does not unpack to its recorded size")
+    if hashlib.sha256(data).hexdigest() != record.get("astSha256"):
+        raise CoverageFailure("extracted AST identity changed")
+    return data
+
+
 def _flags(flags: tuple[str, ...]) -> None:
     """Keep this C extraction subset explicit; never silently discard build flags."""
     index = 0
@@ -514,14 +556,14 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     source, compiler, cwd = source.absolute(), compiler.absolute(), cwd.absolute()
     preprocessor = (preprocessor or compiler).absolute()
     receipt = evidence / "receipt.json"
-    record: dict[str, object] = {"schemaVersion": 1, "status": "failed", "commands": [],
+    record: dict[str, object] = {"schemaVersion": 2, "status": "failed", "commands": [],
                                 "source": str(source), "compiler": str(compiler),
                                 "preprocessor": str(preprocessor), "flags": list(flags)}
     # Seconds of this process's own work, by step. Like the command times,
     # they only diagnose slow CI lanes; the proof never reads them.
     work: dict[str, float] = {}
     graph: tuple[str, _Program] | None = None
-    ast_sha256 = ""
+    stored_ast: dict[str, object] = {}
 
     @contextmanager
     def timed(step: str) -> Iterator[None]:
@@ -532,7 +574,7 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             work[step] = work.get(step, 0.0) + time.perf_counter() - started
 
     def command(arguments: list[str], name: str) -> str:
-        nonlocal ast_sha256
+        nonlocal stored_ast
         stdout, stderr, code = b"", b"", None
         outcome = "failed"
         started = time.perf_counter()
@@ -545,7 +587,10 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             stdout, stderr = error.output or b"", error.stderr or b""
             outcome = "timeout"
         finally:
-            (evidence / f"{name}.stdout").write_bytes(stdout)
+            # A complete syntax tree is stored compressed below; partial output
+            # of a failed parse stays readable as it is.
+            if name != "ast" or outcome != "success":
+                (evidence / f"{name}.stdout").write_bytes(stdout)
             (evidence / f"{name}.stderr").write_bytes(stderr)
             record["commands"].append({"name": name, "argv": arguments, "cwd": str(cwd), "timeout": 20,
                                        "returncode": code, "outcome": outcome,
@@ -560,8 +605,8 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             raise CoverageFailure(f"C coverage {name} {outcome}; retained diagnostics: {evidence}{detail}")
         if name == "ast":
             # Name the bytes that are parsed below, not what the file holds later.
-            with timed("input-hashing"):
-                ast_sha256 = hashlib.sha256(stdout).hexdigest()
+            with timed("ast-storage"):
+                stored_ast = _store_ast(evidence / "ast.json.gz", stdout)
         with timed("output-decode"):
             return stdout.decode("utf-8")
 
@@ -706,10 +751,10 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         with timed("input-hashing"):
             if any(_sha(Path(path)) != digest for path, digest in {**pins, **artifacts}.items()):
                 raise CoverageFailure("extraction input changed during parsing")
-            if _sha(evidence / "ast.stdout") != ast_sha256:
-                raise CoverageFailure("stored AST differs from the parsed bytes")
-            record["ast"] = str(evidence / "ast.stdout")
-            record["astSha256"] = ast_sha256
+        with timed("ast-storage"):
+            # Read the file back: later checks compare only its compressed bytes.
+            _stored_ast(stored_ast)
+        record.update(stored_ast)
         if graph_name is not None:
             with timed("call-graph"):
                 try:
@@ -829,10 +874,7 @@ def verified_ast(unit: ExtractedUnit, diagnostic_tools: DiagnosticTools | None =
     for category in (("diagnosticArtifacts",) if diagnostic_tools is not None else ("diagnosticTools", "diagnosticArtifacts")):
         if any(_sha(Path(path)) != digest for path, digest in record[category].items()):
             raise CoverageFailure("diagnostic evidence identity changed")
-    path = Path(record["ast"])
-    if _sha(path) != record["astSha256"]:
-        raise CoverageFailure("extracted AST identity changed")
-    ast = json.loads(path.read_text())
+    ast = json.loads(_stored_ast(record))
     if "float128Compatibility" not in record:
         raise CoverageFailure("missing Float128 parser policy record")
     compatibility = record["float128Compatibility"]

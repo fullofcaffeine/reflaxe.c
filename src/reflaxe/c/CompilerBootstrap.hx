@@ -25,6 +25,8 @@ class CompilerBootstrap {
 		if (!BuildDetection.isCBuild() || bootstrapped) {
 			return;
 		}
+		// First, because loading the compiler itself already allocates a lot.
+		CompilerCollector.configure();
 		if (!canResolveReflaxe()) {
 			final root = findLibraryRoot();
 			final vendoredSource = Path.normalize(Path.join([root, "vendor", "reflaxe", "src"]));

@@ -16,6 +16,7 @@ struct hxc_caxecraft_app_TerrainChunkCache {
   int32_t hxc_baseVisible[32];
   int32_t hxc_adventureVisible[32];
   uint8_t hxc_dirty[32];
+  int32_t hxc_drawnWidth;
 };
 
 struct hxc_caxecraft_app_TerrainChunkPreparation {
@@ -37,7 +38,7 @@ void hxc_caxecraft_app_TerrainChunkCache_invalidateAll(struct hxc_caxecraft_app_
 
 bool hxc_caxecraft_app_TerrainChunkCache_invalidateBrokenChunk(struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_self, int32_t hxc_l_chunk);
 
-struct hxc_caxecraft_app_TerrainChunkPreparation hxc_caxecraft_app_TerrainChunkCache_prepare(struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length);
+struct hxc_caxecraft_app_TerrainChunkPreparation hxc_caxecraft_app_TerrainChunkCache_prepare(struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, int32_t hxc_l_levelWidth);
 
 bool hxc_caxecraft_app_TerrainChunkCache_rebuild(struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, int32_t hxc_l_chunk);
 

@@ -296,11 +296,11 @@ setup—such as a full berry stack—to exercise a boundary. It must load the re
 authored baseline first, cannot become a second story language, and is removed
 from ordinary builds. See the [game-pilot guide](caxecraft-game-pilot.md).
 
-Cutscenes are CaxeFlow content too; they are not `PilotScript` sequences. A
-cutscene may use authorized world and presentation actions plus the shared
-fixed clock. A pilot tests it through player-visible input such as start,
-advance, or skip, then observes the resulting state. Keeping those models
-separate prevents a test from becoming the privileged implementation of the
+Cutscenes are planned as CaxeFlow content too (`haxe_c-xge.20.3`); they will not
+be `PilotScript` sequences. A cutscene may use authorized world and presentation
+actions plus the shared fixed clock. A pilot will test it through player-visible
+input such as start, advance, or skip, and then observe the resulting state.
+Keeping those models separate prevents a test from becoming the privileged implementation of the
 story it is supposed to verify.
 
 ## Events can start any admitted mechanic
@@ -313,24 +313,26 @@ typed event -> optional conditions -> ordered actions
 ```
 
 Entering a spatial volume is one event. A rule may respond with any compatible
-registered action: dialogue, a bridge state, an encounter, music, weather, an
-objective, a reusable sequence, a level transition, or a cutscene. Several
-actions may be combined in their authored order. Cutscenes get a focused
-camera/actor timeline in the editor because that presentation is easier to
-author visually, but “start cutscene” remains an ordinary action on the same
-rule card.
+registered action: dialogue, a bridge state, an encounter, an objective, a
+reusable sequence, or a level transition. Several actions may be combined in
+their authored order.
+
+No action starts music, weather, or a cutscene yet. They are planned as ordinary
+actions of the same rule. A cutscene will also get a camera and actor timeline in
+the editor, because that is easier to author visually (`haxe_c-xge.20.3`).
 
 New engine mechanics follow the same path. Typed Haxe observes the real engine
 fact or implements the action, the shared registry describes its closed fields,
 the validator checks every reference, and the executor handles it exhaustively.
 Content cannot add arbitrary code, a host callback, or an untyped event payload.
-The generalized spatial/event editor is planned under `haxe_c-xge.19.10`; the
-current CAXEMAP 1 implementation already supplies bounded trigger zones and ten
-closed event kinds but not the complete visual workflow described here.
+The editor places and resizes trigger zones, and shows the rules of every
+admitted event kind as cards. The list of the event kinds is in
+`CaxeFlowEventRegistry`. The choice of new cards for children is not complete;
+see [What a creator can do in the editor](#what-a-creator-can-do-in-the-editor).
 
-The editor will expose that same model at three depths: friendly sentence cards,
+The editor shows that same model at three depths: friendly sentence cards,
 advanced visual logic, and exact CaxeMap/CaxeFlow text. An experienced modder or
-agent can edit nested rules efficiently in text, then return to a visual graph
+agent can edit nested rules efficiently in text, then return to the cards
 without losing behavior. Text receives completion and diagnostics from the same
 registries used by the parser and cards; it is not a more powerful hidden API.
 Invalid text remains a draft, and no view can install arbitrary code or access
@@ -390,20 +392,43 @@ After the mechanic exists, a creator should be able to select it in the visual
 editor and save ordinary CaxeFlow data. Haxe stays the readable engine language;
 the level remains portable, inspectable data.
 
-## Planned creator workflow
+## What a creator can do in the editor
 
-The intended loop is:
+A creator can make and play one level without leaving the game:
 
-1. choose or create a campaign and level;
-2. sculpt terrain and place typed objects in the visual editor;
-3. add English/Spanish text and CaxeFlow cards;
-4. validate references and limits immediately;
-5. test-play through the same engine systems;
-6. save canonical CaxeMap/campaign data; and
-7. run CaxeTest/native pilots for repeatable regression checks.
+1. **My Worlds** on the title screen starts a new world, opens a saved one, or
+   copies the first shipped level.
+2. The tools Blocks, Dig, and Things change the terrain and place characters,
+   items, and other things from the shipped content pack.
+3. The page **Say** changes what a character says. In a level with English and
+   Spanish text, a change writes the language of the screen.
+4. The page **Rules** shows each rule as a sentence of cards. A few questions make
+   a new rule.
+5. **Play** first checks the level. A level with a mistake does not start, and the
+   editor says that it needs repair. To find the mistake, open Text and press
+   **Apply + Format**: it marks the first line with a mistake.
+6. A level without a mistake runs in the ordinary game engine. After the test, the
+   creator is back in the editor.
+7. **Save** writes a normal `.caxemap` file into the player's own folder. The
+   tools of this guide can read it.
 
-The visual Raygui editor, arbitrary runtime content-pack discovery, campaign
-authoring UI, save overlays, branching/return travel, and child-friendly visual
-cards are planned Beads work. Direct native CaxeMap loading and one closed
-two-level campaign format are implemented foundations, not a claim that the
-complete creator UI or general mod ecosystem already ships.
+The [editor guide](caxecraft-editor.md) explains each step and its limits. Two
+commands give the proof. The second one builds the game and runs the editor
+without a window:
+
+```sh
+npm run test:caxecraft-editor
+npm run caxecraft:play -- --pilot editor-shell --raylib-configuration memory-software
+```
+
+These parts are planned, or only partly done:
+
+| Part | Today | Task |
+|---|---|---|
+| Rule cards | A new rule can show words. Other new actions and conditions open an older, technical list. Some cards change only as text, for example the ones about counters, variables, timers, and the journal. | `haxe_c-xge.19.6.14` |
+| Goals and the journal | No page writes them. The Text workspace does. | `haxe_c-xge.19.6.13` |
+| Cutscenes | Not possible yet. A rule can show words, but there is no cutscene to start and no page to arrange one. | `haxe_c-xge.20.3` |
+| Campaigns | `campaign.json` connects the shipped levels, and one level can have several exits. No editor page can add a level or connect an exit. No shipped exit leads back to an earlier level. | `haxe_c-xge.20.2` |
+| Content packs | The game loads the shipped pack at start. It does not look for other packs. | `haxe_c-xge.20.4.4` |
+| Sharing a level | A tested ZIP exporter exists, but the game has no button for it. | `haxe_c-xge.19.6.16` |
+| Saved games | Save keeps a level. The progress of a player in a level is not saved. | `haxe_c-4my` |

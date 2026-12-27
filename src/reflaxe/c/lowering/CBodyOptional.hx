@@ -75,10 +75,10 @@ class CPreparedBodyOptional {
 		return IRTNullable(payload.irType, IRNTagged);
 
 	public function retainImplementationId():Null<String>
-		return managedLifetime ? '${lifecycleImplementationPrefix()}:retain' : null;
+		return managedLifetime ? ("" + lifecycleImplementationPrefix() + ":retain") : null;
 
 	public function destroyImplementationId():Null<String>
-		return managedLifetime ? '${lifecycleImplementationPrefix()}:destroy' : null;
+		return managedLifetime ? ("" + lifecycleImplementationPrefix() + ":destroy") : null;
 
 	/** Keep the managed Bytes family independently visible to HxcIR validation. */
 	private function lifecycleImplementationPrefix():String
@@ -142,10 +142,10 @@ class CBodyOptionalRegistry {
 			|| (payloadEnum != null && payloadEnum.managedLifetime)
 			|| payloadBytes != null;
 		if (!isDirectUnmanaged(payload) && !managedLifetime) {
-			fail(position, '$node:payload-requires-direct-unmanaged-value:${payload.cSpelling}');
+			fail(position, "" + node + ":payload-requires-direct-unmanaged-value:" + payload.cSpelling);
 			throw new CBodyEmissionError("direct optional rejection callback returned unexpectedly");
 		}
-		final semanticKey = 'direct-optional-v1(${payload.cSpelling})';
+		final semanticKey = "direct-optional-v1(" + payload.cSpelling + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;

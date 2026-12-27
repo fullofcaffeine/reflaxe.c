@@ -129,7 +129,7 @@ class CPrimitiveContract {
 			final portable = requireMapping(CPrimitiveSemantics.mapping(CProfile.Portable, sourceType));
 			final metal = requireMapping(CPrimitiveSemantics.mapping(CProfile.Metal, sourceType));
 			if (mappingKey(portable) != mappingKey(metal)) {
-				throw 'Primitive mapping changed by profile without a source contract: ${CPrimitiveSemantics.sourceTypeKey(sourceType)}';
+				throw("Primitive mapping changed by profile without a source contract: " + CPrimitiveSemantics.sourceTypeKey(sourceType));
 			}
 			representations.push(representationRecord(portable));
 		}
@@ -497,8 +497,8 @@ class CPrimitiveContract {
 	}
 
 	static function mappingKey(mapping:CPrimitiveTypeMapping):String {
-		return
-			'${mapping.cSpelling}|${mapping.requiredHeader}|${widthKey(mapping.width)}|${signedness(mapping.signedness)}|${storage(mapping.storage)}|${typeRef(mapping.irType)}';
+		return "" + mapping.cSpelling + "|" + mapping.requiredHeader + "|" + widthKey(mapping.width) + "|" + signedness(mapping.signedness) + "|"
+			+ storage(mapping.storage) + "|" + typeRef(mapping.irType);
 	}
 
 	static function width(value:CPrimitiveWidth):CPrimitiveWidthRecord {
@@ -512,7 +512,7 @@ class CPrimitiveContract {
 
 	static function widthKey(value:CPrimitiveWidth):String {
 		final record = width(value);
-		return '${record.kind}:${record.bits}';
+		return "" + record.kind + ":" + record.bits;
 	}
 
 	static function signedness(value:CPrimitiveSignedness):String {
@@ -590,8 +590,8 @@ class CPrimitiveContract {
 	static function typeRef(value:HxcIRTypeRef):String {
 		return switch value {
 			case IRTBool: "bool";
-			case IRTInt(width, signed): '${signed ? "i" : "u"}$width';
-			case IRTAbiInteger(kind): 'abi-int:${abiInteger(kind)}';
+			case IRTInt(width, signed): "" + (signed ? "i" : "u") + width;
+			case IRTAbiInteger(kind): "abi-int:" + abiInteger(kind);
 			case IRTFloat(width): 'f$width';
 			case IRTString: "string-utf8";
 			case IRTManagedString: "managed-string-utf8";
@@ -600,12 +600,12 @@ class CPrimitiveContract {
 			case IRTMutableCStringBuffer: "mutable-cstring-buffer-call-borrow";
 			case IRTVoid: "void";
 			case IRTInstance(instanceId): 'instance:$instanceId';
-			case IRTPointer(pointee, nullable): 'pointer:${nullable ? "nullable" : "nonnull"}<${typeRef(pointee)}>';
-			case IRTNullable(inner, representation): 'nullable:${nullableRepresentation(representation)}<${typeRef(inner)}>';
-			case IRTFunction(parameters, result): 'function(${parameters.map(typeRef).join(",")})->${typeRef(result)}';
-			case IRTFixedArray(element, length, witnessId): 'fixed-array:$length:$witnessId<${typeRef(element)}>';
-			case IRTSpan(element, mutable): 'span:${mutable ? "mutable" : "const"}<${typeRef(element)}>';
-			case IRTAtomic(element): 'atomic<${typeRef(element)}>';
+			case IRTPointer(pointee, nullable): "pointer:" + (nullable ? "nullable" : "nonnull") + "<" + typeRef(pointee) + ">";
+			case IRTNullable(inner, representation): "nullable:" + nullableRepresentation(representation) + "<" + typeRef(inner) + ">";
+			case IRTFunction(parameters, result): "function(" + parameters.map(typeRef).join(",") + ")->" + typeRef(result);
+			case IRTFixedArray(element, length, witnessId): "fixed-array:" + length + ":" + witnessId + "<" + typeRef(element) + ">";
+			case IRTSpan(element, mutable): "span:" + (mutable ? "mutable" : "const") + "<" + typeRef(element) + ">";
+			case IRTAtomic(element): "atomic<" + typeRef(element) + ">";
 			case IRTDynamic: "dynamic";
 		}
 	}

@@ -85,6 +85,9 @@ final class TerrainChunkCache {
 	final dirty:Array<Int> = [];
 	#end
 
+	/** Width of the level that the stored faces belong to. */
+	var drawnWidth:Int = World.WIDTH;
+
 	/** Construct empty storage and require the first `prepare` to build all chunks. */
 	public function new() {
 		#if !c
@@ -149,8 +152,19 @@ final class TerrainChunkCache {
 		return changed;
 	}
 
-	/** Rebuild every dirty partition, then return complete renderer counters. */
-	public function prepare(cells:WorldView):TerrainChunkPreparation {
+	/**
+		Rebuild every dirty partition, then return complete renderer counters.
+
+		`levelWidth` is the width of the level itself. A narrow level stands in wider
+		storage, and a column of blocks behind its east side stops the player. That column
+		is no scenery: the cache reads everything behind the level as air. Another width
+		makes every partition dirty, so a cache never mixes two levels.
+	**/
+	public function prepare(cells:WorldView, levelWidth:Int):TerrainChunkPreparation {
+		if (levelWidth != drawnWidth) {
+			drawnWidth = levelWidth;
+			invalidateAll();
+		}
 		var rebuilt = 0;
 		var valid = true;
 		var chunk = 0;
@@ -238,7 +252,7 @@ final class TerrainChunkCache {
 			while (y < World.HEIGHT) {
 				var x = originX;
 				while (x < originX + CHUNK_WIDTH) {
-					final kind = queryWorld(cells, World.coord(x, y, z));
+					final kind = blockToDraw(cells, x, y, z);
 					if (World.isSolid(kind)) {
 						var blockVisible = false;
 						var nextCount = appendIfExposed(cells, chunk, count, kind, VoxelFace.Top, x, y, z, x, y + 1, z);
@@ -312,9 +326,13 @@ final class TerrainChunkCache {
 		return true;
 	}
 
+	/** Read one block of the level. Every cell behind the level counts as air. */
+	inline function blockToDraw(cells:WorldView, x:Int, y:Int, z:Int):BlockKind
+		return x < drawnWidth ? queryWorld(cells, World.coord(x, y, z)) : BlockKind.Air;
+
 	function appendIfExposed(cells:WorldView, chunk:Int, count:Int, kind:BlockKind, face:VoxelFace, x:Int, y:Int, z:Int, neighborX:Int, neighborY:Int,
 			neighborZ:Int):Int {
-		if (World.isSolid(queryWorld(cells, World.coord(neighborX, neighborY, neighborZ))))
+		if (World.isSolid(blockToDraw(cells, neighborX, neighborY, neighborZ)))
 			return count;
 		if (count >= FACES_PER_CHUNK)
 			return -1;

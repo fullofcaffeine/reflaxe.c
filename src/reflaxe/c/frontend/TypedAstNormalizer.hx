@@ -45,7 +45,7 @@ class TypedAstNormalizer {
 			for (moduleType in moduleTypes) {
 				final captured = captureDeclaration(moduleType);
 				final base = capturedBaseType(captured);
-				{value: moduleType, captured: captured, key: '${base.module}\u0000${declarationPath(base)}\u0000${declarationKind(moduleType)}'};
+				{value: moduleType, captured: captured, key: ("" + base.module + "\u0000" + declarationPath(base) + "\u0000" + declarationKind(moduleType))};
 			}
 		];
 		keyedModules.sort((left, right) -> compareStrings(left.key, right.key));
@@ -438,13 +438,23 @@ class TypedAstNormalizer {
 	}
 
 	static function compareExpressionRoots(left:TypedAstExpressionRoot, right:TypedAstExpressionRoot):Int {
-		final ownership = compareStrings('${left.ownerModulePath}\u0000${left.ownerDeclarationPath}\u0000${left.role}',
-			'${right.ownerModulePath}\u0000${right.ownerDeclarationPath}\u0000${right.role}');
+		final ownership = compareStrings(""
+			+ left.ownerModulePath
+			+ "\u0000"
+			+ left.ownerDeclarationPath
+			+ "\u0000"
+			+ left.role,
+			""
+			+ right.ownerModulePath
+			+ "\u0000"
+			+ right.ownerDeclarationPath
+			+ "\u0000"
+			+ right.role);
 		if (ownership != 0) {
 			return ownership;
 		}
 		final order = compareInts(left.sourceOrder, right.sourceOrder);
-		return order != 0 ? order : compareStrings('${left.fieldName}', '${right.fieldName}');
+		return order != 0 ? order : compareStrings("" + left.fieldName, "" + right.fieldName);
 	}
 
 	static function compareFields(left:TypedAstField, right:TypedAstField):Int {
@@ -453,7 +463,7 @@ class TypedAstNormalizer {
 			return role;
 		}
 		final order = compareInts(left.sourceOrder, right.sourceOrder);
-		return order != 0 ? order : compareStrings('${left.name}\u0000${left.kind}', '${right.name}\u0000${right.kind}');
+		return order != 0 ? order : compareStrings("" + left.name + "\u0000" + left.kind, "" + right.name + "\u0000" + right.kind);
 	}
 
 	static function fieldRoleOrder(role:String):Int {

@@ -45,7 +45,7 @@ class HxcInspectExecutor implements HxcCliExecutor {
 			return usage("inspect requires one report name", reportRemediation());
 		final report = HxcInspectReport.parse(arguments[0]);
 		if (report == null)
-			return usage('unknown inspection report `${arguments[0]}`', reportRemediation());
+			return usage("unknown inspection report `" + arguments[0] + "`", reportRemediation());
 		var manifest = "hxc.manifest.json";
 		var manifestSeen = false;
 		var showSensitive = false;
@@ -86,5 +86,5 @@ class HxcInspectExecutor implements HxcCliExecutor {
 		]);
 
 	function reportRemediation():String
-		return 'Choose one of: ${HxcInspectReport.all().join(", ")}.';
+		return "Choose one of: " + HxcInspectReport.all().join(", ") + ".";
 }

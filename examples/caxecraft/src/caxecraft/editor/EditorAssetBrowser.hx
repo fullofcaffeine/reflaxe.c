@@ -165,8 +165,8 @@ function moveEditorAssetSelection(current:Int, count:Int, direction:Int):Int {
 /** Build one terrain row and resolve both validated locales once. */
 private function contentEntry(catalog:RuntimeUiCatalog, category:EditorAssetCategory, contentId:ContentId, thumbnail:EditorAssetThumbnail, use:EditorAssetUse,
 		entryId:String):EditorAssetEntry {
-	final labelEn = label(catalog, contentId, LocaleCursor.Locale0);
-	final labelEsMx = label(catalog, contentId, LocaleCursor.Locale1);
+	final labelEn = contentLabel(catalog, contentId, LocaleCursor.Locale0);
+	final labelEsMx = contentLabel(catalog, contentId, LocaleCursor.Locale1);
 	return {
 		id: entryId,
 		category: category,
@@ -184,8 +184,8 @@ private function contentEntry(catalog:RuntimeUiCatalog, category:EditorAssetCate
 /** Share one localized name pair between a browser row and its typed recipe. */
 private function contentObjectEntry(registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog, category:EditorAssetCategory, contentId:ContentId,
 		kind:EditorObjectRecipeKind, entryId:String):EditorAssetEntry {
-	final labelEn = label(catalog, contentId, LocaleCursor.Locale0);
-	final labelEsMx = label(catalog, contentId, LocaleCursor.Locale1);
+	final labelEn = contentLabel(catalog, contentId, LocaleCursor.Locale0);
+	final labelEsMx = contentLabel(catalog, contentId, LocaleCursor.Locale1);
 	return {
 		id: entryId,
 		category: category,
@@ -202,8 +202,8 @@ private function contentObjectEntry(registry:RuntimeContentRegistry, catalog:Run
 
 /** Derive one localized wave template from an admitted enemy, not a second catalog. */
 private function enemyWaveEntry(registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog, contentId:ContentId):EditorAssetEntry {
-	final baseEn = label(catalog, contentId, LocaleCursor.Locale0);
-	final baseEsMx = label(catalog, contentId, LocaleCursor.Locale1);
+	final baseEn = contentLabel(catalog, contentId, LocaleCursor.Locale0);
+	final baseEsMx = contentLabel(catalog, contentId, LocaleCursor.Locale1);
 	final labelEn = catalog.format(LocaleCursor.Locale0, new MessageId("editor.asset.enemy-wave.label"), [baseEn]);
 	final labelEsMx = catalog.format(LocaleCursor.Locale1, new MessageId("editor.asset.enemy-wave.label"), [baseEsMx]);
 	final entryId = "enemy-wave-" + localId(contentId);
@@ -251,7 +251,7 @@ private function actorThumbnail(registry:RuntimeContentRegistry, actorType:Conte
 }
 
 /** Resolve one content ID through a mechanically derived data-catalog key. */
-private function label(catalog:RuntimeUiCatalog, contentId:ContentId, locale:LocaleCursor):String
+function contentLabel(catalog:RuntimeUiCatalog, contentId:ContentId, locale:LocaleCursor):String
 	return catalog.format(locale, new MessageId("editor.asset." + contentId.text().split(":").join(".") + ".label"), []);
 
 /** Resolve one shared category explanation without copying prose into code. */

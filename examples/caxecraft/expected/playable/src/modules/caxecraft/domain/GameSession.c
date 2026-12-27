@@ -77,6 +77,7 @@ void hxc_compiler_constructor_caxecraft_domain_GameSession(struct hxc_caxecraft_
     abort();
   }
   (*hxc_l_self).hxc_activeLocalPlayerCollision = hxc_l_tmp_array_create_result_n12;
+  (*hxc_l_self).hxc_authoredWidth = 64;
   struct hxc_array_ref *hxc_l_tmp_array_create_result_n13 = NULL;
   if (hxc_array_ref_create_trivial(hxc_default_allocator(), sizeof(struct hxc_caxecraft_domain_DynamicCollisionBox), _Alignof(struct hxc_caxecraft_domain_DynamicCollisionBox), &hxc_l_tmp_array_create_result_n13) != HXC_STATUS_OK)
   {
@@ -5034,6 +5035,18 @@ void hxc_caxecraft_domain_GameSession_refreshStatefulCollision(struct hxc_caxecr
       }
     }
   }
+  int32_t hxc_l_tmp_class_field_load_result_n90 = (*hxc_l_self).hxc_authoredWidth;
+  if (hxc_l_tmp_class_field_load_result_n90 < 64)
+  {
+    struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n91 = (*hxc_l_self).hxc_activeStatefulCollision;
+    int32_t hxc_l_tmp_class_field_load_result_n92 = (*hxc_l_self).hxc_authoredWidth;
+    int32_t hxc_l_tmp_array_push_result_n94;
+    if (hxc_array_ref_push_copy(hxc_l_tmp_class_field_load_result_n91, &(struct hxc_caxecraft_domain_DynamicCollisionBox){ .hxc_maximumX = (double)64, .hxc_maximumY = (double)32, .hxc_maximumZ = (double)32, .hxc_minimumX = (double)hxc_l_tmp_class_field_load_result_n92, .hxc_minimumY = (double)16, .hxc_minimumZ = 0.0 }, &hxc_l_tmp_array_push_result_n94) != HXC_STATUS_OK)
+    {
+      abort();
+    }
+    (void)hxc_l_tmp_array_push_result_n94;
+  }
   return;
 }
 
@@ -5415,6 +5428,27 @@ bool hxc_caxecraft_domain_GameSession_rulesHaveRoomForBlockChange(struct hxc_cax
     abort();
   }
   return hxc_l_tmp_short_circuit_load_result_n5;
+}
+
+bool hxc_caxecraft_domain_GameSession_setLevelWidthDuringLoad(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_width)
+{
+  bool hxc_l_tmp_short_circuit_result_n2 = hxc_l_width <= 0;
+  if (!(hxc_l_width <= 0))
+  {
+    hxc_l_tmp_short_circuit_result_n2 = hxc_l_width > 64;
+  }
+  if (!hxc_l_tmp_short_circuit_result_n2)
+  {
+    if (hxc_l_self == NULL)
+    {
+      abort();
+    }
+    (*hxc_l_self).hxc_authoredWidth = hxc_l_width;
+    hxc_caxecraft_domain_GameSession_refreshStatefulCollision(hxc_l_self);
+    hxc_caxecraft_domain_GameSession_refreshLocalPlayerCollision(hxc_l_self);
+    return true;
+  }
+  return false;
 }
 
 void hxc_caxecraft_domain_GameSession_setPlayerMovement(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_policy)

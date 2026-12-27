@@ -742,8 +742,8 @@ not in the level adds `portrait <character-content-id>` to the same record. See
 That distinction matters: moving or sharing a scenario must also move the text
 that gives its characters and objectives meaning. A `.caxemap` refers to those
 strings by stable message ID, while saves and gameplay state remain independent
-of the chosen language. The future editor will edit the map and its catalog as
-one package.
+of the chosen language. The [editor](../../docs/caxecraft-editor.md#what-a-character-says)
+changes the words in the map, one language at a time.
 
 The shared native String/Bytes codec and the first confined POSIX package-byte
 store now pass focused Eval/generated-C tests. The POSIX store behavior itself

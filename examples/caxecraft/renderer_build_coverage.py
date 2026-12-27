@@ -272,7 +272,7 @@ def build_terrain_coverage(
             for field in ("inputs", "preprocessingArtifacts", "diagnosticTools", "diagnosticArtifacts"):
                 for path, digest in extracted[field].items():
                     pin(Path(path), digest)
-            pin(Path(extracted["ast"]), extracted["astSha256"])
+            pin(Path(extracted["ast"]), extracted["astStoredSha256"])
         for path, digest in pins.items():
             if _sha(path) != digest:
                 raise coverage.CoverageFailure(f"build inputs changed during terrain coverage: {path}")

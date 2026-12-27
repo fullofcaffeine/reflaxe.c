@@ -84,8 +84,8 @@ class CPreparedBodyTypedMap {
 		this.family = family;
 		this.semanticKey = semanticKey;
 		this.digest = digest;
-		this.declarationId = 'type.haxe-${featureId()}.$digest';
-		this.instanceId = 'instance.haxe-${featureId()}.$digest';
+		this.declarationId = "type.haxe-" + featureId() + "." + digest;
+		this.instanceId = "instance.haxe-" + featureId() + "." + digest;
 		this.key = key;
 		this.value = value;
 		this.ownerModule = ownerModule;
@@ -117,7 +117,7 @@ class CPreparedBodyTypedMap {
 	public function declaration():HxcIRTypeDeclaration
 		return {
 			id: declarationId,
-			displayName: 'Map<${key.cSpelling}, ${value.cSpelling}>',
+			displayName: "Map<" + key.cSpelling + ", " + value.cSpelling + ">",
 			kind: IRTKReference,
 			source: source
 		};
@@ -188,18 +188,18 @@ class CBodyTypedMapRegistry {
 		if (parameters == null)
 			return null;
 		if (parameters.types.length != 2)
-			return rejected(fail, position, '$node:typed-map-arity:${parameters.types.length}');
+			return rejected(fail, position, "" + node + ":typed-map-arity:" + parameters.types.length);
 		final key = resolveValue(parameters.types[0], position, ownerModule, sourcePath, fail, '$node.typed-map-key');
 		final family = parameters.family == null ? familyForKey(key) : parameters.family;
 		if (family == null)
 			return null;
 		final keyRejection = keyRejection(family, key);
 		if (keyRejection != null)
-			return rejected(fail, position, '$node:${featureLabel(family)}-key-not-admitted:$keyRejection');
+			return rejected(fail, position, "" + node + ":" + featureLabel(family) + "-key-not-admitted:" + keyRejection);
 		final value = resolveValue(parameters.types[1], position, ownerModule, sourcePath, fail, '$node.typed-map-value');
 		if (!valueIsAdmitted(value))
-			return rejected(fail, position, '$node:${featureLabel(family)}-value-not-admitted:${value.cSpelling}');
-		final semanticKey = 'haxe-${featureLabel(family)}-v1(${canonicalPart(key.cSpelling)},${canonicalPart(value.cSpelling)})';
+			return rejected(fail, position, "" + node + ":" + featureLabel(family) + "-value-not-admitted:" + value.cSpelling);
+		final semanticKey = "haxe-" + featureLabel(family) + "-v1(" + canonicalPart(key.cSpelling) + "," + canonicalPart(value.cSpelling) + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;
@@ -236,7 +236,7 @@ class CBodyTypedMapRegistry {
 		if (value.aggregateValue() == null)
 			return null;
 		final key = resolveValue(parameters[0], position, ownerModule, sourcePath, fail, '$node.StringMap-key');
-		final semanticKey = 'haxe-gc-string-map-v1(${canonicalPart(key.cSpelling)},${canonicalPart(value.cSpelling)})';
+		final semanticKey = "haxe-gc-string-map-v1(" + canonicalPart(key.cSpelling) + "," + canonicalPart(value.cSpelling) + ")";
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
 			return existing;
@@ -344,14 +344,14 @@ class CBodyTypedMapRegistry {
 	/** Prove every active enum payload has one implemented equality rule. */
 	static function enumKeyRejection(value:reflaxe.c.lowering.CBodyEnum.CPreparedBodyEnumInstance, visited:Map<String, Bool>):Null<String> {
 		if (value.recursive)
-			return 'recursive-enum:${value.haxePath}';
+			return "recursive-enum:" + value.haxePath;
 		if (visited.exists(value.instanceId))
-			return 'recursive-enum-graph:${value.haxePath}';
+			return "recursive-enum-graph:" + value.haxePath;
 		visited.set(value.instanceId, true);
 		for (tagCase in value.cases)
 			for (payload in tagCase.payload) {
 				if (payload.indirect)
-					return '${value.haxePath}.${tagCase.name}.${payload.name}:indirect-payload';
+					return "" + value.haxePath + "." + tagCase.name + "." + payload.name + ":indirect-payload";
 				final rejection = switch payload.valueType.kind {
 					case CBVKPrimitive(mapping):
 						switch mapping.irType {
@@ -363,7 +363,7 @@ class CBodyTypedMapRegistry {
 					case _: payload.valueType.cSpelling;
 				};
 				if (rejection != null)
-					return '${value.haxePath}.${tagCase.name}.${payload.name}:$rejection';
+					return "" + value.haxePath + "." + tagCase.name + "." + payload.name + ":" + rejection;
 			}
 		return null;
 	}
@@ -431,7 +431,7 @@ class CBodyTypedMapRegistry {
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
-		return '${bytes.length}:$value';
+		return "" + bytes.length + ":" + value;
 	}
 
 	static function copyVisited(source:Map<String, Bool>):Map<String, Bool> {

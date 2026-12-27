@@ -196,7 +196,8 @@ function recordModel(declaration:HxcJsonNode, sourceFile:String, aliases:Map<Str
 			if (stringField(child, "kind") == "FieldDecl") child
 	];
 	if (fields.length != layout.fieldOffsets.length)
-		throw aggregateFailure('Clang layout for aggregate `$stableName` has ${layout.fieldOffsets.length} offsets for ${fields.length} fields',
+		throw aggregateFailure("Clang layout for aggregate `" + stableName + "` has " + layout.fieldOffsets.length + " offsets for " + fields.length
+			+ " fields",
 			"Report the AST and record-layout output; field order cannot be paired safely.");
 	final fieldModels:Array<HxcJsonNode> = [];
 	for (ordinal in 0...fields.length)

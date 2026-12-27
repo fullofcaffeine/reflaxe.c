@@ -348,7 +348,7 @@ class CSymbolRegistry {
 		final existing = requestsByKey.get(key);
 		if (existing != null) {
 			if (existing.namingFingerprint() != request.namingFingerprint()) {
-				internalFailure('conflicting naming facts were registered for semantic symbol `${request.sourceSymbol()}`',
+				internalFailure("conflicting naming facts were registered for semantic symbol `" + request.sourceSymbol() + "`",
 					[existing.sourceSymbol(), request.sourceSymbol()]);
 			}
 			return;
@@ -614,7 +614,7 @@ class CSymbolRegistry {
 
 	public function identifierFor(request:CSymbolRequest):CIdentifier {
 		finalizeSymbols();
-		return identifiersByKey.get(request.stableKey()) ?? internalFailure('C symbol `${request.sourceSymbol()}` was not registered before finalization',
+		return identifiersByKey.get(request.stableKey()) ?? internalFailure("C symbol `" + request.sourceSymbol() + "` was not registered before finalization",
 			[request.sourceSymbol()]);
 	}
 
@@ -680,7 +680,7 @@ class CSymbolRegistry {
 		final bindings:Array<PersistedCSymbolBinding> = [];
 		for (item in requests) {
 			final stableKey = item.stableKey();
-			final identifier:CIdentifier = identifiersByKey.get(stableKey) ?? internalFailure('finalized symbol cache lost `${item.sourceSymbol()}`',
+			final identifier:CIdentifier = identifiersByKey.get(stableKey) ?? internalFailure("finalized symbol cache lost `" + item.sourceSymbol() + "`",
 				[item.sourceSymbol()]);
 			bindings.push({
 				stableKey: stableKey,
@@ -710,19 +710,31 @@ class CSymbolRegistry {
 			}
 		}
 		if (invalidLexical) {
-			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` is not an ASCII C identifier; @:c.name values are validated, never rewritten',
+			contractFailure("exact C name `"
+				+ name
+				+ "` on `"
+				+ request.sourceSymbol()
+				+ "` is not an ASCII C identifier; @:c.name values are validated, never rewritten",
 				[request.sourceSymbol()]);
 		}
 		if (isCKeyword(name)) {
-			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` is a C11 keyword; choose a different @:c.name value',
+			contractFailure("exact C name `" + name + "` on `" + request.sourceSymbol() + "` is a C11 keyword; choose a different @:c.name value",
 				[request.sourceSymbol()]);
 		}
 		if (StringTools.startsWith(name, "_") || name.indexOf("__") != -1) {
-			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` is implementation-reserved in a C/C++ header context; choose a non-underscore @:c.name value',
+			contractFailure("exact C name `"
+				+ name
+				+ "` on `"
+				+ request.sourceSymbol()
+				+ "` is implementation-reserved in a C/C++ header context; choose a non-underscore @:c.name value",
 				[request.sourceSymbol()]);
 		}
 		if (StringTools.startsWith(name, "hxc_") || StringTools.startsWith(name, "hxrt_")) {
-			contractFailure('exact C name `$name` on `${request.sourceSymbol()}` uses the compiler/runtime-reserved namespace; choose a project-owned @:c.name value',
+			contractFailure("exact C name `"
+				+ name
+				+ "` on `"
+				+ request.sourceSymbol()
+				+ "` uses the compiler/runtime-reserved namespace; choose a project-owned @:c.name value",
 				[request.sourceSymbol()]);
 		}
 	}
@@ -752,7 +764,12 @@ class CSymbolRegistry {
 			final sources = group.map(request -> request.sourceSymbol());
 			sources.sort(compareUtf8);
 			final namespace = namespaceRecord(group[0].namespace);
-			contractFailure('exact C name `${group[0].explicitName}` collides in ${namespace.kind} namespace `${namespace.scope}` between '
+			contractFailure(("exact C name `" + group[0].explicitName
+				+ "` collides in "
+				+ namespace.kind
+				+ " namespace `"
+				+ namespace.scope
+				+ "` between ")
 				+ sources.map(source -> "`" + source + "`").join(" and ")
 				+ "; assign distinct @:c.name values",
 				sources);
@@ -892,8 +909,8 @@ class CSymbolRegistry {
 			event.requests.sort(compareRequests);
 			final symbols:Array<CSymbolCollisionEntry> = [];
 			for (request in event.requests) {
-				final cName:String = finalNamesByKey.get(request.stableKey()) ?? internalFailure('collision ledger lost finalized C symbol `${request.sourceSymbol()}`',
-					[request.sourceSymbol()]);
+				final cName:String = finalNamesByKey.get(request.stableKey()) ?? internalFailure("collision ledger lost finalized C symbol `"
+					+ request.sourceSymbol() + "`", [request.sourceSymbol()]);
 				symbols.push({sourceSymbol: request.sourceSymbol(), cName: cName});
 			}
 			records.push({
@@ -911,7 +928,7 @@ class CSymbolRegistry {
 			final key = namespacedCandidate(item.request.namespace, item.cName);
 			final existing = byCandidate.get(key);
 			if (existing != null) {
-				internalFailure('C symbol collision resolution produced duplicate identifier `${item.cName}`',
+				internalFailure("C symbol collision resolution produced duplicate identifier `" + item.cName + "`",
 					[existing.request.sourceSymbol(), item.request.sourceSymbol()]);
 			}
 			byCandidate.set(key, item);
@@ -1125,8 +1142,18 @@ class CSymbolRegistry {
 		return CSymbolRequest.compareStableOrder(left, right);
 
 	static function compareCollisions(left:CSymbolCollisionRecord, right:CSymbolCollisionRecord):Int
-		return compareUtf8('${left.namespace.kind}\x00${left.namespace.scope}\x00${left.baseName}',
-			'${right.namespace.kind}\x00${right.namespace.scope}\x00${right.baseName}');
+		return compareUtf8(""
+			+ left.namespace.kind
+			+ "\x00"
+			+ left.namespace.scope
+			+ "\x00"
+			+ left.baseName,
+			""
+			+ right.namespace.kind
+			+ "\x00"
+			+ right.namespace.scope
+			+ "\x00"
+			+ right.baseName);
 
 	static function compareUtf8(left:String, right:String):Int
 		return reflaxe.c.CUtf8Order.compare(left, right);

@@ -34,6 +34,29 @@ enum abstract EditorScreenMessage(String) {
 	/** A deleted thing is still a part of a rule. */
 	var SayStillInRule = "editor.say.still-in-rule";
 
+	/** The same, when no other thing shows this rule. The list of the world then has it. */
+	var SayStillInOtherRules = "editor.say.still-in-other-rules";
+
+	/** Remove on a whole rule also takes the parts that are written as text. */
+	var SayRuleWithText = "editor.say.rule-with-text";
+
+	var SayRuleRemoved = "editor.say.rule-removed";
+
+	/** A change gave one place its own copy of shared sentences. */
+	var SayWordsCopied = "editor.say.words-copied";
+
+	/** The character has a talk rule, so the screen shows this one instead of a second. */
+	var SayTalkIsHere = "editor.say.talk-is-here";
+
+	/** The game has no event for the chosen thing. */
+	var SayNoRuleBegins = "editor.say.no-rule-begins";
+
+	/** A new rule waits for a kind of item, so it stands on the page of the other rules. */
+	var SayRuleForAll = "editor.say.rule-for-all";
+
+	/** The level cannot hold another rule, action, or talk. */
+	var SayNoMoreRoom = "editor.say.no-more-room";
+
 	/** A world keeps exactly one player start, so a delete or a copy of it is refused. */
 	var SayOneStart = "editor.say.one-start";
 
@@ -45,6 +68,27 @@ enum abstract EditorScreenMessage(String) {
 
 	/** Side of a card with the rules that name the thing. */
 	var CardRulesMessage = "editor.card.rules";
+
+	/** Side of the card of a character with its sentences. */
+	var CardSayMessage = "editor.card.say";
+
+	/** Button for one more sentence. */
+	var WordsAddMessage = "editor.words.add";
+
+	/** Button that takes the shown sentence away. */
+	var WordsRemoveMessage = "editor.words.remove";
+
+	/** The game cannot show the whole sentence at once. */
+	var WordsTooLongMessage = "editor.words.too-long";
+
+	/** The field cannot hold a sentence that came from the Text workspace. */
+	var WordsLockedMessage = "editor.words.locked";
+
+	/** The letters that the name of a thing can have. */
+	var SayThingLetters = "editor.say.thing-letters";
+
+	/** The world did not take the typed sentence. */
+	var SayWordsRefused = "editor.say.words-refused";
 
 	/** The Rules side of a thing without rules. */
 	var CardNoRulesMessage = "editor.card.no-rules";
@@ -124,8 +168,11 @@ function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolF
 function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
-			CardRulesMessage | CardNoRulesMessage: 0;
-		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
+			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
+			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayTalkIsHere | SayNoRuleBegins | SayRuleForAll | SayNoMoreRoom |
+			SayThingLetters: 0;
+		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule |
+			SayStillInOtherRules: 1;
 		case SayPutKey: 2;
 	};
 
@@ -148,9 +195,24 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayChooseKey,
 		SayStillInTalk,
 		SayStillInRule,
+		SayStillInOtherRules,
+		SayRuleWithText,
+		SayRuleRemoved,
+		SayWordsCopied,
+		SayThingLetters,
+		SayTalkIsHere,
+		SayNoRuleBegins,
+		SayRuleForAll,
+		SayNoMoreRoom,
 		SayOneStart,
 		SayOneCompanion,
 		CardChangeMessage,
 		CardRulesMessage,
-		CardNoRulesMessage
+		CardNoRulesMessage,
+		CardSayMessage,
+		WordsAddMessage,
+		WordsRemoveMessage,
+		WordsTooLongMessage,
+		WordsLockedMessage,
+		SayWordsRefused
 	];

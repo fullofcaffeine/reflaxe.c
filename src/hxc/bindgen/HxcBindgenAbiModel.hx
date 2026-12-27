@@ -170,7 +170,7 @@ function discoverScalarMacros(baseline:String, configured:String):Array<String> 
 function macroTypeProbeSource(names:Array<String>):String {
 	final output = new StringBuf();
 	for (index in 0...names.length)
-		output.add('static const __typeof__(${names[index]}) HXC_BINDGEN_MACRO_TYPE_$index = (${names[index]});\n');
+		output.add("static const __typeof__(" + names[index] + ") HXC_BINDGEN_MACRO_TYPE_" + index + " = (" + names[index] + ");\n");
 	return output.toString();
 }
 
@@ -183,7 +183,7 @@ function macroValueProbeSource(names:Array<String>, typeAst:HxcJsonNode):String 
 	output.add("enum HxcBindgenMacroValueProbe {\n");
 	for (position in 0...integral.length) {
 		final index = integral[position];
-		output.add('  HXC_BINDGEN_MACRO_VALUE_$index = (${names[index]})');
+		output.add("  HXC_BINDGEN_MACRO_VALUE_" + index + " = (" + names[index] + ")");
 		output.add(position + 1 == integral.length ? "\n" : ",\n");
 	}
 	output.add("};\n");

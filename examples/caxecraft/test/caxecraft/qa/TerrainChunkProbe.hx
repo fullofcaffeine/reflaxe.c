@@ -80,10 +80,10 @@ function selfCheck():Int {
 	}
 	var view:WorldView = WorldView.borrow(cells);
 	#end
-	var preparation = cache.prepare(view);
+	var preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 32 || preparation.faces != 0 || preparation.visibleBlocks != 0)
 		return 3;
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 0)
 		return 4;
 
@@ -91,7 +91,7 @@ function selfCheck():Int {
 	World.replace(cells, interior, BlockKind.Stone);
 	if (cache.invalidate(interior) != 1 || cache.invalidate(interior) != 0)
 		return 5;
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 1 || preparation.faces != 6 || preparation.visibleBlocks != 1)
 		return 6;
 
@@ -99,7 +99,7 @@ function selfCheck():Int {
 	World.replace(cells, adjacent, BlockKind.Stone);
 	if (cache.invalidate(adjacent) != 1)
 		return 7;
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 1 || preparation.faces != 10 || preparation.visibleBlocks != 2)
 		return 8;
 
@@ -109,20 +109,20 @@ function selfCheck():Int {
 	final east = World.coord(8, 2, 2);
 	World.replace(cells, west, BlockKind.Stone);
 	World.replace(cells, east, BlockKind.Stone);
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.faces != 10 || cache.chunkFaceCount(0) != 5 || cache.chunkFaceCount(1) != 5)
 		return 9;
 	World.replace(cells, east, BlockKind.Air);
 	if (cache.invalidate(east) != 2)
 		return 10;
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 2 || preparation.faces != 6 || cache.chunkFaceCount(0) != 6 || cache.chunkFaceCount(1) != 0)
 		return 11;
 
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (preparation.rebuiltChunks != 0 || cache.invalidate(World.coord(7, 2, 7)) != 3 || cache.invalidate(World.coord(7, 2, 7)) != 0)
 		return 12;
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || preparation.rebuiltChunks != 3)
 		return 13;
 
@@ -142,7 +142,7 @@ function selfCheck():Int {
 		z++;
 	}
 	cache.invalidateAll();
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid
 		|| cache.chunkFaceCount(0) != FACES_PER_CHUNK
 		|| preparation.faces != FACES_PER_CHUNK
@@ -166,9 +166,30 @@ function selfCheck():Int {
 		z++;
 	}
 	cache.invalidateAll();
-	preparation = cache.prepare(view);
+	preparation = cache.prepare(view, World.WIDTH);
 	if (!preparation.valid || cache.chunkFaceCount(16) != FACES_PER_CHUNK || preparation.faces != FACES_PER_CHUNK)
 		return 15;
+
+	// The column behind a narrow level stops the player, but it is not drawn. The last
+	// blocks of the level show their east faces, as on the other three sides.
+	clear(cells);
+	for (edgeZ in 0...World.DEPTH) {
+		World.replace(cells, World.coord(World.COMPACT_WIDTH - 1, 0, edgeZ), BlockKind.Grass);
+		for (edgeY in 0...World.HEIGHT)
+			World.replace(cells, World.coord(World.COMPACT_WIDTH, edgeY, edgeZ), BlockKind.Bedrock);
+	}
+	cache.invalidateAll();
+	preparation = cache.prepare(view, World.WIDTH);
+	final facesWithColumn = preparation.faces;
+	// No `invalidateAll` here: the other width alone must renew the faces.
+	preparation = cache.prepare(view, World.COMPACT_WIDTH);
+	if (!preparation.valid || preparation.rebuiltChunks != CHUNK_COUNT || preparation.visibleBlocks != World.DEPTH)
+		return 39;
+	// Each row block shows top, bottom, west, and east; the two ends show one face more.
+	if (preparation.faces != World.DEPTH * 4 + 2 || facesWithColumn <= preparation.faces)
+		return 40;
+	if (cache.prepare(view, World.COMPACT_WIDTH).rebuiltChunks != 0)
+		return 41;
 
 	// A distant horizon is presentation only, but its first layer must continue
 	// the actual authored boundary. This north-edge stream fixture protects that

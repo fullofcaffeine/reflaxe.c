@@ -1,0 +1,5 @@
+-cp .
+-lib reflaxe.c
+--macro DeclarationFactsProbe.check()
+-main Main
+--no-output

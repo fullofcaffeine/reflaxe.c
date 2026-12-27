@@ -70,12 +70,23 @@ function checkAgentTerrain():Int {
 	expect("player above the world", 10, top + 20, top, "bedrock", false);
 	expect("player in the lowest cell", 10, 0, 1, "bedrock", false);
 	expect("player below the world", 10, -5, -1, "air", false);
+
+	// Behind a level that is 32 wide there is a column of blocks that nobody sees.
+	fill(cells, World.COMPACT_WIDTH - 1, 0, 4, Grass);
+	fill(cells, World.COMPACT_WIDTH, 0, top, Bedrock);
+	final edge = agentTerrain(view, World.COMPACT_WIDTH, World.COMPACT_WIDTH - 1, FEET, 0, 1);
+	for (seen in edge)
+		if (seen.x >= World.COMPACT_WIDTH || seen.material == "bedrock")
+			throw 'the agent sees a block behind the level at x=${seen.x}';
+	if (edge.length != 4)
+		throw 'the agent must see four columns in this corner, got ${edge.length}';
+	checks++;
 	return checks;
 }
 
 /** Read the one column at `x`, with the player standing in it. */
 private function column(view:WorldView, x:Int, feet:Int):AgentTerrainColumn {
-	final columns = agentTerrain(view, x, feet, 0, 0);
+	final columns = agentTerrain(view, World.WIDTH, x, feet, 0, 0);
 	if (columns.length != 1)
 		throw "an inspection radius of 0 must give one column";
 	return columns[0];

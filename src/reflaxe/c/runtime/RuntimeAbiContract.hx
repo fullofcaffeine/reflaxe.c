@@ -93,7 +93,7 @@ class RuntimeAbiContract {
 		final entries:Array<String> = [];
 		for (definition in definitions) {
 			for (artifact in definition.artifacts) {
-				entries.push('${artifact.sourcePath}\x00${artifact.sourceSha256}\n');
+				entries.push("" + artifact.sourcePath + "\x00" + artifact.sourceSha256 + "\n");
 			}
 		}
 		entries.sort(compareUtf8);

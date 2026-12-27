@@ -45,6 +45,7 @@ struct hxc_caxecraft_domain_GameSession {
   struct hxc_array_ref *hxc_statefulObjectCollisionStates;
   struct hxc_array_ref *hxc_statefulObjectCollisionSolid;
   struct hxc_array_ref *hxc_activeStatefulCollision;
+  int32_t hxc_authoredWidth;
   struct hxc_array_ref *hxc_activeLocalPlayerCollision;
   hxc_string hxc_requestedExit;
   bool hxc_blocksChangedByPlayer;
@@ -295,6 +296,8 @@ struct hxc_caxecraft_domain_LocalCharacterCommandResult hxc_caxecraft_domain_Gam
 struct hxc_optional_caxecraft_scenario_FlowFailure hxc_caxecraft_domain_GameSession_ruleFailure(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
 
 bool hxc_caxecraft_domain_GameSession_rulesHaveRoomForBlockChange(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_scenario_VoxelPoint hxc_l_coord, enum hxc_caxecraft_domain_BlockKind hxc_l_kind, hxc_string hxc_l_usedItem);
+
+bool hxc_caxecraft_domain_GameSession_setLevelWidthDuringLoad(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_width);
 
 void hxc_caxecraft_domain_GameSession_setPlayerMovement(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_policy);
 

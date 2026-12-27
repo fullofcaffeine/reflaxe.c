@@ -31,10 +31,10 @@ and recovery state.
 Save and Ctrl/Cmd+S write the world to the player's own folder, described in
 [My Worlds](#my-worlds-the-players-own-levels). Save and the visual controls use
 one `EditorSession`, so they cannot drift into separate drafts. A failed save
-keeps the draft, the history, and the last good file so the creator can retry. The current visual CaxeFlow slice edits canonical rules; the broader
-child card library and cutscene editor remain separate work. A local JSON Lines
-process can also open, inspect, edit,
-validate, and save one verified package level.
+keeps the draft, the history, and the last good file so the creator can retry. The current
+visual CaxeFlow slice edits canonical rules; more kinds of cards for a new rule and the
+cutscene editor remain separate work. A local JSON Lines process can also open, inspect,
+edit, validate, and save one verified package level.
 
 ## My Worlds: the player's own levels
 
@@ -89,8 +89,8 @@ looks for the folder again, so it works when the folder is back.
 
 Open text fields belong to the Save. If a typed name is refused, nothing is
 saved, the typed name stays in its field, and the message names that field. If
-the name has a space, a capital, or an accent, the message also lists the allowed
-letters. When the card of the thing was closed, it opens again to show the field.
+the name has an accent or another letter that a level cannot store, the message also
+lists the allowed letters. When the card of the thing was closed, it opens again to show the field.
 
 Selecting another object also applies a typed name first. A refused name keeps
 the old object selected, so the creator can repair the name. If the field
@@ -427,11 +427,25 @@ gets the place. `EditorPlate` decides the page and computes its rows.
   wheel does the same, but it stops at both ends and turns one part at a time. The list
   opens at the chosen thing. A click on a name opens the card of that thing. When a
   rule waits for a thing, the click answers the rule instead.
-- **The card** has the name of the thing and two sides. **Change** holds the place,
+- **Names.** The card, the list, and Ivvy show a name to read and not the ID: `garden-wheel`
+  is "Garden wheel", and `editor.nia.n2` is "Nia 2". When two things would read alike, the
+  second one gets the next free number. Only the Text workspace shows IDs. The field on the
+  card still renames the thing itself: the typed name becomes its new ID, and every rule and
+  talk that names the thing follows in the same step of Undo. Spaces become dashes, large
+  letters become small, and a number stands at the end. A child can also type an ID.
+  A level file can hold a name that is too long for the field. The field is then empty,
+  the card shows the first letters, and the name stays until somebody types a new one.
+  **Known limits:** the rule cards do not count things that read alike, so there two of them
+  can have the same name. The names come from IDs, so they are not translated.
+- **The card** has the name of the thing and its sides. **Change** holds the place,
   moves, turns, the size of a trigger, copy, and delete. **Rules** holds every rule
   that names the thing. When the rules need more room than the card has, `<` and `>`
-  show the others. Each row is in exactly one part, and the name of a rule never
+  show the others. Each row is in exactly one part, and the head of a rule never
   stands alone at the end of a part. A new connection shows its rule at once.
+- **Say** is a third side of the card, only for a character. It shows one sentence at a
+  time; `<`, `>`, and the mouse wheel show the others. The field takes the letters, and
+  the whole sentence stands below it. **Add** puts a new sentence after the shown one
+  and opens its field. **Remove** takes the shown one away; the last one stays.
 - **X** and Escape close the page. A card from the list goes back to the list. In
   Plan, which always shows the card of a chosen thing, they also end the choice.
   While a rule waits for a thing, they only end this waiting, as every other tool does.
@@ -442,23 +456,165 @@ list instead. While the list is open, a click in the world marks the name in the
 
 A new page puts other buttons under the mouse. So the end of the same click, and a
 second click within 0.3 seconds, do nothing. The same rest follows every change of
-the number of rule cards. A new priority changes no card, and `<` and `>` keep their
-place, so quick clicks on these buttons still count.
+the number of rule cards. A card that moves changes no count, and the arrows, `<`, and
+`>` keep their place, so quick clicks on these buttons still count.
 
-**Known limit:** only the mouse reaches the names, the two sides, `<`, `>`, and X. The
-sizes of the plate for touch are not designed yet; the tests check its rows at the two
-mouse sizes. The rule rows still have their old look, and long texts in them can lie
-under their buttons. `haxe_c-xge.19.6.14` also owns the new rule cards.
+#### Rules as sentences
+
+The Rules side shows each rule as a sentence made of cards, for example:
+
+```text
+WHEN      I use "snow winch"
+ONLY IF   "snow gate" is closed
+AND       "signal gate" is open
+THEN      "snow gate" opens
+This happens only one time.
+```
+
+A child can read this without learning the terms of the rule text. `EditorRuleCards`
+makes the cards from the rule each time the level or the language changes. The cards are
+only a view, so showing them never changes the level.
+
+- A tap marks a card. The line at the bottom then has the buttons for it: **Change** picks
+  another kind of card, **Choose** picks another thing, **Words** opens the sentences of a
+  talk (Spanish: **Frases**), the arrows move an action, and **Remove** takes the card away. The order of conditions changes nothing, so
+  they have no arrows. The beginning of a rule cannot go alone. The buttons work only on a
+  card that shows. Another chosen thing, Undo, and Redo take the mark away.
+- **+ Then** below the cards asks who says something new, and **something else** opens the
+  older list of all actions. **+ Only if** adds the first condition from the older list.
+- The last line says how often the rule happens. A tap changes between "only one time" and
+  "every time". A wait or a rule for each character comes from the text of the level, so a
+  tap on it opens that text and never loses the value.
+- A tap on the head of a rule marks the whole rule. **Remove** then takes the rule away as
+  one step of Undo.
+- The rules stand in the order in which the game runs them. The number for this order is
+  not on the screen. Rules from the cards keep the normal number, and no card changes a
+  number that a level has. The Text workspace still shows and changes it.
+- A name of a player stands in quotes, because no language can know its article. A name
+  is its ID without technical parts: `zone.castle-road` reads "castle road". Long names are
+  cut, but never the words around them.
+
+Some parts of a rule cannot change on the cards yet: variables, counters, "not", "one of
+these", chance, timers, sequences, the journal, secret goals, and effects. Such a part is a
+grey card with a plain sentence, for example "the count of "berries found" is 3". It is
+never left out, and other cards can move past it. It has only **Text**, which opens the text
+of the level, and **Remove**. It has no **Change**, because another kind of card would drop
+everything inside without a word. When it is marked, it also shows what is inside. When a
+whole rule has such a card, Ivvy says before Remove that these parts go too.
+
+When a thing, a goal, or the words of a card were deleted, the card says that it is gone.
+**Choose** then replaces exactly that part. For a talk, **Words** writes a new first sentence.
+It repairs every place that names the deleted words, also the character. A
+grey card says so also when one of its things is gone. It keeps **Text** and the rows
+inside, because the part can hold more than the missing thing.
+
+**Words on a card.** The sentences open in the place of the rules, with the same field and
+buttons as on the Say side. **Back to the rule** or X ends this. When the rule is about a
+talk to a character, the words are the ones of the character, so both places change. For
+every other card, the words can also stand somewhere else: with a character, in another
+rule, in a sequence, inside a chance, or in a second card of the same rule. Then the first
+change gives this card its own copy, and the other place keeps the old words. A line says so
+before and after this change, and Ivvy repeats it. The text, the copy, and the changed rule
+are one step of Undo. Words that a removed card showed stay in the level, because the
+Text workspace can still use them. **Known limit:** a card can no longer point to the words
+of another talk. Only the Text workspace can do that.
+
+**A new rule.** **+ New rule** is the first row on the Rules side of a thing. The editor asks
+"How does the rule begin?" and then "What happens then?". A question with only one answer is
+left out. The answers are cards with the same words as in the finished rule.
+
+- The first question offers only what the game does with this kind of thing. A character
+  begins with a talk, a mechanism with its use, an enemy with its defeat, an area with going
+  in or out, and an item with getting it. A mechanism that nobody can use, a friend that
+  follows the player, a start, and a checkpoint begin no rule. Their button is grey, and
+  a tap on it says so.
+- For now, a new rule always shows words. In a talk, the character itself speaks, with the
+  words that it already has. In every other rule, the first answer is "I read something",
+  which has no speaker, and then come the characters of the level.
+- A character has one talk rule here. When it has one already, the button goes to it, also
+  when that rule has a condition. **Known limit:** "with the lantern Nia says this, and
+  without it that" needs a second talk rule, which only the Text workspace can add.
+- The game reports an area for everyone who goes in or out, also for a character that stands
+  there at the start. So a new rule about an area, and one from **Connect**, has the
+  condition that the player did it. "I walk into" on the first card says this, and the
+  condition has no card of its own. Without it, the card says "somebody walks into". When
+  **Change** gives the rule another beginning, this condition goes or comes with the area.
+- A talk happens every time, and every other new rule happens one time. The last line of the
+  rule changes this.
+- An item starts a rule for every item of its kind. So this rule stands under **Other
+  rules**, and Ivvy says so.
+- The level changes only with the last answer. The words and the rule are then one step of
+  Undo, and the sentences open. **Back to the rule**, X, Undo, Redo, Save, Play, and another
+  thing drop the open questions and change nothing else.
+
+`EditorNewRule` has the answers and makes the commands from them.
+
+**Other rules.** A rule can name no thing at all, for example "when I get the lantern". It
+can also lose its last thing, when that thing is deleted. The last row of the list then
+opens the page **Other rules**, with the number of these rules. The cards work as on the
+Rules side. So each rule is either on the cards of its things or on this page, never on
+both and never on neither. Only a rule whose thing was deleted has a card that says
+so. When **Choose** gives such a rule a new thing, the screen goes with it to the card of
+this thing. After a delete, Ivvy says when a rule went to this page.
+
+The words for a state, such as "opens" for `open`, are data in `locales/ui.json`. A state
+without words of its own reads `"gate" changes to: half asleep`.
+
+The checks read every shipped level, show it as cards in both languages, and compare the
+bytes after it. The text fit puts every beginning, condition, and action together, also
+with the longest name.
+
+#### What a character says
+
+`EditorCharacterWords` turns one change of a sentence into one step of the history. So
+one Undo takes it back, and the card then shows the sentence that changed.
+
+- In a level with several languages, a change writes only the language of the screen. A
+  new sentence starts with the same words in every language.
+- Two characters of an older level can share their words. The first change gives the
+  changed character its own copy, so the other one keeps its text. Both stay separate,
+  also when they say the same again.
+- A rule of something else can show the own words of a character too. Then it shows the new
+  words, because the character still owns them. A change on the card of that rule makes the
+  copy; see [Rules as sentences](#rules-as-sentences).
+- The game shows the words that a rule names. So a new copy also goes into every rule about
+  a talk to this character, also when the rule does more, for example gives a berry.
+  **Known limit:** a sequence that such a rule calls keeps the old words, because rules of
+  other characters can call it too.
+- A typed sentence follows the rules of a typed name. X, another side, another
+  sentence, another thing, another tool, Undo, Save, and Play apply it first, and a
+  refused one stays in its field. Escape drops it. An empty field gives the old words
+  back, because a character always says something.
+- Delete and Duplicate also apply a typed sentence first. While a sentence is refused,
+  they do nothing, so Backspace cannot take the words away with their character. A
+  refused name does not stop them, because a name is quick to type again.
+- The fields for names and sentences have dark letters on a light surface, also while a
+  child types. The letters are as large as the ones on the buttons, because they are the
+  own words of the child. `drawEditorField` sets the colors and the size only for the
+  drawing of one field.
+- When the speech bubble of the game cannot show the whole sentence, a warning stands
+  below the field. The sentence is still kept. The smallest window decides, so the
+  words fit for every player.
+- The field takes up to 1023 bytes. A longer sentence from the Text workspace only shows
+  a hint to change it there.
+
+**Known limit:** only the mouse reaches the names, the sides, `<`, `>`, the field, Add,
+Remove, the rule cards, and X. The sizes of the plate for touch are not designed yet; the
+tests check its rows at the two mouse sizes. `haxe_c-xge.19.6.14` owns both, and also the
+simple choice of the other cards: until then, **Change**, **+ Only if**, and **something else**
+open the older list of all cards.
 
 The probe also checks that every pair of letters and surface in `EditorPalette` has a contrast of at
 least 4.5 to 1. The font test measures each word in both languages.
 
 The other approved drawings are the [small window](images/caxecraft-editor-build-800-es.jpg)
 and the [question about unsaved work](images/caxecraft-editor-unsaved-1280-en.jpg).
-Three drawings are planned and not built: [Things](images/caxecraft-editor-things-1280-en.jpg)
-as a page of pictures, a [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg),
-and the final [More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
-`haxe_c-xge.19.6.18`. Until then, the plain card and the older panels do that work.
+The [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg) is built in a
+plainer form: it has the sides Change, Say, and Rules, but not the line to the thing in the
+world (`haxe_c-xge.19.6.14`). Two drawings are planned and not built:
+[Things](images/caxecraft-editor-things-1280-en.jpg) as a page of pictures, and the final
+[More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
+`haxe_c-xge.19.6.18`. Until then, the older panels do that work.
 
 ### Pointer, keys, and controller
 
@@ -500,7 +656,7 @@ The mouse is always free. No click captures it, so every button works at once.
 - `B` opens and closes Things, and `T` opens and closes Text. In Things, use
   left/right to change the category, up/down to choose a row, Enter to use it,
   and Tab to enter or leave the search text.
-- While a name is typed, Enter applies it and Escape puts the old name back; other
+- While a name or a sentence is typed, Enter applies it and Escape puts the old one back; other
   keys stay with the text and press no button. A click in the world only ends the
   typing.
 
@@ -585,9 +741,11 @@ exact typed diagnostics if it is not playable.
 
 `ScenarioWriter` provides the deterministic byte spelling used for in-memory
 draft copies as well as valid saved scenarios. Structural serialization alone
-does not declare a draft playable. Persistence must first pass
-`ScenarioValidator`; the future native persistence layer then owns temporary
-files, flushing, atomic replacement, and cleanup.
+does not declare a draft playable: only `ScenarioValidator` does. Play and Apply +
+Format run it. A child can save an unfinished world: Save only makes sure that the
+file opens again, and `CreatorWorldStore` then writes it, as
+[My Worlds](#my-worlds-the-players-own-levels) describes. Saving a package level
+through the local command process is stricter and refuses a level that is not valid.
 
 ## Exact undo and redo
 
@@ -693,15 +851,13 @@ event source -> conditions -> ordered actions
 
 A spatial volume is one event source. The world view can place, name, resize,
 duplicate, and select its visible gizmo. Selecting any world object shows the
-localized WHEN/IF/DO cards for every rule whose visible card tree names that
-object, including references inside nested predicates and weighted actions.
-Only trigger volumes show zone connection and overlap controls. The current
-compact controls can switch enter/leave, replace a condition with a picked
-event actor or `Always`, insert a picked-object `Spawn` action, switch `Spawn`
-and `Despawn`, reorder or remove actions, and replace compatible object
-references by selecting the object in the world. The renderer-independent
-command also supports replacing any closed event, predicate, or admitted action
-plus changing priority and repeat policy. Every gesture commits the ordinary `PutRule`
+sentences of every rule that names that object, including references inside
+nested predicates and weighted actions; see [Rules as sentences](#rules-as-sentences).
+Only trigger volumes show zone connection and overlap controls. The cards can
+replace an event, a condition, or an action, add and remove them, reorder
+actions, and replace an object by selecting another one in the world. The
+renderer-independent command can also change the priority, which the cards
+leave alone. Every gesture commits the ordinary `PutRule`
 command, so Undo, Redo, validation, save, and Advanced mode observe the same
 CaxeFlow data. A world-pick gesture records the document revision and rejects a
 stale target instead of applying it to a changed card.
@@ -721,13 +877,13 @@ returns. When a rule stops the rules, Test Play names that rule and the reason i
 simple words, and Ivvy repeats it in the editor after the test. The
 next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
 registry-driven field forms with filters and enabled controls remain planned
-work. The current screen is a complete minimal spatial rule editor, not yet the
-complete child-facing card library.
+work. The rules read as sentences, but the list that offers a new card is still the
+complete technical one.
 
 The same typed draft has three authoring depths. **Guided** mode uses large
 icon-and-sentence cards, templates, and world picking. **Advanced visual** mode
-now reveals nested predicates, rule priority, repeat/cooldown timing, and exact
-weighted-branch weights while preserving those cards. Event-context predicates,
+now reveals nested predicates and exact weighted-branch weights while preserving
+those cards. Event-context predicates,
 variable and sequence references, and scheduled sequence timing use the same
 registry-backed card sentences and typed pickers. The Advanced declaration view
 can add, edit, rename, and safely remove typed variables and reusable sequences.
@@ -745,7 +901,8 @@ an editor draft and cannot replace the last playable scenario. “Text script”
 therefore means the data-only CaxeFlow language, not arbitrary Haxe, C, Lua,
 shell commands, file access, or native callbacks.
 
-Starting a cutscene is one possible action, not a privileged trigger. Its
+Starting a cutscene will be one possible action, not a privileged trigger; no such
+action exists yet. Its
 focused editor will arrange named camera anchors, actor staging markers,
 ordered beats, limited parallel movement/camera/audio lanes, localized cards,
 fades, choices, and persistent CaxeFlow changes. Normal and skip previews must

@@ -57,15 +57,12 @@ class CPrimitiveTypeMapper {
 				final definition = reference.get();
 				mapType(TypeTools.applyTypeParameters(definition.type, definition.params, parameters), profile);
 			case TAbstract(reference, parameters):
-				mapAbstract(reference.get(), parameters, profile);
+				mapAbstract(CDeclarationFacts.ofAbstract(reference).path, parameters, profile);
 			case TInst(reference, _):
-				final classType = reference.get();
-				switch classType.kind {
-					case KTypeParameter(_): CTUnsupported('unresolved type parameter `${qualifiedName(classType)}`');
-					case _: CTReference(qualifiedName(classType), false);
-				}
+				final declaration = CDeclarationFacts.ofClass(reference);
+				declaration.isTypeParameter ? CTUnsupported("unresolved type parameter `" + declaration.path + "`") : CTReference(declaration.path, false);
 			case TEnum(reference, _):
-				CTUnsupported('enum `${reference.toString()}` awaits its representation-selection pass');
+				CTUnsupported("enum `" + reference.toString() + "` awaits its representation-selection pass");
 			case TFun(_, _):
 				CTUnsupported("function values await closure/function representation lowering");
 			case TAnonymous(_):
@@ -75,8 +72,7 @@ class CPrimitiveTypeMapper {
 		};
 	}
 
-	static function mapAbstract(abstractType:AbstractType, parameters:Array<Type>, profile:CProfile):CTypedSourceType {
-		final identity = qualifiedName(abstractType);
+	static function mapAbstract(identity:String, parameters:Array<Type>, profile:CProfile):CTypedSourceType {
 		if (identity == "Null") {
 			if (parameters.length != 1) {
 				return CTUnsupported("Null must have exactly one type argument");
@@ -88,11 +84,11 @@ class CPrimitiveTypeMapper {
 		if (sourceType != null) {
 			return mappingResult(CPrimitiveSemantics.mapping(profile, sourceType, CPNonNullable));
 		}
-		if (abstractType.pack.length == 1 && abstractType.pack[0] == "c" && isNativePointer(abstractType.name)) {
+		if (isNativePointer(identity)) {
 			if (parameters.length != 1) {
 				return CTUnsupported('$identity must have exactly one pointee type');
 			}
-			return CTNativePointer(TypeTools.toString(parameters[0]), abstractType.name == "NullablePtr");
+			return CTNativePointer(TypeTools.toString(parameters[0]), identity == "c.NullablePtr");
 		}
 		return CTUnsupported('abstract `$identity` is not an admitted primitive or native pointer contract');
 	}
@@ -141,12 +137,12 @@ class CPrimitiveTypeMapper {
 		}
 	}
 
-	static function isNativePointer(name:String):Bool {
-		return name == "Ptr" || name == "ConstPtr" || name == "Ref" || name == "ConstRef" || name == "NullablePtr";
+	static function isNativePointer(identity:String):Bool {
+		return switch identity {
+			case "c.Ptr" | "c.ConstPtr" | "c.Ref" | "c.ConstRef" | "c.NullablePtr": true;
+			case _: false;
+		};
 	}
-
-	static function qualifiedName(base:BaseType):String
-		return base.pack.concat([base.name]).join(".");
 }
 #else
 class CPrimitiveTypeMapper {}

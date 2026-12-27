@@ -127,7 +127,7 @@ class HxcIROwnedChildFlow {
 		// exposure's block table by the same slot numbers, so both must be the
 		// one block graph (internal invariant; never reached from input).
 		if (exposure.graph != flow.graph)
-			throw new haxe.Exception('owned-child flow in `${fn.id}`: the exposure and the control-flow facts use different block graphs');
+			throw new haxe.Exception("owned-child flow in `" + fn.id + "`: the exposure and the control-flow facts use different block graphs");
 		final solved = new OwnedChildProblem(fn, exposure.graph, new OwnedChildLocals(fn));
 		solveForward(flow.graph, solved, IRFSAcyclicCut);
 		solved.reconstructUnreachable();

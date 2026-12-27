@@ -68,16 +68,21 @@ class ReflaxeOutputWriter {
 			// immutable here. Hashing the complete content again therefore cannot
 			// discover an intervening typed mutation.
 			if (previous == file.relativePath) {
-				fail('duplicate generated artifact path `${file.relativePath}`', [file.relativePath]);
+				fail("duplicate generated artifact path `" + file.relativePath + "`", [file.relativePath]);
 			}
 			previous = file.relativePath;
 			validateExistingPrefixes(destination, root, file.relativePath);
 			final target = Path.join([destination, file.relativePath]);
 			if (FileSystem.exists(target) && !owned.exists(file.relativePath)) {
-				fail('refusing to overwrite existing file not listed in `${GeneratedFile.OWNERSHIP_MANIFEST}`: `${file.relativePath}`', [file.relativePath]);
+				fail("refusing to overwrite existing file not listed in `"
+					+ GeneratedFile.OWNERSHIP_MANIFEST
+					+ "`: `"
+					+ file.relativePath
+					+ "`",
+					[file.relativePath]);
 			}
 			if (FileSystem.exists(target) && FileSystem.isDirectory(target)) {
-				fail('generated artifact path is an existing directory: `${file.relativePath}`', [file.relativePath]);
+				fail("generated artifact path is an existing directory: `" + file.relativePath + "`", [file.relativePath]);
 			}
 		}
 
@@ -97,7 +102,7 @@ class ReflaxeOutputWriter {
 		}
 		validateExistingPrefixes(outputDir, root, GeneratedFile.OWNERSHIP_MANIFEST);
 		if (FileSystem.isDirectory(metadataPath)) {
-			fail('Reflaxe ownership manifest is a directory: `${GeneratedFile.OWNERSHIP_MANIFEST}`');
+			fail("Reflaxe ownership manifest is a directory: `" + GeneratedFile.OWNERSHIP_MANIFEST + "`");
 		}
 		final metadata = decodeOwnershipMetadata(metadataPath);
 		for (path in metadata.filesGenerated) {
@@ -127,13 +132,13 @@ class ReflaxeOutputWriter {
 				|| metadata.id < 0
 				|| !Std.isOfType(metadata.wasCached, Bool)
 				|| !Std.isOfType(metadata.filesGenerated, Array)) {
-				fail('Reflaxe ownership manifest has an invalid schema: `${GeneratedFile.OWNERSHIP_MANIFEST}`');
+				fail("Reflaxe ownership manifest has an invalid schema: `" + GeneratedFile.OWNERSHIP_MANIFEST + "`");
 			}
 			return metadata;
 		} catch (error:ProjectEmissionError) {
 			throw error;
 		} catch (_:haxe.Exception) {
-			throw new ProjectEmissionError('Reflaxe ownership manifest is not valid schema-1 JSON: `${GeneratedFile.OWNERSHIP_MANIFEST}`');
+			throw new ProjectEmissionError("Reflaxe ownership manifest is not valid schema-1 JSON: `" + GeneratedFile.OWNERSHIP_MANIFEST + "`");
 		}
 	}
 

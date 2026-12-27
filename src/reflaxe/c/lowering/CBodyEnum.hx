@@ -16,6 +16,7 @@ import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeArgument;
 import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeCanonicalizer;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CDeclarationFacts;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveTypes;
 
@@ -448,16 +449,24 @@ class CBodyEnumRegistry {
 
 	public function require(reference:Ref<EnumType>, parameters:Array<Type>, position:Position, ownerModule:String, ownerSourcePath:String,
 			fail:(Position, String) -> Void, node:String):CPreparedBodyEnumInstance {
-		final definition = reference.get();
-		if (definition.isExtern) {
-			return rejected(fail, position, '$node:extern-enum:${enumPath(definition)}');
+		final declaration = CDeclarationFacts.ofEnum(reference);
+		final path = declaration.path;
+		if (declaration.isExtern) {
+			return rejected(fail, position, '$node:extern-enum:$path');
 		}
-		if (definition.params.length != parameters.length) {
-			return rejected(fail, position, '$node:enum-argument-count:${enumPath(definition)}:${parameters.length}-for-${definition.params.length}');
+		if (declaration.parameterCount != parameters.length) {
+			return rejected(fail, position, ""
+				+ node
+				+ ":enum-argument-count:"
+				+ path
+				+ ":"
+				+ parameters.length
+				+ "-for-"
+				+ declaration.parameterCount);
 		}
 		// Keep validation above the lookup and retain every use site's source range.
 		// Generic arguments still use full canonicalization before instance reuse.
-		final nonGenericPath = parameters.length == 0 ? enumPath(definition) : null;
+		final nonGenericPath = parameters.length == 0 ? path : null;
 		if (nonGenericPath != null) {
 			final known = byNonGenericPath.get(nonGenericPath);
 			if (known != null) {
@@ -468,18 +477,18 @@ class CBodyEnumRegistry {
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 		final typeArguments = parameters.map(parameter -> canonicalizer.normalize(parameter, position, fail, '$node.type-argument'));
 		final argumentKeys = typeArguments.map(argument -> argument.key);
-		final shapeKey = CGenericSpecializationContract.enumInstanceKey(enumPath(definition), argumentKeys);
+		final shapeKey = CGenericSpecializationContract.enumInstanceKey(path, argumentKeys);
 		final reason = HaxeSourceSpan.fromPosition(position, ownerSourcePath);
 		final existing = byShape.get(shapeKey);
 		if (existing != null) {
 			existing.addReason(reason);
 			return existing;
 		}
-		if (definition.params.length > 0 && genericSpecializationCount >= MAX_GENERIC_ENUM_SPECIALIZATIONS) {
-			return rejected(fail, position,
-				'$node:generic-enum-specialization-budget:$MAX_GENERIC_ENUM_SPECIALIZATIONS:expanding-or-excessive:${enumPath(definition)}');
+		if (declaration.parameterCount > 0 && genericSpecializationCount >= MAX_GENERIC_ENUM_SPECIALIZATIONS) {
+			return rejected(fail, position, '$node:generic-enum-specialization-budget:$MAX_GENERIC_ENUM_SPECIALIZATIONS:expanding-or-excessive:$path');
 		}
-		final path = enumPath(definition);
+		// Only a new instance needs the constructors, so only it copies the declaration.
+		final definition = reference.get();
 		preparationDepth++;
 		final digest = Sha256.encode(shapeKey);
 		final priorShape = shapeKeysByDigest.get(digest);
@@ -494,7 +503,7 @@ class CBodyEnumRegistry {
 			if (value.spanElement() != null)
 				return rejected(fail, position, '$node.type-argument:borrowed-span-escape');
 			if (value.irType == IRTVoid) {
-				return rejected(fail, position, '$node:unsupported-enum-type-argument:${value.cSpelling}');
+				return rejected(fail, position, "" + node + ":unsupported-enum-type-argument:" + value.cSpelling);
 			}
 			value;
 		});
@@ -556,16 +565,31 @@ class CBodyEnumRegistry {
 			final tagCase = new CPreparedBodyEnumCase(caseName, field.index, caseSource, discriminantRequest, payloadStructRequest, unionMemberRequest);
 			for (index in 0...constructor.arguments.length) {
 				final argument = constructor.arguments[index];
-				final valueType = resolveValue(argument.type, field.pos, definition.module, sourcePath, fail, '$node.$caseName.${argument.name}');
+				final valueType = resolveValue(argument.type, field.pos, definition.module, sourcePath, fail, ""
+					+ node
+					+ "."
+					+ caseName
+					+ "."
+					+ argument.name);
 				// A payload enum becomes a C tag plus shared union storage. Before a
 				// reference enters that storage, its prepared value category must tell
 				// generated copy and destroy helpers exactly how to keep the active
 				// payload alive. Being represented as a C pointer is not enough.
-				validateReferencePayloadPolicy(valueType, argument.type, field.pos, fail, '$node.$caseName.${argument.name}');
+				validateReferencePayloadPolicy(valueType, argument.type, field.pos, fail, "" + node + "." + caseName + "." + argument.name);
 				if (valueType.spanElement() != null)
-					return rejected(fail, field.pos, '$node.$caseName.${argument.name}:borrowed-span-payload-escape');
+					return rejected(fail, field.pos, "" + node + "." + caseName + "." + argument.name + ":borrowed-span-payload-escape");
 				if (valueType.irType == IRTVoid) {
-					return rejected(fail, field.pos, '$node:unsupported-payload:$path.$caseName.${argument.name}:${valueType.cSpelling}');
+					return rejected(fail, field.pos,
+						""
+						+ node
+						+ ":unsupported-payload:"
+						+ path
+						+ "."
+						+ caseName
+						+ "."
+						+ argument.name
+						+ ":"
+						+ valueType.cSpelling);
 				}
 				final request = new CSymbolRequest(CSKField, symbolRoot.concat(["case", caseName, "payload", argument.name]),
 					CNSMember('case.enum.$digest.$caseName'), CSVInternal, null, [], argumentKeys, index, [argument.name]);
@@ -622,9 +646,9 @@ class CBodyEnumRegistry {
 			case CBVKStaticString(_) | CBVKManagedString(_) | CBVKArray(_) | CBVKBytes(_) | CBVKOwnedClass(_) | CBVKClass(_, _):
 				return;
 			case CBVKIterator(_) | CBVKIntMap(_) | CBVKStringMap(_) | CBVKTypedMap(_):
-				rejected(fail, position, '$node:reference-policy-not-admitted:${valueType.cSpelling}');
+				rejected(fail, position, "" + node + ":reference-policy-not-admitted:" + valueType.cSpelling);
 			case CBVKInterface(_):
-				rejected(fail, position, '$node:reference-policy-not-admitted:${valueType.cSpelling}');
+				rejected(fail, position, "" + node + ":reference-policy-not-admitted:" + valueType.cSpelling);
 			case CBVKCString:
 				rejected(fail, position, '$node:borrowed-c-string-payload-escape');
 			case CBVKCStringRef:
@@ -649,9 +673,9 @@ class CBodyEnumRegistry {
 	function rejectDirectReference(type:Type, position:Position, fail:(Position, String) -> Void, node:String):Void {
 		switch CPrimitiveTypeMapper.map(type, context.profile) {
 			case CTReference(identity, nullable):
-				rejected(fail, position, '$node:reference-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":reference-" + identity + "-" + (nullable ? "nullable" : "non-null"));
 			case CTNativePointer(identity, nullable):
-				rejected(fail, position, '$node:native-pointer-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":native-pointer-" + identity + "-" + (nullable ? "nullable" : "non-null"));
 			case CTPrimitive(_) | CTUnsupported(_):
 		}
 	}
@@ -878,7 +902,7 @@ class CBodyEnumRegistry {
 		for (name in definition.names) {
 			final field = definition.constructs.get(name);
 			if (field == null)
-				return rejected(fail, position, '$node:enum-constructor-missing:${enumPath(definition)}.$name');
+				return rejected(fail, position, "" + node + ":enum-constructor-missing:" + enumPath(definition) + "." + name);
 			if (constructorSignature(definition, parameters, field, fail, node).arguments.length > 0)
 				return true;
 		}
@@ -894,7 +918,7 @@ class CBodyEnumRegistry {
 					result: result
 				};
 			case TEnum(_, _): {arguments: [], result: applied};
-			case _: rejected(fail, field.pos, '$node:invalid-enum-constructor-type:${enumPath(definition)}.${field.name}');
+			case _: rejected(fail, field.pos, "" + node + ":invalid-enum-constructor-type:" + enumPath(definition) + "." + field.name);
 		};
 	}
 

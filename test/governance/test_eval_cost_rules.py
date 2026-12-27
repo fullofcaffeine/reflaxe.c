@@ -12,6 +12,11 @@ This guard scans the compiler sources for an `ObjectMap` type, construction,
 or import, and for a `Map` whose key is one of Haxe's typed-AST object types.
 The compiler's own lowering of user `ObjectMap` values only mentions the name
 in comments and strings, which the patterns below do not match.
+
+A second guard refuses braced inserts, 'x ${name}', in the compiler sources
+(haxe_c-wlap.15). For each one the pinned Haxe reads padding up to the place of
+the insert, so its cost grows with the text before it in the file. The inserts
+in this directory took more than half of the instructions of a small build.
 """
 
 from __future__ import annotations
@@ -31,6 +36,25 @@ OBJECT_KEYED_MAP = re.compile(
     r"\bMap\s*<\s*(?:ClassType|EnumType|AbstractType|DefType|ClassField|EnumField|TVar|TypedExpr|TFunc|"
     r"Ref\s*<[^<>]*>|Type)\s*,"
 )
+
+# A comment, a regular expression or a string: whichever starts first wins, so a
+# quote inside a comment does not open a string.
+COMMENT_OR_LITERAL = re.compile(
+    r"/\*.*?\*/|//[^\n]*|~/(?:\\.|[^/\\\n])*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", re.S
+)
+
+# `${` in a single-quoted string. `$$` is a plain dollar sign, so `$${` is no insert.
+BRACED_INSERT = re.compile(r"(?<!\$)(?:\$\$)*\$\{")
+
+
+def braced_inserts(text: str) -> list[int]:
+    """Line numbers of the single-quoted strings that contain a braced insert."""
+
+    return [
+        text.count("\n", 0, match.start()) + 1
+        for match in COMMENT_OR_LITERAL.finditer(text)
+        if match[0][0] == "'" and BRACED_INSERT.search(match[0])
+    ]
 
 
 def strip_comments_and_strings(text: str) -> str:
@@ -83,6 +107,25 @@ class EvalCostRuleTests(unittest.TestCase):
         ):
             code = strip_comments_and_strings(sample)
             self.assertFalse(OBJECT_MAP.search(code) or OBJECT_KEYED_MAP.search(code), sample)
+
+    def test_compiler_code_has_no_braced_inserts(self) -> None:
+        found = [
+            f"{path.relative_to(ROOT).as_posix()}:{number}"
+            for path in sorted((ROOT / "src").rglob("*.hx"))
+            for number in braced_inserts(path.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual(
+            found,
+            [],
+            "write \"x \" + name instead of 'x ${name}' in src: each braced insert slows every build "
+            "($name without braces is free; docs/test-performance.md, Eval cost rules)",
+        )
+
+    def test_braced_insert_guard_reads_strings_only(self) -> None:
+        for sample in ("'a${b}'", "'${b}'", "'$$${b}'", "// it's\nf('a${b}')", "'${f('x')}'"):
+            self.assertEqual(len(braced_inserts(sample)[:1]), 1, sample)
+        for sample in ("'a$b'", "'$${b}'", '"${b}"', "// 'a${b}'", "/* 'a${b}' */", "~/'${b}/"):
+            self.assertEqual(braced_inserts(sample), [], sample)
 
 
 if __name__ == "__main__":

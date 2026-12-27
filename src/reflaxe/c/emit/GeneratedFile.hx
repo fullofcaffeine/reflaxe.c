@@ -93,7 +93,7 @@ class GeneratedFile {
 			fail('generated text must contain neither NUL bytes nor non-canonical CR line endings: `$relativePath`', [relativePath]);
 		}
 		if (!isKnownKind(kind)) {
-			fail('generated artifact `$relativePath` has an unknown kind `${Std.string(kind)}`', [relativePath]);
+			fail("generated artifact `" + relativePath + "` has an unknown kind `" + Std.string(kind) + "`", [relativePath]);
 		}
 		this.relativePath = relativePath;
 		this.contents = contents;
@@ -121,12 +121,12 @@ class GeneratedFile {
 		switch provenance.production {
 			case CompiledProgram:
 				if ((kind != PublicHeader && kind != PrivateHeader && kind != Source) || sourcePath != null || sourceSha256 != null) {
-					fail('compiled-program provenance does not match artifact `$relativePath` kind `${Std.string(kind)}`', [relativePath]);
+					fail("compiled-program provenance does not match artifact `" + relativePath + "` kind `" + Std.string(kind) + "`", [relativePath]);
 				}
 				return {production: GeneratedFileProduction.CompiledProgram};
 			case CompilerSidecar:
 				if (isPayloadKind(kind) || sourcePath != null || sourceSha256 != null) {
-					fail('compiler-sidecar provenance does not match artifact `$relativePath` kind `${Std.string(kind)}`', [relativePath]);
+					fail("compiler-sidecar provenance does not match artifact `" + relativePath + "` kind `" + Std.string(kind) + "`", [relativePath]);
 				}
 				return {production: GeneratedFileProduction.CompilerSidecar};
 			case RepositoryCopy:
@@ -148,7 +148,12 @@ class GeneratedFile {
 					sourceSha256: exactSourceSha256
 				};
 			case _:
-				return invalid('generated artifact `$relativePath` has unknown production provenance `${Std.string(provenance.production)}`', [relativePath]);
+				return invalid("generated artifact `"
+					+ relativePath
+					+ "` has unknown production provenance `"
+					+ Std.string(provenance.production)
+					+ "`",
+					[relativePath]);
 		}
 	}
 

@@ -2,6 +2,7 @@ package caxecraft.editor;
 
 import caxecraft.editor.EditorTypes.EditorCommand;
 import caxecraft.scenario.CaxeFlow.FlowAction;
+import caxecraft.scenario.CaxeFlow.FlowChoice;
 import caxecraft.scenario.CaxeFlow.FlowRule;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.Scenario;
@@ -141,6 +142,85 @@ private function opensOnlyTalk(rule:FlowRule, character:ScenarioId, words:Scenar
 		case ShowDialogue(dialogue): dialogue.text() == words.text();
 		case _: false;
 	};
+}
+
+/**
+	Return every rule about a talk to this character that shows `before`, changed to `after`.
+
+	The game shows the words that the rule names, and not the words that the character
+	names. A rule can also do more than show words, for example give a berry. So a new
+	copy of the words must go into each of these rules, or the game says the old ones.
+
+	A sequence stays as it is, because rules of other characters can call it too.
+**/
+function talkRulesWithWords(character:ScenarioId, before:ScenarioId, after:ScenarioId, scenario:Scenario):Array<EditorCommand> {
+	final commands:Array<EditorCommand> = [];
+	for (rule in scenario.flow.rules) {
+		final talks = switch rule.event {
+			case Interact(id): id.text() == character.text();
+			case _: false;
+		};
+		if (talks && opensTalk(rule.actions, before))
+			commands.push(PutRule({
+				id: rule.id,
+				priority: rule.priority,
+				repeat: rule.repeat,
+				event: rule.event,
+				predicate: rule.predicate,
+				actions: actionsWithWords(rule.actions, before, after)
+			}));
+	}
+	return commands;
+}
+
+/** Copy these actions with other words, also inside weighted choices. */
+private function actionsWithWords(actions:Array<FlowAction>, before:ScenarioId, after:ScenarioId):Array<FlowAction> {
+	final changed:Array<FlowAction> = [];
+	for (action in actions)
+		switch action {
+			case ShowDialogue(dialogue) if (dialogue.text() == before.text()):
+				changed.push(ShowDialogue(after));
+			case ChooseSeeded(seed, choices):
+				final others:Array<FlowChoice> = [];
+				for (choice in choices) {
+					final other:FlowChoice = {weight: choice.weight, actions: actionsWithWords(choice.actions, before, after)};
+					others.push(other);
+				}
+				changed.push(ChooseSeeded(seed, others));
+			case _:
+				changed.push(action);
+		}
+	return changed;
+}
+
+/** Count every place that shows these words: characters, rules, sequences, and chances. */
+function talkUses(words:ScenarioId, scenario:Scenario):Int {
+	var count = 0;
+	for (object in scenario.objects)
+		switch object.placement {
+			case Npc(_, dialogue, _) if (dialogue.text() == words.text()):
+				count++;
+			case _:
+		}
+	for (rule in scenario.flow.rules)
+		count += countTalk(rule.actions, words);
+	for (sequence in scenario.flow.sequences)
+		count += countTalk(sequence.actions, words);
+	return count;
+}
+
+private function countTalk(actions:Array<FlowAction>, words:ScenarioId):Int {
+	var count = 0;
+	for (action in actions)
+		switch action {
+			case ShowDialogue(dialogue) if (dialogue.text() == words.text()):
+				count++;
+			case ChooseSeeded(_, choices):
+				for (choice in choices)
+					count += countTalk(choice.actions, words);
+			case _:
+		}
+	return count;
 }
 
 /** Look for these words in the actions, also inside weighted choices. */

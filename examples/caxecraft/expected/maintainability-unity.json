@@ -60,11 +60,11 @@
   "inputs": [
     {
       "path": "include/hxc/program.h",
-      "sha256": "818255db8bcf78a3ae2059c1613a1c925aca0eb6b995bfc74ecd3916791300cc"
+      "sha256": "a8db1cf1c23965ad85ab0661433808234595149b53ccabb986a0a3cdcdc3b72a"
     },
     {
       "path": "src/program.c",
-      "sha256": "f40e3f84eee31fb718bdcb3d457cff8334867f9a63241909f21421f4a474474f"
+      "sha256": "2a22afa67b4e5659718ff46ddce28427a7b9bcb9d2e3008ab707321a3b25d788"
     }
   ],
   "summary": {
@@ -128,7 +128,7 @@
   "files": [
     {
       "path": "include/hxc/program.h",
-      "sha256": "818255db8bcf78a3ae2059c1613a1c925aca0eb6b995bfc74ecd3916791300cc",
+      "sha256": "a8db1cf1c23965ad85ab0661433808234595149b53ccabb986a0a3cdcdc3b72a",
       "owner": {
         "kind": "compiler-support",
         "modulePath": null,
@@ -140,7 +140,7 @@
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 681,
+      "identifierCount": 685,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
@@ -407,7 +407,7 @@
     },
     {
       "path": "src/program.c",
-      "sha256": "f40e3f84eee31fb718bdcb3d457cff8334867f9a63241909f21421f4a474474f",
+      "sha256": "2a22afa67b4e5659718ff46ddce28427a7b9bcb9d2e3008ab707321a3b25d788",
       "owner": {
         "kind": "amalgamation",
         "modulePath": null,
@@ -419,7 +419,7 @@
       "mappedPathCount": 0,
       "mappedPaths": [],
       "lineDirectives": [],
-      "identifierCount": 5372,
+      "identifierCount": 5379,
       "maxIdentifier": {
         "name": "hxc_caxecraft_domain_CharacterPhysics_resolveVelocity",
         "bytes": 53,
@@ -718,17 +718,17 @@
             "modulePath": "caxecraft.domain.VoxelRaycast",
             "source": {
               "path": "caxecraft/domain/VoxelRaycast.hx",
-              "startLine": 90,
+              "startLine": 94,
               "startColumn": 2,
-              "endLine": 92,
+              "endLine": 96,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/VoxelRaycast.hx",
-            "startLine": 90,
+            "startLine": 94,
             "startColumn": 2,
-            "endLine": 92,
+            "endLine": 96,
             "endColumn": 3
           },
           "startLine": 415,
@@ -753,17 +753,17 @@
             "modulePath": "caxecraft.domain.VoxelRaycast",
             "source": {
               "path": "caxecraft/domain/VoxelRaycast.hx",
-              "startLine": 85,
+              "startLine": 89,
               "startColumn": 2,
-              "endLine": 88,
+              "endLine": 92,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/VoxelRaycast.hx",
-            "startLine": 85,
+            "startLine": 89,
             "startColumn": 2,
-            "endLine": 88,
+            "endLine": 92,
             "endColumn": 3
           },
           "startLine": 424,
@@ -788,17 +788,17 @@
             "modulePath": "caxecraft.domain.VoxelRaycast",
             "source": {
               "path": "caxecraft/domain/VoxelRaycast.hx",
-              "startLine": 94,
+              "startLine": 98,
               "startColumn": 2,
-              "endLine": 110,
+              "endLine": 114,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/VoxelRaycast.hx",
-            "startLine": 94,
+            "startLine": 98,
             "startColumn": 2,
-            "endLine": 110,
+            "endLine": 114,
             "endColumn": 3
           },
           "startLine": 434,
@@ -823,17 +823,17 @@
             "modulePath": "caxecraft.domain.VoxelRaycast",
             "source": {
               "path": "caxecraft/domain/VoxelRaycast.hx",
-              "startLine": 112,
+              "startLine": 116,
               "startColumn": 2,
-              "endLine": 127,
+              "endLine": 131,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/VoxelRaycast.hx",
-            "startLine": 112,
+            "startLine": 116,
             "startColumn": 2,
-            "endLine": 127,
+            "endLine": 131,
             "endColumn": 3
           },
           "startLine": 439,
@@ -858,17 +858,17 @@
             "modulePath": "caxecraft.domain.VoxelRaycast",
             "source": {
               "path": "caxecraft/domain/VoxelRaycast.hx",
-              "startLine": 15,
+              "startLine": 19,
               "startColumn": 2,
-              "endLine": 83,
+              "endLine": 87,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/VoxelRaycast.hx",
-            "startLine": 15,
+            "startLine": 19,
             "startColumn": 2,
-            "endLine": 83,
+            "endLine": 87,
             "endColumn": 3
           },
           "startLine": 444,
@@ -928,17 +928,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 176,
+              "startLine": 179,
               "startColumn": 2,
-              "endLine": 205,
+              "endLine": 208,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 176,
+            "startLine": 179,
             "startColumn": 2,
-            "endLine": 205,
+            "endLine": 208,
             "endColumn": 3
           },
           "startLine": 809,
@@ -963,17 +963,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 57,
+              "startLine": 60,
               "startColumn": 2,
-              "endLine": 59,
+              "endLine": 62,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 57,
+            "startLine": 60,
             "startColumn": 2,
-            "endLine": 59,
+            "endLine": 62,
             "endColumn": 3
           },
           "startLine": 896,
@@ -998,17 +998,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 68,
+              "startLine": 71,
               "startColumn": 2,
-              "endLine": 72,
+              "endLine": 75,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 68,
+            "startLine": 71,
             "startColumn": 2,
-            "endLine": 72,
+            "endLine": 75,
             "endColumn": 3
           },
           "startLine": 930,
@@ -1033,17 +1033,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 111,
+              "startLine": 114,
               "startColumn": 2,
-              "endLine": 116,
+              "endLine": 119,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 111,
+            "startLine": 114,
             "startColumn": 2,
-            "endLine": 116,
+            "endLine": 119,
             "endColumn": 3
           },
           "startLine": 940,
@@ -1068,17 +1068,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 104,
+              "startLine": 107,
               "startColumn": 2,
-              "endLine": 109,
+              "endLine": 112,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 104,
+            "startLine": 107,
             "startColumn": 2,
-            "endLine": 109,
+            "endLine": 112,
             "endColumn": 3
           },
           "startLine": 967,
@@ -1103,17 +1103,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 74,
+              "startLine": 77,
               "startColumn": 2,
-              "endLine": 87,
+              "endLine": 90,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 74,
+            "startLine": 77,
             "startColumn": 2,
-            "endLine": 87,
+            "endLine": 90,
             "endColumn": 3
           },
           "startLine": 994,
@@ -1138,17 +1138,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 89,
+              "startLine": 92,
               "startColumn": 2,
-              "endLine": 102,
+              "endLine": 105,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 89,
+            "startLine": 92,
             "startColumn": 2,
-            "endLine": 102,
+            "endLine": 105,
             "endColumn": 3
           },
           "startLine": 1045,
@@ -1173,17 +1173,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 166,
+              "startLine": 169,
               "startColumn": 2,
-              "endLine": 173,
+              "endLine": 176,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 166,
+            "startLine": 169,
             "startColumn": 2,
-            "endLine": 173,
+            "endLine": 176,
             "endColumn": 3
           },
           "startLine": 1092,
@@ -1208,17 +1208,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 131,
+              "startLine": 134,
               "startColumn": 2,
-              "endLine": 136,
+              "endLine": 139,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 131,
+            "startLine": 134,
             "startColumn": 2,
-            "endLine": 136,
+            "endLine": 139,
             "endColumn": 3
           },
           "startLine": 1130,
@@ -1243,17 +1243,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 157,
+              "startLine": 160,
               "startColumn": 2,
-              "endLine": 163,
+              "endLine": 166,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 157,
+            "startLine": 160,
             "startColumn": 2,
-            "endLine": 163,
+            "endLine": 166,
             "endColumn": 3
           },
           "startLine": 1147,
@@ -1278,17 +1278,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 139,
+              "startLine": 142,
               "startColumn": 2,
-              "endLine": 145,
+              "endLine": 148,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 139,
+            "startLine": 142,
             "startColumn": 2,
-            "endLine": 145,
+            "endLine": 148,
             "endColumn": 3
           },
           "startLine": 1181,
@@ -1313,17 +1313,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 239,
+              "startLine": 242,
               "startColumn": 2,
-              "endLine": 247,
+              "endLine": 250,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 239,
+            "startLine": 242,
             "startColumn": 2,
-            "endLine": 247,
+            "endLine": 250,
             "endColumn": 3
           },
           "startLine": 1199,
@@ -1348,17 +1348,17 @@
             "modulePath": "caxecraft.domain.World",
             "source": {
               "path": "caxecraft/domain/World.hx",
-              "startLine": 249,
+              "startLine": 252,
               "startColumn": 2,
-              "endLine": 253,
+              "endLine": 256,
               "endColumn": 3
             }
           },
           "source": {
             "path": "caxecraft/domain/World.hx",
-            "startLine": 249,
+            "startLine": 252,
             "startColumn": 2,
-            "endLine": 253,
+            "endLine": 256,
             "endColumn": 3
           },
           "startLine": 1221,

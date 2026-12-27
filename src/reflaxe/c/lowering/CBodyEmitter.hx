@@ -710,7 +710,11 @@ class CBodyEmitter {
 	static function requireLocalsInScope(body:CStmt, state:CBodyEmissionState, fn:HxcIRFunction):CStmt {
 		final name = new CLocalScopeCheck().firstUseOutsideScope(body);
 		if (name != null)
-			fail('generated C for `${fn.id}` uses local `$name` outside the block that declares it; the Haxe source of the local is '
+			fail(("generated C for `"
+				+ fn.id
+				+ "` uses local `"
+				+ name
+				+ "` outside the block that declares it; the Haxe source of the local is ")
 				+ sourceOfCName(name, state, fn).stableForDiagnostic().display());
 		return body;
 	}
@@ -5567,7 +5571,7 @@ class CBodyEmitter {
 		switch type {
 			case IRTDynamic:
 				// Only the runtime knows whether this value refers to a collected object.
-				final object = new CIdentifier('${visitName.value}_dynamic_${dynamicTraceTemporaryCounter++}');
+				final object = new CIdentifier("" + visitName.value + "_dynamic_" + (dynamicTraceTemporaryCounter++));
 				statements.push(SBlock([
 					SDecl({
 						storage: [],
@@ -5586,7 +5590,7 @@ class CBodyEmitter {
 						SExpr(ECall(EIdentifier(visitName), [EIdentifier(contextName), EIdentifier(object)])), null)
 				]));
 			case IRTAtomic(element):
-				final temporaryName = new CIdentifier('${visitName.value}_atomic_${atomicTraceTemporaryCounter++}');
+				final temporaryName = new CIdentifier("" + visitName.value + "_atomic_" + (atomicTraceTemporaryCounter++));
 				final nested:Array<CStmt> = [];
 				appendManagedTraceStatements(nested, EIdentifier(temporaryName), element, visitName, contextName);
 				if (nested.length > 0) {
@@ -6886,7 +6890,7 @@ class CBodyEmitter {
 			} else if (fixedBody != null) {
 				EIdentifier(requireFunctionName(functionNames, fixedBody, thunk.id));
 			} else {
-				fail('dispatch adapter `${thunk.id}` has neither a body nor a class slot');
+				fail("dispatch adapter `" + thunk.id + "` has neither a body nor a class slot");
 			};
 			final call = ECall(implementation, arguments);
 			final statements:Array<CStmt> = switch thunk.slot.returnType {

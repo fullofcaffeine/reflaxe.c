@@ -60,7 +60,6 @@ enum abstract EditorFlowUiMessage(String) {
 	var DoMessage = "editor.flow.do";
 	var DocumentPickerMessage = "editor.flow.document-picker";
 	var DefinitionsMessage = "editor.flow.definitions";
-	var DeleteDefinitionMessage = "editor.flow.delete-definition";
 	var DoneMessage = "editor.flow.done";
 	var EditMessage = "editor.flow.edit";
 	var IfMessage = "editor.flow.if";
@@ -71,19 +70,9 @@ enum abstract EditorFlowUiMessage(String) {
 	var PlayerScopeMessage = "editor.flow.scope-player";
 	var PickObjectMessage = "editor.flow.pick-object";
 	var OverlapMessage = "editor.flow.overlap";
-	var PriorityMessage = "editor.flow.priority";
-	var RepeatCooldownMessage = "editor.flow.repeat-cooldown";
-	var RepeatCooldownPerActorMessage = "editor.flow.repeat-cooldown-per-actor";
-	var RepeatMessage = "editor.flow.repeat";
-	var RepeatOnceMessage = "editor.flow.repeat-once";
-	var RepeatOncePerActorMessage = "editor.flow.repeat-once-per-actor";
 	var QuestScopeMessage = "editor.flow.scope-quest";
 	var RenameMessage = "editor.flow.rename";
-	var SequencesMessage = "editor.flow.sequences";
-	var VariablesMessage = "editor.flow.variables";
 	var WhenMessage = "editor.flow.when";
-	var ToggleEnterLeaveMessage = "editor.flow.toggle-enter-leave";
-	var ToggleSpawnDespawnMessage = "editor.flow.toggle-spawn-despawn";
 	var UnavailableMessage = "editor.flow.unavailable";
 
 	/** Narrow one closed editor key to the catalog boundary. */
@@ -108,7 +97,6 @@ function allEditorFlowUiMessages():Array<EditorFlowUiMessage>
 		DoMessage,
 		DocumentPickerMessage,
 		DefinitionsMessage,
-		DeleteDefinitionMessage,
 		DoneMessage,
 		EditMessage,
 		IfMessage,
@@ -119,19 +107,9 @@ function allEditorFlowUiMessages():Array<EditorFlowUiMessage>
 		PickObjectMessage,
 		ParametersMessage,
 		PlayerScopeMessage,
-		PriorityMessage,
-		RepeatCooldownMessage,
-		RepeatCooldownPerActorMessage,
-		RepeatMessage,
-		RepeatOnceMessage,
-		RepeatOncePerActorMessage,
 		QuestScopeMessage,
 		RenameMessage,
-		SequencesMessage,
-		ToggleEnterLeaveMessage,
-		ToggleSpawnDespawnMessage,
 		UnavailableMessage,
-		VariablesMessage,
 		WhenMessage
 	];
 

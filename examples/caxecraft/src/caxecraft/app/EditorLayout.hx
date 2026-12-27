@@ -148,8 +148,18 @@ typedef EditorPicture = {
 	/** True while a place is chosen. Its rows push down everything below them. */
 	final placeChosen:Bool;
 
-	/** Rule cards of the chosen thing, or -1 while its rules do not show; see `flowCardCount`. */
+	/** Rule cards or sentences on the open side of the card, or -1 without them; see `cardRowCount`. */
 	final cards:Int;
+
+	/** The question of a new rule that shows. Two questions can have equally many answers. */
+	final question:EditorShownQuestion;
+}
+
+/** Which question of a new rule the plate shows. */
+enum abstract EditorShownQuestion(Int) {
+	var NoQuestion = 0;
+	var BeginningQuestion = 1;
+	var ResultQuestion = 2;
 }
 
 /** Places of the question about unsaved work. */
@@ -297,8 +307,10 @@ function editorBlockStrip(layout:EditorLayout, count:Int, chosen:Int):EditorBloc
  */
 function editorButtonText(button:HudRectangle, size:Int, withPicture:Bool):HudTextBox {
 	final picture = !withPicture ? 0 : button.height >= 50 ? 36 : 24;
-	final left = button.x + (withPicture ? picture + 16 : 8);
-	return textBox(left, button.y + Std.int((button.height - size) / 2) - 1, right(button) - 8 - left, size, size, size, false);
+	// A word alone stands in the middle, so it needs less free room at its sides.
+	final side = withPicture ? 8 : 4;
+	final left = button.x + (withPicture ? picture + 16 : side);
+	return textBox(left, button.y + Std.int((button.height - size) / 2) - 1, right(button) - side - left, size, size, size, false);
 }
 
 /** Place the question about unsaved work and its answers. */
@@ -416,7 +428,8 @@ function editorPictureChanged(before:EditorPicture, now:EditorPicture):Bool
 			&& (before.tab != now.tab
 				|| before.chosen != now.chosen
 				|| before.placeChosen != now.placeChosen
-				|| before.cards != now.cards));
+				|| before.cards != now.cards
+				|| before.question != now.question));
 
 /**
  * Say if a press at one point belongs to the world and not to a control.

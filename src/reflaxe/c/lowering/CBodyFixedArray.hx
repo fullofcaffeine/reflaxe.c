@@ -64,7 +64,7 @@ class CBodyFixedArray {
 				if (path != "c.CArray") {
 					null;
 				} else if (parameters.length != 2) {
-					rejected(fail, position, '$node:type-argument-count:${parameters.length}');
+					rejected(fail, position, "" + node + ":type-argument-count:" + parameters.length);
 				} else {
 					new CBodyFixedArrayShape(element(parameters[0], profile, position, fail, node),
 						namedIdentity(parameters[1], position, fail, '$node:length-witness'));
@@ -129,11 +129,11 @@ class CBodyFixedArray {
 						if (value == null)
 							rejected(fail, anchor.pos, '$node:inline-length-without-value:$fieldId');
 						foldLength(value, anchor, activeInlineFields.concat([fieldId]), fail, node);
-					case _: rejected(fail, anchor.pos, '$node:length-must-be-compile-time-product:${nodeName(expression)}');
+					case _: rejected(fail, anchor.pos, "" + node + ":length-must-be-compile-time-product:" + nodeName(expression));
 				}
 			case TParenthesis(inner) | TMeta(_, inner) | TCast(inner, _): foldLength(inner, anchor, activeInlineFields, fail, node);
 			case TUnop(OpNeg, _, _): rejected(fail, anchor.pos, '$node:length-must-be-positive');
-			case _: rejected(fail, anchor.pos, '$node:length-must-be-compile-time-product:${nodeName(expression)}');
+			case _: rejected(fail, anchor.pos, "" + node + ":length-must-be-compile-time-product:" + nodeName(expression));
 		};
 	}
 
@@ -143,7 +143,7 @@ class CBodyFixedArray {
 			case IRFASInvalidLength(invalidLength):
 				rejected(fail, position, '$node:length-must-be-positive:$invalidLength');
 			case IRFASUnsupportedElement:
-				rejected(fail, position, '$node:element-requires-exact-storage-size:${typeKey(element)}');
+				rejected(fail, position, "" + node + ":element-requires-exact-storage-size:" + typeKey(element));
 			case IRFASSizeOverflow(elementBytes, invalidLength):
 				rejected(fail, position, '$node:storage-size-overflow:$invalidLength*$elementBytes');
 			case IRFASOverBudget(elementBytes, totalBytes, maximumBytes):
@@ -159,11 +159,16 @@ class CBodyFixedArray {
 					case IRTInt(_, _) | IRTFloat(32) | IRTFloat(64): true;
 					case _: false;
 				};
-				admitted ? mapping : rejected(fail, position, '$node:collection-element:${mapping.cSpelling}');
+				admitted ? mapping : rejected(fail, position, "" + node + ":collection-element:" + mapping.cSpelling);
 			case CTReference(identity, nullable):
-				rejected(fail, position, '$node:collection-element:reference-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":collection-element:reference-" + identity + "-" + (nullable ? "nullable" : "non-null"));
 			case CTNativePointer(identity, nullable):
-				rejected(fail, position, '$node:collection-element:native-pointer-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, ""
+					+ node
+					+ ":collection-element:native-pointer-"
+					+ identity
+					+ "-"
+					+ (nullable ? "nullable" : "non-null"));
 			case CTUnsupported(reason): rejected(fail, position, '$node:collection-element:$reason');
 		};
 	}
@@ -220,7 +225,7 @@ class CBodyFixedArray {
 
 	static function typeKey(type:HxcIRTypeRef):String {
 		return switch type {
-			case IRTInt(width, signed): '${signed ? "i" : "u"}$width';
+			case IRTInt(width, signed): "" + (signed ? "i" : "u") + width;
 			case IRTFloat(width): 'f$width';
 			case _: Std.string(type);
 		};

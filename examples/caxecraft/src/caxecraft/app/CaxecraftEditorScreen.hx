@@ -27,6 +27,16 @@ import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
 import caxecraft.content.CreatorWorldStore;
 import caxecraft.content.CreatorWorldStore.CreatorWorldSaveResult;
 import caxecraft.editor.CreatorWorldSession;
+import caxecraft.editor.EditorCharacterWords.CharacterWordsEdit;
+import caxecraft.editor.EditorCharacterWords.changedSentence;
+import caxecraft.editor.EditorCharacterWords.characterWords;
+import caxecraft.editor.EditorCharacterWords.EditorWordsOwner;
+import caxecraft.editor.EditorCharacterWords.editWords;
+import caxecraft.editor.EditorCharacterWords.onlyWordsDiffer;
+import caxecraft.editor.EditorCharacterWords.sameWordsOwner;
+import caxecraft.editor.EditorCharacterWords.wordsAreShared;
+import caxecraft.editor.EditorCharacterWords.wordsOf;
+import caxecraft.editor.EditorCharacterWords.writeNewWords;
 import caxecraft.editor.EditorObjectRename.renamedObject;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
@@ -64,9 +74,7 @@ import caxecraft.editor.EditorFocus.moveFocus;
 import caxecraft.editor.EditorFocus.ringControl;
 import caxecraft.editor.EditorFocus.visibleControl;
 import caxecraft.editor.EditorFlowProjection.EditorZoneRuleProjection;
-import caxecraft.editor.EditorFlowProjection.EditorFlowCard;
 import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
-import caxecraft.editor.EditorFlowReferences.EditorFlowReference;
 import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
 import caxecraft.editor.EditorFlowProjection.EditorFlowRuleProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceProjection;
@@ -74,6 +82,49 @@ import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
 import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
 import caxecraft.editor.EditorFlowProjection.flowCardCount;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.EditorRulePicture;
+import caxecraft.editor.EditorRuleCards.EditorRuleSentence;
+import caxecraft.editor.EditorRuleCards.cutRuleName;
+import caxecraft.editor.EditorRuleCards.editorRuleHasText;
+import caxecraft.editor.EditorAreaRule.changeBeginning;
+import caxecraft.editor.EditorAreaRule.firstConditionEdit;
+import caxecraft.editor.EditorAreaRule.startCondition;
+import caxecraft.editor.EditorNewRule.EditorNewWordsPlan;
+import caxecraft.editor.EditorNewRule.EditorRuleOption;
+import caxecraft.editor.EditorNewRule.moreWords;
+import caxecraft.editor.EditorNewRule.newRuleStarts;
+import caxecraft.editor.EditorNewRule.newRuleWithWords;
+import caxecraft.editor.EditorNewRule.newWordsOptions;
+import caxecraft.editor.EditorNewRule.ruleOptionCard;
+import caxecraft.editor.EditorNewRule.talkPlaceOf;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
+import caxecraft.editor.EditorRuleCards.editorRuleSentences;
+import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.editor.EditorFieldText.editorFieldText;
+import caxecraft.editor.EditorFieldText.isFieldUntouched;
+import caxecraft.editor.EditorRuleCards.editorThingName;
+import caxecraft.editor.EditorThingNames.editorShownName;
+import caxecraft.editor.EditorThingNames.editorThingNames;
+import caxecraft.editor.EditorThingNames.thingIdOfName;
+import caxecraft.editor.EditorRuleCards.nextEditorRuleRepeat;
+import caxecraft.editor.EditorRuleCards.withoutRuleCondition;
+import caxecraft.app.EditorPlate.EditorRuleAction;
+import caxecraft.app.EditorPlate.EditorRuleMark;
+import caxecraft.app.EditorPlate.editorRuleAddPlaces;
+import caxecraft.app.EditorPlate.editorRuleBar;
+import caxecraft.app.EditorPlate.editorRuleMarkShows;
+import caxecraft.app.EditorPlate.editorRuleCardArea;
+import caxecraft.app.EditorPlate.editorRuleLineText;
+import caxecraft.app.EditorPlate.editorRuleRoom;
+import caxecraft.app.EditorPlate.editorRuleRowPlace;
+import caxecraft.app.EditorPlate.isMarkedCard;
+import caxecraft.app.EditorPlate.isMarkedRule;
+import caxecraft.app.EditorPlate.ruleOfMark;
+import caxecraft.app.EditorWidgets.editorRuleActionText;
+import caxecraft.app.EditorWidgets.editorRuleCardLines;
+import caxecraft.localization.EditorRuleMessage;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.retainLatestFlowTrace;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowAuthoringResult;
@@ -88,8 +139,6 @@ import caxecraft.editor.EditorFlowAuthoring.editFlowCard;
 import caxecraft.editor.EditorFlowAuthoring.editFlowSequence;
 import caxecraft.editor.EditorFlowAuthoring.isWorldPickableFlowRole;
 import caxecraft.editor.EditorFlowAuthoring.nextZoneConnectionRuleId;
-import caxecraft.editor.EditorFlowAuthoring.nextFlowRepeatPolicy;
-import caxecraft.editor.EditorFlowAuthoring.stepFlowPriority;
 import caxecraft.editor.EditorFlowAuthoring.worldPickFor;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowActionChoice;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowContentChoices;
@@ -98,7 +147,6 @@ import caxecraft.editor.EditorFlowCardLibrary.EditorFlowPredicateChoice;
 import caxecraft.editor.EditorFlowCardLibrary.actionCardChoices;
 import caxecraft.editor.EditorFlowCardLibrary.editorFlowContentChoices;
 import caxecraft.editor.EditorFlowCardLibrary.eventCardChoices;
-import caxecraft.editor.EditorFlowCardLibrary.isDocumentFlowReferenceRole;
 import caxecraft.editor.EditorFlowCardLibrary.predicateCardChoices;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowCardPanelAction;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowCardPanelTarget;
@@ -181,6 +229,7 @@ import caxecraft.editor.EditorWorldViewport.surfaceTopAt;
 import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.scenarioLocale;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.localization.EditorScreenMessage;
 import caxecraft.localization.EditorScreenMessage.EditorHelpDevice;
@@ -201,6 +250,7 @@ import caxecraft.scenario.CaxeFlow.FlowRule;
 import caxecraft.scenario.CaxeFlow.FlowSequence;
 import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
+import caxecraft.scenario.CaxeFlowActionRegistry.flowActionDescriptor;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
 import caxecraft.app.LevelProblem.lostTalkText;
@@ -211,6 +261,7 @@ import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioEnvironment.ScenarioHorizonEdge;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioDiagnostic;
@@ -230,6 +281,7 @@ import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
 import caxecraft.app.EditorLayout.editorPictureChanged;
 import caxecraft.app.EditorLayout.EditorPicture;
+import caxecraft.app.EditorLayout.EditorShownQuestion;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
 import caxecraft.app.EditorPalette.EditorColor;
 import caxecraft.app.EditorPlate.EditorCardTab;
@@ -237,6 +289,7 @@ import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPlate.EditorPlateWheel;
 import caxecraft.app.EditorPlate.EditorRuleRow;
 import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorCardTabs;
 import caxecraft.app.EditorPlate.editorChangeRows;
 import caxecraft.app.EditorPlate.editorListPlaces;
 import caxecraft.app.EditorPlate.editorPartOfRow;
@@ -244,6 +297,9 @@ import caxecraft.app.EditorPlate.editorPlatePage;
 import caxecraft.app.EditorPlate.editorRowParts;
 import caxecraft.app.EditorPlate.editorRuleRowHeight;
 import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.editorSayPlaces;
+import caxecraft.app.EditorPlate.editorBackToRule;
+import caxecraft.app.EditorPlate.editorOtherRuleRows;
 import caxecraft.app.EditorPlate.nextEditorPlateWheel;
 import caxecraft.app.EditorPlate.restingEditorPlateWheel;
 import caxecraft.app.EditorPointer;
@@ -264,12 +320,17 @@ import caxecraft.app.EditorWidgets.drawEditorFocus;
 import caxecraft.app.EditorWidgets.drawEditorIcon;
 import caxecraft.app.EditorWidgets.drawEditorPanel;
 import caxecraft.app.EditorWidgets.drawEditorSentence;
+import caxecraft.app.EditorWidgets.drawEditorPlate;
 import caxecraft.app.EditorWidgets.drawEditorTextButton;
 import caxecraft.app.EditorWidgets.drawEditorTool;
+import caxecraft.app.EditorWidgets.drawEditorField;
 import caxecraft.app.EditorWidgets.editorColor;
 import caxecraft.app.EditorWidgets.shortEditorText;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.hudDialogueText;
+import caxecraft.app.HudLayout.hudModalLayout;
+import caxecraft.app.HudLayout.hudTextLineLimit;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.EditorObjectRenderer.drawEditorObject;
 import caxecraft.app.EditorObjectRenderer.drawEditorAssetThumbnail;
@@ -319,6 +380,12 @@ private enum EditorNotice {
 
 	/** A second companion was refused. */
 	OneCompanion;
+
+	/** The world did not take a typed sentence. It is still in its field. */
+	WordsRefused;
+
+	/** What Remove does, or did, with a whole rule. */
+	RuleHint(message:EditorScreenMessage);
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -326,6 +393,7 @@ private enum EditorOpenField {
 	NoOpenField;
 	WorldNameField;
 	ObjectNameField;
+	SentenceField;
 	RuleNameField;
 	AssetSearchField;
 	TextLineField;
@@ -351,8 +419,86 @@ private enum abstract EditorWorkspaceView(Int) {
 private enum EditorFlowWorldPickMode {
 	NoFlowWorldPick;
 	ConnectZoneWorldPick(zone:ScenarioId, revision:Int);
-	ReplaceFlowReferenceWorldPick(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, revision:Int);
+	ReplaceFlowReferenceWorldPick(zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, revision:Int);
 }
+
+/** The words of one place, as they were read last. They are read again after each step. */
+private typedef EditorSpeaker = {
+	final owner:EditorWordsOwner;
+	final locale:LocaleCursor;
+	final revision:Int;
+
+	/** One sentence after another, or `null` for a thing that cannot speak. */
+	final words:Null<Array<String>>;
+
+	/** True when a change makes a copy, because another place shows the same words. */
+	final shared:Bool;
+}
+
+/** The sentences of all rules for one state of the level and one language. */
+private typedef EditorRuleSentenceCache = {
+	final locale:LocaleCursor;
+	final revision:Int;
+	final sentences:Array<EditorRuleSentence>;
+}
+
+/** What the open list of choices asks for. */
+private enum EditorRuleQuestion {
+	HowBegins;
+
+	/** What a new rule with this beginning does first. */
+	WhatHappens(event:FlowEvent);
+
+	/** What an existing rule does in addition. */
+	WhatElse(rule:ScenarioId);
+}
+
+/**
+ * An open list of choices for a new rule or a new action.
+ *
+ * It belongs to one state of the level. Undo, Redo, and every other change give the level
+ * a new revision, and then the list is gone. Nothing of it is in the level before the end.
+ */
+private typedef EditorRuleChoice = {
+	/** The thing whose rules were open, or `null` on the page of the other rules. */
+	final thing:Null<ScenarioId>;
+
+	final question:EditorRuleQuestion;
+	final revision:Int;
+	final locale:LocaleCursor;
+	final options:Array<EditorRuleOption>;
+	final cards:Array<EditorRuleCard>;
+
+	/** Row that showed before, so that Back returns to it. */
+	final rowBefore:Int;
+}
+
+/** The card of a rule whose sentences are open. */
+private typedef EditorRuleWords = {
+	final rule:ScenarioId;
+
+	/** Position of the action that shows them. */
+	final action:Int;
+}
+
+/** The sentence that the field of the Say side holds. */
+private typedef EditorSentenceTarget = {
+	final owner:EditorWordsOwner;
+	final locale:LocaleCursor;
+	final index:Int;
+
+	/** Accepted words, before any typing. */
+	final text:String;
+
+	/** False for a sentence that has no room in the field. It only shows. */
+	final editable:Bool;
+}
+
+/** Bytes for the name of the world or of a thing, and its end mark. */
+private inline final NAME_FIELD_BYTES:Int = 64;
+
+/** Bytes for one typed sentence and its end mark. The bubble of the game shows less than this. */
+private inline final SENTENCE_BYTES:Int = 1024;
 
 /** One object or world point that Orbit keeps in view. */
 private typedef EditorCameraFocus = {
@@ -406,6 +552,10 @@ final class CaxecraftEditorScreen {
 	var projection:Null<EditorWorldProjection>;
 	var planProjection:Null<EditorViewportProjection>;
 	var objectGizmos:Array<EditorObjectGizmo>;
+
+	/** Names of the same things for the card and the list, in the same order. */
+	var thingNames:Array<String>;
+
 	var objectVisuals:Array<EditorObjectVisual>;
 	var flowRuleCount:Int;
 	var flowRules:Array<EditorFlowRuleProjection>;
@@ -489,6 +639,9 @@ final class CaxecraftEditorScreen {
 	/** The list of the world is in front of the card. */
 	var worldListOpen:Bool;
 
+	/** The open list shows the rules that no thing shows, instead of the names. */
+	var otherRulesOpen:Bool;
+
 	/** Side of the card. It stays while the creator goes from thing to thing. */
 	var cardTab:EditorCardTab;
 
@@ -506,6 +659,21 @@ final class CaxecraftEditorScreen {
 
 	/** New rule that the Rules side shows next. */
 	var ruleToShow:Null<ScenarioId>;
+
+	/** The marked card or rule on the Rules side, or `null`. */
+	var ruleMark:Null<EditorRuleMark>;
+
+	/** The card whose sentences are open in the place of the rules, or `null`. */
+	var ruleWords:Null<EditorRuleWords>;
+
+	/** The open list of choices, or `null`. Ask `openChoice`, because it can be out of date. */
+	var ruleChoice:Null<EditorRuleChoice>;
+
+	/** True after a change gave the open words a copy of their own. */
+	var wordsCopied:Bool;
+
+	/** Rules of the level as sentences, made again only after a change of the level or the language. */
+	var ruleSentences:Null<EditorRuleSentenceCache>;
 
 	var environmentPanelOpen:Bool;
 	var environmentControl:EditorEnvironmentControl;
@@ -578,6 +746,21 @@ final class CaxecraftEditorScreen {
 	/** Stable object whose identity currently appears in `objectName`. */
 	var objectNameTarget:Null<ScenarioId>;
 
+	/** Temporary native buffer for one sentence of a character or of a card. */
+	final sentence:Null<GuiTextBoxState>;
+
+	/** The sentence in that buffer, or `null` before the first one. */
+	var sentenceTarget:Null<EditorSentenceTarget>;
+
+	/** True while the field shows a sentence that the world refused. */
+	var sentenceRefused:Bool;
+
+	/** Position of the sentence that the Say side shows. */
+	var sentenceShown:Int;
+
+	/** Last answer of `wordsAt`. */
+	var speaker:Null<EditorSpeaker>;
+
 	/** Start with one world that the player owns; the shipped levels stay out of reach. */
 	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, ui:UiText, world:CreatorWorldSession) {
 		this.ui = ui;
@@ -593,6 +776,7 @@ final class CaxecraftEditorScreen {
 		projection = null;
 		planProjection = null;
 		objectGizmos = [];
+		thingNames = [];
 		objectVisuals = [];
 		flowRuleCount = 0;
 		flowRules = [];
@@ -631,7 +815,8 @@ final class CaxecraftEditorScreen {
 			tab: ChangeTab,
 			chosen: -1,
 			placeChosen: false,
-			cards: -1
+			cards: -1,
+			question: NoQuestion
 		};
 		sentencePlace = null;
 		waitingField = NoOpenField;
@@ -663,11 +848,17 @@ final class CaxecraftEditorScreen {
 		textLineEditor = GuiTextBoxState.create(EditorTextDocument.MAX_LINE_BYTES + 1);
 		detailsOpen = false;
 		worldListOpen = false;
+		otherRulesOpen = false;
 		cardTab = ChangeTab;
 		cardFromList = false;
 		listShown = 0;
 		ruleRowShown = 0;
 		ruleToShow = null;
+		ruleMark = null;
+		ruleWords = null;
+		ruleChoice = null;
+		wordsCopied = false;
+		ruleSentences = null;
 		plateWheel = restingEditorPlateWheel();
 		environmentPanelOpen = false;
 		environmentControl = firstEnvironmentControl();
@@ -681,9 +872,14 @@ final class CaxecraftEditorScreen {
 		previewTool = SelectTool;
 		previewPaletteCode = -1;
 		previewAllowed = false;
-		worldName = GuiTextBoxState.create(64);
-		objectName = GuiTextBoxState.create(64);
+		worldName = GuiTextBoxState.create(NAME_FIELD_BYTES);
+		objectName = GuiTextBoxState.create(NAME_FIELD_BYTES);
 		objectNameTarget = null;
+		sentence = GuiTextBoxState.create(SENTENCE_BYTES);
+		sentenceTarget = null;
+		sentenceRefused = false;
+		sentenceShown = 0;
+		speaker = null;
 		refreshProjection(true, RefreshAllTerrain);
 	}
 
@@ -708,7 +904,7 @@ final class CaxecraftEditorScreen {
 		final height = Raylib.GetScreenHeight();
 		final layout = editorLayout(width, height);
 		final mouseUsed = readPointer(layout);
-		finishHiddenObjectName();
+		finishHiddenText();
 		startWaitingField();
 		if (letterWorksIn(TextPanel) && Raylib.IsKeyPressed(KeyboardKey.T)) {
 			if (textWorkspaceOpen)
@@ -876,6 +1072,27 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
+	 * Count what moves the buttons on the open side of the rules or of a card: cards or sentences.
+	 *
+	 * The pointer rests after a change, so a second click on Remove takes nothing more.
+	 */
+	function cardRowCount(tab:EditorCardTab):Int {
+		final words = wordsShow() ? shownWords() : null;
+		if (words != null)
+			return words.length;
+		if (platePage() == OtherRulesPage)
+			return shownRuleRows().length;
+		final index = selectedObjectIndex();
+		if (tab != RulesTab || index < 0)
+			return -1;
+		final gizmo = objectGizmos[index];
+		if (openChoice() != null)
+			return shownRuleRows().length;
+		// A mark on a card of text adds the rows inside it, which moves the buttons below too.
+		return flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps) + ruleRowsOf(gizmo).length;
+	}
+
+	/**
 	 * Read the mouse once for this frame.
 	 *
 	 * Every rule of this screen uses `pointer` and not the device. A press that ends
@@ -892,17 +1109,15 @@ final class CaxecraftEditorScreen {
 		final focused = Raylib.IsWindowFocused();
 		final chosen = selectedObjectIndex();
 		final page = platePage();
-		final cards = if (page == CardPage && cardTab == RulesTab) {
-			final gizmo = objectGizmos[chosen];
-			flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
-		} else -1;
+		final tab = wordsShow() ? SayTab : shownCardTab();
 		final picture:EditorPicture = {
 			panel: openPanel(),
 			page: page,
-			tab: cardTab,
+			tab: tab,
 			chosen: chosen,
 			placeChosen: selection != null,
-			cards: cards
+			cards: page == CardPage || page == OtherRulesPage ? cardRowCount(tab) : -1,
+			question: shownQuestion()
 		};
 		if (editorPictureChanged(lastPicture, picture))
 			pointer = restEditorPointer(pointer);
@@ -1093,7 +1308,7 @@ final class CaxecraftEditorScreen {
 			usePlateTap(layout);
 			turnPlatePart(layout);
 			guardNativeWidgets(layout.details);
-			drawPlate(locale, layout);
+			drawPlate(locale, layout, resources);
 			Raygui.Unlock();
 		}
 		drawEditorBench(resources, layout);
@@ -1112,7 +1327,7 @@ final class CaxecraftEditorScreen {
 		final name = worldName;
 		final place = layout.name;
 		if (name != null && name.isEditing() && openPanel() == NoPanel) {
-			final result = name.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+			final result = drawEditorField(ui, name, place, layout.textSize);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitWorldName(name.text());
 		} else {
@@ -1120,7 +1335,7 @@ final class CaxecraftEditorScreen {
 			final iconSize = 24;
 			drawEditorIcon(resources, PencilIcon, place.x + place.width - iconSize - 10, place.y + Std.int((place.height - iconSize) / 2), iconSize);
 			final room = place.width - iconSize - 32;
-			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.textSize, room);
+			final shown = name == null ? "" : shortEditorText(ui, shownWorldName(name.text()), layout.textSize, room);
 			ui.drawCentered(shown, place.x + 10 + Std.int(room / 2), place.y + Std.int((place.height - layout.textSize) / 2) - 1, layout.textSize,
 				editorColor(Cream));
 		}
@@ -1252,7 +1467,7 @@ final class CaxecraftEditorScreen {
 		return switch target {
 			case Build: workspaceView == BuildView;
 			case Plan: workspaceView == PlanView;
-			case WorldList: platePage() == ListPage;
+			case WorldList: platePage() == ListPage || platePage() == OtherRulesPage;
 			case MoreDetails: platePage() == CardPage || platePage() == PlacePage;
 			case CheckpointTool: activeTool == EditorTool.CheckpointTool;
 			case TriggerZoneTool: activeTool == EditorTool.TriggerZoneTool;
@@ -1270,6 +1485,8 @@ final class CaxecraftEditorScreen {
 			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
 			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
 			case OneCompanion: uiCatalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []);
+			case WordsRefused: uiCatalog.format(locale, EditorScreenMessage.SayWordsRefused.messageId(), []);
+			case RuleHint(message): uiCatalog.format(locale, message.messageId(), []);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1301,8 +1518,10 @@ final class CaxecraftEditorScreen {
 	function refusalText(locale:LocaleCursor, message:UiMessage):String {
 		final text = uiCatalog.text(locale, message);
 		final name = objectName;
-		final needsNameHelp = message == UiMessage.EditorObjectNameRefused && name != null && !isValidScenarioIdText(name.text());
-		return needsNameHelp ? '$text ${uiCatalog.format(locale, EditorFlowUiMessage.NameHelpMessage.messageId(), [])}' : text;
+		final needsNameHelp = message == UiMessage.EditorObjectNameRefused
+			&& name != null
+			&& !isValidScenarioIdText(thingIdOfName(name.text()).text());
+		return needsNameHelp ? '$text ${uiCatalog.format(locale, EditorScreenMessage.SayThingLetters.messageId(), [])}' : text;
 	}
 
 	/** Say what the next tap or key press does with the chosen tool. */
@@ -1343,8 +1562,9 @@ final class CaxecraftEditorScreen {
 	 */
 	function forgetNews():Void {
 		notice = switch notice {
-			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion: Ready;
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion | RuleHint(_): Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
+			case WordsRefused if (!sentenceRefused): Ready;
 			case kept: kept;
 		};
 	}
@@ -1869,7 +2089,7 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Draw the one open page of the plate. `usePlateTap` answers its buttons. */
-	function drawPlate(locale:LocaleCursor, layout:EditorLayout):Void {
+	function drawPlate(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
 		final page = platePage();
 		if (page == NoPage)
 			return;
@@ -1877,8 +2097,10 @@ final class CaxecraftEditorScreen {
 		switch page {
 			case ListPage:
 				drawWorldList(locale, layout);
+			case OtherRulesPage:
+				drawOtherRules(locale, layout, resources);
 			case CardPage:
-				drawThingCard(locale, layout);
+				drawThingCard(locale, layout, resources);
 			case PlacePage:
 				drawPlaceCard(locale, layout);
 			case NoPage:
@@ -1887,7 +2109,7 @@ final class CaxecraftEditorScreen {
 
 	/** Draw one part of the names of all things. */
 	function drawWorldList(locale:LocaleCursor, layout:EditorLayout):Void {
-		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		final list = editorListPlaces(layout, listRowCount(), listShown);
 		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorWorldList), list.title, editorColor(Cream));
 		final part = list.part;
 		if (part != null)
@@ -1898,18 +2120,63 @@ final class CaxecraftEditorScreen {
 		final size = layout.compact ? 14 : 16;
 		for (row in 0...list.names.length) {
 			final place = list.names[row];
-			final chosen = list.first + row == selectedObjectIndex();
+			final thing = list.first + row;
+			final chosen = thing == selectedObjectIndex();
 			Raylib.DrawRectangle(place.x, place.y, place.width, place.height - 2, editorColor(chosen ? Sun : DarkBark));
-			ui.draw(shortEditorText(ui, objectGizmos[list.first + row].id.text(), size, place.width - 16), place.x
-				+ 8,
-				place.y
-				+ Std.int((place.height - 2 - size) / 2)
-				- 1, size, editorColor(chosen ? Ink : Cream));
+			final text = thing < objectGizmos.length ? thingNames[thing] : otherRulesText(locale);
+			ui.draw(shortEditorText(ui, text, size, place.width - 16), place.x + 8, place.y + Std.int((place.height - 2 - size) / 2) - 1, size,
+				editorColor(chosen ? Ink : Cream));
 		}
 	}
 
+	/** Count the rows of the list: all things, and one row for the other rules when there are some. */
+	function listRowCount():Int
+		return objectGizmos.length + (otherRuleCount() > 0 ? 1 : 0);
+
+	/** Count the rules that no thing shows. */
+	function otherRuleCount():Int {
+		var count = 0;
+		for (sentence in currentRuleSentences())
+			if (sentence.other)
+				count++;
+		return count;
+	}
+
+	/** Name the page of the other rules, with their number. */
+	function otherRulesText(locale:LocaleCursor):String
+		return uiCatalog.format(locale, EditorRuleMessage.OtherRulesMessage.messageId(), ['${otherRuleCount()}']);
+
+	/** Draw the rules that no thing shows, or the sentences of one of their cards. */
+	function drawOtherRules(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
+		final card = editorCardPlaces(layout);
+		final size = layout.compact ? 16 : 20;
+		ui.draw(otherRulesText(locale), card.name.x + 4, card.name.y + Std.int((card.name.height - size) / 2), size, editorColor(Cream));
+		drawEditorTextButton(ui, card.close, "X", layout.textSize, false, false);
+		if (ruleWords != null) {
+			drawRuleWords(locale, layout);
+			return;
+		}
+		if (openChoice() != null)
+			drawBackToRule(locale, layout);
+		else
+			ui.drawIn(uiCatalog.format(locale, EditorRuleMessage.OtherRulesHintMessage.messageId(), []), editorRuleLineText(layout, editorBackToRule(layout)),
+				editorColor(Cream));
+		drawRulesTab(locale, layout, null, resources);
+	}
+
+	/** Draw the sentences of one card, and the button that goes back to its rule. */
+	function drawRuleWords(locale:LocaleCursor, layout:EditorLayout):Void {
+		drawBackToRule(locale, layout);
+		drawSayTab(locale, layout);
+	}
+
+	/** Draw the button that goes back to the rules, in the place of the tabs. */
+	function drawBackToRule(locale:LocaleCursor, layout:EditorLayout):Void
+		drawEditorTextButton(ui, editorBackToRule(layout), uiCatalog.format(locale, EditorRuleMessage.BackToRuleMessage.messageId(), []), layout.textSize,
+			false, false);
+
 	/** Draw the name of the chosen thing, the two tabs, and the open side. */
-	function drawThingCard(locale:LocaleCursor, layout:EditorLayout):Void {
+	function drawThingCard(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
 		final index = selectedObjectIndex();
 		if (index < 0)
 			return;
@@ -1917,25 +2184,102 @@ final class CaxecraftEditorScreen {
 		final card = editorCardPlaces(layout);
 		syncObjectName(gizmo.id);
 		drawEditorTextButton(ui, card.close, "X", layout.textSize, false, false);
-		drawEditorTextButton(ui, card.change, uiCatalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), layout.textSize,
-			cardTab == ChangeTab, false);
-		drawEditorTextButton(ui, card.rules, uiCatalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), layout.textSize,
-			cardTab == RulesTab, false);
+		// The sentences of a card have a way back to the rule in the place of the tabs.
+		final tabs = ruleWords == null && openChoice() == null ? editorCardTabs(layout, speakerWords() != null) : [];
+		for (entry in tabs) {
+			final label = switch entry.tab {
+				case ChangeTab: EditorScreenMessage.CardChangeMessage;
+				case RulesTab: EditorScreenMessage.CardRulesMessage;
+				case SayTab: EditorScreenMessage.CardSayMessage;
+			};
+			drawEditorTextButton(ui, entry.place, uiCatalog.format(locale, label.messageId(), []), layout.textSize, shownCardTab() == entry.tab, false);
+		}
 		final name = objectName;
 		if (name == null)
-			ui.draw(gizmo.id.text(), card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
+			ui.draw(thingNames[index], card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
 		else {
-			// raygui draws grey letters without a background, so they need a light one.
-			Raylib.DrawRectangle(card.name.x, card.name.y, card.name.width, card.name.height, editorColor(Cream));
-			final result = name.draw(Rectangle.fromFloat(card.name.x, card.name.y, card.name.width, card.name.height));
+			final result = drawEditorField(ui, name, card.name, layout.textSize);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitObjectName(name.text());
+			// A name without room in its field shows its first letters over the empty field.
+			if (!isTyping(name) && name.text().length == 0)
+				ui.draw(shortEditorText(ui, thingNames[index], layout.textSize, card.name.width - 16), card.name.x + 8,
+					card.name.y + Std.int((card.name.height - layout.textSize) / 2), layout.textSize, editorColor(Ink));
 		}
-		switch cardTab {
+		if (ruleWords != null) {
+			drawRuleWords(locale, layout);
+			return;
+		}
+		if (openChoice() != null)
+			drawBackToRule(locale, layout);
+		// A new name can have changed the chosen thing just now.
+		switch shownCardTab() {
 			case ChangeTab:
 				drawChangeTab(locale, layout, gizmo);
 			case RulesTab:
-				drawRulesTab(locale, layout, gizmo);
+				drawRulesTab(locale, layout, gizmo.id, resources);
+			case SayTab:
+				drawSayTab(locale, layout);
+		}
+	}
+
+	/** Draw one sentence of a character or of a card: its field, the whole text, and the buttons. */
+	function drawSayTab(locale:LocaleCursor, layout:EditorLayout):Void {
+		syncSentence();
+		final words = shownWords();
+		final target = sentenceTarget;
+		final field = sentence;
+		if (words == null || target == null || field == null)
+			return;
+		final places = editorSayPlaces(layout, wordsNeedNote());
+		if (words.length > 1) {
+			drawEditorTextButton(ui, places.previous, "<", layout.textSize, false, false);
+			drawEditorTextButton(ui, places.next, ">", layout.textSize, false, false);
+		}
+		ui.drawCentered('${sentenceShown + 1} / ${words.length}', places.part.x + Std.int(places.part.width / 2), places.part.y, places.part.size,
+			editorColor(Cream));
+		if (target.editable) {
+			final result = drawEditorField(ui, field, places.field, layout.textSize);
+			if (result.has(GuiResult.Pressed) && !field.isEditing())
+				commitOpenSentenceText(field.text());
+		}
+		drawSentencePreview(locale, places.preview, target, field);
+		final note = places.note;
+		if (note != null)
+			ui.drawIn(uiCatalog.format(locale, EditorRuleMessage.OnlyHereMessage.messageId(), []), note, editorColor(Sun));
+		if (words.length < ScenarioLimits.MAX_DIALOGUE_LINES)
+			drawEditorTextButton(ui, places.add, uiCatalog.format(locale, EditorScreenMessage.WordsAddMessage.messageId(), []), layout.textSize, false, false);
+		if (words.length > 1)
+			drawEditorTextButton(ui, places.remove, uiCatalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []), layout.textSize, false,
+				false);
+	}
+
+	/**
+	 * Show the whole sentence, because the field shows only one line of it.
+	 *
+	 * A sentence with too many lines for this place shows its end while it is typed, and
+	 * else its start with "…". A warning replaces it when the bubble of the game has no
+	 * room for it: the small window has the smallest bubble.
+	 */
+	function drawSentencePreview(locale:LocaleCursor, place:HudTextBox, target:EditorSentenceTarget, field:GuiTextBoxState):Void {
+		if (!target.editable) {
+			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.WordsLockedMessage.messageId(), []), place, editorColor(Sun));
+			return;
+		}
+		final typed = field.text();
+		final text = StringTools.trim(typed).length == 0 ? target.text : typed;
+		if (!ui.fits(text, hudDialogueText(hudModalLayout(800, 450, false), true))) {
+			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.WordsTooLongMessage.messageId(), []), place, editorColor(Sun));
+			return;
+		}
+		final lines = ui.wrap(text, place.size, place.width);
+		final limit = hudTextLineLimit(place);
+		final cut = lines.length > limit;
+		final first = cut && field.isEditing() ? lines.length - limit : 0;
+		for (row in 0...(cut ? limit : lines.length)) {
+			final last = cut && !field.isEditing() && row == limit - 1;
+			ui.draw(last ? shortEditorText(ui, lines[row] + " …", place.size, place.width) : lines[first + row], place.x, place.y + row * place.lineHeight,
+				place.size, editorColor(Cream));
 		}
 	}
 
@@ -2001,24 +2345,74 @@ final class CaxecraftEditorScreen {
 
 	/** List the rows on the Rules side of one thing. */
 	function ruleRowsOf(gizmo:EditorObjectGizmo):Array<EditorRuleRow>
-		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps, flowTrace.rows.length, flowTrace.truncated);
+		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, currentRuleSentences(), flowOverlaps, flowTrace.rows.length, flowTrace.truncated,
+			ruleMark);
 
-	/** Draw the visible part of the rules that name one thing. */
-	function drawRulesTab(locale:LocaleCursor, layout:EditorLayout, gizmo:EditorObjectGizmo):Void {
+	/** Return the rows of the rules that show now: of the chosen thing, or of the other rules. */
+	function shownRuleRows():Array<EditorRuleRow> {
+		final choice = openChoice();
+		if (choice != null)
+			return [for (option in 0...choice.options.length) ChoiceRow(option)];
+		if (otherRulesShow())
+			return editorOtherRuleRows(currentRuleSentences(), ruleMark);
+		final index = selectedObjectIndex();
+		return index < 0 ? [] : ruleRowsOf(objectGizmos[index]);
+	}
+
+	/** True while the list shows the other rules. Without any of them, it shows the names again. */
+	function otherRulesShow():Bool
+		return worldListOpen && otherRulesOpen && otherRuleCount() > 0;
+
+	/** Return the rules of the level as sentences, in the order in which they run. */
+	function currentRuleSentences():Array<EditorRuleSentence> {
+		final current = session;
+		if (current == null)
+			return [];
+		final known = ruleSentences;
+		if (known != null && known.revision == current.revision() && known.locale == shownLocale)
+			return known.sentences;
+		final draft = currentDraftScenario();
+		if (draft == null)
+			return [];
+		final sentences = editorRuleSentences(draft, scenarioLocale(shownLocale));
+		ruleSentences = {locale: shownLocale, revision: current.revision(), sentences: sentences};
+		return sentences;
+	}
+
+	/** Find the marked rule, or `null` when the part that shows has no mark. */
+	function markedRule(layout:EditorLayout):Null<EditorRuleSentence> {
+		final mark = ruleMark;
+		final rows = shownRuleRows();
+		if (mark == null || rows.length == 0)
+			return null;
+		final sentences = currentRuleSentences();
+		final parts = editorRowParts(rows, layout);
+		if (!editorRuleMarkShows(mark, sentences, rows, parts[editorPartOfRow(parts, ruleRowShown)]))
+			return null;
+		for (sentence in sentences)
+			if (sentence.rule.ruleId.text() == ruleOfMark(mark).text())
+				return sentence;
+		return null;
+	}
+
+	/** Draw the visible part of the rules of one thing, or of the other rules without `thing`. */
+	function drawRulesTab(locale:LocaleCursor, layout:EditorLayout, thing:Null<ScenarioId>, resources:EditorRenderResources):Void {
 		final card = editorCardPlaces(layout);
-		final rows = ruleRowsOf(gizmo);
+		final rows = shownRuleRows();
+		final sentences = currentRuleSentences();
 		final wanted = ruleToShow;
 		ruleToShow = null;
 		if (wanted != null)
 			for (index in 0...rows.length)
 				switch rows[index] {
-					case RuleNameRow(rule) if (flowRules[rule].ruleId.text() == wanted.text()):
+					case RuleHeadRow(rule, _) if (sentences[rule].rule.ruleId.text() == wanted.text()):
 						ruleRowShown = index;
 					case _:
 				}
-		final parts = editorRowParts(rows, card);
+		final parts = editorRowParts(rows, layout);
 		final index = editorPartOfRow(parts, ruleRowShown);
-		final room = parts.length == 1 ? card.body : card.rows;
+		final places = editorRuleRoom(layout);
+		final room = parts.length == 1 ? places.all : places.part;
 		if (parts.length > 1) {
 			drawPageButton(card.previous, "<", layout);
 			drawPageButton(card.next, ">", layout);
@@ -2028,57 +2422,76 @@ final class CaxecraftEditorScreen {
 		var top = room.y;
 		for (row in part.first...part.first + part.count) {
 			// An edit replaces the rules, so the other rows wait for the next frame.
-			if (drawRuleRow(locale, layout, gizmo.id, rows[row], room.x, top, room.width))
+			if (drawRuleRow(locale, layout, thing, rows[row], room.x, top, room.width, resources))
 				return;
-			top += editorRuleRowHeight(rows[row]);
+			top += editorRuleRowHeight(rows[row], layout.compact);
 		}
+		drawRuleBar(locale, layout, places.bar);
 	}
 
 	/** Place the sentence for a thing that no rule names inside its row. */
 	public static function cardNoRulesText(layout:EditorLayout, left:Int, top:Int, width:Int):HudTextBox
 		return textBox(left + 4, top + 4, width - 8, (layout.textSize + 4) * 2, layout.textSize, layout.textSize + 4, false);
 
-	/** Draw one row of the rules. Returns true when one of its buttons changed something. */
-	function drawRuleRow(locale:LocaleCursor, layout:EditorLayout, objectId:ScenarioId, row:EditorRuleRow, left:Int, top:Int, width:Int):Bool {
+	/** Draw one row of the rules. Returns true when one of its ready-made buttons changed something. */
+	function drawRuleRow(locale:LocaleCursor, layout:EditorLayout, objectId:Null<ScenarioId>, row:EditorRuleRow, left:Int, top:Int, width:Int,
+			resources:EditorRenderResources):Bool {
+		final sentences = currentRuleSentences();
+		final place = editorRuleRowPlace(layout, row, left, top, width);
 		switch row {
+			case NewRuleRow:
+				final size = layout.compact ? 14 : 16;
+				final begins = objectId != null && newRuleStartsOf(objectId).length > 0;
+				drawEditorPlate(place, begins ? Cream : Stone, Copper);
+				ui.drawCentered(uiCatalog.format(locale, EditorRuleMessage.NewRuleMessage.messageId(), []), place.x + Std.int(place.width / 2),
+					place.y + Std.int((place.height - size) / 2), size, editorColor(Ink));
+			case ChoiceRow(index):
+				final choice = openChoice();
+				if (choice != null)
+					drawRuleCard(locale, layout, choice.cards[index], place, false, resources);
 			case ConnectRow:
-				final connectLabel = uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []);
-				if (Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 30), connectLabel).has(GuiResult.Pressed)) {
-					beginZoneConnection(objectId);
-					return true;
-				}
+				drawEditorTextButton(ui, place, uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []), layout.compact ? 14 : 16,
+					false, false);
 			case OverlapRow(index):
 				final overlap = flowOverlaps[index];
-				Raylib.DrawRectangle(left, top, width, 22, Color.rgba(71, 48, 15));
-				final text = uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]);
-				ui.draw(shortEditorText(ui, text, 11, width - 10), left + 5, top + 4, 11, Color.rgba(255, 211, 103));
+				Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Cream));
+				final box = editorRuleLineText(layout, place);
+				for (longest in editorRuleNameLengths()) {
+					final text = uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [
+						cutRuleName(editorThingName(overlap.first), longest),
+						cutRuleName(editorThingName(overlap.second), longest)
+					]);
+					if (ui.fits(text, box)) {
+						ui.drawIn(text, box, editorColor(Alarm));
+						break;
+					}
+				}
 			case NoRulesRow:
 				ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []), cardNoRulesText(layout, left, top, width),
 					editorColor(Cream));
-			case RuleNameRow(index):
-				final rule = flowRules[index];
-				ui.draw(shortEditorText(ui, rule.ruleId.text(), 13, width - 34), left, top + 3, 13, Color.rgba(236, 114, 255));
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, top, 24, 20), "+").has(GuiResult.Pressed)) {
-					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
-					return true;
-				}
-			case RulePolicyRow(index):
-				return drawFlowRulePolicyControls(locale, objectId, flowRules[index], left, top, width);
+			case RuleHeadRow(index, number):
+				final chosen = isMarkedRule(ruleMark, sentences[index]);
+				if (chosen)
+					Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Sun));
+				final size = layout.compact ? 14 : 18;
+				ui.draw(uiCatalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ['$number']), left + 8,
+					place.y + Std.int((place.height - size) / 2), size, editorColor(chosen ? Ink : Cream));
 			case RuleCardRow(ruleIndex, cardIndex):
-				final rule = flowRules[ruleIndex];
-				final card = rule.cards[cardIndex];
-				final visual = flowCardVisual(locale, card);
-				Raylib.DrawRectangle(left, top, width, 30, Color.rgba(14, 31, 38));
-				Raylib.DrawRectangle(left + 6, top + 6, 18, 18, visual.color);
-				ui.draw(visual.keyword, left + 30, top + 7, 13, visual.color);
-				// The text ends at the plate, although buttons can still lie on a long one.
-				ui.draw(shortEditorText(ui, visual.summary, 13, width - 92), left + 88, top + 7, 13, CaxecraftPalette.hudText());
-				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, top, width))
-					return true;
-				drawFlowReferencePickers(objectId, rule.ruleId, card, left, top, width, flowCardControlWidth(card));
+				final sentence = sentences[ruleIndex];
+				drawRuleCard(locale, layout, sentence.cards[cardIndex], place, isMarkedCard(ruleMark, sentence, cardIndex), resources);
 			case NestedCardRow(ruleIndex, cardIndex):
-				final rule = flowRules[ruleIndex];
+				final rule = sentences[ruleIndex].rule;
 				return drawNestedFlowCard(locale, objectId, rule.ruleId, rule.nestedCards[cardIndex], left, top, width);
+			case RuleAddRow(index):
+				final add = editorRuleAddPlaces(left, top, width, layout.compact, sentences[index].always);
+				final size = layout.compact ? 14 : 16;
+				final condition = add.condition;
+				if (condition != null)
+					drawEditorTextButton(ui, condition, uiCatalog.format(locale, EditorRuleMessage.AddOnlyIfMessage.messageId(), []), size, false, false);
+				drawEditorTextButton(ui, add.action, uiCatalog.format(locale, EditorRuleMessage.AddThenMessage.messageId(), []), size, false, false);
+			case RuleRepeatRow(index):
+				drawEditorPlate(place, Cream, Copper);
+				ui.drawIn(editorRuleRepeatText(sentences[index].rule.repeat, uiCatalog, locale), editorRuleLineText(layout, place), editorColor(Ink));
 			case TraceRow(index):
 				Raylib.DrawRectangle(left, top, width, 18, Color.rgba(9, 23, 29));
 				ui.draw(shortEditorText(ui, flowTraceText(locale, flowTrace.rows[index]), 12, width - 12), left + 6, top + 2, 12, CaxecraftPalette.hudText());
@@ -2088,30 +2501,514 @@ final class CaxecraftEditorScreen {
 		return false;
 	}
 
-	/** Edit scheduling through the same typed rule command used by Text mode. */
-	function drawFlowRulePolicyControls(locale:LocaleCursor, zone:ScenarioId, rule:EditorFlowRuleProjection, left:Int, top:Int, width:Int):Bool {
-		final source = currentFlowRule(rule.ruleId);
-		if (source == null)
+	/**
+	 * Draw one card: its picture, its word on a colored tag, and the rest of the sentence.
+	 *
+	 * The word always stands there, so the color is never the only sign. A marked card has
+	 * a thick edge, and the buttons for it are at the bottom of the plate.
+	 */
+	function drawRuleCard(locale:LocaleCursor, layout:EditorLayout, card:EditorRuleCard, place:HudRectangle, marked:Bool,
+			resources:EditorRenderResources):Void {
+		final asText = card.text.match(AsTextCard(_, _));
+		if (marked)
+			Raylib.DrawRectangle(place.x - 3, place.y - 3, place.width + 6, place.height + 6, editorColor(Sun));
+		Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(asText ? Stone : card.text.match(GoneCard(_)) ? Cream : Light));
+		final areas = editorRuleCardArea(layout, place.x, place.y, place.width);
+		drawRulePicture(card.picture, areas.picture, resources);
+		final tag = switch card.word {
+			case WhenWord: {text: Ink, surface: Sun};
+			case OnlyIfWord | AndWord: {text: Cream, surface: Slate};
+			case ThenWord: {text: Ink, surface: Leaf};
+		};
+		final word = editorRuleWordText(card.word, uiCatalog, locale);
+		final box = areas.text;
+		final lines = editorRuleCardLines(ui, uiCatalog, locale, card, box);
+		final top = box.y + Std.int((box.height - lines.length * box.lineHeight) / 2);
+		final ink = editorColor(card.text.match(GoneCard(_)) ? Alarm : Ink);
+		for (index in 0...lines.length) {
+			final line = top + index * box.lineHeight;
+			if (index == 0) {
+				final wide = ui.width(word, box.size);
+				Raylib.DrawRectangle(box.x - 3, line - 1, wide + 6, box.size + 3, editorColor(tag.surface));
+				ui.draw(word, box.x, line, box.size, editorColor(tag.text));
+				ui.draw(lines[0].substr(word.length + 1), box.x + ui.width(word + " ", box.size) + 3, line, box.size, ink);
+			} else
+				ui.draw(lines[index], box.x, line, box.size, ink);
+		}
+	}
+
+	/** Draw the thing of a card, or a simple sign for a goal, a journey, and text. */
+	function drawRulePicture(picture:EditorRulePicture, place:HudRectangle, resources:EditorRenderResources):Void {
+		final side = place.width;
+		final ink = editorColor(Ink);
+		switch picture {
+			case ThingPicture(id):
+				for (index in 0...objectGizmos.length)
+					if (objectGizmos[index].id.text() == id.text())
+						switch objectVisuals[index] {
+							case ItemVisual(asset, cell) | ActorVisual(asset, cell) | StatefulObjectVisual(asset, cell):
+								drawEditorAssetThumbnail(AtlasAssetThumbnail(asset, cell), place.x, place.y, side, resources);
+							case TriggerVolumeVisual:
+								// A trigger is a box in the world, so its sign is a box too.
+								Raylib.DrawRectangle(place.x + 3, place.y + 3, side - 6, side - 6, ink);
+								Raylib.DrawRectangle(place.x + 6, place.y + 6, side - 12, side - 12, editorColor(Light));
+							// The words name a voice or a marker, so a wrong picture would only confuse.
+							case PlayerSpawnVisual | CheckpointVisual | CompanionVisual(_) | FallbackObjectVisual:
+						}
+			case ItemPicture(type):
+				final shown = contentRegistry.itemPresentation(contentRegistry.itemStorageCode(type));
+				if (shown != null)
+					drawEditorAssetThumbnail(AtlasAssetThumbnail(shown.asset, shown.cellIndex), place.x, place.y, side, resources);
+			case GoalPicture:
+				Raylib.DrawRectangle(place.x + 5, place.y + 2, 3, side - 4, ink);
+				Raylib.DrawRectangle(place.x + 8, place.y + 3, side - 12, Std.int(side / 2) - 2, editorColor(Leaf));
+				Raylib.DrawRectangleLines(place.x + 8, place.y + 3, side - 12, Std.int(side / 2) - 2, ink);
+			case TravelPicture:
+				Raylib.DrawRectangle(place.x + 2, place.y + Std.int(side / 2) - 2, side - 10, 5, ink);
+				for (step in 0...8)
+					Raylib.DrawRectangle(place.x + side - 2 - step, place.y + Std.int(side / 2) - step, 1, step * 2 + 1, ink);
+			case TextPicture:
+				for (line in 0...4)
+					Raylib.DrawRectangle(place.x + 4, place.y + 5 + line * Std.int(side / 5), side - (line == 3 ? 16 : 8), 3, ink);
+		}
+	}
+
+	/** Draw the buttons for the marked card, or say how to begin. */
+	function drawRuleBar(locale:LocaleCursor, layout:EditorLayout, bar:HudRectangle):Void {
+		final sentence = markedRule(layout);
+		if (sentence == null) {
+			final choice = openChoice();
+			if (choice != null) {
+				final asked = choice.question.match(HowBegins) ? EditorRuleMessage.HowBeginsMessage : EditorRuleMessage.WhatHappensMessage;
+				ui.drawIn(uiCatalog.format(locale, asked.messageId(), []), editorRuleLineText(layout, bar), editorColor(Sun));
+			} else if (ruleRowsShowCards())
+				ui.drawIn(uiCatalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, bar), editorColor(Cream));
+			return;
+		}
+		for (button in editorRuleBar(layout, markedCard(sentence)))
+			drawEditorTextButton(ui, button.place, editorRuleActionText(uiCatalog, locale, button.action), layout.compact ? 14 : 16, false, false);
+	}
+
+	/** True when a rule names the chosen thing, so there is a card to tap. */
+	function ruleRowsShowCards():Bool {
+		if (otherRulesShow())
+			return true;
+		final index = selectedObjectIndex();
+		if (index < 0)
 			return false;
-		final stepWidth = 24;
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, stepWidth, 22), "-").has(GuiResult.Pressed))
-			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, -1)));
-		final priorityWidth = 126;
-		ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
-			+ stepWidth
-			+ 4, top
-			+ 6, 11,
-			Color.rgba(160, 190, 194));
-		if (Raygui.ButtonString(Rectangle.fromFloat(left + priorityWidth - stepWidth, top, stepWidth, 22), "+").has(GuiResult.Pressed))
-			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, 1)));
-		final repeatLeft = left + priorityWidth + 5;
-		final repeatWidth = width - priorityWidth - 5;
-		return Raygui.ButtonString(Rectangle.fromFloat(repeatLeft, top, repeatWidth, 22), flowRepeatPolicyText(locale, rule.repeat)).has(GuiResult.Pressed)
-			&& commitFlowEdit(zone, rule.ruleId, SetRepeat(nextFlowRepeatPolicy(source.event, rule.repeat)));
+		for (sentence in currentRuleSentences())
+			if (flowRuleReferencesObject(sentence.rule, objectGizmos[index].id))
+				return true;
+		return false;
+	}
+
+	/** Return the marked card of a marked rule, or `null` when the whole rule is marked. */
+	function markedCard(sentence:EditorRuleSentence):Null<EditorRuleCard> {
+		final mark = ruleMark;
+		if (mark == null)
+			return null;
+		return switch mark {
+			case MarkedRule(_): null;
+			case MarkedCard(_, card): sentence.cards[card];
+		};
+	}
+
+	/** Answer one tap on the rules. raygui answers only the rows inside a card of text. */
+	function useRuleTap(layout:EditorLayout):Bool {
+		final rows = shownRuleRows();
+		if (rows.length == 0)
+			return false;
+		final index = selectedObjectIndex();
+		final thing = otherRulesShow() || index < 0 ? null : objectGizmos[index].id;
+		final places = editorRuleRoom(layout);
+		final marked = markedRule(layout);
+		if (marked != null)
+			for (button in editorRuleBar(layout, markedCard(marked)))
+				if (tappedIn(pointer, button.place)) {
+					useRuleAction(thing, marked, button.action);
+					return true;
+				}
+		final parts = editorRowParts(rows, layout);
+		final part = parts[editorPartOfRow(parts, ruleRowShown)];
+		final room = parts.length == 1 ? places.all : places.part;
+		var top = room.y;
+		for (row in part.first...part.first + part.count) {
+			if (tappedIn(pointer, editorRuleRowPlace(layout, rows[row], room.x, top, room.width)))
+				return useRuleRow(layout, thing, rows[row], room.x, top, room.width);
+			top += editorRuleRowHeight(rows[row], layout.compact);
+		}
+		return false;
+	}
+
+	/** Do what a tap on one row means: mark a card, add one, or change how often a rule happens. */
+	function useRuleRow(layout:EditorLayout, thing:Null<ScenarioId>, row:EditorRuleRow, left:Int, top:Int, width:Int):Bool {
+		final sentences = currentRuleSentences();
+		switch row {
+			case NewRuleRow:
+				if (thing != null)
+					beginNewRule(thing);
+			case ChoiceRow(index):
+				useRuleOption(index);
+			case ConnectRow:
+				if (thing != null)
+					beginZoneConnection(thing);
+			case RuleHeadRow(index, _):
+				markRule(sentences[index], MarkedRule(sentences[index].rule.ruleId));
+			case RuleCardRow(index, card):
+				markRule(sentences[index], MarkedCard(sentences[index].rule.ruleId, card));
+			case RuleAddRow(index):
+				final sentence = sentences[index];
+				final add = editorRuleAddPlaces(left, top, width, layout.compact, sentence.always);
+				final condition = add.condition;
+				if (condition != null && tappedIn(pointer, condition))
+					openFlowCardPanel(IfFlowCardPanel(thing, sentence.rule.ruleId));
+				else if (tappedIn(pointer, add.action))
+					askWhatElse(thing, sentence.rule.ruleId);
+				else
+					return false;
+			case RuleRepeatRow(index):
+				final rule = sentences[index].rule;
+				final next = nextEditorRuleRepeat(rule.repeat);
+				if (next == null)
+					openTextWorkspace();
+				else
+					commitFlowEdit(thing, rule.ruleId, SetRepeat(next));
+			case OverlapRow(_) | NoRulesRow | NestedCardRow(_, _) | TraceRow(_) | TraceCutRow:
+				return false;
+		}
+		return true;
+	}
+
+	/** Mark a card or a whole rule. A second tap takes the mark away. */
+	function markRule(sentence:EditorRuleSentence, mark:EditorRuleMark):Void {
+		final again = switch mark {
+			case MarkedRule(_): isMarkedRule(ruleMark, sentence);
+			case MarkedCard(_, card): isMarkedCard(ruleMark, sentence, card);
+		};
+		notice = Ready;
+		if (again) {
+			ruleMark = null;
+			return;
+		}
+		// The rows inside another marked card disappear, so the new mark can move to another part.
+		showMark(mark);
+		if (isMarkedRule(mark, sentence) && editorRuleHasText(sentence))
+			notice = RuleHint(EditorScreenMessage.SayRuleWithText);
+	}
+
+	/** Do the work of one button of the bottom line. */
+	function useRuleAction(thing:Null<ScenarioId>, sentence:EditorRuleSentence, action:EditorRuleAction):Void {
+		final rule = sentence.rule.ruleId;
+		final card = markedCard(sentence);
+		switch action {
+			case OpenRuleText:
+				openTextWorkspace();
+			case RemoveWholeRule:
+				removeRule(thing, rule);
+			case ChangeCard:
+				if (card != null)
+					openFlowCardPanel(switch card.part {
+						case EventPart: WhenFlowCardPanel(thing, rule);
+						case ConditionPart(child): child == null ? IfFlowCardPanel(thing, rule) : NestedIfFlowCardPanel(thing, rule, [child]);
+						case ActionPart(index): DoFlowCardPanel(thing, rule, index);
+					});
+			case ChooseTarget:
+				final target = card == null ? null : card.target;
+				if (target != null) {
+					if (isWorldPickableFlowRole(target.reference.role))
+						beginFlowReferencePick(thing, rule, target.address, target.index);
+					else
+						beginFlowDocumentPick(thing, rule, target.address, target.index, target.reference.role);
+				}
+			case ChangeWords | WriteNewWords:
+				if (card != null)
+					switch card.part {
+						case ActionPart(index):
+							if (action == ChangeWords || writeWordsAgain(thing, rule, index)) openRuleWords(rule, index);
+						case EventPart | ConditionPart(_):
+					}
+			case MoveCardUp | MoveCardDown:
+				if (card != null)
+					switch card.part {
+						case ActionPart(index):
+							final step = action == MoveCardUp ? -1 : 1;
+							final last = sentence.rule.cards.length - 3;
+							if (index + step >= 0
+								&& index + step <= last
+								&& commitFlowEdit(thing, rule, MoveDo(index, index + step))) showMarkedCard(rule, cardOfAction(sentence, index + step));
+						case EventPart | ConditionPart(_):
+					}
+			case RemoveCard:
+				if (card != null) {
+					final removed = switch card.part {
+						case EventPart: false;
+						case ConditionPart(child): final current = currentFlowRule(rule); final rest = current == null ? null : withoutRuleCondition(current.predicate,
+								child); rest != null && commitFlowEdit(thing, rule, ReplaceIf(rest));
+						case ActionPart(index): commitFlowEdit(thing, rule, RemoveDo(index));
+					};
+					if (removed)
+						ruleMark = null;
+				}
+		}
+	}
+
+	/** Mark one card and turn to the part that shows it. */
+	function showMarkedCard(rule:ScenarioId, card:Int):Void
+		showMark(MarkedCard(rule, card));
+
+	/** Mark a card or a whole rule, and turn to the part that shows it. */
+	function showMark(mark:EditorRuleMark):Void {
+		ruleMark = mark;
+		final sentences = currentRuleSentences();
+		final rows = shownRuleRows();
+		for (row in 0...rows.length)
+			switch rows[row] {
+				case RuleCardRow(at, card) if (isMarkedCard(mark, sentences[at], card)):
+					ruleRowShown = row;
+				case RuleHeadRow(at, _) if (isMarkedRule(mark, sentences[at])):
+					ruleRowShown = row;
+				case _:
+			}
+	}
+
+	/** Remove one whole rule as one step, also with the parts that are written as text. */
+	function removeRule(thing:Null<ScenarioId>, rule:ScenarioId):Void {
+		final current = session;
+		if (current == null)
+			return;
+		switch current.mutate({baseRevision: current.revision(), mutation: Apply(RemoveRule(rule))}) {
+			case MutationApplied(_, _, _, _, _, _):
+				refreshProjection(false, KeepTerrain);
+				showRulesOf(thing);
+				ruleMark = null;
+				notice = RuleHint(EditorScreenMessage.SayRuleRemoved);
+			case MutationUnchanged(_, _):
+				notice = Ready;
+			case MutationRejected(_, _):
+				notice = Invalid;
+		}
+	}
+
+	/** Return the open list of choices while it still belongs to the level and to the open page. */
+	function openChoice():Null<EditorRuleChoice> {
+		final choice = ruleChoice;
+		final current = session;
+		if (choice == null || current == null || choice.revision != current.revision() || choice.locale != shownLocale)
+			return null;
+		final thing = choice.thing;
+		if (thing == null)
+			return otherRulesShow() ? choice : null;
+		final index = selectedObjectIndex();
+		return !otherRulesShow() && index >= 0 && objectGizmos[index].id.text() == thing.text() ? choice : null;
+	}
+
+	/** Tell the pointer which question shows, so that a double click answers only one. */
+	function shownQuestion():EditorShownQuestion {
+		final choice = openChoice();
+		return choice == null ? NoQuestion : choice.question.match(HowBegins) ? BeginningQuestion : ResultQuestion;
+	}
+
+	/** Show a list of choices in the place of the rules. */
+	function askRuleQuestion(thing:Null<ScenarioId>, question:EditorRuleQuestion, options:Array<EditorRuleOption>):Void {
+		final current = session;
+		final draft = currentDraftScenario();
+		if (current == null || draft == null)
+			return;
+		final before = openChoice();
+		final language = scenarioLocale(shownLocale);
+		ruleChoice = {
+			thing: thing,
+			question: question,
+			revision: current.revision(),
+			locale: shownLocale,
+			options: options,
+			cards: [for (option in options) ruleOptionCard(option, draft, language)],
+			rowBefore: before == null ? ruleRowShown : before.rowBefore
+		};
+		ruleMark = null;
+		ruleRowShown = 0;
+		notice = Ready;
+	}
+
+	/** Leave the list of choices without a change of the level. */
+	function dropRuleChoice():Void {
+		final choice = ruleChoice;
+		ruleChoice = null;
+		if (choice != null)
+			ruleRowShown = choice.rowBefore;
+	}
+
+	/** Return the ways in which a rule can begin with one thing in this game. */
+	function newRuleStartsOf(thing:ScenarioId):Array<EditorRuleOption> {
+		final object = presentationObject(thing);
+		if (object == null)
+			return [];
+		final usable = switch object.placement {
+			case StatefulObject(type, _, _): contentRegistry.statefulObjectInteractionRadiusMilli(type) > 0;
+			case _: false;
+		};
+		final companion = switch object.placement {
+			case Entity(type, _): contentRegistry.isCompanion(type);
+			case _: false;
+		};
+		return newRuleStarts(object, usable, companion);
+	}
+
+	/**
+	 * Start a new rule about one thing.
+	 *
+	 * A character with a talk rule gets no second one, because the game would then run both.
+	 * The screen goes to the first one instead. One single choice needs no question.
+	 */
+	function beginNewRule(thing:ScenarioId):Void {
+		final draft = currentDraftScenario();
+		final options = newRuleStartsOf(thing);
+		if (draft == null)
+			return;
+		if (options.length == 0) {
+			notice = RuleHint(EditorScreenMessage.SayNoRuleBegins);
+			return;
+		}
+		final object = presentationObject(thing);
+		final talk = object != null && object.placement.match(Npc(_, _, _)) ? talkPlaceOf(thing, draft) : null;
+		if (talk != null) {
+			final action = talk.action;
+			for (sentence in currentRuleSentences())
+				if (sentence.rule.ruleId.text() == talk.rule.text())
+					showMarkedCard(talk.rule, action == null ? 0 : cardOfAction(sentence, action));
+			notice = RuleHint(EditorScreenMessage.SayTalkIsHere);
+			return;
+		}
+		if (options.length == 1)
+			chooseRuleOption(thing, HowBegins, options[0]);
+		else
+			askRuleQuestion(thing, HowBegins, options);
+	}
+
+	/** Ask what an existing rule does in addition. The older list has the actions without a card here. */
+	function askWhatElse(thing:Null<ScenarioId>, rule:ScenarioId):Void {
+		final draft = currentDraftScenario();
+		final existing = currentFlowRule(rule);
+		if (draft != null && existing != null)
+			askRuleQuestion(thing, WhatElse(rule), newWordsOptions(existing.event, draft).concat([OtherActions]));
+	}
+
+	/** Answer a tap on one entry of the open list. */
+	function useRuleOption(index:Int):Void {
+		final choice = openChoice();
+		if (choice != null)
+			chooseRuleOption(choice.thing, choice.question, choice.options[index]);
+	}
+
+	/** Go on after one choice: ask the next question, or make the new words and open them. */
+	function chooseRuleOption(thing:Null<ScenarioId>, question:EditorRuleQuestion, option:EditorRuleOption):Void {
+		final draft = currentDraftScenario();
+		if (draft == null)
+			return;
+		final first = uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence);
+		switch question {
+			case HowBegins:
+				switch option {
+					case BeginsWith(event):
+						final next = newWordsOptions(event, draft);
+						if (next.length == 1) addNewWords(thing,
+							newRuleWithWords(event, next[0], first, draft)); else askRuleQuestion(thing, WhatHappens(event), next);
+					case ReadsWords | SpeaksWords(_) | OtherActions:
+				}
+			case WhatHappens(event):
+				addNewWords(thing, newRuleWithWords(event, option, first, draft));
+			case WhatElse(id):
+				final rule = currentFlowRule(id);
+				if (rule != null)
+					if (option.match(OtherActions)) {
+						dropRuleChoice();
+						openFlowCardPanel(InsertDoFlowCardPanel(thing, id, rule.actions.length));
+					} else
+						addNewWords(thing, moreWords(rule, option, first, draft));
+		}
+	}
+
+	/** Put new words and their rule into the level as one step, and open the sentences. */
+	function addNewWords(thing:Null<ScenarioId>, plan:Null<EditorNewWordsPlan>):Void {
+		final current = session;
+		if (current == null)
+			return;
+		if (plan == null) {
+			notice = RuleHint(EditorScreenMessage.SayNoMoreRoom);
+			return;
+		}
+		switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(plan.commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+				notice = Ready;
+				ruleChoice = null;
+				refreshProjection(false, KeepTerrain);
+				followRule(thing, plan.rule);
+				for (sentence in currentRuleSentences())
+					if (sentence.rule.ruleId.text() == plan.rule.text()) {
+						showMarkedCard(plan.rule, cardOfAction(sentence, plan.action));
+						if (thing != null && sentence.other)
+							notice = RuleHint(EditorScreenMessage.SayRuleForAll);
+					}
+				openRuleWords(plan.rule, plan.action);
+			case MutationUnchanged(_, _) | MutationRejected(_, _):
+				notice = Invalid;
+		}
+	}
+
+	/** Return the position of one action in its sentence. */
+	static function cardOfAction(sentence:EditorRuleSentence, action:Int):Int {
+		for (card in 0...sentence.cards.length)
+			switch sentence.cards[card].part {
+				case ActionPart(index) if (index == action):
+					return card;
+				case _:
+			}
+		return 0;
+	}
+
+	/** Open the sentences of one card in the place of the rules. */
+	function openRuleWords(rule:ScenarioId, action:Int):Void {
+		if (!commitOpenSentence())
+			return;
+		ruleChoice = null;
+		forgetSentence();
+		ruleWords = {rule: rule, action: action};
+		wordsCopied = false;
+		sentenceShown = 0;
+		syncSentence();
+	}
+
+	/** Go from the sentences back to the rule, after the typed words became a step. */
+	function closeRuleWords():Void {
+		if (!commitOpenSentence())
+			return;
+		forgetSentence();
+		ruleWords = null;
+		wordsCopied = false;
+	}
+
+	/** Give a card a first sentence as one step, because its old words were removed. */
+	function writeWordsAgain(thing:Null<ScenarioId>, rule:ScenarioId, action:Int):Bool {
+		final current = session;
+		final draft = currentDraftScenario();
+		final commands = draft == null ? null : writeNewWords(rule, action, uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence), draft);
+		if (current == null || commands == null)
+			return false;
+		return switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+				notice = Ready;
+				refreshProjection(false, KeepTerrain);
+				showRulesOf(thing);
+				true;
+			case MutationUnchanged(_, _): false;
+			case MutationRejected(_, _):
+				notice = Invalid;
+				false;
+		};
 	}
 
 	/** Draw one editable row for a nested condition or a weighted action. */
-	function drawNestedFlowCard(locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, card:EditorFlowNestedCard, left:Int, top:Int, width:Int):Bool {
+	function drawNestedFlowCard(locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowNestedCard, left:Int, top:Int, width:Int):Bool {
 		final visual = nestedFlowCardVisual(locale, card);
 		final inset = visual.depth * 12;
 		Raylib.DrawRectangle(left + inset, top, width - inset, 26, Color.rgba(11, 25, 31));
@@ -2158,105 +3055,6 @@ final class CaxecraftEditorScreen {
 				'→  ${owner.text()}  ${timer.text()}  ${sequence.text()}  @${readyTick.epoch}:${readyTick.offset}';
 		};
 
-	/** Draw one numbered target button for each world-pickable card reference. */
-	function drawFlowReferencePickers(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCard, left:Int, top:Int, width:Int, rightInset:Int):Void {
-		final references = flowCardReferences(card);
-		var visibleIndex = 0;
-		for (referenceIndex in 0...references.length) {
-			final reference = references[referenceIndex];
-			final worldPick = isWorldPickableFlowRole(reference.role);
-			final documentPick = isDocumentFlowReferenceRole(reference.role);
-			if (!worldPick && !documentPick)
-				continue;
-			final buttonLeft = left + width - rightInset - 29 * (visibleIndex + 1);
-			if (Raygui.ButtonString(Rectangle.fromFloat(buttonLeft, top + 3, 26, 24), '${worldPick ? "◎" : "#"}${referenceIndex + 1}')
-				.has(GuiResult.Pressed)) {
-				if (worldPick)
-					beginFlowReferencePick(zone, rule, flowCardAddress(card), referenceIndex);
-				else
-					beginFlowDocumentPick(zone, rule, flowCardAddress(card), referenceIndex, reference.role);
-			}
-			visibleIndex++;
-		}
-	}
-
-	/** Keep fixed card controls separate from typed field-picker buttons. */
-	static function flowCardControlWidth(card:EditorFlowCard):Int
-		return switch card {
-			case WhenFlowCard(_, _, _): 56;
-			case IfFlowCard(_, _, _): 56;
-			case DoFlowCard(_, _, _, _): 148;
-		};
-
-	/** Draw minimal complete mutation controls over the canonical card model. */
-	function drawFlowCardEditControls(locale:LocaleCursor, zone:ScenarioId, ruleId:ScenarioId, card:EditorFlowCard, left:Int, top:Int, width:Int):Bool {
-		return switch card {
-			case WhenFlowCard(_, _, _):
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 53, top + 3, 50, 24),
-					uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(WhenFlowCardPanel(zone, ruleId));
-					true;
-				} else false;
-			case IfFlowCard(_, _, _):
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 53, top + 3, 50, 24),
-					uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(IfFlowCardPanel(zone, ruleId));
-					true;
-				} else false;
-			case DoFlowCard(index, _, _, _):
-				final first = left + width - 145;
-				if (Raygui.ButtonString(Rectangle.fromFloat(first, top + 3, 50, 24), uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(DoFlowCardPanel(zone, ruleId, index));
-					true;
-				} else if (Raygui.ButtonString(Rectangle.fromFloat(first + 53, top + 3, 26, 24), "^")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId,
-						MoveDo(index,
-							index - 1)); else if (Raygui.ButtonString(Rectangle.fromFloat(first + 82, top + 3, 26, 24), "v")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId,
-						MoveDo(index,
-							index + 1)); else if (Raygui.ButtonString(Rectangle.fromFloat(first + 111, top + 3, 26, 24), "X")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId, RemoveDo(index)); else false;
-		};
-	}
-
-	/** Return the immutable references carried by any projected card kind. */
-	static function flowCardReferences(card:EditorFlowCard):Array<EditorFlowReference>
-		return switch card {
-			case WhenFlowCard(_, _, references) | IfFlowCard(_, _, references) | DoFlowCard(_, _, _, references): references;
-		};
-
-	/** Convert a projected row to the canonical card address used by mutation. */
-	static function flowCardAddress(card:EditorFlowCard):EditorFlowCardAddress
-		return switch card {
-			case WhenFlowCard(_, _, _): WhenCardAddress;
-			case IfFlowCard(_, _, _): IfCardAddress;
-			case DoFlowCard(index, _, _, _): DoCardAddress(index);
-		};
-
-	/** Resolve data-owned card prose while retaining descriptor-backed content. */
-	function flowCardVisual(locale:LocaleCursor, card:EditorFlowCard):{final keyword:String; final summary:String; final color:Color;} {
-		return switch card {
-			case WhenFlowCard(_, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.WhenMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(210, 105, 230)
-				};
-			case IfFlowCard(_, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.IfMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(84, 191, 205)
-				};
-			case DoFlowCard(_, _, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.DoMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(111, 174, 91)
-				};
-		};
-	}
-
 	/** Resolve one nested row without losing its typed descriptor or address. */
 	function nestedFlowCardVisual(locale:LocaleCursor, card:EditorFlowNestedCard):{final depth:Int; final summary:String; final color:Color;} {
 		return switch card {
@@ -2273,23 +3071,6 @@ final class CaxecraftEditorScreen {
 		};
 	}
 
-	/** Resolve canonical scheduling policy through data-owned UI messages. */
-	function flowRulePolicyText(locale:LocaleCursor, priority:Int, repeat:FlowRepeatPolicy):String {
-		final priorityText = uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(priority)]);
-		return '$priorityText · ${flowRepeatPolicyText(locale, repeat)}';
-	}
-
-	/** Resolve only the repeat-policy label used by its direct visual control. */
-	function flowRepeatPolicyText(locale:LocaleCursor, repeat:FlowRepeatPolicy):String
-		return switch repeat {
-			case Once: uiCatalog.format(locale, EditorFlowUiMessage.RepeatOnceMessage.messageId(), []);
-			case Repeat: uiCatalog.format(locale, EditorFlowUiMessage.RepeatMessage.messageId(), []);
-			case Cooldown(ticks): uiCatalog.format(locale, EditorFlowUiMessage.RepeatCooldownMessage.messageId(), [Std.string(ticks)]);
-			case OncePerActor: uiCatalog.format(locale, EditorFlowUiMessage.RepeatOncePerActorMessage.messageId(), []);
-			case CooldownPerActor(ticks):
-				uiCatalog.format(locale, EditorFlowUiMessage.RepeatCooldownPerActorMessage.messageId(), [Std.string(ticks)]);
-		};
-
 	/** Apply one typed palette decision through the canonical rule command. */
 	function applyFlowCardPanelAction(action:CaxecraftFlowCardPanelAction):Void {
 		switch action {
@@ -2297,10 +3078,22 @@ final class CaxecraftEditorScreen {
 			case CloseFlowCardPanel:
 				flowCardLibraryTarget = NoFlowCardPanel;
 			case SelectFlowEvent(zone, rule, value):
-				if (commitFlowEdit(zone, rule, ReplaceWhen(value)))
-					flowCardLibraryTarget = NoFlowCardPanel;
+				final draft = currentDraftScenario();
+				final edited = currentFlowRule(rule);
+				if (draft == null || edited == null)
+					staleFlowPick();
+				else
+					switch changeBeginning(edited, value, draft) {
+						case FlowRuleAuthored(next):
+							if (commitFlowRule(zone, next)) flowCardLibraryTarget = NoFlowCardPanel;
+						case FlowRuleUnchanged | FlowRuleAuthoringRejected(_):
+							notice = Invalid;
+					}
 			case SelectFlowPredicate(zone, rule, path, value):
-				final edit = path == null ? ReplaceIf(value) : ReplaceNestedIf(path, value);
+				final draft = currentDraftScenario();
+				final edited = currentFlowRule(rule);
+				final edit = path != null ? ReplaceNestedIf(path,
+					value) : draft == null || edited == null ? ReplaceIf(value) : firstConditionEdit(edited, value, draft);
 				if (commitFlowEdit(zone, rule, edit))
 					flowCardLibraryTarget = NoFlowCardPanel;
 			case SelectFlowAction(zone, rule, actionIndex, choiceIndex, nestedActionIndex, insert, value):
@@ -2724,7 +3517,7 @@ final class CaxecraftEditorScreen {
 		else {
 			final name = worldName;
 			// Half of the two lines stays free for the words around a very long name.
-			final shown = name == null ? "" : shortEditorText(ui, name.text(), layout.explanation.size, layout.explanation.width);
+			final shown = name == null ? "" : shortEditorText(ui, shownWorldName(name.text()), layout.explanation.size, layout.explanation.width);
 			ui.drawIn(uiCatalog.text(locale, UiMessage.EditorUnsavedChanges), layout.title, editorColor(Cream));
 			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.UnsavedMessage.messageId(), [shown]), layout.explanation, editorColor(Cream));
 		}
@@ -2831,7 +3624,7 @@ final class CaxecraftEditorScreen {
 			return isTyping(flowDefinitionName) ? RuleNameField : NoOpenField;
 		if (environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen())
 			return NoOpenField;
-		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : NoOpenField;
+		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : isTyping(sentence) ? SentenceField : NoOpenField;
 	}
 
 	/**
@@ -2849,6 +3642,7 @@ final class CaxecraftEditorScreen {
 		final panel = openPanel();
 		final field = switch waitingField {
 			case WorldNameField if (panel == NoPanel): worldName;
+			case SentenceField if (panel == NoPanel && wordsShow()): sentence;
 			case TextLineField if (panel == TextPanel): textLineEditor;
 			case RuleNameField if (panel == FlowDefinitionPanel):
 				switch flowDefinitionRenameTarget {
@@ -2887,6 +3681,8 @@ final class CaxecraftEditorScreen {
 				cancelFlowDefinitionRename();
 			case ObjectNameField if (key == KeyboardKey.Escape):
 				restoreObjectName();
+			case SentenceField if (key == KeyboardKey.Escape):
+				restoreSentence();
 			case WorldNameField if (key == KeyboardKey.Escape):
 				final name = worldName;
 				final draft = presentationDraft;
@@ -3183,6 +3979,7 @@ final class CaxecraftEditorScreen {
 		final textIncluded = document == null || (lineKept && !document.isDirty()) || (applyTextWorkspace() && lineKept);
 		if (!commitOpenNames())
 			return false;
+		dropRuleChoice();
 		final shownNumber = world.worldNumber();
 		return switch world.save() {
 			case CreatorWorldSaved(number, manifestCurrent):
@@ -3224,7 +4021,7 @@ final class CaxecraftEditorScreen {
 				return false;
 			}
 		}
-		return commitOpenObjectName() && commitOpenRuleName();
+		return commitPlateText() && commitOpenRuleName();
 	}
 
 	/** True while the object field holds text that the world has not accepted. */
@@ -3238,6 +4035,290 @@ final class CaxecraftEditorScreen {
 			return true;
 		name.setEditing(false);
 		return commitObjectName(name.text());
+	}
+
+	/**
+	 * Finish the name and the sentence that are being typed on the card.
+	 *
+	 * Every way that leaves the card, its thing, or its sentence comes through here first.
+	 * False means that one of them was refused. It stays in its field, and the caller stops.
+	 */
+	function commitPlateText():Bool
+		return commitOpenObjectName() && commitOpenSentence();
+
+	/**
+	 * Return what the chosen thing says in the language of the screen.
+	 *
+	 * `null` means that it cannot speak. Then its card has no Say side.
+	 */
+	function speakerWords():Null<Array<String>> {
+		final index = selectedObjectIndex();
+		if (index < 0 || objectGizmos[index].kind != NpcGizmo)
+			return null;
+		final read = wordsAt(CharacterWords(objectGizmos[index].id));
+		return read == null ? null : read.words;
+	}
+
+	/** Name the place whose sentences are open: a card of a rule, or else the chosen character. */
+	function wordsOwner():Null<EditorWordsOwner> {
+		final open = ruleWords;
+		if (open != null)
+			return RuleWords(open.rule, open.action);
+		final index = selectedObjectIndex();
+		return index < 0 || objectGizmos[index].kind != NpcGizmo ? null : CharacterWords(objectGizmos[index].id);
+	}
+
+	/** Return the sentences of `wordsOwner`, or `null` when it has none. */
+	function shownWords():Null<Array<String>> {
+		final owner = wordsOwner();
+		final read = owner == null ? null : wordsAt(owner);
+		return read == null ? null : read.words;
+	}
+
+	/** True when the open words belong to several places, or did so before the last change. */
+	function wordsNeedNote():Bool {
+		final owner = wordsOwner();
+		final read = owner == null ? null : wordsAt(owner);
+		return wordsCopied || (read != null && read.shared);
+	}
+
+	/** Read the words of one place once for each state of the level and each language. */
+	function wordsAt(owner:EditorWordsOwner):Null<EditorSpeaker> {
+		final current = session;
+		if (current == null)
+			return null;
+		final known = speaker;
+		if (known != null
+			&& known.revision == current.revision()
+			&& known.locale == shownLocale
+			&& sameWordsOwner(known.owner, owner))
+			return known;
+		final draft = currentDraftScenario();
+		if (draft == null)
+			return null;
+		final read:EditorSpeaker = {
+			owner: owner,
+			locale: shownLocale,
+			revision: current.revision(),
+			words: wordsOf(owner, scenarioLocale(shownLocale), draft),
+			shared: wordsAreShared(owner, draft)
+		};
+		speaker = read;
+		return read;
+	}
+
+	/** True while the field for a sentence shows, on the Say side or for a card of a rule. */
+	function wordsShow():Bool
+		return switch platePage() {
+			case CardPage: ruleWords != null || shownCardTab() == SayTab;
+			case OtherRulesPage: ruleWords != null;
+			case NoPage | ListPage | PlacePage: false;
+		};
+
+	/** Name the side of the card that shows. A thing that cannot speak shows Change instead of Say. */
+	function shownCardTab():EditorCardTab
+		return cardTab == SayTab && speakerWords() == null ? ChangeTab : cardTab;
+
+	/** True while the field holds words that the world has not accepted. */
+	function sentenceIsOpen():Bool
+		return isTyping(sentence) || sentenceRefused;
+
+	/** Fill the field with the shown sentence. Words that are still being typed stay. */
+	function syncSentence():Void {
+		final field = sentence;
+		final words = shownWords();
+		final owner = wordsOwner();
+		if (field == null || words == null || owner == null || sentenceIsOpen())
+			return;
+		if (sentenceShown >= words.length)
+			sentenceShown = words.length - 1;
+		if (sentenceShown < 0)
+			sentenceShown = 0;
+		final text = words[sentenceShown];
+		final known = sentenceTarget;
+		if (known != null && sameWordsOwner(known.owner, owner) && known.locale == shownLocale && known.index == sentenceShown && known.text == text)
+			return;
+		final editable = field.replace(text);
+		if (!editable)
+			field.clear();
+		sentenceTarget = {
+			owner: owner,
+			locale: shownLocale,
+			index: sentenceShown,
+			text: text,
+			editable: editable
+		};
+	}
+
+	/** Apply the sentence that is being typed; false keeps it in its field. */
+	function commitOpenSentence():Bool {
+		final field = sentence;
+		return field == null || !sentenceIsOpen() || commitOpenSentenceText(field.text());
+	}
+
+	/**
+	 * Write one typed sentence into the world as one step.
+	 *
+	 * An empty field is not a sentence, because a talk always says something. The
+	 * old words come back then, and Remove takes a sentence away.
+	 */
+	function commitOpenSentenceText(typed:String):Bool {
+		final field = sentence;
+		final target = sentenceTarget;
+		if (field != null)
+			field.setEditing(false);
+		if (target == null || !target.editable || StringTools.trim(typed).length == 0) {
+			restoreSentence();
+			return true;
+		}
+		final accepted = applyWords(target.owner, target.locale, ChangeSentence(target.index, typed));
+		sentenceRefused = !accepted;
+		if (accepted)
+			syncSentence();
+		else {
+			// The place of the field must show.
+			showWordsOf(target.owner);
+			sentenceShown = target.index;
+			objectGrab = NoObjectGrab;
+			notice = WordsRefused;
+		}
+		return accepted;
+	}
+
+	/** Open the place that has the field for these words. */
+	function showWordsOf(owner:EditorWordsOwner):Void {
+		var other = false;
+		switch owner {
+			case CharacterWords(_):
+				ruleWords = null;
+				ruleChoice = null;
+				cardTab = SayTab;
+			case RuleWords(rule, action):
+				ruleWords = {rule: rule, action: action};
+				cardTab = RulesTab;
+				for (sentence in currentRuleSentences())
+					if (sentence.other && sentence.rule.ruleId.text() == rule.text())
+						other = true;
+		}
+		detailsOpen = !other;
+		worldListOpen = other;
+		otherRulesOpen = other;
+	}
+
+	/** Change the words of one place in one step. True also when nothing had to change. */
+	function applyWords(owner:EditorWordsOwner, locale:LocaleCursor, edit:CharacterWordsEdit):Bool {
+		final current = session;
+		final draft = currentDraftScenario();
+		final commands = draft == null ? null : editWords(owner, scenarioLocale(locale), edit, draft);
+		final copies = draft != null && wordsAreShared(owner, draft);
+		if (current == null || commands == null)
+			return false;
+		if (commands.length == 0)
+			return true;
+		return switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+				if (!objectNameRefused)
+					notice = copies ? RuleHint(EditorScreenMessage.SayWordsCopied) : Ready;
+				if (copies)
+					wordsCopied = true;
+				refreshProjection(false, KeepTerrain);
+				true;
+			case MutationUnchanged(_, _): true;
+			case MutationRejected(_, _): false;
+		};
+	}
+
+	/** Drop the typed words and show the accepted ones again. */
+	function restoreSentence():Void {
+		forgetSentence();
+		if (!objectNameRefused)
+			notice = Ready;
+		syncSentence();
+	}
+
+	/** Drop the typed words and their refusal. The next drawn sentence fills the field. */
+	function forgetSentence():Void {
+		final field = sentence;
+		if (field != null)
+			field.setEditing(false);
+		sentenceTarget = null;
+		sentenceRefused = false;
+	}
+
+	/**
+	 * Show the sentence before or after this one. With `around`, the first follows the last.
+	 *
+	 * Where nothing follows, a turn of the wheel does not end the typing.
+	 */
+	function turnSentence(step:Int, around:Bool):Void {
+		final words = shownWords();
+		if (words == null)
+			return;
+		final next = sentenceShown + step;
+		if ((!around && (next < 0 || next >= words.length)) || !commitOpenSentence())
+			return;
+		sentenceShown = (next + words.length) % words.length;
+		syncSentence();
+	}
+
+	/** Put one more sentence after the shown one, and let the creator type it at once. */
+	function addSentence():Void {
+		if (!commitOpenSentence())
+			return;
+		final owner = wordsOwner();
+		final field = sentence;
+		if (owner == null || field == null)
+			return;
+		// A talk always says something, so the new sentence starts with a greeting.
+		if (!applyWords(owner, shownLocale, AddSentence(sentenceShown, uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence)))) {
+			notice = Invalid;
+			return;
+		}
+		sentenceShown++;
+		syncSentence();
+		field.clear();
+		startTypingLater(SentenceField);
+	}
+
+	/** Take the shown sentence away. Typed words become a step first, so Undo can bring them back. */
+	function removeSentence():Void {
+		if (!commitOpenSentence())
+			return;
+		final owner = wordsOwner();
+		if (owner == null)
+			return;
+		if (!applyWords(owner, shownLocale, RemoveSentence(sentenceShown)))
+			notice = Invalid;
+		syncSentence();
+	}
+
+	/**
+	 * Show the sentence that Undo or Redo changed, so that the change does not stay hidden.
+	 *
+	 * Another step can move the action of open rule words, or take it away. Then the rule
+	 * shows again, so the field can never belong to another card.
+	 */
+	function showChangedSentence(before:Null<Array<String>>, rule:Null<FlowRule>):Void {
+		final now = openWordsRule();
+		final open = ruleWords;
+		final sameCard = open == null || (rule != null && now != null && onlyWordsDiffer(rule, now, open.action));
+		final after = sameCard ? shownWords() : null;
+		final changed = before == null || after == null ? -1 : changedSentence(before, after);
+		wordsCopied = false;
+		if (changed < 0 && ruleWords != null) {
+			ruleWords = null;
+			ruleChoice = null;
+			forgetSentence();
+		}
+		if (changed >= 0)
+			sentenceShown = changed;
+		syncSentence();
+	}
+
+	/** Return the rule whose sentences are open in the place of the rules. */
+	function openWordsRule():Null<FlowRule> {
+		final open = ruleWords;
+		return open == null ? null : currentFlowRule(open.rule);
 	}
 
 	/** Drop the open text and its refusal. The next drawn object fills the field. */
@@ -3258,20 +4339,23 @@ final class CaxecraftEditorScreen {
 			placeChosen: selection != null,
 			cardOpen: detailsOpen,
 			listOpen: worldListOpen,
-			nameRefused: objectNameRefused
-		});
+			otherRules: otherRulesShow(),
+			textRefused: objectNameRefused || sentenceRefused});
 
 	/** Open the list, or close it again. A refused name keeps its card open. */
 	function toggleWorldList():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
-		if (platePage() == ListPage)
+		if (platePage() == ListPage || platePage() == OtherRulesPage)
 			closePlate();
 		else {
 			setActiveTool(EditorTool.SelectTool);
 			detailsOpen = false;
 			cardFromList = false;
 			worldListOpen = true;
+			otherRulesOpen = false;
+			ruleWords = null;
+			ruleChoice = null;
 			if (selectedObjectIndex() >= 0)
 				listShown = selectedObjectIndex();
 		}
@@ -3279,13 +4363,13 @@ final class CaxecraftEditorScreen {
 
 	/** Open the card of what is chosen, or close it. Without a choice, the list helps to choose. */
 	function toggleCard():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		final page = platePage();
 		if (page == CardPage || page == PlacePage)
 			closePlatePage();
 		else if (selectedObjectIndex() < 0 && selection == null) {
-			if (page != ListPage)
+			if (page != ListPage && page != OtherRulesPage)
 				toggleWorldList();
 		} else
 			openCard(false);
@@ -3296,13 +4380,67 @@ final class CaxecraftEditorScreen {
 		setActiveTool(EditorTool.SelectTool);
 		detailsOpen = true;
 		worldListOpen = false;
+		ruleWords = null;
+		ruleChoice = null;
 		cardFromList = fromList;
+	}
+
+	/** Go from the list to the rules that no thing shows. */
+	function openOtherRules():Void {
+		detailsOpen = false;
+		worldListOpen = true;
+		otherRulesOpen = true;
+		cardFromList = false;
+		ruleWords = null;
+		ruleChoice = null;
+	}
+
+	/** Show the rules of one thing, or the other rules without a thing, after one of them changed. */
+	function showRulesOf(thing:Null<ScenarioId>):Void {
+		if (thing == null)
+			openOtherRules();
+		else {
+			selectObject(thing);
+			showRules();
+		}
+	}
+
+	/**
+	 * Show a changed rule where it stands now.
+	 *
+	 * A new choice can take a rule away from the thing or the page that showed it. The
+	 * screen then goes with the rule, so that it never disappears under the finger.
+	 */
+	function followRule(thing:Null<ScenarioId>, rule:ScenarioId):Void {
+		for (sentence in currentRuleSentences()) {
+			if (sentence.rule.ruleId.text() != rule.text())
+				continue;
+			if (thing == null ? sentence.other : flowRuleReferencesObject(sentence.rule, thing)) {
+				showRulesOf(thing);
+				return;
+			}
+			ruleToShow = rule;
+			if (sentence.other) {
+				openOtherRules();
+				return;
+			}
+			for (gizmo in objectGizmos)
+				if (flowRuleReferencesObject(sentence.rule, gizmo.id)) {
+					selectObject(gizmo.id);
+					showRules();
+					cardFromList = thing == null || cardFromList;
+					return;
+				}
+		}
+		showRulesOf(thing);
 	}
 
 	/** Show the rules of the chosen thing after one of them changed. */
 	function showRules():Void {
 		detailsOpen = true;
 		worldListOpen = false;
+		ruleWords = null;
+		ruleChoice = null;
 		cardTab = RulesTab;
 	}
 
@@ -3310,6 +4448,9 @@ final class CaxecraftEditorScreen {
 	function closePlate():Void {
 		detailsOpen = false;
 		worldListOpen = false;
+		otherRulesOpen = false;
+		ruleWords = null;
+		ruleChoice = null;
 		cardFromList = false;
 	}
 
@@ -3321,14 +4462,30 @@ final class CaxecraftEditorScreen {
 	 * typed is applied first, and a refused one keeps its card open.
 	 *
 	 * While a rule waits for a thing, X and Escape only end this waiting and show the
-	 * rules again.
+	 * rules again. From the sentences of a card they go back to its rule, and from the
+	 * other rules to the list.
 	 */
 	function closePlatePage():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
-		if (flowWorldPickActive()) {
-			flowWorldPickMode = NoFlowWorldPick;
-			showRules();
+		switch flowWorldPickMode {
+			case NoFlowWorldPick:
+			case ConnectZoneWorldPick(zone, _) | ReplaceFlowReferenceWorldPick(zone, _, _, _, _):
+				flowWorldPickMode = NoFlowWorldPick;
+				showRulesOf(zone);
+				return;
+		}
+		if (wordsShow() && ruleWords != null) {
+			closeRuleWords();
+			return;
+		}
+		if (openChoice() != null) {
+			dropRuleChoice();
+			return;
+		}
+		if (platePage() == OtherRulesPage) {
+			otherRulesOpen = false;
+			listShown = objectGizmos.length;
 			return;
 		}
 		final page = platePage();
@@ -3353,6 +4510,7 @@ final class CaxecraftEditorScreen {
 			case NoPage: false;
 			case ListPage: useListTap(layout);
 			case CardPage: useCardTap(layout);
+			case OtherRulesPage: useOtherRulesTap(layout);
 			case PlacePage:
 				final closes = tappedIn(pointer, editorCardPlaces(layout).close);
 				if (closes)
@@ -3365,7 +4523,7 @@ final class CaxecraftEditorScreen {
 
 	/** Answer one tap on the list. True means that the tap hit something. */
 	function useListTap(layout:EditorLayout):Bool {
-		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		final list = editorListPlaces(layout, listRowCount(), listShown);
 		final previous = list.previous;
 		final next = list.next;
 		if (tappedIn(pointer, list.close)) {
@@ -3383,7 +4541,13 @@ final class CaxecraftEditorScreen {
 		for (row in 0...list.names.length)
 			if (tappedIn(pointer, list.names[row])) {
 				focusedControl = EditorFocusTarget.WorldList;
-				chooseThing(list.first + row);
+				if (list.first + row < objectGizmos.length)
+					chooseThing(list.first + row);
+				else {
+					openOtherRules();
+					ruleRowShown = 0;
+					ruleMark = null;
+				}
 				return true;
 			}
 		return false;
@@ -3396,17 +4560,65 @@ final class CaxecraftEditorScreen {
 			closePlatePage();
 			return true;
 		}
-		for (tab in [ChangeTab, RulesTab])
-			if (tappedIn(pointer, tab == ChangeTab ? card.change : card.rules)) {
-				cardTab = tab;
+		if (ruleWords != null || openChoice() != null)
+			return useRulesTap(layout);
+		for (entry in editorCardTabs(layout, speakerWords() != null))
+			if (tappedIn(pointer, entry.place)) {
+				if (commitOpenSentence())
+					cardTab = entry.tab;
 				return true;
 			}
-		if (cardTab != RulesTab)
-			return false;
+		if (shownCardTab() == SayTab)
+			return useSayTap(layout);
+		return cardTab == RulesTab && useRulesTap(layout);
+	}
+
+	/** Answer one tap on the page of the other rules. */
+	function useOtherRulesTap(layout:EditorLayout):Bool {
+		if (tappedIn(pointer, editorCardPlaces(layout).close)) {
+			closePlatePage();
+			return true;
+		}
+		return useRulesTap(layout);
+	}
+
+	/** Answer one tap on the rules, or on the sentences of one of their cards. */
+	function useRulesTap(layout:EditorLayout):Bool {
+		if (ruleWords != null) {
+			if (!tappedIn(pointer, editorBackToRule(layout)))
+				return useSayTap(layout);
+			closeRuleWords();
+			return true;
+		}
+		if (openChoice() != null && tappedIn(pointer, editorBackToRule(layout))) {
+			dropRuleChoice();
+			return true;
+		}
+		final card = editorCardPlaces(layout);
 		for (step in [-1, 1])
-			if (tappedIn(pointer, step < 0 ? card.previous : card.next))
-				return turnRules(layout, step, true);
-		return false;
+			if (tappedIn(pointer, step < 0 ? card.previous : card.next) && turnRules(layout, step, true))
+				return true;
+		return useRuleTap(layout);
+	}
+
+	/** Answer one tap on the buttons of the Say side. raygui reads the field itself. */
+	function useSayTap(layout:EditorLayout):Bool {
+		final places = editorSayPlaces(layout, wordsNeedNote());
+		final words = shownWords();
+		if (words == null)
+			return false;
+		final several = words.length > 1;
+		if (several && tappedIn(pointer, places.previous))
+			turnSentence(-1, true);
+		else if (several && tappedIn(pointer, places.next))
+			turnSentence(1, true);
+		else if (words.length < ScenarioLimits.MAX_DIALOGUE_LINES && tappedIn(pointer, places.add))
+			addSentence();
+		else if (several && tappedIn(pointer, places.remove))
+			removeSentence();
+		else
+			return false;
+		return true;
 	}
 
 	/** Turn the parts of the open page with the mouse wheel, and stop at the first and the last. */
@@ -3418,6 +4630,10 @@ final class CaxecraftEditorScreen {
 		switch platePage() {
 			case ListPage:
 				turnList(layout, plateWheel.step, false);
+			case CardPage | OtherRulesPage if (wordsShow()):
+				turnSentence(plateWheel.step, false);
+			case OtherRulesPage:
+				turnRules(layout, plateWheel.step, false);
 			case CardPage if (cardTab == RulesTab):
 				turnRules(layout, plateWheel.step, false);
 			case _:
@@ -3426,36 +4642,41 @@ final class CaxecraftEditorScreen {
 
 	/** Show the part of the list before or after this one. With `around`, the first follows the last. */
 	function turnList(layout:EditorLayout, step:Int, around:Bool):Void {
-		final list = editorListPlaces(layout, objectGizmos.length, listShown);
+		final rows = listRowCount();
+		final list = editorListPlaces(layout, rows, listShown);
 		if (!around && (step < 0 ? list.index == 0 : list.index == list.count - 1))
 			return;
-		listShown = if (step < 0) list.first == 0 ? objectGizmos.length - 1 : list.first
-			- 1; else list.index == list.count - 1 ? 0 : list.first + list.names.length;
+		listShown = if (step < 0) list.first == 0 ? rows - 1 : list.first - 1; else list.index == list.count - 1 ? 0 : list.first + list.names.length;
 	}
 
-	/** Show other rules of the chosen thing. False means that all of them already show. */
+	/** Show the next part of the rules. False means that all of them already show. */
 	function turnRules(layout:EditorLayout, step:Int, around:Bool):Bool {
-		final index = selectedObjectIndex();
-		if (index < 0)
+		final rows = shownRuleRows();
+		if (rows.length == 0)
 			return false;
-		final parts = editorRowParts(ruleRowsOf(objectGizmos[index]), editorCardPlaces(layout));
+		final parts = editorRowParts(rows, layout);
 		if (parts.length < 2)
 			return false;
 		final next = editorPartOfRow(parts, ruleRowShown) + step;
-		if (around || (next >= 0 && next < parts.length))
+		// The buttons at the bottom must never work on a card that no longer shows.
+		if (around || (next >= 0 && next < parts.length)) {
+			ruleMark = null;
 			ruleRowShown = parts[(next + parts.length) % parts.length].first;
+		}
 		return true;
 	}
 
 	/**
-	 * Apply a typed object name when its field is no longer drawn.
+	 * Apply a typed name or sentence when its field is no longer drawn.
 	 *
 	 * Another tool or a closed card can hide the field while text is open. A
-	 * hidden field must not take the keys. A refused name opens the field again.
+	 * hidden field must not take the keys. A refused text opens the field again.
 	 */
-	function finishHiddenObjectName():Void {
+	function finishHiddenText():Void {
 		if (platePage() != CardPage && isTyping(objectName))
 			commitOpenObjectName();
+		if (!wordsShow() && isTyping(sentence))
+			commitOpenSentence();
 	}
 
 	/** Discard typed text and show the object's accepted name again. */
@@ -3544,6 +4765,10 @@ final class CaxecraftEditorScreen {
 		}
 		if (objectNameIsOpen()) {
 			restoreObjectName();
+			return StayInEditor;
+		}
+		if (sentenceIsOpen()) {
+			restoreSentence();
 			return StayInEditor;
 		}
 		if (platePage() != NoPage || flowWorldPickActive()) {
@@ -3637,7 +4862,7 @@ final class CaxecraftEditorScreen {
 	function openAssetBrowser():Void {
 		if (textWorkspaceOpen && !closeTextWorkspace())
 			return;
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		closePlate();
 		flowWorldPickMode = NoFlowWorldPick;
@@ -3881,7 +5106,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function setActiveTool(tool:EditorTool):Void {
 		if (tool != SelectTool) {
-			if (!commitOpenObjectName())
+			if (!commitPlateText())
 				return;
 			closePlate();
 			// The next click would add a rule that this tool cannot show.
@@ -3982,7 +5207,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function changeSelection(target:EditorSelection):Bool {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return false;
 		return switch current.select({baseRevision: current.revision(), selection: target}) {
 			case SelectionApplied(_, _) | SelectionUnchanged(_, _):
@@ -4118,7 +5343,7 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Start replacing one typed card reference from a visible world object. */
-	function beginFlowReferencePick(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int):Void {
+	function beginFlowReferencePick(zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int):Void {
 		final current = session;
 		if (current == null)
 			return;
@@ -4126,12 +5351,12 @@ final class CaxecraftEditorScreen {
 		setWorkspaceView(BuildView);
 		setActiveTool(EditorTool.SelectTool);
 		objectGrab = NoObjectGrab;
-		showRules();
+		showRulesOf(zone);
 		notice = Ready;
 	}
 
 	/** Open a revision-bound picker containing only IDs valid for this document role. */
-	function beginFlowDocumentPick(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole):Void {
+	function beginFlowDocumentPick(zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole):Void {
 		final current = session;
 		if (current == null)
 			return;
@@ -4175,7 +5400,7 @@ final class CaxecraftEditorScreen {
 					case FlowRuleAuthored(next): commitFlowRule(zone, next);
 					case FlowRuleUnchanged:
 						flowWorldPickMode = NoFlowWorldPick;
-						showRules();
+						showRulesOf(zone);
 						notice = Ready;
 						true;
 					case FlowRuleAuthoringRejected(_):
@@ -4187,12 +5412,13 @@ final class CaxecraftEditorScreen {
 
 	/** Add the rule of one new connection and show it, also behind many older rules. */
 	function connectZoneWith(zone:ScenarioId, rule:ScenarioId, target:ScenarioId):Bool {
+		final draft = currentDraftScenario();
 		final added = commitFlowRule(zone, connectZone({
 			ruleId: rule,
 			priority: 0,
 			repeat: Once,
 			zone: zone,
-			predicate: Always,
+			predicate: draft == null ? Always : startCondition(EnterZone(zone), draft),
 			actions: [Spawn(target)]
 		}));
 		if (added)
@@ -4207,8 +5433,8 @@ final class CaxecraftEditorScreen {
 		return false;
 	}
 
-	/** Commit one authored rule, retain trigger selection, and expose its cards. */
-	function commitFlowRule(zone:ScenarioId, rule:FlowRule):Bool {
+	/** Commit one authored rule, and show it where it stands after the change. */
+	function commitFlowRule(zone:Null<ScenarioId>, rule:FlowRule):Bool {
 		final current = session;
 		if (current == null)
 			return false;
@@ -4217,12 +5443,11 @@ final class CaxecraftEditorScreen {
 				flowWorldPickMode = NoFlowWorldPick;
 				notice = Ready;
 				refreshProjection(false, KeepTerrain);
-				selectObject(zone);
-				showRules();
+				followRule(zone, rule.id);
 				true;
 			case MutationUnchanged(_, _):
 				flowWorldPickMode = NoFlowWorldPick;
-				showRules();
+				showRulesOf(zone);
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
@@ -4232,7 +5457,7 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Apply one narrow card edit through the canonical whole-rule command. */
-	function commitFlowEdit(zone:ScenarioId, ruleId:ScenarioId, edit:EditorFlowCardEdit):Bool {
+	function commitFlowEdit(zone:Null<ScenarioId>, ruleId:ScenarioId, edit:EditorFlowCardEdit):Bool {
 		final rule = currentFlowRule(ruleId);
 		if (rule == null)
 			return staleFlowPick();
@@ -4279,7 +5504,8 @@ final class CaxecraftEditorScreen {
 	/** Delete the shared object target through canonical history and clear stale UI state. */
 	function deleteSelectedObject():Void {
 		final current = session;
-		if (current == null)
+		// Backspace next to a refused sentence must not take the sentence away with its character.
+		if (current == null || !commitOpenSentence())
 			return;
 		final id = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -4307,21 +5533,31 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Tell the creator at once when a talk or a rule still needs the deleted thing. */
-	static function noticeAfterDelete(current:EditorSession, deleted:ScenarioId):EditorNotice
+	function noticeAfterDelete(current:EditorSession, deleted:ScenarioId):EditorNotice
 		return switch current.query(InspectValidation) {
 			case ValidationObserved(_, validation):
 				switch deletedObjectUse(deleted, validation) {
 					case DeletedObjectUnused: Ready;
 					case DeletedObjectInTalk: StillUsed(EditorScreenMessage.SayStillInTalk, deleted);
-					case DeletedObjectInRule: StillUsed(EditorScreenMessage.SayStillInRule, deleted);
+					case DeletedObjectInRule: StillUsed(otherRuleNames(deleted) ? EditorScreenMessage.SayStillInOtherRules : EditorScreenMessage.SayStillInRule,
+							deleted);
 				}
 			case _: Ready;
 		};
 
+	/** True when a rule that no thing shows still names this deleted thing. */
+	function otherRuleNames(deleted:ScenarioId):Bool {
+		for (sentence in currentRuleSentences())
+			if (sentence.other && flowRuleReferencesObject(sentence.rule, deleted))
+				return true;
+		return false;
+	}
+
 	/** Copy the shared object target through canonical history, then select the copy. */
 	function duplicateSelectedObject():Void {
 		final current = session;
-		if (current == null)
+		// The copy becomes the chosen thing, so the typed words must be in the world before.
+		if (current == null || !commitOpenSentence())
 			return;
 		final sourceId = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -4404,13 +5640,19 @@ final class CaxecraftEditorScreen {
 	 */
 	function undo():Void {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return;
+		dropRuleChoice();
+		final words = shownWords();
+		final rule = openWordsRule();
 		switch current.mutate({baseRevision: current.revision(), mutation: Undo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
+				// The number of the marked card can now belong to another card.
+				ruleMark = null;
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
+				showChangedSentence(words, rule);
 			case MutationUnchanged(_, _):
 				notice = Ready;
 			case MutationRejected(NothingToUndo, _):
@@ -4444,13 +5686,19 @@ final class CaxecraftEditorScreen {
 	/** Repeat the last step that Undo took back. A name being typed becomes a step first; see `undo`. */
 	function redo():Void {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return;
+		dropRuleChoice();
+		final words = shownWords();
+		final rule = openWordsRule();
 		switch current.mutate({baseRevision: current.revision(), mutation: Redo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
+				// The number of the marked card can now belong to another card.
+				ruleMark = null;
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
+				showChangedSentence(words, rule);
 			case MutationUnchanged(_, _):
 				notice = Ready;
 			case MutationRejected(NothingToRedo, _):
@@ -4475,6 +5723,10 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return StayInEditor;
 		}
+		// The test must have the words that the screen shows.
+		if (!commitPlateText())
+			return StayInEditor;
+		dropRuleChoice();
 		return switch current.prepareExternalTestPlay() {
 			case ValidationPassed(canonical):
 				notice = Testing;
@@ -4532,6 +5784,12 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return false;
 		}
+		// A name that its field cannot show stays, unless a child types a new one.
+		final draft = currentDraftScenario();
+		if (value.length == 0 && draft != null && worldFieldIsEmptyFor(draft.title)) {
+			notice = Ready;
+			return true;
+		}
 		final accepted = switch current.mutate({
 			baseRevision: current.revision(),
 			mutation: Apply(SetTitle(ScenarioText.Literal(value)))
@@ -4555,20 +5813,24 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return false;
 		}
-		final after = new ScenarioId(value);
+		// A child who types nothing new changes nothing, also when the name has a number of the list.
+		final after = isFieldUntouched(value, shownThingName(before), NAME_FIELD_BYTES) ? before : thingIdOfName(value);
 		return switch current.mutate({baseRevision: current.revision(), mutation: Apply(RenameObject(before, after))}) {
 			case MutationApplied(_, _, _, _, _, _):
 				flowWorldPickMode = NoFlowWorldPick;
 				objectNameRefused = false;
 				notice = Ready;
+				moveSentenceTo(before, after);
 				// The old name is gone. Without this choice, its card would close for a moment.
 				current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(after))});
 				refreshProjection(false, KeepTerrain);
 				selectObject(after);
-				objectNameTarget = after;
+				objectNameTarget = null;
+				syncObjectName(after);
 				true;
 			case MutationUnchanged(_, _):
-				objectNameRefused = false;
+				objectNameTarget = null;
+				syncObjectName(before);
 				notice = Ready;
 				true;
 			case MutationRejected(_, _):
@@ -4581,6 +5843,19 @@ final class CaxecraftEditorScreen {
 				notice = InvalidReason(UiMessage.EditorObjectNameRefused);
 				false;
 		};
+	}
+
+	/** Give a sentence that is still in its field to the new name of its character. */
+	function moveSentenceTo(before:ScenarioId, after:ScenarioId):Void {
+		final target = sentenceTarget;
+		if (target != null && sameWordsOwner(target.owner, CharacterWords(before)))
+			sentenceTarget = {
+				owner: CharacterWords(after),
+				locale: target.locale,
+				index: target.index,
+				text: target.text,
+				editable: target.editable
+			};
 	}
 
 	/** Draw and edit the exact selected layer over the same draft used by Build. */
@@ -5287,6 +6562,7 @@ final class CaxecraftEditorScreen {
 			planProjection = null;
 			editLayerY = 0;
 			objectGizmos = [];
+			thingNames = [];
 			objectVisuals = [];
 			flowRuleCount = 0;
 			flowRules = [];
@@ -5382,6 +6658,7 @@ final class CaxecraftEditorScreen {
 		};
 		if (!retainedPresentation) {
 			objectGizmos = projectObjects(draft.objects);
+			thingNames = editorThingNames([for (gizmo in objectGizmos) gizmo.id]);
 			objectVisuals = [for (object in draft.objects) objectVisualFor(contentRegistry, object)];
 			flowRuleCount = draft.flowRuleCount;
 			flowRules = draft.flowRules;
@@ -5439,8 +6716,25 @@ final class CaxecraftEditorScreen {
 		final named = objectNameTarget;
 		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
 			forgetObjectName();
+		// The open words of a card belong to the rules of the thing that was chosen.
+		// The Text workspace can take the card away, or give its place another action.
+		if (ruleWords != null && (shownWords() == null || (selectedObjectGizmoIndex != before && !otherRulesShow())))
+			ruleWords = null;
+		if (selectedObjectGizmoIndex != before)
+			ruleChoice = null;
+		final speaking = sentenceTarget;
+		final kept = speaking == null || switch speaking.owner {
+			case CharacterWords(character): selectedObjectGizmoIndex >= 0 && objectGizmos[selectedObjectGizmoIndex].id.text() == character.text();
+			case RuleWords(_, _): ruleWords != null;
+		};
+		if (!kept) {
+			forgetSentence();
+			sentenceShown = 0;
+			wordsCopied = false;
+		}
 		if (selectedObjectGizmoIndex != before) {
 			ruleRowShown = 0;
+			ruleMark = null;
 			if (selectedObjectGizmoIndex >= 0)
 				listShown = selectedObjectGizmoIndex;
 		}
@@ -5448,6 +6742,7 @@ final class CaxecraftEditorScreen {
 		if (value == null && selectedObjectGizmoIndex < 0 && detailsOpen) {
 			detailsOpen = false;
 			worldListOpen = cardFromList;
+			otherRulesOpen = false;
 			cardFromList = false;
 		}
 	}
@@ -5485,24 +6780,54 @@ final class CaxecraftEditorScreen {
 			return;
 		switch title {
 			case Literal(value):
-				name.replace(value);
+				name.replace(editorFieldText(value, NAME_FIELD_BYTES));
 			case Message(_):
 				name.clear();
 		}
 	}
 
-	/** Replace the temporary object-name buffer only when selection identity changes. */
+	/** Return the text of the field, or the name from the level when it has no room there. */
+	function shownWorldName(typed:String):String {
+		final draft = presentationDraft;
+		if (typed.length > 0 || draft == null)
+			return typed;
+		return switch draft.title {
+			case Literal(value): value;
+			case Message(_): typed;
+		};
+	}
+
+	/** True for a name from the text catalog, and for one that has no room in the field. */
+	function worldFieldIsEmptyFor(title:ScenarioText):Bool
+		return switch title {
+			case Literal(value): value.length > 0 && editorFieldText(value, NAME_FIELD_BYTES).length == 0;
+			case Message(_): true;
+		};
+
+	/** Return the name of one thing as the card and the list show it. */
+	function shownThingName(id:ScenarioId):String {
+		final index = objectIndex(id);
+		return index < 0 ? editorShownName(id) : thingNames[index];
+	}
+
+	/**
+	 * Show the name of the chosen thing in its field.
+	 *
+	 * Text that is being typed or was refused stays. Another thing can take the number of
+	 * this name away, so the name can change while the same thing is chosen.
+	 */
 	function syncObjectName(id:ScenarioId):Void {
 		final name = objectName;
 		if (name == null)
 			return;
 		final current = objectNameTarget;
-		if (current != null && current.text() == id.text())
+		final shown = editorFieldText(shownThingName(id), NAME_FIELD_BYTES);
+		if (current != null && current.text() == id.text() && (objectNameIsOpen() || name.text() == shown))
 			return;
 		objectNameTarget = id;
 		objectNameRefused = false;
 		name.setEditing(false);
-		name.replace(id.text());
+		name.replace(shown);
 	}
 
 	#if caxecraft_pilot
@@ -5645,6 +6970,7 @@ final class CaxecraftEditorScreen {
 		passed = pilotSavePart("another object", pilotKeepsNameOfOtherObject()) && passed;
 		passed = pilotSavePart("typed keys", pilotKeepsKeysInFields()) && passed;
 		passed = pilotSavePart("hidden names", pilotFreesHiddenNames()) && passed;
+		passed = pilotSavePart("long names", pilotKeepsLongNames()) && passed;
 		passed = pilotSavePart("window closed over More", pilotAsksOverMore()) && passed;
 		passed = pilotSavePart("focus after a question", pilotKeepsFocus()) && passed;
 		flowCardLibraryTarget = openCards;
@@ -5740,19 +7066,22 @@ final class CaxecraftEditorScreen {
 			return false;
 		final before = objectGizmos[0].id;
 		syncObjectName(before);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
-		if (requestSave() || requestSave() || name.text() != "wrong name")
+		if (requestSave() || requestSave() || name.text() != "wrong name!")
 			return false;
 		final named = switch notice {
 			case InvalidReason(UiMessage.EditorObjectNameRefused): true;
 			case _: false;
 		};
-		if (!named || !name.replace("repaired.name"))
+		if (!named || !name.replace("Mended wheel 2"))
 			return false;
 		name.setEditing(true);
-		if (!requestSave() || objectIndex(new ScenarioId("repaired.name")) < 0 || !name.replace(before.text()))
+		// A name with spaces is an ID in the level, and the field still shows the name.
+		if (!requestSave() || objectIndex(new ScenarioId("mended-wheel.n2")) < 0 || name.text() != "Mended wheel 2")
+			return false;
+		if (!name.replace(before.text()))
 			return false;
 		name.setEditing(true);
 		return requestSave() && objectIndex(before) >= 0;
@@ -5767,13 +7096,13 @@ final class CaxecraftEditorScreen {
 		final other = objectGizmos[1].id;
 		selectObject(before);
 		syncObjectName(before);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
 		selectObject(other);
 		detailsOpen = false;
 		// The next Save shows the field again, although More Details was closed.
-		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name")
+		if (selectedObjectIndex() != objectIndex(before) || requestSave() || !detailsOpen || name.text() != "wrong name!")
 			return false;
 		if (!name.replace("typed.name"))
 			return false;
@@ -5901,6 +7230,54 @@ final class CaxecraftEditorScreen {
 		return opened;
 	}
 
+	/**
+	 * A name that is too long for its field never becomes the name of another thing.
+	 *
+	 * Only a level file can hold such names, so the pilot writes them past the fields.
+	 */
+	function pilotKeepsLongNames():Bool {
+		final current = session;
+		final thing = objectName;
+		final world = worldName;
+		final draft = currentDraftScenario();
+		if (current == null || thing == null || world == null || draft == null || objectGizmos.length < 2)
+			return false;
+		final first = objectGizmos[0].id;
+		final other = objectGizmos[1].id;
+		final long = "castle";
+		var text = long;
+		while (text.length < NAME_FIELD_BYTES)
+			text += "-" + long;
+		final longId = new ScenarioId(text);
+		final edits = [RenameObject(first, longId), SetTitle(ScenarioText.Literal(text))];
+		for (edit in edits)
+			switch current.mutate({baseRevision: current.revision(), mutation: Apply(edit)}) {
+				case MutationApplied(_, _, _, _, _, _):
+				case _:
+					return false;
+			}
+		refreshProjection(false, KeepTerrain);
+		syncWorldName(ScenarioText.Literal(text));
+		selectObject(other);
+		syncObjectName(other);
+		selectObject(longId);
+		syncObjectName(longId);
+		final revision = current.revision();
+		thing.setEditing(true);
+		world.setEditing(true);
+		// Each field is empty and finishing it changes nothing.
+		var passed = thing.text() == "" && world.text() == "" && commitOpenNames() && current.revision() == revision;
+		passed = objectIndex(longId) >= 0 && objectIndex(other) >= 0 && passed;
+		// A new name still replaces the long one.
+		passed = thing.replace("Short again") && passed;
+		thing.setEditing(true);
+		passed = commitOpenNames() && objectIndex(new ScenarioId("short-again")) >= 0 && passed;
+		undo();
+		undo();
+		undo();
+		return objectIndex(first) >= 0 && passed;
+	}
+
 	/** An object that goes away, or a field that is not drawn, leaves no open name behind. */
 	function pilotFreesHiddenNames():Bool {
 		final name = objectName;
@@ -5914,7 +7291,7 @@ final class CaxecraftEditorScreen {
 		// Undo leaves a refused name in its field. After Escape it removes the copy.
 		final copies = objectGizmos.length;
 		undo();
-		if (objectGizmos.length != copies || !objectNameRefused || name.text() != "wrong name")
+		if (objectGizmos.length != copies || !objectNameRefused || name.text() != "wrong name!")
 			return false;
 		restoreObjectName();
 		undo();
@@ -5953,18 +7330,18 @@ final class CaxecraftEditorScreen {
 		if (!name.replace("typed.name"))
 			return false;
 		name.setEditing(true);
-		finishHiddenObjectName();
+		finishHiddenText();
 		if (!name.isEditing())
 			return false;
 		detailsOpen = false;
-		finishHiddenObjectName();
+		finishHiddenText();
 		final applied = objectIndex(new ScenarioId("typed.name"));
-		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name"))
+		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
-		finishHiddenObjectName();
+		finishHiddenText();
 		// A refused name brings its field back.
-		if (platePage() != CardPage || name.text() != "wrong name" || !name.replace(before.text()))
+		if (platePage() != CardPage || name.text() != "wrong name!" || !name.replace(before.text()))
 			return false;
 		return requestSave() && objectIndex(before) >= 0 && !objectNameRefused;
 	}
@@ -5976,7 +7353,7 @@ final class CaxecraftEditorScreen {
 		if (name == null || index < 0)
 			return false;
 		syncObjectName(objectGizmos[index].id);
-		if (!name.replace("wrong name"))
+		if (!name.replace("wrong name!"))
 			return false;
 		name.setEditing(true);
 		return !requestSave() && objectNameRefused;
@@ -6260,7 +7637,7 @@ final class CaxecraftEditorScreen {
 				return false;
 			// X goes back to the list, and the list shows the name of this thing.
 			pilotTap(editorCardPlaces(layout).close, layout);
-			final list = editorListPlaces(layout, objectGizmos.length, listShown);
+			final list = editorListPlaces(layout, listRowCount(), listShown);
 			if (platePage() != ListPage || index < list.first || index >= list.first + list.names.length)
 				return false;
 			pilotTap(list.close, layout);
@@ -6282,10 +7659,407 @@ final class CaxecraftEditorScreen {
 		return rulesPassed && opened && closed && platePage() == NoPage;
 	}
 
+	/**
+	 * Write what a character says, as a child does, and take every step back.
+	 *
+	 * The pilot fills the field itself, because it cannot press keys of the system. The
+	 * buttons get real taps. At the end the world is the same as before.
+	 */
+	public function applyPilotCharacterWords():Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		final layout = editorLayout(1280, 720);
+		final focused = focusedControl;
+		final before = current.canonicalDraft();
+		var character:Null<ScenarioId> = null;
+		var silent:Null<ScenarioId> = null;
+		for (gizmo in objectGizmos)
+			if (gizmo.kind == NpcGizmo)
+				character = character == null ? gizmo.id : character;
+			else
+				silent = silent == null ? gizmo.id : silent;
+		if (character == null || silent == null)
+			return false;
+		closePlate();
+		cardTab = SayTab;
+		selectObject(silent);
+		final hidden = shownCardTab() == ChangeTab;
+		final failed = !hidden ? "a silent thing" : !pilotOpensWords(character,
+			layout) ? "the tab" : !pilotKeepsTypedWords(character,
+				layout) ? "typed words" : !pilotAddsSentence(character,
+				layout) ? "one more sentence" : !pilotKeepsRefusedWords(character,
+				layout) ? "refused words" : !pilotRenamesSpeaker(character,
+				layout) ? "a new name" : !pilotUsesOtherRules(character, layout) ? "the other rules" : !pilotMakesNewRule(character, layout) ? "a new rule" : "";
+		if (failed.length > 0)
+			Sys.println('caxecraft: the Say pilot failed at $failed');
+		closePlate();
+		cardTab = ChangeTab;
+		focusedControl = focused;
+		pointer = initialEditorPointer();
+		return failed.length == 0 && current.canonicalDraft().compare(before) == 0 && requestSave();
+	}
+
+	/** Open the card of a character with a tap on its Say tab. */
+	function pilotOpensWords(character:ScenarioId, layout:EditorLayout):Bool {
+		selectObject(character);
+		openCard(false);
+		for (entry in editorCardTabs(layout, speakerWords() != null))
+			if (entry.tab == SayTab)
+				pilotTap(entry.place, layout);
+		syncSentence();
+		return platePage() == CardPage && shownCardTab() == SayTab && sentenceTarget != null;
+	}
+
+	/** Put words into the field of the Say side and leave it open. */
+	function pilotTypesWords(words:String):Bool {
+		final field = sentence;
+		syncSentence();
+		if (field == null || !field.replace(words))
+			return false;
+		field.setEditing(true);
+		return openField() == SentenceField;
+	}
+
+	/** True when a character says exactly this at one position, read from the saved form of the level. */
+	function pilotSays(position:Int, expected:String):Bool {
+		final words = speakerWords();
+		return words != null && position < words.length && words[position] == expected;
+	}
+
+	/** X, Undo, another tab, another thing, and Save all keep a half-typed sentence. */
+	function pilotKeepsTypedWords(character:ScenarioId, layout:EditorLayout):Bool {
+		final typed = "¿Dónde está el niño? “Aquí” \\ ñ";
+		final draft = currentDraftScenario();
+		final words = speakerWords();
+		if (words == null || draft == null)
+			return false;
+		final old = words[0];
+		final other = scenarioLocale(shownLocale == LocaleCursor.Locale0 ? LocaleCursor.Locale1 : LocaleCursor.Locale0);
+		final translated = characterWords(character, other, draft);
+		if (!pilotTypesWords(typed))
+			return false;
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != NoPage || !pilotSays(0, typed) || !pilotOpensWords(character, layout))
+			return false;
+		final changed = currentDraftScenario();
+		final kept = changed == null ? null : characterWords(character, other, changed);
+		if (translated == null || kept == null || kept.join("|") != translated.join("|"))
+			return false;
+		undo();
+		if (!pilotSays(0, old) || !pilotTypesWords(typed))
+			return false;
+		// Undo first makes the typed words a step and takes back only this step.
+		undo();
+		if (!pilotSays(0, old))
+			return false;
+		redo();
+		if (!pilotSays(0, typed))
+			return false;
+		undo();
+		if (!pilotTypesWords(typed) || !requestSave() || !pilotSays(0, typed))
+			return false;
+		undo();
+		// Escape drops the typed words. An empty field gives the old ones back.
+		if (!pilotTypesWords(typed))
+			return false;
+		applyFieldKey(SentenceField, KeyboardKey.Escape);
+		if (sentenceIsOpen() || !pilotSays(0, old) || !pilotTypesWords("  "))
+			return false;
+		for (entry in editorCardTabs(layout, true))
+			if (entry.tab == ChangeTab)
+				pilotTap(entry.place, layout);
+		return shownCardTab() == ChangeTab && !sentenceIsOpen() && pilotSays(0, old) && pilotOpensWords(character, layout);
+	}
+
+	/** Add a sentence, leave it, take it away again, and undo all of it. */
+	function pilotAddsSentence(character:ScenarioId, layout:EditorLayout):Bool {
+		final field = sentence;
+		final words = speakerWords();
+		if (field == null || words == null)
+			return false;
+		final count = words.length;
+		sentenceShown = 0;
+		if (!pilotTypesWords("One"))
+			return false;
+		// No sentence comes before the first one, so a turn of the wheel does not end the typing.
+		turnSentence(-1, false);
+		if (sentenceShown != 0 || !field.isEditing() || field.text() != "One")
+			return false;
+		final places = editorSayPlaces(layout, wordsNeedNote());
+		pilotTap(places.add, layout);
+		startWaitingField();
+		// The typed words are one step, and the new sentence waits for its words.
+		if (!pilotSays(0, "One") || sentenceShown != 1 || !field.isEditing() || field.text().length != 0)
+			return false;
+		if (!field.replace("Two"))
+			return false;
+		pilotTap(places.previous, layout);
+		if (sentenceShown != 0 || !pilotSays(1, "Two") || field.text() != "One")
+			return false;
+		pilotTap(places.next, layout);
+		pilotTap(places.remove, layout);
+		final fewer = speakerWords();
+		if (fewer == null || fewer.length != count)
+			return false;
+		// Undo shows the sentence that comes back.
+		sentenceShown = 0;
+		undo();
+		if (sentenceShown != 1 || !pilotSays(1, "Two"))
+			return false;
+		for (_ in 0...3)
+			undo();
+		final after = speakerWords();
+		return after != null && after.join("|") == words.join("|") && pilotOpensWords(character, layout);
+	}
+
+	/**
+	 * A refused sentence stops X, Undo, Delete, a copy, another tab, and Save. It stays in its field.
+	 *
+	 * The world takes every sentence that a player can type today. So the pilot points the
+	 * field at a sentence that does not exist, and the world must refuse that.
+	 */
+	function pilotKeepsRefusedWords(character:ScenarioId, layout:EditorLayout):Bool {
+		final current = session;
+		final target = sentenceTarget;
+		final field = sentence;
+		if (current == null || target == null || field == null || !pilotTypesWords("Keep me"))
+			return false;
+		sentenceTarget = {
+			owner: target.owner,
+			locale: target.locale,
+			index: ScenarioLimits.MAX_DIALOGUE_LINES,
+			text: target.text,
+			editable: true
+		};
+		final revision = current.revision();
+		pilotTap(editorCardPlaces(layout).close, layout);
+		var kept = platePage() == CardPage && sentenceRefused && field.text() == "Keep me";
+		undo();
+		deleteSelectedObject();
+		duplicateSelectedObject();
+		kept = kept && current.revision() == revision && field.text() == "Keep me";
+		for (entry in editorCardTabs(layout, true))
+			if (entry.tab == RulesTab)
+				pilotTap(entry.place, layout);
+		kept = kept && shownCardTab() == SayTab && !requestSave();
+		setActiveTool(EditorTool.PaintTool);
+		kept = kept && activeTool == EditorTool.SelectTool && field.text() == "Keep me" && notice.match(WordsRefused);
+		// Escape goes on with a real sentence, which the pilot has to name again.
+		sentenceShown = 0;
+		restoreSentence();
+		return kept && !sentenceIsOpen() && current.revision() == revision && pilotOpensWords(character, layout);
+	}
+
+	/** Leave a typed name and a typed sentence together. Both are kept, one step for each. */
+	function pilotRenamesSpeaker(character:ScenarioId, layout:EditorLayout):Bool {
+		final named = new ScenarioId("typed.speaker");
+		syncObjectName(character);
+		if (!pilotTypesCardName(character, named))
+			return false;
+		final field = sentence;
+		if (field == null || !field.replace("My new name"))
+			return false;
+		field.setEditing(true);
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != NoPage || selectedObjectIndex() != objectIndex(named) || !pilotSays(0, "My new name"))
+			return false;
+		undo();
+		undo();
+		return objectIndex(character) >= 0 && selectedObjectIndex() == objectIndex(character);
+	}
+
+	/**
+	 * Find a rule whose thing is gone, write words for its card, and give it a new thing.
+	 *
+	 * The rule shows the same words as the character. The change must stay with the rule.
+	 * After the new choice, the screen goes with the rule to its thing. The caller compares
+	 * the world with the one before.
+	 */
+	function pilotUsesOtherRules(character:ScenarioId, layout:EditorLayout):Bool {
+		final current = session;
+		final object = presentationObject(character);
+		final words = object == null ? null : switch object.placement {
+			case Npc(_, dialogue, _): dialogue;
+			case _: null;
+		};
+		final said = speakerWords();
+		if (current == null || object == null || words == null || said == null)
+			return false;
+		final count = otherRuleCount();
+		final rule = new ScenarioId("pilot.other-rule");
+		switch current.mutate({
+			baseRevision: current.revision(),
+			mutation: Apply(PutRule({
+				id: rule,
+				priority: 0,
+				repeat: Once,
+				event: Interact(new ScenarioId("pilot.gone")),
+				predicate: Always,
+				actions: [ShowDialogue(words)]
+			}))
+		}) {
+			case MutationApplied(_, _, _, _, _, _):
+				refreshProjection(false, KeepTerrain);
+			case MutationUnchanged(_, _) | MutationRejected(_, _):
+				return false;
+		}
+		closePlate();
+		toggleWorldList();
+		listShown = objectGizmos.length;
+		final list = editorListPlaces(layout, listRowCount(), listShown);
+		pilotTap(list.names[list.names.length - 1], layout);
+		if (otherRuleCount() != count + 1 || platePage() != OtherRulesPage)
+			return false;
+		if (!pilotTapsRuleCard(layout, rule, 1) || !pilotTapsRuleButton(layout, ChangeWords) || !wordsShow() || !wordsNeedNote())
+			return false;
+		if (!pilotTypesWords("Only this rule"))
+			return false;
+		pilotTap(editorBackToRule(layout), layout);
+		final own = wordsAt(RuleWords(rule, 0));
+		final ownWords = own == null ? null : own.words;
+		if (ruleWords != null || platePage() != OtherRulesPage || ownWords == null || ownWords[0] != "Only this rule")
+			return false;
+		final kept = wordsAt(CharacterWords(character));
+		final keptWords = kept == null ? null : kept.words;
+		if (keptWords == null || keptWords.join("|") != said.join("|"))
+			return false;
+		undo();
+		if (!pilotTapsRuleCard(layout, rule, 0) || !pilotTapsRuleButton(layout, ChooseTarget) || !flowWorldPickActive())
+			return false;
+		// The rule leaves this page, and the card of its new thing opens.
+		if (!applyFlowObjectPick(object)
+			|| platePage() != CardPage
+			|| selectedObjectIndex() != objectIndex(character)
+			|| otherRuleCount() != count)
+			return false;
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != ListPage)
+			return false;
+		undo();
+		undo();
+		return otherRuleCount() == count && currentFlowRule(rule) == null;
+	}
+
+	/**
+	 * Make a rule with taps alone, and take it back.
+	 *
+	 * The character talks already, so its button leads to that rule. A new door has two
+	 * beginnings. Back, Undo, and Save drop an unfinished rule and leave the level alone.
+	 */
+	function pilotMakesNewRule(character:ScenarioId, layout:EditorLayout):Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		selectObject(character);
+		showRules();
+		final before = current.canonicalDraft();
+		if (!pilotTapsNewRule(layout) || openChoice() != null || ruleMark == null || current.canonicalDraft().compare(before) != 0)
+			return false;
+		final door = new ScenarioId("pilot.new-rule-door");
+		switch current.mutate({
+			baseRevision: current.revision(),
+			mutation: Apply(PutObject({
+				id: door,
+				tags: [],
+				placement: TriggerZone({origin: {x: 0, y: 0, z: 0}, size: {width: 1, height: 1, depth: 1}})
+			}))
+		}) {
+			case MutationApplied(_, _, _, _, _, _):
+				refreshProjection(false, KeepTerrain);
+			case MutationUnchanged(_, _) | MutationRejected(_, _):
+				return false;
+		}
+		selectObject(door);
+		showRules();
+		final empty = current.canonicalDraft();
+		if (!pilotTapsNewRule(layout) || openChoice() == null || !pilotTapsOption(layout, 0))
+			return false;
+		pilotTap(editorBackToRule(layout), layout);
+		if (openChoice() != null || current.canonicalDraft().compare(empty) != 0)
+			return false;
+		for (way in ["Save", "Play", "Redo", "Undo"]) {
+			if (!pilotTapsNewRule(layout) || openChoice() == null)
+				return false;
+			final passed = switch way {
+				case "Save": requestSave();
+				case "Play": requestTestPlay().match(StartTestPlay(_));
+				case "Redo":
+					redo();
+					true;
+				case _:
+					undo();
+					true;
+			};
+			if (!passed || ruleChoice != null) {
+				Sys.println('caxecraft: an open question of a new rule stays after $way');
+				return false;
+			}
+		}
+		// Undo also took the door away.
+		redo();
+		selectObject(door);
+		showRules();
+		if (current.canonicalDraft().compare(empty) != 0)
+			return false;
+		if (!pilotTapsNewRule(layout) || !pilotTapsOption(layout, 0) || !pilotTapsOption(layout, 0))
+			return false;
+		final made = openWordsRule();
+		if (made == null || !wordsShow() || !pilotTypesWords("Welcome"))
+			return false;
+		pilotTap(editorBackToRule(layout), layout);
+		final own = wordsAt(RuleWords(made.id, 0));
+		if (ruleWords != null || own == null || own.words.join("|") != "Welcome")
+			return false;
+		askWhatElse(door, made.id);
+		final choice = openChoice();
+		if (choice == null || !pilotTapsOption(layout, choice.options.length - 1) || !flowCardLibraryOpen())
+			return false;
+		flowCardLibraryTarget = NoFlowCardPanel;
+		// One step for the typed words, one for the rule, and one for the door.
+		for (_ in 0...3)
+			undo();
+		return objectIndex(door) < 0 && current.canonicalDraft().compare(before) == 0;
+	}
+
+	/** Tap the button for a new rule. */
+	function pilotTapsNewRule(layout:EditorLayout):Bool {
+		final rows = shownRuleRows();
+		for (row in 0...rows.length)
+			switch rows[row] {
+				case NewRuleRow:
+					return pilotTapsRow(layout, row);
+				case _:
+			}
+		return false;
+	}
+
+	/** Tap one entry of the open choices. */
+	function pilotTapsOption(layout:EditorLayout, option:Int):Bool {
+		final rows = shownRuleRows();
+		for (row in 0...rows.length)
+			switch rows[row] {
+				case ChoiceRow(index) if (index == option):
+					return pilotTapsRow(layout, row);
+				case _:
+			}
+		return false;
+	}
+
+	/** Turn to one row of the rules and tap it. */
+	function pilotTapsRow(layout:EditorLayout, row:Int):Bool {
+		ruleRowShown = row;
+		final place = pilotRuleRowPlace(layout);
+		if (place == null)
+			return false;
+		pilotTap(place, layout);
+		return true;
+	}
+
 	/** Turn the list to one name and tap it. The card of that thing must open. */
 	function pilotTapsName(layout:EditorLayout, index:Int):Bool {
 		for (_ in 0...objectGizmos.length) {
-			final list = editorListPlaces(layout, objectGizmos.length, listShown);
+			final list = editorListPlaces(layout, listRowCount(), listShown);
 			final next = list.next;
 			if (index >= list.first && index < list.first + list.names.length) {
 				pilotTap(list.names[index - list.first], layout);
@@ -6353,9 +8127,11 @@ final class CaxecraftEditorScreen {
 				selectObject(objectGizmos[index].id);
 				openCard(false);
 				final card = editorCardPlaces(layout);
-				pilotTap(card.rules, layout);
+				for (entry in editorCardTabs(layout, speakerWords() != null))
+					if (entry.tab == RulesTab)
+						pilotTap(entry.place, layout);
 				final rows = ruleRowsOf(objectGizmos[index]);
-				final parts = editorRowParts(rows, card);
+				final parts = editorRowParts(rows, layout);
 				for (_ in 1...parts.length)
 					pilotTap(card.next, layout);
 				if (cardTab != RulesTab || rows.length == 0 || editorPartOfRow(parts, ruleRowShown) != parts.length - 1)
@@ -6776,12 +8552,176 @@ final class CaxecraftEditorScreen {
 		if (!foundRenamedSequence)
 			return false;
 		flowDefinitionsOpen = false;
+		if (!pilotUsesRuleCards(zone.id, connected))
+			return false;
 		openFlowCardPanel(DoFlowCardPanel(zone.id, connected, 3));
 		return switch current.query(InspectValidation) {
 			case ValidationObserved(_, DraftPlayable(_)): authoredNestedCards >= 2;
 			case _:
 				false;
 		};
+	}
+
+	/**
+	 * Work on the cards of one rule with real taps, and take every step back.
+	 *
+	 * The rule has an action with words, and a part that is written as text. A step that
+	 * finds no button fails, so nothing is skipped silently. At the end the world is the
+	 * same as before.
+	 */
+	function pilotUsesRuleCards(thing:ScenarioId, rule:ScenarioId):Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		final layout = editorLayout(1280, 720);
+		final before = current.canonicalDraft();
+		final tab = cardTab;
+		selectObject(thing);
+		openCard(false);
+		cardTab = RulesTab;
+		final second = pilotRuleAction(rule, 1);
+		// The first action has words. It moves down past the others, one step at a time.
+		if (second.length == 0
+			|| !pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 0))
+			|| !pilotTapsRuleButton(layout, MoveCardDown)
+			|| pilotRuleAction(rule, 0) != second)
+			return false;
+		// The mark goes with the card, so the same button moves it back.
+		if (!pilotTapsRuleButton(layout, MoveCardUp) || current.canonicalDraft().compare(before) != 0)
+			return false;
+		undo();
+		undo();
+		// After Undo the number of the mark can belong to another card, so no button may work.
+		if (markedRule(layout) != null)
+			return false;
+		// Choosing another thing takes the mark away for good, so it does not come back later.
+		if (!pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 0)))
+			return false;
+		for (gizmo in objectGizmos)
+			if (gizmo.id.text() != thing.text()) {
+				selectObject(gizmo.id);
+				break;
+			}
+		if (selectedObjectIndex() < 0 || markedRule(layout) != null)
+			return false;
+		selectObject(thing);
+		if (markedRule(layout) != null)
+			return false;
+		// A card of text opens the text of the world.
+		if (!pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 2))
+			|| !pilotTapsRuleButton(layout, OpenRuleText)
+			|| !textWorkspaceOpen)
+			return false;
+		if (!closeTextWorkspace() || textWorkspaceOpen)
+			return false;
+		// The last part of the sentence changes how often the rule happens.
+		if (!pilotTapsRuleRow(layout, rule, false) || current.canonicalDraft().compare(before) == 0)
+			return false;
+		undo();
+		if (current.canonicalDraft().compare(before) != 0)
+			return false;
+		final rules = flowRuleCount;
+		if (!pilotTapsRuleRow(layout, rule, true) || !pilotTapsRuleButton(layout, RemoveWholeRule) || flowRuleCount != rules - 1)
+			return false;
+		undo();
+		cardTab = tab;
+		return flowRuleCount == rules && current.canonicalDraft().compare(before) == 0;
+	}
+
+	/** Return the technical name of one action, or an empty text. */
+	function pilotRuleAction(rule:ScenarioId, index:Int):String {
+		final found = currentFlowRule(rule);
+		return found == null || index >= found.actions.length ? "" : flowActionDescriptor(found.actions[index]).id.text();
+	}
+
+	/** Return the position of the card that shows one action, or -1. */
+	function pilotRuleCardOfAction(rule:ScenarioId, action:Int):Int {
+		for (sentence in currentRuleSentences())
+			if (sentence.rule.ruleId.text() == rule.text())
+				for (card in 0...sentence.cards.length)
+					switch sentence.cards[card].part {
+						case ActionPart(index) if (index == action):
+							return card;
+						case _:
+					}
+		return -1;
+	}
+
+	/** Turn to a card and tap it. True when it is marked after the tap. */
+	function pilotTapsRuleCard(layout:EditorLayout, rule:ScenarioId, card:Int):Bool {
+		if (card < 0)
+			return false;
+		showMarkedCard(rule, card);
+		ruleMark = null;
+		final place = pilotRuleRowPlace(layout);
+		if (place == null)
+			return false;
+		pilotTap(place, layout);
+		final mark = ruleMark;
+		if (mark == null)
+			return false;
+		return switch mark {
+			case MarkedRule(_): false;
+			case MarkedCard(_, marked): marked == card;
+		};
+	}
+
+	/** Tap the head of a rule, or the row that says how often it happens. */
+	function pilotTapsRuleRow(layout:EditorLayout, rule:ScenarioId, head:Bool):Bool {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return false;
+		ruleMark = null;
+		final sentences = currentRuleSentences();
+		final rows = shownRuleRows();
+		for (row in 0...rows.length) {
+			final wanted = switch rows[row] {
+				case RuleHeadRow(at, _): head && sentences[at].rule.ruleId.text() == rule.text();
+				case RuleRepeatRow(at): !head && sentences[at].rule.ruleId.text() == rule.text();
+				case _: false;
+			};
+			if (wanted) {
+				ruleRowShown = row;
+				final place = pilotRuleRowPlace(layout);
+				if (place == null)
+					return false;
+				pilotTap(place, layout);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Find the place of the row that `ruleRowShown` names, with the same functions as the drawing. */
+	function pilotRuleRowPlace(layout:EditorLayout):Null<HudRectangle> {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return null;
+		final rows = shownRuleRows();
+		final parts = editorRowParts(rows, layout);
+		final part = parts[editorPartOfRow(parts, ruleRowShown)];
+		final places = editorRuleRoom(layout);
+		final room = parts.length == 1 ? places.all : places.part;
+		var top = room.y;
+		for (row in part.first...part.first + part.count) {
+			if (row == ruleRowShown)
+				return editorRuleRowPlace(layout, rows[row], room.x, top, room.width);
+			top += editorRuleRowHeight(rows[row], layout.compact);
+		}
+		return null;
+	}
+
+	/** Tap one button of the marked card. False means that this card does not have it. */
+	function pilotTapsRuleButton(layout:EditorLayout, action:EditorRuleAction):Bool {
+		final sentence = markedRule(layout);
+		if (sentence == null)
+			return false;
+		for (button in editorRuleBar(layout, markedCard(sentence)))
+			if (button.action == action) {
+				pilotTap(button.place, layout);
+				return true;
+			}
+		return false;
 	}
 
 	/** Find one complete event from the same registry palette drawn for creators. */

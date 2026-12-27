@@ -29,7 +29,7 @@ class HxcBindgenExecutor implements HxcCliExecutor {
 		try {
 			final options = parseArguments(request.arguments);
 			final result = HxcBindgenDriver.generate(options);
-			final stdout = request.json || options.dryRun ? result.lockText : 'hxc bindgen: wrote ${result.outputPath}\n';
+			final stdout = request.json || options.dryRun ? result.lockText : "hxc bindgen: wrote " + result.outputPath + "\n";
 			return new HxcCliExecution(HxcCliExitCategory.Success, 0, stdout, result.childStderr);
 		} catch (error:HxcBindgenError) {
 			return new HxcCliExecution(error.category, error.category.code(), "", error.childStderr, null, null, [

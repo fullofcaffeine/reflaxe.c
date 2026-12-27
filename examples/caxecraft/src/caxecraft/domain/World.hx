@@ -53,9 +53,12 @@ final class World {
 		level is closed, as it is for enemies, the companion, and the Adventure. The sides
 		and the bottom stay closed with every value. A reader of storage must still call
 		`contains`, because a cell of the sky has no place there.
+
+		`levelWidth` is the width of the level itself, at most `WIDTH`. A narrow level ends
+		before its storage does.
 	**/
-	public static function hasRoom(coord:BlockCoord, skyHeight:Int):Bool {
-		return coord.x >= 0 && coord.x < WIDTH && coord.y >= 0 && coord.y < HEIGHT + skyHeight && coord.z >= 0 && coord.z < DEPTH;
+	public static function hasRoom(coord:BlockCoord, skyHeight:Int, levelWidth:Int = WIDTH):Bool {
+		return coord.x >= 0 && coord.x < levelWidth && coord.y >= 0 && coord.y < HEIGHT + skyHeight && coord.z >= 0 && coord.z < DEPTH;
 	}
 
 	/**

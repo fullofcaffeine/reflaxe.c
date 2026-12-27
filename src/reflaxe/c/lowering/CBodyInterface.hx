@@ -95,7 +95,7 @@ class CBodyInterfaceRegistry {
 			case KTypeParameter(_):
 				return rejected(fail, position, '$node:open-interface-type-parameter:$path');
 			case _:
-				return rejected(fail, position, '$node:unsupported-interface-kind:${Std.string(definition.kind)}:$path');
+				return rejected(fail, position, "" + node + ":unsupported-interface-kind:" + Std.string(definition.kind) + ":" + path);
 		}
 		if (definition.params.length != 0 || parameters.length != 0)
 			return rejected(fail, position, '$node:generic-interface-requires-specialization:$path');
@@ -103,7 +103,7 @@ class CBodyInterfaceRegistry {
 		if (existing != null)
 			return existing;
 
-		final semanticKey = 'haxe-interface-v1(${canonicalPart(path)})';
+		final semanticKey = "haxe-interface-v1(" + canonicalPart(path) + ")";
 		final digest = Sha256.encode(semanticKey);
 		final prior = semanticKeysByDigest.get(digest);
 		if (prior != null && prior != semanticKey)
@@ -162,7 +162,7 @@ class CBodyInterfaceRegistry {
 
 	static function canonicalPart(value:String):String {
 		final bytes = Bytes.ofString(value);
-		return '${bytes.length}:$value';
+		return "" + bytes.length + ":" + value;
 	}
 
 	static function compareUtf8(left:String, right:String):Int {

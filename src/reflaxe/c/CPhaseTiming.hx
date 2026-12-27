@@ -488,7 +488,7 @@ class CDetailTimer {
 	/** Attach stable work counts before the detailed span closes. */
 	public function setWork(work:CProfileSpanWork):Void {
 		if (span.work != null)
-			throw new haxe.Exception('compiler profile span `${span.name}` received work twice');
+			throw new haxe.Exception("compiler profile span `" + span.name + "` received work twice");
 		span.work = work;
 	}
 
@@ -654,7 +654,7 @@ class CPhaseTiming {
 		if (state == null)
 			return;
 		if (!Math.isFinite(value) || value < 0.0)
-			throw new haxe.Exception('compiler profile counter `${Std.string(id)}` must be finite and non-negative');
+			throw new haxe.Exception("compiler profile counter `" + Std.string(id) + "` must be finite and non-negative");
 		final name = Std.string(id);
 		final previous = state.counters.get(name);
 		if (previous != null && previous != value)
@@ -667,7 +667,7 @@ class CPhaseTiming {
 		final state = active;
 		if (state != null) {
 			if (state.spans.length != 0)
-				throw new haxe.Exception('compiler profile request ended with ${state.spans.length} open span(s)');
+				throw new haxe.Exception("compiler profile request ended with " + state.spans.length + " open span(s)");
 			emitRequest(state, "ok");
 			active = null;
 		}
@@ -736,9 +736,9 @@ class CPhaseTiming {
 	public static function closeSpan(span:CProfileSpan, status:String):Float {
 		final state = requireState();
 		if (span.stopped)
-			throw new haxe.Exception('compiler profile span `${span.name}` was stopped twice');
+			throw new haxe.Exception("compiler profile span `" + span.name + "` was stopped twice");
 		if (state.spans.length == 0 || state.spans[state.spans.length - 1] != span)
-			throw new haxe.Exception('compiler profile span `${span.name}` violated strict nesting');
+			throw new haxe.Exception("compiler profile span `" + span.name + "` violated strict nesting");
 
 		span.stopped = true;
 		span.stopCompilerTimer();

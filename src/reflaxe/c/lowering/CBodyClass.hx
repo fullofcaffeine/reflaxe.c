@@ -280,15 +280,24 @@ class CBodyClassRegistry {
 			case KNormal:
 			case KTypeParameter(_):
 				return rejected(fail, position, '$node:open-class-type-parameter:$path');
+			case KExpr(_):
+				return rejected(fail, position, '$node:constant-type-argument-as-value:$path');
 			case _:
-				return rejected(fail, position, '$node:unsupported-class-kind:${Std.string(definition.kind)}:$path');
+				return rejected(fail, position, "" + node + ":unsupported-class-kind:" + Std.string(definition.kind) + ":" + path);
 		}
 		if (definition.params.length != parameters.length)
-			return rejected(fail, position, '$node:class-type-argument-count:${parameters.length}-for-${definition.params.length}:$path');
+			return rejected(fail, position, ""
+				+ node
+				+ ":class-type-argument-count:"
+				+ parameters.length
+				+ "-for-"
+				+ definition.params.length
+				+ ":"
+				+ path);
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 		final arguments:Array<CGenericTypeArgument> = [];
 		for (index in 0...parameters.length)
-			arguments.push(canonicalizer.normalize(parameters[index], position, fail, '$node:class-type-argument:${definition.params[index].name}'));
+			arguments.push(canonicalizer.normalize(parameters[index], position, fail, "" + node + ":class-type-argument:" + definition.params[index].name));
 		final semanticKey = CGenericSpecializationContract.classInstanceKey(path, arguments.map(argument -> argument.key));
 		final existing = bySemanticKey.get(semanticKey);
 		if (existing != null)
@@ -317,7 +326,7 @@ class CBodyClassRegistry {
 				arguments.map(argument -> argument.type)));
 			final base = require(superClass.t, closedBaseParameters, definition.pos, definition.module, sourcePath, fail, '$node.base');
 			if (preparing.exists(base.semanticKey))
-				return rejected(fail, definition.pos, '$node:cyclic-class-inheritance:$path->${base.haxePath}');
+				return rejected(fail, definition.pos, "" + node + ":cyclic-class-inheritance:" + path + "->" + base.haxePath);
 			prepared.base = base;
 			prepared.baseMemberRequest = new CSymbolRequest(CSKField, ["compiler", "haxe-class", path, "base"], CNSMember(prepared.declarationId),
 				CSVInternal, null, [], [], 0, ["base"]);
@@ -329,7 +338,7 @@ class CBodyClassRegistry {
 			prepared.declaredMembers.push(field.name);
 			switch field.kind {
 				case FMethod(MethDynamic):
-					return rejected(fail, field.pos, '$node:dynamic-instance-method-requires-E3.T08:${field.name}');
+					return rejected(fail, field.pos, "" + node + ":dynamic-instance-method-requires-E3.T08:" + field.name);
 				case FMethod(_):
 					continue;
 				case FVar(read, write):
@@ -337,9 +346,9 @@ class CBodyClassRegistry {
 						continue;
 			}
 			if (field.isExtern || field.isAbstract || field.params.length != 0)
-				return rejected(fail, field.pos, '$node:unsupported-instance-field:${field.name}');
+				return rejected(fail, field.pos, "" + node + ":unsupported-instance-field:" + field.name);
 			if (prepared.base != null && prepared.base.field(field.name) != null)
-				return rejected(fail, field.pos, '$node:inherited-storage-field-shadowing:${field.name}');
+				return rejected(fail, field.pos, "" + node + ":inherited-storage-field-shadowing:" + field.name);
 			/*
 				Haxe has already rejected writes made from the wrong source context.
 				The C representation therefore records whether the storage can ever
@@ -352,31 +361,31 @@ class CBodyClassRegistry {
 			 */
 			final mutable = !field.isFinal;
 			final closedFieldType = TypeTools.applyTypeParameters(field.type, definition.params, arguments.map(argument -> argument.type));
-			final fixedArray = CBodyFixedArray.shape(closedFieldType, context.profile, field.pos, fail, '$node.field:${field.name}');
+			final fixedArray = CBodyFixedArray.shape(closedFieldType, context.profile, field.pos, fail, "" + node + ".field:" + field.name);
 			final fieldType = if (fixedArray == null) {
-				final resolved = resolveValue(closedFieldType, field.pos, definition.module, sourcePath, fail, '$node.field:${field.name}');
+				final resolved = resolveValue(closedFieldType, field.pos, definition.module, sourcePath, fail, "" + node + ".field:" + field.name);
 				final child = resolved.classValue();
-				final initializer = child == null ? null : fieldInitializer(definition, field, fail, '$node.field:${field.name}', field.isFinal);
+				final initializer = child == null ? null : fieldInitializer(definition, field, fail, "" + node + ".field:" + field.name, field.isFinal);
 				if (child != null && initializer != null && initializedClassPath(initializer) == child.haxePath) {
 					if (mutable)
-						return rejected(fail, field.pos, '$node.field:${field.name}:owned-class-field-must-be-final');
+						return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":owned-class-field-must-be-final");
 					if (preparing.exists(child.semanticKey))
-						return rejected(fail, field.pos, '$node.field:${field.name}:cyclic-owned-class-layout:$path->${child.haxePath}');
+						return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":cyclic-owned-class-layout:" + path + "->" + child.haxePath);
 					CBodyValueType.ownedClass(child);
 				} else {
 					resolved;
 				}
 			} else {
-				final initializer = fieldInitializer(definition, field, fail, '$node.field:${field.name}');
+				final initializer = fieldInitializer(definition, field, fail, "" + node + ".field:" + field.name);
 				if (initializer == null)
-					return rejected(fail, field.pos, '$node.field:${field.name}:fixed-array-requires-initializer');
-				final length = CBodyFixedArray.zeroLength(initializer, fixedArray.element.irType, fail, '$node.field:${field.name}:CArray.zero');
+					return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":fixed-array-requires-initializer");
+				final length = CBodyFixedArray.zeroLength(initializer, fixedArray.element.irType, fail, "" + node + ".field:" + field.name + ":CArray.zero");
 				CBodyValueType.fixedArray(fixedArray.element, length, fixedArray.witnessId);
 			};
 			if (fieldType.spanElement() != null)
-				return rejected(fail, field.pos, '$node.field:${field.name}:borrowed-span-field-escape');
+				return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":borrowed-span-field-escape");
 			if (fieldType.irType == IRTVoid)
-				return rejected(fail, field.pos, '$node.field:${field.name}:Void-not-an-object-field');
+				return rejected(fail, field.pos, "" + node + ".field:" + field.name + ":Void-not-an-object-field");
 			final request = new CSymbolRequest(CSKField, ["compiler", "haxe-class", path, "field", field.name], CNSMember(prepared.declarationId),
 				CSVInternal, null, [], argumentKeys, storageOrdinal++, [field.name]);
 			context.symbols.register(request);
@@ -415,7 +424,7 @@ class CBodyClassRegistry {
 		CPhaseTiming.recordBodyWalk();
 		collectFieldInitializers(body, field, allowConstructorAssignment, matches);
 		if (matches.length > 1)
-			return rejected(fail, field.pos, '$node:ambiguous-lowered-initializer:${matches.length}');
+			return rejected(fail, field.pos, "" + node + ":ambiguous-lowered-initializer:" + matches.length);
 		return matches.length == 1 ? matches[0] : null;
 	}
 
@@ -456,9 +465,10 @@ class CBodyClassRegistry {
 	/** Select one program-local vtable pointer on the hierarchy root only. */
 	public function requireVirtualHeader(root:CPreparedBodyClass, layoutId:String):Void {
 		if (root.base != null)
-			throw new CBodyEmissionError('virtual layout `$layoutId` selected non-root class `${root.haxePath}`');
+			throw new CBodyEmissionError("virtual layout `" + layoutId + "` selected non-root class `" + root.haxePath + "`");
 		if (root.dispatchLayoutId != null && root.dispatchLayoutId != layoutId) {
-			throw new CBodyEmissionError('class `${root.haxePath}` received conflicting virtual layouts `${root.dispatchLayoutId}` and `$layoutId`');
+			throw new CBodyEmissionError("class `" + root.haxePath + "` received conflicting virtual layouts `" + root.dispatchLayoutId + "` and `"
+				+ layoutId + "`");
 		}
 		root.dispatchLayoutId = layoutId;
 		if (root.dispatchHeaderRequest == null) {
@@ -625,7 +635,8 @@ class CBodyClassRegistry {
 					if (implementation.interfaceValue.instanceId == interfaceValue.instanceId) {
 						matched = true;
 						if (!implementation.classValue.managedByCollector)
-							throw new CBodyEmissionError('retained interface `${interfaceValue.haxePath}` left `${implementation.classValue.haxePath}` outside collector ownership');
+							throw new CBodyEmissionError("retained interface `" + interfaceValue.haxePath + "` left `" + implementation.classValue.haxePath
+								+ "` outside collector ownership");
 					}
 				// No match means no reachable constructor can populate this field.
 				// Such a declaration needs neither collector ownership nor a table.
@@ -874,7 +885,7 @@ class CBodyClassRegistry {
 		return modulePath.split(".").join("/") + ".hx";
 
 	static function canonicalPart(value:String):String
-		return '${Bytes.ofString(value).length}:$value';
+		return "" + Bytes.ofString(value).length + ":" + value;
 
 	static function compareUtf8(left:String, right:String):Int {
 		return reflaxe.c.CUtf8Order.compare(left, right);

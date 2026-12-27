@@ -304,6 +304,32 @@ background-priority diagnostics remain correctness evidence and must not be
 used to claim that normal-priority budgets failed. Task `haxe_c-w26f` owns the
 repair and its integration evidence. No compiler pin or timeout was changed.
 
+On December 26, 2026, `haxe_c-wlap.15` converted the braced inserts that were
+left, in all files under `src`. For each such insert the pinned Haxe reads
+padding up to the place of the insert, so its cost grows with the text before
+it: 10 strings in the largest file cost almost as much as 169 in a small one.
+One cold build of the small program
+`test/constructor_lowering/fixtures/early_exit` on macOS, two or three runs per
+step that differ by less than one percent:
+
+| Step | Instructions |
+| --- | ---: |
+| before | 33.2 billion |
+| 10 strings in `CBodyLowering` | 30.5 billion |
+| 85 strings in `CBodyControlFlow` | 27.5 billion |
+| 169 strings in `HxcIRDumper` | 24.6 billion |
+| 63 strings in `CBodyDispatch` | 21.7 billion |
+| 69 strings in `CProjectEmitter` | 20.0 billion |
+| 50 strings in `CBodyAggregate` | 18.9 billion |
+| 16 strings in `HxcIRValidator` | 17.8 billion |
+| 593 strings in the other 73 files | 12.1 billion |
+
+The saving is a fixed amount for each cold build: it is large for a small
+program and small for the whole game. Inserts without braces, such as `$name`,
+cost nothing measurable: converting 559 strings with them in `CBodyLowering`
+changed nothing. `test/governance/test_eval_cost_rules.py` refuses new braced
+inserts in `src`.
+
 ## Baseline and trigger
 
 Governance run
@@ -556,6 +582,16 @@ Because the proof no longer reads the stored files again, one check moved. A
 file that changes after its extraction is now found by the evidence check. It
 compares every stored file with its recorded hash after the proof, before any
 success is recorded, and again after the pilots.
+
+Each syntax tree is now stored as `ast.json.gz`. Stored as plain JSON, the
+trees of one variant came to about 12.5 GB, and one process hashed all of them
+at the end of coverage, after the pilots, and in the final comparison. The
+fastest gzip level made 16 sampled trees about 14 times smaller. The receipt
+records the hash and size of the original bytes, which the certificates
+describe, and the hash of the compressed file, which the later checks compare.
+The extraction reads its file back once, and a file that does not unpack to
+exactly the recorded size and hash fails. Use `gunzip -c` to read a tree. This
+work is the step `ast-storage`.
 
 Other steps print their time too, in lines that end with "took N s": the native
 object checks, the evidence checks, the seven pilot runs, the handwritten C
@@ -3357,6 +3393,75 @@ was available), and `digest.native-sha256-helpers` for helpers started. The
 saving itself must be read from a hosted profile; no timing claim is made from
 a loaded local host.
 
+### Memory cleanup of the Haxe process
+
+Haxe is an OCaml program, and this compiler runs inside it. OCaml puts new
+objects into a small area and cleans that area each time it is full. The area
+starts with 2 MB, while one cold build of the runtime-level-loader program
+allocates about 53 GB. Before `haxe_c-wlap.64`, 23.5 percent of the processor
+samples of such a build were inside this cleanup.
+
+For a C build, `CompilerCollector` therefore sets two values before Haxe loads
+the rest of the compiler:
+
+- the area for new objects has 32 MB instead of 2 MB;
+- the cleanup of older objects waits longer (`space_overhead` 200 instead of
+  120).
+
+Your own choice wins. If `OCAMLRUNPARAM` or `CAMLRUNPARAM` is set and not empty
+when Haxe starts, the compiler changes nothing. A compile server started without
+these variables keeps the new values until it stops, also for builds of other
+targets. The values change speed and memory use, not results. They do not touch
+the garbage collector of generated C programs.
+
+Measured on macOS with the runtime-level-loader program, cold, on a busy
+computer (2026-12-26), in six pairs that took turns. The pairs ran on an earlier
+version of the other speed changes of that day. Linux was not measured.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Instructions | 271.7 to 288.2 billion | 262.5 to 267.8 billion |
+| Highest memory use of the process | 1.49 to 1.52 GB | 1.43 to 1.47 GB |
+
+All twelve builds wrote the same 241 files. Processor time was lower in each
+pair, but the two ranges overlap, so this section claims no time saving.
+
+One pair with the whole game, in single-request mode, gave 525 equal files. The
+highest memory use was 2.70 GB before and 2.35 GB after, and the instructions
+were 525.1 and 510.6 billion. Processor time was not lower: 71.8 and 76.2
+seconds, on a busy computer. One pair is too little to claim a faster build of
+the game.
+
+Four such compiles of the level loader at the same moment needed together, in
+two rounds (the values were set through `OCAMLRUNPARAM` here, which has the same
+effect):
+
+| Area for new objects | Highest memory use of all four together |
+| --- | ---: |
+| 2 MB, as before | 5.97 and 5.98 GB |
+| 8 MB | 6.05 and 6.09 GB |
+| 32 MB | 5.72 and 5.64 GB |
+
+The second round with 32 MB ran about eight hours after the others.
+
+An area of 8 MB lost because it saved fewer instructions and needed the most
+memory.
+
+A compile server was measured too, because it keeps the values after a C build.
+Two servers got the same requests: one C build, one C build that fails, then six
+JavaScript builds. One server had the raised values, the other had OCaml's own.
+Two rounds gave this:
+
+| JavaScript builds after the C build | OCaml's own values | Raised values |
+| --- | ---: | ---: |
+| Instructions for each build | 2.73 to 2.88 billion | 2.51 to 2.69 billion |
+| Memory of the server after all builds | 310 and 314 MB | 379 and 390 MB |
+
+All builds wrote the same JavaScript file. So the values stay raised in
+the server until it stops. In this small test the server held 65 to 80 MB more.
+A server with more live data can hold more, because `space_overhead` is a
+percentage of the live objects; that was not measured.
+
 ### Eval cost rules for compiler code
 
 The compiler runs inside the Haxe 5 Eval interpreter, so ordinary-looking
@@ -3420,6 +3525,10 @@ to fix first; these rules say how to fix it and what to avoid in new code
    `CBodyTypedMapRecognition.familyForMapType` and
    `CImportRegistry.valueType` do this. Read the declaration once, into a
    local, when metadata or fields are needed.
+   When code often needs one small answer that the name does not give, such as
+   "is this class an interface?", ask `CDeclarationFacts`. It reads each
+   declaration on the first question and keeps text, numbers, and Booleans for
+   one compilation (`haxe_c-wlap.62`).
 7. **Keep regular-expression `map` away from long texts.** The pinned
    Eval's native `EReg.map` with a global (`g`) pattern re-checks that the
    rest of the text is valid UTF-8 at every match, so its cost grows with
@@ -3429,7 +3538,10 @@ to fix first; these rules say how to fix it and what to avoid in new code
    pattern cannot match across a line break, map blocks of whole lines, as
    `TypedFunctionSourceProvenance.canonicalTypedExpressionText` does. A
    single `match` does not have this cost.
-8. **Measure before and after on a hosted runner.** Use
+8. **Write `"x " + name` instead of `'x ${name}'` in `src`.** A braced insert
+   slows every build, also when the line never runs. See
+   [Stock Haxe macro string processing](#stock-haxe-macro-string-processing).
+9. **Measure before and after on a hosted runner.** Use
    `npm run profile:caxecraft-compiler -- --eval-methods` (or the
    compile-baseline workflow) and compare call counts and self time. Do not
    claim a saving from a loaded local host.

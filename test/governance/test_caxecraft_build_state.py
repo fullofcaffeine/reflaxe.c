@@ -572,6 +572,9 @@ class CaxecraftBuildStateTests(unittest.TestCase):
             ),
             # This starts a hash helper and rejects it if its self-check is wrong.
             "src/reflaxe/c/NativeSha256.hx": (0, ()),
+            # This asks only whether the user set the memory cleanup of the Haxe process.
+            # These settings change speed and memory use, never the generated files.
+            "src/reflaxe/c/CompilerCollector.hx": (0, ()),
             # These read only files that the same request writes to its own output.
             "src/reflaxe/c/emit/ReflaxeOutputWriter.hx": (1, ()),
             "vendor/reflaxe/src/reflaxe/output/OutputManager.hx": (2, ()),

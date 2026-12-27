@@ -28,6 +28,8 @@ import reflaxe.c.lowering.CGenericSpecialization.CGenericCallResolver;
 import reflaxe.c.lowering.CGenericSpecializationContract;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CClassIdentity;
+import reflaxe.c.semantics.CDeclarationFacts;
 
 /** Module anchor for reachable program-local virtual dispatch. */
 class CBodyDispatch {
@@ -245,7 +247,7 @@ class CBodyDispatchGraph {
 			if (first == null)
 				callsBySite.set(key, call);
 			else if (!std.Type.enumEq(first.kind, call.kind))
-				throw new CBodyEmissionError('calls of `${call.methodFunctionId}` at one position have different plans');
+				throw new CBodyEmissionError("calls of `" + call.methodFunctionId + "` at one position have different plans");
 		}
 	}
 
@@ -344,7 +346,14 @@ class CBodyDispatchCatalog {
 			callerSpecialization:Null<CGenericFunctionSpecialization>, position:Position, callerSourcePath:String):Array<CBodyFunctionInput> {
 		final path = reference.toString();
 		if (reference.get().params.length != parameters.length)
-			unsupportedAt(position, callerSourcePath, 'TNew(constructed-class-argument-count:${parameters.length}-for-${reference.get().params.length}:$path)');
+			unsupportedAt(position, callerSourcePath,
+				"TNew(constructed-class-argument-count:"
+				+ parameters.length
+				+ "-for-"
+				+ reference.get().params.length
+				+ ":"
+				+ path
+				+ ")");
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 		final arguments = parameters.map(parameter -> canonicalizer.normalize(callerSpecialization == null ? parameter : callerSpecialization.apply(parameter),
 			position,
@@ -488,7 +497,14 @@ class CBodyDispatchCatalog {
 		var fieldType = field.type;
 		if (definition.params.length != 0) {
 			if (definition.params.length != access.ownerArguments.length)
-				fail(position, 'TCall(instance-owner-argument-count:${access.ownerArguments.length}-for-${definition.params.length}:$methodId)');
+				fail(position,
+					"TCall(instance-owner-argument-count:"
+					+ access.ownerArguments.length
+					+ "-for-"
+					+ definition.params.length
+					+ ":"
+					+ methodId
+					+ ")");
 			final canonicalizer = new CGenericTypeCanonicalizer(profile);
 			owner = access.ownerArguments.map(argument ->
 				canonicalizer.normalize(callerSpecialization == null ? argument : callerSpecialization.apply(argument), position, fail,
@@ -546,7 +562,7 @@ class CBodyDispatchCatalog {
 			final suffix = instanceSuffix(instance);
 			final root = hierarchyRoot(classReference);
 			final layoutId = layoutIdFor(rootInstance(classReference, classArguments, instance.reason.position, instance.reason.source.file));
-			final layoutSlots = slots.filter(slot -> !slot.owner.get().isInterface && slot.layoutId == layoutId);
+			final layoutSlots = slots.filter(slot -> !CDeclarationFacts.ofClass(slot.owner).isInterface && slot.layoutId == layoutId);
 			final created = constructedClasses.exists(instance.key);
 			if (created && layoutSlots.length > 0) {
 				final entries:Array<CBodyVirtualTableEntryInput> = [];
@@ -569,7 +585,7 @@ class CBodyDispatchCatalog {
 			}
 			final interfaceLayouts:Map<String, Array<CBodyVirtualSlotInput>> = [];
 			for (slot in slots) {
-				if (!slot.owner.get().isInterface || !implementsInterface(classReference, slot.owner))
+				if (!CDeclarationFacts.ofClass(slot.owner).isInterface || !implementsInterface(classReference, slot.owner))
 					continue;
 				var interfaceSlots = interfaceLayouts.get(slot.layoutId);
 				if (interfaceSlots == null) {
@@ -638,8 +654,8 @@ class CBodyDispatchCatalog {
 				} else if (admission.target == null) {
 					final declared = methodsById.get(admission.methodId);
 					if (declared == null)
-						unsupportedAt(admission.field.get()
-							.pos, sourcePath(admission.declaration), 'TCall(unavailable-instance-target:${admission.methodId})');
+						unsupportedAt(admission.field.get().pos, sourcePath(admission.declaration),
+							"TCall(unavailable-instance-target:" + admission.methodId + ")");
 					admission.target = admission.targetArguments.length == 0 ? declared : specialize(declared, admission.targetArguments, admission.reason);
 					dispatchInputVersion++;
 				}
@@ -650,7 +666,7 @@ class CBodyDispatchCatalog {
 	/** Create the exact slot for a call that can run more than one body. */
 	function requireGenericSlot(admission:CBodyClosedGenericCallAdmission):CBodyVirtualSlotInput {
 		if (admission.field.get().params.length != 0)
-			unsupportedAt(admission.position, admission.sourcePath, 'TCall(overridden-generic-method-has-no-table-slot:${admission.methodId})');
+			unsupportedAt(admission.position, admission.sourcePath, "TCall(overridden-generic-method-has-no-table-slot:" + admission.methodId + ")");
 		return requireSlot(admission.declaration, admission.ownerArguments.map(argument -> argument.type), admission.field, admission.position,
 			admission.sourcePath);
 	}
@@ -659,7 +675,7 @@ class CBodyDispatchCatalog {
 	function finishClosedGenericCalls():Void {
 		for (admission in closedGenericCallAdmissions) {
 			if (!admission.found)
-				unsupportedAt(admission.position, admission.sourcePath, 'TCall(generic-owner-has-no-reachable-construction:${admission.methodId})');
+				unsupportedAt(admission.position, admission.sourcePath, "TCall(generic-owner-has-no-reachable-construction:" + admission.methodId + ")");
 			final slot = admission.slot;
 			final target = admission.target;
 			if (slot != null) {
@@ -670,7 +686,7 @@ class CBodyDispatchCatalog {
 				calls.push(new CBodyDispatchCallInput(admission.callerFunctionId, targetId, admission.receiverPath,
 					CBDDirect(targetId, "closed-generic-one-effective-target"), admission.reason.source, admission.methodId, admission.identity));
 			} else {
-				throw new CBodyEmissionError('generic call `${admission.methodId}` has a receiver but no body');
+				throw new CBodyEmissionError("generic call `" + admission.methodId + "` has a receiver but no body");
 			}
 		}
 	}
@@ -685,7 +701,8 @@ class CBodyDispatchCatalog {
 			if (sameClass(current, admission.declaration)) {
 				final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 				final arguments = parameters.map(parameter -> canonicalizer.normalize(parameter, admission.position,
-					(position, node) -> unsupportedAt(position, admission.sourcePath, node), 'TCall(inherited-owner-specialization:${admission.methodId})'));
+					(position, node) -> unsupportedAt(position, admission.sourcePath, node),
+					"TCall(inherited-owner-specialization:" + admission.methodId + ")"));
 				return {
 					key: CGenericSpecializationContract.classInstanceKey(classPath(definition), arguments.map(argument -> argument.key)),
 					overridden: overridden
@@ -833,7 +850,7 @@ class CBodyDispatchCatalog {
 			callerSourcePath:String):CBodyVirtualSlotInput {
 		final owner = ancestorInstance(declaration, arguments, rootMethod.owner, position, callerSourcePath);
 		if (owner == null)
-			throw new CBodyEmissionError('slot owner `${rootMethod.owner.toString()}` is not a superclass of `${declaration.toString()}`');
+			throw new CBodyEmissionError("slot owner `" + rootMethod.owner.toString() + "` is not a superclass of `" + declaration.toString() + "`");
 		final id = slotId(rootMethod.owner, rootMethod.field.name) + argumentSuffix(owner.key, owner.arguments.length);
 		var slot = slotsById.get(id);
 		if (slot == null) {
@@ -879,7 +896,7 @@ class CBodyDispatchCatalog {
 	function rootInstance(reference:Ref<ClassType>, arguments:Array<Type>, position:Position, callerSourcePath:String):CBodyClassInstanceInput {
 		final root = ancestorInstance(reference, arguments, hierarchyRoot(reference), position, callerSourcePath);
 		if (root == null)
-			throw new CBodyEmissionError('class `${reference.toString()}` lost its topmost superclass');
+			throw new CBodyEmissionError("class `" + reference.toString() + "` lost its topmost superclass");
 		return root;
 	}
 
@@ -888,7 +905,7 @@ class CBodyDispatchCatalog {
 
 	/** Tell whether objects of this created class can be the receiver of a slot. */
 	function usesSlot(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Bool {
-		if (slot.owner.get().isInterface)
+		if (CDeclarationFacts.ofClass(slot.owner).isInterface)
 			return implementsInterface(instance.reference, slot.owner);
 		if (!isDescendant(instance.reference, slot.owner))
 			return false;
@@ -960,7 +977,10 @@ class CBodyDispatchCatalog {
 		body, so such a class needs no table pointer in its objects.
 	**/
 	function selectObjectSlots():Void {
-		final interfaceSlots = [for (slot in slotsById) if (slot.owner.get().isInterface) slot];
+		final interfaceSlots = [
+			for (slot in slotsById)
+				if (CDeclarationFacts.ofClass(slot.owner).isInterface) slot
+		];
 		if (interfaceSlots.length == 0)
 			return;
 		for (instance in constructedInOrder.copy())
@@ -1041,7 +1061,7 @@ class CBodyDispatchCatalog {
 			key: ancestor.key,
 			reference: ancestor.reference,
 			arguments: ancestor.arguments.map(argument -> canonicalizer.normalize(argument, reason.position,
-				(position, node) -> unsupportedAt(position, reason.source.file, node), 'uncreated-class:${ancestor.key}')),
+				(position, node) -> unsupportedAt(position, reason.source.file, node), "uncreated-class:" + ancestor.key)),
 			reason: reason
 		};
 		uncreatedClasses.set(ancestor.key, result);
@@ -1059,7 +1079,7 @@ class CBodyDispatchCatalog {
 						instance.reason.position, instance.reason.source.file);
 			current = definition.superClass == null ? null : definition.superClass.t;
 		}
-		throw new CBodyEmissionError('class `${instance.key}` lost the interface method `$name`');
+		throw new CBodyEmissionError("class `" + instance.key + "` lost the interface method `" + name + "`");
 	}
 
 	/** Find the method body that this constructed class runs for one slot, or null. */
@@ -1098,12 +1118,12 @@ class CBodyDispatchCatalog {
 						final input = methodsById.get(id);
 						return input == null || definition.params.length == 0 ? input : closedMethod(input, parameters, instance.reason);
 					case FMethod(MethDynamic):
-						unsupportedAt(field.pos, sourcePath(current), 'virtual-implementation-dynamic-requires-E3.T08:${field.name}');
+						unsupportedAt(field.pos, sourcePath(current), "virtual-implementation-dynamic-requires-E3.T08:" + field.name);
 					case FMethod(MethMacro) | FVar(_, _):
-						unsupportedAt(field.pos, sourcePath(current), 'virtual-implementation-not-normal-method:${field.name}');
+						unsupportedAt(field.pos, sourcePath(current), "virtual-implementation-not-normal-method:" + field.name);
 				}
 			}
-			if (!slot.owner.get().isInterface && sameClass(current, slot.owner))
+			if (!CDeclarationFacts.ofClass(slot.owner).isInterface && sameClass(current, slot.owner))
 				break;
 			final parent = definition.superClass;
 			current = parent == null ? null : parent.t;
@@ -1116,7 +1136,7 @@ class CBodyDispatchCatalog {
 	/** Select the body of a generic class method for its exact class arguments. */
 	function closedMethod(input:CBodyFunctionInput, parameters:Array<Type>, reason:CGenericSpecializationReason):CBodyFunctionInput {
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
-		final node = 'virtual-implementation-owner:${CBodyLowering.functionInputId(input)}';
+		final node = "virtual-implementation-owner:" + CBodyLowering.functionInputId(input);
 		return specialize(input,
 			parameters.map(parameter -> canonicalizer.normalize(parameter, reason.position,
 				(position, failure) -> unsupportedAt(position, reason.source.file, failure), node)),
@@ -1325,9 +1345,16 @@ class CBodyDispatchCatalog {
 		return owner.get().isFinal ? "final-declaring-class" : null;
 	}
 
+	/**
+		Find the class that the source gives the receiver, or `null`.
+
+		A type parameter such as `T` in `f<T:Base<Int>>` is not a class. The object
+		can have any class that its constraint admits, so the caller must then use
+		the class that declares the method.
+	**/
 	static function receiverClass(expression:TypedExpr):Null<Ref<ClassType>> {
 		return switch TypeTools.follow(expression.t) {
-			case TInst(reference, _): reference;
+			case TInst(reference, _) if (CClassIdentity.declaredPath(reference) != null): reference;
 			case _: null;
 		};
 	}
@@ -1380,22 +1407,22 @@ class CBodyDispatchCatalog {
 	}
 
 	public static function slotId(owner:Ref<ClassType>, name:String):String
-		return 'slot.${owner.toString()}.$name';
+		return "slot." + owner.toString() + "." + name;
 
 	public static function layoutId(root:Ref<ClassType>):String
-		return 'vtable.layout.${root.toString()}';
+		return "vtable.layout." + root.toString();
 
 	public static function tableId(classReference:Ref<ClassType>):String
-		return 'vtable.${classReference.toString()}';
+		return "vtable." + classReference.toString();
 
 	public static function interfaceSlotId(interfaceReference:Ref<ClassType>, name:String):String
-		return 'interface-slot.${interfaceReference.toString()}.$name';
+		return "interface-slot." + interfaceReference.toString() + "." + name;
 
 	public static function interfaceLayoutId(interfaceReference:Ref<ClassType>):String
-		return 'itable.layout.${interfaceReference.toString()}';
+		return "itable.layout." + interfaceReference.toString();
 
 	public static function interfaceTableId(classReference:Ref<ClassType>, interfaceReference:Ref<ClassType>):String
-		return 'itable.${classReference.toString()}.${interfaceReference.toString()}';
+		return "itable." + classReference.toString() + "." + interfaceReference.toString();
 
 	function unsupportedAt<T>(position:Position, sourcePath:String, node:String):T {
 		final source = HaxeSourceSpan.fromPosition(position, sourcePath);
@@ -1448,7 +1475,7 @@ class CPreparedVirtualSlot {
 			return ownerClass.instanceId;
 		if (ownerInterface != null)
 			return ownerInterface.instanceId;
-		throw new CBodyEmissionError('dispatch slot `${input.id}` lost its owner');
+		throw new CBodyEmissionError("dispatch slot `" + input.id + "` lost its owner");
 	}
 
 	public function isInterface():Bool
@@ -1662,7 +1689,7 @@ class CPreparedBodyDispatch {
 		for (value in interfaces) {
 			if (represented.exists(value.instanceId))
 				continue;
-			final id = 'interface.value-layout.${value.digest}';
+			final id = "interface.value-layout." + value.digest;
 			final tagRequest = new CSymbolRequest(CSKType, ["compiler", "interface-dispatch", value.haxePath, "table-layout"], CNSTag("translation-unit"),
 				CSVInternal);
 			final valueTagRequest = new CSymbolRequest(CSKType, ["compiler", "interface-dispatch", value.haxePath, "value"], CNSTag("translation-unit"),
@@ -1748,7 +1775,7 @@ class CPreparedBodyDispatch {
 		for (table in tables) {
 			final layout = loweredLayouts.get(table.layout.id);
 			if (layout == null)
-				throw new CBodyEmissionError('dispatch finalization lost layout `${table.layout.id}`');
+				throw new CBodyEmissionError("dispatch finalization lost layout `" + table.layout.id + "`");
 			tableValues.push(new CLoweredVirtualTable(table, layout, symbols.identifierFor(table.tableRequest), table.entries.map(entry -> {
 				slot: requireLoweredSlot(loweredSlots, entry.slot.input.id),
 				implementationFunctionId: entry.implementationFunctionId,
@@ -1868,29 +1895,31 @@ class CBodyDispatchPreparer {
 		final layoutInputs:Map<String, Array<CPreparedVirtualSlot>> = [];
 		for (input in graph.slots) {
 			if (input.field.params.length != 0)
-				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot-generic-requires-specialization:${input.id}');
+				unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot-generic-requires-specialization:" + input.id);
 			if (input.field.overloads.get().length != 0)
-				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot-overloads-not-admitted:${input.id}');
+				unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot-overloads-not-admitted:" + input.id);
 			final signature = functionSignature(TypeTools.applyTypeParameters(input.field.type, input.owner.get().params, input.ownerArguments),
-				input.field.pos, input.sourcePath, 'virtual-slot:${input.id}');
+				input.field.pos, input.sourcePath, "virtual-slot:" + input.id);
 			final ownerClass = input.owner.get()
-				.isInterface ? null : requireClass(input.owner, input.ownerArguments, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:owner');
+				.isInterface ? null : requireClass(input.owner, input.ownerArguments, input.field.pos, input.sourcePath, "virtual-slot:"
+					+ input.id
+					+ ":owner");
 			final ownerInterface = input.owner.get()
-				.isInterface ? requireInterface(input.owner, input.field.pos, input.sourcePath, 'interface-slot:${input.id}:owner') : null;
+				.isInterface ? requireInterface(input.owner, input.field.pos, input.sourcePath, "interface-slot:" + input.id + ":owner") : null;
 			final parameterTypes:Array<CBodyValueType> = [];
 			for (index => argument in signature.arguments) {
 				if (argument.opt)
-					unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:optional-argument:$index');
-				final mapping = valueType(argument.t, input.owner, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:argument:$index');
+					unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":optional-argument:" + index);
+				final mapping = valueType(argument.t, input.owner, input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":argument:" + index);
 				if (mapping.irType == IRTVoid)
-					unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:Void-argument:$index');
+					unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":Void-argument:" + index);
 				if (mapping.spanElement() != null)
-					unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:borrowed-span-argument:$index');
+					unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":borrowed-span-argument:" + index);
 				parameterTypes.push(mapping);
 			}
-			final returnType = valueType(signature.result, input.owner, input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:return');
+			final returnType = valueType(signature.result, input.owner, input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":return");
 			if (returnType.spanElement() != null)
-				unsupportedAt(input.field.pos, input.sourcePath, 'virtual-slot:${input.id}:borrowed-span-return');
+				unsupportedAt(input.field.pos, input.sourcePath, "virtual-slot:" + input.id + ":borrowed-span-return");
 			var layoutSlots = layoutInputs.get(input.layoutId);
 			if (layoutSlots == null) {
 				layoutSlots = [];
@@ -1962,8 +1991,8 @@ class CBodyDispatchPreparer {
 				bodyReturnsSubclass:Bool):CPreparedVirtualThunk {
 			final targetName = objectSlot == null ? implementationId : objectSlot.input.id;
 			if (targetName == null)
-				throw new CBodyEmissionError('adapter for `${slot.input.id}` has neither a body nor a class slot');
-			final id = 'thunk.${slot.input.id}.$targetName';
+				throw new CBodyEmissionError("adapter for `" + slot.input.id + "` has neither a body nor a class slot");
+			final id = "thunk." + slot.input.id + "." + targetName;
 			final existing = thunksById.get(id);
 			if (existing != null)
 				return existing;
@@ -1978,9 +2007,9 @@ class CBodyDispatchPreparer {
 		for (input in graph.tables) {
 			final layout = layoutsById.get(input.layoutId);
 			if (layout == null)
-				throw new CBodyEmissionError('dispatch table `${input.id}` refers to unknown layout `${input.layoutId}`');
+				throw new CBodyEmissionError("dispatch table `" + input.id + "` refers to unknown layout `" + input.layoutId + "`");
 			final classValue = requireClass(input.classReference, input.classArguments, input.classReference.get().pos, input.sourcePath,
-				'virtual-table:${input.id}:class');
+				"virtual-table:" + input.id + ":class");
 			final tablePath = layout.isInterface() ? ["compiler", "interface-dispatch", classValue.haxePath, layout.id] : ["compiler", "virtual-dispatch", classValue.haxePath];
 			if (input.classArguments.length != 0)
 				tablePath.push(classValue.instanceId);
@@ -1991,33 +2020,36 @@ class CBodyDispatchPreparer {
 			for (entryInput in input.entries) {
 				final slot = slotsById.get(entryInput.slotId);
 				if (slot == null)
-					throw new CBodyEmissionError('dispatch table `${input.id}` refers to unknown slot `${entryInput.slotId}`');
+					throw new CBodyEmissionError("dispatch table `" + input.id + "` refers to unknown slot `" + entryInput.slotId + "`");
 				final objectSlotId = entryInput.objectSlotId;
 				final objectSlot = objectSlotId == null ? null : slotsById.get(objectSlotId);
 				if (objectSlotId != null && objectSlot == null)
-					throw new CBodyEmissionError('dispatch table `${input.id}` lost the class slot `$objectSlotId`');
+					throw new CBodyEmissionError("dispatch table `" + input.id + "` lost the class slot `" + objectSlotId + "`");
 				if (entryInput.implementation == null) {
 					if (objectSlot != null) {
 						final objectOwner = objectSlot.ownerClass;
 						if (objectOwner == null)
-							throw new CBodyEmissionError('dispatch table `${input.id}` reads its object through an interface slot');
+							throw new CBodyEmissionError("dispatch table `" + input.id + "` reads its object through an interface slot");
 						entries.push(new CPreparedVirtualTableEntry(slot, null, null, requireThunk(slot, null, objectOwner, objectSlot, false)));
 						continue;
 					}
 					if (entryInput.required)
 						unsupportedAt(input.classReference.get().pos, input.sourcePath,
-							'virtual-implementation-without-body:slot=${entryInput.slotId}:class=${input.classReference.get().pack.concat([input.classReference.get().name]).join(".")}');
+							"virtual-implementation-without-body:slot="
+							+ entryInput.slotId
+							+ ":class="
+							+ input.classReference.get().pack.concat([input.classReference.get().name]).join("."));
 					entries.push(new CPreparedVirtualTableEntry(slot, null, null, null));
 					continue;
 				}
 				final implementation = entryInput.implementation;
 				final implementationOwnerReference = implementation.instanceOwner;
 				if (implementationOwnerReference == null)
-					throw new CBodyEmissionError('virtual implementation `${CBodyLowering.functionInputId(implementation)}` lost its instance owner');
+					throw new CBodyEmissionError("virtual implementation `" + CBodyLowering.functionInputId(implementation) + "` lost its instance owner");
 				final specialization = implementation.specialization;
 				final ownerArguments = specialization == null ? [] : specialization.ownerArguments.map(argument -> argument.type);
 				final implementationOwner = requireClass(implementationOwnerReference, ownerArguments, implementation.expression.pos,
-					implementation.sourcePath, 'virtual-implementation:${CBodyLowering.functionInputId(implementation)}:owner');
+					implementation.sourcePath, "virtual-implementation:" + CBodyLowering.functionInputId(implementation) + ":owner");
 				final bodyReturnsSubclass = validateImplementation(slot, implementation, implementationOwnerReference);
 				final implementationId = CBodyLowering.functionInputId(implementation);
 				var thunk:Null<CPreparedVirtualThunk> = null;
@@ -2029,7 +2061,7 @@ class CBodyDispatchPreparer {
 			final table = new CPreparedVirtualTable(input, layout, classValue, HaxeSourceSpan.fromPosition(input.classReference.get().pos, input.sourcePath),
 				tableRequest, entries);
 			tables.push(table);
-			final lookupKey = layout.isInterface() ? 'interface:${classValue.instanceId}:${layout.rootInstanceId()}' : 'class:${classValue.instanceId}';
+			final lookupKey = layout.isInterface() ? ("interface:" + classValue.instanceId + ":" + layout.rootInstanceId()) : "class:" + classValue.instanceId;
 			tablesByInstanceAndLayout.set(lookupKey, table);
 		}
 		thunks.sort((left, right) -> CBodyDispatchCatalog.compareUtf8(left.id, right.id));
@@ -2041,31 +2073,62 @@ class CBodyDispatchPreparer {
 		final specialization = input.specialization;
 		final methodType = specialization == null ? input.fieldType : specialization.apply(input.fieldType);
 		final signature = functionSignature(methodType, input.expression.pos, input.sourcePath,
-			'virtual-implementation:${CBodyLowering.functionInputId(input)}');
+			"virtual-implementation:" + CBodyLowering.functionInputId(input));
 		if (signature.arguments.length != slot.parameters.length) {
 			unsupportedAt(input.expression.pos, input.sourcePath,
-				'virtual-override-representation-mismatch:slot=${slot.input.id}:implementation=${CBodyLowering.functionInputId(input)}:argument-count=${signature.arguments.length}:expected=${slot.parameters.length}');
+				"virtual-override-representation-mismatch:slot="
+				+ slot.input.id
+				+ ":implementation="
+				+ CBodyLowering.functionInputId(input)
+				+ ":argument-count="
+				+ signature.arguments.length
+				+ ":expected="
+				+ slot.parameters.length);
 		}
 		for (index in 0...signature.arguments.length) {
 			final argument = signature.arguments[index];
 			if (argument.opt)
 				unsupportedAt(input.expression.pos, input.sourcePath,
-					'virtual-override-representation-mismatch:slot=${slot.input.id}:implementation=${CBodyLowering.functionInputId(input)}:optional-argument:$index');
+					"virtual-override-representation-mismatch:slot="
+					+ slot.input.id
+					+ ":implementation="
+					+ CBodyLowering.functionInputId(input)
+					+ ":optional-argument:"
+					+ index);
 			final actual = valueType(argument.t, owner, input.expression.pos, input.sourcePath,
-				'virtual-implementation:${CBodyLowering.functionInputId(input)}:argument:$index');
+				"virtual-implementation:"
+				+ CBodyLowering.functionInputId(input)
+				+ ":argument:"
+				+ index);
 			final expected = slot.parameters[index];
 			if (typeKey(actual.irType) != typeKey(expected.irType)) {
 				unsupportedAt(input.expression.pos, input.sourcePath,
-					'virtual-override-representation-mismatch:slot=${slot.input.id}:implementation=${CBodyLowering.functionInputId(input)}:argument=$index:expected=${typeKey(expected.irType)}:actual=${typeKey(actual.irType)}');
+					"virtual-override-representation-mismatch:slot="
+					+ slot.input.id
+					+ ":implementation="
+					+ CBodyLowering.functionInputId(input)
+					+ ":argument="
+					+ index
+					+ ":expected="
+					+ typeKey(expected.irType)
+					+ ":actual="
+					+ typeKey(actual.irType));
 			}
 		}
 		final actualReturn = valueType(signature.result, owner, input.expression.pos, input.sourcePath,
-			'virtual-implementation:${CBodyLowering.functionInputId(input)}:return');
+			"virtual-implementation:" + CBodyLowering.functionInputId(input) + ":return");
 		if (typeKey(actualReturn.irType) == typeKey(slot.returnType.irType))
 			return false;
 		if (!returnsSubclass(actualReturn.classValue(), slot.returnType.classValue())) {
 			unsupportedAt(input.expression.pos, input.sourcePath,
-				'virtual-override-representation-mismatch:slot=${slot.input.id}:implementation=${CBodyLowering.functionInputId(input)}:return:expected=${typeKey(slot.returnType.irType)}:actual=${typeKey(actualReturn.irType)}');
+				"virtual-override-representation-mismatch:slot="
+				+ slot.input.id
+				+ ":implementation="
+				+ CBodyLowering.functionInputId(input)
+				+ ":return:expected="
+				+ typeKey(slot.returnType.irType)
+				+ ":actual="
+				+ typeKey(actualReturn.irType));
 		}
 		return true;
 	}
@@ -2084,7 +2147,7 @@ class CBodyDispatchPreparer {
 	function prepareThunk(id:String, slot:CPreparedVirtualSlot, targetName:String, implementationId:Null<String>, implementationOwner:CPreparedBodyClass,
 			objectSlot:Null<CPreparedVirtualSlot>, returnsSubclass:Bool):CPreparedVirtualThunk {
 		final signature = [
-			slot.isInterface() ? 'interface-object:${slot.ownerInstanceId()}' : typeKey(IRTPointer(IRTInstance(slot.ownerInstanceId()), true))
+			slot.isInterface() ? ("interface-object:" + slot.ownerInstanceId()) : typeKey(IRTPointer(IRTInstance(slot.ownerInstanceId()), true))
 		].concat(slot.parameters.map(value -> typeKey(value.irType)));
 		final functionRequest = new CSymbolRequest(CSKMethod, ["compiler", "virtual-dispatch", "thunk", slot.input.id, targetName],
 			CNSOrdinary("translation-unit"), CSVInternal, null, signature);
@@ -2149,10 +2212,10 @@ class CBodyDispatchPreparer {
 	public static function typeKey(type:HxcIRTypeRef):String {
 		return switch type {
 			case IRTBool: "bool";
-			case IRTInt(width, signed): '${signed ? "i" : "u"}$width';
-			case IRTAbiInteger(kind): 'abi:${Std.string(kind)}';
+			case IRTInt(width, signed): "" + (signed ? "i" : "u") + width;
+			case IRTAbiInteger(kind): "abi:" + Std.string(kind);
 			case IRTFloat(width): 'f$width';
-			case IRTAtomic(element): 'atomic<${typeKey(element)}>';
+			case IRTAtomic(element): "atomic<" + typeKey(element) + ">";
 			case IRTString: "string";
 			case IRTManagedString: "managed-string";
 			case IRTCString: "cstring-borrowed-literal";
@@ -2160,11 +2223,11 @@ class CBodyDispatchPreparer {
 			case IRTMutableCStringBuffer: "mutable-cstring-buffer-call-borrow";
 			case IRTVoid: "void";
 			case IRTInstance(instanceId): 'instance:$instanceId';
-			case IRTPointer(pointee, nullable): 'pointer:${nullable ? "nullable" : "nonnull"}:${typeKey(pointee)}';
-			case IRTNullable(value, representation): 'nullable:${Std.string(representation)}:${typeKey(value)}';
-			case IRTFunction(parameters, result): 'function:(${parameters.map(typeKey).join(",")})->${typeKey(result)}';
-			case IRTFixedArray(element, length, witnessId): 'fixed-array:$length:$witnessId:${typeKey(element)}';
-			case IRTSpan(element, mutable): 'span:${mutable ? "mutable" : "const"}:${typeKey(element)}';
+			case IRTPointer(pointee, nullable): "pointer:" + (nullable ? "nullable" : "nonnull") + ":" + typeKey(pointee);
+			case IRTNullable(value, representation): "nullable:" + Std.string(representation) + ":" + typeKey(value);
+			case IRTFunction(parameters, result): "function:(" + parameters.map(typeKey).join(",") + ")->" + typeKey(result);
+			case IRTFixedArray(element, length, witnessId): "fixed-array:" + length + ":" + witnessId + ":" + typeKey(element);
+			case IRTSpan(element, mutable): "span:" + (mutable ? "mutable" : "const") + ":" + typeKey(element);
 			case IRTDynamic: "dynamic";
 		};
 	}

@@ -355,7 +355,13 @@ final class CaxeFlowRulePlanner {
 			case _: false;
 		};
 
-	static function compareRules(left:FlowRule, right:FlowRule):Int {
+	/**
+	 * Put two rules in the order in which they run when one event starts both.
+	 *
+	 * The editor lists the rules of a thing with the same function, so the screen can
+	 * never promise another order than the game keeps.
+	 */
+	public static function compareRules(left:FlowRule, right:FlowRule):Int {
 		if (left.priority != right.priority)
 			return left.priority < right.priority ? -1 : 1;
 		return compareUtf8(left.id.text(), right.id.text());

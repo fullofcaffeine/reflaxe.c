@@ -79,6 +79,16 @@ and calls through `Box<String>` can stay direct. A generic method, such as
 `pick<U>(value:U)`, still has no slot: one slot has one C signature. If an
 object that overrides such a method can be the receiver, the call stops with `HXC1001`.
 
+A type parameter can be limited to a generic class, as in
+`function ask<T:Box<Int>>(own:T)` or `class Desk<T:Box<Int>>`. `T` is not a
+class, so a call such as `own.get()` counts every created object that extends
+`Box<Int>`. It uses the method table if one of these objects overrides the
+method, and it stays direct if none does. Haxe can print a type parameter or a
+constant, such as the `3` in `Fixed<3>`, with the same text as a class.
+`CClassIdentity` tells them apart; code must not compare `Ref.toString()` texts
+when a parameter or a constant can be one of them. A constant is only a type
+argument. A field or variable of that type stops with `HXC1001`.
+
 Each specialization keeps the receiver parameter and records owner type
 arguments before method type arguments. Constructors use the same full key,
 worklist, budgets, and collision checks, but their instance IDs begin with

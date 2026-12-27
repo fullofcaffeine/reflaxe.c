@@ -109,7 +109,8 @@ class CompilerInit {
 			return;
 		}
 
-		configurationError('activation requested C, but Haxe carrier `$carrier` advertises `target.name=${targetName == null ? "<unset>" : targetName}`. '
+		configurationError(("activation requested C, but Haxe carrier `" + carrier + "` advertises `target.name="
+			+ (targetName == null ? "<unset>" : targetName) + "`. ")
 			+ "A caller-supplied `-D c` is not activation, and unrelated target identities cannot be relabeled as C.");
 	}
 

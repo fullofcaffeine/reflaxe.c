@@ -31,7 +31,7 @@ private class RuntimeIntentObservation {
 		this.featureId = featureId;
 		this.operationId = operationId;
 		this.source = source;
-		this.identity = '$featureId\x00$operationId\x00${source.display()}';
+		this.identity = "" + featureId + "\x00" + operationId + "\x00" + source.display();
 	}
 
 	public inline function key():String
@@ -55,8 +55,17 @@ private class RuntimeCandidateEntry {
 
 	public function new(candidate:RuntimeRequirementCandidate) {
 		this.candidate = candidate;
-		this.observationIdentity = '${candidate.featureId.text()}\x00${candidate.operationId}\x00${candidate.source.display()}';
-		this.reasonIdentity = '$observationIdentity\x00${candidate.kind}\x00${candidate.surface}\x00${candidate.alternative == null ? "" : candidate.alternative}\x00${candidate.owner.id}';
+		this.observationIdentity = "" + candidate.featureId.text() + "\x00" + candidate.operationId + "\x00" + candidate.source.display();
+		this.reasonIdentity = ""
+			+ observationIdentity
+			+ "\x00"
+			+ candidate.kind
+			+ "\x00"
+			+ candidate.surface
+			+ "\x00"
+			+ (candidate.alternative == null ? "" : candidate.alternative)
+			+ "\x00"
+			+ candidate.owner.id;
 	}
 }
 
@@ -156,12 +165,12 @@ class RuntimeRequirementAnalyzer {
 						}
 						if (featureId == "string-map") {
 							if (instance.arguments.length != 2 || instance.arguments[0] != IRTString)
-								internal('validated managed StringMap `${instance.id}` lost its exact [String, value] arguments');
+								internal("validated managed StringMap `" + instance.id + "` lost its exact [String, value] arguments");
 							collectDeclarationType(instance.arguments[1], instance.source, observations);
 						}
 						if (featureId == "iterator") {
 							if (instance.arguments.length != 1)
-								internal('validated managed Iterator `${instance.id}` lost its exact element argument');
+								internal("validated managed Iterator `" + instance.id + "` lost its exact element argument");
 							collectDeclarationType(instance.arguments[0], instance.source, observations);
 						}
 					case _:
@@ -204,7 +213,8 @@ class RuntimeRequirementAnalyzer {
 			// know the owning declaration, so too many reasons at one place stop the
 			// build, but a second owner that is missing there is not noticed here.
 			if (matching.length > observationCount) {
-				internal('${matching.length} distinct runtime source reasons describe only $observationCount reachable `${observation.operationId}` operation(s) at `${observation.source.display()}`',
+				internal("" + matching.length + " distinct runtime source reasons describe only " + observationCount + " reachable `"
+					+ observation.operationId + "` operation(s) at `" + observation.source.display() + "`",
 					[observation.featureId]);
 			}
 			observedIdentities.set(observation.identity, true);
@@ -214,7 +224,8 @@ class RuntimeRequirementAnalyzer {
 		for (entry in candidates) {
 			final candidate = entry.candidate;
 			if (!observedIdentities.exists(entry.observationIdentity)) {
-				internal('runtime source reason for `${candidate.operationId}` at `${candidate.source.display()}` has no reachable HxcIR runtime intent',
+				internal("runtime source reason for `" + candidate.operationId + "` at `" + candidate.source.display()
+					+ "` has no reachable HxcIR runtime intent",
 					[candidate.featureId.text()]);
 			}
 		}
@@ -329,7 +340,7 @@ class RuntimeRequirementAnalyzer {
 				[IRDBoxTypeToken(_), IRDOKBox(_)] | [IRDUnbox(_, _, _), IRDOKUnbox(_)] | [IRDSet(_, _, _, _), IRDOKSet(_)] |
 				[IRDEqual(_, _, _), IRDOKEqual(_, _)]: null;
 			case _:
-				internal('validated Dynamic instruction `${dynamicOperationName(instruction)}` and operation `$operationId` disagree');
+				internal("validated Dynamic instruction `" + dynamicOperationName(instruction) + "` and operation `" + operationId + "` disagree");
 		};
 		if (allocatedTypeId == null)
 			return false;
@@ -431,8 +442,8 @@ class RuntimeRequirementAnalyzer {
 		final matching = candidates.get(observation.identity);
 		if (matching != null)
 			return matching;
-		return
-			internal('reachable HxcIR runtime intent `${observation.featureId}/${observation.operationId}` at `${observation.source.display()}` has no typed source reason',
+		return internal("reachable HxcIR runtime intent `" + observation.featureId + "/" + observation.operationId + "` at `" + observation.source.display()
+			+ "` has no typed source reason",
 			[observation.featureId]);
 	}
 

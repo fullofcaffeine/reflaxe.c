@@ -155,6 +155,43 @@ development packages too. The first start downloads Raylib and Raygui, then
 compiles them and the whole game, so it takes several minutes.
 After that, `npm run caxecraft:play` is enough.
 
+### Build your own world
+
+Caxecraft has a level editor that is designed for children from 8 years. Choose
+**My Worlds** on the title screen, build something, press Play, and stand inside
+it.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/caxecraft-build.jpg" alt="The editor: a wooden house in a garden, a row of blocks to choose from, and Ivvy the cat with a hint"></td>
+    <td width="50%"><img src="docs/images/caxecraft-say.jpg" alt="The editor: Nia and the page with the sentences that she says"></td>
+  </tr>
+  <tr>
+    <td align="center">Build with blocks.</td>
+    <td align="center">Give Nia her words.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/caxecraft-rule.jpg" alt="The editor: rule cards that say when I talk to Nia, then she speaks and the garden gate opens"></td>
+    <td><img src="docs/images/caxecraft-world.jpg" alt="The same world in the game, with Nia beside the closed gate"></td>
+  </tr>
+  <tr>
+    <td align="center">Make a rule.</td>
+    <td align="center">Play it.</td>
+  </tr>
+</table>
+
+- **Four big tools** with pictures: Hand, Blocks, Dig, Things.
+- **Ivvy the cat** says what a click in the world does, or what went wrong. Undo
+  takes back one step at a time.
+- **Rules read like sentences:** when I talk to Nia, then the gate opens.
+  Programs work with the same idea.
+- **English and Spanish**, and your worlds stay apart from the game's levels.
+
+A level is a readable text file, so developers and agents can change it too: see
+the [creator guide](docs/caxecraft-modding.md) and the
+[editor guide](docs/caxecraft-editor.md). The editor is written in Haxe and
+becomes C, like the rest of the game.
+
 ## State of the project
 
 Today the compiler accepts functions and control flow, classes and interfaces,

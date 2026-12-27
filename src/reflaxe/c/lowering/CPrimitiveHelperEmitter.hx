@@ -123,7 +123,7 @@ class CPrimitiveHelperSelection {
 			for (standard in requiredStandardSymbols(kind)) {
 				final request = standardRequests.get(standard.name);
 				if (request == null) {
-					throw new CBodyEmissionError('primitive helper `$helperId` lost standard symbol `${standard.name}`');
+					throw new CBodyEmissionError("primitive helper `" + helperId + "` lost standard symbol `" + standard.name + "`");
 				}
 				names.set(standard.name, symbols.identifierFor(request));
 			}
@@ -223,7 +223,7 @@ class CPrimitiveHelperSelection {
 
 	static function parameterRole(kind:CPrimitiveHelperKind, index:Int):String {
 		if (index < 0 || index >= parameterCount(kind)) {
-			throw new CBodyEmissionError('primitive helper `${CPrimitiveSemantics.helperId(kind)}` has invalid parameter index `$index`');
+			throw new CBodyEmissionError("primitive helper `" + CPrimitiveSemantics.helperId(kind) + "` has invalid parameter index `" + index + "`");
 		}
 		return parameterCount(kind) == 1 ? "value" : (index == 0 ? "left" : "right");
 	}
@@ -309,7 +309,7 @@ class CPrimitiveHelperEmitter {
 	function parameters(plan:CPrimitiveHelperPlan):Array<CParam> {
 		final types = parameterTypes(plan.kind);
 		if (types.length != plan.parameterNames.length) {
-			throw new CBodyEmissionError('primitive helper `${plan.helperId}` has an incomplete finalized parameter set');
+			throw new CBodyEmissionError("primitive helper `" + plan.helperId + "` has an incomplete finalized parameter set");
 		}
 		return [
 			for (index in 0...types.length)
@@ -477,14 +477,14 @@ class CPrimitiveHelperEmitter {
 	static function standard(plan:CPrimitiveHelperPlan, name:String):CExpr {
 		final identifier = plan.standardNames.get(name);
 		if (identifier == null) {
-			throw new CBodyEmissionError('primitive helper `${plan.helperId}` has no finalized standard symbol `$name`');
+			throw new CBodyEmissionError("primitive helper `" + plan.helperId + "` has no finalized standard symbol `" + name + "`");
 		}
 		return EIdentifier(identifier);
 	}
 
 	static function requireRight(plan:CPrimitiveHelperPlan, value:Null<CExpr>):CExpr {
 		if (value == null) {
-			throw new CBodyEmissionError('binary primitive helper `${plan.helperId}` lost its right parameter');
+			throw new CBodyEmissionError("binary primitive helper `" + plan.helperId + "` lost its right parameter");
 		}
 		return value;
 	}

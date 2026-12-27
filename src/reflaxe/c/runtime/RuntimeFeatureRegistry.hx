@@ -146,12 +146,14 @@ class RuntimeFeatureRegistry {
 				validateArtifact(id, artifact.sourcePath, artifact.outputPath, artifact.kind, artifact.sourceSha256);
 				final previousSourceOwner = artifactSourceOwners.get(artifact.sourcePath);
 				if (previousSourceOwner != null) {
-					internal('runtime artifact source `${artifact.sourcePath}` is owned by both `$previousSourceOwner` and `$id`', [previousSourceOwner, id]);
+					internal("runtime artifact source `" + artifact.sourcePath + "` is owned by both `" + previousSourceOwner + "` and `" + id + "`",
+						[previousSourceOwner, id]);
 				}
 				artifactSourceOwners.set(artifact.sourcePath, id);
 				final previousOutputOwner = artifactOutputOwners.get(artifact.outputPath);
 				if (previousOutputOwner != null) {
-					internal('runtime artifact output `${artifact.outputPath}` is owned by both `$previousOutputOwner` and `$id`', [previousOutputOwner, id]);
+					internal("runtime artifact output `" + artifact.outputPath + "` is owned by both `" + previousOutputOwner + "` and `" + id + "`",
+						[previousOutputOwner, id]);
 				}
 				artifactOutputOwners.set(artifact.outputPath, id);
 			}
@@ -167,11 +169,11 @@ class RuntimeFeatureRegistry {
 			final defineNames:Map<String, Bool> = [];
 			for (define in definition.defines) {
 				if (!~/^[A-Z][A-Z0-9_]*$/.match(define.name)) {
-					internal('runtime feature `$id` has invalid define `${define.name}`', [id]);
+					internal("runtime feature `" + id + "` has invalid define `" + define.name + "`", [id]);
 				}
-				validateText(define.value, 'runtime feature `$id` define `${define.name}` value');
+				validateText(define.value, "runtime feature `" + id + "` define `" + define.name + "` value");
 				if (defineNames.exists(define.name)) {
-					internal('runtime feature `$id` repeats define `${define.name}`', [id]);
+					internal("runtime feature `" + id + "` repeats define `" + define.name + "`", [id]);
 				}
 				defineNames.set(define.name, true);
 			}
@@ -182,7 +184,7 @@ class RuntimeFeatureRegistry {
 				internal('runtime feature ID `$id` is duplicated or both defined and reserved', [id]);
 			}
 			if (!~/^E[0-9]+\.T[0-9]+$/.match(reservation.ownerTask)) {
-				internal('runtime feature reservation `$id` has invalid owner `${reservation.ownerTask}`', [id]);
+				internal("runtime feature reservation `" + id + "` has invalid owner `" + reservation.ownerTask + "`", [id]);
 			}
 			validateText(reservation.summary, 'runtime feature reservation `$id` summary');
 			reservationsById.set(id, reservation);
@@ -192,11 +194,11 @@ class RuntimeFeatureRegistry {
 			for (dependency in definition.dependencies) {
 				final dependencyId = dependency.text();
 				if (seen.exists(dependencyId)) {
-					internal('runtime feature `${definition.id}` repeats dependency `$dependencyId`', [definition.id.text(), dependencyId]);
+					internal("runtime feature `" + definition.id + "` repeats dependency `" + dependencyId + "`", [definition.id.text(), dependencyId]);
 				}
 				seen.set(dependencyId, true);
 				if (!definitionsById.exists(dependencyId)) {
-					internal('runtime feature `${definition.id}` depends on unavailable `$dependencyId`', [definition.id.text(), dependencyId]);
+					internal("runtime feature `" + definition.id + "` depends on unavailable `" + dependencyId + "`", [definition.id.text(), dependencyId]);
 				}
 			}
 		}
@@ -220,25 +222,25 @@ class RuntimeFeatureRegistry {
 		final rootIds:Map<String, Bool> = [];
 		for (root in documentation.selectionRoots) {
 			if (!~/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.match(root.id)) {
-				internal('runtime feature `$id` has invalid documented root `${root.id}`', [id]);
+				internal("runtime feature `" + id + "` has invalid documented root `" + root.id + "`", [id]);
 			}
 			if (rootIds.exists(root.id)) {
-				internal('runtime feature `$id` repeats documented root `${root.id}`', [id]);
+				internal("runtime feature `" + id + "` repeats documented root `" + root.id + "`", [id]);
 			}
 			rootIds.set(root.id, true);
-			validateText(root.description, 'runtime feature `$id` root `${root.id}` description');
+			validateText(root.description, "runtime feature `" + id + "` root `" + root.id + "` description");
 			switch root.kind {
 				case RuntimeFeatureSelectionRootKind.HxcIrOperation:
 					if (definition.availability != RuntimeFeatureAvailability.CompilerSelectable) {
-						internal('native-seed feature `$id` cannot advertise HxcIR root `${root.id}`', [id]);
+						internal("native-seed feature `" + id + "` cannot advertise HxcIR root `" + root.id + "`", [id]);
 					}
 				case RuntimeFeatureSelectionRootKind.TransitiveDependency:
 				case RuntimeFeatureSelectionRootKind.NativeSeedFixture:
 					if (definition.availability != RuntimeFeatureAvailability.NativeSeedOnly) {
-						internal('compiler-selectable feature `$id` cannot advertise native-only root `${root.id}`', [id]);
+						internal("compiler-selectable feature `" + id + "` cannot advertise native-only root `" + root.id + "`", [id]);
 					}
 				case _:
-					internal('runtime feature `$id` has unknown documented root kind `${Std.string(root.kind)}`', [id]);
+					internal("runtime feature `" + id + "` has unknown documented root kind `" + Std.string(root.kind) + "`", [id]);
 			}
 		}
 		if (documentation.evidence.length == 0) {
@@ -258,24 +260,25 @@ class RuntimeFeatureRegistry {
 		switch definition.availability {
 			case CompilerSelectable | NativeSeedOnly:
 			case _:
-				internal('runtime feature `${definition.id}` has unknown availability `${Std.string(definition.availability)}`', [definition.id.text()]);
+				internal("runtime feature `" + definition.id + "` has unknown availability `" + Std.string(definition.availability) + "`",
+					[definition.id.text()]);
 		}
 	}
 
 	function validateEnvironments(definition:RuntimeFeatureDefinition):Void {
 		if (definition.environments.length == 0) {
-			internal('runtime feature `${definition.id}` supports no environment', [definition.id.text()]);
+			internal("runtime feature `" + definition.id + "` supports no environment", [definition.id.text()]);
 		}
 		final seen:Map<String, Bool> = [];
 		for (environment in definition.environments) {
 			switch environment {
 				case CEnvironment.Hosted | CEnvironment.Freestanding | CEnvironment.Wasi | CEnvironment.Emscripten:
 				case _:
-					internal('runtime feature `${definition.id}` has unknown environment `${Std.string(environment)}`', [definition.id.text()]);
+					internal("runtime feature `" + definition.id + "` has unknown environment `" + Std.string(environment) + "`", [definition.id.text()]);
 			}
 			final key = Std.string(environment);
 			if (seen.exists(key)) {
-				internal('runtime feature `${definition.id}` repeats environment `$key`', [definition.id.text()]);
+				internal("runtime feature `" + definition.id + "` repeats environment `" + key + "`", [definition.id.text()]);
 			}
 			seen.set(key, true);
 		}
@@ -300,7 +303,16 @@ class RuntimeFeatureRegistry {
 				false;
 		};
 		if (!valid) {
-			internal('runtime feature `$featureId` artifact `$sourcePath` -> `$outputPath` has invalid kind `${Std.string(kind)}`', [featureId]);
+			internal("runtime feature `"
+				+ featureId
+				+ "` artifact `"
+				+ sourcePath
+				+ "` -> `"
+				+ outputPath
+				+ "` has invalid kind `"
+				+ Std.string(kind)
+				+ "`",
+				[featureId]);
 		}
 		if (!~/^[0-9a-f]{64}$/.match(sourceSha256)) {
 			internal('runtime feature `$featureId` artifact `$sourcePath` has invalid SHA-256 provenance', [featureId]);
@@ -332,7 +344,7 @@ class RuntimeFeatureRegistry {
 			final start = stack.indexOf(id);
 			final cycle = (start < 0 ? stack.copy() : stack.slice(start));
 			cycle.push(id);
-			internal('runtime feature dependency cycle: ${cycle.join(" -> ")}', cycle);
+			internal("runtime feature dependency cycle: " + cycle.join(" -> "), cycle);
 		}
 		state.set(id, 1);
 		stack.push(id);

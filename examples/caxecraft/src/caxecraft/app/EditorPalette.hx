@@ -41,6 +41,9 @@ enum abstract EditorColor(Int) {
 	/** Row of blocks above the workbench. */
 	var Slate = 0x17323f;
 
+	/** A rule card that can only be read completely as text. */
+	var Stone = 0xc8c6bc;
+
 	/** Words that report a mistake on a cream surface. */
 	var Alarm = 0xa03010;
 
@@ -59,8 +62,10 @@ typedef EditorTextPair = {
 function editorTextPairs():Array<EditorTextPair>
 	return [
 		{text: Ink, surface: Cream},
+		{text: Ink, surface: Light},
 		{text: Ink, surface: Sun},
 		{text: Ink, surface: Leaf},
+		{text: Ink, surface: Stone},
 		{text: Alarm, surface: Cream},
 		{text: Cream, surface: Bark},
 		{text: Cream, surface: Slate}

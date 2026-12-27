@@ -276,16 +276,16 @@ class CSymbolRequest {
 		validateParts(readableName, "readable-name");
 		validateScope(namespaceScope(namespace));
 		if (sourceOrdinal != null && sourceOrdinal < 0) {
-			internalFailure('symbol `${qualifiedName.join(".")}` has a negative source ordinal');
+			internalFailure("symbol `" + qualifiedName.join(".") + "` has a negative source ordinal");
 		}
 		switch kind {
 			case CSKTemporary | CSKClosure | CSKClosureEnvironment:
 				if (sourceOrdinal == null) {
-					internalFailure('anonymous ${kindName(kind)} `${qualifiedName.join(".")}` requires a source-stable ordinal');
+					internalFailure("anonymous " + kindName(kind) + " `" + qualifiedName.join(".") + "` requires a source-stable ordinal");
 				}
 			case CSKSpecialization:
 				if (specializationArguments.length == 0) {
-					internalFailure('specialization `${qualifiedName.join(".")}` requires normalized type arguments');
+					internalFailure("specialization `" + qualifiedName.join(".") + "` requires normalized type arguments");
 				}
 			case _:
 		}

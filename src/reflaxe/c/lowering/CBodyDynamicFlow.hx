@@ -414,7 +414,7 @@ class CBodyDynamicFlow {
 
 	static function key(variableId:Int, expression:TypedExpr):String {
 		final position = Context.getPosInfos(expression.pos);
-		return '$variableId:${position.min}:${position.max}';
+		return "" + variableId + ":" + position.min + ":" + position.max;
 	}
 }
 #end

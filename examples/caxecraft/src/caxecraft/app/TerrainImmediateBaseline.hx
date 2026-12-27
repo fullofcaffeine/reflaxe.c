@@ -28,12 +28,13 @@ private typedef ImmediateSheetCounters = {
 	The `caxecraft_renderer_baseline` define is accepted only by the dedicated
 	benchmark command; ordinary builds do not type or emit this module.
 **/
-function drawImmediate(cells:WorldView, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool, playerX:Float, playerZ:Float,
-		offsetX:Float, offsetY:Float, offsetZ:Float):TerrainRenderCounters {
+function drawImmediate(cells:WorldView, levelWidth:Int, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool, playerX:Float,
+		playerZ:Float, offsetX:Float, offsetY:Float, offsetZ:Float):TerrainRenderCounters {
 	final playerCellX = Std.int(playerX - offsetX);
 	final playerCellZ = Std.int(playerZ - offsetZ);
-	final base = drawSheet(cells, baseTexture, baseReady, TerrainSheet.Base, playerCellX, playerCellZ, offsetX, offsetY, offsetZ);
-	final adventure = drawSheet(cells, adventureTexture, adventureReady, TerrainSheet.Adventure, playerCellX, playerCellZ, offsetX, offsetY, offsetZ);
+	final base = drawSheet(cells, levelWidth, baseTexture, baseReady, TerrainSheet.Base, playerCellX, playerCellZ, offsetX, offsetY, offsetZ);
+	final adventure = drawSheet(cells, levelWidth, adventureTexture, adventureReady, TerrainSheet.Adventure, playerCellX, playerCellZ, offsetX, offsetY,
+		offsetZ);
 	return {
 		visible: base.visible + adventure.visible,
 		faces: base.faces + adventure.faces,
@@ -48,8 +49,8 @@ function drawImmediate(cells:WorldView, baseTexture:Texture2D, baseReady:Bool, a
 }
 
 /** Submit one atlas after performing the former complete-world scan. */
-private function drawSheet(cells:WorldView, texture:Texture2D, textureReady:Bool, sheet:TerrainSheet, playerCellX:Int, playerCellZ:Int, offsetX:Float,
-		offsetY:Float, offsetZ:Float):ImmediateSheetCounters {
+private function drawSheet(cells:WorldView, levelWidth:Int, texture:Texture2D, textureReady:Bool, sheet:TerrainSheet, playerCellX:Int, playerCellZ:Int,
+		offsetX:Float, offsetY:Float, offsetZ:Float):ImmediateSheetCounters {
 	if (!textureReady)
 		return {visible: 0, faces: 0, drawCalls: 0};
 
@@ -62,7 +63,7 @@ private function drawSheet(cells:WorldView, texture:Texture2D, textureReady:Bool
 		var y = 0;
 		while (y < World.HEIGHT) {
 			var x = 0;
-			while (x < World.WIDTH) {
+			while (x < levelWidth) {
 				final kind = queryWorld(cells, World.coord(x, y, z));
 				if (World.isSolid(kind) && TerrainAtlas.sheet(kind) == sheet) {
 					var blockVisible = false;
@@ -87,7 +88,7 @@ private function drawSheet(cells:WorldView, texture:Texture2D, textureReady:Bool
 						faces++;
 						blockVisible = true;
 					}
-					if (!World.isSolid(queryWorld(cells, World.coord(x + 1, y, z)))) {
+					if (x + 1 >= levelWidth || !World.isSolid(queryWorld(cells, World.coord(x + 1, y, z)))) {
 						emitTranslatedFace(kind, VoxelFace.East, x, y, z, halfPixel, distance, offsetX, offsetY, offsetZ);
 						faces++;
 						blockVisible = true;

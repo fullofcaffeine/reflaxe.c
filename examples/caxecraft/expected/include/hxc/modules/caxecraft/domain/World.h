@@ -7,7 +7,7 @@ struct hxc_caxecraft_domain_BlockCoord hxc_caxecraft_domain_World_coord(int32_t 
 
 void hxc_caxecraft_domain_World_generate(uint8_t *hxc_l_cells, size_t hxc_l_length, int32_t hxc_l_seed);
 
-bool hxc_caxecraft_domain_World_hasRoom(struct hxc_caxecraft_domain_BlockCoord hxc_l_coord, int32_t hxc_l_skyHeight);
+bool hxc_caxecraft_domain_World_hasRoom(struct hxc_caxecraft_domain_BlockCoord hxc_l_coord, int32_t hxc_l_skyHeight, int32_t hxc_l_levelWidth);
 
 int32_t hxc_caxecraft_domain_World_indexOf(struct hxc_caxecraft_domain_BlockCoord hxc_l_coord);
 

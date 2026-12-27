@@ -29,7 +29,7 @@ class TypedCNameFinalizer {
 
 	public function finalizeNames(snapshot:TypedCContractSnapshot):TypedCNameFinalization {
 		if (snapshot.schemaVersion != 3) {
-			contractFailure('typed C contract schema ${snapshot.schemaVersion} is unsupported by name finalization; expected schema 3');
+			contractFailure("typed C contract schema " + snapshot.schemaVersion + " is unsupported by name finalization; expected schema 3");
 		}
 
 		final registry = new CSymbolRegistry();
@@ -40,7 +40,8 @@ class TypedCNameFinalizer {
 		for (declaration in orderedDeclarations) {
 			final external = isExternalDeclaration(declaration, externalOwners);
 			if (seenDeclarations.exists(declaration.modulePath)) {
-				contractFailure('duplicate typed C declaration `${declaration.modulePath}` cannot receive one deterministic C name', [declaration.modulePath]);
+				contractFailure("duplicate typed C declaration `" + declaration.modulePath + "` cannot receive one deterministic C name",
+					[declaration.modulePath]);
 			}
 			seenDeclarations.set(declaration.modulePath, true);
 			registry.register(declarationRequest(declaration, external));
@@ -49,8 +50,9 @@ class TypedCNameFinalizer {
 			for (field in declaration.fields) {
 				final fieldKey = field.kind + "\x00" + field.name;
 				if (seenFields.exists(fieldKey)) {
-					contractFailure('duplicate typed C ${field.kind} `${declaration.modulePath}.${field.name}` cannot receive one deterministic C name',
-						['${declaration.modulePath}.${field.name}']);
+					contractFailure("duplicate typed C " + field.kind + " `" + declaration.modulePath + "." + field.name
+						+ "` cannot receive one deterministic C name",
+						["" + declaration.modulePath + "." + field.name]);
 				}
 				seenFields.set(fieldKey, true);
 				registry.register(fieldRequest(declaration, field, external));

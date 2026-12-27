@@ -3231,6 +3231,16 @@ hxc_string hxc_caxecraft_localization_RuntimeUiCatalog_format(struct hxc_caxecra
   return hxc_l_tmp_load_result_n29;
 }
 
+bool hxc_caxecraft_localization_RuntimeUiCatalog_hasTemplate(struct hxc_caxecraft_localization_RuntimeUiCatalog *hxc_l_self, hxc_string hxc_l_message)
+{
+  if (hxc_l_self == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_localization_RuntimeUiCatalog_RuntimeUiTemplateDefinition *hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_localization_RuntimeUiCatalog_templateFor(hxc_l_self, hxc_l_message);
+  return hxc_l_tmp_instance_call_result_n0 != NULL;
+}
+
 struct hxc_caxecraft_localization_RuntimeUiCatalog_RuntimeUiMessageDefinition *hxc_caxecraft_localization_RuntimeUiCatalog_messageFor(struct hxc_caxecraft_localization_RuntimeUiCatalog *hxc_l_self, hxc_string hxc_l_expected)
 {
   int32_t hxc_l_low = 0;

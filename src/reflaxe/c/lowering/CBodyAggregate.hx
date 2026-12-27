@@ -45,6 +45,7 @@ import reflaxe.c.lowering.CBodyTypedMap.CBodyTypedMapRegistry;
 import reflaxe.c.lowering.CBodyTypedMap.CPreparedBodyTypedMap;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CClassIdentity;
 import reflaxe.c.semantics.CPrimitiveSemantics;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveTypes;
@@ -182,7 +183,7 @@ class CBodyValueType {
 				this.cSpelling = mapping.cSpelling;
 			case CBVKAtomic(element):
 				this.irType = IRTAtomic(element.irType);
-				this.cSpelling = 'c11-atomic<${element.cSpelling}>';
+				this.cSpelling = "c11-atomic<" + element.cSpelling + ">";
 			case CBVKStaticString(sourceIdentity):
 				this.irType = IRTString;
 				this.cSpelling = 'static-haxe-string-view:$sourceIdentity';
@@ -191,10 +192,10 @@ class CBodyValueType {
 				this.cSpelling = 'managed-haxe-string-view:$sourceIdentity';
 			case CBVKFixedArray(element, length, witnessId):
 				this.irType = IRTFixedArray(element.irType, length, witnessId);
-				this.cSpelling = 'fixed-array:$length:$witnessId<${element.cSpelling}>';
+				this.cSpelling = "fixed-array:" + length + ":" + witnessId + "<" + element.cSpelling + ">";
 			case CBVKSpan(element, mutable):
 				this.irType = IRTSpan(element.irType, mutable);
-				this.cSpelling = '${mutable ? "mutable" : "const"}-span:${element.cSpelling}';
+				this.cSpelling = "" + (mutable ? "mutable" : "const") + "-span:" + element.cSpelling;
 			case CBVKCString:
 				this.irType = IRTCString;
 				this.cSpelling = "const-char-pointer:borrowed-literal";
@@ -203,52 +204,60 @@ class CBodyValueType {
 				this.cSpelling = "native-call-immutable-cstring-borrow";
 			case CBVKImport(value):
 				this.irType = value.semanticValueType();
-				this.cSpelling = 'c-import:${value.haxePath}';
+				this.cSpelling = "c-import:" + value.haxePath;
 			case CBVKAggregate(aggregate):
 				this.irType = IRTInstance(aggregate.instanceId);
-				this.cSpelling = 'closed-record:${aggregate.digest}';
+				this.cSpelling = "closed-record:" + aggregate.digest;
 			case CBVKEnum(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-enum:${value.digest}';
+				this.cSpelling = "haxe-enum:" + value.digest;
 			case CBVKOwnedClass(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'owned-haxe-class:${value.digest}';
+				this.cSpelling = "owned-haxe-class:" + value.digest;
 			case CBVKClass(value, nullable):
 				this.irType = IRTPointer(IRTInstance(value.instanceId), nullable);
-				this.cSpelling = 'haxe-class-reference:${nullable ? "nullable" : "nonnull"}:${value.digest}';
+				this.cSpelling = "haxe-class-reference:" + (nullable ? "nullable" : "nonnull") + ":" + value.digest;
 			case CBVKInterface(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-interface-reference:${value.digest}';
+				this.cSpelling = "haxe-interface-reference:" + value.digest;
 			case CBVKArray(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-array-reference:${value.digest}<${value.element.cSpelling}>';
+				this.cSpelling = "haxe-array-reference:" + value.digest + "<" + value.element.cSpelling + ">";
 			case CBVKIterator(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-iterator-reference:${value.digest}<${value.element.cSpelling}>';
+				this.cSpelling = "haxe-iterator-reference:" + value.digest + "<" + value.element.cSpelling + ">";
 			case CBVKIntMap(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-int-map-reference:${value.digest}<Int,${value.value.cSpelling}>';
+				this.cSpelling = "haxe-int-map-reference:" + value.digest + "<Int," + value.value.cSpelling + ">";
 			case CBVKStringMap(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-string-map-reference:${value.digest}<String,${value.value.cSpelling}>';
+				this.cSpelling = "haxe-string-map-reference:" + value.digest + "<String," + value.value.cSpelling + ">";
 			case CBVKTypedMap(value):
 				this.irType = IRTInstance(value.instanceId);
-				this.cSpelling = 'haxe-${value.featureId()}-reference:${value.digest}<${value.key.cSpelling},${value.value.cSpelling}>';
+				this.cSpelling = "haxe-"
+					+ value.featureId()
+					+ "-reference:"
+					+ value.digest
+					+ "<"
+					+ value.key.cSpelling
+					+ ","
+					+ value.value.cSpelling
+					+ ">";
 			case CBVKBytes(value):
 				this.irType = IRTInstance(CPreparedBodyBytes.INSTANCE_ID);
 				this.cSpelling = "haxe-bytes-reference";
 			case CBVKOptional(value):
 				this.irType = value.irType();
-				this.cSpelling = 'direct-optional:${value.digest}<${value.payload.cSpelling}>';
+				this.cSpelling = "direct-optional:" + value.digest + "<" + value.payload.cSpelling + ">";
 			case CBVKFunction(parameters, result):
 				this.irType = IRTFunction(parameters.map(parameter -> parameter.irType), result.irType);
-				this.cSpelling = 'direct-function:(${parameters.map(parameter -> parameter.cSpelling).join(",")})->${result.cSpelling}';
+				this.cSpelling = "direct-function:(" + parameters.map(parameter -> parameter.cSpelling).join(",") + ")->" + result.cSpelling;
 			case CBVKClosureCapturePointer(pointee):
 				this.irType = IRTPointer(pointee.irType, false);
-				this.cSpelling = 'stack-closure-capture-pointer<${pointee.cSpelling}>';
+				this.cSpelling = "stack-closure-capture-pointer<" + pointee.cSpelling + ">";
 			case CBVKNativeRef(pointee):
 				this.irType = IRTPointer(pointee.irType, false);
-				this.cSpelling = 'native-call-ref<${pointee.cSpelling}>';
+				this.cSpelling = "native-call-ref<" + pointee.cSpelling + ">";
 			case CBVKCStringBufferRef:
 				this.irType = IRTMutableCStringBuffer;
 				this.cSpelling = "native-call-mutable-cstring-buffer";
@@ -257,7 +266,12 @@ class CBodyValueType {
 				this.cSpelling = "stack-closure-context:void-pointer";
 			case CBVKStackClosure(carrier, parameters, result):
 				this.irType = IRTInstance(carrier.instanceId);
-				this.cSpelling = 'stack-closure:${carrier.digest}:(${parameters.map(parameter -> parameter.cSpelling).join(",")})->${result.cSpelling}';
+				this.cSpelling = "stack-closure:"
+					+ carrier.digest
+					+ ":("
+					+ parameters.map(parameter -> parameter.cSpelling).join(",")
+					+ ")->"
+					+ result.cSpelling;
 		}
 	}
 
@@ -717,14 +731,14 @@ class CPreparedBodyAggregate {
 			return closureName;
 		final names = fields.slice(0, 4).map(field -> field.name);
 		if (fields.length > names.length)
-			names.push('+${fields.length - names.length}');
-		return 'record(${names.join(",")}).h${digest.substr(0, 16)}';
+			names.push("+" + (fields.length - names.length));
+		return "record(" + names.join(",") + ").h" + digest.substr(0, 16);
 	}
 
 	public function declaration():HxcIRTypeDeclaration {
 		return {
 			id: declarationId,
-			displayName: displayName == null ? 'anonymous.record.${digest.substr(0, 16)}' : displayName,
+			displayName: displayName == null ? ("anonymous.record." + digest.substr(0, 16)) : displayName,
 			kind: IRTKAggregate(fields.map(field -> {
 				name: field.name,
 				type: field.type.irType,
@@ -1028,7 +1042,7 @@ class CBodyAggregateRegistry {
 				if (parameters.length == 1 && reference.toString() == "c.Atomic") {
 					final element = valueType(parameters[0], position, ownerModule, sourcePath, fail, '$node.atomic-element');
 					if (element.atomicElement() != null || element.irType == IRTVoid)
-						return rejected(fail, position, '$node:atomic-element-not-a-value:${element.cSpelling}');
+						return rejected(fail, position, "" + node + ":atomic-element-not-a-value:" + element.cSpelling);
 					CBodyValueType.atomic(element);
 				} else {
 					null;
@@ -1100,9 +1114,10 @@ class CBodyAggregateRegistry {
 	function cachedExactNominalValueType(type:Type):Null<CBodyValueType> {
 		return switch type {
 			case TInst(reference, parameters) if (parameters.length == 0):
-				// Compiler-owned class references expose the same declaration path without
-				// encoding the full class (including its initializer) on every cache hit.
-				final cached = exactNominalValues.get(reference.toString());
+				// The name of most classes excludes a type parameter or a constant with the
+				// same printed name, so a hit seldom encodes the full class.
+				final path = CClassIdentity.declaredPath(reference);
+				final cached = path == null ? null : exactNominalValues.get(path);
 				if (cached != null) {
 					exactNominalCacheHits++;
 				} else {
@@ -1136,15 +1151,16 @@ class CBodyAggregateRegistry {
 				if (definition.isExtern) {
 					null;
 				} else {
-					final path = definition.pack.concat([definition.name]).join(".");
-					final cached = exactNominalValues.get(path);
+					final path = CClassIdentity.declaredPath(reference);
+					final cached = path == null ? null : exactNominalValues.get(path);
 					if (cached != null) {
 						exactNominalCacheHits++;
 						cached;
 					} else {
 						final prepared = definition.isInterface ? CBodyValueType.interfaceReference(interfaceRegistry.require(reference, parameters, position,
 							sourcePath, fail, node)) : classRegistry.valueType(reference, parameters, position, ownerModule, sourcePath, fail, node);
-						exactNominalValues.set(path, prepared);
+						if (path != null)
+							exactNominalValues.set(path, prepared);
 						exactNominalCacheMisses++;
 						prepared;
 					}
@@ -1285,7 +1301,7 @@ class CBodyAggregateRegistry {
 		final mapping = admittedPrimitive(type, position, fail, '$node.element');
 		return switch mapping.irType {
 			case IRTBool | IRTInt(_, _) | IRTFloat(32) | IRTFloat(64): mapping;
-			case _: rejected(fail, position, '$node:span-element:${mapping.cSpelling}');
+			case _: rejected(fail, position, "" + node + ":span-element:" + mapping.cSpelling);
 		};
 	}
 
@@ -1439,13 +1455,16 @@ class CBodyAggregateRegistry {
 			case CBVKFunction(parameters, result): {parameters: parameters, result: result};
 			case _: return rejected(fail, position, '$node:requires-direct-function-signature');
 		};
-		final signatureKey = '(${signature.parameters.map(value -> canonicalPart(value.cSpelling)).join("")})->${canonicalPart(signature.result.cSpelling)}';
-		final shape = 'stack-closure-carrier-v1(${canonicalPart(ownerModule)}${canonicalPart(signatureKey)})';
+		final signatureKey = "("
+			+ signature.parameters.map(value -> canonicalPart(value.cSpelling)).join("")
+			+ ")->"
+			+ canonicalPart(signature.result.cSpelling);
+		final shape = "stack-closure-carrier-v1(" + canonicalPart(ownerModule) + canonicalPart(signatureKey) + ")";
 		var carrier = byShape.get(shape);
 		if (carrier == null) {
 			final contextType = CBodyValueType.closureContext();
 			final invokeType = CBodyValueType.directFunction([contextType].concat(signature.parameters), signature.result);
-			carrier = prepareSyntheticAggregate(shape, '${ownerModule}.StackClosure', ownerModule, sourcePath, position,
+			carrier = prepareSyntheticAggregate(shape, "" + ownerModule + ".StackClosure", ownerModule, sourcePath, position,
 				IRRStackClosure(signature.parameters.map(value -> value.irType), signature.result.irType), [
 				{
 					name: "invoke",
@@ -1477,7 +1496,9 @@ class CBodyAggregateRegistry {
 	**/
 	public function requireStackClosureEnvironment(literalIdentity:String, displayName:String, captures:Array<CBodyStackClosureCapture>, ownerModule:String,
 			sourcePath:String, position:Position):CPreparedBodyAggregate {
-		final shape = 'stack-closure-environment-v1(${canonicalPart(ownerModule)}${canonicalPart(literalIdentity)}'
+		final shape = ("stack-closure-environment-v1("
+			+ canonicalPart(ownerModule)
+			+ canonicalPart(literalIdentity))
 			+ captures.map(capture -> canonicalPart(capture.identity) + canonicalPart(capture.type.cSpelling)).join("")
 			+ ")";
 		final existing = byShape.get(shape);
@@ -1546,16 +1567,16 @@ class CBodyAggregateRegistry {
 		for (index in 0...fields.length) {
 			final field = fields[index];
 			final fieldPosition = displayName == null ? field.pos : requireNamedRecordFieldPosition(fieldSources, displayName, field.name, field.pos);
-			final fieldType = valueType(field.type, fieldPosition, ownerModule, sourcePath, fail, '$node.field:${field.name}');
+			final fieldType = valueType(field.type, fieldPosition, ownerModule, sourcePath, fail, "" + node + ".field:" + field.name);
 			if (fieldType.spanElement() != null) {
-				return rejected(fail, fieldPosition, '$node.field:${field.name}:borrowed-span-field-escape');
+				return rejected(fail, fieldPosition, "" + node + ".field:" + field.name + ":borrowed-span-field-escape");
 			}
 			if (fieldType.irType == IRTVoid) {
-				return rejected(fail, fieldPosition, '$node.field:${field.name}:Void-not-an-object-type');
+				return rejected(fail, fieldPosition, "" + node + ".field:" + field.name + ":Void-not-an-object-type");
 			}
 			final mutable = switch field.kind {
 				case FVar(_, write): isWritable(write);
-				case FMethod(_): rejected(fail, fieldPosition, '$node.field:${field.name}:method');
+				case FMethod(_): rejected(fail, fieldPosition, "" + node + ".field:" + field.name + ":method");
 			};
 			final request = new CSymbolRequest(CSKField, ["compiler", "closed-record", digest, field.name], CNSMember(aggregate.declarationId), CSVInternal,
 				null, [], [], index, [field.name]);
@@ -1662,14 +1683,14 @@ class CBodyAggregateRegistry {
 		for (field in fields) {
 			final fieldPosition = declarationPath == null ? field.pos : requireNamedRecordFieldPosition(fieldSources, declarationPath, field.name, field.pos);
 			final access = switch field.kind {
-				case FVar(read, write): 'var:${accessKey(read)}:${accessKey(write)}:${field.isFinal ? "final" : "nonfinal"}';
-				case FMethod(_): return rejected(fail, fieldPosition, '$node.field:${field.name}:method');
+				case FVar(read, write): "var:" + accessKey(read) + ":" + accessKey(write) + ":" + (field.isFinal ? "final" : "nonfinal");
+				case FMethod(_): return rejected(fail, fieldPosition, "" + node + ".field:" + field.name + ":method");
 			};
 			parts.push(canonicalPart(field.name)
 				+ canonicalPart(access)
-				+ canonicalPart(typeShape(field.type, nextStack, fieldPosition, ownerModule, sourcePath, fail, '$node.field:${field.name}')));
+				+ canonicalPart(typeShape(field.type, nextStack, fieldPosition, ownerModule, sourcePath, fail, "" + node + ".field:" + field.name)));
 		}
-		return '$CLOSED_RECORD_SHAPE(${parts.join("")})';
+		return "" + CLOSED_RECORD_SHAPE + "(" + parts.join("") + ")";
 	}
 
 	function typeShape(type:Type, stack:Array<Ref<AnonType>>, position:Position, ownerModule:String, sourcePath:String, fail:(Position, String) -> Void,
@@ -1679,7 +1700,7 @@ class CBodyAggregateRegistry {
 			return importedTypeShape(imported);
 		final stringIdentity = staticStringIdentity(type);
 		if (stringIdentity != null)
-			return 'static-haxe-string-view(${canonicalPart(stringIdentity)})';
+			return "static-haxe-string-view(" + canonicalPart(stringIdentity) + ")";
 		final resolved = unwrapAliases(type, position, fail, node);
 		final resolvedImport = importRegistry == null ? null : importRegistry.valueType(resolved, position, ownerModule, sourcePath, fail, node);
 		if (resolvedImport != null)
@@ -1700,7 +1721,7 @@ class CBodyAggregateRegistry {
 						collector-managed references remain rooted through the
 						aggregate's HxcIR type paths.
 					 */
-					'haxe-class-reference(${canonicalPart(value.instanceId)}${canonicalPart(nullable ? "nullable" : "non-null")})';
+					("haxe-class-reference(" + canonicalPart(value.instanceId) + canonicalPart(nullable ? "nullable" : "non-null") + ")");
 				case CBVKInterface(value):
 					/*
 						An interface reference is a direct value containing the concrete
@@ -1712,14 +1733,14 @@ class CBodyAggregateRegistry {
 						interface escape checks still require the concrete owner to outlive
 						the call-bounded interface value.
 					 */
-					'haxe-interface-reference(${canonicalPart(value.instanceId)})';
+					("haxe-interface-reference(" + canonicalPart(value.instanceId) + ")");
 				case _:
-					return rejected(fail, position, '$node:unexpected-exact-nominal-record-field:${exactNominal.cSpelling}');
+					return rejected(fail, position, "" + node + ":unexpected-exact-nominal-record-field:" + exactNominal.cSpelling);
 			};
 		}
 		final array = arrayRegistry.valueType(resolved, position, ownerModule, sourcePath, fail, node);
 		if (array != null)
-			return 'haxe-array-reference(${canonicalPart(array.semanticKey)})';
+			return "haxe-array-reference(" + canonicalPart(array.semanticKey) + ")";
 		if (bytesRegistry.valueType(resolved, position, ownerModule, sourcePath) != null)
 			return "haxe-bytes-reference-v1";
 		return switch resolved {
@@ -1730,7 +1751,7 @@ class CBodyAggregateRegistry {
 					typeShape(parameters[0], stack, position, ownerModule, sourcePath, fail, '$node.nullable-carrier');
 				} else {
 					final optional = optionalRegistry.require(payload, ownerModule, sourcePath, position, fail, node);
-					'direct-optional(${canonicalPart(optional.semanticKey)})';
+					("direct-optional(" + canonicalPart(optional.semanticKey) + ")");
 				}
 			case TEnum(reference, parameters):
 				final value = enumRegistry.require(reference, parameters, position, ownerModule, sourcePath, fail, node);
@@ -1738,7 +1759,7 @@ class CBodyAggregateRegistry {
 				// still different types. Keep the registry's complete semantic key so
 				// structural record deduplication cannot merge records whose by-value C
 				// fields use incompatible native-enum or tagged-union definitions.
-				'haxe-enum(${canonicalPart(value.shapeKey)})';
+				("haxe-enum(" + canonicalPart(value.shapeKey) + ")");
 			case TAbstract(reference, parameters) if (!reference.get().meta.has(":coreType")):
 				// Haxe abstracts are compile-time types over another representation.
 				// Use that representation in the record's structural identity just as
@@ -1757,7 +1778,7 @@ class CBodyAggregateRegistry {
 	/** Use the validated imported semantic identity in the enclosing record hash. */
 	static function importedTypeShape(type:CBodyValueType):String {
 		return switch type.irType {
-			case IRTInstance(instanceId): 'c-import(${canonicalPart(instanceId)})';
+			case IRTInstance(instanceId): "c-import(" + canonicalPart(instanceId) + ")";
 			case _: throw new CBodyEmissionError("C import registry returned a non-value record field type");
 		};
 	}
@@ -1812,13 +1833,13 @@ class CBodyAggregateRegistry {
 			case CTPrimitive(mapping):
 				final admitted = mapping.nullability == CPNonNullable;
 				if (!admitted) {
-					return rejected(fail, position, '$node:${mapping.cSpelling}');
+					return rejected(fail, position, "" + node + ":" + mapping.cSpelling);
 				}
 				mapping;
 			case CTReference(identity, nullable):
-				rejected(fail, position, '$node:reference-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":reference-" + identity + "-" + (nullable ? "nullable" : "non-null"));
 			case CTNativePointer(identity, nullable):
-				rejected(fail, position, '$node:native-pointer-$identity-${nullable ? "nullable" : "non-null"}');
+				rejected(fail, position, "" + node + ":native-pointer-" + identity + "-" + (nullable ? "nullable" : "non-null"));
 			case CTUnsupported(reason):
 				rejected(fail, position, '$node:$reason');
 		};
@@ -1877,7 +1898,10 @@ class CBodyAggregateRegistry {
 			case AccCall: "call";
 			case AccPrivateCall: "private-call";
 			case AccInline: "inline";
-			case AccRequire(requirement, message): 'require:${canonicalPart(requirement)}:${canonicalPart(message == null ? "" : message)}';
+			case AccRequire(requirement, message): "require:"
+				+ canonicalPart(requirement)
+				+ ":"
+				+ canonicalPart(message == null ? "" : message);
 			case AccCtor: "constructor";
 		};
 	}
@@ -1899,7 +1923,7 @@ class CBodyAggregateRegistry {
 	static function primitiveTypeKey(type:HxcIRTypeRef):String {
 		return switch type {
 			case IRTBool: "bool";
-			case IRTInt(width, signed): '${signed ? "i" : "u"}$width';
+			case IRTInt(width, signed): "" + (signed ? "i" : "u") + width;
 			case IRTAbiInteger(kind):
 				switch kind {
 					case IRAKSize: "abi-size";
@@ -1914,7 +1938,7 @@ class CBodyAggregateRegistry {
 	}
 
 	static function canonicalPart(value:String):String
-		return '${Bytes.ofString(value).length}:$value';
+		return "" + Bytes.ofString(value).length + ":" + value;
 
 	static function compareUtf8(left:String, right:String):Int {
 		return reflaxe.c.CUtf8Order.compare(left, right);

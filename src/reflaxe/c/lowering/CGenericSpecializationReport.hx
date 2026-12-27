@@ -145,7 +145,7 @@ class CGenericSpecializationReportBuilder {
 		final definitionsById:Map<String, CStaticFunctionDefinitionPlan> = [];
 		for (definition in functionDefinitions) {
 			if (definitionsById.exists(definition.functionId))
-				throw new CBodyEmissionError('generic specialization report received duplicate function definition `${definition.functionId}`');
+				throw new CBodyEmissionError("generic specialization report received duplicate function definition `" + definition.functionId + "`");
 			definitionsById.set(definition.functionId, definition);
 		}
 		final callTargets = directCallTargets(lowered.functions);
@@ -159,10 +159,10 @@ class CGenericSpecializationReportBuilder {
 		for (specialization in graph.specializations) {
 			final fn = functionsById.get(specialization.instanceId);
 			if (fn == null)
-				throw new CBodyEmissionError('generic specialization `${specialization.instanceId}` was not lowered');
+				throw new CBodyEmissionError("generic specialization `" + specialization.instanceId + "` was not lowered");
 			final definitionPlan = definitionsById.get(specialization.instanceId);
 			if (definitionPlan == null)
-				throw new CBodyEmissionError('generic specialization `${specialization.instanceId}` has no finalized C definition');
+				throw new CBodyEmissionError("generic specialization `" + specialization.instanceId + "` has no finalized C definition");
 			final definition = printer.printDecl(definitionPlan.declaration);
 			final definitionBytes = Bytes.ofString(definition).length;
 			specializedFunctionBytes += definitionBytes;
@@ -336,7 +336,7 @@ class CGenericSpecializationReportBuilder {
 				declarations.push(declaration);
 		}
 		if (emittedInstances != genericEnums.length)
-			throw new CBodyEmissionError('generic specialization report found $emittedInstances of ${genericEnums.length} enum instances');
+			throw new CBodyEmissionError("generic specialization report found " + emittedInstances + " of " + genericEnums.length + " enum instances");
 		return declarations.map(printer.printDecl).join("\n\n") + "\n";
 	}
 

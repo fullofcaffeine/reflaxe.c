@@ -520,6 +520,11 @@ lifted higher in each tick. Nothing can be built in the sky, because a level sto
 16 layers. The game then says "Build a little lower". The rules of a level accept a
 player up to the end of the sky (`ScenarioLimits.SKY_HEIGHT`), so they go on working.
 
+The sky ends at the sides of the level itself. A level that is 32 blocks wide stands in
+storage that is 64 wide, and the blocks behind its east side reach only the top layer.
+Above them the session therefore keeps one solid box. `GameSession.levelWidth` is the one
+owner of the width: the loader writes it once, and all other code asks the session.
+
 Water neither slows a flying body nor takes its breath. Sinking onto the ground ends
 the flight, and so does defeat. After any other end the body falls or swims as usual,
 and no fall does harm. The

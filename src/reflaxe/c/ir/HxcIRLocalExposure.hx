@@ -142,7 +142,7 @@ class HxcIRLocalExposure {
 				instructions = buildIdentity();
 				uses = null;
 			case IRICChanged:
-				throw new haxe.Exception('HxcIR function `${fn.id}` changed beyond null-check removal; build a new block graph and exposure');
+				throw new haxe.Exception("HxcIR function `" + fn.id + "` changed beyond null-check removal; build a new block graph and exposure");
 		}
 	}
 
@@ -223,10 +223,10 @@ class HxcIRLocalExposure {
 		// graph no longer describes this function.
 		final blocks = graph.index;
 		if (blocks.declarationCount() != fn.blocks.length)
-			throw new haxe.Exception('HxcIR function `${fn.id}` no longer matches its block graph');
+			throw new haxe.Exception("HxcIR function `" + fn.id + "` no longer matches its block graph");
 		for (position in 0...fn.blocks.length)
 			if (blocks.declaration(position) != fn.blocks[position])
-				throw new haxe.Exception('HxcIR function `${fn.id}` no longer matches its block graph');
+				throw new haxe.Exception("HxcIR function `" + fn.id + "` no longer matches its block graph");
 		identityBuilds++;
 		return new HxcIRInstructionIndex(fn);
 	}

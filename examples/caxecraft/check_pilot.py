@@ -618,7 +618,7 @@ def check_renderer_benchmark_contract() -> None:
     else:
         raise PilotFailure("renderer benchmark admitted different world state")
 
-    if sum(renderer_benchmark.CHUNK_CACHE_PAYLOAD.values()) != 393_632:
+    if sum(renderer_benchmark.CHUNK_CACHE_PAYLOAD.values()) != 393_636:
         raise PilotFailure("renderer benchmark cache payload accounting drifted")
     cells, scene_hash = renderer_benchmark.benchmark_scene()
     if len(cells) != 32_768 or re.fullmatch(r"[0-9a-f]{64}", scene_hash) is None:
@@ -812,7 +812,7 @@ def check_motion_interpolation_boundary() -> None:
         "final renderPosition = sampleMotion(motionHistory, accumulator, FIXED_SECONDS);",
         "final interactionView = session.playerCamera(PlayerCameraMode.FirstPerson, character.body, lookX, lookY, lookZ);",
         "VoxelRaycast.trace(session.worldView(), interactionView.interactionOriginX, interactionView.interactionOriginY,",
-        "terrainRenderer.draw(session.worldView(), terrainTexture, terrainTextureReady, adventureTerrainTexture,",
+        "terrainRenderer.draw(session.worldView(), session.levelWidth(), terrainTexture, terrainTextureReady,",
     ):
         if required not in app:
             raise PilotFailure(

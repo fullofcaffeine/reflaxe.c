@@ -1,5 +1,7 @@
 package caxecraft.localization;
 
+import caxecraft.scenario.LocaleId;
+
 /**
 	Closed identities shared by runtime UI data and its typed Haxe consumers.
 
@@ -14,6 +16,19 @@ enum abstract LocaleCursor(Int) {
 	var Locale0 = 0;
 	var Locale1 = 1;
 }
+
+/**
+	Return the name of this language in the texts of a level.
+
+	The game shows a level in this language, and the editor changes the words of the
+	same one. So both ask here.
+**/
+function scenarioLocale(locale:LocaleCursor):LocaleId
+	return switch locale {
+		case Locale0: new LocaleId("en");
+		case Locale1: new LocaleId("es-mx");
+		case _: new LocaleId("en");
+	};
 
 /** Stable catalog key understood by one typed application call site. */
 enum abstract UiMessage(String) {

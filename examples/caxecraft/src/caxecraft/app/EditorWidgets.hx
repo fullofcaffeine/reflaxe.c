@@ -5,9 +5,26 @@ import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
 import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.EditorPlate.EditorRuleAction;
 import caxecraft.app.HudLayout.HudRectangle;
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.editorRuleCardText;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.localization.EditorRuleMessage;
+import caxecraft.localization.EditorScreenMessage;
+import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.UiMessage;
+import raygui.GuiControl;
+import raygui.GuiControlProperty;
+import raygui.GuiResult;
+import raygui.GuiTextBoxState;
+import raygui.Raygui;
 import raylib.Color;
 import raylib.Raylib;
+import raylib.Rectangle;
 
 /**
  * Draws the wooden parts of the editor screen: buttons, tools, panels, and Ivvy's bubble.
@@ -40,6 +57,41 @@ function editorColor(value:EditorColor):Color {
 	final rgb = value.rgb();
 	return Color.rgbaClamped((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
 }
+
+/**
+ * Draw one text field of a creator, with large dark letters on a light surface.
+ *
+ * `size` is the size of the text around the field, because these letters are the own
+ * words of a child. The small size of the other raygui controls comes back at the end.
+ *
+ * raygui turns the letters pale blue under the pointer and while a child types, and
+ * that is hard to read. Only these fields change: other panels have dark surfaces and
+ * keep the colors of raygui, so the old colors come back after the drawing.
+ */
+function drawEditorField(ui:UiText, field:GuiTextBoxState, place:HudRectangle, size:Int):GuiResult {
+	final normal = Raygui.GetControlStyle(TextBox, TextColorNormal);
+	final focused = Raygui.GetControlStyle(TextBox, TextColorFocused);
+	final typed = Raygui.GetControlStyle(TextBox, TextColorPressed);
+	final surface = Raygui.GetControlStyle(TextBox, BaseColorPressed);
+	Raygui.SetControlStyle(TextBox, TextColorNormal, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, TextColorFocused, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, TextColorPressed, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, BaseColorPressed, nativeStyleColor(Light));
+	// raygui fills the field only while a child types, so it needs a surface of its own.
+	Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Cream));
+	ui.styleControls(size);
+	final result = field.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+	ui.styleEditorControls();
+	Raygui.SetControlStyle(TextBox, TextColorNormal, normal);
+	Raygui.SetControlStyle(TextBox, TextColorFocused, focused);
+	Raygui.SetControlStyle(TextBox, TextColorPressed, typed);
+	Raygui.SetControlStyle(TextBox, BaseColorPressed, surface);
+	return result;
+}
+
+/** Write a color as raygui stores it: red, green, blue, and full opacity in one number. */
+private function nativeStyleColor(value:EditorColor):Int
+	return (value.rgb() << 8) | 255;
 
 /** Draw one raised plate with a dark outline, a bright upper edge, and a shadow. */
 function drawEditorPlate(area:HudRectangle, face:EditorColor, edge:EditorColor):Void {
@@ -215,4 +267,34 @@ function shortEditorText(ui:UiText, text:String, size:Int, width:Int):String {
 		length--;
 	return text.substr(0, length) + "…";
 }
+
+/**
+ * Write one rule card in lines that fit its box, together with its word.
+ *
+ * Names of the level are cut only as far as needed. The first line starts with the word
+ * and one space, so the screen can draw a colored tag behind the word.
+ */
+function editorRuleCardLines(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, card:EditorRuleCard, box:HudTextBox):Array<String> {
+	final word = editorRuleWordText(card.word, catalog, locale);
+	var lines:Array<String> = [];
+	for (longest in editorRuleNameLengths()) {
+		final text = word + " " + editorRuleCardText(card, catalog, locale, longest);
+		lines = ui.wrap(text, box.size, box.width);
+		if (ui.fits(text, box))
+			break;
+	}
+	return lines;
+}
+
+/** Return the word or the arrow on one button for the marked card. */
+function editorRuleActionText(catalog:RuntimeUiCatalog, locale:LocaleCursor, action:EditorRuleAction):String
+	return switch action {
+		case ChangeCard: catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []);
+		case ChooseTarget: catalog.format(locale, EditorRuleMessage.ChooseMessage.messageId(), []);
+		case ChangeWords | WriteNewWords: catalog.format(locale, EditorRuleMessage.ChangeWordsMessage.messageId(), []);
+		case OpenRuleText: catalog.text(locale, UiMessage.EditorText);
+		case MoveCardUp: "^";
+		case MoveCardDown: "v";
+		case RemoveCard | RemoveWholeRule: catalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []);
+	};
 #end
