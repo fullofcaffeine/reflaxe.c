@@ -31,10 +31,10 @@ and recovery state.
 Save and Ctrl/Cmd+S write the world to the player's own folder, described in
 [My Worlds](#my-worlds-the-players-own-levels). Save and the visual controls use
 one `EditorSession`, so they cannot drift into separate drafts. A failed save
-keeps the draft, the history, and the last good file so the creator can retry. The current visual CaxeFlow slice edits canonical rules; the broader
-child card library and cutscene editor remain separate work. A local JSON Lines
-process can also open, inspect, edit,
-validate, and save one verified package level.
+keeps the draft, the history, and the last good file so the creator can retry. The current
+visual CaxeFlow slice edits canonical rules; more kinds of cards for a new rule and the
+cutscene editor remain separate work. A local JSON Lines process can also open, inspect,
+edit, validate, and save one verified package level.
 
 ## My Worlds: the player's own levels
 
@@ -609,10 +609,12 @@ least 4.5 to 1. The font test measures each word in both languages.
 
 The other approved drawings are the [small window](images/caxecraft-editor-build-800-es.jpg)
 and the [question about unsaved work](images/caxecraft-editor-unsaved-1280-en.jpg).
-Three drawings are planned and not built: [Things](images/caxecraft-editor-things-1280-en.jpg)
-as a page of pictures, a [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg),
-and the final [More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
-`haxe_c-xge.19.6.18`. Until then, the plain card and the older panels do that work.
+The [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg) is built in a
+plainer form: it has the sides Change, Say, and Rules, but not the line to the thing in the
+world (`haxe_c-xge.19.6.14`). Two drawings are planned and not built:
+[Things](images/caxecraft-editor-things-1280-en.jpg) as a page of pictures, and the final
+[More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
+`haxe_c-xge.19.6.18`. Until then, the older panels do that work.
 
 ### Pointer, keys, and controller
 
@@ -739,9 +741,11 @@ exact typed diagnostics if it is not playable.
 
 `ScenarioWriter` provides the deterministic byte spelling used for in-memory
 draft copies as well as valid saved scenarios. Structural serialization alone
-does not declare a draft playable. Persistence must first pass
-`ScenarioValidator`; the future native persistence layer then owns temporary
-files, flushing, atomic replacement, and cleanup.
+does not declare a draft playable: only `ScenarioValidator` does. Play and Apply +
+Format run it. A child can save an unfinished world: Save only makes sure that the
+file opens again, and `CreatorWorldStore` then writes it, as
+[My Worlds](#my-worlds-the-players-own-levels) describes. Saving a package level
+through the local command process is stricter and refuses a level that is not valid.
 
 ## Exact undo and redo
 
@@ -897,7 +901,8 @@ an editor draft and cannot replace the last playable scenario. “Text script”
 therefore means the data-only CaxeFlow language, not arbitrary Haxe, C, Lua,
 shell commands, file access, or native callbacks.
 
-Starting a cutscene is one possible action, not a privileged trigger. Its
+Starting a cutscene will be one possible action, not a privileged trigger; no such
+action exists yet. Its
 focused editor will arrange named camera anchors, actor staging markers,
 ordered beats, limited parallel movement/camera/audio lanes, localized cards,
 fades, choices, and persistent CaxeFlow changes. Normal and skip previews must
