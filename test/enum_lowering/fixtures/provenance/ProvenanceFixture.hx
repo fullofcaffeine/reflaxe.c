@@ -22,6 +22,22 @@ enum RecursiveReasonEnum {
 	Next(child:RecursiveReasonEnum);
 }
 
+/** The first payload completes `ClosedInnerEnum` while this enum is still open. */
+enum OpenOuterEnum {
+	Carry(inner:ClosedInnerEnum, count:Int);
+}
+
+/** It is recursive only through the outer enum, so its facts must wait for that enum. */
+enum ClosedInnerEnum {
+	Back(outer:OpenOuterEnum);
+	Stop;
+}
+
+/** Its facts change when the array inside moves to the collector. */
+enum ArrayOwnerEnum {
+	Held(values:Array<Int>);
+}
+
 /** Ordinary enum preparation must reject externally owned representations. */
 extern enum ExternalReasonEnum {
 	External;

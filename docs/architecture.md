@@ -864,6 +864,14 @@ allocator-backed children. Copying deep-copies the tree; calls borrow; returns
 transfer or retain; destruction follows the active tag recursively. Cyclic
 graphs still fail closed pending tracing-collector ownership. Concrete primitive type arguments are specialized
 deterministically and now participate in the shared E3.T03 report.
+
+`CBodyEnumRegistry` computes the recursion, ownership, and tracing facts of an
+enum once, when the enum and everything it reaches are complete. The
+whole-program pass that settles managed representations still computes every
+enum again. The `reflaxe_c_test_check_settled_enum_facts` define compares the
+kept facts with a complete computation after each shorter run and stops the
+build if they differ.
+
 See [Haxe enum lowering](enum-lowering.md).
 
 E3.T03 extends the reachable function worklist with closed generic instances.

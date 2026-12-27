@@ -5007,7 +5007,7 @@ private class ConstructorPreparer {
 	function constructorTypeKey(value:CBodyValueType, role:String):String {
 		// Enum recursion and payload ownership are whole-graph facts. Type
 		// discovery has already reached this enum and its payload dependencies,
-		// but the registry computes those lifecycle flags lazily. Recompute before
+		// but the registry computes those lifecycle flags lazily. Settle them before
 		// admitting a constructor key so an early recursive or managed enum cannot
 		// look like an unmanaged by-value carrier.
 		if (value.enumValue() != null)
