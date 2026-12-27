@@ -20,6 +20,7 @@ import caxecraft.scenario.LostTalk.firstLostTalk;
 import caxecraft.scenario.ScenarioId;
 import haxe.io.Bytes;
 import caxecraft.tools.ContentRefreshMain.unlistedMaps;
+import caxecraft.tools.UiCatalogUse.uiCatalogIds;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -338,8 +339,14 @@ final class ContentPackageRefreshProbe {
 		if (unreadable != '$sheetPath could not be read: the read failed')
 			failures.push('unreadable $sheetPath: ${unreadable == null ? "accepted" : unreadable}');
 		// Two branches together can pass a limit. The message must name the count and the limit.
-		final manyTexts = StringTools.replace(File.getContent("locales/ui.json"), '\n  ],\n  "templates"', ',' + [
-			for (index in 0...RuntimeUiCatalog.MAXIMUM_MESSAGES)
+		// Add only what is missing for one message above the limit. With more, a grown
+		// catalog would reach the limit of JSON values first and give another refusal.
+		final texts = File.getContent("locales/ui.json");
+		final ids = uiCatalogIds(Bytes.ofString(texts));
+		if (ids == null)
+			throw new haxe.Exception("locales/ui.json is not JSON");
+		final manyTexts = StringTools.replace(texts, '\n  ],\n  "templates"', ',' + [
+			for (index in ids.messages.length...RuntimeUiCatalog.MAXIMUM_MESSAGES + 1)
 				'{"id":"zz_${1000 + index}","text":{"en":"X","es-MX":"Y"}}'
 		].join(",") + '\n  ],\n  "templates"');
 		final tooMany = refusal(new ReplacedContentSource(store, "locales/ui.json", Bytes.ofString(manyTexts)));
