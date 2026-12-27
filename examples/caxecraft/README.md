@@ -301,6 +301,11 @@ recorded in the repository lock. Network use is never implicit:
 npm run caxecraft:play -- --allow-network
 ```
 
+The build needs CMake, and Ninja or Make. On Linux it also needs the
+development packages for OpenGL and X11. Our Linux tests install these Ubuntu
+packages: `libgl1-mesa-dev`, `libx11-dev`, `libxcursor-dev`, `libxext-dev`,
+`libxfixes-dev`, `libxi-dev`, `libxinerama-dev`, and `libxrandr-dev`.
+
 After that verified archive and native build are cached, use:
 
 ```sh

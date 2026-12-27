@@ -1,7 +1,8 @@
 # Contributing to reflaxe.c
 
-Thank you for helping build `reflaxe.c`. This repository is still a brownfield
-M0 compiler scaffold, not a complete Haxe-to-C product. Keep capability claims
+Thank you for helping build `reflaxe.c`. This repository is an experiment
+that compiles a bounded part of Haxe, not a complete Haxe-to-C product; the
+[capability table](docs/capabilities.md) says what works. Keep capability claims
 limited to executable evidence, and read [AGENTS.md](AGENTS.md) before changing
 compiler, runtime, target, ABI, or build behavior.
 
@@ -10,6 +11,13 @@ Security vulnerabilities follow the private process in
 pull request, discussion, Beads record, CI log, or generated artifact.
 
 ## Before you start
+
+You need Node.js 20 or newer. `npm ci` installs the pinned Lix shim, and Lix
+resolves the exact Haxe 5.0.0-preview.1 release. You also need at least one
+matched GCC/G++ or Clang/Clang++ pair, plus `bd`, `jq`,
+[Gitleaks](https://github.com/gitleaks/gitleaks), and the Haxe formatter. The
+[pinned toolchain guide](docs/toolchain.md) has the pinned versions of Haxe,
+Reflaxe, and Lix, and the update procedure.
 
 Install the pinned development dependencies and the tracked Git hooks:
 
