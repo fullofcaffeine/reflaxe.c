@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.input.ControlPrompts.soundMessage;
 import caxecraft.localization.UiTypes.UiMessage;
@@ -19,6 +20,19 @@ private inline final SOUND_SECONDS:Float = 3.0;
 
 /** Seconds that the sign at an exit stays; it has more words. */
 private inline final EXIT_SECONDS:Float = 5.0;
+
+/**
+	Say whether the sign of a reached goal must wait in this frame.
+
+	The words of a warning about an enemy use the upper panel, so the sign waits. The
+	prompt of a person or a machine uses the lower panel, so it never delays the sign.
+	The rule stands here and not in the frame loop, because a test can then play it
+	without a window. A new kind of prompt must choose its answer in this `switch`.
+**/
+function goalSignMustWait(enemyWarning:String, prompt:InteractionPrompt):Bool
+	return switch prompt {
+		case NoInteractionPrompt | TalkInteractionPrompt | UseInteractionPrompt: enemyWarning.length > 0;
+	};
 
 /**
 	Short signs for things that a player can otherwise only hear or guess.

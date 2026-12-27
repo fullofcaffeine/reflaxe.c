@@ -2,7 +2,11 @@ package caxecraft.qa;
 
 import caxecraft.app.ActivePlayableLevel;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
+import caxecraft.app.AvailableInteraction.nearestAvailableInteraction;
+import caxecraft.app.AvailableInteraction.promptForAvailableInteraction;
+import caxecraft.app.InteractionPrompt.InteractionPrompt;
 import caxecraft.app.ShortSigns;
+import caxecraft.app.ShortSigns.goalSignMustWait;
 import caxecraft.audio.GameAudio;
 import caxecraft.audio.SoundCueSheet;
 import caxecraft.audio.SoundFile.SOUND_HEADER_BYTES;
@@ -91,6 +95,9 @@ private function selfCheck():Int {
 		case RuntimeContentPackReady(value): value;
 		case RuntimeContentPackRejected(_): return 4;
 	};
+	final personFailure = checkGoalBesidePerson(map.bytes, registry);
+	if (personFailure != 0)
+		return personFailure;
 	return checkSameTrace(sheet, map.bytes, registry);
 }
 
@@ -232,8 +239,8 @@ private function checkSoundFile(good:Bytes):Int {
 /**
 	Each sign stays until the player had time to read it, and praise never comes late.
 
-	A prompt such as "E TALK" cannot delay the goal sign, because the signs have no
-	input for it. Only a talk and a warning about an enemy can hide the sign.
+	Only a talk and a warning about an enemy can hide the goal sign. The next check,
+	`checkGoalBesidePerson`, shows that a prompt such as "E TALK" cannot delay it.
 **/
 private function checkSigns():Int {
 	final signs = new ShortSigns();
@@ -278,6 +285,71 @@ private function checkSigns():Int {
 	signs.exitStaysClosed();
 	signs.clear();
 	return signs.goalSign(false) == null && signs.answerSign() == null ? 0 : 99;
+}
+
+/**
+	A goal that the player reaches beside a talking person gets its praise at once.
+
+	The player of a real level stands beside Nia for half a minute, so "E TALK" stays on
+	the lower panel, and then walks away. The sign must start in the first frame, stay
+	for five seconds without a gap, and never come back. Before, it waited for the
+	prompt to go and praised the wrong task.
+**/
+private function checkGoalBesidePerson(map:Bytes, registry:RuntimeContentRegistry):Int {
+	// A warning about an enemy delays the sign beside every prompt. A prompt alone never does.
+	for (prompt in [
+		InteractionPrompt.NoInteractionPrompt,
+		InteractionPrompt.TalkInteractionPrompt,
+		InteractionPrompt.UseInteractionPrompt
+	]) {
+		if (!goalSignMustWait("DANGER", prompt))
+			return 110;
+		if (goalSignMustWait("", prompt))
+			return 111;
+	}
+	final source = replaceOnce(map.toString(), "player-spawn 1500 1000 3500 0", "player-spawn 7500 1000 8500 0");
+	final active = source == "" ? null : openLevel(Bytes.ofString(source), registry);
+	if (active == null)
+		return 103;
+	final frameSeconds = 0.05;
+	final framesBesidePerson = 600;
+	final session = active.session();
+	final signs = new ShortSigns();
+	var mustWait = false;
+	var signFrames = 0;
+	var signEnded = false;
+	signs.goalReached();
+	for (frame in 0...framesBesidePerson + 200) {
+		final leaves = frame >= framesBesidePerson && frame < framesBesidePerson + 60;
+		final tick = session.tick({
+			intent: aquaticInput(leaves ? 1.0 : 0.0, 0.0, false, false),
+			damagePolicy: CharacterDamagePolicy.Survival,
+			waterUpdateBudget: 16,
+			inventory: Inventory.fromStacks(0, [])
+		});
+		if (!tick.committed)
+			return 104;
+		final prompt = promptForAvailableInteraction(nearestAvailableInteraction(session, active.level()));
+		// The level must really show the prompt, or this check proves nothing.
+		if (frame < framesBesidePerson && prompt != InteractionPrompt.TalkInteractionPrompt)
+			return 105;
+		// The application also counts the time of a frame first and then draws the signs.
+		if (frame > 0)
+			signs.advance(frameSeconds, true, mustWait);
+		mustWait = goalSignMustWait("", prompt);
+		if (signs.goalSign(mustWait) == null) {
+			if (frame == 0)
+				return 106;
+			signEnded = true;
+		} else if (signEnded)
+			return 107;
+		else
+			signFrames++;
+	}
+	if (promptForAvailableInteraction(nearestAvailableInteraction(session, active.level())) != InteractionPrompt.NoInteractionPrompt)
+		return 108;
+	// Five seconds are one hundred frames. Sums of 0.05 can end one frame early or late.
+	return signFrames >= 99 && signFrames <= 101 ? 0 : 109;
 }
 
 /** Long sounds show the two limits that the short game sounds rarely reach. */
@@ -328,20 +400,27 @@ private function checkSameTrace(sheet:SoundCueSheet, map:Bytes, registry:Runtime
 	return withoutDevice == withSound ? 0 : 64;
 }
 
-/** Mine, build, and pick up as the application does. An empty trace means a broken step. */
-private function playLevel(audio:GameAudio, map:Bytes, registry:RuntimeContentRegistry):String {
+/** Load one level as the application does, or return null when a step rejects it. */
+private function openLevel(map:Bytes, registry:RuntimeContentRegistry):Null<ActivePlayableLevel> {
 	final candidate = switch loadRuntimeLevel(InMemoryBytes(map, "sound", "test/sound.caxemap"), ContentGenerationId.fromSequence(1), registry, registry, {
 		entityId: EntityId.fromValidatedStorageCode(1),
 		initialHealth: MAX_HEALTH,
 		aquaticProfile: registry.defaultAquaticProfile()
 	}) {
 		case RuntimeLevelReady(value): value;
-		case RuntimeLevelRejected(_): return "";
+		case RuntimeLevelRejected(_): return null;
 	};
-	final active = switch ActivePlayableLevel.create(candidate) {
+	return switch ActivePlayableLevel.create(candidate) {
 		case PlayableLevelCreated(value): value;
-		case PlayableLevelCreationRejected(_): return "";
+		case PlayableLevelCreationRejected(_): null;
 	};
+}
+
+/** Mine, build, and pick up as the application does. An empty trace means a broken step. */
+private function playLevel(audio:GameAudio, map:Bytes, registry:RuntimeContentRegistry):String {
+	final active = openLevel(map, registry);
+	if (active == null)
+		return "";
 	final session = active.session();
 	final sand = registry.itemDroppedByBlock(Sand);
 	final bread = registry.itemDefinitionAt(active.level().loadedItemAt(0).storageCode);

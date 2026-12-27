@@ -104,6 +104,7 @@ import caxecraft.app.MotionInterpolation.start as startMotion;
 import caxecraft.app.MotionInterpolation.MotionHistory;
 import caxecraft.app.GameSound.openGameAudio;
 import caxecraft.app.ShortSigns;
+import caxecraft.app.ShortSigns.goalSignMustWait;
 import caxecraft.app.HudLayout.HudLayout;
 import caxecraft.app.HudLayout.HudBreathGlyph;
 import caxecraft.app.HudLayout.HudRectangle;
@@ -2343,7 +2344,7 @@ final class CaxecraftApp {
 				final problemReader = levelProblemReader(screen, selectedMode);
 				final enemyAlert = alertEnemy(enemies, character.body.x, character.body.z);
 				final enemyAlertWords = enemyAlertText(levelView.presentation(), enemyAlert, scenarioLocale(locale));
-				enemyAlertIsShown = enemyAlertWords.length > 0;
+				enemyAlertIsShown = goalSignMustWait(enemyAlertWords, availableInteractionPrompt);
 				final hudView:HudView = {
 					debugMetricsVisible: debugHudVisible,
 					metrics: {
