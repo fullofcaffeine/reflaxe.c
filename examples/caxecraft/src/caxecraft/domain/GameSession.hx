@@ -360,6 +360,14 @@ final class GameSession extends SessionStorageBase {
 	/** Solid boxes rebuilt from the authoritative CaxeFlow state after each tick. */
 	var activeStatefulCollision:Array<DynamicCollisionBox> = [];
 
+	/**
+		Width of the level itself. The storage is always `World.WIDTH` wide.
+
+		The session is the one owner of this number. The loader writes it once, and the
+		sky, the drawing, and every other reader ask `levelWidth`.
+	**/
+	var authoredWidth:Int = World.WIDTH;
+
 	/** Stateful solids plus stationary actors that the local player cannot enter. */
 	var activeLocalPlayerCollision:Array<DynamicCollisionBox> = [];
 
@@ -989,8 +997,8 @@ final class GameSession extends SessionStorageBase {
 	}
 
 	/** Number of solid authored boxes active for the current committed flow state. */
-	public inline function activeStatefulCollisionCount():Int
-		return activeStatefulCollision.length;
+	public function activeStatefulCollisionCount():Int
+		return authoredWidth < World.WIDTH ? activeStatefulCollision.length - 1 : activeStatefulCollision.length;
 
 	/**
 	 * Resolve a presentation camera against the current committed collision set.
@@ -1503,6 +1511,26 @@ final class GameSession extends SessionStorageBase {
 		}
 		water.resetPending();
 	}
+
+	/**
+		Tell the session how wide its level is, before the level can be played.
+
+		A level can be narrower than the storage. The terrain plan then closes its east
+		side with one column of blocks, but blocks reach only the top of the level. This
+		call also closes the free sky there. False means that no level has this width.
+	**/
+	public function setLevelWidthDuringLoad(width:Int):Bool {
+		if (width <= 0 || width > World.WIDTH)
+			return false;
+		authoredWidth = width;
+		refreshStatefulCollision();
+		refreshLocalPlayerCollision();
+		return true;
+	}
+
+	/** Width of the level itself. Cells at this x and behind it do not belong to the level. */
+	public inline function levelWidth():Int
+		return authoredWidth;
 
 	/** Write one already validated terrain cell while a level is being assembled. */
 	public function replaceTerrainDuringLoad(coord:BlockCoord, kind:BlockKind):Bool {
@@ -2181,6 +2209,18 @@ final class GameSession extends SessionStorageBase {
 				});
 			}
 		}
+		// Behind a narrow level the storage goes on. One box closes the free sky over it, so
+		// the player, the camera, and gifts meet a border there as on the other three sides.
+		// It is higher than the sky, because the camera may rise a little above the player.
+		if (authoredWidth < World.WIDTH)
+			activeStatefulCollision.push({
+				minimumX: authoredWidth,
+				maximumX: World.WIDTH,
+				minimumY: World.HEIGHT,
+				maximumY: World.HEIGHT + 2 * World.SKY_HEIGHT,
+				minimumZ: 0.0,
+				maximumZ: World.DEPTH
+			});
 	}
 
 	/**

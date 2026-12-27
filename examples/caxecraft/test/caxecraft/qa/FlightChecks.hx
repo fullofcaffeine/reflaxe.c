@@ -53,7 +53,10 @@ function checkFlight():Int {
 	if (end != 0)
 		return end;
 	final sky = checkSky();
-	return sky != 0 ? sky : checkControls();
+	if (sky != 0)
+		return sky;
+	final narrow = checkNarrowLevel();
+	return narrow != 0 ? narrow : checkControls();
 }
 
 /** Only a living, bound player in a session that allows flight can fly. */
@@ -652,6 +655,97 @@ private function fliesAfterTwoJumps(ticks:Int):Bool {
 		play(control, session, NOTHING);
 	play(control, session, JUMP);
 	return session.playerIsFlying();
+}
+
+/**
+	A level that is narrower than the storage is closed on its own four sides, also in the sky.
+
+	Without that, a child in Creative flew over the blocks behind the east edge and sank
+	outside of the level. On foot on the top layer the same way was open.
+**/
+private function checkNarrowLevel():Int {
+	final width = World.COMPACT_WIDTH;
+	final flyer = narrowLevel(8.5, 20.0, 8.5, width);
+	flyer.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	flyer.togglePlayerFlight();
+	// East, west, north, and south, at the end of the sky and just above the top layer.
+	for (height in [22, 16]) {
+		for (side in 0...4) {
+			flyer.reviveLocalPlayerAt(createBody(16.5, height, 16.5));
+			flyer.togglePlayerFlight();
+			final moveX = side == 0 ? 1.0 : side == 1 ? -1.0 : 0.0;
+			final moveZ = side == 2 ? -1.0 : side == 3 ? 1.0 : 0.0;
+			for (frame in 0...120)
+				move(flyer, moveX, moveZ, false, false);
+			final body = flyer.readLocalPlayer().body;
+			if (!flyer.playerIsFlying() || !near(body.y, height))
+				return 215;
+			final reached = switch side {
+				case 0: body.x > width - 0.7 && body.x < width - 0.3 + TOLERANCE;
+				case 1: body.x < 0.7 && body.x > 0.3 - TOLERANCE;
+				case 2: body.z < 0.7 && body.z > 0.3 - TOLERANCE;
+				case _: body.z > World.DEPTH - 0.7 && body.z < World.DEPTH - 0.3 + TOLERANCE;
+			}
+			if (!reached)
+				return 216 + side;
+		}
+	}
+	// The way down at the east side stays inside too.
+	flyer.reviveLocalPlayerAt(createBody(31.5, 20.0, 8.5));
+	for (frame in 0...100) {
+		move(flyer, 1.0, 0.0, false, true);
+		if (flyer.readLocalPlayer().body.x > width - 0.3 + TOLERANCE)
+			return 220;
+	}
+	if (!near(flyer.readLocalPlayer().body.y, FLOOR))
+		return 221;
+
+	// On foot on the top layer: a walk, a run, and a jump do not cross the edge.
+	final walker = narrowLevel(30.5, 16.0, 8.5, width);
+	walker.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	walker.replaceTerrainDuringLoad(World.coord(31, 15, 8), Grass);
+	for (frame in 0...60) {
+		move(walker, 1.0, 0.0, frame % 20 == 10, frame > 30);
+		final body = walker.readLocalPlayer().body;
+		if (walker.playerIsFlying() || body.x > width - 0.3 + TOLERANCE || body.y < 16.0 - TOLERANCE)
+			return 222;
+	}
+	if (walker.readLocalPlayer().body.x < width - 0.7)
+		return 223;
+
+	// The camera behind a player who looks away from the east side stops at that side.
+	final view = walker.playerCamera(PlayerCameraMode.BehindPlayer, createBody(31.5, 18.0, 8.5), -1.0, 0.0, 0.0);
+	if (view.positionX > width)
+		return 224;
+
+	// Another character on the highest place that it can reach does not cross either.
+	final other = EntityId.fromValidatedStorageCode(2);
+	if (!walker.addCharacter(startCharacter(other, createBody(31.5, 14.0, 12.5), standardAquaticProfile(), 6)))
+		return 225;
+	walker.replaceTerrainDuringLoad(World.coord(31, 13, 12), Grass);
+	for (frame in 0...60)
+		if (walker.stepCharacter(other, aquaticInput(1.0, 0.0, true, false), CharacterDamagePolicy.Invulnerable).character.body.x > width - 0.3 + TOLERANCE)
+			return 226;
+
+	// A level as wide as the storage keeps its whole sky, and a wrong width changes nothing.
+	final wide = narrowLevel(31.0, 20.0, 8.5, World.WIDTH);
+	wide.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	wide.togglePlayerFlight();
+	for (frame in 0...120)
+		move(wide, 1.0, 0.0, false, false);
+	if (wide.readLocalPlayer().body.x < World.WIDTH - 0.7)
+		return 227;
+	return wide.setLevelWidthDuringLoad(0) || wide.setLevelWidthDuringLoad(World.WIDTH + 1) || wide.levelWidth() != World.WIDTH ? 228 : 0;
+}
+
+/** Build the test level with this width. Blocks close a narrow one, as the terrain plan of a real level does. */
+private function narrowLevel(x:Float, y:Float, z:Float, width:Int):GameSession {
+	final session = openLevel(x, y, z);
+	session.setLevelWidthDuringLoad(width);
+	for (blockY in 0...World.HEIGHT)
+		for (blockZ in 0...World.DEPTH)
+			session.replaceTerrainDuringLoad(World.coord(width, blockY, blockZ), Bedrock);
+	return session;
 }
 
 /** Compare the committed place with an expected one. */

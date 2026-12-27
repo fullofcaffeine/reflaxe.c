@@ -163,6 +163,9 @@ enum ContentGenerationBuildError {
 	/** Compact terrain runs did not cover the complete fixed world. */
 	TerrainCoverageMismatch(actual:Int, expected:Int);
 
+	/** The level is wider than the fixed storage, or it has no width. */
+	LevelWidthRejected(width:Int);
+
 	/** One supposedly resolved fluid could not enter the fresh session. */
 	FluidRejected(index:Int);
 
@@ -437,6 +440,8 @@ final class LoadedContentGeneration {
 		}
 		if (terrainIndex != World.VOLUME)
 			return ContentGenerationRejected(TerrainCoverageMismatch(terrainIndex, World.VOLUME));
+		if (!session.setLevelWidthDuringLoad(plan.levelWidth()))
+			return ContentGenerationRejected(LevelWidthRejected(plan.levelWidth()));
 
 		#if caxecraft_generation_testing
 		if (fault == FailBeforeFluids)

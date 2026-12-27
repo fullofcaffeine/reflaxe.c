@@ -198,7 +198,6 @@ private function copyVoxelBounds(bounds:VoxelBounds):VoxelBounds {
 final class RuntimeLevelPresentation {
 	final messages:ScenarioMessages;
 	final title:ScenarioText;
-	final worldWidth:Int;
 	final environmentAuthored:Bool;
 	final environmentSkyRedValue:Int;
 	final environmentSkyGreenValue:Int;
@@ -223,7 +222,6 @@ final class RuntimeLevelPresentation {
 	private function new(scenario:Scenario) {
 		messages = scenario.messages;
 		title = scenario.title;
-		worldWidth = scenario.world.size.width;
 		environmentAuthored = scenario.environment != null;
 		environmentSkyRedValue = scenario.environment == null ? 126 : scenario.environment.sky.red;
 		environmentSkyGreenValue = scenario.environment == null ? 190 : scenario.environment.sky.green;
@@ -292,10 +290,6 @@ final class RuntimeLevelPresentation {
 	/** Resolve the map title in the requested locale, using its declared fallback. */
 	public inline function scenarioTitle(locale:LocaleId):String
 		return resolve(title, locale);
-
-	/** Width of the authored world before fixed native storage padding. */
-	public inline function authoredWorldWidth():Int
-		return worldWidth;
 
 	/** Whether this exact level declared visual environment presentation. */
 	public inline function hasAuthoredEnvironment():Bool

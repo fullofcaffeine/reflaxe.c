@@ -422,6 +422,7 @@ private enum PlayerPlanResult {
  */
 final class ResolvedLevelPlan {
 	final resolvedScenarioId:ScenarioId;
+	final resolvedWidth:Int;
 	final resolvedTerrain:Array<ResolvedTerrainRun>;
 	final resolvedFluids:Array<ResolvedFluid>;
 	final resolvedItems:Array<ResolvedItem>;
@@ -432,10 +433,11 @@ final class ResolvedLevelPlan {
 	final resolvedFlowDigest:Int;
 	final resolvedPresentationDigest:Int;
 
-	private function new(scenarioId:ScenarioId, terrain:Array<ResolvedTerrainRun>, fluids:Array<ResolvedFluid>, items:Array<ResolvedItem>,
+	private function new(scenarioId:ScenarioId, width:Int, terrain:Array<ResolvedTerrainRun>, fluids:Array<ResolvedFluid>, items:Array<ResolvedItem>,
 			statefulObjects:Array<ResolvedStatefulObject>, actors:Array<CharacterSpawnPlan>, player:ResolvedPlayer, flow:Array<ResolvedFlowBinding>,
 			flowDigest:Int, presentationDigest:Int) {
 		resolvedScenarioId = scenarioId;
+		resolvedWidth = width;
 		resolvedTerrain = terrain.copy();
 		resolvedFluids = fluids.copy();
 		resolvedItems = items.copy();
@@ -516,14 +518,18 @@ final class ResolvedLevelPlan {
 		}
 		final presentation = new ResolvedLevelPresentationPlan(fluids.presentation, items.presentation, actorPresentation, statefulObjects.presentation,
 			speakerPresentation);
-		final plan = new ResolvedLevelPlan(scenario.id, terrain.runs, fluids.construction, items.construction, statefulObjects.construction, actors, player,
-			flow, digestFlowBindings(flow), digestPresentation(presentation));
+		final plan = new ResolvedLevelPlan(scenario.id, scenario.world.size.width, terrain.runs, fluids.construction, items.construction,
+			statefulObjects.construction, actors, player, flow, digestFlowBindings(flow), digestPresentation(presentation));
 		return LevelPlanResolved(plan, presentation);
 	}
 
 	/** Stable scenario identity retained for generation metadata and saves. */
 	public inline function scenarioId():ScenarioId
 		return resolvedScenarioId;
+
+	/** Width of the level itself; the session keeps it, and every reader asks the session. */
+	public inline function levelWidth():Int
+		return resolvedWidth;
 
 	/** Return a caller-owned copy of ascending-index terrain runs. */
 	public function terrainRuns():Array<ResolvedTerrainRun>

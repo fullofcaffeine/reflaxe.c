@@ -68,6 +68,7 @@ function checkCompanion(map:Bytes, registry:RuntimeContentRegistry):Int {
 		checkGiveWay(maps, registry),
 		checkFollowRunner(maps, registry),
 		checkWaitForFlyer(maps, registry),
+		checkFlyerAtEastSide(maps, registry),
 		checkDoorway(maps, registry),
 		checkStay(maps, registry),
 		checkNeverTarget(maps, registry),
@@ -238,6 +239,36 @@ private function checkWaitForFlyer(maps:CompanionMaps, registry:RuntimeContentRe
 		return 456;
 	walk.wait(200);
 	return walk.distance() <= 3.5 && walk.friend().body.y < 1.01 && !walk.wasInsideSolid ? 0 : 457;
+}
+
+/**
+	A player who flies against the east side of this narrow level stays in it, with the companion.
+
+	The level comes through the ordinary loader, so this also proves that a loaded level
+	tells the session its own width.
+**/
+private function checkFlyerAtEastSide(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 6.5, 23.5);
+	if (walk == null || walk.session.levelWidth() != World.COMPACT_WIDTH)
+		return 684;
+	walk.session.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	if (!walk.session.togglePlayerFlight())
+		return 685;
+	walk.climb = 1;
+	walk.wait(80);
+	walk.climb = 0;
+	if (walk.player().y < 17.0)
+		return 686;
+	for (tick in 0...500) {
+		// The player goes east in the sky, and then down along the east side.
+		walk.climb = tick < 200 ? 0 : -1;
+		walk.tick(1.0, 0.0);
+		if (walk.player().x > World.COMPACT_WIDTH - 0.29)
+			return 687;
+		if (walk.friend().body.x > World.COMPACT_WIDTH - 0.29 || walk.friend().body.y > 15.0 || walk.wasInsideSolid)
+			return 688;
+	}
+	return walk.player().x > World.COMPACT_WIDTH - 0.7 && walk.player().y < 1.01 ? 0 : 689;
 }
 
 /** The companion never slows the player, leaves the player's place, and leaves the line of work. */

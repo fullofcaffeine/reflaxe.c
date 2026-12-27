@@ -193,9 +193,9 @@ final class PlayableLevelView {
 	public inline function scenarioTitle(locale:LocaleId):String
 		return levelPresentation.scenarioTitle(locale);
 
-	/** Width of this exact authored map for boundary-derived presentation. */
+	/** Width of this exact authored map. Its session owns the number. */
 	public inline function authoredWorldWidth():Int
-		return levelPresentation.authoredWorldWidth();
+		return loadedGeneration.session().levelWidth();
 
 	/** Whether this active level declared visual environment presentation. */
 	public inline function hasAuthoredEnvironment():Bool
