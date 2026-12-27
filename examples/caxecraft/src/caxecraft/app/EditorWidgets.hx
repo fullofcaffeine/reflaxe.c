@@ -6,8 +6,14 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
 import caxecraft.app.EditorPalette.EditorColor;
 import caxecraft.app.HudLayout.HudRectangle;
+import raygui.GuiControl;
+import raygui.GuiControlProperty;
+import raygui.GuiResult;
+import raygui.GuiTextBoxState;
+import raygui.Raygui;
 import raylib.Color;
 import raylib.Raylib;
+import raylib.Rectangle;
 
 /**
  * Draws the wooden parts of the editor screen: buttons, tools, panels, and Ivvy's bubble.
@@ -40,6 +46,36 @@ function editorColor(value:EditorColor):Color {
 	final rgb = value.rgb();
 	return Color.rgbaClamped((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
 }
+
+/**
+ * Draw one text field of a creator, with dark letters on a light surface.
+ *
+ * raygui turns the letters pale blue under the pointer and while a child types, and
+ * that is hard to read. Only these fields change: other panels have dark surfaces and
+ * keep the colors of raygui, so the old colors come back after the drawing.
+ */
+function drawEditorField(field:GuiTextBoxState, place:HudRectangle):GuiResult {
+	final normal = Raygui.GetControlStyle(TextBox, TextColorNormal);
+	final focused = Raygui.GetControlStyle(TextBox, TextColorFocused);
+	final typed = Raygui.GetControlStyle(TextBox, TextColorPressed);
+	final surface = Raygui.GetControlStyle(TextBox, BaseColorPressed);
+	Raygui.SetControlStyle(TextBox, TextColorNormal, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, TextColorFocused, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, TextColorPressed, nativeStyleColor(Ink));
+	Raygui.SetControlStyle(TextBox, BaseColorPressed, nativeStyleColor(Light));
+	// raygui fills the field only while a child types, so it needs a surface of its own.
+	Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Cream));
+	final result = field.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+	Raygui.SetControlStyle(TextBox, TextColorNormal, normal);
+	Raygui.SetControlStyle(TextBox, TextColorFocused, focused);
+	Raygui.SetControlStyle(TextBox, TextColorPressed, typed);
+	Raygui.SetControlStyle(TextBox, BaseColorPressed, surface);
+	return result;
+}
+
+/** Write a color as raygui stores it: red, green, blue, and full opacity in one number. */
+private function nativeStyleColor(value:EditorColor):Int
+	return (value.rgb() << 8) | 255;
 
 /** Draw one raised plate with a dark outline, a bright upper edge, and a shadow. */
 function drawEditorPlate(area:HudRectangle, face:EditorColor, edge:EditorColor):Void {

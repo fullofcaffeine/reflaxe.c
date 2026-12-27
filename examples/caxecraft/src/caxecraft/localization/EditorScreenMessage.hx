@@ -46,6 +46,24 @@ enum abstract EditorScreenMessage(String) {
 	/** Side of a card with the rules that name the thing. */
 	var CardRulesMessage = "editor.card.rules";
 
+	/** Side of the card of a character with its sentences. */
+	var CardSayMessage = "editor.card.say";
+
+	/** Button for one more sentence. */
+	var WordsAddMessage = "editor.words.add";
+
+	/** Button that takes the shown sentence away. */
+	var WordsRemoveMessage = "editor.words.remove";
+
+	/** The game cannot show the whole sentence at once. */
+	var WordsTooLongMessage = "editor.words.too-long";
+
+	/** The field cannot hold a sentence that came from the Text workspace. */
+	var WordsLockedMessage = "editor.words.locked";
+
+	/** The world did not take the typed sentence. */
+	var SayWordsRefused = "editor.say.words-refused";
+
 	/** The Rules side of a thing without rules. */
 	var CardNoRulesMessage = "editor.card.no-rules";
 
@@ -124,7 +142,8 @@ function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolF
 function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
-			CardRulesMessage | CardNoRulesMessage: 0;
+			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
+			SayWordsRefused: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
 		case SayPutKey: 2;
 	};
@@ -152,5 +171,11 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayOneCompanion,
 		CardChangeMessage,
 		CardRulesMessage,
-		CardNoRulesMessage
+		CardNoRulesMessage,
+		CardSayMessage,
+		WordsAddMessage,
+		WordsRemoveMessage,
+		WordsTooLongMessage,
+		WordsLockedMessage,
+		SayWordsRefused
 	];

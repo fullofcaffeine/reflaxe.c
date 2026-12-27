@@ -59,6 +59,7 @@ typedef EditorTextPair = {
 function editorTextPairs():Array<EditorTextPair>
 	return [
 		{text: Ink, surface: Cream},
+		{text: Ink, surface: Light},
 		{text: Ink, surface: Sun},
 		{text: Ink, surface: Leaf},
 		{text: Alarm, surface: Cream},

@@ -176,7 +176,6 @@ import caxecraft.domain.World;
 import caxecraft.domain.WorldRead.query as queryWorld;
 import caxecraft.domain.WorldView;
 import caxecraft.scenario.ScenarioGeometry.ScenarioTransform;
-import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.CaxeFlowRuntime.FlowFailure;
 import caxecraft.scenario.CaxeFlowRuntime.FlowPresentationEvent;
@@ -208,6 +207,7 @@ import caxecraft.gameplay.WorldItemPickup.isInRange as authoredItemIsInRange;
 import caxecraft.app.GameplayMessage.gameplayMessageId;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.scenarioLocale;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
@@ -502,6 +502,8 @@ final class CaxecraftApp {
 			if (!editorScreen.applyPilotCatalogObject())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotWorldListClicks())
+				rejectedEditCount++;
+			if (!editorScreen.applyPilotCharacterWords())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotSecondCompanion())
 				rejectedEditCount++;
@@ -3367,14 +3369,6 @@ final class CaxecraftApp {
 		if (editor != null)
 			editor.finishTestPlay(started, failure, stoppedItself);
 	}
-
-	/** Map the closed UI locale cursor to the spelling used by CAXEMAP catalogs. */
-	static inline function scenarioLocale(locale:LocaleCursor):LocaleId
-		return switch locale {
-			case Locale0: new LocaleId("en");
-			case Locale1: new LocaleId("es-mx");
-			case _: new LocaleId("en");
-		};
 
 	/** Draw ten bubbles from deterministic fixed-tick breath, with no text. */
 	static function drawBreath(breathTicks:Int, maximumBreathTicks:Int, layout:HudLayout, width:Int):Void {

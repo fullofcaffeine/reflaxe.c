@@ -427,11 +427,15 @@ gets the place. `EditorPlate` decides the page and computes its rows.
   wheel does the same, but it stops at both ends and turns one part at a time. The list
   opens at the chosen thing. A click on a name opens the card of that thing. When a
   rule waits for a thing, the click answers the rule instead.
-- **The card** has the name of the thing and two sides. **Change** holds the place,
+- **The card** has the name of the thing and its sides. **Change** holds the place,
   moves, turns, the size of a trigger, copy, and delete. **Rules** holds every rule
   that names the thing. When the rules need more room than the card has, `<` and `>`
   show the others. Each row is in exactly one part, and the name of a rule never
   stands alone at the end of a part. A new connection shows its rule at once.
+- **Say** is a third side of the card, only for a character. It shows one sentence at a
+  time; `<`, `>`, and the mouse wheel show the others. The field takes the letters, and
+  the whole sentence stands below it. **Add** puts a new sentence after the shown one
+  and opens its field. **Remove** takes the shown one away; the last one stays.
 - **X** and Escape close the page. A card from the list goes back to the list. In
   Plan, which always shows the card of a chosen thing, they also end the choice.
   While a rule waits for a thing, they only end this waiting, as every other tool does.
@@ -445,7 +449,37 @@ second click within 0.3 seconds, do nothing. The same rest follows every change 
 the number of rule cards. A new priority changes no card, and `<` and `>` keep their
 place, so quick clicks on these buttons still count.
 
-**Known limit:** only the mouse reaches the names, the two sides, `<`, `>`, and X. The
+#### What a character says
+
+`EditorCharacterWords` turns one change of a sentence into one step of the history. So
+one Undo takes it back, and the card then shows the sentence that changed.
+
+- In a level with several languages, a change writes only the language of the screen. A
+  new sentence starts with the same words in every language.
+- Two characters of an older level can share their words. The first change gives the
+  changed character its own copy, so the other one keeps its text. Both stay separate,
+  also when they say the same again.
+- The game shows the words that a rule names. So a new copy also goes into every rule about
+  a talk to this character, also when the rule does more, for example gives a berry.
+  **Known limit:** a sequence that such a rule calls keeps the old words, because rules of
+  other characters can call it too.
+- A typed sentence follows the rules of a typed name. X, another side, another
+  sentence, another thing, another tool, Undo, Save, and Play apply it first, and a
+  refused one stays in its field. Escape drops it. An empty field gives the old words
+  back, because a character always says something.
+- Delete and Duplicate also apply a typed sentence first. While a sentence is refused,
+  they do nothing, so Backspace cannot take the words away with their character. A
+  refused name does not stop them, because a name is quick to type again.
+- The fields for names and sentences have dark letters on a light surface, also while a
+  child types. `drawEditorField` sets these colors only for the drawing of one field.
+- When the speech bubble of the game cannot show the whole sentence, a warning stands
+  below the field. The sentence is still kept. The smallest window decides, so the
+  words fit for every player.
+- The field takes up to 1023 bytes. A longer sentence from the Text workspace only shows
+  a hint to change it there.
+
+**Known limit:** only the mouse reaches the names, the sides, `<`, `>`, the field, Add,
+Remove, and X. The
 sizes of the plate for touch are not designed yet; the tests check its rows at the two
 mouse sizes. The rule rows still have their old look, and long texts in them can lie
 under their buttons. `haxe_c-xge.19.6.14` also owns the new rule cards.
@@ -500,7 +534,7 @@ The mouse is always free. No click captures it, so every button works at once.
 - `B` opens and closes Things, and `T` opens and closes Text. In Things, use
   left/right to change the category, up/down to choose a row, Enter to use it,
   and Tab to enter or leave the search text.
-- While a name is typed, Enter applies it and Escape puts the old name back; other
+- While a name or a sentence is typed, Enter applies it and Escape puts the old one back; other
   keys stay with the text and press no button. A click in the world only ends the
   typing.
 

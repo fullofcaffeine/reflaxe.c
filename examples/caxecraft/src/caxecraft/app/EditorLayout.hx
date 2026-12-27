@@ -148,7 +148,7 @@ typedef EditorPicture = {
 	/** True while a place is chosen. Its rows push down everything below them. */
 	final placeChosen:Bool;
 
-	/** Rule cards of the chosen thing, or -1 while its rules do not show; see `flowCardCount`. */
+	/** Rule cards or sentences on the open side of the card, or -1 without them; see `cardRowCount`. */
 	final cards:Int;
 }
 

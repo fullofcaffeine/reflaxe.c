@@ -1536,6 +1536,13 @@
       }
     },
     {
+      "id": "editor.card.say",
+      "text": {
+        "en": "Say",
+        "es-MX": "Decir"
+      }
+    },
+    {
       "id": "editor.event.block-changed.help",
       "text": {
         "en": "Run when a block in this zone changes to this material.",
@@ -2292,6 +2299,13 @@
       }
     },
     {
+      "id": "editor.say.words-refused",
+      "text": {
+        "en": "The world cannot keep this sentence. Change it, or press Escape.",
+        "es-MX": "El mundo no puede guardar esta frase. Cámbiala o presiona Escape."
+      }
+    },
+    {
       "id": "editor.screen.more",
       "text": {
         "en": "More",
@@ -2310,6 +2324,34 @@
       "text": {
         "en": "Worlds",
         "es-MX": "Mundos"
+      }
+    },
+    {
+      "id": "editor.words.add",
+      "text": {
+        "en": "Add",
+        "es-MX": "Agregar"
+      }
+    },
+    {
+      "id": "editor.words.locked",
+      "text": {
+        "en": "This sentence is too long to change here. Open Text.",
+        "es-MX": "Esta frase es muy larga para cambiarla aquí. Abre Texto."
+      }
+    },
+    {
+      "id": "editor.words.remove",
+      "text": {
+        "en": "Remove",
+        "es-MX": "Quitar"
+      }
+    },
+    {
+      "id": "editor.words.too-long",
+      "text": {
+        "en": "Too long! The bubble cannot show all of it. Make two sentences.",
+        "es-MX": "¡Muy larga! No cabe en el globo. Haz dos frases."
       }
     },
     {

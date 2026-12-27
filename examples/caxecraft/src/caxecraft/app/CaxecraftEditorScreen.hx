@@ -27,6 +27,10 @@ import caxecraft.editor.EditorBuildControls.usesDirectTerrainControls;
 import caxecraft.content.CreatorWorldStore;
 import caxecraft.content.CreatorWorldStore.CreatorWorldSaveResult;
 import caxecraft.editor.CreatorWorldSession;
+import caxecraft.editor.EditorCharacterWords.CharacterWordsEdit;
+import caxecraft.editor.EditorCharacterWords.changedSentence;
+import caxecraft.editor.EditorCharacterWords.characterWords;
+import caxecraft.editor.EditorCharacterWords.editCharacterWords;
 import caxecraft.editor.EditorObjectRename.renamedObject;
 import caxecraft.editor.EditorSession;
 import caxecraft.editor.EditorTerrainRefresh.EditorTerrainRefreshRequest;
@@ -181,6 +185,7 @@ import caxecraft.editor.EditorWorldViewport.surfaceTopAt;
 import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.scenarioLocale;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.localization.EditorScreenMessage;
 import caxecraft.localization.EditorScreenMessage.EditorHelpDevice;
@@ -211,6 +216,7 @@ import caxecraft.scenario.CaxeFlowRuntime.FlowTraceEntry;
 import caxecraft.scenario.ScenarioEnvironment;
 import caxecraft.scenario.ScenarioEnvironment.ScenarioHorizonEdge;
 import caxecraft.scenario.ScenarioId;
+import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioDiagnostic;
@@ -237,6 +243,7 @@ import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPlate.EditorPlateWheel;
 import caxecraft.app.EditorPlate.EditorRuleRow;
 import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorCardTabs;
 import caxecraft.app.EditorPlate.editorChangeRows;
 import caxecraft.app.EditorPlate.editorListPlaces;
 import caxecraft.app.EditorPlate.editorPartOfRow;
@@ -244,6 +251,7 @@ import caxecraft.app.EditorPlate.editorPlatePage;
 import caxecraft.app.EditorPlate.editorRowParts;
 import caxecraft.app.EditorPlate.editorRuleRowHeight;
 import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.editorSayPlaces;
 import caxecraft.app.EditorPlate.nextEditorPlateWheel;
 import caxecraft.app.EditorPlate.restingEditorPlateWheel;
 import caxecraft.app.EditorPointer;
@@ -266,10 +274,14 @@ import caxecraft.app.EditorWidgets.drawEditorPanel;
 import caxecraft.app.EditorWidgets.drawEditorSentence;
 import caxecraft.app.EditorWidgets.drawEditorTextButton;
 import caxecraft.app.EditorWidgets.drawEditorTool;
+import caxecraft.app.EditorWidgets.drawEditorField;
 import caxecraft.app.EditorWidgets.editorColor;
 import caxecraft.app.EditorWidgets.shortEditorText;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.app.HudLayout.hudDialogueText;
+import caxecraft.app.HudLayout.hudModalLayout;
+import caxecraft.app.HudLayout.hudTextLineLimit;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.EditorObjectRenderer.drawEditorObject;
 import caxecraft.app.EditorObjectRenderer.drawEditorAssetThumbnail;
@@ -319,6 +331,9 @@ private enum EditorNotice {
 
 	/** A second companion was refused. */
 	OneCompanion;
+
+	/** The world did not take a typed sentence. It is still in its field. */
+	WordsRefused;
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -326,6 +341,7 @@ private enum EditorOpenField {
 	NoOpenField;
 	WorldNameField;
 	ObjectNameField;
+	SentenceField;
 	RuleNameField;
 	AssetSearchField;
 	TextLineField;
@@ -353,6 +369,32 @@ private enum EditorFlowWorldPickMode {
 	ConnectZoneWorldPick(zone:ScenarioId, revision:Int);
 	ReplaceFlowReferenceWorldPick(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, revision:Int);
 }
+
+/** The words of one character, as they were read last. They are read again after each step. */
+private typedef EditorSpeaker = {
+	final id:ScenarioId;
+	final locale:LocaleCursor;
+	final revision:Int;
+
+	/** One sentence after another, or `null` for a thing that cannot speak. */
+	final words:Null<Array<String>>;
+}
+
+/** The sentence that the field of the Say side holds. */
+private typedef EditorSentenceTarget = {
+	final character:ScenarioId;
+	final locale:LocaleCursor;
+	final index:Int;
+
+	/** Accepted words, before any typing. */
+	final text:String;
+
+	/** False for a sentence that has no room in the field. It only shows. */
+	final editable:Bool;
+}
+
+/** Bytes for one typed sentence and its end mark. The bubble of the game shows less than this. */
+private inline final SENTENCE_BYTES:Int = 1024;
 
 /** One object or world point that Orbit keeps in view. */
 private typedef EditorCameraFocus = {
@@ -578,6 +620,21 @@ final class CaxecraftEditorScreen {
 	/** Stable object whose identity currently appears in `objectName`. */
 	var objectNameTarget:Null<ScenarioId>;
 
+	/** Temporary native buffer for one sentence of the chosen character. */
+	final sentence:Null<GuiTextBoxState>;
+
+	/** The sentence in that buffer, or `null` before the first one. */
+	var sentenceTarget:Null<EditorSentenceTarget>;
+
+	/** True while the field shows a sentence that the world refused. */
+	var sentenceRefused:Bool;
+
+	/** Position of the sentence that the Say side shows. */
+	var sentenceShown:Int;
+
+	/** Last answer of `speakerWords`. */
+	var speaker:Null<EditorSpeaker>;
+
 	/** Start with one world that the player owns; the shipped levels stay out of reach. */
 	public function new(contentRegistry:RuntimeContentRegistry, uiCatalog:RuntimeUiCatalog, ui:UiText, world:CreatorWorldSession) {
 		this.ui = ui;
@@ -684,6 +741,11 @@ final class CaxecraftEditorScreen {
 		worldName = GuiTextBoxState.create(64);
 		objectName = GuiTextBoxState.create(64);
 		objectNameTarget = null;
+		sentence = GuiTextBoxState.create(SENTENCE_BYTES);
+		sentenceTarget = null;
+		sentenceRefused = false;
+		sentenceShown = 0;
+		speaker = null;
 		refreshProjection(true, RefreshAllTerrain);
 	}
 
@@ -708,7 +770,7 @@ final class CaxecraftEditorScreen {
 		final height = Raylib.GetScreenHeight();
 		final layout = editorLayout(width, height);
 		final mouseUsed = readPointer(layout);
-		finishHiddenObjectName();
+		finishHiddenText();
 		startWaitingField();
 		if (letterWorksIn(TextPanel) && Raylib.IsKeyPressed(KeyboardKey.T)) {
 			if (textWorkspaceOpen)
@@ -876,6 +938,22 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
+	 * Count what moves the buttons on one side of the open card: rule cards or sentences.
+	 *
+	 * The pointer rests after a change, so a second click on Remove takes nothing more.
+	 */
+	function cardRowCount(tab:EditorCardTab):Int {
+		final words = tab == SayTab ? speakerWords() : null;
+		if (words != null)
+			return words.length;
+		final index = selectedObjectIndex();
+		if (tab != RulesTab || index < 0)
+			return -1;
+		final gizmo = objectGizmos[index];
+		return flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
+	}
+
+	/**
 	 * Read the mouse once for this frame.
 	 *
 	 * Every rule of this screen uses `pointer` and not the device. A press that ends
@@ -892,17 +970,14 @@ final class CaxecraftEditorScreen {
 		final focused = Raylib.IsWindowFocused();
 		final chosen = selectedObjectIndex();
 		final page = platePage();
-		final cards = if (page == CardPage && cardTab == RulesTab) {
-			final gizmo = objectGizmos[chosen];
-			flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
-		} else -1;
+		final tab = shownCardTab();
 		final picture:EditorPicture = {
 			panel: openPanel(),
 			page: page,
-			tab: cardTab,
+			tab: tab,
 			chosen: chosen,
 			placeChosen: selection != null,
-			cards: cards
+			cards: page == CardPage ? cardRowCount(tab) : -1
 		};
 		if (editorPictureChanged(lastPicture, picture))
 			pointer = restEditorPointer(pointer);
@@ -1112,7 +1187,7 @@ final class CaxecraftEditorScreen {
 		final name = worldName;
 		final place = layout.name;
 		if (name != null && name.isEditing() && openPanel() == NoPanel) {
-			final result = name.draw(Rectangle.fromFloat(place.x, place.y, place.width, place.height));
+			final result = drawEditorField(name, place);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitWorldName(name.text());
 		} else {
@@ -1270,6 +1345,7 @@ final class CaxecraftEditorScreen {
 			case StillUsed(message, deleted): stillUsedText(uiCatalog, locale, message, deleted);
 			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
 			case OneCompanion: uiCatalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []);
+			case WordsRefused: uiCatalog.format(locale, EditorScreenMessage.SayWordsRefused.messageId(), []);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1345,6 +1421,7 @@ final class CaxecraftEditorScreen {
 		notice = switch notice {
 			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion: Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
+			case WordsRefused if (!sentenceRefused): Ready;
 			case kept: kept;
 		};
 	}
@@ -1917,25 +1994,87 @@ final class CaxecraftEditorScreen {
 		final card = editorCardPlaces(layout);
 		syncObjectName(gizmo.id);
 		drawEditorTextButton(ui, card.close, "X", layout.textSize, false, false);
-		drawEditorTextButton(ui, card.change, uiCatalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), layout.textSize,
-			cardTab == ChangeTab, false);
-		drawEditorTextButton(ui, card.rules, uiCatalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), layout.textSize,
-			cardTab == RulesTab, false);
+		for (entry in editorCardTabs(layout, speakerWords() != null)) {
+			final label = switch entry.tab {
+				case ChangeTab: EditorScreenMessage.CardChangeMessage;
+				case RulesTab: EditorScreenMessage.CardRulesMessage;
+				case SayTab: EditorScreenMessage.CardSayMessage;
+			};
+			drawEditorTextButton(ui, entry.place, uiCatalog.format(locale, label.messageId(), []), layout.textSize, shownCardTab() == entry.tab, false);
+		}
 		final name = objectName;
 		if (name == null)
 			ui.draw(gizmo.id.text(), card.name.x, card.name.y + 8, 16, CaxecraftPalette.selection());
 		else {
-			// raygui draws grey letters without a background, so they need a light one.
-			Raylib.DrawRectangle(card.name.x, card.name.y, card.name.width, card.name.height, editorColor(Cream));
-			final result = name.draw(Rectangle.fromFloat(card.name.x, card.name.y, card.name.width, card.name.height));
+			final result = drawEditorField(name, card.name);
 			if (result.has(GuiResult.Pressed) && !name.isEditing())
 				commitObjectName(name.text());
 		}
-		switch cardTab {
+		// A new name can have changed the chosen thing just now.
+		switch shownCardTab() {
 			case ChangeTab:
 				drawChangeTab(locale, layout, gizmo);
 			case RulesTab:
 				drawRulesTab(locale, layout, gizmo);
+			case SayTab:
+				drawSayTab(locale, layout);
+		}
+	}
+
+	/** Draw one sentence of a character: its field, the whole text, and the buttons. */
+	function drawSayTab(locale:LocaleCursor, layout:EditorLayout):Void {
+		syncSentence();
+		final words = speakerWords();
+		final target = sentenceTarget;
+		final field = sentence;
+		if (words == null || target == null || field == null)
+			return;
+		final places = editorSayPlaces(layout);
+		if (words.length > 1) {
+			drawEditorTextButton(ui, places.previous, "<", layout.textSize, false, false);
+			drawEditorTextButton(ui, places.next, ">", layout.textSize, false, false);
+		}
+		ui.drawCentered('${sentenceShown + 1} / ${words.length}', places.part.x + Std.int(places.part.width / 2), places.part.y, places.part.size,
+			editorColor(Cream));
+		if (target.editable) {
+			final result = drawEditorField(field, places.field);
+			if (result.has(GuiResult.Pressed) && !field.isEditing())
+				commitOpenSentenceText(field.text());
+		}
+		drawSentencePreview(locale, places.preview, target, field);
+		if (words.length < ScenarioLimits.MAX_DIALOGUE_LINES)
+			drawEditorTextButton(ui, places.add, uiCatalog.format(locale, EditorScreenMessage.WordsAddMessage.messageId(), []), layout.textSize, false, false);
+		if (words.length > 1)
+			drawEditorTextButton(ui, places.remove, uiCatalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []), layout.textSize, false,
+				false);
+	}
+
+	/**
+	 * Show the whole sentence, because the field shows only one line of it.
+	 *
+	 * A sentence with too many lines for this place shows its end while it is typed, and
+	 * else its start with "…". A warning replaces it when the bubble of the game has no
+	 * room for it: the small window has the smallest bubble.
+	 */
+	function drawSentencePreview(locale:LocaleCursor, place:HudTextBox, target:EditorSentenceTarget, field:GuiTextBoxState):Void {
+		if (!target.editable) {
+			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.WordsLockedMessage.messageId(), []), place, editorColor(Sun));
+			return;
+		}
+		final typed = field.text();
+		final text = StringTools.trim(typed).length == 0 ? target.text : typed;
+		if (!ui.fits(text, hudDialogueText(hudModalLayout(800, 450, false), true))) {
+			ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.WordsTooLongMessage.messageId(), []), place, editorColor(Sun));
+			return;
+		}
+		final lines = ui.wrap(text, place.size, place.width);
+		final limit = hudTextLineLimit(place);
+		final cut = lines.length > limit;
+		final first = cut && field.isEditing() ? lines.length - limit : 0;
+		for (row in 0...(cut ? limit : lines.length)) {
+			final last = cut && !field.isEditing() && row == limit - 1;
+			ui.draw(last ? shortEditorText(ui, lines[row] + " …", place.size, place.width) : lines[first + row], place.x, place.y + row * place.lineHeight,
+				place.size, editorColor(Cream));
 		}
 	}
 
@@ -2831,7 +2970,7 @@ final class CaxecraftEditorScreen {
 			return isTyping(flowDefinitionName) ? RuleNameField : NoOpenField;
 		if (environmentPanelOpen || flowCardLibraryOpen() || flowDocumentPickerOpen())
 			return NoOpenField;
-		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : NoOpenField;
+		return isTyping(worldName) ? WorldNameField : isTyping(objectName) ? ObjectNameField : isTyping(sentence) ? SentenceField : NoOpenField;
 	}
 
 	/**
@@ -2849,6 +2988,7 @@ final class CaxecraftEditorScreen {
 		final panel = openPanel();
 		final field = switch waitingField {
 			case WorldNameField if (panel == NoPanel): worldName;
+			case SentenceField if (panel == NoPanel && platePage() == CardPage && shownCardTab() == SayTab): sentence;
 			case TextLineField if (panel == TextPanel): textLineEditor;
 			case RuleNameField if (panel == FlowDefinitionPanel):
 				switch flowDefinitionRenameTarget {
@@ -2887,6 +3027,8 @@ final class CaxecraftEditorScreen {
 				cancelFlowDefinitionRename();
 			case ObjectNameField if (key == KeyboardKey.Escape):
 				restoreObjectName();
+			case SentenceField if (key == KeyboardKey.Escape):
+				restoreSentence();
 			case WorldNameField if (key == KeyboardKey.Escape):
 				final name = worldName;
 				final draft = presentationDraft;
@@ -3224,7 +3366,7 @@ final class CaxecraftEditorScreen {
 				return false;
 			}
 		}
-		return commitOpenObjectName() && commitOpenRuleName();
+		return commitPlateText() && commitOpenRuleName();
 	}
 
 	/** True while the object field holds text that the world has not accepted. */
@@ -3238,6 +3380,208 @@ final class CaxecraftEditorScreen {
 			return true;
 		name.setEditing(false);
 		return commitObjectName(name.text());
+	}
+
+	/**
+	 * Finish the name and the sentence that are being typed on the card.
+	 *
+	 * Every way that leaves the card, its thing, or its sentence comes through here first.
+	 * False means that one of them was refused. It stays in its field, and the caller stops.
+	 */
+	function commitPlateText():Bool
+		return commitOpenObjectName() && commitOpenSentence();
+
+	/**
+	 * Return what the chosen thing says in the language of the screen.
+	 *
+	 * `null` means that it cannot speak. Then its card has no Say side.
+	 */
+	function speakerWords():Null<Array<String>> {
+		final index = selectedObjectIndex();
+		final current = session;
+		if (index < 0 || current == null || objectGizmos[index].kind != NpcGizmo)
+			return null;
+		final id = objectGizmos[index].id;
+		final known = speaker;
+		if (known != null && known.revision == current.revision() && known.locale == shownLocale && known.id.text() == id.text())
+			return known.words;
+		final draft = currentDraftScenario();
+		if (draft == null)
+			return null;
+		final words = characterWords(id, scenarioLocale(shownLocale), draft);
+		speaker = {
+			id: id,
+			locale: shownLocale,
+			revision: current.revision(),
+			words: words
+		};
+		return words;
+	}
+
+	/** Name the side of the card that shows. A thing that cannot speak shows Change instead of Say. */
+	function shownCardTab():EditorCardTab
+		return cardTab == SayTab && speakerWords() == null ? ChangeTab : cardTab;
+
+	/** True while the field holds words that the world has not accepted. */
+	function sentenceIsOpen():Bool
+		return isTyping(sentence) || sentenceRefused;
+
+	/** Fill the field with the shown sentence. Words that are still being typed stay. */
+	function syncSentence():Void {
+		final field = sentence;
+		final words = speakerWords();
+		final index = selectedObjectIndex();
+		if (field == null || words == null || index < 0 || sentenceIsOpen())
+			return;
+		if (sentenceShown >= words.length)
+			sentenceShown = words.length - 1;
+		if (sentenceShown < 0)
+			sentenceShown = 0;
+		final id = objectGizmos[index].id;
+		final text = words[sentenceShown];
+		final known = sentenceTarget;
+		if (known != null && known.character.text() == id.text() && known.locale == shownLocale && known.index == sentenceShown && known.text == text)
+			return;
+		final editable = field.replace(text);
+		if (!editable)
+			field.clear();
+		sentenceTarget = {
+			character: id,
+			locale: shownLocale,
+			index: sentenceShown,
+			text: text,
+			editable: editable
+		};
+	}
+
+	/** Apply the sentence that is being typed; false keeps it in its field. */
+	function commitOpenSentence():Bool {
+		final field = sentence;
+		return field == null || !sentenceIsOpen() || commitOpenSentenceText(field.text());
+	}
+
+	/**
+	 * Write one typed sentence into the world as one step.
+	 *
+	 * An empty field is not a sentence, because a character always says something. The
+	 * old words come back then, and Remove takes a sentence away.
+	 */
+	function commitOpenSentenceText(typed:String):Bool {
+		final field = sentence;
+		final target = sentenceTarget;
+		if (field != null)
+			field.setEditing(false);
+		if (target == null || !target.editable || StringTools.trim(typed).length == 0) {
+			restoreSentence();
+			return true;
+		}
+		final accepted = applyWords(target.character, target.locale, ChangeSentence(target.index, typed));
+		sentenceRefused = !accepted;
+		if (accepted)
+			syncSentence();
+		else {
+			// The field is on the Say side, so this side must show.
+			detailsOpen = true;
+			worldListOpen = false;
+			cardTab = SayTab;
+			sentenceShown = target.index;
+			objectGrab = NoObjectGrab;
+			notice = WordsRefused;
+		}
+		return accepted;
+	}
+
+	/** Change the words of one character in one step. True also when nothing had to change. */
+	function applyWords(character:ScenarioId, locale:LocaleCursor, edit:CharacterWordsEdit):Bool {
+		final current = session;
+		final draft = currentDraftScenario();
+		final commands = draft == null ? null : editCharacterWords(character, scenarioLocale(locale), edit, draft);
+		if (current == null || commands == null)
+			return false;
+		if (commands.length == 0)
+			return true;
+		return switch current.mutate({baseRevision: current.revision(), mutation: ApplyBatch(commands)}) {
+			case MutationApplied(_, _, _, _, _, _):
+				if (!objectNameRefused)
+					notice = Ready;
+				refreshProjection(false, KeepTerrain);
+				true;
+			case MutationUnchanged(_, _): true;
+			case MutationRejected(_, _): false;
+		};
+	}
+
+	/** Drop the typed words and show the accepted ones again. */
+	function restoreSentence():Void {
+		forgetSentence();
+		if (!objectNameRefused)
+			notice = Ready;
+		syncSentence();
+	}
+
+	/** Drop the typed words and their refusal. The next drawn sentence fills the field. */
+	function forgetSentence():Void {
+		final field = sentence;
+		if (field != null)
+			field.setEditing(false);
+		sentenceTarget = null;
+		sentenceRefused = false;
+	}
+
+	/**
+	 * Show the sentence before or after this one. With `around`, the first follows the last.
+	 *
+	 * Where nothing follows, a turn of the wheel does not end the typing.
+	 */
+	function turnSentence(step:Int, around:Bool):Void {
+		final words = speakerWords();
+		if (words == null)
+			return;
+		final next = sentenceShown + step;
+		if ((!around && (next < 0 || next >= words.length)) || !commitOpenSentence())
+			return;
+		sentenceShown = (next + words.length) % words.length;
+		syncSentence();
+	}
+
+	/** Put one more sentence after the shown one, and let the creator type it at once. */
+	function addSentence():Void {
+		if (!commitOpenSentence())
+			return;
+		final index = selectedObjectIndex();
+		final field = sentence;
+		if (index < 0 || field == null)
+			return;
+		// A character always says something, so the new sentence starts with a greeting.
+		if (!applyWords(objectGizmos[index].id, shownLocale, AddSentence(sentenceShown, uiCatalog.text(shownLocale, UiMessage.EditorFirstSentence)))) {
+			notice = Invalid;
+			return;
+		}
+		sentenceShown++;
+		syncSentence();
+		field.clear();
+		startTypingLater(SentenceField);
+	}
+
+	/** Take the shown sentence away. Typed words become a step first, so Undo can bring them back. */
+	function removeSentence():Void {
+		if (!commitOpenSentence())
+			return;
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return;
+		if (!applyWords(objectGizmos[index].id, shownLocale, RemoveSentence(sentenceShown)))
+			notice = Invalid;
+		syncSentence();
+	}
+
+	/** Show the sentence that Undo or Redo changed, so that the change does not stay hidden. */
+	function showChangedSentence(before:Null<Array<String>>):Void {
+		final after = speakerWords();
+		final changed = before == null || after == null ? -1 : changedSentence(before, after);
+		if (changed >= 0)
+			sentenceShown = changed;
+		syncSentence();
 	}
 
 	/** Drop the open text and its refusal. The next drawn object fills the field. */
@@ -3258,12 +3602,11 @@ final class CaxecraftEditorScreen {
 			placeChosen: selection != null,
 			cardOpen: detailsOpen,
 			listOpen: worldListOpen,
-			nameRefused: objectNameRefused
-		});
+			textRefused: objectNameRefused || sentenceRefused});
 
 	/** Open the list, or close it again. A refused name keeps its card open. */
 	function toggleWorldList():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		if (platePage() == ListPage)
 			closePlate();
@@ -3279,7 +3622,7 @@ final class CaxecraftEditorScreen {
 
 	/** Open the card of what is chosen, or close it. Without a choice, the list helps to choose. */
 	function toggleCard():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		final page = platePage();
 		if (page == CardPage || page == PlacePage)
@@ -3324,7 +3667,7 @@ final class CaxecraftEditorScreen {
 	 * rules again.
 	 */
 	function closePlatePage():Void {
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		if (flowWorldPickActive()) {
 			flowWorldPickMode = NoFlowWorldPick;
@@ -3396,17 +3739,40 @@ final class CaxecraftEditorScreen {
 			closePlatePage();
 			return true;
 		}
-		for (tab in [ChangeTab, RulesTab])
-			if (tappedIn(pointer, tab == ChangeTab ? card.change : card.rules)) {
-				cardTab = tab;
+		for (entry in editorCardTabs(layout, speakerWords() != null))
+			if (tappedIn(pointer, entry.place)) {
+				if (commitOpenSentence())
+					cardTab = entry.tab;
 				return true;
 			}
+		if (shownCardTab() == SayTab)
+			return useSayTap(layout);
 		if (cardTab != RulesTab)
 			return false;
 		for (step in [-1, 1])
 			if (tappedIn(pointer, step < 0 ? card.previous : card.next))
 				return turnRules(layout, step, true);
 		return false;
+	}
+
+	/** Answer one tap on the buttons of the Say side. raygui reads the field itself. */
+	function useSayTap(layout:EditorLayout):Bool {
+		final places = editorSayPlaces(layout);
+		final words = speakerWords();
+		if (words == null)
+			return false;
+		final several = words.length > 1;
+		if (several && tappedIn(pointer, places.previous))
+			turnSentence(-1, true);
+		else if (several && tappedIn(pointer, places.next))
+			turnSentence(1, true);
+		else if (words.length < ScenarioLimits.MAX_DIALOGUE_LINES && tappedIn(pointer, places.add))
+			addSentence();
+		else if (several && tappedIn(pointer, places.remove))
+			removeSentence();
+		else
+			return false;
+		return true;
 	}
 
 	/** Turn the parts of the open page with the mouse wheel, and stop at the first and the last. */
@@ -3420,6 +3786,8 @@ final class CaxecraftEditorScreen {
 				turnList(layout, plateWheel.step, false);
 			case CardPage if (cardTab == RulesTab):
 				turnRules(layout, plateWheel.step, false);
+			case CardPage if (shownCardTab() == SayTab):
+				turnSentence(plateWheel.step, false);
 			case _:
 		}
 	}
@@ -3448,14 +3816,16 @@ final class CaxecraftEditorScreen {
 	}
 
 	/**
-	 * Apply a typed object name when its field is no longer drawn.
+	 * Apply a typed name or sentence when its field is no longer drawn.
 	 *
 	 * Another tool or a closed card can hide the field while text is open. A
-	 * hidden field must not take the keys. A refused name opens the field again.
+	 * hidden field must not take the keys. A refused text opens the field again.
 	 */
-	function finishHiddenObjectName():Void {
+	function finishHiddenText():Void {
 		if (platePage() != CardPage && isTyping(objectName))
 			commitOpenObjectName();
+		if ((platePage() != CardPage || shownCardTab() != SayTab) && isTyping(sentence))
+			commitOpenSentence();
 	}
 
 	/** Discard typed text and show the object's accepted name again. */
@@ -3544,6 +3914,10 @@ final class CaxecraftEditorScreen {
 		}
 		if (objectNameIsOpen()) {
 			restoreObjectName();
+			return StayInEditor;
+		}
+		if (sentenceIsOpen()) {
+			restoreSentence();
 			return StayInEditor;
 		}
 		if (platePage() != NoPage || flowWorldPickActive()) {
@@ -3637,7 +4011,7 @@ final class CaxecraftEditorScreen {
 	function openAssetBrowser():Void {
 		if (textWorkspaceOpen && !closeTextWorkspace())
 			return;
-		if (!commitOpenObjectName())
+		if (!commitPlateText())
 			return;
 		closePlate();
 		flowWorldPickMode = NoFlowWorldPick;
@@ -3881,7 +4255,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function setActiveTool(tool:EditorTool):Void {
 		if (tool != SelectTool) {
-			if (!commitOpenObjectName())
+			if (!commitPlateText())
 				return;
 			closePlate();
 			// The next click would add a rule that this tool cannot show.
@@ -3982,7 +4356,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function changeSelection(target:EditorSelection):Bool {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return false;
 		return switch current.select({baseRevision: current.revision(), selection: target}) {
 			case SelectionApplied(_, _) | SelectionUnchanged(_, _):
@@ -4279,7 +4653,8 @@ final class CaxecraftEditorScreen {
 	/** Delete the shared object target through canonical history and clear stale UI state. */
 	function deleteSelectedObject():Void {
 		final current = session;
-		if (current == null)
+		// Backspace next to a refused sentence must not take the sentence away with its character.
+		if (current == null || !commitOpenSentence())
 			return;
 		final id = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -4321,7 +4696,8 @@ final class CaxecraftEditorScreen {
 	/** Copy the shared object target through canonical history, then select the copy. */
 	function duplicateSelectedObject():Void {
 		final current = session;
-		if (current == null)
+		// The copy becomes the chosen thing, so the typed words must be in the world before.
+		if (current == null || !commitOpenSentence())
 			return;
 		final sourceId = switch current.selectionSnapshot() {
 			case NodeSelection(ObjectNode(value)): value;
@@ -4404,13 +4780,15 @@ final class CaxecraftEditorScreen {
 	 */
 	function undo():Void {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return;
+		final words = speakerWords();
 		switch current.mutate({baseRevision: current.revision(), mutation: Undo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
+				showChangedSentence(words);
 			case MutationUnchanged(_, _):
 				notice = Ready;
 			case MutationRejected(NothingToUndo, _):
@@ -4444,13 +4822,15 @@ final class CaxecraftEditorScreen {
 	/** Repeat the last step that Undo took back. A name being typed becomes a step first; see `undo`. */
 	function redo():Void {
 		final current = session;
-		if (current == null || !commitOpenObjectName())
+		if (current == null || !commitPlateText())
 			return;
+		final words = speakerWords();
 		switch current.mutate({baseRevision: current.revision(), mutation: Redo}) {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
+				showChangedSentence(words);
 			case MutationUnchanged(_, _):
 				notice = Ready;
 			case MutationRejected(NothingToRedo, _):
@@ -4475,6 +4855,9 @@ final class CaxecraftEditorScreen {
 			notice = Invalid;
 			return StayInEditor;
 		}
+		// The test must have the words that the screen shows.
+		if (!commitPlateText())
+			return StayInEditor;
 		return switch current.prepareExternalTestPlay() {
 			case ValidationPassed(canonical):
 				notice = Testing;
@@ -4561,6 +4944,7 @@ final class CaxecraftEditorScreen {
 				flowWorldPickMode = NoFlowWorldPick;
 				objectNameRefused = false;
 				notice = Ready;
+				moveSentenceTo(before, after);
 				// The old name is gone. Without this choice, its card would close for a moment.
 				current.select({baseRevision: current.revision(), selection: NodeSelection(ObjectNode(after))});
 				refreshProjection(false, KeepTerrain);
@@ -4581,6 +4965,19 @@ final class CaxecraftEditorScreen {
 				notice = InvalidReason(UiMessage.EditorObjectNameRefused);
 				false;
 		};
+	}
+
+	/** Give a sentence that is still in its field to the new name of its character. */
+	function moveSentenceTo(before:ScenarioId, after:ScenarioId):Void {
+		final target = sentenceTarget;
+		if (target != null && target.character.text() == before.text())
+			sentenceTarget = {
+				character: after,
+				locale: target.locale,
+				index: target.index,
+				text: target.text,
+				editable: target.editable
+			};
 	}
 
 	/** Draw and edit the exact selected layer over the same draft used by Build. */
@@ -5439,6 +5836,12 @@ final class CaxecraftEditorScreen {
 		final named = objectNameTarget;
 		if (named != null && (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != named.text()))
 			forgetObjectName();
+		final speaking = sentenceTarget;
+		if (speaking != null
+			&& (selectedObjectGizmoIndex < 0 || objectGizmos[selectedObjectGizmoIndex].id.text() != speaking.character.text())) {
+			forgetSentence();
+			sentenceShown = 0;
+		}
 		if (selectedObjectGizmoIndex != before) {
 			ruleRowShown = 0;
 			if (selectedObjectGizmoIndex >= 0)
@@ -5953,16 +6356,16 @@ final class CaxecraftEditorScreen {
 		if (!name.replace("typed.name"))
 			return false;
 		name.setEditing(true);
-		finishHiddenObjectName();
+		finishHiddenText();
 		if (!name.isEditing())
 			return false;
 		detailsOpen = false;
-		finishHiddenObjectName();
+		finishHiddenText();
 		final applied = objectIndex(new ScenarioId("typed.name"));
 		if (name.isEditing() || applied < 0 || selectedObjectIndex() != applied || !name.replace("wrong name"))
 			return false;
 		name.setEditing(true);
-		finishHiddenObjectName();
+		finishHiddenText();
 		// A refused name brings its field back.
 		if (platePage() != CardPage || name.text() != "wrong name" || !name.replace(before.text()))
 			return false;
@@ -6282,6 +6685,215 @@ final class CaxecraftEditorScreen {
 		return rulesPassed && opened && closed && platePage() == NoPage;
 	}
 
+	/**
+	 * Write what a character says, as a child does, and take every step back.
+	 *
+	 * The pilot fills the field itself, because it cannot press keys of the system. The
+	 * buttons get real taps. At the end the world is the same as before.
+	 */
+	public function applyPilotCharacterWords():Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		final layout = editorLayout(1280, 720);
+		final focused = focusedControl;
+		final before = current.canonicalDraft();
+		var character:Null<ScenarioId> = null;
+		var silent:Null<ScenarioId> = null;
+		for (gizmo in objectGizmos)
+			if (gizmo.kind == NpcGizmo)
+				character = character == null ? gizmo.id : character;
+			else
+				silent = silent == null ? gizmo.id : silent;
+		if (character == null || silent == null)
+			return false;
+		closePlate();
+		cardTab = SayTab;
+		selectObject(silent);
+		final hidden = shownCardTab() == ChangeTab;
+		final failed = !hidden ? "a silent thing" : !pilotOpensWords(character,
+			layout) ? "the tab" : !pilotKeepsTypedWords(character,
+				layout) ? "typed words" : !pilotAddsSentence(character,
+				layout) ? "one more sentence" : !pilotKeepsRefusedWords(character,
+				layout) ? "refused words" : !pilotRenamesSpeaker(character, layout) ? "a new name" : "";
+		if (failed.length > 0)
+			Sys.println('caxecraft: the Say pilot failed at $failed');
+		closePlate();
+		cardTab = ChangeTab;
+		focusedControl = focused;
+		pointer = initialEditorPointer();
+		return failed.length == 0 && current.canonicalDraft().compare(before) == 0 && requestSave();
+	}
+
+	/** Open the card of a character with a tap on its Say tab. */
+	function pilotOpensWords(character:ScenarioId, layout:EditorLayout):Bool {
+		selectObject(character);
+		openCard(false);
+		for (entry in editorCardTabs(layout, speakerWords() != null))
+			if (entry.tab == SayTab)
+				pilotTap(entry.place, layout);
+		syncSentence();
+		return platePage() == CardPage && shownCardTab() == SayTab && sentenceTarget != null;
+	}
+
+	/** Put words into the field of the Say side and leave it open. */
+	function pilotTypesWords(words:String):Bool {
+		final field = sentence;
+		syncSentence();
+		if (field == null || !field.replace(words))
+			return false;
+		field.setEditing(true);
+		return openField() == SentenceField;
+	}
+
+	/** True when a character says exactly this at one position, read from the saved form of the level. */
+	function pilotSays(position:Int, expected:String):Bool {
+		final words = speakerWords();
+		return words != null && position < words.length && words[position] == expected;
+	}
+
+	/** X, Undo, another tab, another thing, and Save all keep a half-typed sentence. */
+	function pilotKeepsTypedWords(character:ScenarioId, layout:EditorLayout):Bool {
+		final typed = "¿Dónde está el niño? “Aquí” \\ ñ";
+		final draft = currentDraftScenario();
+		final words = speakerWords();
+		if (words == null || draft == null)
+			return false;
+		final old = words[0];
+		final other = scenarioLocale(shownLocale == LocaleCursor.Locale0 ? LocaleCursor.Locale1 : LocaleCursor.Locale0);
+		final translated = characterWords(character, other, draft);
+		if (!pilotTypesWords(typed))
+			return false;
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != NoPage || !pilotSays(0, typed) || !pilotOpensWords(character, layout))
+			return false;
+		final changed = currentDraftScenario();
+		final kept = changed == null ? null : characterWords(character, other, changed);
+		if (translated == null || kept == null || kept.join("|") != translated.join("|"))
+			return false;
+		undo();
+		if (!pilotSays(0, old) || !pilotTypesWords(typed))
+			return false;
+		// Undo first makes the typed words a step and takes back only this step.
+		undo();
+		if (!pilotSays(0, old))
+			return false;
+		redo();
+		if (!pilotSays(0, typed))
+			return false;
+		undo();
+		if (!pilotTypesWords(typed) || !requestSave() || !pilotSays(0, typed))
+			return false;
+		undo();
+		// Escape drops the typed words. An empty field gives the old ones back.
+		if (!pilotTypesWords(typed))
+			return false;
+		applyFieldKey(SentenceField, KeyboardKey.Escape);
+		if (sentenceIsOpen() || !pilotSays(0, old) || !pilotTypesWords("  "))
+			return false;
+		for (entry in editorCardTabs(layout, true))
+			if (entry.tab == ChangeTab)
+				pilotTap(entry.place, layout);
+		return shownCardTab() == ChangeTab && !sentenceIsOpen() && pilotSays(0, old) && pilotOpensWords(character, layout);
+	}
+
+	/** Add a sentence, leave it, take it away again, and undo all of it. */
+	function pilotAddsSentence(character:ScenarioId, layout:EditorLayout):Bool {
+		final field = sentence;
+		final words = speakerWords();
+		if (field == null || words == null)
+			return false;
+		final count = words.length;
+		sentenceShown = 0;
+		if (!pilotTypesWords("One"))
+			return false;
+		// No sentence comes before the first one, so a turn of the wheel does not end the typing.
+		turnSentence(-1, false);
+		if (sentenceShown != 0 || !field.isEditing() || field.text() != "One")
+			return false;
+		final places = editorSayPlaces(layout);
+		pilotTap(places.add, layout);
+		startWaitingField();
+		// The typed words are one step, and the new sentence waits for its words.
+		if (!pilotSays(0, "One") || sentenceShown != 1 || !field.isEditing() || field.text().length != 0)
+			return false;
+		if (!field.replace("Two"))
+			return false;
+		pilotTap(places.previous, layout);
+		if (sentenceShown != 0 || !pilotSays(1, "Two") || field.text() != "One")
+			return false;
+		pilotTap(places.next, layout);
+		pilotTap(places.remove, layout);
+		final fewer = speakerWords();
+		if (fewer == null || fewer.length != count)
+			return false;
+		// Undo shows the sentence that comes back.
+		sentenceShown = 0;
+		undo();
+		if (sentenceShown != 1 || !pilotSays(1, "Two"))
+			return false;
+		for (_ in 0...3)
+			undo();
+		final after = speakerWords();
+		return after != null && after.join("|") == words.join("|") && pilotOpensWords(character, layout);
+	}
+
+	/**
+	 * A refused sentence stops X, Undo, Delete, a copy, another tab, and Save. It stays in its field.
+	 *
+	 * The world takes every sentence that a player can type today. So the pilot points the
+	 * field at a sentence that does not exist, and the world must refuse that.
+	 */
+	function pilotKeepsRefusedWords(character:ScenarioId, layout:EditorLayout):Bool {
+		final current = session;
+		final target = sentenceTarget;
+		final field = sentence;
+		if (current == null || target == null || field == null || !pilotTypesWords("Keep me"))
+			return false;
+		sentenceTarget = {
+			character: target.character,
+			locale: target.locale,
+			index: ScenarioLimits.MAX_DIALOGUE_LINES,
+			text: target.text,
+			editable: true
+		};
+		final revision = current.revision();
+		pilotTap(editorCardPlaces(layout).close, layout);
+		var kept = platePage() == CardPage && sentenceRefused && field.text() == "Keep me";
+		undo();
+		deleteSelectedObject();
+		duplicateSelectedObject();
+		kept = kept && current.revision() == revision && field.text() == "Keep me";
+		for (entry in editorCardTabs(layout, true))
+			if (entry.tab == RulesTab)
+				pilotTap(entry.place, layout);
+		kept = kept && shownCardTab() == SayTab && !requestSave();
+		setActiveTool(EditorTool.PaintTool);
+		kept = kept && activeTool == EditorTool.SelectTool && field.text() == "Keep me" && notice.match(WordsRefused);
+		// Escape goes on with a real sentence, which the pilot has to name again.
+		sentenceShown = 0;
+		restoreSentence();
+		return kept && !sentenceIsOpen() && current.revision() == revision && pilotOpensWords(character, layout);
+	}
+
+	/** Leave a typed name and a typed sentence together. Both are kept, one step for each. */
+	function pilotRenamesSpeaker(character:ScenarioId, layout:EditorLayout):Bool {
+		final named = new ScenarioId("typed.speaker");
+		syncObjectName(character);
+		if (!pilotTypesCardName(character, named))
+			return false;
+		final field = sentence;
+		if (field == null || !field.replace("My new name"))
+			return false;
+		field.setEditing(true);
+		pilotTap(editorCardPlaces(layout).close, layout);
+		if (platePage() != NoPage || selectedObjectIndex() != objectIndex(named) || !pilotSays(0, "My new name"))
+			return false;
+		undo();
+		undo();
+		return objectIndex(character) >= 0 && selectedObjectIndex() == objectIndex(character);
+	}
+
 	/** Turn the list to one name and tap it. The card of that thing must open. */
 	function pilotTapsName(layout:EditorLayout, index:Int):Bool {
 		for (_ in 0...objectGizmos.length) {
@@ -6353,7 +6965,9 @@ final class CaxecraftEditorScreen {
 				selectObject(objectGizmos[index].id);
 				openCard(false);
 				final card = editorCardPlaces(layout);
-				pilotTap(card.rules, layout);
+				for (entry in editorCardTabs(layout, speakerWords() != null))
+					if (entry.tab == RulesTab)
+						pilotTap(entry.place, layout);
 				final rows = ruleRowsOf(objectGizmos[index]);
 				final parts = editorRowParts(rows, card);
 				for (_ in 1...parts.length)

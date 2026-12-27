@@ -9,8 +9,11 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorCardTabs;
 import caxecraft.app.EditorPlate.editorListPlaces;
+import caxecraft.app.EditorPlate.editorSayPlaces;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
@@ -434,8 +437,21 @@ final class UiTextFitProbe {
 		if (part != null)
 			box("world list part", '${list.index + 1} / ${list.count}', part);
 		final card = editorCardPlaces(layout);
-		box("card tab", catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), editorButtonText(card.change, size, false));
-		box("card tab", catalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), editorButtonText(card.rules, size, false));
+		// Three tabs have the least room.
+		for (entry in editorCardTabs(layout, true)) {
+			final label = switch entry.tab {
+				case ChangeTab: EditorScreenMessage.CardChangeMessage;
+				case RulesTab: EditorScreenMessage.CardRulesMessage;
+				case SayTab: EditorScreenMessage.CardSayMessage;
+			};
+			box("card tab", catalog.format(locale, label.messageId(), []), editorButtonText(entry.place, size, false));
+		}
+		final say = editorSayPlaces(layout);
+		box("add a sentence", catalog.format(locale, EditorScreenMessage.WordsAddMessage.messageId(), []), editorButtonText(say.add, size, false));
+		box("remove a sentence", catalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []), editorButtonText(say.remove, size, false));
+		box("sentence number", "128 / 128", say.part);
+		for (message in [EditorScreenMessage.WordsTooLongMessage, EditorScreenMessage.WordsLockedMessage])
+			box("sentence warning", catalog.format(locale, message.messageId(), []), say.preview);
 		box("card without rules", catalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []),
 
 			CaxecraftEditorScreen.cardNoRulesText(layout, card.body.x, card.body.y, card.body.width));

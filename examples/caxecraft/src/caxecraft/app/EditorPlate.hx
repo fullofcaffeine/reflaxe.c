@@ -40,13 +40,16 @@ enum abstract EditorPlatePage(Int) {
 	var PlacePage = 3;
 }
 
-/** The two sides of the card of one thing. */
+/** The sides of the card of one thing. */
 enum abstract EditorCardTab(Int) {
 	/** Place, moves, turns, copy, and delete. */
 	var ChangeTab = 0;
 
 	/** The rules that name this thing. */
 	var RulesTab = 1;
+
+	/** What a character says. Other things have no such side. */
+	var SayTab = 2;
 }
 
 /** State of the screen that decides which page shows. */
@@ -62,8 +65,8 @@ typedef EditorPlateFacts = {
 	final cardOpen:Bool;
 	final listOpen:Bool;
 
-	/** The typed name of the chosen thing was refused, so its field must stay visible. */
-	final nameRefused:Bool;
+	/** A typed name or sentence of the chosen thing was refused, so its field must stay visible. */
+	final textRefused:Bool;
 }
 
 /** Places of the list of the world for one number of things. */
@@ -98,10 +101,8 @@ typedef EditorListPlaces = {
 typedef EditorCardPlaces = {
 	final name:HudRectangle;
 	final close:HudRectangle;
-	final change:HudRectangle;
-	final rules:HudRectangle;
 
-	/** Room below the two tabs. */
+	/** Room below the tabs. */
 	final body:HudRectangle;
 
 	/** Button to the rules before. It shows only when the rules need several parts. */
@@ -112,6 +113,30 @@ typedef EditorCardPlaces = {
 
 	/** Room for rows below the two buttons above. */
 	final rows:HudRectangle;
+}
+
+/** One tab of a card, and its place. */
+typedef EditorCardTabPlace = {
+	final tab:EditorCardTab;
+	final place:HudRectangle;
+}
+
+/** Places of the side of a card that shows one sentence of a character. */
+typedef EditorSayPlaces = {
+	/** Button to the sentence before. It shows only when there are several. */
+	final previous:HudRectangle;
+
+	final part:HudTextBox;
+	final next:HudRectangle;
+
+	/** Field for typing. It shows one line and moves with the cursor. */
+	final field:HudRectangle;
+
+	/** The whole sentence in large letters, or a warning about it. */
+	final preview:HudTextBox;
+
+	final add:HudRectangle;
+	final remove:HudRectangle;
 }
 
 /** One row on the Rules side of a card. The numbers are positions in the lists of the screen. */
@@ -183,7 +208,7 @@ typedef EditorChangeRows = {
 
 /** Name the page for the present state of the screen. */
 function editorPlatePage(facts:EditorPlateFacts):EditorPlatePage
-	return if (facts.nameRefused && facts.thingChosen) CardPage else if (!facts.handActive) NoPage else if (facts.listOpen) ListPage else if (!facts.cardOpen
+	return if (facts.textRefused && facts.thingChosen) CardPage else if (!facts.handActive) NoPage else if (facts.listOpen) ListPage else if (!facts.cardOpen
 		&& facts.buildActive) NoPage else if (facts.thingChosen) CardPage else if (facts.placeChosen) PlacePage else NoPage;
 
 /** Place the list so that the thing at position `shown` is in the visible part. */
@@ -224,7 +249,45 @@ function editorListPlaces(layout:EditorLayout, things:Int, shown:Int):EditorList
 	};
 }
 
-/** Place the name, the close button, the two tabs, and the room below them. */
+/** Place the tabs of a card. Only a character has the tab with its sentences. */
+function editorCardTabs(layout:EditorLayout, speaks:Bool):Array<EditorCardTabPlace> {
+	final card = editorCardPlaces(layout);
+	final left = card.name.x;
+	final top = card.name.y + card.name.height + GAP;
+	final wide = card.body.width;
+	final tabs = speaks ? [ChangeTab, SayTab, RulesTab] : [ChangeTab, RulesTab];
+	final width = Std.int((wide - GAP * (tabs.length - 1)) / tabs.length);
+	return [
+		for (index in 0...tabs.length)
+			{
+				tab: tabs[index],
+				place: area(index == tabs.length - 1 ? left + wide - width : left + index * (width + GAP), top, width, card.name.height)
+			}
+	];
+}
+
+/** Place the controls for one sentence. The preview takes all room that the others leave. */
+function editorSayPlaces(layout:EditorLayout):EditorSayPlaces {
+	final card = editorCardPlaces(layout);
+	final body = card.body;
+	final head = card.name.height;
+	final half = Std.int((body.width - GAP) / 2);
+	final fieldTop = card.rows.y;
+	final buttons = body.y + body.height - head;
+	final previewTop = fieldTop + head + GAP * 2;
+	final size = layout.compact ? 14 : 18;
+	return {
+		previous: card.previous,
+		part: card.part,
+		next: card.next,
+		field: area(body.x, fieldTop, body.width, head),
+		preview: textBox(body.x + GAP, previewTop, body.width - GAP * 2, buttons - GAP - previewTop, size, size + 4, false),
+		add: area(body.x, buttons, half, head),
+		remove: area(body.x + body.width - half, buttons, half, head)
+	};
+}
+
+/** Place the name, the close button, and the room below the tabs. */
 function editorCardPlaces(layout:EditorLayout):EditorCardPlaces {
 	final plate = layout.details;
 	final head = headHeight(layout);
@@ -233,7 +296,6 @@ function editorCardPlaces(layout:EditorLayout):EditorCardPlaces {
 	final top = plate.y + edge;
 	final wide = plate.width - edge * 2;
 	final tabs = top + head + GAP;
-	final tab = Std.int((wide - GAP) / 2);
 	final bodyTop = tabs + head + GAP;
 	final body = area(left, bodyTop, wide, plate.y + plate.height - edge - bodyTop);
 	final pager = layout.compact ? 32 : 36;
@@ -241,8 +303,6 @@ function editorCardPlaces(layout:EditorLayout):EditorCardPlaces {
 	return {
 		name: area(left, top, wide - head - GAP, head),
 		close: area(left + wide - head, top, head, head),
-		change: area(left, tabs, tab, head),
-		rules: area(left + wide - tab, tabs, tab, head),
 		body: body,
 		previous: area(left, bodyTop, PAGER_WIDTH, pager),
 		part: textBox(left + PAGER_WIDTH + GAP, bodyTop + Std.int((pager - size) / 2), wide - (PAGER_WIDTH + GAP) * 2, size, size, size, false),
