@@ -270,6 +270,18 @@ specializations:
 - `none` requires a whole-program proof and permits no `hxrt` header, source,
   define, library, or symbol.
 
+The `minimal` list is wider today than its name suggests. In the feature
+catalog [`runtime/hxrt/features.json`](../runtime/hxrt/features.json), only the
+`exception` feature has `minimalAllowed` set to `false`. So a `metal` build
+with its default `minimal` policy still accepts the garbage collector and the
+other helpers that allocate memory. It warns at each source position that needs
+one, but it does not refuse them.
+[ADR 0001](adr/0001-direct-c-and-selective-runtime.md) asks for more: it also
+names tracing collection and broad dynamic dispatch as refused. The decision to
+enforce that rule or to change it is open and owned by Beads task
+`haxe_c-oogu.134`. Until then, use `-D hxc_runtime=none` when a build must
+prove that it needs no runtime helper at all.
+
 Runtime diagnostics do not change generated behavior:
 
 - `off` keeps evidence only in `hxc.runtime-plan.json`;
@@ -280,10 +292,15 @@ Transitive dependencies remain report entries rather than separate warnings.
 Policy violations are always errors. See
 [ADR 0001](adr/0001-direct-c-and-selective-runtime.md).
 
-The current generated-Haxe runtime selection is deliberately narrower than the
-configuration surface: only compiler-known String literals passed to hosted
-`Sys.println` or default `trace` request `io`. Portable defaults report one
-summary; metal defaults warn once per source root; `off` stays silent. `none`
+Generated Haxe programs select runtime features one by one, and only the ones
+that they need. The checked-in plan of the hello example
+([`hxc.runtime-plan.json`](../examples/hello/expected/hxc.runtime-plan.json))
+selects four features for one `Sys.println`. The plan of the playable Caxecraft
+build
+([`hxc.runtime-plan.json`](../examples/caxecraft/expected/playable/hxc.runtime-plan.json))
+selects 21, among them `array`, `string`, `bytes`, and `gc`. The
+[capability table](capabilities.md) names the limit of each one. Portable
+defaults report one summary; metal defaults warn once per source root; `off` stays silent. `none`
 rejects all source requirements with one sorted `HXC2000` that retains each
 operation, typed surface, source span, dependency chain, and available
 alternative. The rejection occurs before any artifact or native-link step.

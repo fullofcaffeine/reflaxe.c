@@ -145,6 +145,13 @@ int loot_total(int count) {
 }
 ```
 
+One difference does not show in the token count. In Haxe, the `switch` must
+handle every kind of `Loot`. Add a new kind, forget it in `value`, and the Haxe
+compiler stops the build with `Unmatched patterns` and the name of the missing
+kind. In C, the same mistake is not an error. GCC and Clang can warn about it
+(`-Wswitch`, a part of `-Wall`), but the program still builds, and the function
+above then returns 0 for the new kind.
+
 ## Job queue
 
 Haxe:
@@ -311,3 +318,29 @@ uint32_t checksum(uint32_t count) {
 	return hash;
 }
 ```
+
+## reflaxe.c next to hxcpp
+
+[hxcpp](https://github.com/HaxeFoundation/hxcpp) is the Haxe compiler for C++.
+It is mature, and it shows that Haxe can be a serious language for native
+programs. reflaxe.c does not try to replace it. The two aim at different
+things. The last column says what reflaxe.c can show today; its states come
+from the [capability table](capabilities.md). We have not measured one
+compiler against the other.
+
+| Subject | hxcpp | reflaxe.c: the goal | reflaxe.c: today |
+| --- | --- | --- | --- |
+| Language of the output | C++ with the hxcpp runtime | C11 that a person can read | Works for a bounded part of Haxe. Extra variables and checks still make the C longer than handwritten C. |
+| C libraries | Usually direct, because C++ can include C headers | Typed Haxe declarations that use the C header directly | Works for the declaration forms that the [typed C guide](typed-c-authoring.md) lists. |
+| C++ libraries | The natural choice | Not a goal. A C++ library first needs a C wrapper (`extern "C"`). | You write that wrapper yourself. |
+| Programs with no runtime | Not its main contract | `-D hxc_runtime=none` proves that a program needs no runtime helper | Works: the build fails if the program needs one. |
+| A C interface that other languages can call | The C++ object model, with options for a C interface | Generated public headers with a stable interface | Not started. No public header is generated. |
+| Small devices without an operating system | Possible; depends on the runtime and the tools | A tested build for such devices | Not validated. No platform has a support promise yet. |
+| Layout, ownership, and calling rules of C | Uses the mechanisms of C++ | Stated in Haxe types under `c.*` | Partly: see the typed C guide. |
+| Speed and size | We have no comparison | Close to handwritten C | Not measured. We make no claim. |
+| Maturity | Mature | A supported release | Experimental. There is no supported release. |
+
+Choose hxcpp when you need C++ libraries or a mature compiler. Look at
+reflaxe.c when you want to read and own the C, to link C libraries directly, or
+to prove that a program needs no runtime, and when you can accept an
+experiment.

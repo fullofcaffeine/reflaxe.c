@@ -17,6 +17,8 @@ POLICY_FILES = (
     "SECURITY.md",
     "AGENTS.md",
     "README.md",
+    "docs/README.md",
+    "docs/testing.md",
     "docs/PRD.md",
 )
 

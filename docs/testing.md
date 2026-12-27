@@ -810,6 +810,61 @@ as an assertion. Examples may have broader product narratives, but reusable
 compiler regressions belong in a focused fixture when that produces a smaller,
 more diagnostic proof.
 
+## Run one suite directly
+
+`npm test` runs everything. When you work on one layer, run its suite alone.
+First check the tools, then choose from the list:
+
+```sh
+python3 scripts/ci/check_toolchain.py --require-tools
+
+python3 test/all_sources/run.py
+python3 test/bootstrap/run.py
+python3 test/typed_c/run.py
+python3 test/typed_ast/run.py
+python3 test/c_ast/run.py
+python3 test/declaration_plan/run.py
+python3 test/symbol_registry/run.py
+python3 test/runtime/runtime-feature-graph/run.py
+python3 test/hxc_ir/run.py
+python3 test/stdlib_ledger/run.py
+python3 test/body_lowering/run.py
+python3 test/function_lowering/run.py
+python3 test/evaluation_order/run.py
+python3 examples/hello/run.py
+python3 scripts/ci/runtime_smoke.py
+```
+
+These policy checks compile nothing, so they are fast:
+
+```sh
+python3 scripts/beads/validate_plan.py --json
+python3 scripts/beads/bootstrap.py --json
+jq empty docs/specs/*.json .haxerc haxelib.json package.json package-lock.json
+python3 scripts/ci/check_fixture_policy.py
+python3 scripts/ci/check_capability_manifest.py
+python3 scripts/ci/check_typed_boundaries.py
+python3 scripts/test/snapshots.py --catalog-check
+python3 scripts/ci/check_license_policy.py
+python3 scripts/ci/check_governance_policy.py
+```
+
+One snapshot command is slow, because it renders every registered artifact
+again. Expect several minutes:
+
+```sh
+python3 scripts/test/snapshots.py --check
+```
+
+The catalog check is the fast integrated ownership proof after focused suites;
+the full check independently re-renders all registered artifacts when snapshot
+infrastructure changes and in the scheduled/manual cold workflow. For bounded
+local concurrency with ordered logs, use `npm run test:toolchain:parallel`
+(four workers on an idle 8+ CPU host, automatically fewer when the host is
+busy). An explicit `--jobs 1..4` still wins. See
+[test feedback-loop performance](test-performance.md) for the exact
+resource and safe-resume rules.
+
 ## Policy validation
 
 Run:

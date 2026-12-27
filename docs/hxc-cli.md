@@ -8,6 +8,19 @@ Product commands such as `build`, `run`, and `doctor` are recognized but fail
 as unavailable until their separate implementation tasks land. Direct Haxe
 and HXML invocation remains authoritative.
 
+## Why this command exists
+
+A C project needs several tools: a C compiler, build files, headers, binding
+generators, and reports about the binary interface. `hxc` exists to drive
+those tools together. Haxe and Reflaxe do not need a wrapper command.
+
+So `hxc` is optional. No application and no direct compiler build may depend
+on it, and it does not replace the Haxe compiler. The
+[architecture overview](architecture.md#cli-bootstrap-boundary) explains how
+the command is built and why it can always be rebuilt without itself.
+
+## Run it
+
 Run the development entry point through Haxe Eval:
 
 ```sh

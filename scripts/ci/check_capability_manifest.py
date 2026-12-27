@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = "docs/specs/bootstrap-inventory.json"
 SCHEMA_PATH = "docs/specs/bootstrap-inventory.schema.json"
 README_PATH = "README.md"
+CAPABILITIES_PATH = "docs/capabilities.md"
+# The front page is an invitation that a visitor reads in a few minutes.
+# 945 words of visible text today (code blocks do not count), plus room for
+# one more Caxecraft section of about 100 words with four pictures.
+README_WORD_LIMIT = 1100
+# A paragraph this long that is also in docs/ was copied, not linked.
+README_DUPLICATE_PARAGRAPH_CHARS = 200
+# The one status fact that the short front page must always say.
+README_REQUIRED_STATUS = "no supported release"
 PLAN_PATH = "docs/specs/beads-plan.json"
 BEGIN_MARKER = "<!-- BEGIN GENERATED BOOTSTRAP CAPABILITIES -->"
 END_MARKER = "<!-- END GENERATED BOOTSTRAP CAPABILITIES -->"
@@ -78,7 +87,7 @@ REQUIRED_CAPABILITIES = frozenset(
         "target-activation",
     )
 )
-FORBIDDEN_README_CLAIMS = (
+FORBIDDEN_PRODUCT_CLAIMS = (
     "is production-ready",
     "is production ready",
     "fully supported standard library",
@@ -488,7 +497,7 @@ def validate_schema_contract(schema: dict[str, object], errors: list[str]) -> No
         errors.append(str(error))
 
 
-def render_readme(manifest: Manifest) -> str:
+def render_capabilities(manifest: Manifest) -> str:
     definitions = dict(manifest.status_definitions)
     counts = {
         status: sum(1 for capability in manifest.capabilities if capability.status == status)
@@ -498,7 +507,7 @@ def render_readme(manifest: Manifest) -> str:
         BEGIN_MARKER,
         (
             "> Generated from "
-            "[`docs/specs/bootstrap-inventory.json`](docs/specs/bootstrap-inventory.json) "
+            "[`docs/specs/bootstrap-inventory.json`](specs/bootstrap-inventory.json) "
             "by `scripts/ci/check_capability_manifest.py`; edit the manifest, not this block."
         ),
         "",
@@ -548,7 +557,7 @@ def find_generated_block(text: str, errors: list[str]) -> str:
     end_count = text.count(END_MARKER)
     if begin_count != 1 or end_count != 1:
         errors.append(
-            f"{README_PATH} must contain exactly one generated capability block"
+            f"{CAPABILITIES_PATH} must contain exactly one generated capability block"
         )
         return ""
     begin = text.index(BEGIN_MARKER)
@@ -562,6 +571,150 @@ def without_generated_block(text: str) -> str:
     begin = text.index(BEGIN_MARKER)
     end = text.index(END_MARKER, begin) + len(END_MARKER)
     return text[:begin] + text[end:]
+
+
+INLINE_LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+REFERENCE_LINK = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?([^\s>]+)>?", re.MULTILINE)
+HTML_LINK = re.compile(r"(?:href|src|srcset)=\"([^\"\s]+)")
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
+HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*\s*$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def without_code_blocks(text: str) -> str:
+    """Remove fenced code blocks; a block ends at a fence at least as long."""
+    result: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        match = FENCE.match(line)
+        if fence:
+            if match and match.group(1).startswith(fence) and not line.strip(" `~"):
+                fence = ""
+        elif match:
+            fence = match.group(1)
+        else:
+            result.append(line)
+    return "\n".join(result)
+
+
+def visible_words(text: str) -> int:
+    """Count the words that a reader of the rendered page reads as prose."""
+    prose = HTML_COMMENT.sub(" ", without_code_blocks(text))
+    prose = REFERENCE_LINK.sub(" ", prose)
+    prose = re.sub(r"\]\([^)]*\)", "]", prose)
+    prose = re.sub(r"<[^>]+>", " ", prose)
+    return len(re.findall(r"[A-Za-z0-9][\w'.-]*", prose))
+
+
+def heading_anchors(text: str) -> set[str]:
+    """Return the anchors that GitHub makes for the headings of a document."""
+    anchors: set[str] = set()
+    for line in without_code_blocks(text).splitlines():
+        match = HEADING.match(line)
+        if match is None:
+            continue
+        title = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", match.group(1)).lower()
+        base = re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
+        anchor = base
+        count = 0
+        while anchor in anchors:
+            count += 1
+            anchor = f"{base}-{count}"
+        anchors.add(anchor)
+    return anchors
+
+
+def exists_with_exact_case(root: Path, relative: PurePosixPath) -> bool:
+    """Check a path name by name, so `Docs/x.md` fails on every file system."""
+    current = root
+    for part in relative.parts:
+        try:
+            if part not in {entry.name for entry in current.iterdir()}:
+                return False
+        except OSError:
+            return False
+        current = current / part
+    return True
+
+
+def validate_front_page(root: Path, readme: str, errors: list[str]) -> None:
+    """Keep README.md a short front page whose detail lives under docs/.
+
+    The capability table and a contributor manual once stood in README.md and
+    made it too long to read. Four plain rules stop that from coming back: a
+    budget of visible words, the sentence that there is no supported release,
+    links that work, and no paragraph that is also in docs/. There is no
+    switch to skip a rule. If the budget is wrong, change README_WORD_LIMIT
+    and its reason in a reviewed commit.
+
+    This is not a Markdown parser. It does not see a link whose address
+    contains a space or a parenthesis, an autolink in angle brackets, an HTML
+    attribute in single quotes, an anchor that is not a heading, an anchor on
+    a folder link, or a copied paragraph after someone changed one word of it.
+    It also treats a code block inside a list or a quote as ordinary text.
+    """
+    words = visible_words(readme)
+    if words > README_WORD_LIMIT:
+        errors.append(
+            f"{README_PATH} has {words} words of visible text; the front page "
+            f"budget is {README_WORD_LIMIT}. Keep it a short invitation: move "
+            "technical text to the document under docs/ that owns the subject "
+            "(see docs/README.md) and link to it."
+        )
+    if README_REQUIRED_STATUS not in " ".join(readme.lower().split()):
+        errors.append(
+            f"{README_PATH} must say that there is {README_REQUIRED_STATUS}"
+        )
+    if f"]({CAPABILITIES_PATH})" not in readme:
+        errors.append(f"{README_PATH} must link to {CAPABILITIES_PATH}")
+
+    linked_text = INLINE_CODE.sub(" ", HTML_COMMENT.sub(" ", without_code_blocks(readme)))
+    targets = [
+        match.group(1)
+        for pattern in (INLINE_LINK, REFERENCE_LINK, HTML_LINK)
+        for match in pattern.finditer(linked_text)
+    ]
+    for target in targets:
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target):
+            continue
+        path_text, _, anchor = target.partition("#")
+        relative = PurePosixPath(path_text) if path_text else PurePosixPath(README_PATH)
+        if ".." in relative.parts or not exists_with_exact_case(root, relative):
+            errors.append(f"{README_PATH} links to a missing file: {target}")
+            continue
+        if not anchor or relative.suffix != ".md":
+            continue
+        try:
+            linked = readme if not path_text else (root / relative).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            errors.append(f"cannot read {path_text}: {error}")
+            continue
+        if anchor not in heading_anchors(linked):
+            errors.append(f"{README_PATH} links to a missing heading: {target}")
+
+    long_paragraphs = [
+        paragraph
+        for paragraph in (
+            " ".join(block.split())
+            for block in re.split(r"\n\s*\n", readme)
+            if not block.lstrip().startswith("#")
+        )
+        if len(paragraph) > README_DUPLICATE_PARAGRAPH_CHARS
+    ]
+    for document in sorted((root / "docs").rglob("*.md")):
+        try:
+            text = " ".join(document.read_text(encoding="utf-8").split())
+        except (OSError, UnicodeError) as error:
+            errors.append(f"cannot read {document.relative_to(root)}: {error}")
+            continue
+        for paragraph in long_paragraphs:
+            if paragraph in text:
+                errors.append(
+                    f"{README_PATH} repeats a paragraph of "
+                    f"{document.relative_to(root).as_posix()}; keep it in one "
+                    f"place and link to it: {paragraph[:60]}..."
+                )
 
 
 def validate(root: Path, manifest: Manifest) -> list[str]:
@@ -728,21 +881,31 @@ def validate(root: Path, manifest: Manifest) -> list[str]:
     ):
         errors.append("hxc-doctor capability and doctor contract disagree")
     try:
+        capabilities = (root / CAPABILITIES_PATH).read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        errors.append(f"cannot read {CAPABILITIES_PATH}: {error}")
+        capabilities = ""
+    actual_block = find_generated_block(capabilities, errors)
+    expected_block = render_capabilities(manifest)
+    if actual_block and actual_block != expected_block:
+        errors.append(
+            f"{CAPABILITIES_PATH} capability block drifted; run "
+            "python3 scripts/ci/check_capability_manifest.py --write-capabilities"
+        )
+    try:
         readme = (root / README_PATH).read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
         errors.append(f"cannot read {README_PATH}: {error}")
         readme = ""
-    actual_block = find_generated_block(readme, errors)
-    expected_block = render_readme(manifest)
-    if actual_block and actual_block != expected_block:
-        errors.append(
-            f"{README_PATH} capability block drifted; run "
-            "python3 scripts/ci/check_capability_manifest.py --write-readme"
-        )
-    readme_claim_text = without_generated_block(readme).lower()
-    for forbidden in FORBIDDEN_README_CLAIMS:
-        if forbidden in readme_claim_text:
-            errors.append(f"{README_PATH} contains premature claim: {forbidden}")
+    validate_front_page(root, readme, errors)
+    for path, text in (
+        (README_PATH, readme),
+        (CAPABILITIES_PATH, without_generated_block(capabilities)),
+    ):
+        lowered = text.lower()
+        for forbidden in FORBIDDEN_PRODUCT_CLAIMS:
+            if forbidden in lowered:
+                errors.append(f"{path} contains premature claim: {forbidden}")
 
     try:
         prd = (root / "docs/PRD.md").read_text(encoding="utf-8")
@@ -775,29 +938,19 @@ def validate(root: Path, manifest: Manifest) -> list[str]:
     return errors
 
 
-def update_readme(root: Path, manifest: Manifest) -> None:
-    path = root / README_PATH
+def update_capabilities(root: Path, manifest: Manifest) -> None:
+    path = root / CAPABILITIES_PATH
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
-        raise ContractError(f"cannot read {README_PATH}: {error}") from error
-    block = render_readme(manifest)
-    if text.count(BEGIN_MARKER) == 1 and text.count(END_MARKER) == 1:
-        begin = text.index(BEGIN_MARKER)
-        end = text.index(END_MARKER, begin) + len(END_MARKER)
-        updated = text[:begin] + block + text[end:]
-    elif BEGIN_MARKER not in text and END_MARKER not in text:
-        heading = "## What exists today\n"
-        next_heading = "\n## Explore the scaffold"
-        if heading not in text or next_heading not in text:
-            raise ContractError(
-                f"{README_PATH} lacks the expected What exists today section"
-            )
-        start = text.index(heading) + len(heading)
-        end = text.index(next_heading, start)
-        updated = text[:start] + "\n" + block + "\n" + text[end:]
-    else:
-        raise ContractError(f"{README_PATH} contains mismatched generated markers")
+        raise ContractError(f"cannot read {CAPABILITIES_PATH}: {error}") from error
+    if text.count(BEGIN_MARKER) != 1 or text.count(END_MARKER) != 1:
+        raise ContractError(
+            f"{CAPABILITIES_PATH} must contain exactly one generated capability block"
+        )
+    begin = text.index(BEGIN_MARKER)
+    end = text.index(END_MARKER, begin) + len(END_MARKER)
+    updated = text[:begin] + render_capabilities(manifest) + text[end:]
     if updated != text:
         path.write_text(updated, encoding="utf-8")
 
@@ -823,7 +976,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--root", type=Path, default=ROOT)
     result.add_argument("--quiet", action="store_true")
     actions = result.add_mutually_exclusive_group()
-    actions.add_argument("--write-readme", action="store_true")
+    actions.add_argument("--write-capabilities", action="store_true")
     actions.add_argument("--print-doctor-contract", action="store_true")
     return result
 
@@ -833,8 +986,8 @@ def main(arguments: list[str] | None = None) -> int:
     root = options.root.resolve()
     try:
         manifest = load_manifest(root)
-        if options.write_readme:
-            update_readme(root, manifest)
+        if options.write_capabilities:
+            update_capabilities(root, manifest)
         errors = validate(root, manifest)
     except ContractError as error:
         errors = [str(error)]
@@ -858,7 +1011,7 @@ def main(arguments: list[str] | None = None) -> int:
         print(
             "capability-manifest: OK: "
             + ", ".join(f"{status}={counts[status]}" for status in STATUS_ORDER)
-            + "; README derived; hxc doctor explicitly unsupported"
+            + f"; {CAPABILITIES_PATH} derived; hxc doctor explicitly unsupported"
         )
     return 0
 

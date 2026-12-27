@@ -594,22 +594,32 @@ missing-metadata or missing-adapter assumptions.
   the appropriate epic; do not silently expand the issue already claimed.
 - Keep README and capability claims at M0 until executable evidence advances
   the release gate.
+- Keep `README.md` a short front page: what the project is, one example,
+  Caxecraft, an honest state, a quick start, and links. Technical detail,
+  status reports, and command lists belong in the document under `docs/` that
+  owns the subject; [`docs/README.md`](docs/README.md) is the map. When you
+  replace a text, finish the move: give every old part a new place or a reason
+  for its removal in the same change. `npm run test:capabilities` enforces a
+  budget of visible words, the sentence that there is no supported release,
+  working links, and no paragraph that is copied from `docs/`. There is no
+  bypass; change the budget only with a stated reason.
 
 ### Capability and limitation claims
 
 - `docs/specs/bootstrap-inventory.json` is the machine-readable authority for
   what the current checkout implements and what remains unavailable. Keep its
   schema, evidence paths, stable Beads owners, hard claim gates, this policy,
-  and the generated README capability block in one change.
+  and the generated table in
+  [`docs/capabilities.md`](docs/capabilities.md) in one change.
 - Use the four statuses literally. `implemented` means the exact bounded scope
   has executable repository evidence; `scaffold-only` means only a contract,
   seed, fixture, or plan exists; `experimental` means an explicit opt-in
   surface without a support promise; and `unsupported` means absent,
   deliberately fail-closed, or not validated. Never promote a neighboring
   capability from evidence for a narrower one.
-- Regenerate the README block with
-  `python3 scripts/ci/check_capability_manifest.py --write-readme`; do not edit
-  that generated block by hand. Run `npm run test:capabilities` for every
+- Regenerate that table with
+  `python3 scripts/ci/check_capability_manifest.py --write-capabilities`; do
+  not edit that generated block by hand. Run `npm run test:capabilities` for every
   capability, evidence, product-claim, CLI, runtime, stdlib, platform, ABI, or
   release-status change.
 - `hxc doctor` is currently unsupported and has no implementation to invoke.

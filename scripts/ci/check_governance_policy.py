@@ -128,9 +128,25 @@ DOCUMENTS = (
             "[Contributing](CONTRIBUTING.md)",
             "[Security policy](SECURITY.md)",
             "[Agent rules](AGENTS.md)",
-            "python3 scripts/ci/check_governance_policy.py",
-            "docs/typed-boundaries.md",
+            "(docs/README.md)",
         ),
+    ),
+    # The front page is short on purpose, so the documentation map and the
+    # testing guide carry the contributor entry points that it once listed.
+    DocumentContract(
+        "docs/README.md",
+        (),
+        (
+            "(../CONTRIBUTING.md)",
+            "(../SECURITY.md)",
+            "(../AGENTS.md)",
+            "(typed-boundaries.md)",
+        ),
+    ),
+    DocumentContract(
+        "docs/testing.md",
+        (),
+        ("python3 scripts/ci/check_governance_policy.py",),
     ),
     DocumentContract(
         "docs/PRD.md",

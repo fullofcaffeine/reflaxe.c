@@ -173,7 +173,7 @@
       "area": "governance",
       "status": "implemented",
       "disposition": "available",
-      "summary": "A schema-checked M0 product, infrastructure, and limitation inventory drives the README status table.",
+      "summary": "A schema-checked M0 product, infrastructure, and limitation inventory drives the generated capability table.",
       "scope": "The manifest fixes status meanings, evidence paths, ownership, hard claim gates, and future doctor consumption.",
       "evidence": [
         "docs/specs/bootstrap-inventory.schema.json",
@@ -667,7 +667,7 @@
       "area": "compiler",
       "status": "implemented",
       "disposition": "available",
-      "summary": "Schema-21 HxcIR structurally records values, tagged cases, concrete and header-owned nominal types, reachable class/interface layouts, slots and tables, distinct caller-owned class and interface borrows, receiver-tied read-only span returns, call-scoped mutable C-string buffers, exact native dispatch/constants, binary32 rounding/binary64 widening, strings, ordering, control flow, failures, cleanup, managed roots, unmanaged branch carriers, managed-enum ownership joins, and runtime intent.",
+      "summary": "Schema-28 HxcIR structurally records values, tagged cases, concrete and header-owned nominal types, reachable class/interface layouts, slots and tables, distinct caller-owned class and interface borrows, receiver-tied read-only span returns, call-scoped mutable C-string buffers, exact native dispatch/constants, binary32 rounding/binary64 widening, strings, ordering, control flow, failures, cleanup, managed roots, unmanaged branch carriers, managed-enum ownership joins, and runtime intent.",
       "scope": "The validator and deterministic dumper cover the semantic core consumed by the admitted primitive, Float32, fixed-array/span, aggregate, concrete class-reference, bounded constructor, closed-world class/interface dispatch, bounded enum, literal-output, managed Array, haxe.io.Bytes, collector-root, and direct-C-import lowering slices. Reference-counted managed enum conditionals explicitly declare an empty carrier, move a fresh owner or retain a borrowed arm, and move one joined owner onward. A tagged enum with collector-managed class payloads instead uses a zero-initialized direct carrier whose exact tag-aware root paths keep only the selected payload live. A receiver-tied read-only span return names its exact fixed-array field origin and remains legal only through one matching direct call.",
       "evidence": [
         "docs/hxc-ir.md",
