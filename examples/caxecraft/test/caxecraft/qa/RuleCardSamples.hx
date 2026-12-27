@@ -2,7 +2,9 @@ package caxecraft.qa;
 
 import caxecraft.editor.EditorRuleCards.EditorRuleCard;
 import caxecraft.editor.EditorRuleCards.EditorRuleCardText;
+import caxecraft.editor.EditorRuleCards.EditorRuleLoss;
 import caxecraft.editor.EditorRuleCards.EditorRulePart;
+import caxecraft.editor.EditorRuleCards.EditorRuleValue;
 import caxecraft.editor.EditorRuleCards.EditorRuleWord;
 import caxecraft.scenario.ContentId;
 
@@ -25,8 +27,8 @@ function sampleRuleStarts(name:String, item:ContentId):Array<EditorRuleCard>
 			SentenceCard(LeaveMessage, [LevelText(name)]),
 			SentenceCard(DefeatMessage, [LevelText(name)]),
 			SentenceCard(CollectMessage, [ItemName(item)]),
-			GoneCard(false),
-			GoneCard(true)
+			GoneCard(LostThing),
+			GoneCard(LostInText)
 		])
 			sampleCard(WhenWord, EventPart, text)
 	];
@@ -38,8 +40,8 @@ function sampleRuleConditions(name:String, item:ContentId):Array<EditorRuleCard>
 		SentenceCard(HaveItemsMessage, [ItemName(item), Amount(9999)]),
 		SentenceCard(GoalActiveMessage, [LevelText(name)]),
 		SentenceCard(GoalDoneMessage, [LevelText(name)]),
-		GoneCard(false),
-		GoneCard(true)
+		GoneCard(LostThing),
+		GoneCard(LostInText)
 	];
 	for (state in sampleStates())
 		texts.push(StateCard(name, state, false));
@@ -60,12 +62,82 @@ function sampleRuleActions(name:String, item:ContentId):Array<EditorRuleCard> {
 		SentenceCard(GetItemsMessage, [ItemName(item), Amount(9999)]),
 		SentenceCard(AppearsMessage, [LevelText(name)]),
 		SentenceCard(DisappearsMessage, [LevelText(name)]),
-		GoneCard(false),
-		GoneCard(true)
+		GoneCard(LostThing),
+		GoneCard(LostWords),
+		GoneCard(LostInText)
 	];
 	for (state in sampleStates())
 		texts.push(StateCard(name, state, true));
 	return [for (text in texts) sampleCard(ThenWord, ActionPart(0), text)];
+}
+
+/** Every part that only the text can change, with the longest word in front of it. */
+function sampleRuleTexts(name:String, item:ContentId):Array<EditorRuleCard> {
+	final named:EditorRuleValue = LevelText(name);
+	final starts:Array<EditorRuleCardText> = [
+		AsTextCard(NoteChangesMessage, [named]),
+		AsTextCard(GoalChangesMessage, [named]),
+		AsTextCard(BlockChangesMessage, [named]),
+		AsTextCard(UseItemMessage, [ItemName(item)]),
+		AsTextCard(SignalComesMessage, [named]),
+		AsTextCard(ClockRingsMessage, [named]),
+		AsTextCard(LevelBeginsMessage, []),
+		AsTextCard(ExitUsedMessage, [named])
+	];
+	final conditions:Array<EditorRuleCardText> = [
+		AsTextCard(AlwaysTrueMessage, []),
+		AsTextCard(AllTrueMessage, [Amount(64)]),
+		AsTextCard(NotAllTrueMessage, [Amount(64)]),
+		AsTextCard(OneTrueMessage, [Amount(64)]),
+		AsTextCard(NoneTrueMessage, [Amount(64)]),
+		AsTextCard(NotSoMessage, []),
+		AsTextCard(RemembersMessage, [named]),
+		AsTextCard(NotRemembersMessage, [named]),
+		AsTextCard(RemembersAsMessage, [named, named]),
+		AsTextCard(CountIsMessage, [named, Amount(9999)]),
+		AsTextCard(CountIsNotMessage, [named, Amount(9999)]),
+		AsTextCard(CountUnderMessage, [named, Amount(9999)]),
+		AsTextCard(CountUpToMessage, [named, Amount(9999)]),
+		AsTextCard(CountOverMessage, [named, Amount(9999)]),
+		AsTextCard(CountFromMessage, [named, Amount(9999)]),
+		AsTextCard(NotLikeThisMessage, [named, named]),
+		AsTextCard(OtherStateMessage, [named, named]),
+		AsTextCard(HaveNotMessage, [ItemName(item)]),
+		AsTextCard(NumberHeldMessage, [named, ItemName(item)]),
+		AsTextCard(GoalSecretMessage, [named]),
+		AsTextCard(GoalFailedMessage, [named]),
+		AsTextCard(NearMessage, [named, named]),
+		AsTextCard(BuildModeMessage, []),
+		AsTextCard(AdventureModeMessage, []),
+		AsTextCard(DidItMessage, [named]),
+		AsTextCard(PlayerDidItMessage, []),
+		AsTextCard(RushedMessage, []),
+		AsTextCard(NotRushedMessage, [])
+	];
+	final actions:Array<EditorRuleCardText> = [
+		AsTextCard(JournalMessage, [named]),
+		AsTextCard(RememberMessage, [named]),
+		AsTextCard(ForgetMessage, [named]),
+		AsTextCard(RememberAsMessage, [named, named]),
+		AsTextCard(SetCountMessage, [named, Amount(9999)]),
+		AsTextCard(AddCountMessage, [named, LevelText("-9999")]),
+		AsTextCard(OtherGetsMessage, [named, ItemName(item), Amount(9999)]),
+		AsTextCard(OtherLosesMessage, [named, ItemName(item), Amount(9999)]),
+		AsTextCard(LoseItemMessage, [ItemName(item), Amount(9999)]),
+		AsTextCard(CheckpointMessage, [named]),
+		AsTextCard(HideGoalMessage, [named]),
+		AsTextCard(FailGoalMessage, [named]),
+		AsTextCard(EffectMessage, []),
+		AsTextCard(SendSignalMessage, [named]),
+		AsTextCard(LaterMessage, [LevelText("9999.95")]),
+		AsTextCard(StepsMessage, [named]),
+		AsTextCard(ChanceMessage, [Amount(64)])
+	];
+	return [
+		for (text in starts)
+			sampleCard(WhenWord, EventPart, text)
+	].concat([for (text in conditions) sampleCard(OnlyIfWord, ConditionPart(null), text)])
+		.concat([for (text in actions) sampleCard(ThenWord, ActionPart(0), text)]);
 }
 
 /** The states of the base pack, and one that has no words of its own. */

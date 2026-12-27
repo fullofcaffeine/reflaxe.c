@@ -40,12 +40,12 @@ import raylib.Rectangle;
 /** The canonical card address currently shown by the library modal. */
 enum CaxecraftFlowCardPanelTarget {
 	NoFlowCardPanel;
-	WhenFlowCardPanel(zone:ScenarioId, rule:ScenarioId);
-	IfFlowCardPanel(zone:ScenarioId, rule:ScenarioId);
-	DoFlowCardPanel(zone:ScenarioId, rule:ScenarioId, actionIndex:Int);
-	InsertDoFlowCardPanel(zone:ScenarioId, rule:ScenarioId, actionIndex:Int);
-	NestedIfFlowCardPanel(zone:ScenarioId, rule:ScenarioId, path:Array<Int>);
-	NestedDoFlowCardPanel(zone:ScenarioId, rule:ScenarioId, parentActionIndex:Int, choiceIndex:Int, actionIndex:Int);
+	WhenFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId);
+	IfFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId);
+	DoFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int);
+	InsertDoFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int);
+	NestedIfFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId, path:Array<Int>);
+	NestedDoFlowCardPanel(zone:Null<ScenarioId>, rule:ScenarioId, parentActionIndex:Int, choiceIndex:Int, actionIndex:Int);
 	SequenceDoFlowCardPanel(sequence:ScenarioId, actionIndex:Int);
 	InsertSequenceDoFlowCardPanel(sequence:ScenarioId, actionIndex:Int);
 }
@@ -54,9 +54,9 @@ enum CaxecraftFlowCardPanelTarget {
 enum CaxecraftFlowCardPanelAction {
 	KeepFlowCardPanel;
 	CloseFlowCardPanel;
-	SelectFlowEvent(zone:ScenarioId, rule:ScenarioId, value:FlowEvent);
-	SelectFlowPredicate(zone:ScenarioId, rule:ScenarioId, path:Null<Array<Int>>, value:FlowPredicate);
-	SelectFlowAction(zone:ScenarioId, rule:ScenarioId, actionIndex:Int, choiceIndex:Int, nestedActionIndex:Int, insert:Bool, value:FlowAction);
+	SelectFlowEvent(zone:Null<ScenarioId>, rule:ScenarioId, value:FlowEvent);
+	SelectFlowPredicate(zone:Null<ScenarioId>, rule:ScenarioId, path:Null<Array<Int>>, value:FlowPredicate);
+	SelectFlowAction(zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int, choiceIndex:Int, nestedActionIndex:Int, insert:Bool, value:FlowAction);
 	SelectFlowSequenceAction(sequence:ScenarioId, actionIndex:Int, insert:Bool, value:FlowAction);
 }
 
@@ -70,15 +70,15 @@ private enum FlowCardFamilyIcon {
 /** One revision-bound document reference shown by the second modal. */
 enum CaxecraftFlowDocumentPanelTarget {
 	NoFlowDocumentPanel;
-	FlowDocumentPanel(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole, revision:Int);
+	FlowDocumentPanel(zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole, revision:Int);
 }
 
 /** One document-picker result returned without mutating screen state. */
 enum CaxecraftFlowDocumentPanelAction {
 	KeepFlowDocumentPanel;
 	CloseFlowDocumentPanel;
-	SelectFlowDocumentReference(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole, revision:Int,
-		value:ScenarioId);
+	SelectFlowDocumentReference(zone:Null<ScenarioId>, rule:ScenarioId, card:EditorFlowCardAddress, referenceIndex:Int, role:EditorFlowReferenceRole,
+		revision:Int, value:ScenarioId);
 }
 
 /** True while one card-library address owns the modal. */
@@ -174,7 +174,7 @@ function flowDocumentPanelActionAt(target:CaxecraftFlowDocumentPanelTarget, draf
 }
 
 /** Resolve one root or nested predicate row without duplicating registry facts. */
-private function predicatePanelAction(zone:ScenarioId, rule:ScenarioId, path:Null<Array<Int>>, draft:Scenario, content:EditorFlowContentChoices,
+private function predicatePanelAction(zone:Null<ScenarioId>, rule:ScenarioId, path:Null<Array<Int>>, draft:Scenario, content:EditorFlowContentChoices,
 		selection:Int):CaxecraftFlowCardPanelAction {
 	final current = findRule(draft, rule);
 	if (current == null)
@@ -189,7 +189,7 @@ private function predicatePanelAction(zone:ScenarioId, rule:ScenarioId, path:Nul
 }
 
 /** Resolve one top-level or weighted action row from the executable registry. */
-private function actionPanelAction(zone:ScenarioId, rule:ScenarioId, actionIndex:Int, choiceIndex:Int, nestedActionIndex:Int, insert:Bool, nested:Bool,
+private function actionPanelAction(zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int, choiceIndex:Int, nestedActionIndex:Int, insert:Bool, nested:Bool,
 		draft:Scenario, content:EditorFlowContentChoices, selection:Int):CaxecraftFlowCardPanelAction {
 	final choices = actionCardChoices(draft, rule, content, nested);
 	if (selection >= choices.length)
@@ -278,7 +278,7 @@ function drawFlowDocumentPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:Local
 }
 
 /** Draw one complete value for each canonical event descriptor. */
-private function drawEventRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, draft:Scenario,
+private function drawEventRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, draft:Scenario,
 		content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int, width:Int):CaxecraftFlowCardPanelAction {
 	final choices = eventCardChoices(draft, content);
 	final start = paletteWindowStart(selection, choices.length, visibleRows);
@@ -298,7 +298,7 @@ private function drawEventRows(ui:UiText, catalog:RuntimeUiCatalog, locale:Local
 }
 
 /** Draw one complete value for each canonical predicate descriptor. */
-private function drawPredicateRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, path:Null<Array<Int>>,
+private function drawPredicateRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, path:Null<Array<Int>>,
 		event:FlowEvent, draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int,
 		width:Int):CaxecraftFlowCardPanelAction {
 	final choices = predicateCardChoices(draft, event, content);
@@ -319,9 +319,9 @@ private function drawPredicateRows(ui:UiText, catalog:RuntimeUiCatalog, locale:L
 }
 
 /** Draw top-level or weighted-branch actions from one registry. */
-private function drawActionRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:ScenarioId, rule:ScenarioId, actionIndex:Int, choiceIndex:Int,
-		nestedActionIndex:Int, insert:Bool, draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int,
-		width:Int):CaxecraftFlowCardPanelAction {
+private function drawActionRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int,
+		choiceIndex:Int, nestedActionIndex:Int, insert:Bool, draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int,
+		top:Int, width:Int):CaxecraftFlowCardPanelAction {
 	final nested = choiceIndex >= 0;
 	final choices = actionCardChoices(draft, rule, content, nested);
 	final start = paletteWindowStart(selection, choices.length, visibleRows);

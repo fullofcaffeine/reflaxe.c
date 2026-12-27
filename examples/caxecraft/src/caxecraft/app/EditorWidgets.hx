@@ -286,6 +286,7 @@ function editorRuleActionText(catalog:RuntimeUiCatalog, locale:LocaleCursor, act
 	return switch action {
 		case ChangeCard: catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []);
 		case ChooseTarget: catalog.format(locale, EditorRuleMessage.ChooseMessage.messageId(), []);
+		case ChangeWords | WriteNewWords: catalog.format(locale, EditorRuleMessage.ChangeWordsMessage.messageId(), []);
 		case OpenRuleText: catalog.text(locale, UiMessage.EditorText);
 		case MoveCardUp: "^";
 		case MoveCardDown: "v";

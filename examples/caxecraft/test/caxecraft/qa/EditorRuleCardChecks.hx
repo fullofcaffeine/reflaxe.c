@@ -12,6 +12,10 @@ import caxecraft.app.EditorPlate.editorRuleMarkShows;
 import caxecraft.app.EditorPlate.editorRuleRoom;
 import caxecraft.app.EditorPlate.editorRuleRowHeight;
 import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.editorOtherRuleRows;
+import caxecraft.app.EditorPlate.EditorRuleRow;
+import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
+import caxecraft.scenario.ScenarioObject;
 import caxecraft.editor.EditorFlowAuthoring.applyFlowDocumentPick;
 import caxecraft.editor.EditorFlowAuthoring.applyFlowWorldPick;
 import caxecraft.editor.EditorFlowAuthoring.editFlowCard;
@@ -72,6 +76,7 @@ function checkRuleCards():Int {
 	final catalog = readCatalog();
 	final checks = checkWords(catalog) + checkNames() + checkConditions() + checkRepeats(catalog);
 	checkShippedRules(catalog);
+	checkEveryRuleHasOnePage();
 	final fixture = readLevel("scenarios/first-playable/map.caxemap");
 	checkOrder(fixture);
 	checkMissingTargets(fixture);
@@ -79,7 +84,8 @@ function checkRuleCards():Int {
 	checkGoneInsideText(fixture);
 	checkOtherOwner(fixture);
 	checkMarkShows(fixture);
-	return checks + 7;
+	checkDeletedThings(fixture);
+	return checks + 9;
 }
 
 private final EN = new LocaleId("en");
@@ -163,7 +169,7 @@ private function checkSentence(card:EditorRuleCard, catalog:RuntimeUiCatalog, lo
 	for (longest in editorRuleNameLengths()) {
 		final text = editorRuleCardText(card, catalog, locale, longest);
 		require(text.length > 0 && text.indexOf("{") < 0, '$place: a card has no sentence');
-		require(card.text.match(AsTextCard(_)) || text.indexOf("caxecraft:") < 0, '$place: a card shows a technical name: $text');
+		require(text.indexOf("caxecraft:") < 0, '$place: a card shows a technical name: $text');
 	}
 	switch card.text {
 		case StateCard(_, state, changes):
@@ -171,6 +177,81 @@ private function checkSentence(card:EditorRuleCard, catalog:RuntimeUiCatalog, lo
 			require(catalog.hasTemplate(editorRuleStateMessage(state, changes)), '$place: the state $state has no words');
 		case _:
 	}
+}
+
+/**
+	Every shipped rule stands on the Rules side of a thing or on the page of the other rules.
+
+	Never neither, because nobody could reach it then, and never both, because it would look
+	like two rules. The rows of the screen itself are the evidence.
+**/
+private function checkEveryRuleHasOnePage():Void {
+	var others = 0;
+	for (path in shippedLevels())
+		others += requireOnePage(readLevel(path), path);
+	require(others > 0, "no shipped rule waits for something else than a thing, so this check proves nothing");
+}
+
+/** Check the pages of one level, and return how many rules no thing shows. */
+private function requireOnePage(level:Scenario, place:String):Int {
+	final sentences = editorRuleSentences(level, EN);
+	final atThings = [for (_ in sentences) 0];
+	final atOthers = [for (_ in sentences) 0];
+	for (object in level.objects)
+		countHeads(editorRuleRows(object.id, false, sentences, [], 0, false, null), atThings);
+	final rows = editorOtherRuleRows(sentences, null);
+	countHeads(rows, atOthers);
+	var others = 0;
+	for (index in 0...sentences.length) {
+		final name = sentences[index].rule.ruleId.text();
+		require((atThings[index] > 0) != (atOthers[index] > 0) && atOthers[index] < 2, '$place $name: a rule has no page, or two');
+		others += atOthers[index];
+	}
+	for (layout in [editorLayout(800, 450), editorLayout(1280, 720)]) {
+		var next = 0;
+		final parts = others == 0 ? [] : editorRowParts(rows, layout);
+		for (part in parts) {
+			require(part.first == next, '$place: the other rules lose or repeat a row');
+			next += part.count;
+		}
+		require(next == rows.length, '$place: the last of the other rules does not show');
+	}
+	return others;
+}
+
+private function countHeads(rows:Array<EditorRuleRow>, counts:Array<Int>):Void
+	for (row in rows)
+		switch row {
+			case RuleHeadRow(rule, _):
+				counts[rule]++;
+			case _:
+		}
+
+/** Delete each thing as the editor does. A rule that stays is still on exactly one page, and says what is gone. */
+private function checkDeletedThings(level:Scenario):Void {
+	var moved = 0;
+	for (object in level.objects) {
+		final plan = deleteObjectWithConnectedRules(object.id, level);
+		final removed = [
+			for (command in plan.commands)
+				switch command {
+					case RemoveRule(id):
+						id.text();
+					case _:
+						"";
+				}
+		];
+		final rules = [for (rule in level.flow.rules) if (removed.indexOf(rule.id.text()) < 0) rule];
+		final after = withObjects(withRules(level, rules), [for (other in level.objects) if (other.id.text() != object.id.text()) other]);
+		requireOnePage(after, 'without ${object.id.text()}');
+		for (sentence in editorRuleSentences(after, EN))
+			if (sentence.other && flowRuleReferencesObject(sentence.rule, object.id)) {
+				require([for (card in sentence.cards) if (card.text.match(GoneCard(_))) card].length > 0,
+					'${sentence.rule.ruleId.text()}: a rule without its thing looks healthy');
+				moved++;
+			}
+	}
+	require(moved > 0, "no rule lost its last thing, so this check proves nothing");
 }
 
 /** Every row is on exactly one part in both windows, also with the longest card marked. */
@@ -347,7 +428,7 @@ private function checkGoneInsideText(level:Scenario):Void {
 		final rule = withPredicate(base, predicate);
 		final sentence = sentenceOf(withRules(level, [rule]), rule);
 		final card = sentence.cards[1];
-		require(card.text.match(GoneCard(true)) && isRuleCardAsText(card) && editorRuleHasText(sentence),
+		require(card.text.match(GoneCard(LostInText)) && isRuleCardAsText(card) && editorRuleHasText(sentence),
 			"a missing thing hides that its part is written as text");
 		final actions = [for (button in editorRuleBar(editorLayout(800, 450), card)) button.action];
 		require(actions.join(" ") == [ChooseTarget, OpenRuleText, RemoveCard].join(" "), 'a part of text with a missing thing has the buttons $actions');
@@ -361,15 +442,15 @@ private function checkGoneInsideText(level:Scenario):Void {
 	}
 	final alone = withPredicate(base, gone);
 	final plain = sentenceOf(withRules(level, [alone]), alone).cards[1];
-	require(plain.text.match(GoneCard(false)), "a card with words counts as text because its thing is gone");
+	require(plain.text.match(GoneCard(LostThing)), "a card with words counts as text because its thing is gone");
 	final known = editorRuleBar(editorLayout(800, 450), plain);
 	require(known[known.length - 1].action == RemoveCard, "a condition cannot be removed");
 	final silent = withActions(base, [ShowDialogue(new ScenarioId("words.gone"))]);
 	final spoken = sentenceOf(withRules(level, [silent]), silent).cards;
 	final talk = spoken[spoken.length - 1];
-	require(talk.text.match(GoneCard(false)), "a card counts as text because its words are gone");
+	require(talk.text.match(GoneCard(LostWords)), "a card does not say that its words are gone");
 	final buttons = editorRuleBar(editorLayout(800, 450), talk);
-	require(buttons[0].action == ChangeCard && buttons[1].action == ChooseTarget, "a card whose words are gone does not offer Change and Choose");
+	require(buttons[0].action == ChangeCard && buttons[1].action == WriteNewWords, "a card whose words are gone does not offer new words");
 	final empty = withPredicate(base, All([]));
 	require(sentenceOf(withRules(level, [empty]), empty).always, "a rule without a condition card offers no way to add one");
 }
@@ -389,7 +470,8 @@ private function checkOtherOwner(level:Scenario):Void {
 	final rule = withActions(withPredicate(level.flow.rules[0], InventoryHas(other, item, GreaterOrEqual, 1)),
 		[GiveItem(other, item, 1), GiveItem(player, item, 1)]);
 	final cards = sentenceOf(withRules(level, [rule]), rule).cards;
-	require(cards[1].text.match(AsTextCard(_)) && cards[2].text.match(AsTextCard(_)), "an item of somebody else reads as an item of the player");
+	require(cards[1].text.match(AsTextCard(_, _))
+		&& cards[2].text.match(AsTextCard(_, _)), "an item of somebody else reads as an item of the player");
 	require(cards[3].text.match(SentenceCard(GetItemMessage, _)), "an item for the player has no words");
 }
 
@@ -497,6 +579,24 @@ private function withActions(rule:FlowRule, actions:Array<FlowAction>):FlowRule
 		event: rule.event,
 		predicate: rule.predicate,
 		actions: actions
+	};
+
+private function withObjects(source:Scenario, objects:Array<ScenarioObject>):Scenario
+	return {
+		formatVersion: source.formatVersion,
+		requiredFeatures: source.requiredFeatures,
+		optionalFeatures: source.optionalFeatures,
+		id: source.id,
+		assetPack: source.assetPack,
+		messages: source.messages,
+		title: source.title,
+		mode: source.mode,
+		environment: source.environment,
+		world: source.world,
+		objects: objects,
+		story: source.story,
+		flow: source.flow,
+		extensions: source.extensions
 	};
 
 private function withRules(source:Scenario, rules:Array<FlowRule>):Scenario

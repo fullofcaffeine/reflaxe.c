@@ -43,12 +43,13 @@ enum abstract EditorRuleMessage(String) {
 	var DisappearsMessage = "editor.rule.then.disappears";
 	var ChangeStateMessage = "editor.rule.state.becomes";
 
-	/** A part of a rule that has no card of its own. */
-	var AsTextMessage = "editor.rule.as-text";
-
-	/** The thing, the words, or the goal of a card was removed. */
+	/** The thing or the goal of a card was removed. */
 	var GoneMessage = "editor.rule.gone";
 
+	/** The sentences of a talk were removed. */
+	var GoneWordsMessage = "editor.rule.gone-words";
+
+	/** Something inside a part that only the text can change was removed. */
 	var GoneInTextMessage = "editor.rule.gone-in-text";
 
 	var OnceMessage = "editor.rule.repeat.once";
@@ -66,6 +67,75 @@ enum abstract EditorRuleMessage(String) {
 
 	/** Shown below the rules while no card is marked. */
 	var TapHintMessage = "editor.rule.tap-hint";
+
+	// Simple words for the parts that only the text of the level can change.
+	var NoteChangesMessage = "editor.rule.text.when.note";
+	var GoalChangesMessage = "editor.rule.text.when.goal";
+	var BlockChangesMessage = "editor.rule.text.when.block";
+	var UseItemMessage = "editor.rule.text.when.use-item";
+	var SignalComesMessage = "editor.rule.text.when.signal";
+	var ClockRingsMessage = "editor.rule.text.when.timer";
+	var LevelBeginsMessage = "editor.rule.text.when.level";
+	var ExitUsedMessage = "editor.rule.text.when.exit";
+	var AlwaysTrueMessage = "editor.rule.text.if.always";
+	var AllTrueMessage = "editor.rule.text.if.all";
+	var NotAllTrueMessage = "editor.rule.text.if.not-all";
+	var OneTrueMessage = "editor.rule.text.if.any";
+	var NoneTrueMessage = "editor.rule.text.if.none";
+	var NotSoMessage = "editor.rule.text.if.not-so";
+	var RemembersMessage = "editor.rule.text.if.note";
+	var NotRemembersMessage = "editor.rule.text.if.no-note";
+	var RemembersAsMessage = "editor.rule.text.if.note-as";
+	var CountIsMessage = "editor.rule.text.if.count-is";
+	var CountIsNotMessage = "editor.rule.text.if.count-is-not";
+	var CountUnderMessage = "editor.rule.text.if.count-under";
+	var CountUpToMessage = "editor.rule.text.if.count-up-to";
+	var CountOverMessage = "editor.rule.text.if.count-over";
+	var CountFromMessage = "editor.rule.text.if.count-from";
+	var NotLikeThisMessage = "editor.rule.text.if.state-not";
+	var HaveNotMessage = "editor.rule.text.if.no-item";
+	var NumberHeldMessage = "editor.rule.text.if.number-held";
+	var GoalSecretMessage = "editor.rule.text.if.goal-secret";
+	var GoalFailedMessage = "editor.rule.text.if.goal-failed";
+	var NearMessage = "editor.rule.text.if.near";
+	var BuildModeMessage = "editor.rule.text.if.build-mode";
+	var AdventureModeMessage = "editor.rule.text.if.adventure-mode";
+	var DidItMessage = "editor.rule.text.if.actor";
+	var PlayerDidItMessage = "editor.rule.text.if.player";
+	var RushedMessage = "editor.rule.text.if.rushed";
+	var NotRushedMessage = "editor.rule.text.if.not-rushed";
+	var JournalMessage = "editor.rule.text.then.journal";
+	var RememberMessage = "editor.rule.text.then.note";
+	var ForgetMessage = "editor.rule.text.then.forget";
+	var RememberAsMessage = "editor.rule.text.then.note-as";
+	var SetCountMessage = "editor.rule.text.then.count";
+	var AddCountMessage = "editor.rule.text.then.count-add";
+	var OtherGetsMessage = "editor.rule.text.then.gets";
+	var OtherLosesMessage = "editor.rule.text.then.loses";
+	var LoseItemMessage = "editor.rule.text.then.lose";
+	var CheckpointMessage = "editor.rule.text.then.checkpoint";
+	var HideGoalMessage = "editor.rule.text.then.goal-secret";
+	var FailGoalMessage = "editor.rule.text.then.goal-failed";
+	var EffectMessage = "editor.rule.text.then.effect";
+	var SendSignalMessage = "editor.rule.text.then.signal";
+	var LaterMessage = "editor.rule.text.then.later";
+	var StepsMessage = "editor.rule.text.then.steps";
+	var ChanceMessage = "editor.rule.text.then.chance";
+
+	/** Last row of the list of the world: the rules that no thing shows. */
+	var OtherRulesMessage = "editor.rule.others";
+
+	/** Says on that page why these rules stand there. */
+	var OtherRulesHintMessage = "editor.rule.others-hint";
+
+	/** Button that opens the sentences of a card. */
+	var ChangeWordsMessage = "editor.rule.words";
+
+	/** Button that goes from the sentences back to the rule. */
+	var BackToRuleMessage = "editor.rule.back";
+
+	/** Several places show these sentences, and a change gives this one its own copy. */
+	var OnlyHereMessage = "editor.rule.only-here";
 
 	/** Read this stable key as a message of the catalog. */
 	public inline function messageId():MessageId
@@ -102,8 +172,8 @@ function allEditorRuleMessages():Array<EditorRuleMessage>
 		AppearsMessage,
 		DisappearsMessage,
 		ChangeStateMessage,
-		AsTextMessage,
 		GoneMessage,
+		GoneWordsMessage,
 		GoneInTextMessage,
 		OnceMessage,
 		AlwaysMessage,
@@ -114,17 +184,79 @@ function allEditorRuleMessages():Array<EditorRuleMessage>
 		AddThenMessage,
 		AddOnlyIfMessage,
 		ChooseMessage,
-		TapHintMessage
+		TapHintMessage,
+		NoteChangesMessage,
+		GoalChangesMessage,
+		BlockChangesMessage,
+		UseItemMessage,
+		SignalComesMessage,
+		ClockRingsMessage,
+		LevelBeginsMessage,
+		ExitUsedMessage,
+		AlwaysTrueMessage,
+		AllTrueMessage,
+		NotAllTrueMessage,
+		OneTrueMessage,
+		NoneTrueMessage,
+		NotSoMessage,
+		RemembersMessage,
+		NotRemembersMessage,
+		RemembersAsMessage,
+		CountIsMessage,
+		CountIsNotMessage,
+		CountUnderMessage,
+		CountUpToMessage,
+		CountOverMessage,
+		CountFromMessage,
+		NotLikeThisMessage,
+		HaveNotMessage,
+		NumberHeldMessage,
+		GoalSecretMessage,
+		GoalFailedMessage,
+		NearMessage,
+		BuildModeMessage,
+		AdventureModeMessage,
+		DidItMessage,
+		PlayerDidItMessage,
+		RushedMessage,
+		NotRushedMessage,
+		JournalMessage,
+		RememberMessage,
+		ForgetMessage,
+		RememberAsMessage,
+		SetCountMessage,
+		AddCountMessage,
+		OtherGetsMessage,
+		OtherLosesMessage,
+		LoseItemMessage,
+		CheckpointMessage,
+		HideGoalMessage,
+		FailGoalMessage,
+		EffectMessage,
+		SendSignalMessage,
+		LaterMessage,
+		StepsMessage,
+		ChanceMessage,
+		OtherRulesMessage,
+		OtherRulesHintMessage,
+		ChangeWordsMessage,
+		BackToRuleMessage,
+		OnlyHereMessage
 	];
 
 /** Return how many values one text takes. */
 function editorRuleArgumentCount(message:EditorRuleMessage):Int
 	return switch message {
 		case UseMessage | TalkMessage | EnterMessage | LeaveMessage | DefeatMessage | CollectMessage | HaveItemMessage | GoalActiveMessage | GoalDoneMessage |
-			ReadMessage | NewGoalMessage | FinishGoalMessage | TravelMessage | GetItemMessage | AppearsMessage | DisappearsMessage | AsTextMessage |
-			WaitMessage | ActorWaitMessage | RuleNumberMessage: 1;
-		case HaveItemsMessage | GetItemsMessage | OtherStateMessage | ChangeStateMessage | SaysMessage | ReadMoreMessage: 2;
-		case SaysMoreMessage: 3;
+			ReadMessage | NewGoalMessage | FinishGoalMessage | TravelMessage | GetItemMessage | AppearsMessage | DisappearsMessage | WaitMessage |
+			ActorWaitMessage | RuleNumberMessage | NoteChangesMessage | GoalChangesMessage | BlockChangesMessage | UseItemMessage | SignalComesMessage |
+			ClockRingsMessage | ExitUsedMessage | AllTrueMessage | NotAllTrueMessage | OneTrueMessage | NoneTrueMessage | RemembersMessage |
+			NotRemembersMessage | HaveNotMessage | GoalSecretMessage | GoalFailedMessage | DidItMessage | JournalMessage | RememberMessage | ForgetMessage |
+			CheckpointMessage | HideGoalMessage | FailGoalMessage | SendSignalMessage | LaterMessage | StepsMessage | ChanceMessage | OtherRulesMessage: 1;
+		case HaveItemsMessage | GetItemsMessage | OtherStateMessage | ChangeStateMessage | SaysMessage | ReadMoreMessage | RemembersAsMessage |
+			CountIsMessage | CountIsNotMessage | CountUnderMessage | CountUpToMessage | CountOverMessage | CountFromMessage | NotLikeThisMessage |
+			NumberHeldMessage | NearMessage | RememberAsMessage | SetCountMessage | AddCountMessage | LoseItemMessage: 2;
+		case SaysMoreMessage | OtherGetsMessage | OtherLosesMessage: 3;
 		case _: 0;
 	};
 

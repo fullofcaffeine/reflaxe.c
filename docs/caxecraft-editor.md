@@ -466,8 +466,8 @@ makes the cards from the rule each time the level or the language changes. The c
 only a view, so showing them never changes the level.
 
 - A tap marks a card. The line at the bottom then has the buttons for it: **Change** picks
-  another kind of card, **Choose** picks another thing or other words, the arrows move an
-  action, and **Remove** takes the card away. The order of conditions changes nothing, so
+  another kind of card, **Choose** picks another thing, **Words** opens the sentences of a
+  talk (Spanish: **Frases**), the arrows move an action, and **Remove** takes the card away. The order of conditions changes nothing, so
   they have no arrows. The beginning of a rule cannot go alone. The buttons work only on a
   card that shows. Another chosen thing, Undo, and Redo take the mark away.
 - **+ Then** and **+ Only if** below the cards add an action or the first condition.
@@ -483,18 +483,38 @@ only a view, so showing them never changes the level.
   is its ID without technical parts: `zone.castle-road` reads "castle road". Long names are
   cut, but never the words around them.
 
-Some parts of a rule have no words for a child yet: variables, counters, "not", "one of
-these", chance, timers, sequences, and effects. Such a part is a grey card that says
-**written as text**. It is never left out. Other cards can move past it. When it is
-marked, it shows what is inside, and **Text** opens the text of the level. When a whole
-rule has such a card, Ivvy says before Remove that these parts go too.
+Some parts of a rule cannot change on the cards yet: variables, counters, "not", "one of
+these", chance, timers, sequences, the journal, secret goals, and effects. Such a part is a
+grey card with a plain sentence, for example "the count of "berries found" is 3". It is
+never left out, and other cards can move past it. It has only **Text**, which opens the text
+of the level, and **Remove**. It has no **Change**, because another kind of card would drop
+everything inside without a word. When it is marked, it also shows what is inside. When a
+whole rule has such a card, Ivvy says before Remove that these parts go too.
 
 When a thing, a goal, or the words of a card were deleted, the card says that it is gone.
-**Choose** then replaces exactly that part. A part that is written as text says so also when
-one of its things is gone. It keeps **Text** and the rows inside, because the part can hold
-more than the missing thing. **Known limit:** a rule shows only on the cards
-of things that it still names. A rule that names no other thing is only in the text, and
-Ivvy says so when the thing is deleted.
+**Choose** then replaces exactly that part. For a talk, **Words** writes a new first sentence.
+It repairs every place that names the deleted words, also the character. A
+grey card says so also when one of its things is gone. It keeps **Text** and the rows
+inside, because the part can hold more than the missing thing.
+
+**Words on a card.** The sentences open in the place of the rules, with the same field and
+buttons as on the Say side. **Back to the rule** or X ends this. When the rule is about a
+talk to a character, the words are the ones of the character, so both places change. For
+every other card, the words can also stand somewhere else: with a character, in another
+rule, in a sequence, inside a chance, or in a second card of the same rule. Then the first
+change gives this card its own copy, and the other place keeps the old words. A line says so
+before and after this change, and Ivvy repeats it. The text, the copy, and the changed rule
+are one step of Undo. Words that a removed card showed stay in the level, because the
+Text workspace can still use them. **Known limit:** a card can no longer point to the words
+of another talk. Only the Text workspace can do that.
+
+**Other rules.** A rule can name no thing at all, for example "when I get the lantern". It
+can also lose its last thing, when that thing is deleted. The last row of the list then
+opens the page **Other rules**, with the number of these rules. The cards work as on the
+Rules side. So each rule is either on the cards of its things or on this page, never on
+both and never on neither. Only a rule whose thing was deleted has a card that says
+so. When **Choose** gives such a rule a new thing, the screen goes with it to the card of
+this thing. After a delete, Ivvy says when a rule went to this page.
 
 The words for a state, such as "opens" for `open`, are data in `locales/ui.json`. A state
 without words of its own reads `"gate" changes to: half asleep`.
@@ -513,6 +533,9 @@ one Undo takes it back, and the card then shows the sentence that changed.
 - Two characters of an older level can share their words. The first change gives the
   changed character its own copy, so the other one keeps its text. Both stay separate,
   also when they say the same again.
+- A rule of something else can show the own words of a character too. Then it shows the new
+  words, because the character still owns them. A change on the card of that rule makes the
+  copy; see [Rules as sentences](#rules-as-sentences).
 - The game shows the words that a rule names. So a new copy also goes into every rule about
   a talk to this character, also when the rule does more, for example gives a berry.
   **Known limit:** a sequence that such a rule calls keeps the old words, because rules of

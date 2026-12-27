@@ -5,12 +5,9 @@ import caxecraft.editor.EditorCharacterWords.sentenceOf;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
 import caxecraft.editor.EditorFlowAuthoring.isWorldPickableFlowRole;
 import caxecraft.editor.EditorFlowCardLibrary.documentFlowReferenceChoices;
-import caxecraft.editor.EditorFlowProjection.EditorFlowCardText;
 import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
 import caxecraft.editor.EditorFlowProjection.EditorFlowRuleProjection;
-import caxecraft.editor.EditorFlowProjection.actionFlowCardText;
-import caxecraft.editor.EditorFlowProjection.eventFlowCardText;
-import caxecraft.editor.EditorFlowProjection.predicateFlowCardText;
+import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.projectFlowRules;
 import caxecraft.editor.EditorFlowReferences.EditorFlowReference;
 import caxecraft.editor.EditorFlowReferences.collectActionFlowReferences;
@@ -39,8 +36,8 @@ import caxecraft.scenario.ScenarioId;
 	"THEN the bridge goes down", so the words, the names, and the order come from here.
 
 	How: `editorRuleSentences` turns each rule into cards. One condition of a group gets a
-	card of its own, because "ONLY IF ... AND ..." is easy to read. A part that has no words
-	for a child is an `AsTextCard`. It is shown and never left out, so nobody changes a rule
+	card of its own, because "ONLY IF ... AND ..." is easy to read. A part that no card can
+	change is an `AsTextCard`. It says in simple words what it does, and it is shown and never left out, so nobody changes a rule
 	without a sign that it does more. The cards are only a view: every edit goes through
 	`EditorFlowAuthoring`, and reading a rule changes nothing.
 
@@ -87,14 +84,26 @@ enum EditorRuleCardText {
 	/** The state of a thing. With `changes`, the rule gives it this state. */
 	StateCard(thing:String, state:String, changes:Bool);
 
-	/** A part without words for a child. `text` is its technical description. */
-	AsTextCard(text:EditorFlowCardText);
+	/** A part that only the text can change. The sentence says in simple words what it does. */
+	AsTextCard(message:EditorRuleMessage, values:Array<EditorRuleValue>);
 
 	/**
-		The card names something that the level no longer has. With `asText`, the thing is only
-		one of the facts in a part without words, so the card must not hide the others.
+		The card names something that the level no longer has. The kind says what the child can
+		do about it, because the sentence and the buttons must agree.
 	 */
-	GoneCard(asText:Bool);
+	GoneCard(what:EditorRuleLoss);
+}
+
+/** What a card has lost, and so how a child repairs it. */
+enum EditorRuleLoss {
+	/** A thing, a goal, or another target. Choose picks a new one. */
+	LostThing;
+
+	/** The sentences of a talk. Words writes new ones. */
+	LostWords;
+
+	/** One of the facts in a part that only the text can change. The card must not hide the others. */
+	LostInText;
 }
 
 /** The small picture of a card. */
@@ -134,6 +143,14 @@ typedef EditorRuleSentence = {
 	/** True when no card shows a condition, so the creator can add one. */
 	final always:Bool;
 
+	/**
+		True when no thing of the level shows this rule on its Rules side.
+
+		It can wait for a goal or for an item, or its thing was deleted. The list of the world
+		then shows it below "Other rules", so that each rule can be reached.
+	 */
+	final other:Bool;
+
 	/** The same rule with all technical facts, for the panels that need them. */
 	final rule:EditorFlowRuleProjection;
 }
@@ -159,7 +176,7 @@ function editorRuleHasText(sentence:EditorRuleSentence):Bool {
 
 /** True for a card that is only a short view of its part, also when a thing in it is gone. */
 function isRuleCardAsText(card:EditorRuleCard):Bool
-	return card.text.match(AsTextCard(_) | GoneCard(true));
+	return card.text.match(AsTextCard(_, _) | GoneCard(LostInText));
 
 /**
 	Write a rule condition again without one card.
@@ -225,12 +242,14 @@ function editorRuleCardText(card:EditorRuleCard, catalog:RuntimeUiCatalog, local
 			if (catalog.hasTemplate(known)) catalog.format(locale, known,
 				[name]); else catalog.format(locale, (changes ? EditorRuleMessage.ChangeStateMessage : EditorRuleMessage.OtherStateMessage).messageId(),
 				[name, state.split("-").join(" ")]);
-		case AsTextCard(text):
-			catalog.format(locale, EditorRuleMessage.AsTextMessage.messageId(), [
-				catalog.format(locale, text.message, [for (argument in text.arguments) cutRuleName(argument, longest)])
-			]);
-		case GoneCard(asText):
-			catalog.format(locale, (asText ? EditorRuleMessage.GoneInTextMessage : EditorRuleMessage.GoneMessage).messageId(), []);
+		case AsTextCard(message, values):
+			catalog.format(locale, message.messageId(), [for (value in values) valueText(value, catalog, locale, longest)]);
+		case GoneCard(what):
+			catalog.format(locale, (switch what {
+				case LostThing: EditorRuleMessage.GoneMessage;
+				case LostWords: EditorRuleMessage.GoneWordsMessage;
+				case LostInText: EditorRuleMessage.GoneInTextMessage;
+			}).messageId(), []);
 	};
 
 /**
@@ -239,7 +258,7 @@ function editorRuleCardText(card:EditorRuleCard, catalog:RuntimeUiCatalog, local
 	The screen takes the first length with which the sentence fits its card.
 **/
 function editorRuleNameLengths():Array<Int>
-	return [120, 80, 60, 48, 40, 32, 26, 20, 16, 12, 8];
+	return [120, 80, 60, 48, 40, 32, 26, 20, 16, 12, 8, 5];
 
 /** Return the word in front of a card. */
 function editorRuleWordText(word:EditorRuleWord, catalog:RuntimeUiCatalog, locale:LocaleCursor):String {
@@ -291,12 +310,25 @@ private function ruleSentence(rule:FlowRule, projection:EditorFlowRuleProjection
 	final always = cards.length == 1;
 	for (index in 0...rule.actions.length)
 		cards.push(actionCard(rule.actions[index], index, scenario, locale));
-	return {cards: cards, always: always, rule: projection};
+	return {
+		cards: cards,
+		always: always,
+		other: !namesThing(projection, scenario),
+		rule: projection
+	};
+}
+
+/** True when the Rules side of at least one thing shows this rule. */
+private function namesThing(rule:EditorFlowRuleProjection, scenario:Scenario):Bool {
+	for (object in scenario.objects)
+		if (flowRuleReferencesObject(rule, object.id))
+			return true;
+	return false;
 }
 
 private function eventCard(event:FlowEvent, scenario:Scenario, locale:LocaleId):EditorRuleCard {
 	final references = collectEventFlowReferences(event);
-	var text = AsTextCard(eventFlowCardText(event));
+	var text = eventAsText(event, scenario, locale);
 	var picture = TextPicture;
 	switch event {
 		case Interact(thing):
@@ -322,7 +354,7 @@ private function eventCard(event:FlowEvent, scenario:Scenario, locale:LocaleId):
 
 private function conditionCard(predicate:FlowPredicate, child:Null<Int>, before:Int, scenario:Scenario, locale:LocaleId):EditorRuleCard {
 	final references = collectPredicateFlowReferences(predicate);
-	var text = AsTextCard(predicateFlowCardText(predicate));
+	var text = conditionAsText(predicate, scenario, locale);
 	var picture = TextPicture;
 	switch predicate {
 		case ObjectStateIs(thing, state):
@@ -344,13 +376,13 @@ private function conditionCard(predicate:FlowPredicate, child:Null<Int>, before:
 
 private function actionCard(action:FlowAction, index:Int, scenario:Scenario, locale:LocaleId):EditorRuleCard {
 	final references = collectActionFlowReferences(action);
-	var text = AsTextCard(actionFlowCardText(action));
+	var text = actionAsText(action, scenario, locale);
 	var picture = TextPicture;
 	switch action {
 		case ShowDialogue(words):
 			// This card has words of its own. Only the talk behind it is gone, so it is no part of text.
 			if (isGone({id: words, role: DialogueFlowReference}, scenario))
-				text = GoneCard(false);
+				text = GoneCard(LostWords);
 			for (dialogue in scenario.story.dialogues)
 				if (dialogue.id.text() == words.text() && dialogue.lines.length > 0) {
 					final line = dialogue.lines[0];
@@ -391,6 +423,104 @@ private function actionCard(action:FlowAction, index:Int, scenario:Scenario, loc
 	return finishedCard(ThenWord, ActionPart(index), text, picture, references, 0, DoCardAddress(index), scenario);
 }
 
+/** Say in simple words what an event does that has no card of its own. */
+private function eventAsText(event:FlowEvent, scenario:Scenario, locale:LocaleId):EditorRuleCardText
+	return switch event {
+		case StateChanged(note): AsTextCard(NoteChangesMessage, [LevelText(noteName(note))]);
+		case ObjectiveChanged(goal): AsTextCard(GoalChangesMessage, [LevelText(goalName(goal, scenario, locale))]);
+		case BlockChanged(zone, _): AsTextCard(BlockChangesMessage, [LevelText(editorThingName(zone))]);
+		case UseItem(item): AsTextCard(UseItemMessage, [ItemName(item)]);
+		case SignalReceived(signal): AsTextCard(SignalComesMessage, [LevelText(contentName(signal))]);
+		case TimerExpired(timer): AsTextCard(ClockRingsMessage, [LevelText(noteName(timer))]);
+		case LevelEntered(_): AsTextCard(LevelBeginsMessage, []);
+		case CampaignExitRequested(exit): AsTextCard(ExitUsedMessage, [LevelText(editorThingName(exit))]);
+		// These have cards of their own, so this sentence never shows.
+		case Interact(thing) | EnterZone(thing) | LeaveZone(thing) | EntityDefeated(thing): AsTextCard(UseMessage, [LevelText(editorThingName(thing))]);
+		case ItemCollected(item): AsTextCard(CollectMessage, [ItemName(item)]);
+	};
+
+/**
+	Say in simple words what a condition asks that has no card of its own.
+
+	The variables of a level are what the world remembers and counts. A "not" reads as one
+	sentence with the part behind it, because a lone "not" says nothing to a child.
+**/
+private function conditionAsText(predicate:FlowPredicate, scenario:Scenario, locale:LocaleId):EditorRuleCardText
+	return switch predicate {
+		case Always: AsTextCard(AlwaysTrueMessage, []);
+		case All(children): AsTextCard(AllTrueMessage, [Amount(children.length)]);
+		case AnyOf(children): AsTextCard(OneTrueMessage, [Amount(children.length)]);
+		case Not(child):
+			switch child {
+				case All(children): AsTextCard(NotAllTrueMessage, [Amount(children.length)]);
+				case AnyOf(children): AsTextCard(NoneTrueMessage, [Amount(children.length)]);
+				case FlagIs(note, expected): AsTextCard(expected ? NotRemembersMessage : RemembersMessage, [LevelText(noteName(note))]);
+				case ObjectStateIs(thing, state): AsTextCard(NotLikeThisMessage, [LevelText(editorThingName(thing)), LevelText(contentName(state))]);
+				case InventoryHas(owner, item, GreaterOrEqual, 1) if (isPlayer(owner, scenario)): AsTextCard(HaveNotMessage, [ItemName(item)]);
+				case _: AsTextCard(NotSoMessage, []);
+			}
+		case FlagIs(note, expected): AsTextCard(expected ? RemembersMessage : NotRemembersMessage, [LevelText(noteName(note))]);
+		case CounterCompare(count, comparison, value):
+			AsTextCard(switch comparison {
+				case Equal: CountIsMessage;
+				case NotEqual: CountIsNotMessage;
+				case Less: CountUnderMessage;
+				case LessOrEqual: CountUpToMessage;
+				case Greater: CountOverMessage;
+				case GreaterOrEqual: CountFromMessage;
+			}, [LevelText(noteName(count)), Amount(value)]);
+		case StateIs(note, state): AsTextCard(RemembersAsMessage, [LevelText(noteName(note)), LevelText(contentName(state))]);
+		case ObjectStateIs(thing, state): AsTextCard(OtherStateMessage, [LevelText(editorThingName(thing)), LevelText(contentName(state))]);
+		case InventoryHas(owner, item, _, _): AsTextCard(NumberHeldMessage, [LevelText(editorThingName(owner)), ItemName(item)]);
+		case ObjectiveIs(goal, state):
+			AsTextCard(switch state {
+				case Hidden: GoalSecretMessage;
+				case Failed: GoalFailedMessage;
+				case Active: GoalActiveMessage;
+				case Complete: GoalDoneMessage;
+			}, [LevelText(goalName(goal, scenario, locale))]);
+		case NearObject(actor, thing, _): AsTextCard(NearMessage, [LevelText(editorThingName(actor)), LevelText(editorThingName(thing))]);
+		case ModeIs(Creative): AsTextCard(BuildModeMessage, []);
+		case ModeIs(Adventure): AsTextCard(AdventureModeMessage, []);
+		case EventActorIs(actor): isPlayer(actor,
+				scenario) ? AsTextCard(PlayerDidItMessage, []) : AsTextCard(DidItMessage, [LevelText(editorThingName(actor))]);
+		case EventSweptIs(expected): AsTextCard(expected ? RushedMessage : NotRushedMessage, []);
+	};
+
+/** Say in simple words what an action does that has no card of its own. */
+private function actionAsText(action:FlowAction, scenario:Scenario, locale:LocaleId):EditorRuleCardText
+	return switch action {
+		// Words without a sentence or a speaker still open a talk.
+		case ShowDialogue(_): AsTextCard(ReadMessage, [LevelText("…")]);
+		case AddJournal(entry): AsTextCard(JournalMessage, [LevelText(pageName(entry, scenario, locale))]);
+		case SetFlag(note, value): AsTextCard(value ? RememberMessage : ForgetMessage, [LevelText(noteName(note))]);
+		case SetCounter(count, value): AsTextCard(SetCountMessage, [LevelText(noteName(count)), Amount(value)]);
+		case AddCounter(count, delta): AsTextCard(AddCountMessage, [LevelText(noteName(count)), LevelText(delta > 0 ? '+$delta' : '$delta')]);
+		case SetState(note, state): AsTextCard(RememberAsMessage, [LevelText(noteName(note)), LevelText(contentName(state))]);
+		case GiveItem(owner, item, count): AsTextCard(OtherGetsMessage, [LevelText(editorThingName(owner)), ItemName(item), Amount(count)]);
+		case TakeItem(owner, item,
+			count): isPlayer(owner,
+				scenario) ? AsTextCard(LoseItemMessage,
+				[ItemName(item), Amount(count)]) : AsTextCard(OtherLosesMessage, [LevelText(editorThingName(owner)), ItemName(item), Amount(count)]);
+		case Spawn(thing): AsTextCard(AppearsMessage, [LevelText(editorThingName(thing))]);
+		case Despawn(thing): AsTextCard(DisappearsMessage, [LevelText(editorThingName(thing))]);
+		case SetObjectState(thing, state): AsTextCard(ChangeStateMessage, [LevelText(editorThingName(thing)), LevelText(contentName(state))]);
+		case SetCheckpoint(place): AsTextCard(CheckpointMessage, [LevelText(editorThingName(place))]);
+		case SetObjective(goal, state):
+			AsTextCard(switch state {
+				case Hidden: HideGoalMessage;
+				case Failed: FailGoalMessage;
+				case Active: NewGoalMessage;
+				case Complete: FinishGoalMessage;
+			}, [LevelText(goalName(goal, scenario, locale))]);
+		case PlayEffect(_, _): AsTextCard(EffectMessage, []);
+		case RequestCampaignExit(exit): AsTextCard(TravelMessage, [LevelText(editorThingName(exit))]);
+		case EmitSignal(signal): AsTextCard(SendSignalMessage, [LevelText(contentName(signal))]);
+		case Schedule(_, ticks, _, _): AsTextCard(LaterMessage, [LevelText(secondsText(ticks))]);
+		case CallSequence(steps, _): AsTextCard(StepsMessage, [LevelText(noteName(steps))]);
+		case ChooseSeeded(_, choices): AsTextCard(ChanceMessage, [Amount(choices.length)]);
+	};
+
 /**
 	Add the target to a card, and say so when it is gone.
 
@@ -405,13 +535,17 @@ private function finishedCard(word:EditorRuleWord, part:EditorRulePart, text:Edi
 			return {
 				word: word,
 				part: part,
-				text: GoneCard(text.match(AsTextCard(_))),
+				text: GoneCard(text.match(AsTextCard(_, _)) ? LostInText : references[index].role == DialogueFlowReference ? LostWords : LostThing),
 				picture: TextPicture,
-				target: {address: address, index: before + index, reference: references[index]}
+				target: {
+					address: address,
+					index: before + index,
+					reference: references[index]
+				}
 			};
 	final chosen = switch text {
 		// The child is the only one who can have or get an item, so there is nothing to choose.
-		case SentenceCard(HaveItemMessage | HaveItemsMessage | GetItemMessage | GetItemsMessage, _) | AsTextCard(_): -1;
+		case SentenceCard(HaveItemMessage | HaveItemsMessage | GetItemMessage | GetItemsMessage, _) | AsTextCard(_, _): -1;
 		case _: references.length == 0 ? -1 : 0;
 	};
 	return {
@@ -487,6 +621,31 @@ private function goalName(id:ScenarioId, scenario:Scenario, locale:LocaleId):Str
 			return sentenceOf(goal.title, locale, scenario);
 	return editorThingName(id);
 }
+
+/** Return the title of a page of the journal. */
+private function pageName(id:ScenarioId, scenario:Scenario, locale:LocaleId):String {
+	for (entry in scenario.story.journal)
+		if (entry.id.text() == id.text())
+			return sentenceOf(entry.title, locale, scenario);
+	return editorThingName(id);
+}
+
+/**
+	Return the name of something that the world remembers, counts, or does.
+
+	The first part of such an ID often only says what it is, as in `quest.nia-met`.
+**/
+private function noteName(id:ScenarioId):String {
+	final text = id.text();
+	final dot = text.indexOf(".");
+	final kinds = ["quest", "map", "player", "flag", "counter", "state", "timer", "sequence"];
+	return dot > 0
+		&& kinds.indexOf(text.substr(0, dot)) >= 0 ? editorThingName(new ScenarioId(text.substr(dot + 1))) : editorThingName(id);
+}
+
+/** Return the name of a state or a signal as words, without its pack. */
+private function contentName(id:ContentId):String
+	return stateName(id).split("-").join(" ");
 
 /** Drop the pack from the name of a state: `caxecraft:open` is `open`. */
 private function stateName(state:ContentId):String {

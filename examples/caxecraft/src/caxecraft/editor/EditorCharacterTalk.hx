@@ -193,6 +193,36 @@ private function actionsWithWords(actions:Array<FlowAction>, before:ScenarioId, 
 	return changed;
 }
 
+/** Count every place that shows these words: characters, rules, sequences, and chances. */
+function talkUses(words:ScenarioId, scenario:Scenario):Int {
+	var count = 0;
+	for (object in scenario.objects)
+		switch object.placement {
+			case Npc(_, dialogue, _) if (dialogue.text() == words.text()):
+				count++;
+			case _:
+		}
+	for (rule in scenario.flow.rules)
+		count += countTalk(rule.actions, words);
+	for (sequence in scenario.flow.sequences)
+		count += countTalk(sequence.actions, words);
+	return count;
+}
+
+private function countTalk(actions:Array<FlowAction>, words:ScenarioId):Int {
+	var count = 0;
+	for (action in actions)
+		switch action {
+			case ShowDialogue(dialogue) if (dialogue.text() == words.text()):
+				count++;
+			case ChooseSeeded(_, choices):
+				for (choice in choices)
+					count += countTalk(choice.actions, words);
+			case _:
+		}
+	return count;
+}
+
 /** Look for these words in the actions, also inside weighted choices. */
 private function opensTalk(actions:Array<FlowAction>, words:ScenarioId):Bool {
 	for (action in actions)

@@ -3,7 +3,10 @@ package caxecraft.editor;
 import caxecraft.editor.EditorCharacterTalk.characterTalk;
 import caxecraft.editor.EditorCharacterTalk.copyCharacterTalk;
 import caxecraft.editor.EditorCharacterTalk.talkRulesWithWords;
+import caxecraft.editor.EditorCharacterTalk.talkUses;
+import caxecraft.editor.EditorCharacterTalk.EditorCharacterTalkCopy;
 import caxecraft.editor.EditorTypes.EditorCommand;
+import caxecraft.scenario.CaxeFlow.FlowRule;
 import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.Scenario;
@@ -11,11 +14,12 @@ import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioMessages.ScenarioLocaleCatalog;
 import caxecraft.scenario.ScenarioMessages.resolveScenarioMessage;
+import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.ScenarioStory.ScenarioDialogueLine;
 import caxecraft.scenario.ScenarioText;
 
 /**
-	Reads and changes what one character says.
+	Reads and changes what one character says, or what one card of a rule shows.
 
 	A child sees a list of sentences. The level keeps them as dialogue lines, and a
 	translated level keeps the sentences of each language in another record. This module
@@ -27,6 +31,15 @@ import caxecraft.scenario.ScenarioText;
 	copy. An alternative would be to change such words for everyone, but a child cannot
 	see that two characters share them.
 **/
+/** The place whose sentences a creator reads and changes. */
+enum EditorWordsOwner {
+	/** What a character says when the player talks to it. */
+	CharacterWords(character:ScenarioId);
+
+	/** What action number `action` of a rule shows. */
+	RuleWords(rule:ScenarioId, action:Int);
+}
+
 /** One change of the sentences of a character. Positions count from zero. */
 enum CharacterWordsEdit {
 	/** Write another sentence. In a translated level, only one language changes. */
@@ -58,19 +71,9 @@ function editCharacterWords(character:ScenarioId, locale:LocaleId, edit:Characte
 	final talk = characterTalk(character, scenario);
 	if (talk == null)
 		return null;
-	final count = talk.dialogue.lines.length;
-	final possible = switch edit {
-		case ChangeSentence(index, _): index >= 0 && index < count;
-		case AddSentence(after, _): after >= 0 && after < count && count < ScenarioLimits.MAX_DIALOGUE_LINES;
-		case RemoveSentence(index): index >= 0 && index < count && count > 1;
-	};
-	if (!possible)
+	if (!editIsPossible(edit, talk.dialogue.lines.length))
 		return null;
-	final unchanged = switch edit {
-		case ChangeSentence(index, text): sentenceOf(talk.dialogue.lines[index].text, locale, scenario) == text;
-		case _: false;
-	};
-	if (unchanged)
+	if (editChangesNothing(edit, talk.dialogue, locale, scenario))
 		return [];
 
 	var id = talk.dialogue.id;
@@ -79,13 +82,7 @@ function editCharacterWords(character:ScenarioId, locale:LocaleId, edit:Characte
 	if (usedByOtherCharacter(character, id, scenario)) {
 		final copy = copyCharacterTalk(talk.dialogue, character, character, scenario);
 		id = copy.id;
-		for (command in copy.commands)
-			switch command {
-				case PutDialogue(dialogue):
-					lines = dialogue.lines.copy();
-				case _:
-					commands.push(command);
-			}
+		lines = copiedLines(copy, commands);
 		for (object in scenario.objects)
 			if (object.id.text() == character.text())
 				switch object.placement {
@@ -96,10 +93,44 @@ function editCharacterWords(character:ScenarioId, locale:LocaleId, edit:Characte
 		for (command in talkRulesWithWords(character, talk.dialogue.id, id, scenario))
 			commands.push(command);
 	}
+	writeEdit(edit, id, lines, talk.dialogue, locale, scenario, commands);
+	return commands;
+}
+
+/** True when the position exists, the last sentence stays, and the talk has room. */
+private function editIsPossible(edit:CharacterWordsEdit, count:Int):Bool
+	return switch edit {
+		case ChangeSentence(index, _): index >= 0 && index < count;
+		case AddSentence(after, _): after >= 0 && after < count && count < ScenarioLimits.MAX_DIALOGUE_LINES;
+		case RemoveSentence(index): index >= 0 && index < count && count > 1;
+	};
+
+private function editChangesNothing(edit:CharacterWordsEdit, dialogue:ScenarioDialogue, locale:LocaleId, scenario:Scenario):Bool
+	return switch edit {
+		case ChangeSentence(index, text): sentenceOf(dialogue.lines[index].text, locale, scenario) == text;
+		case _: false;
+	};
+
+/** Take the lines out of a copy, and plan its texts. The lines follow after the change. */
+private function copiedLines(copy:EditorCharacterTalkCopy, commands:Array<EditorCommand>):Array<ScenarioDialogueLine> {
+	var lines:Array<ScenarioDialogueLine> = [];
+	for (command in copy.commands)
+		switch command {
+			case PutDialogue(dialogue):
+				lines = dialogue.lines.copy();
+			case _:
+				commands.push(command);
+		}
+	return lines;
+}
+
+/** Change `lines` and plan the talk `id` with them. `talk` is how the level has it now. */
+private function writeEdit(edit:CharacterWordsEdit, id:ScenarioId, lines:Array<ScenarioDialogueLine>, talk:ScenarioDialogue, locale:LocaleId,
+		scenario:Scenario, commands:Array<EditorCommand>):Void {
 	switch edit {
 		case ChangeSentence(index, text):
 			final before = lines[index];
-			final source = talk.dialogue.lines[index].text;
+			final source = talk.lines[index].text;
 			lines[index] = {speaker: before.speaker, text: changedText(before.text, source, text, locale, lines, scenario, commands)};
 		case AddSentence(after, text):
 			final translated = lines[after].text.match(Message(_));
@@ -115,7 +146,213 @@ function editCharacterWords(character:ScenarioId, locale:LocaleId, edit:Characte
 	}
 	// The dialogue may name new objects or texts, so it comes after them.
 	commands.push(PutDialogue({id: id, lines: lines}));
+}
+
+/** True when both name the same place. */
+function sameWordsOwner(left:EditorWordsOwner, right:EditorWordsOwner):Bool
+	return switch [left, right] {
+		case [CharacterWords(one), CharacterWords(other)]: one.text() == other.text();
+		case [RuleWords(rule, action), RuleWords(otherRule, otherAction)]: action == otherAction && rule.text() == otherRule.text();
+		case _: false;
+	};
+
+/**
+	True when no other action moved, came, or went between two states of a rule.
+
+	Undo can bring back another order of the actions. The position of open words can then
+	belong to another card, so the screen must not keep its field open.
+**/
+function onlyWordsDiffer(before:FlowRule, after:FlowRule, action:Int):Bool {
+	if (before.actions.length != after.actions.length || (shownDialogue(before, action) == null) != (shownDialogue(after, action) == null))
+		return false;
+	for (index in 0...before.actions.length) {
+		if (index == action)
+			continue;
+		final old = shownDialogue(before, index);
+		final now = shownDialogue(after, index);
+		if ((old == null) != (now == null) || (old != null && now != null && old.text() != now.text()))
+			return false;
+	}
+	return true;
+}
+
+/** Return the sentences of one place in one language, or null when it has none. */
+function wordsOf(owner:EditorWordsOwner, locale:LocaleId, scenario:Scenario):Null<Array<String>> {
+	final dialogue = dialogueOf(owner, scenario);
+	return dialogue == null ? null : [for (line in dialogue.lines) sentenceOf(line.text, locale, scenario)];
+}
+
+/**
+	Return the commands of one change at one place; see `editCharacterWords` for the answers.
+
+	Only the rule about a talk to a character changes the own words of this character, in the
+	same way as the Say side. For every other card the words can belong to somebody else,
+	and the child cannot see that. So the first change gives such a card its own copy, and
+	the copy, the rule, and the new sentence are one step for Undo.
+**/
+function editWords(owner:EditorWordsOwner, locale:LocaleId, edit:CharacterWordsEdit, scenario:Scenario):Null<Array<EditorCommand>>
+	return switch owner {
+		case CharacterWords(character): editCharacterWords(character, locale, edit, scenario);
+		case RuleWords(id, action):
+			final rule = ruleWith(id, scenario);
+			final dialogue = dialogueOf(owner, scenario);
+			if (rule == null || dialogue == null) null; else {
+				final character = talkOwner(rule, dialogue.id, scenario);
+				if (character != null)
+					editCharacterWords(character, locale, edit, scenario);
+				else
+					editRuleWords(rule, action, dialogue, locale, edit, scenario);
+			}
+	};
+
+/**
+	True when a change here first makes a copy, so that another place keeps the old words.
+
+	The screen says so before the creator types.
+**/
+function wordsAreShared(owner:EditorWordsOwner, scenario:Scenario):Bool {
+	final dialogue = dialogueOf(owner, scenario);
+	if (dialogue == null)
+		return false;
+	final character = switch owner {
+		case CharacterWords(id): id;
+		case RuleWords(id, _):
+			final rule = ruleWith(id, scenario);
+			rule == null ? null : talkOwner(rule, dialogue.id, scenario);
+	};
+	return character == null ? talkUses(dialogue.id, scenario) > 1 : usedByOtherCharacter(character, dialogue.id, scenario);
+}
+
+/**
+	Return the commands that write the removed words of a card again.
+
+	The level still names these words, often in several places: a character, this card, and
+	perhaps a sequence. So the new words take the old ID, and one step repairs all of them.
+	The character that owns them says them, or else the character of a talk rule. In any
+	other rule nobody says them, and the player just reads. Null means that the rule has no
+	such action or that its words still exist.
+**/
+function writeNewWords(id:ScenarioId, action:Int, first:String, scenario:Scenario):Null<Array<EditorCommand>> {
+	final rule = ruleWith(id, scenario);
+	final words = rule == null ? null : shownDialogue(rule, action);
+	if (rule == null || words == null || dialogueOf(RuleWords(id, action), scenario) != null)
+		return null;
+	final owner = talkOwner(rule, words, scenario);
+	return [
+		PutDialogue({
+			id: words,
+			lines: [
+				{speaker: owner == null ? newSpeaker(rule, words, scenario) : owner, text: Literal(first)}
+			]
+		})
+	];
+}
+
+/** Return who says words that no talk rule of their own character shows. */
+private function newSpeaker(rule:FlowRule, words:ScenarioId, scenario:Scenario):Null<ScenarioId> {
+	for (object in scenario.objects)
+		switch object.placement {
+			case Npc(_, dialogue, _) if (dialogue.text() == words.text()):
+				return object.id;
+			case _:
+		}
+	return switch rule.event {
+		case Interact(thing) if (isCharacter(thing, scenario)): thing;
+		case _: null;
+	};
+}
+
+/** Change the words of one action. Words that something else also shows are copied first. */
+private function editRuleWords(rule:FlowRule, action:Int, dialogue:ScenarioDialogue, locale:LocaleId, edit:CharacterWordsEdit,
+		scenario:Scenario):Null<Array<EditorCommand>> {
+	if (!editIsPossible(edit, dialogue.lines.length))
+		return null;
+	if (editChangesNothing(edit, dialogue, locale, scenario))
+		return [];
+	var id = dialogue.id;
+	var lines = dialogue.lines.copy();
+	final commands:Array<EditorCommand> = [];
+	final shared = talkUses(id, scenario) > 1;
+	if (shared) {
+		// No speaker has the ID of a rule, so all speakers of the copy stay the same.
+		final copy = copyCharacterTalk(dialogue, rule.id, rule.id, scenario);
+		id = copy.id;
+		lines = copiedLines(copy, commands);
+	}
+	writeEdit(edit, id, lines, dialogue, locale, scenario, commands);
+	if (shared)
+		commands.push(PutRule(ruleWithWords(rule, action, id)));
 	return commands;
+}
+
+/** Return the character whose own words this talk rule shows, or null for every other rule. */
+private function talkOwner(rule:FlowRule, words:ScenarioId, scenario:Scenario):Null<ScenarioId> {
+	switch rule.event {
+		case Interact(character):
+			for (object in scenario.objects)
+				if (object.id.text() == character.text())
+					switch object.placement {
+						case Npc(_, dialogue, _) if (dialogue.text() == words.text()):
+							return character;
+						case _:
+					}
+		case _:
+	}
+	return null;
+}
+
+/** Find the words of one place in the level. */
+private function dialogueOf(owner:EditorWordsOwner, scenario:Scenario):Null<ScenarioDialogue> {
+	switch owner {
+		case CharacterWords(character):
+			final talk = characterTalk(character, scenario);
+			return talk == null ? null : talk.dialogue;
+		case RuleWords(id, action):
+			final rule = ruleWith(id, scenario);
+			final words = rule == null ? null : shownDialogue(rule, action);
+			if (words != null)
+				for (dialogue in scenario.story.dialogues)
+					if (dialogue.id.text() == words.text())
+						return dialogue;
+			return null;
+	}
+}
+
+private function ruleWith(id:ScenarioId, scenario:Scenario):Null<FlowRule> {
+	for (rule in scenario.flow.rules)
+		if (rule.id.text() == id.text())
+			return rule;
+	return null;
+}
+
+private function shownDialogue(rule:FlowRule, action:Int):Null<ScenarioId> {
+	if (action < 0 || action >= rule.actions.length)
+		return null;
+	return switch rule.actions[action] {
+		case ShowDialogue(words): words;
+		case _: null;
+	};
+}
+
+/** Copy a rule in which one action shows other words. */
+private function ruleWithWords(rule:FlowRule, action:Int, words:ScenarioId):FlowRule {
+	final actions = rule.actions.copy();
+	actions[action] = ShowDialogue(words);
+	return {
+		id: rule.id,
+		priority: rule.priority,
+		repeat: rule.repeat,
+		event: rule.event,
+		predicate: rule.predicate,
+		actions: actions
+	};
+}
+
+private function isCharacter(id:ScenarioId, scenario:Scenario):Bool {
+	for (object in scenario.objects)
+		if (object.id.text() == id.text())
+			return object.placement.match(Npc(_, _, _));
+	return false;
 }
 
 /** Return the position of the first sentence that differs, or -1 when both talks are the same. */

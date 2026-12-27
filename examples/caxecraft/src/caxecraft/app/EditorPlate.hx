@@ -41,6 +41,9 @@ enum abstract EditorPlatePage(Int) {
 
 	/** Chosen blocks. They have no name and no rules. */
 	var PlacePage = 3;
+
+	/** The rules that no thing shows. It opens from the list and goes back to it. */
+	var OtherRulesPage = 4;
 }
 
 /** The sides of the card of one thing. */
@@ -67,6 +70,9 @@ typedef EditorPlateFacts = {
 	final placeChosen:Bool;
 	final cardOpen:Bool;
 	final listOpen:Bool;
+
+	/** The creator went from the open list to the rules that no thing shows. */
+	final otherRules:Bool;
 
 	/** A typed name or sentence of the chosen thing was refused, so its field must stay visible. */
 	final textRefused:Bool;
@@ -137,6 +143,9 @@ typedef EditorSayPlaces = {
 
 	/** The whole sentence in large letters, or a warning about it. */
 	final preview:HudTextBox;
+
+	/** Line that says that a change stays here, or `null` while no place shares them. */
+	final note:Null<HudTextBox>;
 
 	final add:HudRectangle;
 	final remove:HudRectangle;
@@ -221,6 +230,12 @@ enum abstract EditorRuleAction(Int) {
 	var MoveCardDown = 4;
 	var RemoveCard = 5;
 	var RemoveWholeRule = 6;
+
+	/** Open the sentences that this card shows. */
+	var ChangeWords = 7;
+
+	/** Give the card a first sentence, because its old ones were removed. */
+	var WriteNewWords = 8;
 }
 
 /** One button of the bottom line. */
@@ -257,10 +272,15 @@ typedef EditorChangeRows = {
 
 /** Name the page for the present state of the screen. */
 function editorPlatePage(facts:EditorPlateFacts):EditorPlatePage
-	return if (facts.textRefused && facts.thingChosen) CardPage else if (!facts.handActive) NoPage else if (facts.listOpen) ListPage else if (!facts.cardOpen
+	return if (facts.listOpen && facts.otherRules && (facts.handActive || facts.textRefused)) OtherRulesPage else if (facts.textRefused && facts.thingChosen)
+		CardPage else if (!facts.handActive) NoPage else if (facts.listOpen) ListPage else if (!facts.cardOpen
 		&& facts.buildActive) NoPage else if (facts.thingChosen) CardPage else if (facts.placeChosen) PlacePage else NoPage;
 
-/** Place the list so that the thing at position `shown` is in the visible part. */
+/**
+ * Place the list so that the row at position `shown` is in the visible part.
+ *
+ * `things` counts the rows: one for each thing, and one more for the other rules.
+ */
 function editorListPlaces(layout:EditorLayout, things:Int, shown:Int):EditorListPlaces {
 	final plate = layout.details;
 	final head = headHeight(layout);
@@ -315,8 +335,12 @@ function editorCardTabs(layout:EditorLayout, speaks:Bool):Array<EditorCardTabPla
 	];
 }
 
-/** Place the controls for one sentence. The preview takes all room that the others leave. */
-function editorSayPlaces(layout:EditorLayout):EditorSayPlaces {
+/**
+ * Place the controls for one sentence. The preview takes all room that the others leave.
+ *
+ * `shared` is true when another place shows the same words. Then a note stands below the preview.
+ */
+function editorSayPlaces(layout:EditorLayout, shared:Bool):EditorSayPlaces {
 	final card = editorCardPlaces(layout);
 	final body = card.body;
 	final head = card.name.height;
@@ -325,15 +349,24 @@ function editorSayPlaces(layout:EditorLayout):EditorSayPlaces {
 	final buttons = body.y + body.height - head;
 	final previewTop = fieldTop + head + GAP * 2;
 	final size = layout.compact ? 14 : 18;
+	final noteLine = layout.compact ? 16 : 20;
+	final noteTop = buttons - GAP - noteLine;
 	return {
 		previous: card.previous,
 		part: card.part,
 		next: card.next,
 		field: area(body.x, fieldTop, body.width, head),
-		preview: textBox(body.x + GAP, previewTop, body.width - GAP * 2, buttons - GAP - previewTop, size, size + 4, false),
+		preview: textBox(body.x + GAP, previewTop, body.width - GAP * 2, (shared ? noteTop : buttons) - GAP - previewTop, size, size + 4, false),
+		note: shared ? textBox(body.x + GAP, noteTop, body.width - GAP * 2, noteLine, layout.compact ? 14 : 16, noteLine, true) : null,
 		add: area(body.x, buttons, half, head),
 		remove: area(body.x + body.width - half, buttons, half, head)
 	};
+}
+
+/** Place the button that goes from the words of a card back to its rule. It has the room of the tabs. */
+function editorBackToRule(layout:EditorLayout):HudRectangle {
+	final card = editorCardPlaces(layout);
+	return area(card.name.x, card.name.y + card.name.height + GAP, card.body.width, card.name.height);
 }
 
 /** Place the name, the close button, and the room below the tabs. */
@@ -400,15 +433,7 @@ function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSen
 		if (!flowRuleReferencesObject(sentence.rule, thing))
 			continue;
 		number++;
-		rows.push(RuleHeadRow(index, number));
-		for (card in 0...sentence.cards.length) {
-			rows.push(RuleCardRow(index, card));
-			if (isMarkedCard(mark, sentence, card) && isRuleCardAsText(sentence.cards[card]))
-				for (nested in editorRuleNestedCards(sentence, sentence.cards[card].part))
-					rows.push(NestedCardRow(index, nested));
-		}
-		rows.push(RuleAddRow(index));
-		rows.push(RuleRepeatRow(index));
+		pushRuleRows(rows, sentence, index, number, mark);
 	}
 	if (number == 0)
 		rows.push(NoRulesRow);
@@ -417,6 +442,31 @@ function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSen
 	if (traceCut)
 		rows.push(TraceCutRow);
 	return rows;
+}
+
+/** List every row of the rules that no thing shows. They have no zone and no steps of a test. */
+function editorOtherRuleRows(rules:Array<EditorRuleSentence>, mark:Null<EditorRuleMark>):Array<EditorRuleRow> {
+	final rows:Array<EditorRuleRow> = [];
+	var number = 0;
+	for (index in 0...rules.length)
+		if (rules[index].other) {
+			number++;
+			pushRuleRows(rows, rules[index], index, number, mark);
+		}
+	return rows;
+}
+
+/** Add the head, the cards, and the last two rows of one rule. */
+private function pushRuleRows(rows:Array<EditorRuleRow>, sentence:EditorRuleSentence, index:Int, number:Int, mark:Null<EditorRuleMark>):Void {
+	rows.push(RuleHeadRow(index, number));
+	for (card in 0...sentence.cards.length) {
+		rows.push(RuleCardRow(index, card));
+		if (isMarkedCard(mark, sentence, card) && isRuleCardAsText(sentence.cards[card]))
+			for (nested in editorRuleNestedCards(sentence, sentence.cards[card].part))
+				rows.push(NestedCardRow(index, nested));
+	}
+	rows.push(RuleAddRow(index));
+	rows.push(RuleRepeatRow(index));
 }
 
 /** True when the creator marked this whole rule. */
@@ -534,8 +584,9 @@ function editorRuleAddPlaces(left:Int, top:Int, width:Int, compact:Bool, needsCo
  * Place the buttons for the marked card, or for the whole rule when `card` is `null`.
  *
  * Only actions can move, because the order of conditions changes nothing. A part that is
- * written as text has a button to the text and still offers another kind of card. When a
- * thing in it is gone, choosing a new one comes first instead. The event cannot be removed alone: a rule without it would never start.
+ * written as text has a button to the text. It offers no other kind of card, because that would
+ * silently drop everything inside it. When a thing in it is gone, choosing a new one comes
+ * first. A card with words opens its sentences. The event cannot be removed alone: a rule without it would never start.
  */
 function editorRuleBar(layout:EditorLayout, card:Null<EditorRuleCard>):Array<EditorRuleButton> {
 	final room = editorRuleRoom(layout).bar;
@@ -545,10 +596,12 @@ function editorRuleBar(layout:EditorLayout, card:Null<EditorRuleCard>):Array<Edi
 		actions.push(RemoveWholeRule);
 	} else {
 		final asText = isRuleCardAsText(card);
-		if (!asText || card.target == null)
+		final target = card.target;
+		if (!asText)
 			actions.push(ChangeCard);
-		if (card.target != null)
-			actions.push(ChooseTarget);
+		if (target != null)
+			actions.push(asText
+				|| target.reference.role != DialogueFlowReference ? ChooseTarget : card.text.match(GoneCard(_)) ? WriteNewWords : ChangeWords);
 		if (asText)
 			actions.push(OpenRuleText);
 		switch card.part {

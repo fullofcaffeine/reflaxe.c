@@ -34,6 +34,7 @@ import caxecraft.localization.EditorRuleMessage;
 import caxecraft.qa.RuleCardSamples.sampleRuleActions;
 import caxecraft.qa.RuleCardSamples.sampleRuleConditions;
 import caxecraft.qa.RuleCardSamples.sampleRuleStarts;
+import caxecraft.qa.RuleCardSamples.sampleRuleTexts;
 import caxecraft.scenario.CaxeFlow.FlowRepeatPolicy;
 import caxecraft.scenario.ContentId;
 import caxecraft.app.EditorPlate.EditorCardTab;
@@ -41,6 +42,7 @@ import caxecraft.app.EditorPlate.editorCardPlaces;
 import caxecraft.app.EditorPlate.editorCardTabs;
 import caxecraft.app.EditorPlate.editorListPlaces;
 import caxecraft.app.EditorPlate.editorSayPlaces;
+import caxecraft.app.EditorPlate.editorBackToRule;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
@@ -475,7 +477,18 @@ final class UiTextFitProbe {
 			};
 			box("card tab", catalog.format(locale, label.messageId(), []), editorButtonText(entry.place, size, false));
 		}
-		final say = editorSayPlaces(layout);
+		final say = editorSayPlaces(layout, true);
+		final note = say.note;
+		if (note == null)
+			misfits++;
+		else
+			box("a change stays here", catalog.format(locale, EditorRuleMessage.OnlyHereMessage.messageId(), []), note);
+		final back = editorBackToRule(layout);
+		box("back to the rule", catalog.format(locale, EditorRuleMessage.BackToRuleMessage.messageId(), []), editorButtonText(back, size, false));
+		box("why other rules", catalog.format(locale, EditorRuleMessage.OtherRulesHintMessage.messageId(), []), editorRuleLineText(layout, back));
+		final others = catalog.format(locale, EditorRuleMessage.OtherRulesMessage.messageId(), ["9999"]);
+		line("other rules title", others, card.name.width - 4, layout.compact ? 16 : 20);
+		line("other rules in the list", others, card.body.width - 16, layout.compact ? 14 : 16);
 		box("add a sentence", catalog.format(locale, EditorScreenMessage.WordsAddMessage.messageId(), []), editorButtonText(say.add, size, false));
 		box("remove a sentence", catalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []), editorButtonText(say.remove, size, false));
 		box("sentence number", "128 / 128", say.part);
@@ -528,13 +541,16 @@ final class UiTextFitProbe {
 			final whole = name == "old stone gate 12";
 			// Every card has a place of its own, so a sentence fits when each of its cards fits.
 			// Measuring all combinations would only measure the same cards a thousand times.
-			final cards = sampleRuleStarts(name, item).concat(sampleRuleConditions(name, item)).concat(sampleRuleActions(name, item));
+			final cards = sampleRuleStarts(name,
+				item).concat(sampleRuleConditions(name, item)).concat(sampleRuleActions(name, item)).concat(sampleRuleTexts(name, item));
 			for (card in cards) {
 				final text = editorRuleCardLines(ui, catalog, locale, card, area).join(" ");
 				box("rule card", text, area);
 				// A talk has two names. Only its words may be cut, so it is not a part of this rule.
 				final talk = card.text.match(SentenceCard(SaysMessage | SaysMoreMessage, _));
-				if (whole && !talk && text.indexOf("…") >= 0) {
+				// The words of a grey card need the room, and the text of the level has the whole name.
+				final written = card.text.match(AsTextCard(_, _));
+				if (whole && !talk && !written && text.indexOf("…") >= 0) {
 					misfits++;
 					Sys.println('misfit: an ordinary name is cut on a rule card: $text');
 				}
@@ -558,21 +574,23 @@ final class UiTextFitProbe {
 			editorRuleLineText(layout, overlap));
 		// An action with a target has the most buttons, and a rule without a card has the widest.
 		final target:EditorRuleTarget = {address: DoCardAddress(0), index: 0, reference: {id: new ScenarioId("thing"), role: WorldObjectFlowReference}};
-		for (example in sampleRuleActions(names[2], item)) {
-			final marked:EditorRuleCard = {
-				word: example.word,
-				part: example.part,
-				text: example.text,
-				picture: example.picture,
-				target: target
-			};
-			for (button in editorRuleBar(layout, marked))
-				box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
-		}
+		final spoken:EditorRuleTarget = {address: DoCardAddress(0), index: 0, reference: {id: new ScenarioId("words"), role: DialogueFlowReference}};
+		for (example in sampleRuleActions(names[2], item))
+			for (target in [target, spoken]) {
+				final marked:EditorRuleCard = {
+					word: example.word,
+					part: example.part,
+					text: example.text,
+					picture: example.picture,
+					target: target
+				};
+				for (button in editorRuleBar(layout, marked))
+					box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
+			}
 		final written:EditorRuleCard = {
 			word: ThenWord,
 			part: ActionPart(0),
-			text: AsTextCard({message: EditorFlowUiMessage.NameHelpMessage.messageId(), arguments: []}),
+			text: AsTextCard(EffectMessage, []),
 			picture: TextPicture,
 			target: null
 		};
@@ -621,8 +639,13 @@ final class UiTextFitProbe {
 			box("text workspace", catalog.text(locale, message), CaxecraftEditorScreen.textWorkspaceLine(width, 0));
 		// Longer than the longest name that the game shows, so the worst case is here.
 		final name = new ScenarioId("rule.signal-flame-completes-the-tune-with-lantern");
-		for (message in [EditorScreenMessage.SayStillInTalk, EditorScreenMessage.SayStillInRule])
+		for (message in [
+			EditorScreenMessage.SayStillInTalk,
+			EditorScreenMessage.SayStillInRule,
+			EditorScreenMessage.SayStillInOtherRules
+		])
 			box("still used", stillUsedText(catalog, locale, message, name), sentence);
+		box("words are copied", catalog.format(locale, EditorScreenMessage.SayWordsCopied.messageId(), []), sentence);
 		box("one start", catalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []), sentence);
 		box("one companion", catalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []), sentence);
 		box("late talk", lostTalkText(catalog, locale, {rule: name, dialogue: name}), sentence);

@@ -144,6 +144,11 @@ import caxecraft.editor.EditorCharacterWords.CharacterWordsEdit;
 import caxecraft.editor.EditorCharacterWords.changedSentence;
 import caxecraft.editor.EditorCharacterWords.characterWords;
 import caxecraft.editor.EditorCharacterWords.editCharacterWords;
+import caxecraft.editor.EditorCharacterWords.editWords;
+import caxecraft.editor.EditorCharacterWords.onlyWordsDiffer;
+import caxecraft.editor.EditorCharacterWords.wordsAreShared;
+import caxecraft.editor.EditorCharacterWords.wordsOf as readWords;
+import caxecraft.editor.EditorCharacterWords.writeNewWords;
 import caxecraft.editor.EditorObjectDuplicate.duplicateObjectWithConnectedRules;
 import caxecraft.editor.EditorObjectDelete.EditorDeletedObjectUse;
 import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
@@ -2406,7 +2411,29 @@ final class EditorProbe {
 			require(tabs.length == (speaks ? 3 : 2), '$place: the card has the wrong tabs');
 			checks += expectApart(used, layout.details, '$place card');
 		}
-		final say = editorSayPlaces(layout);
+		final shared = editorSayPlaces(layout, true);
+		final note = shared.note;
+		if (note == null)
+			throw '$place: shared words have no note';
+		final shorter = shared.preview;
+		checks += expectApart([
+			shared.field,
+			shared.add,
+			{
+				x: shorter.x,
+				y: shorter.y,
+				width: shorter.width,
+				height: shorter.height
+			},
+			{
+				x: note.x,
+				y: note.y,
+				width: note.width,
+				height: note.height
+			}
+		], card.body, '$place words with a note');
+		require(hudTextLineLimit(shorter) >= 2, '$place: a note leaves no room for the sentence');
+		final say = editorSayPlaces(layout, false);
 		final preview = say.preview;
 		checks += expectApart([
 			say.previous,
@@ -2564,6 +2591,7 @@ final class EditorProbe {
 			placeChosen: !thing,
 			cardOpen: open,
 			listOpen: list,
+			otherRules: false,
 			textRefused: refused
 		});
 		require(page(true, true, true, false, false, false) == NoPage, "a click in the world opened the card without a wish of the creator");
@@ -2582,9 +2610,23 @@ final class EditorProbe {
 			placeChosen: false,
 			cardOpen: true,
 			listOpen: false,
+			otherRules: false,
 			textRefused: true
 		}) == NoPage, "an empty card shows");
-		return 8;
+		final others = (hand:Bool, list:Bool, refused:Bool) -> editorPlatePage({
+			buildActive: true,
+			handActive: hand,
+			thingChosen: true,
+			placeChosen: false,
+			cardOpen: false,
+			listOpen: list,
+			otherRules: true,
+			textRefused: refused
+		});
+		require(others(true, true, false) == OtherRulesPage && others(true, true, true) == OtherRulesPage,
+			"the other rules do not show, or a refused sentence hides them");
+		require(others(false, true, false) == NoPage && others(true, false, false) == NoPage, "the other rules show without their list");
+		return 10;
 	}
 
 	/** Prove that nothing visible above the world lets a click through to a block. */
@@ -5563,6 +5605,194 @@ final class EditorProbe {
 		checkTranslatedWords();
 		checkRepeatedTexts();
 		checkTalkRulesOfCopy();
+		checkWordsOfRules();
+	}
+
+	/** Change the words of one card as the screen does. */
+	static function sayInRule(session:EditorSession, rule:ScenarioId, action:Int, locale:LocaleId, edit:CharacterWordsEdit):Void {
+		final commands = editWords(RuleWords(rule, action), locale, edit, session.draftSnapshot());
+		if (commands == null || commands.length == 0)
+			throw 'no plan for the words of ${rule.text()}';
+		applyPlan(session, commands, 'words of ${rule.text()}');
+	}
+
+	/** Compare the sentences of one card in one language. */
+	static function requireRuleWords(session:EditorSession, rule:ScenarioId, action:Int, expected:String, claim:String):Void {
+		final words = readWords(RuleWords(rule, action), EN, session.draftSnapshot());
+		require(words != null && words.join("|") == expected, '$claim: ${words == null ? "no words" : words.join("|")}');
+	}
+
+	/**
+		Prove whose words a card changes.
+
+		The rule about a talk changes the own words of its character. Any other card gets its
+		own copy when something else shows the same words, also when that is a chance, a
+		sequence, or a second action of the same rule. Each change is one step.
+	**/
+	static function checkWordsOfRules():Void {
+		final session = openTalkLevel();
+		final first = placeCharacter(session, "Hello!");
+		final talk = characterTalk(first, session.draftSnapshot());
+		if (talk == null)
+			throw "the new character has no talk";
+		final words = talk.dialogue.id;
+		final talkRule = talk.rules[0].id;
+		final entering = id("rule.entering");
+		applyPlan(session, [
+			PutRule({
+				id: entering,
+				priority: 2,
+				repeat: Repeat,
+				event: LevelEntered(id("editor.qa")),
+				predicate: Not(Always),
+				actions: [ShowDialogue(words), RequestCampaignExit(id("exit.next")), ShowDialogue(words)]
+			})
+		], "another rule with the words of a character");
+		final before = session.canonicalDraft();
+		require(wordsAreShared(RuleWords(entering, 0), session.draftSnapshot()), "a card does not say that it shares its words");
+		require(!wordsAreShared(RuleWords(talkRule, 0), session.draftSnapshot()), "the talk of a character calls its own words shared");
+
+		sayInRule(session, entering, 0, EN, ChangeSentence(0, "Welcome!"));
+		requireRuleWords(session, entering, 0, "Welcome!", "the card did not change");
+		requireRuleWords(session, entering, 2, "Hello!", "the second talk of the same rule changed");
+		requireWords(session, first, EN, "Hello!", "the character changed with another rule");
+		for (rule in session.draftSnapshot().flow.rules)
+			if (rule.id.text() == entering.text())
+				require(rule.priority == 2
+					&& rule.repeat == Repeat
+					&& rule.predicate.match(Not(Always))
+					&& rule.actions.length == 3
+					&& rule.actions[1].match(RequestCampaignExit(_)),
+					"new words changed another part of the rule");
+		// The speaker of the copy is still the character.
+		final copied = [
+			for (dialogue in session.draftSnapshot().story.dialogues)
+				if (dialogue.lines.length == 1 && Type.enumEq(dialogue.lines[0].text, Literal("Welcome!"))) dialogue.lines[0].speaker
+		];
+		final speaker = copied.length == 1 ? copied[0] : null;
+		require(speaker != null && speaker.text() == first.text(), "the copy has another speaker");
+		require(!wordsAreShared(RuleWords(entering, 0), session.draftSnapshot()), "own words count as shared");
+		expectCodecRoundTrip(expectValid(session, "level with a copy of the words of one card"));
+		expectHistory(session.undo(), Transaction, "undo the words of one card");
+		require(session.canonicalDraft().compare(before) == 0, "one Undo did not take back the text, the copy, and the rule together");
+
+		sayInRule(session, talkRule, 0, EN, ChangeSentence(0, "Good day!"));
+		requireWords(session, first, EN, "Good day!", "the talk rule did not change the words of its character");
+		requireRuleWords(session, entering, 0, "Good day!", "the own words of a character were copied without a need");
+		expectHistory(session.undo(), Transaction, "undo the words of a talk rule");
+
+		// Words that only one card shows change in place, also when Add and Remove come first.
+		sayInRule(session, entering, 2, EN, AddSentence(0, "More"));
+		final count = session.draftSnapshot().story.dialogues.length;
+		sayInRule(session, entering, 2, EN, RemoveSentence(0));
+		requireRuleWords(session, entering, 2, "More", "the wrong sentence of a card went away");
+		require(session.draftSnapshot().story.dialogues.length == count, "own words were copied again");
+		for (_ in 0...2)
+			expectHistory(session.undo(), Transaction, "undo the sentences of one card");
+		checkMovedWords(entering, words);
+		checkHiddenUsesOfWords(session, entering, words);
+		checkNewWords(session, first, talkRule, words);
+		checkTranslatedRuleWords();
+	}
+
+	/** Open words stay open after Undo only when they still belong to the same card. */
+	static function checkMovedWords(rule:ScenarioId, words:ScenarioId):Void {
+		final make = (actions:Array<FlowAction>) -> ({
+			id: rule,
+			priority: 0,
+			repeat: Once,
+			event: LevelEntered(id("editor.qa")),
+			predicate: Always,
+			actions: actions
+		} : FlowRule);
+		final other = id("dialogue.other");
+		final leave = RequestCampaignExit(id("exit.next"));
+		final before = make([ShowDialogue(words), ShowDialogue(other), leave]);
+		require(onlyWordsDiffer(before, make([ShowDialogue(id("dialogue.copy")), ShowDialogue(other), leave]), 0), "a copy of the words closes them");
+		require(!onlyWordsDiffer(before, make([ShowDialogue(other), ShowDialogue(words), leave]), 0), "two changed places look like one card");
+		require(!onlyWordsDiffer(before, make([leave, ShowDialogue(other), ShowDialogue(words)]), 0), "words that moved away look open");
+		require(!onlyWordsDiffer(before, make([ShowDialogue(words), leave]), 0), "a removed card looks like the same rule");
+	}
+
+	/** A chance and a sequence also count as another place, although no card shows their words. */
+	static function checkHiddenUsesOfWords(session:EditorSession, rule:ScenarioId, words:ScenarioId):Void {
+		final own = id("dialogue.own");
+		final only = (actions:Array<FlowAction>) -> PutRule({
+			id: rule,
+			priority: 0,
+			repeat: Once,
+			event: LevelEntered(id("editor.qa")),
+			predicate: Always,
+			actions: actions
+		});
+		applyPlan(session, [
+			PutDialogue({id: own, lines: [{speaker: null, text: Literal("Alone")}]}),
+			only([ShowDialogue(own)])
+		], "words of one card");
+		require(!wordsAreShared(RuleWords(rule, 0), session.draftSnapshot()), "words of one card count as shared");
+		applyPlan(session, [
+			only([
+				ShowDialogue(own),
+				ChooseSeeded(id("var.seed"), [{weight: 1, actions: [ShowDialogue(own)]}])
+			])
+		], "the same words by chance");
+		require(wordsAreShared(RuleWords(rule, 0), session.draftSnapshot()), "words inside a chance do not count");
+		applyPlan(session, [
+			PutFlowSequence({id: id("sequence.talk"), parameters: [], actions: [ShowDialogue(own)]}),
+			only([ShowDialogue(own)])
+		], "the same words in a sequence");
+		require(wordsAreShared(RuleWords(rule, 0), session.draftSnapshot()), "words inside a sequence do not count");
+		for (_ in 0...3)
+			expectHistory(session.undo(), Transaction, "undo the hidden places of words");
+	}
+
+	/** Deleted words are written again with the right speaker. Words that exist are never replaced. */
+	static function checkNewWords(session:EditorSession, character:ScenarioId, talkRule:ScenarioId, words:ScenarioId):Void {
+		require(writeNewWords(talkRule, 0, "Hi!", session.draftSnapshot()) == null, "words that exist were replaced");
+		expectApplied(session.apply(RemoveDialogue(words)), Dialogue, "delete the words of a character");
+		require(writeNewWords(talkRule, 1, "Hi!", session.draftSnapshot()) == null, "an action that does not exist got words");
+		final commands = writeNewWords(talkRule, 0, "Hi!", session.draftSnapshot());
+		if (commands == null)
+			throw "a card without its words cannot get new ones";
+		applyPlan(session, commands, "write new words");
+		requireRuleWords(session, talkRule, 0, "Hi!", "the new words do not show");
+		requireRuleWords(session, id("rule.entering"), 2, "Hi!", "another card with the same words is still broken");
+		requireWords(session, character, EN, "Hi!", "the character is still silent");
+		require(!wordsAreShared(RuleWords(talkRule, 0), session.draftSnapshot()), "the card and its character are two talks now");
+		expectCodecRoundTrip(expectValid(session, "level with repaired words"));
+		for (dialogue in session.draftSnapshot().story.dialogues)
+			if (dialogue.lines.length == 1 && Type.enumEq(dialogue.lines[0].text, Literal("Hi!"))) {
+				final speaker = dialogue.lines[0].speaker;
+				require(speaker != null && speaker.text() == character.text(), "nobody says the new words of a talk");
+			}
+		expectHistory(session.undo(), Transaction, "undo the new words");
+	}
+
+	/** A change in one language of a copied text reaches neither the other place nor the other language. */
+	static function checkTranslatedRuleWords():Void {
+		final session = open(defaultEditorSettings());
+		final words = id("dialogue.translated");
+		final rules = [id("rule.one"), id("rule.two")];
+		applyPlan(session, [
+			PutDialogue({id: words, lines: [{speaker: null, text: Message(DIALOGUE_MESSAGE)}]})
+		].concat([
+			for (rule in rules)
+				PutRule({
+					id: rule,
+					priority: 0,
+					repeat: Once,
+					event: LevelEntered(id("editor.qa")),
+					predicate: Always,
+					actions: [ShowDialogue(words)]
+				})
+			]), "two rules with one translated text");
+		final spanish = readWords(RuleWords(rules[0], 0), ES_MX, session.draftSnapshot());
+		sayInRule(session, rules[0], 0, EN, ChangeSentence(0, "Changed"));
+		requireRuleWords(session, rules[0], 0, "Changed", "the translated card did not change");
+		requireRuleWords(session, rules[1], 0, "Hello, Haxirio.", "the other card changed too");
+		final kept = readWords(RuleWords(rules[0], 0), ES_MX, session.draftSnapshot());
+		require(spanish != null && kept != null && kept.join("|") == spanish.join("|"), "a change reached another language");
+		expectCodecRoundTrip(expectValid(session, "level with a copied translated text"));
 	}
 
 	/** Prove that a change touches one sentence, also when several places show the same translated text. */
