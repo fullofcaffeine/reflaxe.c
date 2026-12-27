@@ -3456,6 +3456,10 @@ to fix first; these rules say how to fix it and what to avoid in new code
    `CBodyTypedMapRecognition.familyForMapType` and
    `CImportRegistry.valueType` do this. Read the declaration once, into a
    local, when metadata or fields are needed.
+   When code often needs one small answer that the name does not give, such as
+   "is this class an interface?", ask `CDeclarationFacts`. It reads each
+   declaration on the first question and keeps text, numbers, and Booleans for
+   one compilation (`haxe_c-wlap.62`).
 7. **Keep regular-expression `map` away from long texts.** The pinned
    Eval's native `EReg.map` with a global (`g`) pattern re-checks that the
    rest of the text is valid UTF-8 at every match, so its cost grows with

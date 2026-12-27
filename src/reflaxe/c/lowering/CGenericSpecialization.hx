@@ -8,6 +8,7 @@ import haxe.macro.Type;
 import haxe.macro.TypeTools;
 import reflaxe.c.CProfile;
 import reflaxe.c.ir.HxcSourceSpan;
+import reflaxe.c.semantics.CDeclarationFacts;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveTypes;
 
@@ -171,17 +172,17 @@ class CGenericTypeCanonicalizer {
 			case TDynamic(_):
 				rejected(fail, position, '$node:dynamic-type-argument');
 			case TInst(reference, parameters):
-				final definition = reference.get();
-				switch definition.kind {
-					case KTypeParameter(_): rejected(fail, position, "" + node + ":open-type-argument:" + qualifiedClassName(definition));
-					case _:
-						final path = qualifiedClassName(definition);
+				final declaration = CDeclarationFacts.ofClass(reference);
+				final path = declaration.path;
+				switch declaration.isTypeParameter {
+					case true: rejected(fail, position, '$node:open-type-argument:$path');
+					case false:
 						if (path == "String") {
 							if (parameters.length != 0)
 								rejected(fail, position, "" + node + ":String-type-argument-count:" + parameters.length);
 							new CGenericTypeArgument(TInst(reference, []), CGenericSpecializationContract.stringArgumentKey(), "String", ImmutableString);
 						} else if (path != "Array") {
-							if (definition.isExtern || definition.isInterface || definition.meta.has(":c.layout"))
+							if (declaration.isExtern || declaration.isInterface || declaration.hasCLayout)
 								rejected(fail, position, '$node:class-type-argument-not-managed:$path');
 							final arguments = parameters.map(parameter -> normalizeType(parameter, depth + 1, activeAnonymous, position, fail,
 								'$node:class-argument', allowTransparentRecordFieldAbstract));
@@ -200,8 +201,7 @@ class CGenericTypeCanonicalizer {
 						}
 				}
 			case TEnum(reference, parameters):
-				final definition = reference.get();
-				final path = definition.pack.concat([definition.name]).join(".");
+				final path = CDeclarationFacts.ofEnum(reference).path;
 				final arguments = parameters.map(parameter -> normalizeType(parameter, depth + 1, activeAnonymous, position, fail, node,
 					allowTransparentRecordFieldAbstract));
 				final normalizedType:Type = TEnum(reference, arguments.map(argument -> argument.type));
@@ -210,14 +210,15 @@ class CGenericTypeCanonicalizer {
 						+ "<"
 						+ arguments.map(argument -> argument.displayName).join(", ")
 						+ ">", DirectEnum);
-			case TAbstract(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Null"):
+			case TAbstract(reference, parameters) if (CDeclarationFacts.ofAbstract(reference).path == "Null"):
 				if (parameters.length != 1) rejected(fail, position, "" + node + ":Null-type-argument-count:" + parameters.length); else {
 					final value = normalizeType(parameters[0], depth + 1, activeAnonymous, position, fail, '$node:Null-value',
 						allowTransparentRecordFieldAbstract);
 					new CGenericTypeArgument(TAbstract(reference, [value.type]), CGenericSpecializationContract.nullableArgumentKey(value.key),
 						"Null<" + value.displayName + ">", NullableValue);
 				}
-			case TAbstract(reference, parameters) if (allowTransparentRecordFieldAbstract && !reference.get().meta.has(":coreType")):
+			case TAbstract(reference, parameters) if (allowTransparentRecordFieldAbstract
+				&& !CDeclarationFacts.ofAbstract(reference).isCoreType):
 				final directPrimitive = admittedPrimitiveArgument(resolved);
 				directPrimitive == null ? normalizeTransparentAbstract(reference, parameters, depth, activeAnonymous, position, fail, node) : directPrimitive;
 			case TAnonymous(reference):
@@ -373,9 +374,6 @@ class CGenericTypeCanonicalizer {
 		};
 	}
 
-	static function qualifiedClassName(definition:ClassType):String
-		return definition.pack.concat([definition.name]).join(".");
-
 	static function accessKey(access:VarAccess):String {
 		return switch access {
 			case AccNormal: "normal";
@@ -483,15 +481,15 @@ class CGenericCallResolver {
 				}
 				match(leftResult, rightResult, parameters, bindings, caller, profile, position, fail, node);
 			case [TEnum(leftReference, leftParameters), TEnum(rightReference, rightParameters)]:
-				matchNominal(enumPath(leftReference.get()), enumPath(rightReference.get()), leftParameters, rightParameters, parameters, bindings, caller,
-					profile, position, fail, node);
+				matchNominal(CDeclarationFacts.ofEnum(leftReference).path, CDeclarationFacts.ofEnum(rightReference).path, leftParameters, rightParameters,
+					parameters, bindings, caller, profile, position, fail, node);
 			case [
 				TAbstract(leftReference, leftParameters),
 				TAbstract(rightReference, rightParameters)
 			]:
-				matchNominal(basePath(leftReference.get()), basePath(rightReference.get()), leftParameters, rightParameters, parameters, bindings, caller,
-					profile, position, fail, node);
-			case [TAbstract(leftReference, [leftValue]), _] if (isNullAbstract(leftReference.get())):
+				matchNominal(CDeclarationFacts.ofAbstract(leftReference).path, CDeclarationFacts.ofAbstract(rightReference).path, leftParameters,
+					rightParameters, parameters, bindings, caller, profile, position, fail, node);
+			case [TAbstract(leftReference, [leftValue]), _] if (CDeclarationFacts.ofAbstract(leftReference).path == "Null"):
 				/*
 					A non-null value is valid wherever Haxe accepts `Null<T>`.
 
@@ -502,17 +500,17 @@ class CGenericCallResolver {
 					still emits the explicit nullable injection required by HxcIR and C.
 				**/
 				match(leftValue, right, parameters, bindings, caller, profile, position, fail, '$node:nullable-value');
-			case [_, TAbstract(rightReference, rightParameters)] if (!rightReference.get().meta.has(":coreType")):
+			case [_, TAbstract(rightReference, rightParameters)] if (!CDeclarationFacts.ofAbstract(rightReference).isCoreType):
 				final definition = rightReference.get();
 				final carrier = TypeTools.applyTypeParameters(definition.type, definition.params, rightParameters);
 				match(left, carrier, parameters, bindings, caller, profile, position, fail, '$node:transparent-abstract-carrier');
-			case [TAbstract(leftReference, leftParameters), _] if (!leftReference.get().meta.has(":coreType")):
+			case [TAbstract(leftReference, leftParameters), _] if (!CDeclarationFacts.ofAbstract(leftReference).isCoreType):
 				final definition = leftReference.get();
 				final carrier = TypeTools.applyTypeParameters(definition.type, definition.params, leftParameters);
 				match(carrier, right, parameters, bindings, caller, profile, position, fail, '$node:transparent-abstract-carrier');
 			case [TInst(leftReference, leftParameters), TInst(rightReference, rightParameters)]:
-				matchNominal(basePath(leftReference.get()), basePath(rightReference.get()), leftParameters, rightParameters, parameters, bindings, caller,
-					profile, position, fail, node);
+				matchNominal(CDeclarationFacts.ofClass(leftReference).path, CDeclarationFacts.ofClass(rightReference).path, leftParameters, rightParameters,
+					parameters, bindings, caller, profile, position, fail, node);
 			case [TDynamic(_), TDynamic(_)]:
 			case _:
 				final canonicalizer = new CGenericTypeCanonicalizer(profile);
@@ -599,15 +597,6 @@ class CGenericCallResolver {
 			case _: type;
 		};
 	}
-
-	static function enumPath(definition:EnumType):String
-		return definition.pack.concat([definition.name]).join(".");
-
-	static function basePath(definition:BaseType):String
-		return definition.pack.concat([definition.name]).join(".");
-
-	static function isNullAbstract(definition:AbstractType):Bool
-		return definition.pack.length == 0 && definition.name == "Null";
 
 	static function rejected<T>(fail:(Position, String) -> Void, position:Position, node:String):T {
 		fail(position, node);

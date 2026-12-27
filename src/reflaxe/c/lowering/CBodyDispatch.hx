@@ -29,6 +29,7 @@ import reflaxe.c.lowering.CGenericSpecializationContract;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
 import reflaxe.c.semantics.CClassIdentity;
+import reflaxe.c.semantics.CDeclarationFacts;
 
 /** Module anchor for reachable program-local virtual dispatch. */
 class CBodyDispatch {
@@ -561,7 +562,7 @@ class CBodyDispatchCatalog {
 			final suffix = instanceSuffix(instance);
 			final root = hierarchyRoot(classReference);
 			final layoutId = layoutIdFor(rootInstance(classReference, classArguments, instance.reason.position, instance.reason.source.file));
-			final layoutSlots = slots.filter(slot -> !slot.owner.get().isInterface && slot.layoutId == layoutId);
+			final layoutSlots = slots.filter(slot -> !CDeclarationFacts.ofClass(slot.owner).isInterface && slot.layoutId == layoutId);
 			final created = constructedClasses.exists(instance.key);
 			if (created && layoutSlots.length > 0) {
 				final entries:Array<CBodyVirtualTableEntryInput> = [];
@@ -584,7 +585,7 @@ class CBodyDispatchCatalog {
 			}
 			final interfaceLayouts:Map<String, Array<CBodyVirtualSlotInput>> = [];
 			for (slot in slots) {
-				if (!slot.owner.get().isInterface || !implementsInterface(classReference, slot.owner))
+				if (!CDeclarationFacts.ofClass(slot.owner).isInterface || !implementsInterface(classReference, slot.owner))
 					continue;
 				var interfaceSlots = interfaceLayouts.get(slot.layoutId);
 				if (interfaceSlots == null) {
@@ -904,7 +905,7 @@ class CBodyDispatchCatalog {
 
 	/** Tell whether objects of this created class can be the receiver of a slot. */
 	function usesSlot(instance:CBodyConstructedClassInput, slot:CBodyVirtualSlotInput):Bool {
-		if (slot.owner.get().isInterface)
+		if (CDeclarationFacts.ofClass(slot.owner).isInterface)
 			return implementsInterface(instance.reference, slot.owner);
 		if (!isDescendant(instance.reference, slot.owner))
 			return false;
@@ -976,7 +977,10 @@ class CBodyDispatchCatalog {
 		body, so such a class needs no table pointer in its objects.
 	**/
 	function selectObjectSlots():Void {
-		final interfaceSlots = [for (slot in slotsById) if (slot.owner.get().isInterface) slot];
+		final interfaceSlots = [
+			for (slot in slotsById)
+				if (CDeclarationFacts.ofClass(slot.owner).isInterface) slot
+		];
 		if (interfaceSlots.length == 0)
 			return;
 		for (instance in constructedInOrder.copy())
@@ -1119,7 +1123,7 @@ class CBodyDispatchCatalog {
 						unsupportedAt(field.pos, sourcePath(current), "virtual-implementation-not-normal-method:" + field.name);
 				}
 			}
-			if (!slot.owner.get().isInterface && sameClass(current, slot.owner))
+			if (!CDeclarationFacts.ofClass(slot.owner).isInterface && sameClass(current, slot.owner))
 				break;
 			final parent = definition.superClass;
 			current = parent == null ? null : parent.t;

@@ -581,6 +581,12 @@ runtime-free project compiles and runs under strict GCC and Clang at O0/O2. See
 [deterministic generic
 specialization](generic-specialization.md).
 
+The suite also protects the small facts that the compiler remembers about a
+declaration during one compilation. One probe compares every remembered fact
+with a fresh read. It includes a method type parameter and a constant type
+argument that print the same name as a class, and asks in both orders. A warm-server case turns a class into an interface and
+back between requests, and each request must judge the current source.
+
 `test/evaluation_order` is the focused positive/snapshot/runtime/differential
 suite for E2.T04 and E2.T06. It proves source-backed call arguments,
 assignments, primitive static fields, lazy Boolean operators, value ternaries,

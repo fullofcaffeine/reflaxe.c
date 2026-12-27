@@ -7,6 +7,7 @@ import haxe.Json;
 #if macro
 import haxe.macro.Context;
 import haxe.macro.Expr.Position;
+import reflaxe.c.semantics.CDeclarationFacts;
 #end
 
 /** Stable machine identifiers admitted by `docs/specs/diagnostics.json`. */
@@ -384,6 +385,7 @@ class CDiagnostic {
 		// Context.fatalError cannot be caught, so close the native SHA-256 helper
 		// first; a live helper would otherwise outlive the failed request.
 		NativeSha256.endRequest();
+		CDeclarationFacts.endRequest();
 		Context.fatalError(humanMessage(id, detail, profile), pos);
 		throw new haxe.Exception("Context.fatalError returned after a fatal compiler diagnostic");
 	}

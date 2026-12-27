@@ -26,6 +26,7 @@ import reflaxe.c.lowering.CBodyLoweringError;
 import reflaxe.c.lowering.HaxeSourceSpan;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CDeclarationFacts;
 
 typedef CImportValueTypeResolver = (Type, Position, String, String, (Position, String) -> Void, String) -> CBodyValueType;
 
@@ -481,8 +482,8 @@ class CImportRegistry {
 	}
 
 	public function enumConstantFor(reference:Ref<EnumType>, field:EnumField, position:Position, callerSourcePath:String):Null<CPreparedImportConstant> {
-		final owner = reference.get();
-		final ownerPath = typePath(owner.module, owner.pack, owner.name);
+		final owner = CDeclarationFacts.ofEnum(reference);
+		final ownerPath = pathInModule(owner.modulePath, owner.path, owner.name);
 		if (!isImportedType(ownerPath))
 			return null;
 		final contract = contractsByPath.get(ownerPath);
@@ -1086,9 +1087,12 @@ class CImportRegistry {
 	}
 
 	static function typePath(module:String, pack:Array<String>, name:String):String {
-		final expected = pack.length == 0 ? name : pack.join(".") + "." + name;
-		return module == expected ? module : module + "." + name;
+		return pathInModule(module, pack.length == 0 ? name : pack.join(".") + "." + name, name);
 	}
+
+	/** Name a type by its module, adding the type name when it is not the module's main type. */
+	static function pathInModule(module:String, path:String, name:String):String
+		return module == path ? module : module + "." + name;
 
 	static function factKey(fact:TypedCBuildFact):String
 		return "" + fact.kind + "\x00" + fact.name + "\x00" + (fact.valueKind == null ? "" : fact.valueKind) + "\x00"

@@ -121,6 +121,7 @@ import reflaxe.c.lowering.CBodyFunctionReplayCache.CBodyFunctionReplayIdentity;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperPlan;
 import reflaxe.c.lowering.CPrimitiveHelperEmitter.CPrimitiveHelperSelection;
 import reflaxe.c.runtime.RuntimeFeatureModel.RuntimeReasonOwner;
+import reflaxe.c.semantics.CDeclarationFacts;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveSemantics;
 import reflaxe.c.semantics.CPrimitiveTypes;
@@ -11020,8 +11021,7 @@ private class FunctionBuilder {
 		if (value == null) {
 			return unsupported(expression, ("enum-constructor:" + enumField.name + ":non-enum-result"));
 		}
-		final owner = enumReference.get();
-		if (owner.pack.concat([owner.name]).join(".") != value.haxePath) {
+		if (CDeclarationFacts.ofEnum(enumReference).path != value.haxePath) {
 			return unsupported(expression, ("enum-constructor:" + enumField.name + ":owner-type-mismatch"));
 		}
 		final tagCase = value.tagCase(enumField.name);

@@ -16,6 +16,7 @@ import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeArgument;
 import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeCanonicalizer;
 import reflaxe.c.naming.CSymbolRegistry;
 import reflaxe.c.naming.CSymbolRequest;
+import reflaxe.c.semantics.CDeclarationFacts;
 import reflaxe.c.semantics.CPrimitiveTypeMapper;
 import reflaxe.c.semantics.CPrimitiveTypes;
 
@@ -448,24 +449,24 @@ class CBodyEnumRegistry {
 
 	public function require(reference:Ref<EnumType>, parameters:Array<Type>, position:Position, ownerModule:String, ownerSourcePath:String,
 			fail:(Position, String) -> Void, node:String):CPreparedBodyEnumInstance {
-		final definition = reference.get();
-		if (definition.isExtern) {
-			return rejected(fail, position, "" + node + ":extern-enum:" + enumPath(definition));
+		final declaration = CDeclarationFacts.ofEnum(reference);
+		final path = declaration.path;
+		if (declaration.isExtern) {
+			return rejected(fail, position, '$node:extern-enum:$path');
 		}
-		if (definition.params.length != parameters.length) {
-			return rejected(fail, position,
-				""
+		if (declaration.parameterCount != parameters.length) {
+			return rejected(fail, position, ""
 				+ node
 				+ ":enum-argument-count:"
-				+ enumPath(definition)
+				+ path
 				+ ":"
 				+ parameters.length
 				+ "-for-"
-				+ definition.params.length);
+				+ declaration.parameterCount);
 		}
 		// Keep validation above the lookup and retain every use site's source range.
 		// Generic arguments still use full canonicalization before instance reuse.
-		final nonGenericPath = parameters.length == 0 ? enumPath(definition) : null;
+		final nonGenericPath = parameters.length == 0 ? path : null;
 		if (nonGenericPath != null) {
 			final known = byNonGenericPath.get(nonGenericPath);
 			if (known != null) {
@@ -476,23 +477,18 @@ class CBodyEnumRegistry {
 		final canonicalizer = new CGenericTypeCanonicalizer(context.profile);
 		final typeArguments = parameters.map(parameter -> canonicalizer.normalize(parameter, position, fail, '$node.type-argument'));
 		final argumentKeys = typeArguments.map(argument -> argument.key);
-		final shapeKey = CGenericSpecializationContract.enumInstanceKey(enumPath(definition), argumentKeys);
+		final shapeKey = CGenericSpecializationContract.enumInstanceKey(path, argumentKeys);
 		final reason = HaxeSourceSpan.fromPosition(position, ownerSourcePath);
 		final existing = byShape.get(shapeKey);
 		if (existing != null) {
 			existing.addReason(reason);
 			return existing;
 		}
-		if (definition.params.length > 0 && genericSpecializationCount >= MAX_GENERIC_ENUM_SPECIALIZATIONS) {
-			return rejected(fail, position,
-				""
-				+ node
-				+ ":generic-enum-specialization-budget:"
-				+ MAX_GENERIC_ENUM_SPECIALIZATIONS
-				+ ":expanding-or-excessive:"
-				+ enumPath(definition));
+		if (declaration.parameterCount > 0 && genericSpecializationCount >= MAX_GENERIC_ENUM_SPECIALIZATIONS) {
+			return rejected(fail, position, '$node:generic-enum-specialization-budget:$MAX_GENERIC_ENUM_SPECIALIZATIONS:expanding-or-excessive:$path');
 		}
-		final path = enumPath(definition);
+		// Only a new instance needs the constructors, so only it copies the declaration.
+		final definition = reference.get();
 		preparationDepth++;
 		final digest = Sha256.encode(shapeKey);
 		final priorShape = shapeKeysByDigest.get(digest);

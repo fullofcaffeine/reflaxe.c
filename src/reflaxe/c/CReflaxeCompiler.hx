@@ -24,6 +24,7 @@ import reflaxe.c.frontend.TypedProgramInput;
 import reflaxe.c.frontend.NamedRecordSourceProvenance.NamedRecordSourceProvenanceError;
 import reflaxe.c.lowering.CBodyControlFlowPlanCache;
 import reflaxe.c.lowering.CClassHierarchyMemo;
+import reflaxe.c.semantics.CDeclarationFacts;
 import reflaxe.c.lowering.CBodyFunctionReplayCache;
 import reflaxe.c.naming.CSymbolRegistry;
 
@@ -51,6 +52,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			return captureTypes(moduleTypes);
 		} catch (error:haxe.Exception) {
 			NativeSha256.endRequest();
+			CDeclarationFacts.endRequest();
 			throw error;
 		}
 	}
@@ -96,6 +98,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		CBodyFunctionReplayCache.beginRequest(keepsEvidence && !Context.defined(CBodyFunctionReplayCache.DISABLE_DEFINE));
 		CSymbolRegistry.beginCacheRequest(keepsEvidence && !Context.defined(CSymbolRegistry.DISABLE_CACHE_DEFINE));
 		CClassHierarchyMemo.beginRequest(!Context.defined(CClassHierarchyMemo.DISABLE_DEFINE));
+		CDeclarationFacts.beginRequest(!Context.defined(CDeclarationFacts.DISABLE_DEFINE));
 		compilationContext = new CompilationContext(profile, buildMode);
 		generatedFiles = [];
 		currentProgram = pendingProgram;
@@ -107,6 +110,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			compileRequest();
 		} catch (error:haxe.Exception) {
 			NativeSha256.endRequest();
+			CDeclarationFacts.endRequest();
 			throw error;
 		}
 	}
@@ -121,8 +125,9 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 		}
 		context.setTypedProgram(program);
 		generatedFiles = new CCompiler(context).compileModules(program);
-		// Hierarchy answers are valid only for this request's typed program.
+		// Hierarchy answers and declaration facts are valid only for this request's typed program.
 		CClassHierarchyMemo.endRequest();
+		CDeclarationFacts.endRequest();
 		CPhaseTiming.stop(targetTimer);
 		targetTimer = null;
 	}
@@ -132,6 +137,7 @@ class CReflaxeCompiler extends GenericCompiler<Bool, Bool, Bool, Bool, Bool> {
 			writeGeneratedFiles();
 		} catch (error:haxe.Exception) {
 			NativeSha256.endRequest();
+			CDeclarationFacts.endRequest();
 			throw error;
 		}
 	}

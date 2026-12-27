@@ -10,6 +10,7 @@ import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcSourceSpan;
 import reflaxe.c.lowering.CBodyAggregate.CBodyValueType;
 import reflaxe.c.lowering.CBodyEmissionError;
+import reflaxe.c.semantics.CDeclarationFacts;
 
 /**
 	Owns the exact standard `Iterator<T>` representation used by collection APIs.
@@ -160,9 +161,9 @@ class CBodyIteratorRegistry {
 	/** Return the value produced by one structural or concrete standard iterator. */
 	static function iteratorElementType(type:Type):Null<Type>
 		return switch type {
-			case TType(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "Iterator"):
+			case TType(reference, parameters) if (CDeclarationFacts.typedefPath(reference) == "Iterator"):
 				parameters.length == 1 ? parameters[0] : null;
-			case TType(reference, parameters) if (reference.get().pack.length == 0 && reference.get().name == "KeyValueIterator"):
+			case TType(reference, parameters) if (CDeclarationFacts.typedefPath(reference) == "KeyValueIterator"):
 				final definition = reference.get();
 				iteratorElementType(TypeTools.applyTypeParameters(definition.type, definition.params, parameters));
 			case TInst(reference, parameters) if (CBodyIteratorRecognition.arrayKind(reference) != null):

@@ -29,8 +29,12 @@ class CClassIdentity {
 		return namesDeclaredClass(path) || isDeclaration(reference.get().kind) ? path : null;
 	}
 
-	/** Tell whether the text alone excludes parameters and constants. */
-	static function namesDeclaredClass(path:String):Bool {
+	/**
+		Tell whether the text alone excludes parameters and constants.
+
+		`CDeclarationFacts` uses the same rule to decide which class names it can remember.
+	**/
+	public static function namesDeclaredClass(path:String):Bool {
 		final last = path.lastIndexOf(".");
 		if (last == path.indexOf("."))
 			return false;

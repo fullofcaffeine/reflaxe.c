@@ -29,6 +29,7 @@ import reflaxe.c.lowering.CGenericSpecialization.CGenericSpecializationReason;
 import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeArgument;
 import reflaxe.c.lowering.CGenericSpecialization.CGenericTypeCanonicalizer;
 import reflaxe.c.lowering.CGenericSpecializationContract;
+import reflaxe.c.semantics.CDeclarationFacts;
 
 /** Reachable static-function inputs plus the semantic executable entry ID. */
 class CStaticFunctionGraph {
@@ -170,9 +171,11 @@ class CStaticFunctionGraphCollector {
 		};
 		if (!receiverOnly && !isSuper)
 			switch TypeTools.follow(expression.t) {
-				case TInst(classReference, _) if (!classReference.get().isInterface && !classReference.get().isExtern):
-					for (method in requireDispatchCatalog().markValueClass(classReference))
-						add(method, byId, pending);
+				case TInst(classReference, _):
+					final declaration = CDeclarationFacts.ofClass(classReference);
+					if (!declaration.isInterface && !declaration.isExtern)
+						for (method in requireDispatchCatalog().markValueClass(classReference))
+							add(method, byId, pending);
 				case _:
 			}
 		switch expression.expr {
