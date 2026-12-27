@@ -23,6 +23,8 @@ from scripts.test.haxe_server import available_port, wait_for_server  # noqa: E4
 
 FIXTURE = Path(__file__).resolve().parent
 EXPECTED_TARGET_CONTRACT = FIXTURE / "expected/target-contract.json"
+# OCaml reads the settings of the Haxe process from the first of these that is set.
+COLLECTOR_VARIABLES = ("OCAMLRUNPARAM", "CAMLRUNPARAM")
 PROBE_DEFINE = "reflaxe_c_lifecycle_probe"
 TARGET_REPORT_PREFIX = "HXC_TARGET_CONTRACT="
 NON_C_EXPECTED = "bootstrap=0 init=0 c=0 reflaxe_c=0 unicode=1 utf16=0"
@@ -53,8 +55,13 @@ def run(
     expected_code: int = 0,
     label: str,
     no_server: bool = True,
+    collector_environment: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
+    if collector_environment is not None:
+        for name in COLLECTOR_VARIABLES:
+            environment.pop(name, None)
+        environment.update(collector_environment)
     if no_server:
         environment["HAXE_NO_SERVER"] = "1"
     else:
@@ -266,6 +273,27 @@ def check_target_identity_and_stdlib_branches() -> None:
         label="caller-supplied c non-activation probe",
     )
     assert_probe(caller_c, CALLER_C_EXPECTED, "caller-supplied c non-activation probe")
+
+
+def check_collector_settings() -> None:
+    """A C build raises the process's memory-cleanup values, but never over the user's own."""
+
+    initial = "262144,120"
+    raised = "4194304,200"
+    cases = [
+        ("no user value", True, {}, raised),
+        ("OCAMLRUNPARAM", True, {"OCAMLRUNPARAM": "s=1M"}, "1048576,120"),
+        ("CAMLRUNPARAM", True, {"CAMLRUNPARAM": "o=150"}, "262144,150"),
+        ("a build for another target", False, {}, initial),
+    ]
+    for name, c_build, user, expected in cases:
+        command = source_command(c_build=c_build)
+        position = command.index("-main")
+        command[position:position] = ["--macro", "CollectorProbe.report()"]
+        label = f"collector settings probe ({name})"
+        result = run(command, cwd=FIXTURE, label=label, collector_environment=user)
+        if f"HXC_COLLECTOR={expected}" not in result.stdout.splitlines():
+            raise ProbeFailure(f"{label} expected {expected}\n{result.stdout}{result.stderr}")
 
 
 def assert_configuration_conflict(
@@ -685,6 +713,7 @@ def main() -> int:
         check_source_checkout()
         check_target_identity_and_stdlib_branches()
         check_target_conflicts()
+        check_collector_settings()
         check_reversed_order_fails()
         check_production_carrier_fails_closed()
         check_compiler_server_isolation()

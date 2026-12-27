@@ -3393,6 +3393,75 @@ was available), and `digest.native-sha256-helpers` for helpers started. The
 saving itself must be read from a hosted profile; no timing claim is made from
 a loaded local host.
 
+### Memory cleanup of the Haxe process
+
+Haxe is an OCaml program, and this compiler runs inside it. OCaml puts new
+objects into a small area and cleans that area each time it is full. The area
+starts with 2 MB, while one cold build of the runtime-level-loader program
+allocates about 53 GB. Before `haxe_c-wlap.64`, 23.5 percent of the processor
+samples of such a build were inside this cleanup.
+
+For a C build, `CompilerCollector` therefore sets two values before Haxe loads
+the rest of the compiler:
+
+- the area for new objects has 32 MB instead of 2 MB;
+- the cleanup of older objects waits longer (`space_overhead` 200 instead of
+  120).
+
+Your own choice wins. If `OCAMLRUNPARAM` or `CAMLRUNPARAM` is set and not empty
+when Haxe starts, the compiler changes nothing. A compile server started without
+these variables keeps the new values until it stops, also for builds of other
+targets. The values change speed and memory use, not results. They do not touch
+the garbage collector of generated C programs.
+
+Measured on macOS with the runtime-level-loader program, cold, on a busy
+computer (2026-12-26), in six pairs that took turns. The pairs ran on an earlier
+version of the other speed changes of that day. Linux was not measured.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Instructions | 271.7 to 288.2 billion | 262.5 to 267.8 billion |
+| Highest memory use of the process | 1.49 to 1.52 GB | 1.43 to 1.47 GB |
+
+All twelve builds wrote the same 241 files. Processor time was lower in each
+pair, but the two ranges overlap, so this section claims no time saving.
+
+One pair with the whole game, in single-request mode, gave 525 equal files. The
+highest memory use was 2.70 GB before and 2.35 GB after, and the instructions
+were 525.1 and 510.6 billion. Processor time was not lower: 71.8 and 76.2
+seconds, on a busy computer. One pair is too little to claim a faster build of
+the game.
+
+Four such compiles of the level loader at the same moment needed together, in
+two rounds (the values were set through `OCAMLRUNPARAM` here, which has the same
+effect):
+
+| Area for new objects | Highest memory use of all four together |
+| --- | ---: |
+| 2 MB, as before | 5.97 and 5.98 GB |
+| 8 MB | 6.05 and 6.09 GB |
+| 32 MB | 5.72 and 5.64 GB |
+
+The second round with 32 MB ran about eight hours after the others.
+
+An area of 8 MB lost because it saved fewer instructions and needed the most
+memory.
+
+A compile server was measured too, because it keeps the values after a C build.
+Two servers got the same requests: one C build, one C build that fails, then six
+JavaScript builds. One server had the raised values, the other had OCaml's own.
+Two rounds gave this:
+
+| JavaScript builds after the C build | OCaml's own values | Raised values |
+| --- | ---: | ---: |
+| Instructions for each build | 2.73 to 2.88 billion | 2.51 to 2.69 billion |
+| Memory of the server after all builds | 310 and 314 MB | 379 and 390 MB |
+
+All builds wrote the same JavaScript file. So the values stay raised in
+the server until it stops. In this small test the server held 65 to 80 MB more.
+A server with more live data can hold more, because `space_overhead` is a
+percentage of the live objects; that was not measured.
+
 ### Eval cost rules for compiler code
 
 The compiler runs inside the Haxe 5 Eval interpreter, so ordinary-looking
