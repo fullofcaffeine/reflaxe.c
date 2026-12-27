@@ -557,6 +557,16 @@ file that changes after its extraction is now found by the evidence check. It
 compares every stored file with its recorded hash after the proof, before any
 success is recorded, and again after the pilots.
 
+Each syntax tree is now stored as `ast.json.gz`. Stored as plain JSON, the
+trees of one variant came to about 12.5 GB, and one process hashed all of them
+at the end of coverage, after the pilots, and in the final comparison. The
+fastest gzip level made 16 sampled trees about 14 times smaller. The receipt
+records the hash and size of the original bytes, which the certificates
+describe, and the hash of the compressed file, which the later checks compare.
+The extraction reads its file back once, and a file that does not unpack to
+exactly the recorded size and hash fails. Use `gunzip -c` to read a tree. This
+work is the step `ast-storage`.
+
 Other steps print their time too, in lines that end with "took N s": the native
 object checks, the evidence checks, the seven pilot runs, the handwritten C
 reference, and the final evidence check of each build. Before this, about 250 s

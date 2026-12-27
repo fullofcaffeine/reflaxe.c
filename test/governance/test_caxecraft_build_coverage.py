@@ -96,8 +96,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         self.calls.append((source, kwargs))
         evidence = kwargs["evidence"]
         evidence.mkdir()
-        ast = evidence / "ast.json"
-        ast.write_text('{"kind":"TranslationUnitDecl"}')
+        ast = build.coverage._store_ast(evidence / "ast.json.gz", b'{"kind":"TranslationUnitDecl"}')
         preprocessed = evidence / "source.i"
         preprocessed.write_text("expanded bytes\n")
         receipt = evidence / "receipt.json"
@@ -106,7 +105,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             "preprocessingArtifacts": {str(preprocessed): self.digest(preprocessed)},
             "diagnosticTools": dict(kwargs["diagnostic_tools"].identities),
             "diagnosticArtifacts": {str(preprocessed): self.digest(preprocessed)},
-            "ast": str(ast), "astSha256": self.digest(ast), "status": "success",
+            **ast, "status": "success",
             # Shape of extract_unit's timing evidence: four named commands and
             # the whole unit; the remainder is in-process work.
             "commands": [{"name": name, "seconds": seconds} for name, seconds in
@@ -242,7 +241,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         paths = [self.manifest, self.executable, self.main, self.header,
                  self.compiler, self.preprocessor, result.receipt,
                  self.root / "evidence/unit-0000/receipt.json",
-                 self.root / "evidence/unit-0000/ast.json",
+                 self.root / "evidence/unit-0000/ast.json.gz",
                  self.root / "evidence/unit-0000/source.i"]
         for path in paths:
             before = path.read_bytes()
@@ -300,7 +299,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
     def test_evidence_changed_after_extraction_fails_before_success(self):
         # The proof no longer reads the stored files again, so this comparison
         # is what finds a file that changed after its extraction finished.
-        for index, name in enumerate(("ast.json", "source.i", "receipt.json")):
+        for index, name in enumerate(("ast.json.gz", "source.i", "receipt.json")):
             evidence = self.root / f"changed-{index}"
             def prove(*arguments, **options):
                 with (evidence / "unit-0001" / name).open("ab") as stream:

@@ -7,6 +7,8 @@ receipt in its temporary owner; explicit --evidence-dir retains those files.
 """
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -576,8 +578,8 @@ void run(void) {
         # steps, so a slow CI lane shows which of them grew. Standalone
         # extraction has no Float128 step; those appear only when they run.
         work = receipt["inProcessSeconds"]
-        self.assertEqual(sorted(work), ["diagnostic-certificate", "input-hashing", "neutral-text",
-                                        "output-decode", "parser-input"])
+        self.assertEqual(sorted(work), ["ast-storage", "diagnostic-certificate", "input-hashing",
+                                        "neutral-text", "output-decode", "parser-input"])
         self.assertTrue(all(isinstance(value, float) and value >= 0 for value in work.values()))
         self.assertGreaterEqual(receipt["seconds"] + 0.01,
                                 sum(item["seconds"] for item in receipt["commands"]) + sum(work.values()))
@@ -1017,9 +1019,42 @@ class CoverageHostTests(unittest.TestCase):
 
     def test_ast_substitution_fails(self):
         unit = self.invoke(self.successful_command)
-        (self.root / "evidence/ast.stdout").write_text('{"kind":"TranslationUnitDecl"}')
+        coverage._store_ast(self.root / "evidence/ast.json.gz", b'{"kind":"TranslationUnitDecl"}')
         with self.assertRaisesRegex(CoverageFailure, "AST identity"):
             coverage.verified_ast(unit)
+
+    def test_stored_ast_is_bound_to_the_original_bytes_and_size(self):
+        unit = self.invoke(self.successful_command)
+        record = json.loads(unit.receipt.read_text())
+        original = json.dumps(self.ast).encode()
+        self.assertEqual(record["astSha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(record["astBytes"], len(original))
+        self.assertFalse((self.root / "evidence/ast.stdout").exists())
+        path = Path(record["ast"])
+        self.assertEqual(gzip.decompress(path.read_bytes()), original)
+        self.assertEqual(coverage._stored_ast(record), original)
+
+        def replaced(stored, **changes):
+            path.write_bytes(stored)
+            return {**record, "astStoredSha256": hashlib.sha256(stored).hexdigest(), **changes}
+        whole = gzip.compress(original)
+        # Every file below has a matching stored hash, so only the comparison
+        # with the original size and hash can reject it.
+        for name, stored, message in (
+            ("larger", gzip.compress(original + b" "), "recorded size"),
+            ("much larger", gzip.compress(original + b" " * 50_000_000), "recorded size"),
+            ("smaller", gzip.compress(original[:-1]), "recorded size"),
+            ("second gzip member", whole + gzip.compress(b" "), "recorded size"),
+            ("trailing bytes", whole + b"x", "recorded size"),
+            ("cut off", whole[:-4], "recorded size"),
+            ("same size, other bytes", gzip.compress(original[:-1] + b" "), "AST identity"),
+            ("not compressed", original, "cannot be unpacked"),
+        ):
+            with self.subTest(name), self.assertRaisesRegex(CoverageFailure, message):
+                coverage._stored_ast(replaced(stored))
+        for size in (None, True, -1, str(len(original))):
+            with self.subTest(size=size), self.assertRaisesRegex(CoverageFailure, "no recorded size"):
+                coverage._stored_ast(replaced(whole, astBytes=size))
 
     def test_graph_part_excludes_certified_declarations_and_rejects_unknown_ones(self):
         ast = {"kind": "TranslationUnitDecl", "inner": [
@@ -1038,9 +1073,10 @@ class CoverageHostTests(unittest.TestCase):
         def changed(argv, **kwargs):
             result = self.successful_command(argv, **kwargs)
             if "renderer_diagnostics.py" in str(argv[1]):
-                (self.root / "evidence/ast.stdout").write_text('{"kind":"TranslationUnitDecl"}')
+                # A valid compressed tree, but not the one that was parsed.
+                coverage._store_ast(self.root / "evidence/ast.json.gz", b'{"kind":"TranslationUnitDecl"}')
             return result
-        with self.assertRaisesRegex(CoverageFailure, "stored AST differs"):
+        with self.assertRaisesRegex(CoverageFailure, "AST identity"):
             self.invoke(changed)
 
     def test_receipt_substitution_fails(self):
