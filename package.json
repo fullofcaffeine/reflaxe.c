@@ -10,6 +10,7 @@
     "security:gitleaks": "bash scripts/security/run-gitleaks.sh",
     "security:gitleaks:staged": "bash scripts/security/run-gitleaks.sh --staged",
     "security:beads-current": "bash scripts/security/run-beads-gitleaks.sh",
+    "beads:export": "bash scripts/beads/export-passive.sh",
     "beads:push": "bash scripts/beads/push-safe.sh",
     "research:cross-target-bundle": "python3 scripts/research/build_cross_target_bundle.py",
     "test:research-bundle": "python3 -m unittest discover -s test/governance -p 'test_cross_target_bundle.py'",

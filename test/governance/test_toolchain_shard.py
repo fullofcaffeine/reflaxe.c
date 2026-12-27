@@ -1983,8 +1983,9 @@ class ToolchainShardTests(unittest.TestCase):
         self.assertIn('python3 "$ROOT_DIR/examples/hello/run.py"', hook)
         self.assertIn("npm run test:build-adapters:local", hook)
         self.assertIn("scripts/ci/select_pre_commit_route.py", hook)
+        self.assertNotIn("export-passive.sh", hook)
         for uncached_check in (
-            "Exporting Beads issues",
+            "REFUSED: this commit holds the task list copy",
             "Formatting staged Haxe files",
             "Running local path guard",
             "Checking staged whitespace",

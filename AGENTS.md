@@ -1277,8 +1277,8 @@ missing-metadata or missing-adapter assumptions.
   provenance without an owning release issue and explicit maintainer authority.
 - Maintainers push the implementation and require remote Governance success
   through a merged pull request (see [Waiting Work](#waiting-work)), then close the Bead with evidence, run `npm run beads:push`,
-  commit/push the passive export and interaction record, and verify a clean
-  `0 0` Git state. A
+  and verify a clean `0 0` Git state. The task list copy is not part of this
+  sequence; see the next rule. A
   contributor without publication authority leaves final closure and remote
   synchronization to a maintainer.
 
@@ -1318,6 +1318,19 @@ missing-metadata or missing-adapter assumptions.
   and repository scripts then call stock `bd` directly.
 - A failed passive export must leave `.beads/issues.jsonl`, the Git index, the
   Dolt working set, and reusable test receipts unchanged.
+- `.beads/issues.jsonl` is a copy of the task database for reading in Git. It
+  travels in its own commit and its own small pull request, about once a day
+  and before a release. An ordinary commit does not write it or contain it.
+  The reason: when every commit held the copy, two open pull requests changed
+  the same lines, and merging one made the other conflict. To publish the
+  copy, start a `work/...` branch at `origin/main`, run `npm run beads:export`,
+  and commit that one file. The commit hook refuses an ordinary commit that
+  holds the copy together with other files; `git restore --staged
+  .beads/issues.jsonl` takes it out. A merge, cherry-pick, revert, or rebase
+  may still carry it, because older branches hold it. The live task state is
+  always the database (`bd show`, `bd ready`), never this file.
+  `.beads/interactions.jsonl` is not part of this export; do not commit it
+  until `haxe_c-wlap.78` has decided its place.
 - The one authorized v32-to-v53 migration was completed and published on
   2026-07-21. Other clones must adopt that remote database with `bd bootstrap`
   after preserving any unpushed local issue work. Never set
@@ -1368,7 +1381,8 @@ planning, not Haxe-language lowering or production generated-program success.
 
 After cloning, run `scripts/hooks/install.sh`. The tracked pre-commit chain
 keeps `.beads/hooks` as `core.hooksPath` so Beads checkout/merge/push hooks
-remain active while repository checks run first. It exports/stages Beads JSONL,
+remain active while repository checks run first. It keeps the task list copy
+out of ordinary commits (`npm run beads:export` writes and stages that file),
 formats repository-owned staged Haxe, preserves immutable vendor bytes, rejects
 staged secrets and machine-local paths, checks whitespace, verifies dependency
 checksums, enforces the license/provenance and fixture/snapshot inventories, and
@@ -1391,9 +1405,11 @@ failing change; record and fix the underlying gate instead.
 
 Every tracked hook first selects the reviewed Beads 1.1.2 client. This happens
 outside Beads' marker-managed hook section, so `bd hooks install --beads` may
-upgrade its own integration without deleting the repository guard. The passive
-export writes temporary files beside `.beads/issues.jsonl` and stages the final
-file only after a complete successful export.
+upgrade its own integration without deleting the repository guard. The export
+command writes temporary files beside `.beads/issues.jsonl` and stages the
+final file only after a complete successful export. The staged secret scan of
+the commit hook, the full-history scan before a push, and the hosted secret
+scan all read the copy when it is committed.
 
 Claim Haxe/Reflaxe source-graph type-checking only with the dedicated all-source
 gate. Do not claim generated-program runtime linking/execution, sanitizers,

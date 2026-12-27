@@ -478,7 +478,6 @@ class LocalGateEvidenceTests(unittest.TestCase):
         # The real hook chooses an owner and launches npm. These stand-ins keep
         # that transport intact while avoiding unrelated guards and compilation.
         for relative in (
-            "scripts/beads/export-passive.sh",
             "scripts/lint/local_path_guard_staged.sh",
             "scripts/lint/whitespace_guard.sh",
             "scripts/security/run-gitleaks.sh",

@@ -947,15 +947,15 @@ Receipts live under ignored `.cache/toolchain-shards/`. Logs still appear in
 canonical order, and timing summaries distinguish `executedShards` from
 `reusedShards`. `snapshotOnlyReruns` names each focused owner backed partly by
 prior evidence; a historical duration is never presented as current work.
-Beads export, formatting, local-path and whitespace checks, staged secret
+The task-list-copy guard, formatting, local-path and whitespace checks, staged secret
 scanning, governance, and the native smoke lane remain outside this mechanism
 and run on every applicable hook invocation. GitHub runs `--run <shard>` in a
 clean job without `--resume`, so local evidence can never replace hosted CI.
 
 The staged tree is part of every receipt identity, so the passive Beads export
-must also be deterministic. Repository hooks resolve the exact reviewed Beads
-client before export and replace `.beads/issues.jsonl` only after a successful
-complete write. An incompatible client therefore cannot make valid compiler
+must also be deterministic. `npm run beads:export` resolves the exact reviewed
+Beads client before export and replaces `.beads/issues.jsonl` only after a
+successful complete write. The commit hook no longer writes that file. An incompatible client therefore cannot make valid compiler
 receipts appear stale by rewriting the export. The version and clone-recovery
 rules are explained in [Beads toolchain and shared database](beads-toolchain.md).
 

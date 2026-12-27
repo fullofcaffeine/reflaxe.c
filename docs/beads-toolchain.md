@@ -5,13 +5,63 @@ database is shared through the Git remote's `refs/dolt/data` ref. This is
 separate from ordinary source commits on `refs/heads/main`.
 
 The reviewed client is the stock **Beads 1.1.2** release, using database
-schema v53. Hook installation and each passive issue export check the version
-of the stock `bd` on `PATH`. If a shell update selects an incompatible client
+schema v53. Hook installation and each export of the task list copy check the
+version of the stock `bd` on `PATH`. If a shell update selects an incompatible client
 after setup, the export stops before opening the database or staging a file.
 
 `bd hooks list` currently labels the installed hook template as version
 `1.1.0`, even when stock Beads 1.1.2 installs it. That is the hook-template
 format, not the client version; `Outdated: false` is the relevant health check.
+
+## The task list copy has its own commit
+
+`.beads/issues.jsonl` is a copy of the task records, kept in Git so that a
+reader can see the tasks without the database. The database stays the only
+live source.
+
+Until 2026-12-27 the commit hook wrote this copy into every commit. Two pull
+requests that were open at the same time then changed the same lines of the
+file. When one was merged, the other could no longer be merged, although no
+source file conflicted. The repair needed a local merge, a new push, and a
+complete new run of all hosted checks.
+
+The copy now travels alone:
+
+1. An ordinary commit does not write, stage, or contain the copy. The copy in
+   a worktree can be older than the database; that is normal.
+2. About once a day, and before a release, a maintainer publishes it:
+
+   ```sh
+   git switch -c work/task-list-copy origin/main
+   npm run beads:export
+   git commit -m "chore(beads): refresh the task list copy"
+   ```
+
+   Then the branch gets a small pull request like any other change.
+   `npm run beads:export` runs `scripts/beads/export-passive.sh`, the one
+   owner of the export. It writes the file and stages it.
+3. The commit hook refuses an ordinary commit that holds the copy together
+   with other files, and names the way out:
+   `git restore --staged .beads/issues.jsonl`. A merge, cherry-pick, revert,
+   or rebase is not refused, because branches from before this rule still
+   carry the copy beside their source files. The guard compares the staged
+   files with the last commit. With `git commit --amend` it therefore sees
+   only the new changes, not a copy that the amended commit already holds.
+
+`.beads/interactions.jsonl` is a second tracked Beads file. It is not part of
+this export, the command does not write it, and the guard does not look at it.
+Task `haxe_c-wlap.78` decides whether it stays in Git and who commits it.
+
+The cost of this rule: an old source commit no longer shows the task state of
+its moment. The commit text names the task, as before.
+
+Secrets are still checked. The staged scan of the commit hook reads the copy
+when it is committed, the push hook scans every reachable revision, and the
+hosted secret scan reads the pull request.
+`test/governance/test_beads_export_commit.py` checks these rules with the real
+commit hook: an ordinary commit leaves the copy alone, a mixed commit is
+refused, and two branches with one source change and one task change each
+merge one after the other without a conflict.
 
 ## Why the version check is strict
 
@@ -29,6 +79,8 @@ The strict check prevents that chain of events:
 2. open the local database in read-only mode to confirm compatibility;
 3. export in read-only mode to temporary files beside the destination;
 4. replace and stage `.beads/issues.jsonl` only after export succeeds.
+
+These steps run in `npm run beads:export`, not in the commit hook.
 
 If version discovery or export fails, the existing JSONL bytes and Git index
 remain unchanged.
@@ -72,6 +124,9 @@ bd ready
 
 # Scan the complete current decoded export, then publish Dolt history.
 npm run beads:push
+
+# Write and stage the task list copy for its own commit.
+npm run beads:export
 ```
 
 Never call `bd dolt push` directly. The wrapper scans the complete current

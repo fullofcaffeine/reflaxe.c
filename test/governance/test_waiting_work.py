@@ -354,7 +354,7 @@ class TrackedFileTests(unittest.TestCase):
             return (ROOT / relative).read_text(encoding="utf-8")
 
         pre_commit = read("scripts/hooks/pre-commit")
-        self.assertLess(pre_commit.index(SCRIPT.rsplit("/", 1)[1]), pre_commit.index("export-passive.sh"))
+        self.assertLess(pre_commit.index(SCRIPT.rsplit("/", 1)[1]), pre_commit.index("BEADS_EXPORT_PATH"))
         self.assertNotIn("BEADS INTEGRATION", read(".beads/hooks/pre-merge-commit"))
         post_merge = read(".beads/hooks/post-merge")
         self.assertLess(post_merge.index("scripts/hooks/post-merge"), post_merge.index("BEGIN BEADS"))

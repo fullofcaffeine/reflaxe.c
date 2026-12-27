@@ -225,9 +225,16 @@ Maintainers complete work in this order:
    The repository Governance workflow must pass.
 2. Close the issue with `bd close <id> --reason "Requirements HXC-...; ..."`.
 3. Synchronize execution state with `npm run beads:push`.
-4. Commit and push the passive Beads export/interaction record.
-5. Verify a clean worktree and `0 0` from
+4. Verify a clean worktree and `0 0` from
    `git rev-list --left-right --count origin/main...HEAD`.
+
+The task list copy `.beads/issues.jsonl` is not part of these steps. An
+ordinary commit does not contain it, and the commit hook refuses a commit that
+holds it together with other files. About once a day and before a release, a
+maintainer starts a `work/...` branch at `origin/main`, runs
+`npm run beads:export`, commits that one file, and opens a small pull request
+for it. [Beads toolchain and shared database](docs/beads-toolchain.md) explains
+why.
 
 Contributors without publication authority provide the same evidence in their
 pull request but leave final Beads closure, release actions, and remote
