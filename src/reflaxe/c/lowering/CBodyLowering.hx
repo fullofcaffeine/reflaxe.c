@@ -6739,9 +6739,12 @@ private class FunctionBuilder {
 	public function buildWithReplay():BuiltBodyFunctionReplayResolution {
 		final identity = CSingleRequestMode.isActive() ? null : replayIdentity();
 		final resolution = CBodyFunctionReplayCache.resolve(prepared.irId, identity, () -> {
-			final reasonsBefore = aggregateRegistry.enumReasonCheckpoint();
+			// Only a later replay reads these copies: the registry already holds the
+			// reasons of a function built now. Each copy visits every enum, so a
+			// build without a replay identity makes none.
+			final reasonsBefore = identity == null ? null : aggregateRegistry.enumReasonCheckpoint();
 			final built = build();
-			final enumReasons = enumReplayReasons(aggregateRegistry.enumReasonsSince(reasonsBefore));
+			final enumReasons = reasonsBefore == null ? [] : enumReplayReasons(aggregateRegistry.enumReasonsSince(reasonsBefore));
 			return {
 				ir: built.ir,
 				localRequests: built.localRequests,

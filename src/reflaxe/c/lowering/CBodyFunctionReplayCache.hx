@@ -63,6 +63,7 @@ class CBodyFunctionReplayCache {
 			changedFunctionInputMisses: 0,
 			frontendSourcePlanHits: 0,
 			frontendSourcePlanFallbacks: 0,
+			enumReasonScans: 0,
 			programDecision: BRPDUnsettled
 		};
 	}
@@ -170,6 +171,13 @@ class CBodyFunctionReplayCache {
 		return new CBodyFunctionReplayResolution(data, reused);
 	}
 
+	/** Count one visit of all enums that prepares a replay payload; tools without a request count nothing. */
+	public static function recordEnumReasonScan():Void {
+		final request = activeRequest;
+		if (request != null)
+			request.enumReasonScans++;
+	}
+
 	/**
 		Publish exactly one complete generation and return bounded accounting.
 
@@ -208,6 +216,7 @@ class CBodyFunctionReplayCache {
 			changedFunctionInputMisses: request.changedFunctionInputMisses,
 			frontendSourcePlanHits: request.frontendSourcePlanHits,
 			frontendSourcePlanFallbacks: request.frontendSourcePlanFallbacks,
+			enumReasonScans: request.enumReasonScans,
 			retainedFunctions: retainedFunctions,
 			retainedProgramRevisionCodeUnits: retainedProgramRevisionCodeUnits,
 			retainedInputCodeUnits: retainedInputCodeUnits
@@ -457,6 +466,10 @@ typedef CBodyFunctionReplayCacheStats = {
 	final changedFunctionInputMisses:Int;
 	final frontendSourcePlanHits:Int;
 	final frontendSourcePlanFallbacks:Int;
+
+	/** Built functions whose new enum reasons were collected for a later replay. */
+	final enumReasonScans:Int;
+
 	final retainedFunctions:Int;
 	final retainedProgramRevisionCodeUnits:Float;
 	final retainedInputCodeUnits:Float;
@@ -506,6 +519,7 @@ private typedef BodyFunctionReplayRequest = {
 	var changedFunctionInputMisses:Int;
 	var frontendSourcePlanHits:Int;
 	var frontendSourcePlanFallbacks:Int;
+	var enumReasonScans:Int;
 	var programDecision:CBodyFunctionReplayProgramDecision;
 }
 
