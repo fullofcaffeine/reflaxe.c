@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Git runs no hook before a fast-forward, so `git merge --ff-only` can add
+# finished work to a shared branch unchecked. This hook runs after every
+# merge and reports such a fast-forward. It cannot undo it, and Git ignores
+# its exit status; join finished work with `git merge --no-ff` instead.
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+
+python3 "$ROOT_DIR/scripts/ci/check_waiting_work.py" --hook post-merge || true

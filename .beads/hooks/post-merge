@@ -1,4 +1,12 @@
 #!/usr/bin/env sh
+
+if [ "${BD_GIT_HOOK:-}" != "1" ]; then
+  ROOT_DIR="$(git rev-parse --show-toplevel)"
+  if [ -x "$ROOT_DIR/scripts/hooks/post-merge" ]; then
+    "$ROOT_DIR/scripts/hooks/post-merge" "$@"
+  fi
+fi
+
 # --- BEGIN BEADS INTEGRATION v1.1.0 ---
 # This section is managed by beads. Do not remove these markers.
 if command -v bd >/dev/null 2>&1; then

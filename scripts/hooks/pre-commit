@@ -54,6 +54,11 @@ if [ "${BD_GIT_HOOK:-}" = "1" ]; then
   exit 0
 fi
 
+# First, and in under a second: does this commit add finished work to a pile
+# that origin/main does not have? It runs before every slow step so a refusal
+# costs no waiting. The script explains its rule and its messages.
+python3 "$ROOT_DIR/scripts/ci/check_waiting_work.py" --hook pre-commit
+
 if [ -d "$ROOT_DIR/.beads" ]; then
   echo "[pre-commit] Exporting Beads issues to JSONL..."
   bash "$ROOT_DIR/scripts/beads/export-passive.sh"

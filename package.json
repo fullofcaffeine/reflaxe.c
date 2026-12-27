@@ -15,6 +15,7 @@
     "test:research-bundle": "python3 -m unittest discover -s test/governance -p 'test_cross_target_bundle.py'",
     "test:security-tooling": "python3 scripts/ci/check_security_tooling.py",
     "test:agent-instructions": "python3 scripts/ci/check_agent_instruction_links.py",
+    "test:waiting-work": "python3 scripts/ci/check_waiting_work.py --validate && python3 -m unittest discover -s test/governance -p 'test_waiting_work.py'",
     "public:preflight": "npm run format:haxe:check && npm run security:gitleaks && npm run security:beads-current && npm run test:security-tooling && npm run test:governance",
     "deps:verify": "python3 scripts/ci/check_toolchain.py --require-tools",
     "test:all-sources": "python3 test/all_sources/run.py",

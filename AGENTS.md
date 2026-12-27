@@ -83,6 +83,33 @@ npm run beads:push     # Scan current records and push Beads data
   filenames or internal type names. Technical details are welcome, but
   introduce them in plain language and make the practical outcome clear first.
 
+## Waiting Work
+
+Finished work that the remote `main` branch does not have is called waiting
+work here. From 2026-08-15 to 2026-12-23 it grew into one pull request with
+about 142,000 hand-written lines. Its checks failed for a while, nobody asked
+for the merge when they were green, and nothing showed the size. A check now
+shows the size at every commit and merge (trial, task `haxe_c-0hk5`).
+
+- At every step of the work loop, look at the waiting pull requests first.
+  That comes before new work.
+- The coordinator merges a pull request into `main` when every check is green
+  on the exact commit and an independent review by an agent that did not write
+  it covers that version. Nobody waits for the owner to merge. Releases stay
+  with the owner. Merge with a merge commit, never a squash: a squash hides
+  which work landed.
+- Finished work lands as small pull requests from `work/...` branches that
+  start at `origin/main`. It joins a shared branch (any branch not named
+  `work/...`) with `git merge --no-ff`: Git runs no hook before a
+  fast-forward, so only a merge commit can be refused.
+- The check warns from 1,000 hand-written lines or 3 days and refuses from
+  4,000 lines or 7 days on a shared branch. On a `work/...` branch it only
+  warns. When it refuses, do the next step that its message names.
+- Only the owner changes the limits in `docs/specs/waiting-work.json`. The
+  check has no list of exceptions.
+  `scripts/ci/check_waiting_work.py` explains the rule; run
+  `npm run test:waiting-work` after you change it, the hooks or the limits.
+
 ## Readable, Educational Writing
 
 Treat source code, comments, diagnostics, examples, and documentation as a
@@ -1248,8 +1275,8 @@ missing-metadata or missing-adapter assumptions.
   signature must never be described as present.
 - Do not publish packages, create release tags, rotate signing keys, or upload
   provenance without an owning release issue and explicit maintainer authority.
-- Maintainers push the implementation and require remote Governance success,
-  then close the Bead with evidence, run `npm run beads:push`,
+- Maintainers push the implementation and require remote Governance success
+  through a merged pull request (see [Waiting Work](#waiting-work)), then close the Bead with evidence, run `npm run beads:push`,
   commit/push the passive export and interaction record, and verify a clean
   `0 0` Git state. A
   contributor without publication authority leaves final closure and remote
@@ -1422,7 +1449,7 @@ authorized; otherwise follow the repository-specific remote rule above.
 3. **Update issue status** - Close finished work, update in-progress items
 4. **PUSH TO REMOTE WHEN CONFIGURED AND AUTHORIZED**:
    ```bash
-   git pull --rebase
+   git pull --rebase  # only on a work/ branch: it flattens merge commits
    git push
    git status  # MUST show "up to date with origin"
    ```

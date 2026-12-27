@@ -488,6 +488,8 @@ class LocalGateEvidenceTests(unittest.TestCase):
             path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         selector = repository / "scripts/ci/select_pre_commit_route.py"
         selector.parent.mkdir(parents=True)
+        # The hook's first call is the waiting-work check; it has its own tests.
+        (selector.parent / "check_waiting_work.py").write_text("", encoding="utf-8")
         selector.write_text(
             "import sys\n"
             "print('test:all-sources\\tfixture' if '--smoke-owners' in sys.argv else 'affected')\n",
