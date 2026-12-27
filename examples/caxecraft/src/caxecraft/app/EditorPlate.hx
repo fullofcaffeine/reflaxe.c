@@ -4,9 +4,12 @@ import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.textBox;
-import caxecraft.editor.EditorFlowProjection.EditorFlowRuleProjection;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.EditorRuleSentence;
+import caxecraft.editor.EditorRuleCards.editorRuleNestedCards;
+import caxecraft.editor.EditorRuleCards.isRuleCardAsText;
 import caxecraft.scenario.ScenarioId;
 
 /**
@@ -150,16 +153,20 @@ enum EditorRuleRow {
 	/** Sentence for a thing that no rule names. */
 	NoRulesRow;
 
-	RuleNameRow(rule:Int);
+	/** Head of rule number `number` of this thing. */
+	RuleHeadRow(rule:Int, number:Int);
 
-	/** How early and how often a rule runs. */
-	RulePolicyRow(rule:Int);
-
-	/** WHEN, IF, or DO of a rule. */
+	/** One part of the sentence of a rule. */
 	RuleCardRow(rule:Int, card:Int);
 
-	/** One condition or action inside another one. */
+	/** One condition or action inside the marked card. */
 	NestedCardRow(rule:Int, card:Int);
+
+	/** Buttons that add a condition or an action. */
+	RuleAddRow(rule:Int);
+
+	/** How often a rule happens. It is the last part of the sentence. */
+	RuleRepeatRow(rule:Int);
 
 	/** One step that the rules did in the last test. */
 	TraceRow(row:Int);
@@ -178,6 +185,48 @@ typedef EditorPlateWheel = {
 
 	/** Part to show now: -1 for the one before, 1 for the one after, or 0. */
 	final step:Int;
+}
+
+/** What the creator tapped in a sentence. */
+enum EditorRuleMark {
+	/** The head of the sentence, and so the whole rule. */
+	MarkedRule(rule:ScenarioId);
+
+	/** One card, by its position in the sentence. */
+	MarkedCard(rule:ScenarioId, card:Int);
+}
+
+/** Room of the Rules side. */
+typedef EditorRuleRoom = {
+	/** Room for the rows while all of them fit. */
+	final all:HudRectangle;
+
+	/** Room below the two buttons that turn the parts. */
+	final part:HudRectangle;
+
+	/** Line at the bottom with the buttons of the marked card. */
+	final bar:HudRectangle;
+}
+
+/** What one button of the bottom line does. */
+enum abstract EditorRuleAction(Int) {
+	/** Choose another kind of card. */
+	var ChangeCard = 0;
+
+	/** Choose another thing, goal, or other words for this card. */
+	var ChooseTarget = 1;
+
+	var OpenRuleText = 2;
+	var MoveCardUp = 3;
+	var MoveCardDown = 4;
+	var RemoveCard = 5;
+	var RemoveWholeRule = 6;
+}
+
+/** One button of the bottom line. */
+typedef EditorRuleButton = {
+	final action:EditorRuleAction;
+	final place:HudRectangle;
 }
 
 /** Rows that show at the same time: the first one, and how many. */
@@ -330,9 +379,14 @@ function editorChangeRows(layout:EditorLayout, turns:Bool, resizes:Bool):EditorC
 	};
 }
 
-/** List every row that the rules of one thing need, in the order of the screen. */
-function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorFlowRuleProjection>, overlaps:Array<EditorTriggerOverlap>, traceRows:Int,
-		traceCut:Bool):Array<EditorRuleRow> {
+/**
+ * List every row that the rules of one thing need, in the order of the screen.
+ *
+ * `rules` stand in the order in which they run. A card that is written as text shows what
+ * is inside it only while it is marked, so that the other rules stay short.
+ */
+function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSentence>, overlaps:Array<EditorTriggerOverlap>, traceRows:Int, traceCut:Bool,
+		mark:Null<EditorRuleMark>):Array<EditorRuleRow> {
 	final rows:Array<EditorRuleRow> = [];
 	if (isZone) {
 		rows.push(ConnectRow);
@@ -340,20 +394,23 @@ function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorFlowRul
 			if (overlaps[index].first.text() == thing.text() || overlaps[index].second.text() == thing.text())
 				rows.push(OverlapRow(index));
 	}
-	var named = false;
+	var number = 0;
 	for (index in 0...rules.length) {
-		final rule = rules[index];
-		if (!flowRuleReferencesObject(rule, thing))
+		final sentence = rules[index];
+		if (!flowRuleReferencesObject(sentence.rule, thing))
 			continue;
-		named = true;
-		rows.push(RuleNameRow(index));
-		rows.push(RulePolicyRow(index));
-		for (card in 0...rule.cards.length)
+		number++;
+		rows.push(RuleHeadRow(index, number));
+		for (card in 0...sentence.cards.length) {
 			rows.push(RuleCardRow(index, card));
-		for (card in 0...rule.nestedCards.length)
-			rows.push(NestedCardRow(index, card));
+			if (isMarkedCard(mark, sentence, card) && isRuleCardAsText(sentence.cards[card]))
+				for (nested in editorRuleNestedCards(sentence, sentence.cards[card].part))
+					rows.push(NestedCardRow(index, nested));
+		}
+		rows.push(RuleAddRow(index));
+		rows.push(RuleRepeatRow(index));
 	}
-	if (!named)
+	if (number == 0)
 		rows.push(NoRulesRow);
 	for (row in 0...traceRows)
 		rows.push(TraceRow(row));
@@ -362,38 +419,190 @@ function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorFlowRul
 	return rows;
 }
 
+/** True when the creator marked this whole rule. */
+function isMarkedRule(mark:Null<EditorRuleMark>, sentence:EditorRuleSentence):Bool {
+	if (mark == null)
+		return false;
+	return switch mark {
+		case MarkedRule(rule): rule.text() == sentence.rule.ruleId.text();
+		case MarkedCard(_, _): false;
+	};
+}
+
+/** True when the creator marked this card. */
+function isMarkedCard(mark:Null<EditorRuleMark>, sentence:EditorRuleSentence, card:Int):Bool {
+	if (mark == null)
+		return false;
+	return switch mark {
+		case MarkedCard(rule, marked): marked == card && rule.text() == sentence.rule.ruleId.text();
+		case MarkedRule(_): false;
+	};
+}
+
+/** Return the rule of a mark. */
+function ruleOfMark(mark:EditorRuleMark):ScenarioId
+	return switch mark {
+		case MarkedRule(rule) | MarkedCard(rule, _): rule;
+	};
+
+/**
+ * True when the marked card, or the head of the marked rule, is on the part that shows.
+ *
+ * The buttons at the bottom ask this first, so they can never change a card that the
+ * creator does not see.
+ */
+function editorRuleMarkShows(mark:EditorRuleMark, rules:Array<EditorRuleSentence>, rows:Array<EditorRuleRow>, part:EditorRowPart):Bool {
+	for (row in part.first...part.first + part.count) {
+		final marked = switch rows[row] {
+			case RuleHeadRow(rule, _): isMarkedRule(mark, rules[rule]);
+			case RuleCardRow(rule, card): isMarkedCard(mark, rules[rule], card);
+			case _: false;
+		};
+		if (marked)
+			return true;
+	}
+	return false;
+}
+
 /** Return the height of one row together with the free line below it. */
-function editorRuleRowHeight(row:EditorRuleRow):Int
+function editorRuleRowHeight(row:EditorRuleRow, compact:Bool):Int
 	return switch row {
-		case ConnectRow: 38;
-		case OverlapRow(_): 26;
-		case NoRulesRow: 60;
-		case RuleNameRow(_): 24;
-		case RulePolicyRow(_): 28;
-		case RuleCardRow(_, _): 34;
+		case ConnectRow: compact ? 34 : 42;
+		case OverlapRow(_): compact ? 46 : 50;
+		case NoRulesRow: compact ? 44 : 60;
+		case RuleHeadRow(_, _): compact ? 24 : 32;
+		case RuleCardRow(_, _): compact ? 44 : 62;
 		case NestedCardRow(_, _): 30;
+		case RuleAddRow(_): compact ? 32 : 42;
+		case RuleRepeatRow(_): compact ? 46 : 54;
 		case TraceRow(_) | TraceCutRow: 20;
 	};
+
+/** Return the visible place of one row. The free line below it does not answer a tap. */
+function editorRuleRowPlace(layout:EditorLayout, row:EditorRuleRow, left:Int, top:Int, width:Int):HudRectangle
+	return area(left, top, width, editorRuleRowHeight(row, layout.compact) - GAP);
+
+/** Place the rows of the rules and the line with the buttons below them. */
+function editorRuleRoom(layout:EditorLayout):EditorRuleRoom {
+	final card = editorCardPlaces(layout);
+	final high = layout.compact ? 32 : 40;
+	final top = card.body.y + card.body.height - high;
+	return {
+		all: area(card.body.x, card.body.y, card.body.width, top - GAP - card.body.y),
+		part: area(card.rows.x, card.rows.y, card.rows.width, top - GAP - card.rows.y),
+		bar: area(card.body.x, top, card.body.width, high)
+	};
+}
+
+/**
+ * Place the picture and the text of one card inside its row.
+ *
+ * The text has two lines in a small window and three in a large one. Longer names are cut
+ * by `editorRuleCardText`, so the words of the sentence always have room.
+ */
+function editorRuleCardArea(layout:EditorLayout, left:Int, top:Int, width:Int):{final picture:HudRectangle; final text:HudTextBox;} {
+	final height = editorRuleRowHeight(RuleCardRow(0, 0), layout.compact) - GAP;
+	final side = layout.compact ? 28 : 36;
+	final size = layout.compact ? 14 : 16;
+	final line = layout.compact ? 17 : 18;
+	final lines = layout.compact ? 2 : 3;
+	final textLeft = left + side + 14;
+	return {
+		picture: area(left + 6, top + Std.int((height - side) / 2), side, side),
+		text: textBox(textLeft, top + Std.int((height - line * lines) / 2), left + width - 8 - textLeft, line * lines, size, line, true)
+	};
+}
+
+/** Place a full line of text on a button that is as wide as the plate. */
+function editorRuleLineText(layout:EditorLayout, row:HudRectangle):HudTextBox {
+	final size = layout.compact ? 14 : 16;
+	final line = layout.compact ? 17 : 20;
+	return textBox(row.x + 8, row.y + 2, row.width - 16, row.height - 5, size, line, true);
+}
+
+/** Split one row into the buttons that add a condition and an action. */
+function editorRuleAddPlaces(left:Int, top:Int, width:Int, compact:Bool, needsCondition:Bool):{final condition:Null<HudRectangle>; final action:HudRectangle;} {
+	final height = editorRuleRowHeight(RuleAddRow(0), compact) - GAP;
+	final half = Std.int((width - GAP) / 2);
+	return {
+		condition: needsCondition ? area(left, top, half, height) : null,
+		action: area(left + width - half, top, half, height)
+	};
+}
+
+/**
+ * Place the buttons for the marked card, or for the whole rule when `card` is `null`.
+ *
+ * Only actions can move, because the order of conditions changes nothing. A part that is
+ * written as text has a button to the text and still offers another kind of card. When a
+ * thing in it is gone, choosing a new one comes first instead. The event cannot be removed alone: a rule without it would never start.
+ */
+function editorRuleBar(layout:EditorLayout, card:Null<EditorRuleCard>):Array<EditorRuleButton> {
+	final room = editorRuleRoom(layout).bar;
+	final actions:Array<EditorRuleAction> = [];
+	if (card == null) {
+		actions.push(OpenRuleText);
+		actions.push(RemoveWholeRule);
+	} else {
+		final asText = isRuleCardAsText(card);
+		if (!asText || card.target == null)
+			actions.push(ChangeCard);
+		if (card.target != null)
+			actions.push(ChooseTarget);
+		if (asText)
+			actions.push(OpenRuleText);
+		switch card.part {
+			case EventPart:
+			case ConditionPart(_):
+				actions.push(RemoveCard);
+			case ActionPart(_):
+				actions.push(MoveCardUp);
+				actions.push(MoveCardDown);
+				actions.push(RemoveCard);
+		}
+	}
+	final gap = 4;
+	final narrow = layout.compact ? 24 : 36;
+	var words = 0;
+	for (action in actions)
+		if (!isRuleArrow(action))
+			words++;
+	final free = room.width - gap * (actions.length - 1) - narrow * (actions.length - words);
+	final result:Array<EditorRuleButton> = [];
+	var left = room.x;
+	for (action in actions) {
+		final width = isRuleArrow(action) ? narrow : Std.int(free / words);
+		result.push({action: action, place: area(left, room.y, width, room.height)});
+		left += width + gap;
+	}
+	return result;
+}
+
+/** True for a button that shows an arrow and not a word. */
+function isRuleArrow(action:EditorRuleAction):Bool
+	return action == MoveCardUp || action == MoveCardDown;
 
 /**
  * Cut the rows into parts that fit into the card, without losing or repeating one.
  *
  * All rows show together when they fit without the two buttons that turn the parts.
- * The name of a rule never stands alone at the end of a part.
+ * The head of a rule never stands alone at the end of a part.
  */
-function editorRowParts(rows:Array<EditorRuleRow>, places:EditorCardPlaces):Array<EditorRowPart> {
+function editorRowParts(rows:Array<EditorRuleRow>, layout:EditorLayout):Array<EditorRowPart> {
+	final room = editorRuleRoom(layout);
+	final compact = layout.compact;
 	var total = 0;
 	for (row in rows)
-		total += editorRuleRowHeight(row);
-	if (total <= places.body.height)
+		total += editorRuleRowHeight(row, compact);
+	if (total <= room.all.height)
 		return [{first: 0, count: rows.length}];
 	final parts:Array<EditorRowPart> = [];
 	var first = 0;
 	var used = 0;
 	for (index in 0...rows.length) {
-		final height = editorRuleRowHeight(rows[index]);
-		final needed = height + (isRuleName(rows[index]) && index + 1 < rows.length ? editorRuleRowHeight(rows[index + 1]) : 0);
-		if (used + needed > places.rows.height && index > first) {
+		final height = editorRuleRowHeight(rows[index], compact);
+		final needed = height + (isRuleHead(rows[index]) && index + 1 < rows.length ? editorRuleRowHeight(rows[index + 1], compact) : 0);
+		if (used + needed > room.part.height && index > first) {
 			parts.push({first: first, count: index - first});
 			first = index;
 			used = 0;
@@ -454,11 +663,8 @@ private function headHeight(layout:EditorLayout):Int
 private function plateEdge(layout:EditorLayout):Int
 	return layout.compact ? 8 : 10;
 
-private function isRuleName(row:EditorRuleRow):Bool
-	return switch row {
-		case RuleNameRow(_): true;
-		case _: false;
-	};
+private function isRuleHead(row:EditorRuleRow):Bool
+	return row.match(RuleHeadRow(_, _));
 
 /** Construct one rectangle. */
 private inline function area(x:Int, y:Int, width:Int, height:Int):HudRectangle

@@ -198,7 +198,8 @@ private function writtenLocale(locale:LocaleId, scenario:Scenario):LocaleId
 			found;
 	};
 
-private function sentenceOf(text:ScenarioText, locale:LocaleId, scenario:Scenario):String
+/** Read one text of the level in a language. A text that is missing gives an empty line. */
+function sentenceOf(text:ScenarioText, locale:LocaleId, scenario:Scenario):String
 	return switch text {
 		case Literal(value): value;
 		case Message(id):

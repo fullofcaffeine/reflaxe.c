@@ -71,12 +71,6 @@ enum abstract EditorFlowUiMessage(String) {
 	var PlayerScopeMessage = "editor.flow.scope-player";
 	var PickObjectMessage = "editor.flow.pick-object";
 	var OverlapMessage = "editor.flow.overlap";
-	var PriorityMessage = "editor.flow.priority";
-	var RepeatCooldownMessage = "editor.flow.repeat-cooldown";
-	var RepeatCooldownPerActorMessage = "editor.flow.repeat-cooldown-per-actor";
-	var RepeatMessage = "editor.flow.repeat";
-	var RepeatOnceMessage = "editor.flow.repeat-once";
-	var RepeatOncePerActorMessage = "editor.flow.repeat-once-per-actor";
 	var QuestScopeMessage = "editor.flow.scope-quest";
 	var RenameMessage = "editor.flow.rename";
 	var SequencesMessage = "editor.flow.sequences";
@@ -119,12 +113,6 @@ function allEditorFlowUiMessages():Array<EditorFlowUiMessage>
 		PickObjectMessage,
 		ParametersMessage,
 		PlayerScopeMessage,
-		PriorityMessage,
-		RepeatCooldownMessage,
-		RepeatCooldownPerActorMessage,
-		RepeatMessage,
-		RepeatOnceMessage,
-		RepeatOncePerActorMessage,
 		QuestScopeMessage,
 		RenameMessage,
 		SequencesMessage,

@@ -13,7 +13,6 @@ import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
 import caxecraft.app.EditorLayout.editorPictureChanged;
-import caxecraft.app.EditorPlate.EditorCardPlaces;
 import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPlate.EditorRuleRow;
@@ -25,6 +24,7 @@ import caxecraft.app.EditorPlate.editorPartOfRow;
 import caxecraft.app.EditorPlate.editorPlatePage;
 import caxecraft.app.EditorPlate.editorRowParts;
 import caxecraft.app.EditorPlate.editorRuleRowHeight;
+import caxecraft.app.EditorPlate.editorRuleRoom;
 import caxecraft.app.EditorPlate.editorRuleRows;
 import caxecraft.app.EditorPlate.editorSayPlaces;
 import caxecraft.app.EditorPlate.nextEditorPlateWheel;
@@ -51,6 +51,7 @@ import caxecraft.localization.EditorScreenMessage.editorHelpMessage;
 import caxecraft.localization.EditorScreenMessage.editorScreenArgumentCount;
 import caxecraft.localization.EditorScreenMessage.nextEditorHelpDevice;
 import caxecraft.content.ContentPackageStore;
+import caxecraft.qa.EditorRuleCardChecks.checkRuleCards;
 import caxecraft.qa.KeyDoorProbe.checkKeyDoor;
 import caxecraft.qa.LevelProblemProbe.checkStoppedTestPlay;
 import caxecraft.gameplay.ItemDefinition;
@@ -94,6 +95,7 @@ import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.flowCardCount;
+import caxecraft.editor.EditorRuleCards.editorRuleSentences;
 import caxecraft.editor.EditorFlowProjection.projectFlowRules;
 import caxecraft.editor.EditorFlowProjection.projectFlowTrace;
 import caxecraft.editor.EditorFlowProjection.projectTriggerOverlaps;
@@ -112,8 +114,6 @@ import caxecraft.editor.EditorFlowAuthoring.editFlowCard;
 import caxecraft.editor.EditorFlowAuthoring.editFlowSequence;
 import caxecraft.editor.EditorFlowAuthoring.isWorldPickableFlowRole;
 import caxecraft.editor.EditorFlowAuthoring.nextZoneConnectionRuleId;
-import caxecraft.editor.EditorFlowAuthoring.nextFlowRepeatPolicy;
-import caxecraft.editor.EditorFlowAuthoring.stepFlowPriority;
 import caxecraft.editor.EditorFlowAuthoring.worldPickFor;
 import caxecraft.editor.EditorFlowDefinitions.EditorFlowVariableEdit;
 import caxecraft.editor.EditorFlowDefinitions.editFlowVariable;
@@ -319,7 +319,7 @@ final class EditorProbe {
 		final focusChecks = checkFocusNavigation();
 		final navigationChecks = checkNavigationInput();
 		final buildControlChecks = checkBuildControls();
-		final screenChecks = checkEditorScreen();
+		final screenChecks = checkEditorScreen() + checkRuleCards();
 		final viewportChecks = checkViewport();
 		final worldViewportChecks = checkWorldViewport();
 		final runtimeTerrainChecks = checkRuntimeTerrainProjection() + checkTerrainHistoryFootprints();
@@ -2441,7 +2441,7 @@ final class EditorProbe {
 					require(used[index] - used[index - 1] >= 24, '$place: rows of the Change side lie on each other');
 				require(rows.after <= card.body.height, '$place: a row leaves the Change side');
 			}
-		return checks + 9 + checkListParts(layout, place) + checkRuleParts(card, place);
+		return checks + 9 + checkListParts(layout, place) + checkRuleParts(layout, place);
 	}
 
 	/** Prove that every name of the list is in exactly one part, and that the wanted one shows. */
@@ -2479,9 +2479,11 @@ final class EditorProbe {
 		return 5;
 	}
 
-	/** Prove that every rule row, also a nested one, is in exactly one part and fits there. */
-	static function checkRuleParts(card:EditorCardPlaces, place:String):Int {
+	/** Prove that zones, long rules, and the steps of the last test share the parts without losing a row. */
+	static function checkRuleParts(layout:EditorLayout, place:String):Int {
 		final zone = id("zone.parts");
+		final room = editorRuleRoom(layout);
+		final locale = new LocaleId("en");
 		function rule(name:String, actions:Int):FlowRule
 			return {
 				id: id(name),
@@ -2497,34 +2499,38 @@ final class EditorProbe {
 		final overlaps = [{first: zone, second: id("zone.other")}];
 		var counted = 0;
 		for (actions in [0, 1, 2, 3, 7, 12]) {
-			final rules = projectFlowRules([rule("rule.first", 1), rule("rule.middle", actions), rule("rule.last", 2)]);
-			final rows = editorRuleRows(zone, true, rules, overlaps, 5, true);
-			// The button to connect stands before the counted cards, a policy row belongs to each rule, and six rows are the last test.
-			require(rows.length == 1 + flowCardCount(zone, true, rules, overlaps) + rules.length + 6, '$place: the rules lose a row');
-			final parts = editorRowParts(rows, card);
+			final rules = editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1), rule("rule.last", 2), rule("rule.middle", actions)]), locale);
+			final rows = editorRuleRows(zone, true, rules, overlaps, 5, true, null);
+			// Connect, the shared room, three heads, three rows to add, three to repeat, all cards, and six rows of the last test.
+			require(rows.length == 2 + 3 * 6 + actions + 3 + 6, '$place: the rules lose a row');
+			final parts = editorRowParts(rows, layout);
 			var next = 0;
 			for (index in 0...parts.length) {
 				final part = parts[index];
 				require(part.first == next && part.count > 0, '$place: a part of the rules loses or repeats a row');
 				var height = 0;
 				for (row in part.first...part.first + part.count) {
-					height += editorRuleRowHeight(rows[row]);
+					height += editorRuleRowHeight(rows[row], layout.compact);
 					require(editorPartOfRow(parts, row) == index, '$place: row $row of the rules is in another part');
 				}
-				require(height <= (parts.length == 1 ? card.body : card.rows).height, '$place: a rule card leaves the plate');
+				require(height <= (parts.length == 1 ? room.all : room.part).height, '$place: a rule card leaves the plate');
 				next += part.count;
 				if (next < rows.length)
-					require(!rows[next - 1].match(RuleNameRow(_)), '$place: the name of a rule stands alone');
+					require(!rows[next - 1].match(RuleHeadRow(_, _)), '$place: the head of a rule stands alone');
 			}
 			require(next == rows.length
 				&& editorPartOfRow(parts, rows.length + 3) == parts.length - 1, '$place: the last rule card has no part');
+			// A marked card of text shows what is inside it, and only that card.
+			final opened = editorRuleRows(zone, true, rules, overlaps, 5, true, MarkedCard(id("rule.last"), 2)).length - rows.length;
+			require(opened == 3, '$place: a marked card of text shows $opened rows inside');
 			counted++;
 		}
-		final short = editorRuleRows(zone, true, [], [], 0, false);
-		require(short.length == 2 && short[1].match(NoRulesRow) && editorRowParts(short, card).length == 1,
+		final short = editorRuleRows(zone, true, [], [], 0, false, null);
+		require(short.length == 2 && short[1].match(NoRulesRow) && editorRowParts(short, layout).length == 1,
 			'$place: a zone without rules does not say so on one part');
 		// The steps of the last test may follow, but the sentence comes first.
-		final free = editorRuleRows(id("thing.free"), false, projectFlowRules([rule("rule.first", 1)]), overlaps, 1, false);
+		final free = editorRuleRows(id("thing.free"), false, editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1)]), locale), overlaps, 1,
+			false, null);
 		require(free.length == 2 && free[0].match(NoRulesRow), '$place: a thing without rules does not say so');
 		return counted + 2;
 	}
@@ -4518,26 +4524,6 @@ final class EditorProbe {
 		final configured = authoredRule(editFlowCard(authoredRule(editFlowCard(moved, SetPriority(9)), "set card priority"), SetRepeat(Repeat)),
 			"set card repeat");
 		require(configured.priority == 9 && configured.repeat == Repeat, "card configuration lost priority or per-actor repeat policy");
-		require(stepFlowPriority(9, -1) == 8 && stepFlowPriority(9, 1) == 10 && stepFlowPriority(9, 0) == 9,
-			"visual priority steps changed direction or admitted a zero-direction edit");
-		require(stepFlowPriority(-2147483648, -1) == -2147483648 && stepFlowPriority(2147483647, 1) == 2147483647,
-			"visual priority steps overflowed the signed Int boundary");
-		final globalEvent = LevelEntered(id("level.policy"));
-		final actorEvent = Interact(id("npc.policy"));
-		require(nextFlowRepeatPolicy(globalEvent, Once) == Repeat, "repeat control skipped the ordinary repeat policy");
-		switch nextFlowRepeatPolicy(globalEvent, Repeat) {
-			case Cooldown(1):
-			case _:
-				throw "repeat control did not create the smallest valid cooldown";
-		}
-		require(nextFlowRepeatPolicy(globalEvent, Cooldown(7)) == Once, "repeat control offered actor-local history to an event without an actor");
-		require(nextFlowRepeatPolicy(actorEvent, Cooldown(7)) == OncePerActor, "repeat control hid actor-local history from an actor event");
-		switch nextFlowRepeatPolicy(actorEvent, OncePerActor) {
-			case CooldownPerActor(1):
-			case _:
-				throw "repeat control did not create the smallest valid actor cooldown";
-		}
-		require(nextFlowRepeatPolicy(actorEvent, CooldownPerActor(7)) == Once, "repeat control did not close its actor-policy cycle");
 		final replaced = authoredRule(editFlowCard(configured, ReplaceDo(0, EmitSignal(content("caxecraft:authored")))), "replace DO card");
 		final removed = authoredRule(editFlowCard(replaced, RemoveDo(1)), "remove DO card");
 		require(removed.actions.length == 1, "card removal did not preserve the remaining action");

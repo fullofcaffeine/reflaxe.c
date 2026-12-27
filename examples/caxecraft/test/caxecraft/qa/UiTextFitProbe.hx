@@ -9,6 +9,33 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorPlate.editorRuleAddPlaces;
+import caxecraft.app.EditorPlate.editorRuleBar;
+import caxecraft.app.EditorPlate.editorRuleCardArea;
+import caxecraft.app.EditorPlate.editorRuleLineText;
+import caxecraft.app.EditorPlate.editorRuleRoom;
+import caxecraft.app.EditorPlate.editorRuleRowPlace;
+import caxecraft.app.EditorPlate.EditorRuleRow;
+import caxecraft.app.EditorWidgets.editorRuleActionText;
+import caxecraft.app.EditorWidgets.editorRuleCardLines;
+import caxecraft.editor.EditorAssetBrowser.contentLabel;
+import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
+import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.EditorRuleCardText;
+import caxecraft.editor.EditorRuleCards.EditorRulePart;
+import caxecraft.editor.EditorRuleCards.EditorRulePicture;
+import caxecraft.editor.EditorRuleCards.EditorRuleTarget;
+import caxecraft.editor.EditorRuleCards.EditorRuleWord;
+import caxecraft.editor.EditorRuleCards.cutRuleName;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
+import caxecraft.localization.EditorRuleMessage;
+import caxecraft.qa.RuleCardSamples.sampleRuleActions;
+import caxecraft.qa.RuleCardSamples.sampleRuleConditions;
+import caxecraft.qa.RuleCardSamples.sampleRuleStarts;
+import caxecraft.scenario.CaxeFlow.FlowRepeatPolicy;
+import caxecraft.scenario.ContentId;
 import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.editorCardPlaces;
 import caxecraft.app.EditorPlate.editorCardTabs;
@@ -246,6 +273,8 @@ final class UiTextFitProbe {
 		for (locale in [first, second]) {
 			measureEditorScreen(catalog, registry, locale, 800, 450);
 			measureEditorScreen(catalog, registry, locale, 1280, 720);
+			measureRuleCards(catalog, registry, locale, 800, 450);
+			measureRuleCards(catalog, registry, locale, 1280, 720);
 		}
 		measureMenus(catalog, second, 800, 450);
 		measureMenus(catalog, second, 1280, 720);
@@ -465,6 +494,90 @@ final class UiTextFitProbe {
 		box("leave button", catalog.text(locale, UiMessage.EditorSaveAndLeave), editorButtonText(leave.saveAndLeave, size + 2, true));
 		box("leave button", catalog.text(locale, UiMessage.EditorLeaveWithoutSaving), editorButtonText(leave.leave, size + 2, true));
 		box("leave button", catalog.text(locale, UiMessage.EditorTextDiscard), editorButtonText(discard.leave, size + 2, true));
+	}
+
+	/**
+	 * Measure every card of the Rules side: each beginning, each condition and each action.
+	 *
+	 * The longest possible name may be cut, but never the words around it. A name of
+	 * ordinary length must show as a whole, also in the small window.
+	 */
+	function measureRuleCards(catalog:RuntimeUiCatalog, registry:RuntimeContentRegistry, locale:LocaleCursor, width:Int, height:Int):Void {
+		final layout = editorLayout(width, height);
+		final room = editorRuleRoom(layout);
+		final area = editorRuleCardArea(layout, room.all.x, room.all.y, room.all.width).text;
+		var item = new ContentId("caxecraft:berries");
+		var longest = 0;
+		for (index in 0...registry.itemCount()) {
+			final id = registry.itemIdAt(index);
+			if (id == null)
+				continue;
+			final wide = ui.width(contentLabel(catalog, id, locale), area.size);
+			if (wide > longest) {
+				longest = wide;
+				item = id;
+			}
+		}
+		// One name of many words, one word without any space, and one name as a child writes it.
+		final names = [
+			"my very old and very long wooden bridge behind the seven snowy mountains of the north",
+			"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+			"old stone gate 12"
+		];
+		for (name in names) {
+			final whole = name == "old stone gate 12";
+			// Every card has a place of its own, so a sentence fits when each of its cards fits.
+			// Measuring all combinations would only measure the same cards a thousand times.
+			final cards = sampleRuleStarts(name, item).concat(sampleRuleConditions(name, item)).concat(sampleRuleActions(name, item));
+			for (card in cards) {
+				final text = editorRuleCardLines(ui, catalog, locale, card, area).join(" ");
+				box("rule card", text, area);
+				// A talk has two names. Only its words may be cut, so it is not a part of this rule.
+				final talk = card.text.match(SentenceCard(SaysMessage | SaysMoreMessage, _));
+				if (whole && !talk && text.indexOf("…") >= 0) {
+					misfits++;
+					Sys.println('misfit: an ordinary name is cut on a rule card: $text');
+				}
+			}
+		}
+		final row = editorRuleRowPlace(layout, RuleRepeatRow(0), room.all.x, 0, room.all.width);
+		for (repeat in [Once, Repeat, Cooldown(199995), OncePerActor, CooldownPerActor(199995)])
+			box("how often a rule happens", editorRuleRepeatText(repeat, catalog, locale), editorRuleLineText(layout, row));
+		box("rule card hint", catalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, room.bar));
+		final size = layout.compact ? 14 : 16;
+		line("rule number", catalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ["9999"]), room.all.width - 16, size + 2);
+		final add = editorRuleAddPlaces(room.all.x, 0, room.all.width, layout.compact, true);
+		box("add an action", catalog.format(locale, EditorRuleMessage.AddThenMessage.messageId(), []), editorButtonText(add.action, size, false));
+		final condition = add.condition;
+		if (condition != null)
+			box("add a condition", catalog.format(locale, EditorRuleMessage.AddOnlyIfMessage.messageId(), []), editorButtonText(condition, size, false));
+		final overlap = editorRuleRowPlace(layout, OverlapRow(0), room.all.x, 0, room.all.width);
+		final short = editorRuleNameLengths()[editorRuleNameLengths().length - 1];
+		box("zones share room",
+			catalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [cutRuleName(names[1], short), cutRuleName(names[1], short)]),
+			editorRuleLineText(layout, overlap));
+		// An action with a target has the most buttons, and a rule without a card has the widest.
+		final target:EditorRuleTarget = {address: DoCardAddress(0), index: 0, reference: {id: new ScenarioId("thing"), role: WorldObjectFlowReference}};
+		for (example in sampleRuleActions(names[2], item)) {
+			final marked:EditorRuleCard = {
+				word: example.word,
+				part: example.part,
+				text: example.text,
+				picture: example.picture,
+				target: target
+			};
+			for (button in editorRuleBar(layout, marked))
+				box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
+		}
+		final written:EditorRuleCard = {
+			word: ThenWord,
+			part: ActionPart(0),
+			text: AsTextCard({message: EditorFlowUiMessage.NameHelpMessage.messageId(), arguments: []}),
+			picture: TextPicture,
+			target: null
+		};
+		for (button in editorRuleBar(layout, written).concat(editorRuleBar(layout, null)))
+			box("rule button", editorRuleActionText(catalog, locale, button.action), editorButtonText(button.place, size, false));
 	}
 
 	/** Measure the word below the picture of one large tool. */

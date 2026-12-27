@@ -1860,8 +1860,8 @@
     {
       "id": "editor.flow.overlap",
       "text": {
-        "en": "{0} overlaps {1}; both can fire. Priority then rule ID decides order.",
-        "es-MX": "{0} se superpone con {1}; ambos pueden activarse. La prioridad y luego el ID de regla deciden el orden."
+        "en": "Same place: \"{0}\", \"{1}\". Both work.",
+        "es-MX": "\"{0}\" y \"{1}\" comparten lugar. Ambos funcionan."
       }
     },
     {
@@ -1879,52 +1879,10 @@
       }
     },
     {
-      "id": "editor.flow.priority",
-      "text": {
-        "en": "PRIORITY {0}",
-        "es-MX": "PRIORIDAD {0}"
-      }
-    },
-    {
       "id": "editor.flow.rename",
       "text": {
         "en": "RENAME",
         "es-MX": "CAMBIAR NOMBRE"
-      }
-    },
-    {
-      "id": "editor.flow.repeat",
-      "text": {
-        "en": "REPEAT",
-        "es-MX": "REPETIR"
-      }
-    },
-    {
-      "id": "editor.flow.repeat-cooldown",
-      "text": {
-        "en": "WAIT {0} TICKS",
-        "es-MX": "ESPERAR {0} PASOS"
-      }
-    },
-    {
-      "id": "editor.flow.repeat-cooldown-per-actor",
-      "text": {
-        "en": "WAIT {0} TICKS PER ACTOR",
-        "es-MX": "ESPERAR {0} PASOS POR ACTOR"
-      }
-    },
-    {
-      "id": "editor.flow.repeat-once",
-      "text": {
-        "en": "ONCE",
-        "es-MX": "UNA VEZ"
-      }
-    },
-    {
-      "id": "editor.flow.repeat-once-per-actor",
-      "text": {
-        "en": "ONCE PER ACTOR",
-        "es-MX": "UNA VEZ POR ACTOR"
       }
     },
     {
@@ -2194,6 +2152,370 @@
       }
     },
     {
+      "id": "editor.rule.add.only-if",
+      "text": {
+        "en": "+ Only if",
+        "es-MX": "+ Solo si"
+      }
+    },
+    {
+      "id": "editor.rule.add.then",
+      "text": {
+        "en": "+ Then",
+        "es-MX": "+ Entonces"
+      }
+    },
+    {
+      "id": "editor.rule.as-text",
+      "text": {
+        "en": "written as text: {0}",
+        "es-MX": "escrito como texto: {0}"
+      }
+    },
+    {
+      "id": "editor.rule.choose",
+      "text": {
+        "en": "Choose",
+        "es-MX": "Elegir"
+      }
+    },
+    {
+      "id": "editor.rule.gone",
+      "text": {
+        "en": "... It is gone! Choose a new one.",
+        "es-MX": "... ¡Ya no está! Elige otra cosa."
+      }
+    },
+    {
+      "id": "editor.rule.gone-in-text",
+      "text": {
+        "en": "as text: something is gone! Choose a new one.",
+        "es-MX": "como texto: ¡falta algo! Elige otra cosa."
+      }
+    },
+    {
+      "id": "editor.rule.if.goal-active",
+      "text": {
+        "en": "I have the goal \"{0}\"",
+        "es-MX": "tengo la meta \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.if.goal-done",
+      "text": {
+        "en": "I finished the goal \"{0}\"",
+        "es-MX": "ya cumplí la meta \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.if.item",
+      "text": {
+        "en": "I have: {0}",
+        "es-MX": "tengo: {0}"
+      }
+    },
+    {
+      "id": "editor.rule.if.items",
+      "text": {
+        "en": "I have at least {1} × {0}",
+        "es-MX": "tengo al menos {1} × {0}"
+      }
+    },
+    {
+      "id": "editor.rule.number",
+      "text": {
+        "en": "Rule {0}",
+        "es-MX": "Regla {0}"
+      }
+    },
+    {
+      "id": "editor.rule.repeat.actor-once",
+      "text": {
+        "en": "This happens one time for each character.",
+        "es-MX": "Esto pasa una vez con cada personaje."
+      }
+    },
+    {
+      "id": "editor.rule.repeat.actor-wait",
+      "text": {
+        "en": "For each character, this happens again after {0} seconds.",
+        "es-MX": "Con cada personaje, esto pasa otra vez después de {0} segundos."
+      }
+    },
+    {
+      "id": "editor.rule.repeat.always",
+      "text": {
+        "en": "This happens every time.",
+        "es-MX": "Esto pasa cada vez."
+      }
+    },
+    {
+      "id": "editor.rule.repeat.once",
+      "text": {
+        "en": "This happens only one time.",
+        "es-MX": "Esto pasa una sola vez."
+      }
+    },
+    {
+      "id": "editor.rule.repeat.wait",
+      "text": {
+        "en": "This happens again after {0} seconds.",
+        "es-MX": "Esto pasa otra vez después de {0} segundos."
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes",
+      "text": {
+        "en": "\"{0}\" changes to: {1}",
+        "es-MX": "\"{0}\" cambia a: {1}"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.entered",
+      "text": {
+        "en": "\"{0}\" is marked as used",
+        "es-MX": "\"{0}\" queda como ya usado"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.lowered",
+      "text": {
+        "en": "\"{0}\" goes down",
+        "es-MX": "\"{0}\" baja"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.open",
+      "text": {
+        "en": "\"{0}\" opens",
+        "es-MX": "\"{0}\" se abre"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.raised",
+      "text": {
+        "en": "\"{0}\" goes up",
+        "es-MX": "\"{0}\" sube"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.sealed",
+      "text": {
+        "en": "\"{0}\" closes",
+        "es-MX": "\"{0}\" se cierra"
+      }
+    },
+    {
+      "id": "editor.rule.state.becomes.waiting",
+      "text": {
+        "en": "\"{0}\" can be used again",
+        "es-MX": "\"{0}\" se puede usar otra vez"
+      }
+    },
+    {
+      "id": "editor.rule.state.is",
+      "text": {
+        "en": "\"{0}\" is like this: {1}",
+        "es-MX": "\"{0}\" está así: {1}"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.entered",
+      "text": {
+        "en": "\"{0}\" was used",
+        "es-MX": "\"{0}\" ya se usó"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.lowered",
+      "text": {
+        "en": "\"{0}\" is down",
+        "es-MX": "\"{0}\" está abajo"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.open",
+      "text": {
+        "en": "\"{0}\" is open",
+        "es-MX": "la cosa \"{0}\" está abierta"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.raised",
+      "text": {
+        "en": "\"{0}\" is up",
+        "es-MX": "\"{0}\" está arriba"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.sealed",
+      "text": {
+        "en": "\"{0}\" is closed",
+        "es-MX": "la cosa \"{0}\" está cerrada"
+      }
+    },
+    {
+      "id": "editor.rule.state.is.waiting",
+      "text": {
+        "en": "\"{0}\" was not used yet",
+        "es-MX": "\"{0}\" todavía no se usó"
+      }
+    },
+    {
+      "id": "editor.rule.tap-hint",
+      "text": {
+        "en": "Tap a card to change it.",
+        "es-MX": "Toca una tarjeta para cambiarla."
+      }
+    },
+    {
+      "id": "editor.rule.then.appears",
+      "text": {
+        "en": "\"{0}\" appears",
+        "es-MX": "\"{0}\" aparece"
+      }
+    },
+    {
+      "id": "editor.rule.then.disappears",
+      "text": {
+        "en": "\"{0}\" disappears",
+        "es-MX": "\"{0}\" desaparece"
+      }
+    },
+    {
+      "id": "editor.rule.then.goal-done",
+      "text": {
+        "en": "the goal \"{0}\" is done",
+        "es-MX": "cumplo la meta \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.goal-new",
+      "text": {
+        "en": "I get the goal \"{0}\"",
+        "es-MX": "recibo la meta \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.item",
+      "text": {
+        "en": "I get: {0}",
+        "es-MX": "recibo: {0}"
+      }
+    },
+    {
+      "id": "editor.rule.then.items",
+      "text": {
+        "en": "I get {1} × {0}",
+        "es-MX": "recibo {1} × {0}"
+      }
+    },
+    {
+      "id": "editor.rule.then.read",
+      "text": {
+        "en": "I read: \"{0}\"",
+        "es-MX": "leo: \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.read-more",
+      "text": {
+        "en": "I read {1} sentences: \"{0}\"",
+        "es-MX": "leo {1} frases: \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.says",
+      "text": {
+        "en": "{0} says: \"{1}\"",
+        "es-MX": "{0} dice: \"{1}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.says-more",
+      "text": {
+        "en": "{0} says {2} sentences: \"{1}\"",
+        "es-MX": "{0} dice {2} frases: \"{1}\""
+      }
+    },
+    {
+      "id": "editor.rule.then.travel",
+      "text": {
+        "en": "I travel through \"{0}\"",
+        "es-MX": "viajo por \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.when.collect",
+      "text": {
+        "en": "I pick up: {0}",
+        "es-MX": "recojo: {0}"
+      }
+    },
+    {
+      "id": "editor.rule.when.defeat",
+      "text": {
+        "en": "I defeat \"{0}\"",
+        "es-MX": "derroto a \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.when.enter",
+      "text": {
+        "en": "I walk into \"{0}\"",
+        "es-MX": "entro en \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.when.leave",
+      "text": {
+        "en": "I leave \"{0}\"",
+        "es-MX": "salgo de \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.when.talk",
+      "text": {
+        "en": "I talk to {0}",
+        "es-MX": "hablo con {0}"
+      }
+    },
+    {
+      "id": "editor.rule.when.use",
+      "text": {
+        "en": "I use \"{0}\"",
+        "es-MX": "uso \"{0}\""
+      }
+    },
+    {
+      "id": "editor.rule.word.and",
+      "text": {
+        "en": "AND",
+        "es-MX": "Y"
+      }
+    },
+    {
+      "id": "editor.rule.word.only-if",
+      "text": {
+        "en": "ONLY IF",
+        "es-MX": "SOLO SI"
+      }
+    },
+    {
+      "id": "editor.rule.word.then",
+      "text": {
+        "en": "THEN",
+        "es-MX": "ENTONCES"
+      }
+    },
+    {
+      "id": "editor.rule.word.when",
+      "text": {
+        "en": "WHEN",
+        "es-MX": "CUANDO"
+      }
+    },
+    {
       "id": "editor.say.blocks.key",
       "text": {
         "en": "Press {0} to put a block.",
@@ -2282,6 +2604,20 @@
       "text": {
         "en": "Click to put it in the world: {0}.",
         "es-MX": "Clic: ponlo en el mundo: {0}."
+      }
+    },
+    {
+      "id": "editor.say.rule-removed",
+      "text": {
+        "en": "The whole rule is gone. Undo brings it back.",
+        "es-MX": "La regla completa ya no está. Deshacer la trae de vuelta."
+      }
+    },
+    {
+      "id": "editor.say.rule-with-text",
+      "text": {
+        "en": "Remove also takes the text cards of this rule. Undo brings all of them back.",
+        "es-MX": "Quitar también se lleva las tarjetas de texto de esta regla. Deshacer las trae de vuelta."
       }
     },
     {

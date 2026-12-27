@@ -430,7 +430,7 @@ gets the place. `EditorPlate` decides the page and computes its rows.
 - **The card** has the name of the thing and its sides. **Change** holds the place,
   moves, turns, the size of a trigger, copy, and delete. **Rules** holds every rule
   that names the thing. When the rules need more room than the card has, `<` and `>`
-  show the others. Each row is in exactly one part, and the name of a rule never
+  show the others. Each row is in exactly one part, and the head of a rule never
   stands alone at the end of a part. A new connection shows its rule at once.
 - **Say** is a third side of the card, only for a character. It shows one sentence at a
   time; `<`, `>`, and the mouse wheel show the others. The field takes the letters, and
@@ -446,8 +446,62 @@ list instead. While the list is open, a click in the world marks the name in the
 
 A new page puts other buttons under the mouse. So the end of the same click, and a
 second click within 0.3 seconds, do nothing. The same rest follows every change of
-the number of rule cards. A new priority changes no card, and `<` and `>` keep their
-place, so quick clicks on these buttons still count.
+the number of rule cards. A card that moves changes no count, and the arrows, `<`, and
+`>` keep their place, so quick clicks on these buttons still count.
+
+#### Rules as sentences
+
+The Rules side shows each rule as a sentence made of cards, for example:
+
+```text
+WHEN      I use "snow winch"
+ONLY IF   "snow gate" is closed
+AND       "signal gate" is open
+THEN      "snow gate" opens
+This happens only one time.
+```
+
+A child can read this without learning the terms of the rule text. `EditorRuleCards`
+makes the cards from the rule each time the level or the language changes. The cards are
+only a view, so showing them never changes the level.
+
+- A tap marks a card. The line at the bottom then has the buttons for it: **Change** picks
+  another kind of card, **Choose** picks another thing or other words, the arrows move an
+  action, and **Remove** takes the card away. The order of conditions changes nothing, so
+  they have no arrows. The beginning of a rule cannot go alone. The buttons work only on a
+  card that shows. Another chosen thing, Undo, and Redo take the mark away.
+- **+ Then** and **+ Only if** below the cards add an action or the first condition.
+- The last line says how often the rule happens. A tap changes between "only one time" and
+  "every time". A wait or a rule for each character comes from the text of the level, so a
+  tap on it opens that text and never loses the value.
+- A tap on the head of a rule marks the whole rule. **Remove** then takes the rule away as
+  one step of Undo.
+- The rules stand in the order in which the game runs them. The number for this order is
+  not on the screen. Rules from the cards keep the normal number, and no card changes a
+  number that a level has. The Text workspace still shows and changes it.
+- A name of a player stands in quotes, because no language can know its article. A name
+  is its ID without technical parts: `zone.castle-road` reads "castle road". Long names are
+  cut, but never the words around them.
+
+Some parts of a rule have no words for a child yet: variables, counters, "not", "one of
+these", chance, timers, sequences, and effects. Such a part is a grey card that says
+**written as text**. It is never left out. Other cards can move past it. When it is
+marked, it shows what is inside, and **Text** opens the text of the level. When a whole
+rule has such a card, Ivvy says before Remove that these parts go too.
+
+When a thing, a goal, or the words of a card were deleted, the card says that it is gone.
+**Choose** then replaces exactly that part. A part that is written as text says so also when
+one of its things is gone. It keeps **Text** and the rows inside, because the part can hold
+more than the missing thing. **Known limit:** a rule shows only on the cards
+of things that it still names. A rule that names no other thing is only in the text, and
+Ivvy says so when the thing is deleted.
+
+The words for a state, such as "opens" for `open`, are data in `locales/ui.json`. A state
+without words of its own reads `"gate" changes to: half asleep`.
+
+The checks read every shipped level, show it as cards in both languages, and compare the
+bytes after it. The text fit puts every beginning, condition, and action together, also
+with the longest name.
 
 #### What a character says
 
@@ -479,10 +533,9 @@ one Undo takes it back, and the card then shows the sentence that changed.
   a hint to change it there.
 
 **Known limit:** only the mouse reaches the names, the sides, `<`, `>`, the field, Add,
-Remove, and X. The
-sizes of the plate for touch are not designed yet; the tests check its rows at the two
-mouse sizes. The rule rows still have their old look, and long texts in them can lie
-under their buttons. `haxe_c-xge.19.6.14` also owns the new rule cards.
+Remove, the rule cards, and X. The sizes of the plate for touch are not designed yet; the
+tests check its rows at the two mouse sizes. `haxe_c-xge.19.6.14` owns both, and also the
+simple choice of a new card: until then, Change and + Then open the older list of all cards.
 
 The probe also checks that every pair of letters and surface in `EditorPalette` has a contrast of at
 least 4.5 to 1. The font test measures each word in both languages.
@@ -727,15 +780,13 @@ event source -> conditions -> ordered actions
 
 A spatial volume is one event source. The world view can place, name, resize,
 duplicate, and select its visible gizmo. Selecting any world object shows the
-localized WHEN/IF/DO cards for every rule whose visible card tree names that
-object, including references inside nested predicates and weighted actions.
-Only trigger volumes show zone connection and overlap controls. The current
-compact controls can switch enter/leave, replace a condition with a picked
-event actor or `Always`, insert a picked-object `Spawn` action, switch `Spawn`
-and `Despawn`, reorder or remove actions, and replace compatible object
-references by selecting the object in the world. The renderer-independent
-command also supports replacing any closed event, predicate, or admitted action
-plus changing priority and repeat policy. Every gesture commits the ordinary `PutRule`
+sentences of every rule that names that object, including references inside
+nested predicates and weighted actions; see [Rules as sentences](#rules-as-sentences).
+Only trigger volumes show zone connection and overlap controls. The cards can
+replace an event, a condition, or an action, add and remove them, reorder
+actions, and replace an object by selecting another one in the world. The
+renderer-independent command can also change the priority, which the cards
+leave alone. Every gesture commits the ordinary `PutRule`
 command, so Undo, Redo, validation, save, and Advanced mode observe the same
 CaxeFlow data. A world-pick gesture records the document revision and rejects a
 stale target instead of applying it to a changed card.
@@ -755,13 +806,13 @@ returns. When a rule stops the rules, Test Play names that rule and the reason i
 simple words, and Ivvy repeats it in the editor after the test. The
 next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
 registry-driven field forms with filters and enabled controls remain planned
-work. The current screen is a complete minimal spatial rule editor, not yet the
-complete child-facing card library.
+work. The rules read as sentences, but the list that offers a new card is still the
+complete technical one.
 
 The same typed draft has three authoring depths. **Guided** mode uses large
 icon-and-sentence cards, templates, and world picking. **Advanced visual** mode
-now reveals nested predicates, rule priority, repeat/cooldown timing, and exact
-weighted-branch weights while preserving those cards. Event-context predicates,
+now reveals nested predicates and exact weighted-branch weights while preserving
+those cards. Event-context predicates,
 variable and sequence references, and scheduled sequence timing use the same
 registry-backed card sentences and typed pickers. The Advanced declaration view
 can add, edit, rename, and safely remove typed variables and reusable sequences.

@@ -5,7 +5,18 @@ import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
 import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.EditorPlate.EditorRuleAction;
 import caxecraft.app.HudLayout.HudRectangle;
+import caxecraft.app.HudLayout.HudTextBox;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.editorRuleCardText;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.localization.EditorRuleMessage;
+import caxecraft.localization.EditorScreenMessage;
+import caxecraft.localization.RuntimeUiCatalog;
+import caxecraft.localization.UiTypes.LocaleCursor;
+import caxecraft.localization.UiTypes.UiMessage;
 import raygui.GuiControl;
 import raygui.GuiControlProperty;
 import raygui.GuiResult;
@@ -251,4 +262,33 @@ function shortEditorText(ui:UiText, text:String, size:Int, width:Int):String {
 		length--;
 	return text.substr(0, length) + "…";
 }
+
+/**
+ * Write one rule card in lines that fit its box, together with its word.
+ *
+ * Names of the level are cut only as far as needed. The first line starts with the word
+ * and one space, so the screen can draw a colored tag behind the word.
+ */
+function editorRuleCardLines(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, card:EditorRuleCard, box:HudTextBox):Array<String> {
+	final word = editorRuleWordText(card.word, catalog, locale);
+	var lines:Array<String> = [];
+	for (longest in editorRuleNameLengths()) {
+		final text = word + " " + editorRuleCardText(card, catalog, locale, longest);
+		lines = ui.wrap(text, box.size, box.width);
+		if (ui.fits(text, box))
+			break;
+	}
+	return lines;
+}
+
+/** Return the word or the arrow on one button for the marked card. */
+function editorRuleActionText(catalog:RuntimeUiCatalog, locale:LocaleCursor, action:EditorRuleAction):String
+	return switch action {
+		case ChangeCard: catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []);
+		case ChooseTarget: catalog.format(locale, EditorRuleMessage.ChooseMessage.messageId(), []);
+		case OpenRuleText: catalog.text(locale, UiMessage.EditorText);
+		case MoveCardUp: "^";
+		case MoveCardDown: "v";
+		case RemoveCard | RemoveWholeRule: catalog.format(locale, EditorScreenMessage.WordsRemoveMessage.messageId(), []);
+	};
 #end

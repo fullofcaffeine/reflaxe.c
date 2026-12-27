@@ -68,9 +68,7 @@ import caxecraft.editor.EditorFocus.moveFocus;
 import caxecraft.editor.EditorFocus.ringControl;
 import caxecraft.editor.EditorFocus.visibleControl;
 import caxecraft.editor.EditorFlowProjection.EditorZoneRuleProjection;
-import caxecraft.editor.EditorFlowProjection.EditorFlowCard;
 import caxecraft.editor.EditorFlowProjection.EditorFlowNestedCard;
-import caxecraft.editor.EditorFlowReferences.EditorFlowReference;
 import caxecraft.editor.EditorFlowReferences.EditorFlowReferenceRole;
 import caxecraft.editor.EditorFlowProjection.EditorFlowRuleProjection;
 import caxecraft.editor.EditorFlowProjection.EditorFlowTraceProjection;
@@ -78,6 +76,33 @@ import caxecraft.editor.EditorFlowProjection.EditorFlowTraceRow;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
 import caxecraft.editor.EditorFlowProjection.EditorFlowUiMessage;
 import caxecraft.editor.EditorFlowProjection.flowCardCount;
+import caxecraft.editor.EditorRuleCards.EditorRuleCard;
+import caxecraft.editor.EditorRuleCards.EditorRulePicture;
+import caxecraft.editor.EditorRuleCards.EditorRuleSentence;
+import caxecraft.editor.EditorRuleCards.cutRuleName;
+import caxecraft.editor.EditorRuleCards.editorRuleHasText;
+import caxecraft.editor.EditorRuleCards.editorRuleNameLengths;
+import caxecraft.editor.EditorRuleCards.editorRuleRepeatText;
+import caxecraft.editor.EditorRuleCards.editorRuleSentences;
+import caxecraft.editor.EditorRuleCards.editorRuleWordText;
+import caxecraft.editor.EditorRuleCards.editorThingName;
+import caxecraft.editor.EditorRuleCards.nextEditorRuleRepeat;
+import caxecraft.editor.EditorRuleCards.withoutRuleCondition;
+import caxecraft.app.EditorPlate.EditorRuleAction;
+import caxecraft.app.EditorPlate.EditorRuleMark;
+import caxecraft.app.EditorPlate.editorRuleAddPlaces;
+import caxecraft.app.EditorPlate.editorRuleBar;
+import caxecraft.app.EditorPlate.editorRuleMarkShows;
+import caxecraft.app.EditorPlate.editorRuleCardArea;
+import caxecraft.app.EditorPlate.editorRuleLineText;
+import caxecraft.app.EditorPlate.editorRuleRoom;
+import caxecraft.app.EditorPlate.editorRuleRowPlace;
+import caxecraft.app.EditorPlate.isMarkedCard;
+import caxecraft.app.EditorPlate.isMarkedRule;
+import caxecraft.app.EditorPlate.ruleOfMark;
+import caxecraft.app.EditorWidgets.editorRuleActionText;
+import caxecraft.app.EditorWidgets.editorRuleCardLines;
+import caxecraft.localization.EditorRuleMessage;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
 import caxecraft.editor.EditorFlowProjection.retainLatestFlowTrace;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowAuthoringResult;
@@ -92,8 +117,6 @@ import caxecraft.editor.EditorFlowAuthoring.editFlowCard;
 import caxecraft.editor.EditorFlowAuthoring.editFlowSequence;
 import caxecraft.editor.EditorFlowAuthoring.isWorldPickableFlowRole;
 import caxecraft.editor.EditorFlowAuthoring.nextZoneConnectionRuleId;
-import caxecraft.editor.EditorFlowAuthoring.nextFlowRepeatPolicy;
-import caxecraft.editor.EditorFlowAuthoring.stepFlowPriority;
 import caxecraft.editor.EditorFlowAuthoring.worldPickFor;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowActionChoice;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowContentChoices;
@@ -102,7 +125,6 @@ import caxecraft.editor.EditorFlowCardLibrary.EditorFlowPredicateChoice;
 import caxecraft.editor.EditorFlowCardLibrary.actionCardChoices;
 import caxecraft.editor.EditorFlowCardLibrary.editorFlowContentChoices;
 import caxecraft.editor.EditorFlowCardLibrary.eventCardChoices;
-import caxecraft.editor.EditorFlowCardLibrary.isDocumentFlowReferenceRole;
 import caxecraft.editor.EditorFlowCardLibrary.predicateCardChoices;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowCardPanelAction;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowCardPanelTarget;
@@ -206,6 +228,7 @@ import caxecraft.scenario.CaxeFlow.FlowRule;
 import caxecraft.scenario.CaxeFlow.FlowSequence;
 import caxecraft.scenario.CaxeFlow.FlowScope;
 import caxecraft.scenario.CaxeFlow.FlowValue;
+import caxecraft.scenario.CaxeFlowActionRegistry.flowActionDescriptor;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowRule;
 import caxecraft.scenario.CaxeFlowCopy.copyFlowSequence;
 import caxecraft.app.LevelProblem.lostTalkText;
@@ -272,6 +295,7 @@ import caxecraft.app.EditorWidgets.drawEditorFocus;
 import caxecraft.app.EditorWidgets.drawEditorIcon;
 import caxecraft.app.EditorWidgets.drawEditorPanel;
 import caxecraft.app.EditorWidgets.drawEditorSentence;
+import caxecraft.app.EditorWidgets.drawEditorPlate;
 import caxecraft.app.EditorWidgets.drawEditorTextButton;
 import caxecraft.app.EditorWidgets.drawEditorTool;
 import caxecraft.app.EditorWidgets.drawEditorField;
@@ -334,6 +358,9 @@ private enum EditorNotice {
 
 	/** The world did not take a typed sentence. It is still in its field. */
 	WordsRefused;
+
+	/** What Remove does, or did, with a whole rule. */
+	RuleHint(message:EditorScreenMessage);
 }
 
 /** The one visible text field that receives the keys, or none. */
@@ -378,6 +405,13 @@ private typedef EditorSpeaker = {
 
 	/** One sentence after another, or `null` for a thing that cannot speak. */
 	final words:Null<Array<String>>;
+}
+
+/** The sentences of all rules for one state of the level and one language. */
+private typedef EditorRuleSentenceCache = {
+	final locale:LocaleCursor;
+	final revision:Int;
+	final sentences:Array<EditorRuleSentence>;
 }
 
 /** The sentence that the field of the Say side holds. */
@@ -548,6 +582,12 @@ final class CaxecraftEditorScreen {
 
 	/** New rule that the Rules side shows next. */
 	var ruleToShow:Null<ScenarioId>;
+
+	/** The marked card or rule on the Rules side, or `null`. */
+	var ruleMark:Null<EditorRuleMark>;
+
+	/** Rules of the level as sentences, made again only after a change of the level or the language. */
+	var ruleSentences:Null<EditorRuleSentenceCache>;
 
 	var environmentPanelOpen:Bool;
 	var environmentControl:EditorEnvironmentControl;
@@ -725,6 +765,8 @@ final class CaxecraftEditorScreen {
 		listShown = 0;
 		ruleRowShown = 0;
 		ruleToShow = null;
+		ruleMark = null;
+		ruleSentences = null;
 		plateWheel = restingEditorPlateWheel();
 		environmentPanelOpen = false;
 		environmentControl = firstEnvironmentControl();
@@ -950,7 +992,8 @@ final class CaxecraftEditorScreen {
 		if (tab != RulesTab || index < 0)
 			return -1;
 		final gizmo = objectGizmos[index];
-		return flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps);
+		// A mark on a card of text adds the rows inside it, which moves the buttons below too.
+		return flowCardCount(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps) + ruleRowsOf(gizmo).length;
 	}
 
 	/**
@@ -1168,7 +1211,7 @@ final class CaxecraftEditorScreen {
 			usePlateTap(layout);
 			turnPlatePart(layout);
 			guardNativeWidgets(layout.details);
-			drawPlate(locale, layout);
+			drawPlate(locale, layout, resources);
 			Raygui.Unlock();
 		}
 		drawEditorBench(resources, layout);
@@ -1346,6 +1389,7 @@ final class CaxecraftEditorScreen {
 			case OneStart: uiCatalog.format(locale, EditorScreenMessage.SayOneStart.messageId(), []);
 			case OneCompanion: uiCatalog.format(locale, EditorScreenMessage.SayOneCompanion.messageId(), []);
 			case WordsRefused: uiCatalog.format(locale, EditorScreenMessage.SayWordsRefused.messageId(), []);
+			case RuleHint(message): uiCatalog.format(locale, message.messageId(), []);
 			case Ready | Valid | Testing | Saved | SavedAsNumber(_): "";
 		};
 		if (problem.length > 0) {
@@ -1419,7 +1463,7 @@ final class CaxecraftEditorScreen {
 	 */
 	function forgetNews():Void {
 		notice = switch notice {
-			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion: Ready;
+			case Saved | SavedAsNumber(_) | Testing | Valid | Invalid | StillUsed(_, _) | OneStart | OneCompanion | RuleHint(_): Ready;
 			case InvalidReason(_) if (!objectNameRefused): Ready;
 			case WordsRefused if (!sentenceRefused): Ready;
 			case kept: kept;
@@ -1946,7 +1990,7 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Draw the one open page of the plate. `usePlateTap` answers its buttons. */
-	function drawPlate(locale:LocaleCursor, layout:EditorLayout):Void {
+	function drawPlate(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
 		final page = platePage();
 		if (page == NoPage)
 			return;
@@ -1955,7 +1999,7 @@ final class CaxecraftEditorScreen {
 			case ListPage:
 				drawWorldList(locale, layout);
 			case CardPage:
-				drawThingCard(locale, layout);
+				drawThingCard(locale, layout, resources);
 			case PlacePage:
 				drawPlaceCard(locale, layout);
 			case NoPage:
@@ -1986,7 +2030,7 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Draw the name of the chosen thing, the two tabs, and the open side. */
-	function drawThingCard(locale:LocaleCursor, layout:EditorLayout):Void {
+	function drawThingCard(locale:LocaleCursor, layout:EditorLayout, resources:EditorRenderResources):Void {
 		final index = selectedObjectIndex();
 		if (index < 0)
 			return;
@@ -2015,7 +2059,7 @@ final class CaxecraftEditorScreen {
 			case ChangeTab:
 				drawChangeTab(locale, layout, gizmo);
 			case RulesTab:
-				drawRulesTab(locale, layout, gizmo);
+				drawRulesTab(locale, layout, gizmo, resources);
 			case SayTab:
 				drawSayTab(locale, layout);
 		}
@@ -2140,24 +2184,60 @@ final class CaxecraftEditorScreen {
 
 	/** List the rows on the Rules side of one thing. */
 	function ruleRowsOf(gizmo:EditorObjectGizmo):Array<EditorRuleRow>
-		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, flowRules, flowOverlaps, flowTrace.rows.length, flowTrace.truncated);
+		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, currentRuleSentences(), flowOverlaps, flowTrace.rows.length, flowTrace.truncated,
+			ruleMark);
+
+	/** Return the rules of the level as sentences, in the order in which they run. */
+	function currentRuleSentences():Array<EditorRuleSentence> {
+		final current = session;
+		if (current == null)
+			return [];
+		final known = ruleSentences;
+		if (known != null && known.revision == current.revision() && known.locale == shownLocale)
+			return known.sentences;
+		final draft = currentDraftScenario();
+		if (draft == null)
+			return [];
+		final sentences = editorRuleSentences(draft, scenarioLocale(shownLocale));
+		ruleSentences = {locale: shownLocale, revision: current.revision(), sentences: sentences};
+		return sentences;
+	}
+
+	/** Find the marked rule, or `null` when the part that shows has no mark. */
+	function markedRule(layout:EditorLayout):Null<EditorRuleSentence> {
+		final mark = ruleMark;
+		final index = selectedObjectIndex();
+		if (mark == null || index < 0)
+			return null;
+		final sentences = currentRuleSentences();
+		final rows = ruleRowsOf(objectGizmos[index]);
+		final parts = editorRowParts(rows, layout);
+		if (!editorRuleMarkShows(mark, sentences, rows, parts[editorPartOfRow(parts, ruleRowShown)]))
+			return null;
+		for (sentence in sentences)
+			if (sentence.rule.ruleId.text() == ruleOfMark(mark).text())
+				return sentence;
+		return null;
+	}
 
 	/** Draw the visible part of the rules that name one thing. */
-	function drawRulesTab(locale:LocaleCursor, layout:EditorLayout, gizmo:EditorObjectGizmo):Void {
+	function drawRulesTab(locale:LocaleCursor, layout:EditorLayout, gizmo:EditorObjectGizmo, resources:EditorRenderResources):Void {
 		final card = editorCardPlaces(layout);
 		final rows = ruleRowsOf(gizmo);
+		final sentences = currentRuleSentences();
 		final wanted = ruleToShow;
 		ruleToShow = null;
 		if (wanted != null)
 			for (index in 0...rows.length)
 				switch rows[index] {
-					case RuleNameRow(rule) if (flowRules[rule].ruleId.text() == wanted.text()):
+					case RuleHeadRow(rule, _) if (sentences[rule].rule.ruleId.text() == wanted.text()):
 						ruleRowShown = index;
 					case _:
 				}
-		final parts = editorRowParts(rows, card);
+		final parts = editorRowParts(rows, layout);
 		final index = editorPartOfRow(parts, ruleRowShown);
-		final room = parts.length == 1 ? card.body : card.rows;
+		final places = editorRuleRoom(layout);
+		final room = parts.length == 1 ? places.all : places.part;
 		if (parts.length > 1) {
 			drawPageButton(card.previous, "<", layout);
 			drawPageButton(card.next, ">", layout);
@@ -2167,57 +2247,66 @@ final class CaxecraftEditorScreen {
 		var top = room.y;
 		for (row in part.first...part.first + part.count) {
 			// An edit replaces the rules, so the other rows wait for the next frame.
-			if (drawRuleRow(locale, layout, gizmo.id, rows[row], room.x, top, room.width))
+			if (drawRuleRow(locale, layout, gizmo.id, rows[row], room.x, top, room.width, resources))
 				return;
-			top += editorRuleRowHeight(rows[row]);
+			top += editorRuleRowHeight(rows[row], layout.compact);
 		}
+		drawRuleBar(locale, layout, places.bar);
 	}
 
 	/** Place the sentence for a thing that no rule names inside its row. */
 	public static function cardNoRulesText(layout:EditorLayout, left:Int, top:Int, width:Int):HudTextBox
 		return textBox(left + 4, top + 4, width - 8, (layout.textSize + 4) * 2, layout.textSize, layout.textSize + 4, false);
 
-	/** Draw one row of the rules. Returns true when one of its buttons changed something. */
-	function drawRuleRow(locale:LocaleCursor, layout:EditorLayout, objectId:ScenarioId, row:EditorRuleRow, left:Int, top:Int, width:Int):Bool {
+	/** Draw one row of the rules. Returns true when one of its ready-made buttons changed something. */
+	function drawRuleRow(locale:LocaleCursor, layout:EditorLayout, objectId:ScenarioId, row:EditorRuleRow, left:Int, top:Int, width:Int,
+			resources:EditorRenderResources):Bool {
+		final sentences = currentRuleSentences();
+		final place = editorRuleRowPlace(layout, row, left, top, width);
 		switch row {
 			case ConnectRow:
-				final connectLabel = uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []);
-				if (Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 30), connectLabel).has(GuiResult.Pressed)) {
-					beginZoneConnection(objectId);
-					return true;
-				}
+				drawEditorTextButton(ui, place, uiCatalog.format(locale, EditorFlowUiMessage.ConnectObjectMessage.messageId(), []), layout.compact ? 14 : 16,
+					false, false);
 			case OverlapRow(index):
 				final overlap = flowOverlaps[index];
-				Raylib.DrawRectangle(left, top, width, 22, Color.rgba(71, 48, 15));
-				final text = uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [overlap.first.text(), overlap.second.text()]);
-				ui.draw(shortEditorText(ui, text, 11, width - 10), left + 5, top + 4, 11, Color.rgba(255, 211, 103));
+				Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Cream));
+				final box = editorRuleLineText(layout, place);
+				for (longest in editorRuleNameLengths()) {
+					final text = uiCatalog.format(locale, EditorFlowUiMessage.OverlapMessage.messageId(), [
+						cutRuleName(editorThingName(overlap.first), longest),
+						cutRuleName(editorThingName(overlap.second), longest)
+					]);
+					if (ui.fits(text, box)) {
+						ui.drawIn(text, box, editorColor(Alarm));
+						break;
+					}
+				}
 			case NoRulesRow:
 				ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []), cardNoRulesText(layout, left, top, width),
 					editorColor(Cream));
-			case RuleNameRow(index):
-				final rule = flowRules[index];
-				ui.draw(shortEditorText(ui, rule.ruleId.text(), 13, width - 34), left, top + 3, 13, Color.rgba(236, 114, 255));
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 26, top, 24, 20), "+").has(GuiResult.Pressed)) {
-					openFlowCardPanel(InsertDoFlowCardPanel(objectId, rule.ruleId, rule.cards.length - 2));
-					return true;
-				}
-			case RulePolicyRow(index):
-				return drawFlowRulePolicyControls(locale, objectId, flowRules[index], left, top, width);
+			case RuleHeadRow(index, number):
+				final chosen = isMarkedRule(ruleMark, sentences[index]);
+				if (chosen)
+					Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Sun));
+				final size = layout.compact ? 14 : 18;
+				ui.draw(uiCatalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ['$number']), left + 8,
+					place.y + Std.int((place.height - size) / 2), size, editorColor(chosen ? Ink : Cream));
 			case RuleCardRow(ruleIndex, cardIndex):
-				final rule = flowRules[ruleIndex];
-				final card = rule.cards[cardIndex];
-				final visual = flowCardVisual(locale, card);
-				Raylib.DrawRectangle(left, top, width, 30, Color.rgba(14, 31, 38));
-				Raylib.DrawRectangle(left + 6, top + 6, 18, 18, visual.color);
-				ui.draw(visual.keyword, left + 30, top + 7, 13, visual.color);
-				// The text ends at the plate, although buttons can still lie on a long one.
-				ui.draw(shortEditorText(ui, visual.summary, 13, width - 92), left + 88, top + 7, 13, CaxecraftPalette.hudText());
-				if (drawFlowCardEditControls(locale, objectId, rule.ruleId, card, left, top, width))
-					return true;
-				drawFlowReferencePickers(objectId, rule.ruleId, card, left, top, width, flowCardControlWidth(card));
+				final sentence = sentences[ruleIndex];
+				drawRuleCard(locale, layout, sentence.cards[cardIndex], place, isMarkedCard(ruleMark, sentence, cardIndex), resources);
 			case NestedCardRow(ruleIndex, cardIndex):
-				final rule = flowRules[ruleIndex];
+				final rule = sentences[ruleIndex].rule;
 				return drawNestedFlowCard(locale, objectId, rule.ruleId, rule.nestedCards[cardIndex], left, top, width);
+			case RuleAddRow(index):
+				final add = editorRuleAddPlaces(left, top, width, layout.compact, sentences[index].always);
+				final size = layout.compact ? 14 : 16;
+				final condition = add.condition;
+				if (condition != null)
+					drawEditorTextButton(ui, condition, uiCatalog.format(locale, EditorRuleMessage.AddOnlyIfMessage.messageId(), []), size, false, false);
+				drawEditorTextButton(ui, add.action, uiCatalog.format(locale, EditorRuleMessage.AddThenMessage.messageId(), []), size, false, false);
+			case RuleRepeatRow(index):
+				drawEditorPlate(place, Cream, Copper);
+				ui.drawIn(editorRuleRepeatText(sentences[index].rule.repeat, uiCatalog, locale), editorRuleLineText(layout, place), editorColor(Ink));
 			case TraceRow(index):
 				Raylib.DrawRectangle(left, top, width, 18, Color.rgba(9, 23, 29));
 				ui.draw(shortEditorText(ui, flowTraceText(locale, flowTrace.rows[index]), 12, width - 12), left + 6, top + 2, 12, CaxecraftPalette.hudText());
@@ -2227,26 +2316,288 @@ final class CaxecraftEditorScreen {
 		return false;
 	}
 
-	/** Edit scheduling through the same typed rule command used by Text mode. */
-	function drawFlowRulePolicyControls(locale:LocaleCursor, zone:ScenarioId, rule:EditorFlowRuleProjection, left:Int, top:Int, width:Int):Bool {
-		final source = currentFlowRule(rule.ruleId);
-		if (source == null)
+	/**
+	 * Draw one card: its picture, its word on a colored tag, and the rest of the sentence.
+	 *
+	 * The word always stands there, so the color is never the only sign. A marked card has
+	 * a thick edge, and the buttons for it are at the bottom of the plate.
+	 */
+	function drawRuleCard(locale:LocaleCursor, layout:EditorLayout, card:EditorRuleCard, place:HudRectangle, marked:Bool,
+			resources:EditorRenderResources):Void {
+		final asText = card.text.match(AsTextCard(_));
+		if (marked)
+			Raylib.DrawRectangle(place.x - 3, place.y - 3, place.width + 6, place.height + 6, editorColor(Sun));
+		Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(asText ? Stone : card.text.match(GoneCard(_)) ? Cream : Light));
+		final areas = editorRuleCardArea(layout, place.x, place.y, place.width);
+		drawRulePicture(card.picture, areas.picture, resources);
+		final tag = switch card.word {
+			case WhenWord: {text: Ink, surface: Sun};
+			case OnlyIfWord | AndWord: {text: Cream, surface: Slate};
+			case ThenWord: {text: Ink, surface: Leaf};
+		};
+		final word = editorRuleWordText(card.word, uiCatalog, locale);
+		final box = areas.text;
+		final lines = editorRuleCardLines(ui, uiCatalog, locale, card, box);
+		final top = box.y + Std.int((box.height - lines.length * box.lineHeight) / 2);
+		final ink = editorColor(card.text.match(GoneCard(_)) ? Alarm : Ink);
+		for (index in 0...lines.length) {
+			final line = top + index * box.lineHeight;
+			if (index == 0) {
+				final wide = ui.width(word, box.size);
+				Raylib.DrawRectangle(box.x - 3, line - 1, wide + 6, box.size + 3, editorColor(tag.surface));
+				ui.draw(word, box.x, line, box.size, editorColor(tag.text));
+				ui.draw(lines[0].substr(word.length + 1), box.x + ui.width(word + " ", box.size) + 3, line, box.size, ink);
+			} else
+				ui.draw(lines[index], box.x, line, box.size, ink);
+		}
+	}
+
+	/** Draw the thing of a card, or a simple sign for a goal, a journey, and text. */
+	function drawRulePicture(picture:EditorRulePicture, place:HudRectangle, resources:EditorRenderResources):Void {
+		final side = place.width;
+		final ink = editorColor(Ink);
+		switch picture {
+			case ThingPicture(id):
+				for (index in 0...objectGizmos.length)
+					if (objectGizmos[index].id.text() == id.text())
+						switch objectVisuals[index] {
+							case ItemVisual(asset, cell) | ActorVisual(asset, cell) | StatefulObjectVisual(asset, cell):
+								drawEditorAssetThumbnail(AtlasAssetThumbnail(asset, cell), place.x, place.y, side, resources);
+							case TriggerVolumeVisual:
+								// A trigger is a box in the world, so its sign is a box too.
+								Raylib.DrawRectangle(place.x + 3, place.y + 3, side - 6, side - 6, ink);
+								Raylib.DrawRectangle(place.x + 6, place.y + 6, side - 12, side - 12, editorColor(Light));
+							// The words name a voice or a marker, so a wrong picture would only confuse.
+							case PlayerSpawnVisual | CheckpointVisual | CompanionVisual(_) | FallbackObjectVisual:
+						}
+			case ItemPicture(type):
+				final shown = contentRegistry.itemPresentation(contentRegistry.itemStorageCode(type));
+				if (shown != null)
+					drawEditorAssetThumbnail(AtlasAssetThumbnail(shown.asset, shown.cellIndex), place.x, place.y, side, resources);
+			case GoalPicture:
+				Raylib.DrawRectangle(place.x + 5, place.y + 2, 3, side - 4, ink);
+				Raylib.DrawRectangle(place.x + 8, place.y + 3, side - 12, Std.int(side / 2) - 2, editorColor(Leaf));
+				Raylib.DrawRectangleLines(place.x + 8, place.y + 3, side - 12, Std.int(side / 2) - 2, ink);
+			case TravelPicture:
+				Raylib.DrawRectangle(place.x + 2, place.y + Std.int(side / 2) - 2, side - 10, 5, ink);
+				for (step in 0...8)
+					Raylib.DrawRectangle(place.x + side - 2 - step, place.y + Std.int(side / 2) - step, 1, step * 2 + 1, ink);
+			case TextPicture:
+				for (line in 0...4)
+					Raylib.DrawRectangle(place.x + 4, place.y + 5 + line * Std.int(side / 5), side - (line == 3 ? 16 : 8), 3, ink);
+		}
+	}
+
+	/** Draw the buttons for the marked card, or say how to begin. */
+	function drawRuleBar(locale:LocaleCursor, layout:EditorLayout, bar:HudRectangle):Void {
+		final sentence = markedRule(layout);
+		if (sentence == null) {
+			if (ruleRowsShowCards())
+				ui.drawIn(uiCatalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, bar), editorColor(Cream));
+			return;
+		}
+		for (button in editorRuleBar(layout, markedCard(sentence)))
+			drawEditorTextButton(ui, button.place, editorRuleActionText(uiCatalog, locale, button.action), layout.compact ? 14 : 16, false, false);
+	}
+
+	/** True when a rule names the chosen thing, so there is a card to tap. */
+	function ruleRowsShowCards():Bool {
+		final index = selectedObjectIndex();
+		if (index < 0)
 			return false;
-		final stepWidth = 24;
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, stepWidth, 22), "-").has(GuiResult.Pressed))
-			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, -1)));
-		final priorityWidth = 126;
-		ui.draw(uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(rule.priority)]), left
-			+ stepWidth
-			+ 4, top
-			+ 6, 11,
-			Color.rgba(160, 190, 194));
-		if (Raygui.ButtonString(Rectangle.fromFloat(left + priorityWidth - stepWidth, top, stepWidth, 22), "+").has(GuiResult.Pressed))
-			return commitFlowEdit(zone, rule.ruleId, SetPriority(stepFlowPriority(rule.priority, 1)));
-		final repeatLeft = left + priorityWidth + 5;
-		final repeatWidth = width - priorityWidth - 5;
-		return Raygui.ButtonString(Rectangle.fromFloat(repeatLeft, top, repeatWidth, 22), flowRepeatPolicyText(locale, rule.repeat)).has(GuiResult.Pressed)
-			&& commitFlowEdit(zone, rule.ruleId, SetRepeat(nextFlowRepeatPolicy(source.event, rule.repeat)));
+		for (sentence in currentRuleSentences())
+			if (flowRuleReferencesObject(sentence.rule, objectGizmos[index].id))
+				return true;
+		return false;
+	}
+
+	/** Return the marked card of a marked rule, or `null` when the whole rule is marked. */
+	function markedCard(sentence:EditorRuleSentence):Null<EditorRuleCard> {
+		final mark = ruleMark;
+		if (mark == null)
+			return null;
+		return switch mark {
+			case MarkedRule(_): null;
+			case MarkedCard(_, card): sentence.cards[card];
+		};
+	}
+
+	/** Answer one tap on the Rules side. raygui answers only the rows inside a card of text. */
+	function useRuleTap(layout:EditorLayout):Bool {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return false;
+		final gizmo = objectGizmos[index];
+		final places = editorRuleRoom(layout);
+		final marked = markedRule(layout);
+		if (marked != null)
+			for (button in editorRuleBar(layout, markedCard(marked)))
+				if (tappedIn(pointer, button.place)) {
+					useRuleAction(gizmo.id, marked, button.action);
+					return true;
+				}
+		final rows = ruleRowsOf(gizmo);
+		final parts = editorRowParts(rows, layout);
+		final part = parts[editorPartOfRow(parts, ruleRowShown)];
+		final room = parts.length == 1 ? places.all : places.part;
+		var top = room.y;
+		for (row in part.first...part.first + part.count) {
+			if (tappedIn(pointer, editorRuleRowPlace(layout, rows[row], room.x, top, room.width)))
+				return useRuleRow(layout, gizmo.id, rows[row], room.x, top, room.width);
+			top += editorRuleRowHeight(rows[row], layout.compact);
+		}
+		return false;
+	}
+
+	/** Do what a tap on one row means: mark a card, add one, or change how often a rule happens. */
+	function useRuleRow(layout:EditorLayout, thing:ScenarioId, row:EditorRuleRow, left:Int, top:Int, width:Int):Bool {
+		final sentences = currentRuleSentences();
+		switch row {
+			case ConnectRow:
+				beginZoneConnection(thing);
+			case RuleHeadRow(index, _):
+				markRule(sentences[index], MarkedRule(sentences[index].rule.ruleId));
+			case RuleCardRow(index, card):
+				markRule(sentences[index], MarkedCard(sentences[index].rule.ruleId, card));
+			case RuleAddRow(index):
+				final sentence = sentences[index];
+				final add = editorRuleAddPlaces(left, top, width, layout.compact, sentence.always);
+				final condition = add.condition;
+				if (condition != null && tappedIn(pointer, condition))
+					openFlowCardPanel(IfFlowCardPanel(thing, sentence.rule.ruleId));
+				else if (tappedIn(pointer, add.action))
+					openFlowCardPanel(InsertDoFlowCardPanel(thing, sentence.rule.ruleId, sentence.rule.cards.length - 2));
+				else
+					return false;
+			case RuleRepeatRow(index):
+				final rule = sentences[index].rule;
+				final next = nextEditorRuleRepeat(rule.repeat);
+				if (next == null)
+					openTextWorkspace();
+				else
+					commitFlowEdit(thing, rule.ruleId, SetRepeat(next));
+			case OverlapRow(_) | NoRulesRow | NestedCardRow(_, _) | TraceRow(_) | TraceCutRow:
+				return false;
+		}
+		return true;
+	}
+
+	/** Mark a card or a whole rule. A second tap takes the mark away. */
+	function markRule(sentence:EditorRuleSentence, mark:EditorRuleMark):Void {
+		final again = switch mark {
+			case MarkedRule(_): isMarkedRule(ruleMark, sentence);
+			case MarkedCard(_, card): isMarkedCard(ruleMark, sentence, card);
+		};
+		notice = Ready;
+		if (again) {
+			ruleMark = null;
+			return;
+		}
+		// The rows inside another marked card disappear, so the new mark can move to another part.
+		showMark(mark);
+		if (isMarkedRule(mark, sentence) && editorRuleHasText(sentence))
+			notice = RuleHint(EditorScreenMessage.SayRuleWithText);
+	}
+
+	/** Do the work of one button of the bottom line. */
+	function useRuleAction(thing:ScenarioId, sentence:EditorRuleSentence, action:EditorRuleAction):Void {
+		final rule = sentence.rule.ruleId;
+		final card = markedCard(sentence);
+		switch action {
+			case OpenRuleText:
+				openTextWorkspace();
+			case RemoveWholeRule:
+				removeRule(thing, rule);
+			case ChangeCard:
+				if (card != null)
+					openFlowCardPanel(switch card.part {
+						case EventPart: WhenFlowCardPanel(thing, rule);
+						case ConditionPart(child): child == null ? IfFlowCardPanel(thing, rule) : NestedIfFlowCardPanel(thing, rule, [child]);
+						case ActionPart(index): DoFlowCardPanel(thing, rule, index);
+					});
+			case ChooseTarget:
+				final target = card == null ? null : card.target;
+				if (target != null) {
+					if (isWorldPickableFlowRole(target.reference.role))
+						beginFlowReferencePick(thing, rule, target.address, target.index);
+					else
+						beginFlowDocumentPick(thing, rule, target.address, target.index, target.reference.role);
+				}
+			case MoveCardUp | MoveCardDown:
+				if (card != null)
+					switch card.part {
+						case ActionPart(index):
+							final step = action == MoveCardUp ? -1 : 1;
+							final last = sentence.rule.cards.length - 3;
+							if (index + step >= 0
+								&& index + step <= last
+								&& commitFlowEdit(thing, rule, MoveDo(index, index + step))) showMarkedCard(rule, cardOfAction(sentence, index + step));
+						case EventPart | ConditionPart(_):
+					}
+			case RemoveCard:
+				if (card != null) {
+					final removed = switch card.part {
+						case EventPart: false;
+						case ConditionPart(child): final current = currentFlowRule(rule); final rest = current == null ? null : withoutRuleCondition(current.predicate,
+								child); rest != null && commitFlowEdit(thing, rule, ReplaceIf(rest));
+						case ActionPart(index): commitFlowEdit(thing, rule, RemoveDo(index));
+					};
+					if (removed)
+						ruleMark = null;
+				}
+		}
+	}
+
+	/** Mark one card and turn to the part that shows it. */
+	function showMarkedCard(rule:ScenarioId, card:Int):Void
+		showMark(MarkedCard(rule, card));
+
+	/** Mark a card or a whole rule, and turn to the part that shows it. */
+	function showMark(mark:EditorRuleMark):Void {
+		ruleMark = mark;
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return;
+		final sentences = currentRuleSentences();
+		final rows = ruleRowsOf(objectGizmos[index]);
+		for (row in 0...rows.length)
+			switch rows[row] {
+				case RuleCardRow(at, card) if (isMarkedCard(mark, sentences[at], card)):
+					ruleRowShown = row;
+				case RuleHeadRow(at, _) if (isMarkedRule(mark, sentences[at])):
+					ruleRowShown = row;
+				case _:
+			}
+	}
+
+	/** Return the position of one action in its sentence. */
+	static function cardOfAction(sentence:EditorRuleSentence, action:Int):Int {
+		for (card in 0...sentence.cards.length)
+			switch sentence.cards[card].part {
+				case ActionPart(index) if (index == action):
+					return card;
+				case _:
+			}
+		return 0;
+	}
+
+	/** Remove one whole rule as one step, also with the parts that are written as text. */
+	function removeRule(thing:ScenarioId, rule:ScenarioId):Void {
+		final current = session;
+		if (current == null)
+			return;
+		switch current.mutate({baseRevision: current.revision(), mutation: Apply(RemoveRule(rule))}) {
+			case MutationApplied(_, _, _, _, _, _):
+				refreshProjection(false, KeepTerrain);
+				selectObject(thing);
+				showRules();
+				ruleMark = null;
+				notice = RuleHint(EditorScreenMessage.SayRuleRemoved);
+			case MutationUnchanged(_, _):
+				notice = Ready;
+			case MutationRejected(_, _):
+				notice = Invalid;
+		}
 	}
 
 	/** Draw one editable row for a nested condition or a weighted action. */
@@ -2297,105 +2648,6 @@ final class CaxecraftEditorScreen {
 				'→  ${owner.text()}  ${timer.text()}  ${sequence.text()}  @${readyTick.epoch}:${readyTick.offset}';
 		};
 
-	/** Draw one numbered target button for each world-pickable card reference. */
-	function drawFlowReferencePickers(zone:ScenarioId, rule:ScenarioId, card:EditorFlowCard, left:Int, top:Int, width:Int, rightInset:Int):Void {
-		final references = flowCardReferences(card);
-		var visibleIndex = 0;
-		for (referenceIndex in 0...references.length) {
-			final reference = references[referenceIndex];
-			final worldPick = isWorldPickableFlowRole(reference.role);
-			final documentPick = isDocumentFlowReferenceRole(reference.role);
-			if (!worldPick && !documentPick)
-				continue;
-			final buttonLeft = left + width - rightInset - 29 * (visibleIndex + 1);
-			if (Raygui.ButtonString(Rectangle.fromFloat(buttonLeft, top + 3, 26, 24), '${worldPick ? "◎" : "#"}${referenceIndex + 1}')
-				.has(GuiResult.Pressed)) {
-				if (worldPick)
-					beginFlowReferencePick(zone, rule, flowCardAddress(card), referenceIndex);
-				else
-					beginFlowDocumentPick(zone, rule, flowCardAddress(card), referenceIndex, reference.role);
-			}
-			visibleIndex++;
-		}
-	}
-
-	/** Keep fixed card controls separate from typed field-picker buttons. */
-	static function flowCardControlWidth(card:EditorFlowCard):Int
-		return switch card {
-			case WhenFlowCard(_, _, _): 56;
-			case IfFlowCard(_, _, _): 56;
-			case DoFlowCard(_, _, _, _): 148;
-		};
-
-	/** Draw minimal complete mutation controls over the canonical card model. */
-	function drawFlowCardEditControls(locale:LocaleCursor, zone:ScenarioId, ruleId:ScenarioId, card:EditorFlowCard, left:Int, top:Int, width:Int):Bool {
-		return switch card {
-			case WhenFlowCard(_, _, _):
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 53, top + 3, 50, 24),
-					uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(WhenFlowCardPanel(zone, ruleId));
-					true;
-				} else false;
-			case IfFlowCard(_, _, _):
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 53, top + 3, 50, 24),
-					uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(IfFlowCardPanel(zone, ruleId));
-					true;
-				} else false;
-			case DoFlowCard(index, _, _, _):
-				final first = left + width - 145;
-				if (Raygui.ButtonString(Rectangle.fromFloat(first, top + 3, 50, 24), uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-					.has(GuiResult.Pressed)) {
-					openFlowCardPanel(DoFlowCardPanel(zone, ruleId, index));
-					true;
-				} else if (Raygui.ButtonString(Rectangle.fromFloat(first + 53, top + 3, 26, 24), "^")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId,
-						MoveDo(index,
-							index - 1)); else if (Raygui.ButtonString(Rectangle.fromFloat(first + 82, top + 3, 26, 24), "v")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId,
-						MoveDo(index,
-							index + 1)); else if (Raygui.ButtonString(Rectangle.fromFloat(first + 111, top + 3, 26, 24), "X")
-					.has(GuiResult.Pressed)) commitFlowEdit(zone, ruleId, RemoveDo(index)); else false;
-		};
-	}
-
-	/** Return the immutable references carried by any projected card kind. */
-	static function flowCardReferences(card:EditorFlowCard):Array<EditorFlowReference>
-		return switch card {
-			case WhenFlowCard(_, _, references) | IfFlowCard(_, _, references) | DoFlowCard(_, _, _, references): references;
-		};
-
-	/** Convert a projected row to the canonical card address used by mutation. */
-	static function flowCardAddress(card:EditorFlowCard):EditorFlowCardAddress
-		return switch card {
-			case WhenFlowCard(_, _, _): WhenCardAddress;
-			case IfFlowCard(_, _, _): IfCardAddress;
-			case DoFlowCard(index, _, _, _): DoCardAddress(index);
-		};
-
-	/** Resolve data-owned card prose while retaining descriptor-backed content. */
-	function flowCardVisual(locale:LocaleCursor, card:EditorFlowCard):{final keyword:String; final summary:String; final color:Color;} {
-		return switch card {
-			case WhenFlowCard(_, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.WhenMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(210, 105, 230)
-				};
-			case IfFlowCard(_, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.IfMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(84, 191, 205)
-				};
-			case DoFlowCard(_, _, cardText, _): {
-					keyword: uiCatalog.format(locale, EditorFlowUiMessage.DoMessage.messageId(), []),
-					summary: uiCatalog.format(locale, cardText.message, cardText.arguments),
-					color: Color.rgba(111, 174, 91)
-				};
-		};
-	}
-
 	/** Resolve one nested row without losing its typed descriptor or address. */
 	function nestedFlowCardVisual(locale:LocaleCursor, card:EditorFlowNestedCard):{final depth:Int; final summary:String; final color:Color;} {
 		return switch card {
@@ -2411,23 +2663,6 @@ final class CaxecraftEditorScreen {
 				};
 		};
 	}
-
-	/** Resolve canonical scheduling policy through data-owned UI messages. */
-	function flowRulePolicyText(locale:LocaleCursor, priority:Int, repeat:FlowRepeatPolicy):String {
-		final priorityText = uiCatalog.format(locale, EditorFlowUiMessage.PriorityMessage.messageId(), [Std.string(priority)]);
-		return '$priorityText · ${flowRepeatPolicyText(locale, repeat)}';
-	}
-
-	/** Resolve only the repeat-policy label used by its direct visual control. */
-	function flowRepeatPolicyText(locale:LocaleCursor, repeat:FlowRepeatPolicy):String
-		return switch repeat {
-			case Once: uiCatalog.format(locale, EditorFlowUiMessage.RepeatOnceMessage.messageId(), []);
-			case Repeat: uiCatalog.format(locale, EditorFlowUiMessage.RepeatMessage.messageId(), []);
-			case Cooldown(ticks): uiCatalog.format(locale, EditorFlowUiMessage.RepeatCooldownMessage.messageId(), [Std.string(ticks)]);
-			case OncePerActor: uiCatalog.format(locale, EditorFlowUiMessage.RepeatOncePerActorMessage.messageId(), []);
-			case CooldownPerActor(ticks):
-				uiCatalog.format(locale, EditorFlowUiMessage.RepeatCooldownPerActorMessage.messageId(), [Std.string(ticks)]);
-		};
 
 	/** Apply one typed palette decision through the canonical rule command. */
 	function applyFlowCardPanelAction(action:CaxecraftFlowCardPanelAction):Void {
@@ -3750,9 +3985,9 @@ final class CaxecraftEditorScreen {
 		if (cardTab != RulesTab)
 			return false;
 		for (step in [-1, 1])
-			if (tappedIn(pointer, step < 0 ? card.previous : card.next))
-				return turnRules(layout, step, true);
-		return false;
+			if (tappedIn(pointer, step < 0 ? card.previous : card.next) && turnRules(layout, step, true))
+				return true;
+		return useRuleTap(layout);
 	}
 
 	/** Answer one tap on the buttons of the Say side. raygui reads the field itself. */
@@ -3806,12 +4041,15 @@ final class CaxecraftEditorScreen {
 		final index = selectedObjectIndex();
 		if (index < 0)
 			return false;
-		final parts = editorRowParts(ruleRowsOf(objectGizmos[index]), editorCardPlaces(layout));
+		final parts = editorRowParts(ruleRowsOf(objectGizmos[index]), layout);
 		if (parts.length < 2)
 			return false;
 		final next = editorPartOfRow(parts, ruleRowShown) + step;
-		if (around || (next >= 0 && next < parts.length))
+		// The buttons at the bottom must never work on a card that no longer shows.
+		if (around || (next >= 0 && next < parts.length)) {
+			ruleMark = null;
 			ruleRowShown = parts[(next + parts.length) % parts.length].first;
+		}
 		return true;
 	}
 
@@ -4787,6 +5025,8 @@ final class CaxecraftEditorScreen {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
+				// The number of the marked card can now belong to another card.
+				ruleMark = null;
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 				showChangedSentence(words);
 			case MutationUnchanged(_, _):
@@ -4829,6 +5069,8 @@ final class CaxecraftEditorScreen {
 			case MutationApplied(_, _, terrain, _, _, _):
 				notice = Ready;
 				keepChoiceAfterRename(current);
+				// The number of the marked card can now belong to another card.
+				ruleMark = null;
 				refreshProjection(false, terrainRefreshForTerrainChange(terrain));
 				showChangedSentence(words);
 			case MutationUnchanged(_, _):
@@ -5844,6 +6086,7 @@ final class CaxecraftEditorScreen {
 		}
 		if (selectedObjectGizmoIndex != before) {
 			ruleRowShown = 0;
+			ruleMark = null;
 			if (selectedObjectGizmoIndex >= 0)
 				listShown = selectedObjectGizmoIndex;
 		}
@@ -6969,7 +7212,7 @@ final class CaxecraftEditorScreen {
 					if (entry.tab == RulesTab)
 						pilotTap(entry.place, layout);
 				final rows = ruleRowsOf(objectGizmos[index]);
-				final parts = editorRowParts(rows, card);
+				final parts = editorRowParts(rows, layout);
 				for (_ in 1...parts.length)
 					pilotTap(card.next, layout);
 				if (cardTab != RulesTab || rows.length == 0 || editorPartOfRow(parts, ruleRowShown) != parts.length - 1)
@@ -7390,12 +7633,176 @@ final class CaxecraftEditorScreen {
 		if (!foundRenamedSequence)
 			return false;
 		flowDefinitionsOpen = false;
+		if (!pilotUsesRuleCards(zone.id, connected))
+			return false;
 		openFlowCardPanel(DoFlowCardPanel(zone.id, connected, 3));
 		return switch current.query(InspectValidation) {
 			case ValidationObserved(_, DraftPlayable(_)): authoredNestedCards >= 2;
 			case _:
 				false;
 		};
+	}
+
+	/**
+	 * Work on the cards of one rule with real taps, and take every step back.
+	 *
+	 * The rule has an action with words, and a part that is written as text. A step that
+	 * finds no button fails, so nothing is skipped silently. At the end the world is the
+	 * same as before.
+	 */
+	function pilotUsesRuleCards(thing:ScenarioId, rule:ScenarioId):Bool {
+		final current = session;
+		if (current == null)
+			return false;
+		final layout = editorLayout(1280, 720);
+		final before = current.canonicalDraft();
+		final tab = cardTab;
+		selectObject(thing);
+		openCard(false);
+		cardTab = RulesTab;
+		final second = pilotRuleAction(rule, 1);
+		// The first action has words. It moves down past the others, one step at a time.
+		if (second.length == 0
+			|| !pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 0))
+			|| !pilotTapsRuleButton(layout, MoveCardDown)
+			|| pilotRuleAction(rule, 0) != second)
+			return false;
+		// The mark goes with the card, so the same button moves it back.
+		if (!pilotTapsRuleButton(layout, MoveCardUp) || current.canonicalDraft().compare(before) != 0)
+			return false;
+		undo();
+		undo();
+		// After Undo the number of the mark can belong to another card, so no button may work.
+		if (markedRule(layout) != null)
+			return false;
+		// Choosing another thing takes the mark away for good, so it does not come back later.
+		if (!pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 0)))
+			return false;
+		for (gizmo in objectGizmos)
+			if (gizmo.id.text() != thing.text()) {
+				selectObject(gizmo.id);
+				break;
+			}
+		if (selectedObjectIndex() < 0 || markedRule(layout) != null)
+			return false;
+		selectObject(thing);
+		if (markedRule(layout) != null)
+			return false;
+		// A card of text opens the text of the world.
+		if (!pilotTapsRuleCard(layout, rule, pilotRuleCardOfAction(rule, 2))
+			|| !pilotTapsRuleButton(layout, OpenRuleText)
+			|| !textWorkspaceOpen)
+			return false;
+		if (!closeTextWorkspace() || textWorkspaceOpen)
+			return false;
+		// The last part of the sentence changes how often the rule happens.
+		if (!pilotTapsRuleRow(layout, rule, false) || current.canonicalDraft().compare(before) == 0)
+			return false;
+		undo();
+		if (current.canonicalDraft().compare(before) != 0)
+			return false;
+		final rules = flowRuleCount;
+		if (!pilotTapsRuleRow(layout, rule, true) || !pilotTapsRuleButton(layout, RemoveWholeRule) || flowRuleCount != rules - 1)
+			return false;
+		undo();
+		cardTab = tab;
+		return flowRuleCount == rules && current.canonicalDraft().compare(before) == 0;
+	}
+
+	/** Return the technical name of one action, or an empty text. */
+	function pilotRuleAction(rule:ScenarioId, index:Int):String {
+		final found = currentFlowRule(rule);
+		return found == null || index >= found.actions.length ? "" : flowActionDescriptor(found.actions[index]).id.text();
+	}
+
+	/** Return the position of the card that shows one action, or -1. */
+	function pilotRuleCardOfAction(rule:ScenarioId, action:Int):Int {
+		for (sentence in currentRuleSentences())
+			if (sentence.rule.ruleId.text() == rule.text())
+				for (card in 0...sentence.cards.length)
+					switch sentence.cards[card].part {
+						case ActionPart(index) if (index == action):
+							return card;
+						case _:
+					}
+		return -1;
+	}
+
+	/** Turn to a card and tap it. True when it is marked after the tap. */
+	function pilotTapsRuleCard(layout:EditorLayout, rule:ScenarioId, card:Int):Bool {
+		if (card < 0)
+			return false;
+		showMarkedCard(rule, card);
+		ruleMark = null;
+		final place = pilotRuleRowPlace(layout);
+		if (place == null)
+			return false;
+		pilotTap(place, layout);
+		final mark = ruleMark;
+		if (mark == null)
+			return false;
+		return switch mark {
+			case MarkedRule(_): false;
+			case MarkedCard(_, marked): marked == card;
+		};
+	}
+
+	/** Tap the head of a rule, or the row that says how often it happens. */
+	function pilotTapsRuleRow(layout:EditorLayout, rule:ScenarioId, head:Bool):Bool {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return false;
+		ruleMark = null;
+		final sentences = currentRuleSentences();
+		final rows = ruleRowsOf(objectGizmos[index]);
+		for (row in 0...rows.length) {
+			final wanted = switch rows[row] {
+				case RuleHeadRow(at, _): head && sentences[at].rule.ruleId.text() == rule.text();
+				case RuleRepeatRow(at): !head && sentences[at].rule.ruleId.text() == rule.text();
+				case _: false;
+			};
+			if (wanted) {
+				ruleRowShown = row;
+				final place = pilotRuleRowPlace(layout);
+				if (place == null)
+					return false;
+				pilotTap(place, layout);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Find the place of the row that `ruleRowShown` names, with the same functions as the drawing. */
+	function pilotRuleRowPlace(layout:EditorLayout):Null<HudRectangle> {
+		final index = selectedObjectIndex();
+		if (index < 0)
+			return null;
+		final rows = ruleRowsOf(objectGizmos[index]);
+		final parts = editorRowParts(rows, layout);
+		final part = parts[editorPartOfRow(parts, ruleRowShown)];
+		final places = editorRuleRoom(layout);
+		final room = parts.length == 1 ? places.all : places.part;
+		var top = room.y;
+		for (row in part.first...part.first + part.count) {
+			if (row == ruleRowShown)
+				return editorRuleRowPlace(layout, rows[row], room.x, top, room.width);
+			top += editorRuleRowHeight(rows[row], layout.compact);
+		}
+		return null;
+	}
+
+	/** Tap one button of the marked card. False means that this card does not have it. */
+	function pilotTapsRuleButton(layout:EditorLayout, action:EditorRuleAction):Bool {
+		final sentence = markedRule(layout);
+		if (sentence == null)
+			return false;
+		for (button in editorRuleBar(layout, markedCard(sentence)))
+			if (button.action == action) {
+				pilotTap(button.place, layout);
+				return true;
+			}
+		return false;
 	}
 
 	/** Find one complete event from the same registry palette drawn for creators. */

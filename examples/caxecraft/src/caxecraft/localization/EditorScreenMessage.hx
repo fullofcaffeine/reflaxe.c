@@ -34,6 +34,11 @@ enum abstract EditorScreenMessage(String) {
 	/** A deleted thing is still a part of a rule. */
 	var SayStillInRule = "editor.say.still-in-rule";
 
+	/** Remove on a whole rule also takes the parts that are written as text. */
+	var SayRuleWithText = "editor.say.rule-with-text";
+
+	var SayRuleRemoved = "editor.say.rule-removed";
+
 	/** A world keeps exactly one player start, so a delete or a copy of it is refused. */
 	var SayOneStart = "editor.say.one-start";
 
@@ -143,7 +148,7 @@ function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
 			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
-			SayWordsRefused: 0;
+			SayWordsRefused | SayRuleWithText | SayRuleRemoved: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
 		case SayPutKey: 2;
 	};
@@ -167,6 +172,8 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayChooseKey,
 		SayStillInTalk,
 		SayStillInRule,
+		SayRuleWithText,
+		SayRuleRemoved,
 		SayOneStart,
 		SayOneCompanion,
 		CardChangeMessage,

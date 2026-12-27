@@ -297,8 +297,10 @@ function editorBlockStrip(layout:EditorLayout, count:Int, chosen:Int):EditorBloc
  */
 function editorButtonText(button:HudRectangle, size:Int, withPicture:Bool):HudTextBox {
 	final picture = !withPicture ? 0 : button.height >= 50 ? 36 : 24;
-	final left = button.x + (withPicture ? picture + 16 : 8);
-	return textBox(left, button.y + Std.int((button.height - size) / 2) - 1, right(button) - 8 - left, size, size, size, false);
+	// A word alone stands in the middle, so it needs less free room at its sides.
+	final side = withPicture ? 8 : 4;
+	final left = button.x + (withPicture ? picture + 16 : side);
+	return textBox(left, button.y + Std.int((button.height - size) / 2) - 1, right(button) - side - left, size, size, size, false);
 }
 
 /** Place the question about unsaved work and its answers. */
