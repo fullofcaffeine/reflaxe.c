@@ -150,20 +150,23 @@ private function enemyPhase(session:GameSession, enemyId:EntityId):String {
 }
 
 /**
- * List the floor of each column around the player, clipped at the map edge.
+ * List the floor of each column around the player, clipped at the edge of the level.
+ *
+ * `levelWidth` is the width of the level itself. The blocks behind a narrow level are
+ * not drawn, so an agent does not hear about them either.
  *
  * The search goes down from one block above the player's feet. A tree crown or a
  * roof higher than that is therefore not a floor. A step of one block, which the
  * player can jump on, still shows its own height. A wall shows a floor two blocks
  * above the ground that the player stands on, because the search starts inside it.
  */
-function agentTerrain(world:WorldView, playerCellX:Int, playerCellY:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
+function agentTerrain(world:WorldView, levelWidth:Int, playerCellX:Int, playerCellY:Int, playerCellZ:Int, radius:Int):Array<AgentTerrainColumn> {
 	final terrain:Array<AgentTerrainColumn> = [];
 	var z = playerCellZ - radius;
 	while (z <= playerCellZ + radius) {
 		var x = playerCellX - radius;
 		while (x <= playerCellX + radius) {
-			if (x >= 0 && x < World.WIDTH && z >= 0 && z < World.DEPTH) {
+			if (x >= 0 && x < levelWidth && z >= 0 && z < World.DEPTH) {
 				final floorY = worldFloorY(world, x, playerCellY + 1, z);
 				terrain.push({
 					x: x,

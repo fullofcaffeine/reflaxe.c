@@ -141,7 +141,7 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64, i32)",
+      "sourceSymbol": "caxecraft.domain.VoxelRaycast.trace(span:const<u8>, f64, f64, f64, f64, f64, f64, f64, i32, i32)",
       "readableSymbol": "caxecraft.domain.VoxelRaycast.trace",
       "cName": "hxc_caxecraft_domain_VoxelRaycast_trace",
       "kind": "method"
@@ -159,7 +159,7 @@
       "kind": "method"
     },
     {
-      "sourceSymbol": "caxecraft.domain.World.hasRoom(instance:instance.closed-record.4aec2e39ec8810b7a1e1fcaf6d9e8d814f0669cbda1d84c602ab5badb7373793, i32)",
+      "sourceSymbol": "caxecraft.domain.World.hasRoom(instance:instance.closed-record.4aec2e39ec8810b7a1e1fcaf6d9e8d814f0669cbda1d84c602ab5badb7373793, i32, i32)",
       "readableSymbol": "caxecraft.domain.World.hasRoom",
       "cName": "hxc_caxecraft_domain_World_hasRoom",
       "kind": "method"

@@ -259,17 +259,17 @@ int32_t hxc_caxecraft_app_TerrainRenderer_squareDistance(int32_t hxc_l_x, int32_
   return hxc_l_dx;
 }
 
-struct hxc_caxecraft_app_TerrainRenderCounters hxc_caxecraft_app_TerrainRenderer_draw(struct hxc_caxecraft_app_TerrainRenderer *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, struct Texture hxc_l_baseTexture, bool hxc_l_baseReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureReady, double hxc_l_playerX, double hxc_l_playerZ)
+struct hxc_caxecraft_app_TerrainRenderCounters hxc_caxecraft_app_TerrainRenderer_draw(struct hxc_caxecraft_app_TerrainRenderer *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, int32_t hxc_l_levelWidth, struct Texture hxc_l_baseTexture, bool hxc_l_baseReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureReady, double hxc_l_playerX, double hxc_l_playerZ)
 {
   const uint8_t *hxc_l_borrow = hxc_l_cells;
-  size_t hxc_l_tmp_length_n8 = hxc_l_length;
+  size_t hxc_l_tmp_length_n9 = hxc_l_length;
   (void)hxc_l_borrow;
-  (void)hxc_l_tmp_length_n8;
+  (void)hxc_l_tmp_length_n9;
   if (hxc_l_self == NULL)
   {
     abort();
   }
-  struct hxc_caxecraft_app_TerrainRenderCounters hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_app_TerrainRenderer_drawTranslated(hxc_l_self, hxc_l_cells, hxc_l_length, hxc_l_baseTexture, hxc_l_baseReady, hxc_l_adventureTexture, hxc_l_adventureReady, hxc_l_playerX, hxc_l_playerZ, 0.0, 0.0, 0.0);
+  struct hxc_caxecraft_app_TerrainRenderCounters hxc_l_tmp_instance_call_result_n0 = hxc_caxecraft_app_TerrainRenderer_drawTranslated(hxc_l_self, hxc_l_cells, hxc_l_length, hxc_l_levelWidth, hxc_l_baseTexture, hxc_l_baseReady, hxc_l_adventureTexture, hxc_l_adventureReady, hxc_l_playerX, hxc_l_playerZ, 0.0, 0.0, 0.0);
   return hxc_l_tmp_instance_call_result_n0;
 }
 
@@ -488,22 +488,22 @@ struct hxc_caxecraft_app_TerrainRenderer_TerrainSheetCounters hxc_caxecraft_app_
   return (struct hxc_caxecraft_app_TerrainRenderer_TerrainSheetCounters){ .hxc_drawCalls = hxc_l_tmp_conditional_load_result_n72, .hxc_faces = hxc_l_tmp_record_field_faces_load_result_n73, .hxc_visible = hxc_l_tmp_record_field_visible_n31 };
 }
 
-struct hxc_caxecraft_app_TerrainRenderCounters hxc_caxecraft_app_TerrainRenderer_drawTranslated(struct hxc_caxecraft_app_TerrainRenderer *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, struct Texture hxc_l_baseTexture, bool hxc_l_baseReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureReady, double hxc_l_playerX, double hxc_l_playerZ, double hxc_l_offsetX, double hxc_l_offsetY, double hxc_l_offsetZ)
+struct hxc_caxecraft_app_TerrainRenderCounters hxc_caxecraft_app_TerrainRenderer_drawTranslated(struct hxc_caxecraft_app_TerrainRenderer *hxc_l_self, const uint8_t *hxc_l_cells, size_t hxc_l_length, int32_t hxc_l_levelWidth, struct Texture hxc_l_baseTexture, bool hxc_l_baseReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureReady, double hxc_l_playerX, double hxc_l_playerZ, double hxc_l_offsetX, double hxc_l_offsetY, double hxc_l_offsetZ)
 {
   int32_t hxc_l_playerCellX = { 0 };
   int32_t hxc_l_playerCellZ = { 0 };
   struct hxc_caxecraft_app_TerrainRenderer_TerrainSheetCounters hxc_l_base = { 0 };
   struct hxc_caxecraft_app_TerrainRenderer_TerrainSheetCounters hxc_l_adventure = { 0 };
   const uint8_t *hxc_l_borrow = hxc_l_cells;
-  size_t hxc_l_tmp_length_n11 = hxc_l_length;
+  size_t hxc_l_tmp_length_n12 = hxc_l_length;
   (void)hxc_l_borrow;
-  (void)hxc_l_tmp_length_n11;
+  (void)hxc_l_tmp_length_n12;
   if (hxc_l_self == NULL)
   {
     abort();
   }
   struct hxc_caxecraft_app_TerrainChunkCache *hxc_l_tmp_owned_class_field_address_n0 = &(*hxc_l_self).hxc_cache;
-  struct hxc_caxecraft_app_TerrainChunkPreparation hxc_l_tmp_instance_call_result_n1 = hxc_caxecraft_app_TerrainChunkCache_prepare(hxc_l_tmp_owned_class_field_address_n0, hxc_l_cells, hxc_l_length);
+  struct hxc_caxecraft_app_TerrainChunkPreparation hxc_l_tmp_instance_call_result_n1 = hxc_caxecraft_app_TerrainChunkCache_prepare(hxc_l_tmp_owned_class_field_address_n0, hxc_l_cells, hxc_l_length, hxc_l_levelWidth);
   struct hxc_caxecraft_app_TerrainChunkPreparation hxc_l_preparation = hxc_l_tmp_instance_call_result_n1;
   int32_t hxc_l_tmp_compound_load_result_n2 = (*hxc_l_self).hxc_totalRebuiltChunks;
   (*hxc_l_self).hxc_totalRebuiltChunks = hxc_i32_add_wrapping(hxc_l_tmp_compound_load_result_n2, hxc_l_preparation.hxc_rebuiltChunks);

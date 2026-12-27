@@ -2022,7 +2022,7 @@ final class CaxecraftApp {
 			final interactionView = session.playerCamera(PlayerCameraMode.FirstPerson, character.body, lookX, lookY, lookZ);
 			final hit = VoxelRaycast.trace(session.worldView(), interactionView.interactionOriginX, interactionView.interactionOriginY,
 				interactionView.interactionOriginZ, interactionView.interactionDirectionX, interactionView.interactionDirectionY,
-				interactionView.interactionDirectionZ, PICK_DISTANCE, session.freeSkyHeight());
+				interactionView.interactionDirectionZ, PICK_DISTANCE, session.freeSkyHeight(), session.levelWidth());
 			if (screenCapturesPointer(screen) && conversation == null && !conversationOwnedInput && !recapturedThisFrame && primaryPressed) {
 				if (!characterIsDefeated(character.vitals)) {
 					if (selectedMode == GameMode.Adventure) {
@@ -2281,11 +2281,12 @@ final class CaxecraftApp {
 				#end
 				if (portalVisible) {
 					final preview = portal.staged();
-					portalTerrainRenderer.drawTranslated(preview.session().worldView(), terrainTexture, terrainTextureReady, adventureTerrainTexture,
-						adventureTerrainTextureReady, renderPosition.x, renderPosition.z, portal.offsetX(), portal.offsetY(), portal.offsetZ());
+					portalTerrainRenderer.drawTranslated(preview.session().worldView(), preview.session().levelWidth(), terrainTexture, terrainTextureReady,
+						adventureTerrainTexture, adventureTerrainTextureReady, renderPosition.x, renderPosition.z, portal.offsetX(), portal.offsetY(),
+						portal.offsetZ());
 				}
-				final renderCounters = terrainRenderer.draw(session.worldView(), terrainTexture, terrainTextureReady, adventureTerrainTexture,
-					adventureTerrainTextureReady, renderPosition.x, renderPosition.z);
+				final renderCounters = terrainRenderer.draw(session.worldView(), session.levelWidth(), terrainTexture, terrainTextureReady,
+					adventureTerrainTexture, adventureTerrainTextureReady, renderPosition.x, renderPosition.z);
 				#if caxecraft_render_benchmark
 				if (frameCount >= 2) {
 					measuredTerrainMicroseconds += Std.int((Raylib.GetTime() - terrainStarted) * 1000000.0);
@@ -2553,7 +2554,7 @@ final class CaxecraftApp {
 					target: agentTarget(hit, session.worldView()),
 					nearby: agentNearby(session, levelView, character, lookX, lookZ),
 					terrainRadius: runtimePilot.inspectionRadius(),
-					terrain: agentTerrain(session.worldView(), playerCellX, playerCellY, playerCellZ, runtimePilot.inspectionRadius()),
+					terrain: agentTerrain(session.worldView(), session.levelWidth(), playerCellX, playerCellY, playerCellZ, runtimePilot.inspectionRadius()),
 					events: recentEvents,
 					screenshot: reviewScreenshotObserved ? observationScreenshot : "none"
 				}));

@@ -43,10 +43,11 @@ C_BASELINE_RESULT = re.compile(
 )
 
 # TerrainChunkCache owns four face values in each of two banks, three Int
-# arrays with CHUNK_COUNT entries, and one dirty byte array. These are
-# explicit carrier bytes. C ABI padding around the enclosing class is reported
-# separately only after a native sizeof probe exists; guessing it here would
-# make the cross-compiler report look more exact than its evidence.
+# arrays with CHUNK_COUNT entries, one dirty byte array, and one Int for the
+# width of the drawn level. These are explicit carrier bytes. C ABI padding
+# around the enclosing class is reported separately only after a native sizeof
+# probe exists; guessing it here would make the cross-compiler report look more
+# exact than its evidence.
 FACE_BANK_CAPACITY = 49_152
 FACE_BANK_COUNT = 2
 CHUNK_COUNT = 32
@@ -54,6 +55,7 @@ CHUNK_CACHE_PAYLOAD = {
     "faceCoordinateAndMaterialBytes": 4 * FACE_BANK_COUNT * FACE_BANK_CAPACITY,
     "chunkCounterBytes": 3 * CHUNK_COUNT * 4,
     "dirtyFlagBytes": CHUNK_COUNT,
+    "drawnWidthBytes": 4,
 }
 
 
@@ -259,16 +261,16 @@ def benchmark_scene() -> tuple[bytes, str]:
     if len(authored_cells) != 32 * 16 * 32:
         raise BenchmarkFailure(f"benchmark terrain has {len(authored_cells)} cells, expected 16384")
 
-    # Match the resolver's compatibility rule. The benchmark remains bound to
-    # the reviewed compact map, but both renderer implementations receive the
-    # same 64-wide physical world that ordinary play now uses.
+    # The benchmark remains bound to the reviewed compact map, but both renderer
+    # implementations receive the 64-wide physical world that ordinary play uses.
+    # The game does not draw the column of blocks behind a compact map, so the
+    # handwritten reference receives air there and must find the same faces.
     cells = bytearray([codes["caxecraft:air"]] * (64 * 16 * 32))
     for z in range(32):
         for y in range(16):
             authored_start = 32 * (y + 16 * z)
             physical_start = 64 * (y + 16 * z)
             cells[physical_start : physical_start + 32] = authored_cells[authored_start : authored_start + 32]
-            cells[physical_start + 32] = codes["caxecraft:bedrock"]
     source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
     return bytes(cells), source_hash
 

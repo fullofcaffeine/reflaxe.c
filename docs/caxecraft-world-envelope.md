@@ -46,11 +46,15 @@ have these sizes:
 
 | Owner | Measured size | Change |
 | --- | ---: | ---: |
-| `GameSession` | 66,736 bytes | +32,768 bytes |
-| `TerrainChunkCache` | 393,632 bytes | +196,816 bytes |
+| `GameSession` | 67,208 bytes | +33,240 bytes |
+| `TerrainChunkCache` | 393,636 bytes | +196,820 bytes |
 
 The level resolver and editor each use 32,768 temporary integer entries.
 Generated C uses a 128 KiB element payload for each such array.
+
+Both sizes were measured again on 2026-12-26. `GameSession` had 66,736 bytes when the
+wide world came; newer game state added the other 472 bytes. The cache now also
+remembers the width of the level that it drew, and that number is 4 of its bytes.
 
 A full terrain rebuild inspects twice as many chunks. Ordinary block edits
 still rebuild only the changed chunk and its direct neighbors.
@@ -79,6 +83,11 @@ fixed C storage. It also keeps the current chunk rebuild model.
 
 The resolver keeps the current 32-wide maps valid. It adds an unbreakable
 boundary at `x=32` and leaves the unreachable eastern storage empty.
+
+The player never sees that boundary. The drawing, the aim at a block, and the report
+for a playing agent end at `GameSession.levelWidth`. The east side of a narrow map
+therefore looks like its other three sides: land where the level asks for a horizon,
+and open sky where it does not.
 
 This is the accepted option. It gives two current regions a shared world
 without a new loading or save architecture. It also admits two authored widths
@@ -123,7 +132,8 @@ The focused engine tests prove these facts:
 - the exact per-chunk face limit remains valid in both cache banks;
 - water work, raycasts, physics, and snapshots use the complete new volume;
 - the resolver loads both admitted map widths into complete physical storage;
-- a 32-wide map has a safe boundary at `x=32`;
+- a 32-wide map has a safe boundary at `x=32`, also in the free sky, and the boundary
+  is not drawn;
 - generated C keeps each fixed array at or below 65,536 bytes;
 - a runtime-loaded map still launches without a Haxe or C rebuild.
 

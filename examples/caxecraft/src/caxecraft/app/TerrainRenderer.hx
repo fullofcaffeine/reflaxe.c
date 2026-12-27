@@ -93,22 +93,26 @@ final class TerrainRenderer {
 		#end
 	}
 
-	/** Rebuild dirty chunks and submit at most one batch per ready opaque atlas. */
-	public function draw(cells:WorldView, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool, playerX:Float,
-			playerZ:Float):TerrainRenderCounters {
-		return drawTranslated(cells, baseTexture, baseReady, adventureTexture, adventureReady, playerX, playerZ, 0.0, 0.0, 0.0);
+	/**
+		Rebuild dirty chunks and submit at most one batch per ready opaque atlas.
+
+		Only cells inside `levelWidth` are drawn; `GameSession.levelWidth` owns that number.
+	**/
+	public function draw(cells:WorldView, levelWidth:Int, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool,
+			playerX:Float, playerZ:Float):TerrainRenderCounters {
+		return drawTranslated(cells, levelWidth, baseTexture, baseReady, adventureTexture, adventureReady, playerX, playerZ, 0.0, 0.0, 0.0);
 	}
 
 	/** Draw one inactive portal destination at a checked source-world translation. */
-	public function drawTranslated(cells:WorldView, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool, playerX:Float,
-			playerZ:Float, offsetX:Float, offsetY:Float, offsetZ:Float):TerrainRenderCounters {
+	public function drawTranslated(cells:WorldView, levelWidth:Int, baseTexture:Texture2D, baseReady:Bool, adventureTexture:Texture2D, adventureReady:Bool,
+			playerX:Float, playerZ:Float, offsetX:Float, offsetY:Float, offsetZ:Float):TerrainRenderCounters {
 		#if caxecraft_renderer_baseline
-		return drawImmediate(cells, baseTexture, baseReady, adventureTexture, adventureReady, playerX, playerZ, offsetX, offsetY, offsetZ);
+		return drawImmediate(cells, levelWidth, baseTexture, baseReady, adventureTexture, adventureReady, playerX, playerZ, offsetX, offsetY, offsetZ);
 		#else
 		#if caxecraft_render_benchmark
 		final preparationStarted = Raylib.GetTime();
 		#end
-		final preparation = cache.prepare(cells);
+		final preparation = cache.prepare(cells, levelWidth);
 		#if caxecraft_render_benchmark
 		final preparationMicroseconds = Std.int((Raylib.GetTime() - preparationStarted) * 1000000.0);
 		#end

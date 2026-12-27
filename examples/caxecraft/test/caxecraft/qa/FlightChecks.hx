@@ -727,6 +727,16 @@ private function checkNarrowLevel():Int {
 		if (walker.stepCharacter(other, aquaticInput(1.0, 0.0, true, false), CharacterDamagePolicy.Invulnerable).character.body.x > width - 0.3 + TOLERANCE)
 			return 226;
 
+	// The aim does not find the blocks behind the level, but it finds the last block in it.
+	if (VoxelRaycast.trace(walker.worldView(), 31.5, 14.5, 20.5, 1.0, 0.0, 0.0, 6.0, 0, walker.levelWidth()).hit)
+		return 229;
+	final last = VoxelRaycast.trace(walker.worldView(), 31.5, 8.5, 20.5, 0.0, -1.0, 0.0, 6.0, 0, walker.levelWidth());
+	if (!last.hit || last.cellX != width - 1 || last.cellY != 4)
+		return 230;
+	// A line that starts behind the level finds nothing, although a block is there.
+	if (VoxelRaycast.trace(walker.worldView(), 32.5, 8.5, 20.5, 0.0, -1.0, 0.0, 6.0, 0, walker.levelWidth()).hit)
+		return 231;
+
 	// A level as wide as the storage keeps its whole sky, and a wrong width changes nothing.
 	final wide = narrowLevel(31.0, 20.0, 8.5, World.WIDTH);
 	wide.setPlayerMovement(CharacterMovementPolicy.MayFly);

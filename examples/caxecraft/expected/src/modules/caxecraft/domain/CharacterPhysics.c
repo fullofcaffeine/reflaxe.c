@@ -223,7 +223,7 @@ bool hxc_caxecraft_domain_CharacterPhysics_overlaps(const uint8_t *hxc_l_cells, 
         int32_t hxc_l_tmp_load_result_n16 = hxc_l_blockY;
         struct hxc_caxecraft_domain_BlockCoord hxc_l_tmp_call_result_n18 = hxc_caxecraft_domain_World_coord(hxc_l_tmp_load_result_n15, hxc_l_tmp_load_result_n16, hxc_l_blockZ);
         struct hxc_caxecraft_domain_BlockCoord hxc_l_coord = hxc_l_tmp_call_result_n18;
-        bool hxc_l_tmp_call_result_n20 = hxc_caxecraft_domain_World_hasRoom(hxc_l_coord, hxc_l_skyHeight);
+        bool hxc_l_tmp_call_result_n20 = hxc_caxecraft_domain_World_hasRoom(hxc_l_coord, hxc_l_skyHeight, 64);
         bool hxc_l_tmp_short_circuit_result_n16 = !hxc_l_tmp_call_result_n20;
         if (!!hxc_l_tmp_call_result_n20)
         {

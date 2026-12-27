@@ -109,7 +109,8 @@ final class EditorTerrainPresentation {
 		if (!ready)
 			return false;
 		var view:WorldView = storage.constSpan();
-		renderer.draw(view, baseTexture, baseReady, adventureTexture, adventureReady, viewerX, viewerZ);
+		// The editor copy holds only the draft itself, so nothing stands behind a narrow level.
+		renderer.draw(view, World.WIDTH, baseTexture, baseReady, adventureTexture, adventureReady, viewerX, viewerZ);
 		return true;
 	}
 }

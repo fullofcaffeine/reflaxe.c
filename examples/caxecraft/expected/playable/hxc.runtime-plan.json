@@ -5136,6 +5136,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -12759,6 +12760,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -27523,6 +27525,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -30739,6 +30742,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -39616,117 +39620,117 @@
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.campaignLevelLoadFailure",
-      "line": 2827
+      "line": 2829
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.dialogueActorSnapshots",
-      "line": 2959
+      "line": 2961
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.dialogueActorsAreValid",
-      "line": 2949
+      "line": 2951
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawActionNotice",
-      "line": 3238
+      "line": 3240
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawActorPresentation",
-      "line": 3078
+      "line": 3080
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawActors",
-      "line": 3011
+      "line": 3013
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawCampaignLoading",
-      "line": 2973
+      "line": 2975
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawConversation",
-      "line": 3321
+      "line": 3323
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawDefeat",
-      "line": 3153
+      "line": 3155
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawDiagnostics",
-      "line": 3288
+      "line": 3290
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawEnemy",
-      "line": 3039
+      "line": 3041
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawEnemyAlert",
-      "line": 3225
+      "line": 3227
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawHotbar",
-      "line": 3419
+      "line": 3421
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawHud",
-      "line": 3088
+      "line": 3090
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawLevelProblem",
-      "line": 3311
+      "line": 3313
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawNoticePanel",
-      "line": 3304
+      "line": 3306
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawObjective",
-      "line": 3213
+      "line": 3215
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawPause",
-      "line": 3162
+      "line": 3164
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawPauseControls",
-      "line": 3183
+      "line": 3185
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.drawPlayerAvatar",
-      "line": 2994
+      "line": 2996
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.observeActorPhase",
-      "line": 2936
+      "line": 2938
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.run",
-      "line": 566
+      "line": 567
     },
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "caxecraft.app.CaxecraftApp.showLevelProblem",
-      "line": 3316
+      "line": 3318
     },
     {
       "file": "caxecraft/app/CaxecraftEditorScreen.hx",
@@ -41251,32 +41255,32 @@
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns",
-      "line": 38
+      "line": 52
     },
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns.answerSign",
-      "line": 93
+      "line": 107
     },
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns.exitStaysClosed",
-      "line": 59
+      "line": 73
     },
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns.goalSign",
-      "line": 97
+      "line": 111
     },
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns.new",
-      "line": 44
+      "line": 58
     },
     {
       "file": "caxecraft/app/ShortSigns.hx",
       "id": "caxecraft.app.ShortSigns.soundChanged",
-      "line": 53
+      "line": 67
     },
     {
       "file": "caxecraft/app/ActivePlayableLevel.hx",
@@ -41974,6 +41978,11 @@
       "line": 126
     },
     {
+      "file": "caxecraft/app/ShortSigns.hx",
+      "id": "caxecraft.app._ShortSigns.ShortSigns_Fields_.goalSignMustWait",
+      "line": 32
+    },
+    {
       "file": "caxecraft/app/StatefulObjectRenderer.hx",
       "id": "caxecraft.app._StatefulObjectRenderer.StatefulObjectRenderer_Fields_.drawBoxPresentation",
       "line": 113
@@ -42566,72 +42575,72 @@
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration",
-      "line": 278
+      "line": 281
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.actorBindings",
-      "line": 350
+      "line": 353
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.build",
-      "line": 309
+      "line": 312
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.buildActorBindings",
-      "line": 537
+      "line": 542
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.buildInternal",
-      "line": 396
+      "line": 399
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.buildItemBindings",
-      "line": 554
+      "line": 559
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.buildStatefulObjectBindings",
-      "line": 568
+      "line": 573
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.copyRole",
-      "line": 629
+      "line": 634
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.copyStatefulObjectBindings",
-      "line": 587
+      "line": 592
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.copyStatefulObjectStates",
-      "line": 606
+      "line": 611
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.itemBindings",
-      "line": 354
+      "line": 357
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.new",
-      "line": 290
+      "line": 293
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.presentationMatches",
-      "line": 485
+      "line": 490
     },
     {
       "file": "caxecraft/content/LoadedContentGeneration.hx",
       "id": "caxecraft.content.LoadedContentGeneration.sameRole",
-      "line": 621
+      "line": 626
     },
     {
       "file": "caxecraft/content/ContentPackageModel.hx",
@@ -42656,122 +42665,122 @@
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.compareText",
-      "line": 935
+      "line": 941
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyActors",
-      "line": 987
+      "line": 993
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyController",
-      "line": 1047
+      "line": 1053
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyPlayer",
-      "line": 1003
+      "line": 1009
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyRole",
-      "line": 1072
+      "line": 1078
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyStatefulObjectStates",
-      "line": 957
+      "line": 963
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.copyStatefulObjects",
-      "line": 972
+      "line": 978
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.digestFlowBindings",
-      "line": 1163
+      "line": 1169
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.digestPresentation",
-      "line": 1176
+      "line": 1182
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.fluids",
-      "line": 533
+      "line": 539
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.hashActor",
-      "line": 1141
+      "line": 1147
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.hashText",
-      "line": 1084
+      "line": 1090
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.items",
-      "line": 537
+      "line": 543
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.new",
-      "line": 437
+      "line": 438
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.resolve",
-      "line": 458
+      "line": 460
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.resolveCharacterPicture",
-      "line": 651
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolveFlowBindings",
-      "line": 904
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolveFluids",
-      "line": 731
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolveItems",
-      "line": 777
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolvePlayer",
-      "line": 876
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolveStatefulObjects",
-      "line": 816
-    },
-    {
-      "file": "caxecraft/content/ResolvedLevelPlan.hx",
-      "id": "caxecraft.content.ResolvedLevelPlan.resolveTerrain",
       "line": 657
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolveFlowBindings",
+      "line": 910
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolveFluids",
+      "line": 737
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolveItems",
+      "line": 783
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolvePlayer",
+      "line": 882
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolveStatefulObjects",
+      "line": 822
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
+      "id": "caxecraft.content.ResolvedLevelPlan.resolveTerrain",
+      "line": 663
+    },
+    {
+      "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.semanticTrace",
-      "line": 573
+      "line": 579
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "caxecraft.content.ResolvedLevelPlan.terrainRuns",
-      "line": 529
+      "line": 535
     },
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
@@ -43271,17 +43280,17 @@
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelCandidate",
-      "line": 489
+      "line": 483
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelCandidate.new",
-      "line": 499
+      "line": 493
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelCandidate.receipt",
-      "line": 514
+      "line": 508
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
@@ -43291,57 +43300,57 @@
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.dialogueLine",
-      "line": 397
+      "line": 391
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.dialogueLineCount",
-      "line": 407
+      "line": 401
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.dialogueSpeaker",
-      "line": 415
+      "line": 409
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.journalBody",
-      "line": 443
+      "line": 437
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.journalTitle",
-      "line": 435
+      "line": 429
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.message",
-      "line": 367
+      "line": 361
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.new",
-      "line": 223
+      "line": 222
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.objectiveTitle",
-      "line": 451
+      "line": 445
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.resolve",
-      "line": 471
+      "line": 465
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.speakerName",
-      "line": 425
+      "line": 419
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content.RuntimeLevelPresentation.triggerZoneBounds",
-      "line": 353
+      "line": 347
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
@@ -43886,37 +43895,37 @@
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.admitRuntimeLevelInput",
-      "line": 789
+      "line": 783
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.authoredTrace",
-      "line": 831
+      "line": 825
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.hashBytes",
-      "line": 858
+      "line": 852
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.hashText",
-      "line": 866
+      "line": 860
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.installCompanion",
-      "line": 773
+      "line": 767
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.loadRuntimeLevel",
-      "line": 611
+      "line": 605
     },
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "caxecraft.content._RuntimeLevelLoader.RuntimeLevelLoader_Fields_.loadRuntimeLevelInternal",
-      "line": 661
+      "line": 655
     },
     {
       "file": "caxecraft/content/hosted/PosixPackageApi.hx",
@@ -44031,272 +44040,272 @@
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerEventSnapshots",
-      "line": 1129
+      "line": 1137
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerStateSnapshots",
-      "line": 1125
+      "line": 1133
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorControllerTick",
-      "line": 2255
+      "line": 2295
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.actorInteractionAvailable",
-      "line": 1140
+      "line": 1148
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.adoptCompanionCheckpoints",
-      "line": 529
+      "line": 537
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.authoredEnemyId",
-      "line": 1374
+      "line": 1382
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.authoredItemCollectionEventAvailable",
-      "line": 1677
+      "line": 1705
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.blockChangedOccurrences",
-      "line": 923
+      "line": 931
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.characterAcceptsMeleeDamage",
-      "line": 1365
+      "line": 1373
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.clearActorControllerEvents",
-      "line": 2249
+      "line": 2289
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.commitFlowEvents",
-      "line": 904
+      "line": 912
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.currentFlowPositions",
-      "line": 1984
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.damageCharacter",
-      "line": 1302
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.dropGifts",
-      "line": 1866
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.exitWaitsForTalk",
-      "line": 721
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.exitZoneBounds",
-      "line": 744
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.externalFlowEventCapacity",
-      "line": 831
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.firstExitRequest",
-      "line": 802
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.flowBlockContentId",
-      "line": 940
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.flowEventsCanCommit",
-      "line": 878
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.installValidatedScenarioFlow",
-      "line": 422
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.interactWithActor",
-      "line": 844
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.interactWithStatefulObject",
-      "line": 860
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.itemUseOccurrences",
-      "line": 948
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.keepExitOpen",
-      "line": 735
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.localActorOccurrence",
-      "line": 910
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.mineTerrain",
-      "line": 1703
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.new",
-      "line": 406
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.opensTalk",
-      "line": 814
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.placeTerrain",
-      "line": 1738
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.placementOccurrences",
-      "line": 1770
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.queueAuthoredItemCollected",
-      "line": 1687
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.queueFlowEvent",
-      "line": 594
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.queueLocalActorEvent",
-      "line": 864
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.queueTriggerZoneTransitions",
-      "line": 1913
-    },
-    {
-      "file": "caxecraft/domain/GameSession.hx",
-      "id": "caxecraft.domain.GameSession.readTriggerActorPosition",
       "line": 2012
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.damageCharacter",
+      "line": 1310
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.dropGifts",
+      "line": 1894
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.exitWaitsForTalk",
+      "line": 729
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.exitZoneBounds",
+      "line": 752
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.externalFlowEventCapacity",
+      "line": 839
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.firstExitRequest",
+      "line": 810
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.flowBlockContentId",
+      "line": 948
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.flowEventsCanCommit",
+      "line": 886
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.installValidatedScenarioFlow",
+      "line": 430
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.interactWithActor",
+      "line": 852
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.interactWithStatefulObject",
+      "line": 868
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.itemUseOccurrences",
+      "line": 956
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.keepExitOpen",
+      "line": 743
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.localActorOccurrence",
+      "line": 918
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.mineTerrain",
+      "line": 1731
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.new",
+      "line": 414
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.opensTalk",
+      "line": 822
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.placeTerrain",
+      "line": 1766
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.placementOccurrences",
+      "line": 1798
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.queueAuthoredItemCollected",
+      "line": 1715
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.queueFlowEvent",
+      "line": 602
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.queueLocalActorEvent",
+      "line": 872
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.queueTriggerZoneTransitions",
+      "line": 1941
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
+      "id": "caxecraft.domain.GameSession.readTriggerActorPosition",
+      "line": 2040
+    },
+    {
+      "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.refreshLocalPlayerCollision",
-      "line": 2195
+      "line": 2235
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.refreshStatefulCollision",
-      "line": 2134
+      "line": 2162
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.removeTerrain",
-      "line": 1726
+      "line": 1754
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.replaceAuthoredActors",
-      "line": 1158
+      "line": 1166
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.rulesHaveRoomForBlockChange",
-      "line": 1764
+      "line": 1792
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.settleExitRequest",
-      "line": 772
+      "line": 780
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.settleGifts",
-      "line": 1886
+      "line": 1914
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.statefulObjectInteractionAvailable",
-      "line": 958
+      "line": 966
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.statefulObjectState",
-      "line": 980
+      "line": 988
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepAuthoredActorControllers",
-      "line": 1188
+      "line": 1196
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepCompanion",
-      "line": 538
+      "line": 546
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.stepStoredCharacter",
-      "line": 2103
+      "line": 2131
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.tick",
-      "line": 1796
+      "line": 1824
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneContains",
-      "line": 2030
+      "line": 2058
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneContainsBlock",
-      "line": 2044
+      "line": 2072
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.triggerZoneSegmentCrosses",
-      "line": 2060
+      "line": 2088
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.useSelectedRecovery",
-      "line": 1395
+      "line": 1403
     },
     {
       "file": "caxecraft/domain/GameSession.hx",
       "id": "caxecraft.domain.GameSession.writeTriggerActorPosition",
-      "line": 2022
+      "line": 2050
     },
     {
       "file": "caxecraft/domain/SessionStorageBase.hx",
@@ -48876,7 +48885,7 @@
     {
       "file": "caxecraft/app/CaxecraftApp.hx",
       "id": "record(accumulator,activeDialogue,aquaticEquipmentFrames,availableInteractionPrompt,+34).h7506b2812c2a0b8a",
-      "line": 275
+      "line": 276
     },
     {
       "file": "caxecraft/editor/EditorNewRule.hx",
@@ -49056,7 +49065,7 @@
     {
       "file": "caxecraft/content/RuntimeLevelLoader.hx",
       "id": "record(authority,bytes,logicalPath,readAttempts,+1).h11282a071bb8ba99",
-      "line": 590
+      "line": 584
     },
     {
       "file": "caxecraft/scenario/ScenarioWorld.hx",
@@ -49081,7 +49090,7 @@
     {
       "file": "caxecraft/content/ResolvedLevelPlan.hx",
       "id": "record(bounds,interactionRadiusMilli,presentationAsset,presentationCell,+1).h8a8e83e5bafd09d4",
-      "line": 822
+      "line": 828
     },
     {
       "file": "caxecraft/content/RuntimeContentGeneration.hx",
@@ -68486,6 +68495,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -78433,6 +78443,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -81987,6 +81998,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -85192,6 +85204,7 @@
         "runtime.string-scalar.length.hac4be3a762b33e90",
         "runtime.string-scalar.length.haf5758d1f1d8a994",
         "runtime.string-scalar.length.hb0753d70c53c7376",
+        "runtime.string-scalar.length.hb81e03f485935796",
         "runtime.string-scalar.length.hb89e0e95f0f78ce6",
         "runtime.string-scalar.length.hc2ba7dfe71d4ad67",
         "runtime.string-scalar.length.hc2c32e8a5ed48ff0",
@@ -88894,8 +88907,8 @@
         "+1597:4..+1597:76",
         "+1598:4..+1598:92",
         "+1602:4..+1602:70",
-        "+2061:9..+2061:72",
-        "+2062:9..+2062:80"
+        "+2062:9..+2062:72",
+        "+2063:9..+2063:80"
       ],
       "featureId": "array",
       "alternative": null,
@@ -91741,9 +91754,9 @@
         "+1409:38..+1409:40",
         "+1558:6..+1558:38",
         "+1601:44..+1601:46",
-        "+2126:10..+2126:27",
-        "+2130:10..+2130:31",
-        "+2132:10..+2132:24"
+        "+2127:10..+2127:27",
+        "+2131:10..+2131:31",
+        "+2133:10..+2133:24"
       ],
       "featureId": "array",
       "alternative": null,
@@ -92913,14 +92926,14 @@
     },
     {
       "places": [
-        "+19:4..+29:6",
-        "+35:3..+36:109",
-        "+38:3..+43:4",
-        "+39:4..+39:49",
-        "+40:4..+41:57",
-        "+45:3..+46:70",
-        "+49:3..+58:4",
-        "+61:3..+66:5"
+        "+18:4..+28:6",
+        "+34:3..+35:109",
+        "+37:3..+42:4",
+        "+38:4..+38:49",
+        "+39:4..+40:57",
+        "+44:3..+45:70",
+        "+48:3..+57:4",
+        "+60:3..+65:5"
       ],
       "featureId": "array",
       "alternative": null,
@@ -96759,10 +96772,10 @@
     },
     {
       "places": [
-        "+2:21..+2:35",
-        "+3:20..+3:33",
-        "+4:19..+4:31",
-        "+8:18..+8:29"
+        "+3:21..+3:35",
+        "+4:20..+4:33",
+        "+5:19..+5:31",
+        "+9:18..+9:29"
       ],
       "featureId": "array",
       "alternative": null,
@@ -97725,23 +97738,23 @@
     },
     {
       "places": [
-        "-124:53..-124:55",
-        "-121:60..-121:62",
-        "-93:51..-93:53",
-        "-84:41..-84:43",
-        "-81:45..-81:47",
-        "-78:46..-78:48",
-        "-75:43..-75:45",
-        "-72:48..-72:50",
-        "-69:44..-69:46",
-        "-66:48..-66:50",
-        "-63:44..-63:46",
-        "-60:45..-60:47",
-        "-57:45..-57:47",
-        "-54:45..-54:47",
-        "-51:55..-51:57",
-        "-48:48..-48:50",
-        "-45:59..-45:61",
+        "-132:53..-132:55",
+        "-129:60..-129:62",
+        "-101:51..-101:53",
+        "-92:41..-92:43",
+        "-89:45..-89:47",
+        "-86:46..-86:48",
+        "-83:43..-83:45",
+        "-80:48..-80:50",
+        "-77:44..-77:46",
+        "-74:48..-74:50",
+        "-71:44..-71:46",
+        "-68:45..-68:47",
+        "-65:45..-65:47",
+        "-62:45..-62:47",
+        "-59:55..-59:57",
+        "-56:48..-56:50",
+        "-53:59..-53:61",
         "-42:62..-42:64",
         "-33:40..-33:42",
         "-30:53..-30:55",
@@ -101272,12 +101285,12 @@
     },
     {
       "places": [
-        "+34:18..+34:20",
-        "+37:15..+37:17",
-        "+39:46..+39:48",
-        "+44:13..+44:15",
-        "+47:16..+47:18",
-        "+60:18..+60:20"
+        "+33:18..+33:20",
+        "+36:15..+36:17",
+        "+38:46..+38:48",
+        "+43:13..+43:15",
+        "+46:16..+46:18",
+        "+59:18..+59:20"
       ],
       "featureId": "array",
       "alternative": null,
@@ -102166,8 +102179,8 @@
         "+931:46..+931:48",
         "+1409:38..+1409:40",
         "+1601:44..+1601:46",
-        "+2126:25..+2126:27",
-        "+2132:22..+2132:24"
+        "+2127:25..+2127:27",
+        "+2133:22..+2133:24"
       ],
       "featureId": "array",
       "alternative": null,
@@ -104558,7 +104571,7 @@
     {
       "places": [
         "+37:35..+37:52",
-        "+50:31..+50:44"
+        "+52:31..+52:44"
       ],
       "featureId": "array",
       "alternative": null,
@@ -107875,13 +107888,13 @@
     },
     {
       "places": [
-        "+19:4..+29:6",
-        "+35:3..+36:109",
-        "+38:3..+43:4",
-        "+40:4..+41:57",
-        "+45:3..+46:70",
-        "+49:3..+58:4",
-        "+61:3..+66:5"
+        "+18:4..+28:6",
+        "+34:3..+35:109",
+        "+37:3..+42:4",
+        "+39:4..+40:57",
+        "+44:3..+45:70",
+        "+48:3..+57:4",
+        "+60:3..+65:5"
       ],
       "featureId": "array",
       "alternative": null,
@@ -118729,13 +118742,13 @@
     },
     {
       "places": [
-        "+19:4..+29:6",
-        "+35:3..+36:109",
-        "+38:3..+43:4",
-        "+40:4..+41:57",
-        "+45:3..+46:70",
-        "+49:3..+58:4",
-        "+61:3..+66:5"
+        "+18:4..+28:6",
+        "+34:3..+35:109",
+        "+37:3..+42:4",
+        "+39:4..+40:57",
+        "+44:3..+45:70",
+        "+48:3..+57:4",
+        "+60:3..+65:5"
       ],
       "featureId": "array",
       "alternative": null,
@@ -122360,9 +122373,9 @@
     {
       "places": [
         "+36:24..+36:38",
-        "+49:21..+49:34",
-        "+57:21..+57:33",
-        "+73:45..+73:58"
+        "+51:21..+51:34",
+        "+59:21..+59:33",
+        "+75:45..+75:58"
       ],
       "featureId": "array",
       "alternative": null,
@@ -122667,7 +122680,7 @@
       "places": [
         "caxecraft/app/ActivePlayableLevel.hx:160:2..160:52",
         "caxecraft/app/ActivePlayableLevel.hx:164:2..164:37",
-        "caxecraft/app/CaxecraftApp.hx:3012:132..3036:3",
+        "caxecraft/app/CaxecraftApp.hx:3014:132..3038:3",
         "caxecraft/app/CaxecraftEditorScreen.hx:29:2..29:43",
         "caxecraft/app/CaxecraftEditorScreen.hx:35:2..35:49",
         "caxecraft/app/CaxecraftEditorScreen.hx:56:2..56:47",
@@ -122696,26 +122709,26 @@
         "caxecraft/content/ActorCompositionPlanner.hx:94:2..94:50",
         "caxecraft/content/ActorIdentityPlanner.hx:44:2..44:48",
         "caxecraft/content/ContentPackageManifest.hx:110:2..110:40",
-        "caxecraft/content/LoadedContentGeneration.hx:284:2..284:41",
-        "caxecraft/content/LoadedContentGeneration.hx:286:2..286:59",
+        "caxecraft/content/LoadedContentGeneration.hx:287:2..287:41",
+        "caxecraft/content/LoadedContentGeneration.hx:289:2..289:59",
         "caxecraft/content/ResolvedLevelPlan.hx:132:2..132:51",
         "caxecraft/content/ResolvedLevelPlan.hx:322:2..322:48",
         "caxecraft/content/ResolvedLevelPlan.hx:323:2..323:46",
         "caxecraft/content/ResolvedLevelPlan.hx:324:2..324:48",
         "caxecraft/content/ResolvedLevelPlan.hx:325:2..325:66",
         "caxecraft/content/ResolvedLevelPlan.hx:326:2..326:52",
-        "caxecraft/content/ResolvedLevelPlan.hx:425:2..425:50",
-        "caxecraft/content/ResolvedLevelPlan.hx:426:2..426:44",
-        "caxecraft/content/ResolvedLevelPlan.hx:427:2..427:42",
-        "caxecraft/content/ResolvedLevelPlan.hx:428:2..428:62",
-        "caxecraft/content/ResolvedLevelPlan.hx:429:2..429:49",
-        "caxecraft/content/ResolvedLevelPlan.hx:431:2..431:48",
-        "caxecraft/content/ResolvedLevelPlan.hx:733:3..733:66",
+        "caxecraft/content/ResolvedLevelPlan.hx:426:2..426:50",
+        "caxecraft/content/ResolvedLevelPlan.hx:427:2..427:44",
+        "caxecraft/content/ResolvedLevelPlan.hx:428:2..428:42",
+        "caxecraft/content/ResolvedLevelPlan.hx:429:2..429:62",
+        "caxecraft/content/ResolvedLevelPlan.hx:430:2..430:49",
+        "caxecraft/content/ResolvedLevelPlan.hx:432:2..432:48",
+        "caxecraft/content/ResolvedLevelPlan.hx:739:3..739:66",
         "caxecraft/content/RuntimeContentGeneration.hx:461:2..461:57",
         "caxecraft/content/RuntimeLevelLoader.hx:79:2..79:52",
         "caxecraft/content/RuntimeLevelLoader.hx:80:2..80:54",
-        "caxecraft/content/RuntimeLevelLoader.hx:220:2..220:47",
-        "caxecraft/content/RuntimeLevelLoader.hx:572:2..572:70",
+        "caxecraft/content/RuntimeLevelLoader.hx:219:2..219:47",
+        "caxecraft/content/RuntimeLevelLoader.hx:566:2..566:70",
         "caxecraft/content/hosted/PosixPackageApi.hx:667:73..672:2",
         "caxecraft/domain/EntityStore.hx:30:2..30:41",
         "caxecraft/domain/GameSession.hx:111:2..111:36",
@@ -122723,11 +122736,11 @@
         "caxecraft/domain/GameSession.hx:285:2..285:63",
         "caxecraft/domain/GameSession.hx:322:2..322:44",
         "caxecraft/domain/GameSession.hx:361:2..361:62",
-        "caxecraft/domain/GameSession.hx:373:2..373:43",
-        "caxecraft/domain/GameSession.hx:376:2..376:56",
-        "caxecraft/domain/GameSession.hx:1158:117..1177:3",
-        "caxecraft/domain/GameSession.hx:1918:3..1918:56",
-        "caxecraft/domain/GameSession.hx:1984:79..2001:3",
+        "caxecraft/domain/GameSession.hx:381:2..381:43",
+        "caxecraft/domain/GameSession.hx:384:2..384:56",
+        "caxecraft/domain/GameSession.hx:1166:117..1185:3",
+        "caxecraft/domain/GameSession.hx:1946:3..1946:56",
+        "caxecraft/domain/GameSession.hx:2012:79..2029:3",
         "caxecraft/editor/EditorCharacterTalk.hx:102:139..113:2",
         "caxecraft/editor/EditorCharacterWords.hx:508:76..517:2",
         "caxecraft/editor/EditorFlowAuthoring.hx:85:2..85:45",
@@ -126368,7 +126381,8 @@
     },
     {
       "places": [
-        "+40:5..+47:7"
+        "+40:5..+47:7",
+        "+54:4..+61:6"
       ],
       "featureId": "array",
       "alternative": null,
@@ -126665,12 +126679,12 @@
     },
     {
       "places": [
-        "+36:4..+36:109",
-        "+41:5..+41:57",
-        "+42:4..+42:51",
-        "+46:4..+46:70",
-        "+50:4..+55:6",
-        "+64:6..+64:73"
+        "+35:4..+35:109",
+        "+40:5..+40:57",
+        "+41:4..+41:51",
+        "+45:4..+45:70",
+        "+49:4..+54:6",
+        "+63:6..+63:73"
       ],
       "featureId": "array",
       "alternative": null,
@@ -127640,7 +127654,7 @@
     },
     {
       "places": [
-        "+42:44..+42:49"
+        "+41:44..+41:49"
       ],
       "featureId": "array",
       "alternative": null,
@@ -128338,13 +128352,13 @@
     },
     {
       "places": [
-        "+19:4..+29:6",
-        "+35:3..+36:109",
-        "+38:3..+43:4",
-        "+40:4..+41:57",
-        "+45:3..+46:70",
-        "+49:3..+58:4",
-        "+61:3..+66:5"
+        "+18:4..+28:6",
+        "+34:3..+35:109",
+        "+37:3..+42:4",
+        "+39:4..+40:57",
+        "+44:3..+45:70",
+        "+48:3..+57:4",
+        "+60:3..+65:5"
       ],
       "featureId": "array",
       "alternative": null,
@@ -129694,10 +129708,10 @@
         "+625:18..+625:33",
         "+933:21..+933:38",
         "+1558:18..+1558:38",
-        "+2076:25..+2076:37",
-        "+2080:20..+2080:27",
-        "+2082:22..+2082:31",
-        "+2130:20..+2130:31"
+        "+2077:25..+2077:37",
+        "+2081:20..+2081:27",
+        "+2083:22..+2083:31",
+        "+2131:20..+2131:31"
       ],
       "featureId": "array",
       "alternative": null,
@@ -132060,7 +132074,7 @@
     },
     {
       "places": [
-        "+2038:24..+2038:33"
+        "+2039:24..+2039:33"
       ],
       "featureId": "bytes",
       "alternative": null,
@@ -133214,7 +133228,7 @@
     },
     {
       "places": [
-        "caxecraft/content/RuntimeLevelLoader.hx:492:2..492:29"
+        "caxecraft/content/RuntimeLevelLoader.hx:486:2..486:29"
       ],
       "featureId": "bytes",
       "alternative": null,
@@ -133703,7 +133717,7 @@
     },
     {
       "places": [
-        "+2038:24..+2038:33"
+        "+2039:24..+2039:33"
       ],
       "featureId": "bytes",
       "alternative": null,
@@ -133727,7 +133741,7 @@
     },
     {
       "places": [
-        "+2042:18..+2042:27"
+        "+2043:18..+2043:27"
       ],
       "featureId": "bytes",
       "alternative": null,
@@ -134713,7 +134727,7 @@
     },
     {
       "places": [
-        "+2040:30..+2040:109"
+        "+2041:30..+2041:109"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -135076,7 +135090,7 @@
     },
     {
       "places": [
-        "+61:16..+62:69"
+        "+61:16..+62:115"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -135172,7 +135186,7 @@
     },
     {
       "places": [
-        "+84:33..+85:27"
+        "+86:33..+87:27"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -135381,7 +135395,7 @@
     },
     {
       "places": [
-        "+0:7..+790:2"
+        "+0:7..+796:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -135525,7 +135539,7 @@
     },
     {
       "places": [
-        "+0:7..+383:2"
+        "+0:7..+385:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -135633,7 +135647,7 @@
     },
     {
       "places": [
-        "+0:7..+281:2"
+        "+0:7..+275:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -136413,7 +136427,7 @@
     },
     {
       "places": [
-        "+0:7..+1984:2"
+        "+0:7..+2024:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -136581,7 +136595,7 @@
     },
     {
       "places": [
-        "+0:7..+281:2"
+        "+0:7..+275:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -136833,7 +136847,7 @@
     },
     {
       "places": [
-        "+0:7..+790:2"
+        "+0:7..+796:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -136869,7 +136883,7 @@
     },
     {
       "places": [
-        "+0:7..+1984:2"
+        "+0:7..+2024:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -137158,7 +137172,7 @@
     },
     {
       "places": [
-        "+0:7..+383:2"
+        "+0:7..+385:2"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -141272,7 +141286,7 @@
         "+0:2..+64:3",
         "+22:64..+22:72",
         "+59:24..+60:24",
-        "+62:55..+62:67"
+        "+62:101..+62:113"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -145807,6 +145821,7 @@
         "+1455:28..+1455:35",
         "+1456:35..+1456:42",
         "+1458:59..+1458:66",
+        "+1458:84..+1458:91",
         "+1469:26..+1469:41",
         "+1469:72..+1469:79",
         "+1470:23..+1470:30",
@@ -145912,147 +145927,150 @@
         "+1716:22..+1716:37",
         "+1717:43..+1717:50",
         "+1717:43..+1717:60",
-        "+1718:73..+1718:79",
-        "+1718:91..+1718:97",
-        "+1718:109..+1718:115",
-        "+1720:49..+1720:56",
-        "+1736:22..+1736:28",
-        "+1736:22..+1736:37",
-        "+1737:41..+1737:48",
-        "+1737:41..+1737:58",
-        "+1738:7..+1738:14",
-        "+1738:7..+1738:22",
-        "+1738:66..+1738:72",
-        "+1738:84..+1738:90",
-        "+1738:102..+1738:108",
-        "+1740:46..+1740:53",
-        "+1740:104..+1740:113",
-        "+1756:32..+1756:47",
-        "+1756:49..+1756:56",
-        "+1756:58..+1756:67",
-        "+1757:92..+1757:107",
-        "+1757:109..+1757:122",
-        "+1758:6..+1758:21",
-        "+1758:6..+1758:36",
-        "+1760:31..+1760:46",
-        "+1761:59..+1761:74",
-        "+1761:92..+1761:101",
-        "+1762:27..+1762:42",
-        "+1762:44..+1762:59",
-        "+1763:41..+1763:56",
-        "+1763:66..+1763:73",
-        "+1763:95..+1763:104",
-        "+1764:55..+1764:70",
-        "+1765:40..+1765:55",
-        "+1766:33..+1766:48",
-        "+1776:41..+1776:50",
-        "+1776:41..+1776:65",
-        "+1779:44..+1779:53",
-        "+1779:44..+1779:68",
-        "+1781:29..+1843:6",
-        "+1793:58..+1793:73",
-        "+1796:15..+1796:22",
-        "+1813:40..+1813:49",
-        "+1814:25..+1814:32",
-        "+1815:61..+1815:70",
-        "+1818:19..+1818:24",
-        "+1828:31..+1828:40",
-        "+1828:31..+1828:55",
-        "+1829:33..+1829:42",
-        "+1830:32..+1830:41",
-        "+1832:111..+1832:118",
-        "+1832:120..+1832:129",
-        "+1834:39..+1834:46",
-        "+1834:48..+1834:57",
-        "+1837:18..+1837:27",
-        "+1837:18..+1837:65",
-        "+1838:22..+1838:31",
-        "+1838:22..+1838:90",
-        "+1840:51..+1840:60",
-        "+1840:51..+1840:75",
-        "+1841:50..+1841:59",
-        "+1841:50..+1841:74",
-        "+1842:20..+1842:29",
-        "+1842:20..+1842:44",
-        "+1844:13..+1844:15",
-        "+1844:17..+1844:24",
-        "+1844:40..+1844:55",
-        "+1844:57..+1844:72",
-        "+1844:74..+1844:83",
-        "+1857:17..+1857:19",
-        "+1857:21..+1857:30",
-        "+2017:11..+2017:33",
-        "+2020:6..+2020:11",
-        "+2022:20..+2022:26",
-        "+2023:6..+2023:11",
-        "+2024:21..+2024:27",
-        "+2030:10..+2030:22",
-        "+2030:26..+2030:30",
-        "+2030:34..+2030:46",
-        "+2032:22..+2032:34",
-        "+2032:38..+2032:42",
-        "+2032:49..+2032:61",
-        "+2033:21..+2033:25",
-        "+2035:6..+2035:14",
-        "+2037:7..+2037:15",
-        "+2039:29..+2039:40",
-        "+2039:29..+2039:50",
-        "+2040:30..+2040:109",
-        "+2040:56..+2040:71",
-        "+2040:73..+2040:88",
-        "+2040:90..+2040:108",
-        "+2041:13..+2041:28",
-        "+2047:24..+2047:39",
-        "+2051:8..+2051:23",
-        "+2052:31..+2052:43",
-        "+2054:26..+2054:41",
-        "+2054:26..+2054:49",
-        "+2055:12..+2055:21",
-        "+2055:25..+2055:29",
-        "+2056:32..+2056:44",
-        "+2058:27..+2058:36",
-        "+2058:27..+2058:44",
-        "+2059:29..+2059:38",
-        "+2059:29..+2059:48",
-        "+2060:26..+2060:37",
-        "+2061:28..+2061:39",
-        "+2062:44..+2062:55",
-        "+2062:57..+2062:66",
-        "+2065:37..+2065:48",
-        "+2065:50..+2065:59",
-        "+2066:10..+2066:25",
-        "+2067:33..+2067:45",
-        "+2068:20..+2068:32",
-        "+2068:36..+2068:40",
-        "+2068:45..+2068:57",
-        "+2069:10..+2069:25",
-        "+2070:33..+2070:45",
-        "+2072:55..+2111:11",
-        "+2103:26..+2103:39",
-        "+2104:33..+2104:53",
-        "+2105:34..+2105:55",
-        "+2110:27..+2110:41",
-        "+2112:33..+2116:11",
-        "+2113:20..+2113:35",
-        "+2114:21..+2114:29",
-        "+2115:25..+2115:34",
-        "+2115:25..+2115:49",
-        "+2123:39..+2123:54",
-        "+2128:31..+2128:40",
-        "+2128:31..+2128:61",
-        "+2129:97..+2129:108",
-        "+2129:110..+2129:119",
-        "+2135:46..+2135:55",
-        "+2171:36..+2171:56",
-        "+2172:7..+2172:31",
-        "+2173:4..+2173:28",
-        "+2173:4..+2173:36",
-        "+2174:27..+2174:31",
-        "+2175:27..+2175:39",
-        "+2178:3..+2178:8",
-        "+2179:3..+2179:16",
-        "+2180:3..+2180:18",
-        "+2197:3..+2197:5"
+        "+1717:74..+1717:81",
+        "+1717:74..+1717:91",
+        "+1718:98..+1718:104",
+        "+1718:116..+1718:122",
+        "+1719:7..+1719:13",
+        "+1721:49..+1721:56",
+        "+1721:70..+1721:77",
+        "+1737:22..+1737:28",
+        "+1737:22..+1737:37",
+        "+1738:41..+1738:48",
+        "+1738:41..+1738:58",
+        "+1739:7..+1739:14",
+        "+1739:7..+1739:22",
+        "+1739:66..+1739:72",
+        "+1739:84..+1739:90",
+        "+1739:102..+1739:108",
+        "+1741:46..+1741:53",
+        "+1741:104..+1741:113",
+        "+1757:32..+1757:47",
+        "+1757:49..+1757:56",
+        "+1757:58..+1757:67",
+        "+1758:92..+1758:107",
+        "+1758:109..+1758:122",
+        "+1759:6..+1759:21",
+        "+1759:6..+1759:36",
+        "+1761:31..+1761:46",
+        "+1762:59..+1762:74",
+        "+1762:92..+1762:101",
+        "+1763:27..+1763:42",
+        "+1763:44..+1763:59",
+        "+1764:41..+1764:56",
+        "+1764:66..+1764:73",
+        "+1764:95..+1764:104",
+        "+1765:55..+1765:70",
+        "+1766:40..+1766:55",
+        "+1767:33..+1767:48",
+        "+1777:41..+1777:50",
+        "+1777:41..+1777:65",
+        "+1780:44..+1780:53",
+        "+1780:44..+1780:68",
+        "+1782:29..+1844:6",
+        "+1794:58..+1794:73",
+        "+1797:15..+1797:22",
+        "+1814:40..+1814:49",
+        "+1815:25..+1815:32",
+        "+1816:61..+1816:70",
+        "+1819:19..+1819:24",
+        "+1829:31..+1829:40",
+        "+1829:31..+1829:55",
+        "+1830:33..+1830:42",
+        "+1831:32..+1831:41",
+        "+1833:111..+1833:118",
+        "+1833:120..+1833:129",
+        "+1835:39..+1835:46",
+        "+1835:48..+1835:57",
+        "+1838:18..+1838:27",
+        "+1838:18..+1838:65",
+        "+1839:22..+1839:31",
+        "+1839:22..+1839:90",
+        "+1841:51..+1841:60",
+        "+1841:51..+1841:75",
+        "+1842:50..+1842:59",
+        "+1842:50..+1842:74",
+        "+1843:20..+1843:29",
+        "+1843:20..+1843:44",
+        "+1845:13..+1845:15",
+        "+1845:17..+1845:24",
+        "+1845:40..+1845:55",
+        "+1845:57..+1845:72",
+        "+1845:74..+1845:83",
+        "+1858:17..+1858:19",
+        "+1858:21..+1858:30",
+        "+2018:11..+2018:33",
+        "+2021:6..+2021:11",
+        "+2023:20..+2023:26",
+        "+2024:6..+2024:11",
+        "+2025:21..+2025:27",
+        "+2031:10..+2031:22",
+        "+2031:26..+2031:30",
+        "+2031:34..+2031:46",
+        "+2033:22..+2033:34",
+        "+2033:38..+2033:42",
+        "+2033:49..+2033:61",
+        "+2034:21..+2034:25",
+        "+2036:6..+2036:14",
+        "+2038:7..+2038:15",
+        "+2040:29..+2040:40",
+        "+2040:29..+2040:50",
+        "+2041:30..+2041:109",
+        "+2041:56..+2041:71",
+        "+2041:73..+2041:88",
+        "+2041:90..+2041:108",
+        "+2042:13..+2042:28",
+        "+2048:24..+2048:39",
+        "+2052:8..+2052:23",
+        "+2053:31..+2053:43",
+        "+2055:26..+2055:41",
+        "+2055:26..+2055:49",
+        "+2056:12..+2056:21",
+        "+2056:25..+2056:29",
+        "+2057:32..+2057:44",
+        "+2059:27..+2059:36",
+        "+2059:27..+2059:44",
+        "+2060:29..+2060:38",
+        "+2060:29..+2060:48",
+        "+2061:26..+2061:37",
+        "+2062:28..+2062:39",
+        "+2063:44..+2063:55",
+        "+2063:57..+2063:66",
+        "+2066:37..+2066:48",
+        "+2066:50..+2066:59",
+        "+2067:10..+2067:25",
+        "+2068:33..+2068:45",
+        "+2069:20..+2069:32",
+        "+2069:36..+2069:40",
+        "+2069:45..+2069:57",
+        "+2070:10..+2070:25",
+        "+2071:33..+2071:45",
+        "+2073:55..+2112:11",
+        "+2104:26..+2104:39",
+        "+2105:33..+2105:53",
+        "+2106:34..+2106:55",
+        "+2111:27..+2111:41",
+        "+2113:33..+2117:11",
+        "+2114:20..+2114:35",
+        "+2115:21..+2115:29",
+        "+2116:25..+2116:34",
+        "+2116:25..+2116:49",
+        "+2124:39..+2124:54",
+        "+2129:31..+2129:40",
+        "+2129:31..+2129:61",
+        "+2130:97..+2130:108",
+        "+2130:110..+2130:119",
+        "+2136:46..+2136:55",
+        "+2172:36..+2172:56",
+        "+2173:7..+2173:31",
+        "+2174:4..+2174:28",
+        "+2174:4..+2174:36",
+        "+2175:27..+2175:31",
+        "+2176:27..+2176:39",
+        "+2179:3..+2179:8",
+        "+2180:3..+2180:16",
+        "+2181:3..+2181:18",
+        "+2198:3..+2198:5"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -149617,14 +149635,15 @@
     },
     {
       "places": [
-        "+0:2..+86:3",
+        "+0:2..+88:3",
         "+34:19..+34:36",
         "+38:19..+38:26",
-        "+50:22..+50:29",
-        "+58:9..+58:16",
-        "+65:22..+65:29",
-        "+72:28..+72:35",
-        "+84:102..+84:109"
+        "+44:8..+44:15",
+        "+52:22..+52:29",
+        "+60:9..+60:16",
+        "+67:22..+67:29",
+        "+74:28..+74:35",
+        "+86:102..+86:109"
       ],
       "featureId": "gc",
       "alternative": null,
@@ -151934,10 +151953,10 @@
         "+1279:71..+1279:84",
         "+1305:61..+1305:79",
         "+1311:19..+1311:85",
-        "+1815:97..+1815:99",
-        "+1833:33..+1833:35",
-        "+1840:46..+1840:48",
-        "+1841:45..+1841:47"
+        "+1816:97..+1816:99",
+        "+1834:33..+1834:35",
+        "+1841:46..+1841:48",
+        "+1842:45..+1842:47"
       ],
       "featureId": "string-literal",
       "alternative": null,
@@ -156233,8 +156252,8 @@
         "+1541:19..+1541:33",
         "+1560:18..+1560:33",
         "+1671:18..+1671:31",
-        "+2020:17..+2020:30",
-        "+2023:17..+2023:30"
+        "+2021:17..+2021:30",
+        "+2024:17..+2024:30"
       ],
       "featureId": "string-literal",
       "alternative": null,
@@ -161890,6 +161909,18 @@
     },
     {
       "places": [
+        "+2:76..+2:95"
+      ],
+      "featureId": "string-scalar",
+      "alternative": null,
+      "id": "runtime.string-scalar.length.hb81e03f485935796",
+      "operationId": "length",
+      "owner": "caxecraft.app._ShortSigns.ShortSigns_Fields_.goalSignMustWait",
+      "kind": "runtime-operation",
+      "surface": "ordinary Haxe String.length with Unicode-scalar indexing"
+    },
+    {
+      "places": [
         "+1:14..+1:25"
       ],
       "featureId": "string-scalar",
@@ -161990,8 +162021,7 @@
     {
       "places": [
         "+1025:50..+1025:61",
-        "+1645:5..+1646:82",
-        "+1780:25..+1780:47"
+        "+1645:5..+1646:82"
       ],
       "featureId": "string-scalar",
       "alternative": null,
@@ -163008,8 +163038,8 @@
     },
     {
       "places": [
-        "+48:3..+48:40",
-        "+57:5..+57:28"
+        "+47:3..+47:40",
+        "+56:5..+56:28"
       ],
       "featureId": "string",
       "alternative": null,
@@ -169901,28 +169931,28 @@
         "+1658:10..+1658:83",
         "+1662:5..+1662:73",
         "+1662:25..+1662:72",
-        "+1775:5..+1776:122",
-        "+1779:5..+1779:106",
-        "+1779:82..+1779:104",
-        "+1806:19..+1806:42",
-        "+1807:17..+1807:55",
-        "+1813:21..+1813:73",
-        "+1814:25..+1815:99",
-        "+1828:31..+1828:112",
-        "+1828:89..+1828:111",
-        "+1829:33..+1829:94",
-        "+1832:23..+1833:35",
-        "+1833:7..+1833:29",
-        "+1834:23..+1834:94",
-        "+1837:18..+1837:65",
-        "+1838:22..+1838:90",
-        "+1840:20..+1840:129",
-        "+1840:106..+1840:128",
-        "+1841:19..+1841:127",
-        "+1841:104..+1841:126",
-        "+2125:10..+2125:31",
-        "+2127:10..+2127:32",
-        "+2128:10..+2128:61"
+        "+1776:5..+1777:122",
+        "+1780:5..+1780:106",
+        "+1780:82..+1780:104",
+        "+1807:19..+1807:42",
+        "+1808:17..+1808:55",
+        "+1814:21..+1814:73",
+        "+1815:25..+1816:99",
+        "+1829:31..+1829:112",
+        "+1829:89..+1829:111",
+        "+1830:33..+1830:94",
+        "+1833:23..+1834:35",
+        "+1834:7..+1834:29",
+        "+1835:23..+1835:94",
+        "+1838:18..+1838:65",
+        "+1839:22..+1839:90",
+        "+1841:20..+1841:129",
+        "+1841:106..+1841:128",
+        "+1842:19..+1842:127",
+        "+1842:104..+1842:126",
+        "+2126:10..+2126:31",
+        "+2128:10..+2128:32",
+        "+2129:10..+2129:61"
       ],
       "featureId": "string",
       "alternative": null,
@@ -180173,15 +180203,15 @@
     },
     {
       "places": [
-        "+36:32..+36:51",
-        "+36:87..+36:107",
-        "+41:26..+41:38",
-        "+42:24..+42:35",
-        "+46:22..+46:30",
-        "+51:9..+51:21",
-        "+57:16..+57:28",
-        "+59:23..+59:31",
-        "+64:29..+64:38"
+        "+35:32..+35:51",
+        "+35:87..+35:107",
+        "+40:26..+40:38",
+        "+41:24..+41:35",
+        "+45:22..+45:30",
+        "+50:9..+50:21",
+        "+56:16..+56:28",
+        "+58:23..+58:31",
+        "+63:29..+63:38"
       ],
       "featureId": "string",
       "alternative": null,
@@ -189282,29 +189312,29 @@
         "+1316:62..+1316:68",
         "+1324:33..+1324:52",
         "+1429:55..+1429:67",
-        "+1806:19..+1806:42",
-        "+1807:17..+1807:55",
-        "+1813:21..+1813:73",
-        "+1814:25..+1815:99",
-        "+1826:22..+1826:36",
-        "+1827:27..+1827:46",
-        "+1828:31..+1828:112",
-        "+1829:33..+1829:94",
-        "+1832:23..+1833:35",
-        "+1834:23..+1834:94",
-        "+1836:22..+1836:37",
-        "+1837:18..+1837:65",
-        "+1838:22..+1838:90",
-        "+1840:20..+1840:129",
-        "+1841:19..+1841:127",
-        "+2075:27..+2075:41",
-        "+2077:28..+2077:43",
-        "+2078:31..+2078:49",
-        "+2106:33..+2106:53",
-        "+2108:23..+2108:33",
-        "+2125:27..+2125:31",
-        "+2127:28..+2127:32",
-        "+2128:31..+2128:61"
+        "+1807:19..+1807:42",
+        "+1808:17..+1808:55",
+        "+1814:21..+1814:73",
+        "+1815:25..+1816:99",
+        "+1827:22..+1827:36",
+        "+1828:27..+1828:46",
+        "+1829:31..+1829:112",
+        "+1830:33..+1830:94",
+        "+1833:23..+1834:35",
+        "+1835:23..+1835:94",
+        "+1837:22..+1837:37",
+        "+1838:18..+1838:65",
+        "+1839:22..+1839:90",
+        "+1841:20..+1841:129",
+        "+1842:19..+1842:127",
+        "+2076:27..+2076:41",
+        "+2078:28..+2078:43",
+        "+2079:31..+2079:49",
+        "+2107:33..+2107:53",
+        "+2109:23..+2109:33",
+        "+2126:27..+2126:31",
+        "+2128:28..+2128:32",
+        "+2129:31..+2129:61"
       ],
       "featureId": "string",
       "alternative": null,
@@ -189526,7 +189556,7 @@
     },
     {
       "places": [
-        "+48:3..+48:40"
+        "+47:3..+47:40"
       ],
       "featureId": "string",
       "alternative": null,
@@ -190638,11 +190668,11 @@
         "+1266:62..+1266:130",
         "+1511:31..+1511:76",
         "+1524:33..+1524:93",
-        "+1775:33..+1776:121",
-        "+1814:25..+1815:99",
-        "+1832:23..+1833:35",
-        "+1840:20..+1840:129",
-        "+1841:19..+1841:127"
+        "+1776:33..+1777:121",
+        "+1815:25..+1816:99",
+        "+1833:23..+1834:35",
+        "+1841:20..+1841:129",
+        "+1842:19..+1842:127"
       ],
       "featureId": "string",
       "alternative": null,
@@ -195655,7 +195685,7 @@
     },
     {
       "places": [
-        "+90:2..+90:44"
+        "+98:2..+98:44"
       ],
       "featureId": "string",
       "alternative": null,
@@ -196963,7 +196993,7 @@
     },
     {
       "places": [
-        "+102:2..+102:52"
+        "+110:2..+110:52"
       ],
       "featureId": "string",
       "alternative": null,
@@ -196987,7 +197017,7 @@
     },
     {
       "places": [
-        "+21:2..+21:43"
+        "+20:2..+20:43"
       ],
       "featureId": "string",
       "alternative": null,
