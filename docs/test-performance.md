@@ -184,8 +184,25 @@ test programs now share four workers, and the first failure in a fixed order is 
 one that is reported. Eight runs in turns, at a system load of 26 to 59 on 12
 processors, took 38 to 59 seconds before the change (49 on average) and 26 to 42
 seconds after it (36 on average). The commands and their processor time did not
-change, so a very busy computer can still exceed the limit. The seven compiles use
-about 31 of the 42 seconds; fewer compiles would be the next saving.
+change, so a very busy computer can still exceed the limit. The seven compiles used
+about 31 of the 42 seconds.
+
+A second change on the same day reduced the seven Haxe compiles to two, because a small
+fixture costs almost as much to compile as three. `CollectorFixtures` calls the three
+collector fixtures one after the other, and the full run compiles it once in each
+root-frame mode. The macro probe for generated root frames runs inside these same two
+compiles. They are still separate, server-disabled processes, and their two probe reports
+must still be byte-identical. Each fixture keeps its own counts and result line, so a
+failure names it; a focused option such as `--leaf-getters-only` compiles one fixture
+alone. The first compile leaves `hxc_gc_root_frames` out, so it also checks the default.
+Eight runs in turns, at a system load of 45 to 107, took 37 to 44 seconds before this
+change (39 on average) and 19 to 26 seconds after it (23 on average). The processor time
+fell from about 49 to 24 seconds.
+
+Joining programs can hide a lost proof: another fixture moves the moments of collection,
+and a check that no collection reaches still prints its result. The interface fixture
+therefore allocates at each check until the collector has run. After such a change,
+remove the roots in the joined program again.
 
 For an AI-agent loop, “focused owner passes” is the normal signal to continue
 implementation. “R1 passes” is the normal signal to create the task commit.
@@ -512,6 +529,38 @@ in-process work summed over units". Time that no step names, such as writing
 evidence files, is reported as `other`. Several steps share one tokenization of
 the same input, so the first step to need it also pays for it. Compare a step
 across lanes with that in mind.
+
+The game kept growing, and in run 52009979345 the GCC comparison reached the
+30-minute limit on a slow machine. Issue `haxe_c-wlap.67` owns the repair. In
+run 51955377752, the last one that passed before it, the comparison took
+1,652 s on GCC. Each observer build used about 290 s for extraction and proof.
+
+Reusing results between the two renderers looks attractive but does not work.
+They give `TerrainRenderer` different fields, its struct is in a header that
+`program.h` includes, and 202 of the 219 C files include `program.h`. Those
+files therefore have different C text in each variant and must be checked twice.
+
+The repeated work was inside each variant instead:
+
+- An extraction worker loaded and certified a syntax tree. A second worker then
+  hashed, loaded and certified the same tree again for the call-graph proof.
+  The extraction worker now also builds the file's part of the call graph, as
+  the step `call-graph`. The "call-graph proof" time now covers only the merge
+  and the walk. A file whose part cannot be built still gets the complete
+  second pass, which reports the reason.
+- The Float128 scan built a second token list only to find a few names, and each
+  attribute certificate walked every token. The scan now keeps no list, and
+  the certificates use a binary search.
+
+Because the proof no longer reads the stored files again, one check moved. A
+file that changes after its extraction is now found by the evidence check. It
+compares every stored file with its recorded hash after the proof, before any
+success is recorded, and again after the pilots.
+
+Other steps print their time too, in lines that end with "took N s": the native
+object checks, the evidence checks, the seven pilot runs, the handwritten C
+reference, and the final evidence check of each build. Before this, about 250 s
+of each comparison had no line of its own.
 
 [`scripts/ci/run_toolchain_shard.py`](../scripts/ci/run_toolchain_shard.py)
 owns the partition. Before any shard runs, it proves that concatenating the

@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.app.ChoiceButton.TWO_CHOICE_BUTTONS_HEIGHT;
+
 /**
  * Computes the screen regions used by the Caxecraft play interface.
  *
@@ -89,8 +91,8 @@ typedef HudLayout = {
 	/** Bounded inventory row along the lower edge. */
 	final hotbar:HudRectangle;
 
-	/** Square picture left of the hotbar while the player runs. */
-	final runningMark:HudRectangle;
+	/** Square picture left of the hotbar while the player runs or flies. */
+	final movementMark:HudRectangle;
 
 	/** Pixel size of one hotbar slot. */
 	final slotSize:Int;
@@ -125,20 +127,20 @@ typedef HudModalLayout = {
 	/** Pause or journal panel selected by the caller's state. */
 	final pause:HudRectangle;
 
-	/** Way back to the menu, directly below the pause panel of a level with a problem. */
-	final leaveLevel:HudRectangle;
+	/** Top of the first of the two buttons on the pause panel. */
+	final pauseButtonsTop:Int;
 
 	/** Defeat and recovery panel. */
 	final defeat:HudRectangle;
 }
 
 /**
- * Width and height of the running mark in every window.
+ * Width and height of the running and flying mark in every window.
  *
  * The picture has 24 drawn dots in each direction. Two screen pixels for each dot keep
  * its edges sharp, and the square also fits the row of the compact hotbar.
  */
-private inline final RUNNING_MARK_SIZE = 48;
+private inline final MOVEMENT_MARK_SIZE = 48;
 
 /** One mutually exclusive full-screen HUD presentation state. */
 enum HudReplacementState {
@@ -225,7 +227,8 @@ function hudLayout(screenWidth:Int, screenHeight:Int, hotbarSlots:Int):HudLayout
 		stoppedSign: rectangle(margin, signY, objectiveWidth, signHeight),
 		crosshair: rectangle(Std.int((width - crosshairRingSize) / 2), Std.int((height - crosshairRingSize) / 2), crosshairRingSize, crosshairRingSize),
 		hotbar: rectangle(hotbarX, hotbarY, hotbarWidth, slotSize),
-		runningMark: rectangle(hotbarX - 10 - RUNNING_MARK_SIZE, hotbarY + Std.int((slotSize - RUNNING_MARK_SIZE) / 2), RUNNING_MARK_SIZE, RUNNING_MARK_SIZE),
+		movementMark: rectangle(hotbarX - 10 - MOVEMENT_MARK_SIZE, hotbarY + Std.int((slotSize - MOVEMENT_MARK_SIZE) / 2), MOVEMENT_MARK_SIZE,
+			MOVEMENT_MARK_SIZE),
 		slotSize: slotSize,
 		slotGap: slotGap,
 		heartSize: heartSize,
@@ -259,9 +262,12 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 	final text = rectangle(textX, textY, textRight - textX, help.y - 8 - textY);
 	final pauseDesiredWidth = hasJournal ? 660 : 440;
 	final pauseWidth = pauseDesiredWidth < width - 24 ? pauseDesiredWidth : width - 24;
-	final pauseHeight = hasJournal ? 220 : 120;
-	final pause = rectangle(Std.int((width - pauseWidth) / 2), Std.int((height - pauseHeight) / 2), pauseWidth, pauseHeight);
-	final leaveWidth = 620;
+	final pauseButtonsOffset = hasJournal ? 180 : 78;
+	final pauseHeight = pauseButtonsOffset + TWO_CHOICE_BUTTONS_HEIGHT + 48;
+	// A small window moves the panel up, so that the control help below it stays free.
+	final pauseLowest = height - PAUSE_CONTROLS_HEIGHT - 6 - pauseHeight;
+	final pauseCentered = Std.int((height - pauseHeight) / 2);
+	final pause = rectangle(Std.int((width - pauseWidth) / 2), pauseCentered < pauseLowest ? pauseCentered : pauseLowest, pauseWidth, pauseHeight);
 	final defeatWidth = width - 24 < 500 ? width - 24 : 500;
 	return {
 		conversation: conversation,
@@ -269,7 +275,7 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 		conversationText: text,
 		conversationHelp: help,
 		pause: pause,
-		leaveLevel: rectangle(Std.int((width - leaveWidth) / 2), pause.y + pause.height + 10, leaveWidth, 56),
+		pauseButtonsTop: pause.y + pauseButtonsOffset,
 		defeat: rectangle(Std.int((width - defeatWidth) / 2), Std.int((height - 148) / 2), defeatWidth, 148)
 	};
 }
@@ -277,15 +283,15 @@ function hudModalLayout(screenWidth:Int, screenHeight:Int, hasJournal:Bool):HudM
 /**
  * Choose the only replacement state that may draw for one frame.
  *
- * Defeat has priority because hiding its recovery command behind pause would
- * leave the player unable to continue. Pause then blocks conversation and the
- * normal play interface.
+ * Pause has priority because it stops the game and shows the button that goes on. A
+ * hidden button would leave the player unable to continue. A defeat then covers the
+ * conversation and the normal play interface.
  */
 function hudReplacementState(defeated:Bool, paused:Bool, conversationVisible:Bool):HudReplacementState {
-	if (defeated)
-		return DefeatedHud;
 	if (paused)
 		return PausedHud;
+	if (defeated)
+		return DefeatedHud;
 	if (conversationVisible)
 		return ConversationHud;
 	return NormalHud;
@@ -325,7 +331,14 @@ function hudJournalBodyText(panel:HudRectangle):HudTextBox
 function hudSoundText(panel:HudRectangle):HudTextBox
 	return textLine(panel.x + 30, panel.y + 46, panel.width - 60, 16);
 
-/** Place the control help on the lower edge of the pause panel. */
+/** Height of the strip along the lower edge that shows the control help in Pause. */
+inline final PAUSE_CONTROLS_HEIGHT:Int = 80;
+
+/** Place the line that says how to fly above the other controls of that strip. */
+function hudFlightControlsText(width:Int, height:Int):HudTextBox
+	return textBox(18, height - 75, width - 36, 16, 13, 16, true);
+
+/** Place the help for the buttons on the lower edge of the pause panel. */
 function hudPauseHelpText(panel:HudRectangle):HudTextBox
 	return textLine(panel.x + 30, panel.y + panel.height - 34, panel.width - 60, 16);
 

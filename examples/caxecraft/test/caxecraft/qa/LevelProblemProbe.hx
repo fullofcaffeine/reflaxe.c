@@ -111,7 +111,7 @@ function checkStoppedTestPlay(store:ContentPackageStore):Int {
 				return 372;
 		}
 		final level = testPlay.level();
-		if (level == null || level.session().hasLevelProblem())
+		if (level == null || level.session().ruleFailure() != null)
 			return 373;
 		final session = level.session();
 		final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
@@ -169,7 +169,7 @@ private function checkBusyRules(map:Bytes, registry:RuntimeContentRegistry):Int 
 	var accepted = 0;
 	while (accepted < 1000 && session.interactWithStatefulObject(note))
 		accepted++;
-	if (accepted == 0 || accepted == 1000 || session.ruleFailure() != null || session.hasLevelProblem())
+	if (accepted == 0 || accepted == 1000 || session.ruleFailure() != null)
 		return 331;
 	// A block in a trigger zone and a used item both need room; plain building does not.
 	if (session.removeTerrain(garden)
@@ -213,11 +213,11 @@ private function checkExitRetry(map:Bytes, registry:RuntimeContentRegistry, stor
 		return 345;
 	session.keepExitOpen();
 	// Standing still asks for nothing, so the message can be read in peace.
-	if (!session.hasLevelProblem() || session.ruleFailure() != null || play.countExitRequests(exit, 30) != 0)
+	if (session.ruleFailure() != null || play.countExitRequests(exit, 30) != 0)
 		return 346;
 	if (!play.place(2.0, 1.0, 26.0) || play.countExitRequests(exit, 5) != 0 || !play.place(x, 1.0, z))
 		return 347;
-	if (play.countExitRequests(exit, 10) != 1 || session.hasLevelProblem())
+	if (play.countExitRequests(exit, 10) != 1)
 		return 348;
 	// The rule did not run again, so its gift came only once.
 	if (Inventory.countItem(play.hotbar, lantern) != gifts || gifts != (kind == Road ? 1 : 0))
@@ -280,11 +280,11 @@ private function checkTwoBrokenExits(map:Bytes, registry:RuntimeContentRegistry)
 		return 385;
 	session.keepExitOpen();
 	// Both exits failed. Each one still answers at its own place.
-	if (!play.place(2.0, 1.0, 26.0) || !session.hasLevelProblem() || play.countExitRequests(gate, 5) != 0)
+	if (!play.place(2.0, 1.0, 26.0) || play.countExitRequests(gate, 5) != 0)
 		return 386;
 	if (!play.place(13.0, 1.0, 15.0) || play.countExitRequests(gate, 1) != 1)
 		return 387;
-	return play.countExitRequests(road, 5) == 1 && !session.hasLevelProblem() ? 0 : 388;
+	return play.countExitRequests(road, 5) == 1 ? 0 : 388;
 }
 
 /** An exit that waits covers its whole zone, and a small step is not a departure. */
@@ -426,11 +426,11 @@ private function checkPlayAfterRuleFault(map:Bytes, registry:RuntimeContentRegis
 		return 301;
 	if (!play.step().committed || !session.interactWithStatefulObject(new ScenarioId("lever.tangled")))
 		return 302;
-	if (session.ruleFailure() != null || session.hasLevelProblem())
+	if (session.ruleFailure() != null)
 		return 303;
 	final fault = play.step();
 	final failure = session.ruleFailure();
-	if (fault.flow == null || fault.flow.failure == null || failure == null || !session.hasLevelProblem())
+	if (fault.flow == null || fault.flow.failure == null || failure == null)
 		return 304;
 	// The faulty rule also asked for an exit, but a stopped rule leads nowhere.
 	if (fault.exitRequest != null)

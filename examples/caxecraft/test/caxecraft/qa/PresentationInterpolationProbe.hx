@@ -53,6 +53,7 @@ typedef GamepadButtonFixture = {
 	final bottomHeld:Bool;
 	final rightHeld:Bool;
 	final leftPressed:Bool;
+	final topPressed:Bool;
 	final rightTriggerPressed:Bool;
 	final leftTriggerPressed:Bool;
 	final leftBumperPressed:Bool;
@@ -204,7 +205,8 @@ function selfCheck():Int {
 	if (hudReplacementState(false, false, false) != HudReplacementState.NormalHud
 		|| hudReplacementState(false, false, true) != HudReplacementState.ConversationHud
 		|| hudReplacementState(false, true, true) != HudReplacementState.PausedHud
-		|| hudReplacementState(true, true, true) != HudReplacementState.DefeatedHud)
+		|| hudReplacementState(true, true, true) != HudReplacementState.PausedHud
+		|| hudReplacementState(true, false, true) != HudReplacementState.DefeatedHud)
 		return 210;
 	final compactConversation = hudModalLayout(800, 450, false).conversationText;
 	if (compactConversation.width < 450 || hudTextLineLimit(hudDialogueText(hudModalLayout(800, 450, false), false)) < 4)
@@ -246,7 +248,8 @@ function gamepadInputFailure():Int {
 		return 1;
 	if (!near(frame.lookYaw, -0.22) || !near(frame.lookPitch, 0.11))
 		return 2;
-	if (!frame.jumpPressed || !frame.riseHeld || !frame.descendHeld || !frame.primaryPressed || !frame.secondaryPressed || !frame.interactPressed)
+	if (!frame.jumpPressed || !frame.riseHeld || !frame.descendHeld || !frame.primaryPressed || !frame.secondaryPressed || !frame.interactPressed
+		|| !frame.flyPressed)
 		return 3;
 	if (!frame.menuNextPressed || !frame.menuConfirmPressed || !frame.pausePressed || frame.capturePressed || frame.quitPressed)
 		return 4;
@@ -258,19 +261,20 @@ function gamepadInputFailure():Int {
 		bottomHeld: true,
 		rightHeld: false,
 		leftPressed: false,
+		topPressed: false,
 		rightTriggerPressed: false,
 		leftTriggerPressed: false,
 		leftBumperPressed: false,
 		rightBumperPressed: false,
 		startPressed: false
 	}));
-	if (!jumpOnly.jumpPressed || !jumpOnly.riseHeld || jumpOnly.interactPressed || jumpOnly.descendHeld)
+	if (!jumpOnly.jumpPressed || !jumpOnly.riseHeld || jumpOnly.interactPressed || jumpOnly.descendHeld || jumpOnly.flyPressed)
 		return 6;
 	final paused = gamepadInput(withContext(active, true, false, true));
 	if (paused.moveForward != 0.0 || paused.moveRight != 0.0 || paused.lookYaw != 0.0 || paused.lookPitch != 0.0 || paused.jumpPressed
-		|| paused.primaryPressed || paused.secondaryPressed || paused.interactPressed || paused.hotbarCycle != 0)
+		|| paused.primaryPressed || paused.secondaryPressed || paused.interactPressed || paused.flyPressed || paused.hotbarCycle != 0)
 		return 7;
-	if (!paused.capturePressed || !paused.menuConfirmPressed || !paused.pausePressed)
+	if (paused.capturePressed || !paused.menuConfirmPressed || !paused.pausePressed)
 		return 8;
 	final unfocused = gamepadInput(withContext(active, false, true, false));
 	if (!GameInputFrames.same(unfocused, GameInputFrames.idle()))
@@ -289,7 +293,7 @@ function gamepadInputFailure():Int {
 		|| merged.hotbarSelection != 4
 		|| merged.hotbarCycle != 0)
 		return 10;
-	if (!merged.jumpPressed || !merged.interactPressed || !near(merged.lookYaw, -0.20) || !near(merged.lookPitch, 0.08))
+	if (!merged.jumpPressed || !merged.interactPressed || !merged.flyPressed || !near(merged.lookYaw, -0.20) || !near(merged.lookPitch, 0.08))
 		return 11;
 
 	var conversation = beginConversation();
@@ -304,6 +308,7 @@ function gamepadInputFailure():Int {
 		bottomHeld: true,
 		rightHeld: false,
 		leftPressed: false,
+		topPressed: false,
 		rightTriggerPressed: false,
 		leftTriggerPressed: false,
 		leftBumperPressed: false,
@@ -456,6 +461,7 @@ function withRunBefore(source:GamepadInputSnapshot, stickRan:Bool):GamepadInputS
 		bottomHeld: source.bottomHeld,
 		rightHeld: source.rightHeld,
 		leftPressed: source.leftPressed,
+		topPressed: source.topPressed,
 		rightTriggerPressed: source.rightTriggerPressed,
 		leftTriggerPressed: source.leftTriggerPressed,
 		leftBumperPressed: source.leftBumperPressed,
@@ -482,6 +488,7 @@ function withLeftStick(source:GamepadInputSnapshot, leftX:Float, leftY:Float):Ga
 		bottomHeld: source.bottomHeld,
 		rightHeld: source.rightHeld,
 		leftPressed: source.leftPressed,
+		topPressed: source.topPressed,
 		rightTriggerPressed: source.rightTriggerPressed,
 		leftTriggerPressed: source.leftTriggerPressed,
 		leftBumperPressed: source.leftBumperPressed,
@@ -508,6 +515,7 @@ function activeGamepadSnapshot():GamepadInputSnapshot
 		bottomHeld: true,
 		rightHeld: true,
 		leftPressed: true,
+		topPressed: true,
 		rightTriggerPressed: true,
 		leftTriggerPressed: true,
 		leftBumperPressed: false,
@@ -534,6 +542,7 @@ function withContext(source:GamepadInputSnapshot, focused:Bool, captured:Bool, p
 		bottomHeld: source.bottomHeld,
 		rightHeld: source.rightHeld,
 		leftPressed: source.leftPressed,
+		topPressed: source.topPressed,
 		rightTriggerPressed: source.rightTriggerPressed,
 		leftTriggerPressed: source.leftTriggerPressed,
 		leftBumperPressed: source.leftBumperPressed,
@@ -560,6 +569,7 @@ function withButtons(source:GamepadInputSnapshot, buttons:GamepadButtonFixture):
 		bottomHeld: buttons.bottomHeld,
 		rightHeld: buttons.rightHeld,
 		leftPressed: buttons.leftPressed,
+		topPressed: buttons.topPressed,
 		rightTriggerPressed: buttons.rightTriggerPressed,
 		leftTriggerPressed: buttons.leftTriggerPressed,
 		leftBumperPressed: buttons.leftBumperPressed,
@@ -587,7 +597,7 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| !rectangleFits(layout.problem, width, height)
 		|| !rectangleFits(layout.stoppedSign, width, height)
 		|| !rectangleFits(layout.crosshair, width, height)
-		|| !rectangleFits(layout.runningMark, width, height)
+		|| !rectangleFits(layout.movementMark, width, height)
 		|| !rectangleFits(layout.hotbar, width, height))
 		return 3;
 	if (hudRectanglesOverlap(layout.objective, layout.health)
@@ -618,8 +628,8 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 		|| hudRectanglesOverlap(layout.problem, layout.hotbar)
 		|| hudRectanglesOverlap(layout.crosshair, layout.hotbar))
 		return 6;
-	// The running mark stands beside the hotbar, on its row, and covers nothing.
-	final mark = layout.runningMark;
+	// The mark for running and flying stands beside the hotbar, on its row, and covers nothing.
+	final mark = layout.movementMark;
 	if (mark.width != mark.height
 		|| mark.width < 40
 		|| mark.x + mark.width >= layout.hotbar.x
@@ -642,11 +652,7 @@ function hudViewportFailure(width:Int, height:Int, compact:Bool):Int {
 	if (!rectangleFits(simpleModal.conversation, width, height)
 		|| !rectangleFits(simpleModal.pause, width, height)
 		|| !rectangleFits(simpleModal.defeat, width, height)
-		|| !rectangleFits(journalModal.pause, width, height)
-		|| !rectangleFits(simpleModal.leaveLevel, width, height)
-		|| !rectangleFits(journalModal.leaveLevel, width, height)
-		|| simpleModal.leaveLevel.height < 54 // two lines of its text
-		|| hudRectanglesOverlap(journalModal.leaveLevel, journalModal.pause))
+		|| !rectangleFits(journalModal.pause, width, height))
 		return 7;
 	if (!rectangleContains(simpleModal.conversation, simpleModal.conversationPortrait)
 		|| !rectangleContains(simpleModal.conversation, simpleModal.conversationText)

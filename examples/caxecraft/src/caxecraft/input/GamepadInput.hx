@@ -55,6 +55,9 @@ typedef GamepadInputSnapshot = {
 	/** Left face-button press edge: interact or continue dialogue. */
 	final leftPressed:Bool;
 
+	/** Top button press edge: start or end a flight. */
+	final topPressed:Bool;
+
 	/** Right trigger press edge: mine or attack. */
 	final rightTriggerPressed:Bool;
 
@@ -94,7 +97,7 @@ private inline final DEAD_ZONE:Float = 0.20;
  * Map one raw controller snapshot to a complete device-neutral frame.
  *
  * A disconnected or unfocused controller produces no intent. Paused snapshots
- * retain only menu, resume, and pause actions; world movement, hotbar changes,
+ * retain only menu and pause actions; world movement, hotbar changes,
  * and combat cannot leak through the pause screen. Analog look is measured per
  * second, while movement is a direction whose length says how far the stick is pushed.
  */
@@ -122,6 +125,7 @@ function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 		riseHeld: worldActive && snapshot.bottomHeld,
 		descendHeld: worldActive && snapshot.rightHeld,
 		runHeld: worldActive && stickAsksToRun(stickX, stickY, snapshot.stickRan),
+		flyPressed: worldActive && snapshot.topPressed,
 		primaryPressed: worldActive && snapshot.rightTriggerPressed,
 		secondaryPressed: worldActive && snapshot.leftTriggerPressed,
 		interactPressed: worldActive && snapshot.leftPressed,
@@ -129,7 +133,7 @@ function gamepadInput(snapshot:GamepadInputSnapshot):GameInputFrame {
 		menuNextPressed: snapshot.dpadUpPressed || snapshot.dpadDownPressed,
 		menuConfirmPressed: snapshot.bottomPressed,
 		pausePressed: snapshot.startPressed,
-		capturePressed: snapshot.paused && snapshot.bottomPressed,
+		capturePressed: false,
 		quitPressed: false,
 		hotbarSelection: -1,
 		hotbarCycle: hotbarCycle
@@ -156,6 +160,7 @@ function mergeGameInput(primary:GameInputFrame, secondary:GameInputFrame):GameIn
 		riseHeld: primary.riseHeld || secondary.riseHeld,
 		descendHeld: primary.descendHeld || secondary.descendHeld,
 		runHeld: primary.runHeld || secondary.runHeld,
+		flyPressed: primary.flyPressed || secondary.flyPressed,
 		primaryPressed: primary.primaryPressed || secondary.primaryPressed,
 		secondaryPressed: primary.secondaryPressed || secondary.secondaryPressed,
 		interactPressed: primary.interactPressed || secondary.interactPressed,

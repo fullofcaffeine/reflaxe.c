@@ -40,6 +40,15 @@ enum abstract EditorScreenMessage(String) {
 	/** The player has one companion, so a second one is refused. */
 	var SayOneCompanion = "editor.say.one-companion";
 
+	/** Side of a card with the place, the turns, copy, and delete. */
+	var CardChangeMessage = "editor.card.change";
+
+	/** Side of a card with the rules that name the thing. */
+	var CardRulesMessage = "editor.card.rules";
+
+	/** The Rules side of a thing without rules. */
+	var CardNoRulesMessage = "editor.card.no-rules";
+
 	/** Narrow one closed key to the catalog boundary. */
 	public inline function messageId():MessageId
 		return new MessageId(this);
@@ -114,7 +123,8 @@ function editorHelpMessage(topic:EditorHelpTopic, device:EditorHelpDevice, toolF
 /** Return the number of values that a text takes: a key, a name, or both. */
 function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
-		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion: 0;
+		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
+			CardRulesMessage | CardNoRulesMessage: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule: 1;
 		case SayPutKey: 2;
 	};
@@ -139,5 +149,8 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayStillInTalk,
 		SayStillInRule,
 		SayOneStart,
-		SayOneCompanion
+		SayOneCompanion,
+		CardChangeMessage,
+		CardRulesMessage,
+		CardNoRulesMessage
 	];

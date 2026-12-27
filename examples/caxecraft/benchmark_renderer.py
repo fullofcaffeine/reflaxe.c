@@ -742,8 +742,10 @@ def build_comparison(
     ):
         if require_dict(correctness.get("benchmark"), "correctness benchmark").get("measurementKind") != "instrumented-correctness":
             raise BenchmarkFailure("renderer correctness evidence must be instrumented")
-        timing_binding = verify_build_binding(timing, timing_variant, args=args, renderer=renderer, observed=False)
-        correctness_binding = verify_build_binding(correctness, correctness_variant, args=args, renderer=renderer, observed=True)
+        with play_tool.reported_phase(f"{renderer} (timing) evidence check", owner="caxecraft benchmark"):
+            timing_binding = verify_build_binding(timing, timing_variant, args=args, renderer=renderer, observed=False)
+        with play_tool.reported_phase(f"{renderer} (interval observer) evidence check", owner="caxecraft benchmark"):
+            correctness_binding = verify_build_binding(correctness, correctness_variant, args=args, renderer=renderer, observed=True)
         require_observer_pair(timing_binding, correctness_binding)
         timing_bindings.append(copy.deepcopy(timing_binding))
         # Validate evidence independently before removing only its metadata from
@@ -895,7 +897,8 @@ def main(argv: list[str]) -> int:
         cache_correctness_variant = run_renderer(args, "chunk-cache", observed=True)
         baseline_correctness_variant = run_renderer(args, "immediate-baseline", observed=True)
         print("caxecraft benchmark: running handwritten-c reference", flush=True)
-        handwritten_c = run_handwritten_c_reference(args)
+        with play_tool.reported_phase("handwritten-c reference", owner="caxecraft benchmark"):
+            handwritten_c = run_handwritten_c_reference(args)
         cache_report = read_json_object(cache_variant / "bin/caxecraft-pilot-report.json")
         baseline_report = read_json_object(baseline_variant / "bin/caxecraft-pilot-report.json")
         comparison = build_comparison(

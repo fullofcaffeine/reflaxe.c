@@ -54,6 +54,7 @@
       "vault-wave-lit-model",
       "ivvy",
       "editor-icons",
+      "flying-wing",
       "running-boot",
       "terrain",
       "sound-cues",
@@ -252,6 +253,15 @@
         "The approved drawings of the editor supplied only the ideas. No pixels were copied and no external game asset was used."
       ],
       "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 192x96 RGBA PNG."
+    },
+    "flying-wing": {
+      "mode": "repository-haxe-picture-builder",
+      "artifactIds": [],
+      "promptSummary": "Original 24x24-dot cream wing with four feathers on a copper clasp: the mark that shows while the player flies in Creative. No text.",
+      "referenceInputs": [
+        "The checked-in HUD atlas supplied only the dark outline and the warm palette direction. No pixels were copied and no external game asset was used."
+      ],
+      "processing": "examples/caxecraft/tools/CaxecraftPictures.hx deterministically writes the drawn letters as a 96x96 RGBA PNG."
     },
     "running-boot": {
       "mode": "repository-haxe-picture-builder",
@@ -941,6 +951,26 @@
           "redo",
           "hand",
           "more"
+        ]
+      }
+    },
+    {
+      "id": "flying-wing",
+      "path": "atlases/flying-wing.png",
+      "kind": "icon-atlas",
+      "width": 96,
+      "height": 96,
+      "alpha": true,
+      "sha256": "fbc4a744dbb7f75c4013c2e938fa62317f0e4249b3d78ea6bffebf1dcf84facc",
+      "generationRecord": "flying-wing",
+      "rights": "caxecraft-original",
+      "grid": {
+        "columns": 1,
+        "rows": 1,
+        "cellWidth": 96,
+        "cellHeight": 96,
+        "cells": [
+          "flying-wing"
         ]
       }
     },

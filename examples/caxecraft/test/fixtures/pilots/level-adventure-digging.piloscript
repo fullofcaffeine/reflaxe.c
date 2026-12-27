@@ -1,0 +1,48 @@
+PILOSCRIPT 1
+name level-adventure-digging
+frames 90
+
+# Start the small test level in Adventure and dig one block out of the floor.
+action 0 menu-next
+action 1 menu-confirm
+action 2 menu-confirm
+expect 2 screen playing
+expect 2 publications 1
+hold 4 12 look-down
+action 24 mine
+
+# Leave the level. The player hears that it starts again.
+action 28 pause
+action 29 menu-next
+action 30 menu-confirm
+checkpoint 32 capture title-selection
+expect 32 screen paused
+action 33 menu-next
+action 42 menu-confirm
+expect 42 screen title
+
+# Creative goes on in the same level, so the hole counts now.
+action 44 menu-next
+action 45 menu-next
+expect 45 mode creative
+action 46 menu-confirm
+expect 46 screen playing
+expect 46 publications 1
+checkpoint 48 capture campaign-selection
+action 50 pause
+action 51 menu-next
+action 52 menu-confirm
+expect 52 screen title
+
+# A new Adventure would erase it.
+action 54 menu-next
+action 55 menu-confirm
+action 56 menu-confirm
+expect 56 screen campaign
+checkpoint 58 capture level-selection
+action 60 menu-confirm
+expect 60 screen title
+expect 60 mode creative
+checkpoint 62 capture final
+expect 62 publications 1
+end

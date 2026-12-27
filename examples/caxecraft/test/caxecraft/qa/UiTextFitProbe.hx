@@ -9,6 +9,8 @@ import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
+import caxecraft.app.EditorPlate.editorCardPlaces;
+import caxecraft.app.EditorPlate.editorListPlaces;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.refusedRuleNameText;
@@ -38,12 +40,19 @@ import caxecraft.app.HudLayout.hudLevelTitleText;
 import caxecraft.app.HudLayout.hudModalLayout;
 import caxecraft.app.HudLayout.hudNoticeText;
 import caxecraft.app.HudLayout.hudObjectiveText;
+import caxecraft.app.ChoiceButton.CHOICE_BUTTON_TEXT_SIZE;
+import caxecraft.app.ChoiceButton.CHOICE_BUTTON_TEXT_WIDTH;
+import caxecraft.app.PauseMenu.ClosingLoss;
+import caxecraft.app.PauseMenu.PlayQuestion;
+import caxecraft.app.PauseMenu.pauseButtonWords;
+import caxecraft.app.PauseMenu.questionLayout;
+import caxecraft.app.PauseMenu.questionMessage;
+import caxecraft.app.HudLayout.hudFlightControlsText;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudSoundText;
 import caxecraft.app.HudLayout.hudSpeakerText;
 import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.LevelProblemReader;
-import caxecraft.app.LevelProblem.leaveLevelText;
 import caxecraft.app.LevelProblem.levelProblemText;
 import caxecraft.app.LevelProblem.stoppedLevelSign;
 import caxecraft.app.LevelProblem.stoppedRuleText;
@@ -69,6 +78,7 @@ import caxecraft.gameplay.Inventory;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
 import caxecraft.input.ControlPrompts.menuInstructionsMessage;
@@ -113,9 +123,9 @@ import raylib.Raylib;
  *
  * `test/ui_text_fit.py` stages the files, builds this program, and judges its
  * output. Of the editor, it measures the main screen, the More panel, the
- * messages, the Text workspace lines, and the question about unsaved work. The
- * other words of the details, the list of things, and the rule panels have no text
- * boxes yet.
+ * messages, the Text workspace lines, the question about unsaved work, and the
+ * fixed words of the list and the card. The words on the raygui buttons of the card
+ * and the rule panels have no text boxes yet.
  */
 final class UiTextFitProbe {
 	/** Text owner under test. */
@@ -272,13 +282,28 @@ final class UiTextFitProbe {
 			Sys.println('misfit: the logo covers the sentence below it at ${width}x$height');
 		}
 		for (message in [UiMessage.MenuCreative, UiMessage.MenuAdventure, UiMessage.MenuEditor])
-			line("title button", catalog.text(locale, message), TitleMenu.BUTTON_TEXT_WIDTH, TitleMenu.BUTTON_TEXT_SIZE);
+			line("title button", catalog.text(locale, message), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+		final question = questionLayout(width, height);
+		for (asked in [
+			LeaveLevel,
+			CloseGame(LosesAdventure),
+			CloseGame(LosesBuilding),
+			CloseGame(LosesNothing),
+			EraseBuilding
+		]) {
+			box("question", catalog.text(locale, questionMessage(asked)), question.words);
+			final words = pauseButtonWords(asked);
+			line("answer", catalog.text(locale, words.safe), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+			line("answer", catalog.text(locale, words.other), CHOICE_BUTTON_TEXT_WIDTH, CHOICE_BUTTON_TEXT_SIZE);
+		}
 		for (message in [UiMessage.MenuAdventure, UiMessage.EditorBack])
 			line("campaign button", catalog.text(locale, message), CampaignMenu.BUTTON_TEXT_WIDTH, CampaignMenu.BUTTON_TEXT_SIZE);
 		line("campaign heading", catalog.text(locale, UiMessage.MenuAdventure), CampaignMenu.CARD_TEXT_WIDTH, CampaignMenu.HEADING_TEXT_SIZE);
 		for (device in [ControlPromptDevice.KeyboardMouse, ControlPromptDevice.Gamepad]) {
 			line("menu help", catalog.text(locale, menuInstructionsMessage(device)), screenWidth, TitleMenu.HELP_TEXT_SIZE);
+			line("flight controls", catalog.text(locale, flightControlsMessage(device)), screenWidth, TitleMenu.TAGLINE_TEXT_SIZE);
 			box("controls", catalog.text(locale, controlsMessage(device)), TitleMenu.controlsText(width, height));
+			box("flight controls in pause", catalog.text(locale, flightControlsMessage(device)), hudFlightControlsText(width, height));
 			box("water controls", catalog.text(locale, waterControlsMessage(device)), TitleMenu.waterControlsText(width, height));
 			box("pause help", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(modal.pause));
 			box("pause help with note", catalog.text(locale, pauseHelpMessage(device)), hudPauseHelpText(journal.pause));
@@ -289,12 +314,18 @@ final class UiTextFitProbe {
 		for (status in [SoundStatus.SoundOn, SoundStatus.SoundOff, SoundStatus.SoundUnavailable]) {
 			box("sound line", catalog.text(locale, soundMessage(status)), hudSoundText(modal.pause));
 			box("sound notice", catalog.text(locale, soundMessage(status)), action);
+			box("goal sign", catalog.text(locale, UiMessage.GoalReached), hudNoticeText(hud.alert, noticeSize));
 		}
 		measureMyWorlds(catalog, locale, width, height);
 		measureEditorStatus(catalog, locale, width, height);
 		box("defeat title", catalog.text(locale, UiMessage.PlayerFallen), hudDefeatTitleText(modal.defeat));
 		box("narrator", catalog.text(locale, UiMessage.ConversationNarrator), hudSpeakerText(modal));
-		for (message in [UiMessage.PlaceBlocked, UiMessage.HealthFull, UiMessage.AquaticGearEquipped])
+		for (message in [
+			UiMessage.ExitForAdventure,
+			UiMessage.PlaceBlocked,
+			UiMessage.HealthFull,
+			UiMessage.AquaticGearEquipped
+		])
 			box("action notice", catalog.text(locale, message), action);
 		final gamepadKey = catalog.text(locale, UiMessage.InteractionControlGamepad);
 		for (name in ["answer-follow", "answer-stay", "ask-follow", "ask-stay", "purr"]) {
@@ -305,12 +336,9 @@ final class UiTextFitProbe {
 		}
 		final sign = hudNoticeText(hud.stoppedSign, noticeSize);
 		final problem = hudNoticeText(hud.problem, hud.compact ? 13 : 18);
-		final leave = hudNoticeText(modal.leaveLevel, 16);
 		final menuProblem = hudNoticeText(campaignMenuLayout(width, height, 1, 0).problem, 18);
 		for (reader in [LevelProblemReader.AdventurePlayer, LevelProblemReader.CreativePlayer]) {
 			box("stopped sign", stoppedLevelSign(catalog, locale, reader), sign);
-			box("leave level", leaveLevelText(catalog, locale, false, reader), leave);
-			box("leave level", leaveLevelText(catalog, locale, true, reader), leave);
 			box("level problem", levelProblemText(catalog, locale, RulesBusy, reader), problem);
 			box("level problem", levelProblemText(catalog, locale, NextLevelUnavailable("detail"), reader), problem);
 			box("menu problem", levelProblemText(catalog, locale, ChosenLevelUnavailable("detail"), reader), menuProblem);
@@ -398,6 +426,18 @@ final class UiTextFitProbe {
 					box("editor help", catalog.format(locale, message.messageId(), values), layout.sentence);
 			}
 		}
+		// A list with several parts has the least room for its title.
+		final list = editorListPlaces(layout, 200, 199);
+		box("world list title", catalog.text(locale, UiMessage.EditorWorldList), list.title);
+		final part = list.part;
+		if (part != null)
+			box("world list part", '${list.index + 1} / ${list.count}', part);
+		final card = editorCardPlaces(layout);
+		box("card tab", catalog.format(locale, EditorScreenMessage.CardChangeMessage.messageId(), []), editorButtonText(card.change, size, false));
+		box("card tab", catalog.format(locale, EditorScreenMessage.CardRulesMessage.messageId(), []), editorButtonText(card.rules, size, false));
+		box("card without rules", catalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []),
+
+			CaxecraftEditorScreen.cardNoRulesText(layout, card.body.x, card.body.y, card.body.width));
 		final leave = editorLeaveLayout(width, height, 3);
 		final discard = editorLeaveLayout(width, height, 2);
 		box("leave title", catalog.text(locale, UiMessage.EditorUnsavedChanges), leave.title);

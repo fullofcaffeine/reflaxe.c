@@ -22,6 +22,9 @@ final class RuntimePilotScriptProbe {
 	@:expose("hxc_caxecraft_qa_RuntimePilotScriptProbe_observed")
 	public static var observed:Int = -1;
 
+	/** Identity of the run recording below, taken before recordings could allow flight. */
+	static inline final RUNNER_HASH:Int = -2062436058;
+
 	/** Run the complete focused contract under Eval or generated native C. */
 	static function main():Void {
 		observed = runChecks();
@@ -146,9 +149,31 @@ final class RuntimePilotScriptProbe {
 			&& PilotScript.moveForward(waiting) == 0.0
 			&& PilotScript.moveRight(waiting) == 0.0,
 			"the held run key alone changed");
+		// Only a recording that says so may fly. An older one keeps its old results and identity.
+		final flightRecords = "action 0 jump\naction 1 jump\naction 2 fly\nend\n";
+		final grounded = readFlight("PILOSCRIPT 1\nname flight\nframes 5\n" + flightRecords);
+		final flier = readFlight("PILOSCRIPT 1\nname flight\nframes 5\nallow flight\n" + flightRecords);
+		require(!runner.allowsFlight() && !grounded.allowsFlight() && flier.allowsFlight(), "the permission of a recording changed");
+		require(flier.inputHash() != grounded.inputHash(), "the identity of a recording omits its permission");
+		require(runner.inputHash() == RUNNER_HASH, "an older recording lost its identity");
+		require(flier.actionAt(2) == PilotAction.Fly
+			&& PilotScript.flyPressed(PilotAction.Fly)
+			&& !PilotScript.flyPressed(PilotAction.Jump)
+			&& !PilotScript.jumpPressed(PilotAction.Fly),
+			"the flight action changed");
+		expectRejected("PILOSCRIPT 1\nname bad\nframes 3\nallow swimming\nend\n", 4, "unknown permission");
+		expectRejected("PILOSCRIPT 1\nname bad\nframes 3\nallow flight\nallow flight\nend\n", 5, "repeated permission");
 		require(explicitQuit.inspectionRadius() == 5, "the bounded live-session inspection radius changed");
 		return 0;
 	}
+
+	/** Read one recording that must be valid. */
+	static function readFlight(source:String):RuntimePilotScript
+		return switch RuntimePilotScript.read(Bytes.ofString(source), "flight.piloscript") {
+			case RuntimePilotReady(value): value;
+			case RuntimePilotRejected(diagnostic):
+				throw 'the flight recording was rejected at ${diagnostic.line}: ${diagnostic.message}';
+		};
 
 	/** Require one malformed source to fail at the manually authored line. */
 	static function expectRejected(source:String, line:Int, fragment:String):Void {

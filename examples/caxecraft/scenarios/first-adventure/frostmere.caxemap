@@ -61,7 +61,7 @@ locale es-mx
   message beacon_marks "PRIMERO ENCIENDE LAS TRES MARCAS: RÍO, LUNA, LLAMA. LUEGO USA ESTA MARCA."
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
-  message enemy_alert "MUSGUITO DE NIEVE ALERTA"
+  message enemy_alert "MUSGUITO DE NIEVE A LA VISTA"
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"

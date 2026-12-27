@@ -5,6 +5,7 @@ import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
 import caxecraft.app.EnemyRoster.EnemyAlert;
 import caxecraft.app.EnemyRoster.EnemyObservation;
 import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.enemyAlertText;
 import caxecraft.app.EnemyRoster.anyEnemyStanding;
 import caxecraft.app.EnemyRoster.enemyCharacters;
 import caxecraft.app.EnemyRoster.observeEnemies;
@@ -440,6 +441,9 @@ function selfCheck():Int {
 		|| embeddedReceipt.byteLength != checkedIn.bytes.length
 		|| embeddedReceipt.readAttempts != 1)
 		return 4;
+	if (enemyAlertText(embedded.presentation(), Approaching, english) == ""
+		|| enemyAlertText(embedded.presentation(), Calm, english) != "")
+		return 170;
 	final embeddedFacts = embedded.authoredTrace();
 	if (!expectedResolvedLevel(embedded, shipped))
 		return 6;
@@ -830,6 +834,10 @@ function playableEnemyRosterCheck(store:ContentPackageStore, registry:FocusedCon
 		|| alertEnemy([defeatedObservation(withPhase(alpha, TailSweep)), withPhase(beta, Roaring)], px, pz) != WindingUp
 		|| alertEnemy([withPhase(alpha, Resting), withPhase(beta, Wandering)], px, pz) != Calm)
 		return 157;
+	// This level has enemies but no words for a warning, so nothing hides a goal sign.
+	for (alert in [Calm, WindingUp, Approaching, Attacking, Vulnerable])
+		if (enemyAlertText(twoLevel.presentation(), alert, new LocaleId("en")) != "")
+			return 169;
 
 	// Each defeated enemy adds its own drop, a standing one adds none, and a
 	// drop in reach is found even when it is not the first one listed.

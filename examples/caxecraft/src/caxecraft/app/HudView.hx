@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.PauseMenu.PauseMenuView;
 import caxecraft.audio.GameAudio.SoundStatus;
 import caxecraft.domain.RaycastHit;
 import caxecraft.domain.VitalsState;
@@ -46,6 +47,12 @@ typedef HudView = {
 
 	/** True when the current application screen pauses fixed simulation. */
 	final paused:Bool;
+
+	/** True when the player found a note. The buttons then stand lower, for drawing and for the mouse. */
+	final hasJournal:Bool;
+
+	/** Buttons of Pause and the open question. */
+	final pauseMenu:PauseMenuView;
 
 	/** Sound state for the Pause panel. No game rule reads it. */
 	final soundStatus:SoundStatus;
@@ -104,6 +111,9 @@ typedef HudView = {
 	**/
 	final enemyAlert:EnemyAlert;
 
+	/** Localized words of that warning, or empty text when the banner shows none. */
+	final enemyAlertText:String;
+
 	/** Localized title from the currently published scenario. */
 	final levelTitle:String;
 
@@ -155,6 +165,9 @@ typedef HudCharacterView = {
 	/** Whether the latest tick moved the player at the running speed on dry ground. */
 	final running:Bool;
 
+	/** Whether the player flies now. Its mark takes the place of the running mark. */
+	final flying:Bool;
+
 	/** Whether the committed eye position is underwater. */
 	final headSubmerged:Bool;
 
@@ -176,8 +189,11 @@ typedef HudFeedbackView = {
 	/** Whether an enemy was defeated during the feedback window. */
 	final enemyDefeated:Bool;
 
-	/** Short sign for a reached goal or for the sound key, or null. */
-	final shortSign:Null<UiMessage>;
+	/** Short answer to the sound key, or the sign at an exit in Creative, or null. */
+	final answerSign:Null<UiMessage>;
+
+	/** Sign of a reached goal for the upper notice region, or null. */
+	final goalSign:Null<UiMessage>;
 
 	/** Whether a pickup message is visible. */
 	final pickedUp:Bool;
@@ -199,7 +215,4 @@ typedef HudFeedbackView = {
 
 	/** Localized small sign while the rules are stopped and no message covers it, or empty text. */
 	final stoppedLevelSign:String;
-
-	/** Localized way back to the menu for a level with a problem, or empty text. */
-	final leaveLevelHelp:String;
 }

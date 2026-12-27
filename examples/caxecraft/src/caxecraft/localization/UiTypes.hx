@@ -17,10 +17,17 @@ enum abstract LocaleCursor(Int) {
 
 /** Stable catalog key understood by one typed application call site. */
 enum abstract UiMessage(String) {
+	var AnswerCloseGame = "answer_close_game";
+	var AnswerEraseAndStart = "answer_erase_and_start";
+	var AnswerGoToMenu = "answer_go_to_menu";
+	var AnswerKeepBuilding = "answer_keep_building";
+	var AnswerKeepPlaying = "answer_keep_playing";
 	var AquaticGearEquipped = "aquatic_gear_equipped";
 	var CapturePrompt = "capture_prompt";
 	var CapturePromptGamepad = "capture_prompt_gamepad";
 	var Controls = "controls";
+	var ControlsFlight = "controls_flight";
+	var ControlsFlightGamepad = "controls_flight_gamepad";
 	var ControlsGamepad = "controls_gamepad";
 	var ControlsWater = "controls_water";
 	var ControlsWaterGamepad = "controls_water_gamepad";
@@ -65,6 +72,7 @@ enum abstract UiMessage(String) {
 	var EditorTextReset = "editor_text_reset";
 	var EditorTextTitle = "editor_text_title";
 	var EditorUndo = "editor_undo";
+	var ExitForAdventure = "exit_for_adventure";
 	var GoalReached = "goal_reached";
 	var HealthFull = "health_full";
 	var InteractionControlGamepad = "interaction_control_gamepad";
@@ -79,6 +87,11 @@ enum abstract UiMessage(String) {
 	var PauseHelp = "pause_help";
 	var PauseHelpGamepad = "pause_help_gamepad";
 	var PauseTitle = "pause_title";
+	var QuestionClose = "question_close";
+	var QuestionCloseAdventure = "question_close_adventure";
+	var QuestionCloseBuilding = "question_close_building";
+	var QuestionEraseBuilding = "question_erase_building";
+	var QuestionLeaveLevel = "question_leave_level";
 	var SoundOff = "sound_off";
 	var SoundOn = "sound_on";
 	var SoundUnavailable = "sound_unavailable";

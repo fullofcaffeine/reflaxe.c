@@ -1,6 +1,7 @@
 package caxecraft.domain;
 
 import caxecraft.domain.Aquatics.adoptProfile as adoptAquaticProfile;
+import caxecraft.domain.Aquatics.flyWithCollisions as flyAquaticsWithCollisions;
 import caxecraft.domain.Aquatics.observe as observeAquatics;
 import caxecraft.domain.Aquatics.start as startAquatics;
 import caxecraft.domain.Aquatics.step as stepAquatics;
@@ -128,6 +129,37 @@ function stepWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBo
 			aquatic: aquaticStep.aquatic,
 			aquaticProfile: original.aquaticProfile,
 			vitals: vitals
+		},
+		immersion: aquaticStep.immersion,
+		drowningDamage: aquaticStep.drowningDamage
+	};
+}
+
+/**
+	Advance one flying character against terrain and runtime-authored solid boxes.
+
+	This function does not ask whether flight is allowed. `GameSession` owns that
+	answer and calls this only for a local player who flies. The damage policy still
+	decides about health, so harm from other sources follows the usual rules.
+**/
+function flyWithCollisions(cells:WorldView, collisions:Array<DynamicCollisionBox>, original:Character, intent:CharacterIntent,
+		damagePolicy:CharacterDamagePolicy):CharacterStep {
+	if (vitalsAreDefeated(original.vitals)) {
+		return {
+			character: original,
+			immersion: observeAquatics(cells, original.body),
+			drowningDamage: 0
+		};
+	}
+
+	final aquaticStep = flyAquaticsWithCollisions(cells, collisions, original.body, original.aquatic, intent, original.aquaticProfile);
+	return {
+		character: {
+			id: original.id,
+			body: aquaticStep.body,
+			aquatic: aquaticStep.aquatic,
+			aquaticProfile: original.aquaticProfile,
+			vitals: damagePolicy == CharacterDamagePolicy.Survival ? stepVitals(original.vitals) : original.vitals
 		},
 		immersion: aquaticStep.immersion,
 		drowningDamage: aquaticStep.drowningDamage

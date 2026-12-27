@@ -48,7 +48,7 @@ locale es-mx
   message central_early "LA HAXEFORGE CENTRAL NECESITA LAS DOS LÍNEAS."
   message central_ready "HAXIRIO HACE EL CAMINO. CEESH LO MANTIENE ABIERTO. EL ARCHIVO INTERIOR SE ABRE."
   message east_ready "LA LÍNEA DE LA FORJA SE ENCIENDE. EL FUEGO FATUO DE BROWSER PIERDE SU ESCUDO."
-  message enemy_alert "FUEGO FATUO ALERTA"
+  message enemy_alert "FUEGO FATUO A LA VISTA"
   message enemy_dropped_items "EL FUEGO FATUO SOLTÓ UNA LINTERNA"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL FUEGO FATUO SE PREPARA: ESQUIVA"

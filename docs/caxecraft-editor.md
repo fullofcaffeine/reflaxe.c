@@ -90,12 +90,14 @@ looks for the folder again, so it works when the folder is back.
 Open text fields belong to the Save. If a typed name is refused, nothing is
 saved, the typed name stays in its field, and the message names that field. If
 the name has a space, a capital, or an accent, the message also lists the allowed
-letters. When More Details was closed, it opens again to show the field.
+letters. When the card of the thing was closed, it opens again to show the field.
 
 Selecting another object also applies a typed name first. A refused name keeps
 the old object selected, so the creator can repair the name. If the field
-disappears, for example when More Details closes, the typed name is applied. A
-refused name keeps its field visible.
+disappears, for example when the card closes, the typed name is applied. A
+refused name keeps its field visible. Undo and Redo also apply a name that is still
+being typed. The name is then a step of its own, so Redo can bring it back. While a
+name is refused, Undo and Redo do nothing, so the typed text stays. Escape drops it.
 
 Closing the Text workspace applies its changes. If they contain a mistake, the
 workspace stays open. The creator then repairs the marked line, or presses Reset
@@ -410,29 +412,43 @@ the design; the real screen follows it, with small differences.
 `EditorLayout` computes all places from the window size. The drawing code, the
 pointer, and the tests read the same rectangles, so they cannot disagree. The
 editor probe checks 800x450, 1280x720, and three planned touch sizes. On the main
-screen, the controls, the row of blocks, Ivvy, her sentence, and the details do
-not overlap. No control is too small, and each one has one place. The rows inside
-the details fit at the two mouse sizes; touch sizes still need a design for them.
-The details end above the row of blocks. When that row is hidden, they reach down
-to the workbench. With More Details or the list of the world, the Hand hides its
-plate with the two keys, so that the details get this place.
+screen, the controls, the row of blocks, Ivvy, her sentence, and the plate at the
+right side do not overlap. No control is too small, and each one has one place.
 
-A click on a name in the list of the world does the same as a click on the thing
-itself: it chooses the thing, or answers a rule card that waits for one. The
-buttons of the chosen thing then push the list down. So the end of the same click,
-and a second click within 0.3 seconds, do nothing. The same rest follows
-every change of the number of rule cards in the details. A new priority changes no
-card, so quick clicks on its buttons still count.
+### The plate at the right side: one page at a time
 
-**Known limit:** the list marks the chosen thing, but it does not scroll to it. So
-the marked name can be out of view after the choice. When a thing is deleted while
-the list is at its end, the list can go back to its first name.
-`haxe_c-xge.19.6.14` gives the list a page of its own.
+The plate shows either the list of the world, or the card of one thing, or the place
+of chosen blocks. Each page has the whole plate, so its rows also fit at 800x450. The
+plate belongs to the Hand: Blocks, Dig, and Things close it, and the row of blocks
+gets the place. `EditorPlate` decides the page and computes its rows.
 
-**Known limit:** at 1280x720, WHEN, IF, and DO of the first rule of a zone fit. At
-800x450 only the button that connects a zone fits, and no rule card does. There, when
-a thing is chosen, the list of the world also has no room while More Details is open or
-Blocks is active. `haxe_c-xge.19.6.14` owns the new rule cards that solve this.
+- **The list** shows the names of all things, 8 at a time at 800x450 and 14 at
+  1280x720. The buttons `<` and `>` show the other names and go around. The mouse
+  wheel does the same, but it stops at both ends and turns one part at a time. The list
+  opens at the chosen thing. A click on a name opens the card of that thing. When a
+  rule waits for a thing, the click answers the rule instead.
+- **The card** has the name of the thing and two sides. **Change** holds the place,
+  moves, turns, the size of a trigger, copy, and delete. **Rules** holds every rule
+  that names the thing. When the rules need more room than the card has, `<` and `>`
+  show the others. Each row is in exactly one part, and the name of a rule never
+  stands alone at the end of a part. A new connection shows its rule at once.
+- **X** and Escape close the page. A card from the list goes back to the list. In
+  Plan, which always shows the card of a chosen thing, they also end the choice.
+  While a rule waits for a thing, they only end this waiting, as every other tool does.
+
+A click on a thing in the world chooses it and keeps the world large. More Details
+in the More panel then opens its card. When nothing is chosen, More Details opens the
+list instead. While the list is open, a click in the world marks the name in the list.
+
+A new page puts other buttons under the mouse. So the end of the same click, and a
+second click within 0.3 seconds, do nothing. The same rest follows every change of
+the number of rule cards. A new priority changes no card, and `<` and `>` keep their
+place, so quick clicks on these buttons still count.
+
+**Known limit:** only the mouse reaches the names, the two sides, `<`, `>`, and X. The
+sizes of the plate for touch are not designed yet; the tests check its rows at the two
+mouse sizes. The rule rows still have their old look, and long texts in them can lie
+under their buttons. `haxe_c-xge.19.6.14` also owns the new rule cards.
 
 The probe also checks that every pair of letters and surface in `EditorPalette` has a contrast of at
 least 4.5 to 1. The font test measures each word in both languages.
@@ -442,7 +458,7 @@ and the [question about unsaved work](images/caxecraft-editor-unsaved-1280-en.jp
 Three drawings are planned and not built: [Things](images/caxecraft-editor-things-1280-en.jpg)
 as a page of pictures, a [card for the chosen thing](images/caxecraft-editor-rule-1280-en.jpg),
 and the final [More panel](images/caxecraft-editor-more-1280-en.jpg). They belong to
-`haxe_c-xge.19.6.18`. Until then, More Details and the older panels do that work.
+`haxe_c-xge.19.6.18`. Until then, the plain card and the older panels do that work.
 
 ### Pointer, keys, and controller
 
@@ -458,17 +474,17 @@ The mouse is always free. No click captures it, so every button works at once.
 - **A long press** in the world while Blocks is chosen, or the middle button,
   takes the block below the pointer into the row of blocks. Everywhere else a
   slow press is an ordinary tap, because many children press slowly.
-- **A second click does nothing for 0.3 seconds** after a panel or the details
-  opened or closed. So a double click cannot press what appears below it. The
+- **A second click does nothing for 0.3 seconds** after a panel or a page of the
+  plate opened or closed. So a double click cannot press what appears below it. The
   editor and My Worlds also start with this short rest. Typed letters still work.
 - **What covers the world takes the click.** This holds for an open panel, the
-  details, the row of blocks, and Ivvy with her sentence.
+  plate at the right side, the row of blocks, and Ivvy with her sentence.
 - Tab and Shift-Tab, a D-pad, or the left stick move a ring from control to
   control. Enter, Space, or the south face button presses the marked control.
   When it marks the tool that is already chosen, the same key uses the tool at
   the cross in the middle of the view.
-- Escape or the east face button first drops a held thing, then closes a panel,
-  then returns to the Hand, and at last asks to leave.
+- Escape or the east face button first drops a held thing, then closes a panel or a
+  page of the plate, then returns to the Hand, and at last asks to leave.
 - `1` to `4` choose the four tools; the mouse wheel goes through them.
 - `[` and `]` change the block among those that the map already uses.
 - W, A, S, and D move the camera; Q and E move it up and down in Fly.

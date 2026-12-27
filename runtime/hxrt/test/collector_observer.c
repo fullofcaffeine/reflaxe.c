@@ -1,9 +1,9 @@
 /*
- * Independently observe actual collection while Haxe consumes a borrowed view.
+ * Let the Haxe collector fixtures see whether a collection really happened.
  * This test-only C boundary reads collector statistics; it owns no allocation,
  * roots, or product behavior. The generated program owns the collector symbol.
  */
-#include "leaf_getter_observer.h"
+#include "collector_observer.h"
 #include "hxc/program.h"
 #include "hxrt/gc.h"
 
@@ -12,7 +12,7 @@
 
 static uint64_t pressure_before;
 
-void leaf_getter_begin_observation(void) {
+void collector_begin_observation(void) {
   hxc_gc_stats stats;
   if (hxc_gc_get_stats(&hxc_program_gc, &stats) != HXC_STATUS_OK) {
     abort();
@@ -20,7 +20,7 @@ void leaf_getter_begin_observation(void) {
   pressure_before = stats.pressure_collection_count;
 }
 
-bool leaf_getter_pressure_occurred(void) {
+bool collector_pressure_occurred(void) {
   hxc_gc_stats stats;
   if (hxc_gc_get_stats(&hxc_program_gc, &stats) != HXC_STATUS_OK) {
     abort();

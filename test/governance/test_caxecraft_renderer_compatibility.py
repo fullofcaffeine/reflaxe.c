@@ -240,6 +240,35 @@ class InputTokenContracts(unittest.TestCase):
         self.assertEqual([entry.args[0] for entry in scan.call_args_list].count(source), 1)
         self.assertEqual(compatibility._input_tokens(source), tuple(compatibility._tokens(source)))
 
+    def test_float128_offsets_ignore_comments_and_literals_and_reject_open_ones(self):
+        source = b'/* _Float128 */ "_Float128" _Float128 x; my_Float128 // _Float128\n_Float128 y;'
+        self.assertEqual(compatibility.float128_offsets(source),
+                         tuple(t.start for t in compatibility._tokens(source) if t.text == b"_Float128"))
+        self.assertEqual(len(compatibility.float128_offsets(source)), 2)
+        for broken, message in ((b"_Float128 /* open", "unterminated comment"),
+                                (b'_Float128 "open', "unterminated literal"),
+                                (b'_Float128 "open\n"', "newline in literal")):
+            with self.subTest(message=message), self.assertRaisesRegex(compatibility.CompatibilityFailure, message):
+                compatibility.float128_offsets(broken)
+
+    def test_attribute_lookup_accepts_only_exact_token_boundaries(self):
+        source = b"int f(void) __attribute__((malloc(f, 1))); int g(void) __attribute__((cold, malloc));"
+        def lookup(first, last):
+            return compatibility._gnu_attribute_tokens(source, {"range": {
+                "begin": {"offset": first}, "end": {"offset": last - 1, "tokLen": 1}}})
+        first = source.index(b"malloc(")
+        last = first + len(b"malloc(f, 1)")
+        self.assertEqual(lookup(first, last), (b"malloc", b"(", b"f", b",", b"1", b")"))
+        for start, message in ((first + 1, "start absent"), (len(source) + 5, "start absent")):
+            with self.assertRaisesRegex(compatibility.CompatibilityFailure, message):
+                lookup(start, last)
+        for end in (last - 2 - len(b","), first, len(source) + 5):
+            with self.subTest(end=end), self.assertRaises(compatibility.CompatibilityFailure):
+                lookup(first, end)
+        listed = source.index(b"cold")
+        with self.assertRaisesRegex(compatibility.CompatibilityFailure, "singleton"):
+            lookup(listed, listed + 4)
+
 
 def byte_loop_tokens(data):
     """The Python lexer loop that _tokens replaced, frozen as its oracle.
@@ -334,7 +363,7 @@ class ForwardingContracts(unittest.TestCase):
         self.assertIsNotNone(compiler, "native coverage controls require Clang")
         self.compiler = Path(compiler)
 
-    def extract(self, name, source, *, system_forwarder=True):
+    def extract(self, name, source, *, system_forwarder=True, graph=False):
         if system_forwarder and FORWARD in source:
             # Match the real GCC-header boundary. Clang omits source-edit fixits
             # inside system headers; ordinary-source fixits remain unsupported.
@@ -344,7 +373,8 @@ class ForwardingContracts(unittest.TestCase):
         path.write_text(source)
         return coverage.extract_unit(path, compiler=self.compiler,
                                      flags=("-std=c11",), cwd=self.root,
-                                     evidence=self.root / name)
+                                     evidence=self.root / name,
+                                     graph_name=name if graph else None)
 
     def prove(self, units, leaves=()):
         return coverage.prove_interval(units, begin="begin", end="end",
@@ -367,11 +397,16 @@ class ForwardingContracts(unittest.TestCase):
         self.assertIn(b"__builtin_va_arg_pack", (self.root / "forward/preprocess.stdout").read_bytes())
 
     def test_cross_unit_call_cannot_use_a_reviewed_leaf_escape(self):
-        declaration = self.extract("forward", FORWARD)
+        # The exclusion must reach the merged graph from stored evidence and
+        # from the part that the extraction builds itself.
+        declaration = self.extract("forward", FORWARD, graph=True)
+        self.assertIsNotNone(declaration.graph)
         caller = self.extract("caller", MARKERS + "int forward(const char *, ...);\n"
                               "void measured(void) { begin(); forward(\"%s\", \"x\"); end(); }\n")
+        stored = coverage.ExtractedUnit(declaration.receipt, declaration.sha256)
         for units in ({"caller": caller, "forward": declaration},
-                      {"forward": declaration, "caller": caller}):
+                      {"forward": declaration, "caller": caller},
+                      {"forward": stored, "caller": caller}):
             with self.assertRaisesRegex(coverage.CoverageFailure, "unproved declaration"):
                 self.prove(units, leaves={"forward", "sink"})
             with self.assertRaises(coverage.CoverageFailure):

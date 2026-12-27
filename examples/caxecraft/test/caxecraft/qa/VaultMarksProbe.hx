@@ -89,7 +89,10 @@ function checkVaultMarks(registry:RuntimeContentRegistry, store:ContentPackageSt
 	if (shell != 0)
 		return shell;
 	final walk = checkBridgeWalk(map, registry);
-	return walk != 0 ? walk : checkVaultGates(map, registry);
+	if (walk != 0)
+		return walk;
+	final exits = checkWaterExits(map, registry);
+	return exits != 0 ? exits : checkVaultGates(map, registry);
 }
 
 /**
@@ -136,6 +139,111 @@ private function checkBridgeWalk(map:Bytes, registry:RuntimeContentRegistry):Int
 				if (here > mark.x - 1.2 && here < mark.x + 1.2 && usableObjectName(session, active.level(), english) != own)
 					return 671;
 			}
+		}
+	}
+	return 0;
+}
+
+/**
+	Fall into the water at the bridge and in the stream, and climb out without help.
+
+	The player has no suit yet and only holds jump and one direction, as a child does.
+	The surface at the bridge is one block below the planks and the banks. The stream
+	is shallow at its south end, so the player follows it north to the deeper water.
+	The result is zero, 673 when the player is still in the water after ten seconds, or
+	674 without a level.
+**/
+private function checkWaterExits(map:Bytes, registry:RuntimeContentRegistry):Int {
+	final active = openProbeLevel(map, registry, 74);
+	if (active == null)
+		return 674;
+	final session = active.session();
+	final play = new ProblemPlay(session, Inventory.fromStacks(0, []));
+	play.step();
+	final falls = [
+		// To the bridge from the north, at two places without a mark, then from the moving water in the south.
+		{
+			x: 9.4,
+			z: 20.0,
+			east: 0.0,
+			south: 1.0,
+			ground: 6.0
+		},
+		{
+			x: 12.5,
+			z: 20.5,
+			east: 0.0,
+			south: 1.0,
+			ground: 6.0
+		},
+		{
+			x: 11.5,
+			z: 25.5,
+			east: 0.0,
+			south: -1.0,
+			ground: 6.0
+		},
+		// To the east bank, to the north bank, and into a corner.
+		{
+			x: 13.5,
+			z: 19.5,
+			east: 1.0,
+			south: 0.0,
+			ground: 6.0
+		},
+		{
+			x: 14.5,
+			z: 19.5,
+			east: 0.0,
+			south: -1.0,
+			ground: 6.0
+		},
+		{
+			x: 13.5,
+			z: 19.5,
+			east: 1.0,
+			south: 1.0,
+			ground: 6.0
+		},
+		// Straight in front of the River mark, which is solid: a push to either side is enough.
+		{
+			x: 14.0,
+			z: 20.0,
+			east: 1.0,
+			south: 1.0,
+			ground: 6.0
+		},
+		{
+			x: 14.0,
+			z: 20.0,
+			east: -1.0,
+			south: 1.0,
+			ground: 6.0
+		},
+		// Up the stream from its closed south end, along each bank.
+		{
+			x: 37.5,
+			z: 20.7,
+			east: 1.0,
+			south: -1.0,
+			ground: 5.0
+		},
+		{
+			x: 37.5,
+			z: 20.7,
+			east: -1.0,
+			south: -1.0,
+			ground: 5.0
+		}
+	];
+	for (fall in falls) {
+		if (!play.place(fall.x, 3.2, fall.z))
+			return 674;
+		var ticks = 0;
+		while (!session.view().localPlayer.body.grounded || session.view().localPlayer.body.y < fall.ground) {
+			if (ticks++ > 200)
+				return 673;
+			play.swim(fall.east, fall.south, false);
 		}
 	}
 	return 0;

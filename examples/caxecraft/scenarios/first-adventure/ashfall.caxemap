@@ -51,7 +51,7 @@ locale es-mx
   message bridge_open "EL PUENTE DE ASHFALL ESTÁ LISTO. EL CAMINO AL CASTILLO DE BROWSER ESTÁ ABIERTO."
   message castle_body "LA PIEDRA NEGRA MARCA EL CAMINO AL CASTILLO DE BROWSER. CEESH ESTÁ DESPUÉS DE LA PUERTA."
   message castle_title "EL CAMINO AL CASTILLO"
-  message enemy_alert "MUSGUITO DE CENIZA ALERTA"
+  message enemy_alert "MUSGUITO DE CENIZA A LA VISTA"
   message enemy_dropped_items "EL MUSGUITO SOLTÓ BAYAS"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL MUSGUITO SE PREPARA: ESQUIVA"

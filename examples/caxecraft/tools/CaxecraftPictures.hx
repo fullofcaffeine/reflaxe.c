@@ -41,6 +41,20 @@ class CaxecraftPictures {
 		".........KSSsKKKKSSSSssK", ".........KKKK....KKKKKK.", "........................", "........................"
 	];
 
+	/**
+	 * A wing on a copper clasp, with four feathers.
+	 *
+	 * It takes the place of the boot while the player flies, so it has the same size, dark
+	 * edge, and colors. Its shape alone tells the two marks apart, without their colors.
+	 */
+	static final FLYING_WING = [
+		"............KKKKKKKKK...", "..........KKWWWWWWWWWK..", "........KKWWWWWWWWWWWWK.", ".......KWWWWWWWWWWWWWWCK", "......KWWWWWWWWWWCCCCCCK",
+		"...KKKWWWWWWWCCCCCCCCCK.", "..KOOoKWWWWCCCCCCKKKKK..", ".KOOOooKWCCCCKKKKCCK....", ".KOOOooKCCCKKCCCCCCCK...", ".KOOOooKCKKcccccccCCCK..",
+		".KOOOooKKccccccccccccK..", ".KOOOooKccKKKKKKKKcccK..", ".KOOOooKKKCCCCCCK.KKK...", ".KOOOooKccccCCCCCK......", ".KOOOooKccccccCCCCK.....",
+		".KoOOooKKKKKccccccK.....", ".KoooooKCCCCKKccccK.....", "..KoooKcccCCCKKKKK......", "...KKKKKcccCCCK.........", "........KKccccK.........",
+		"..........KcccK.........", "...........KKK..........", "........................", "........................"
+	];
+
 	/** An open way out through a door: back to the list of worlds. */
 	static final DOOR = [
 		"KKKKKKKK....", "KBBBBBBK....", "KBBBBBBK....", "KBBBBBBK..K.", "KBBBBBBK..KK", "KBBBBGBKKKKK",
@@ -116,6 +130,8 @@ class CaxecraftPictures {
 		}
 		writeOrCheck(arguments[0] + "/running-boot.png", encode(RUNNING_BOOT), checkOnly);
 		Sys.println("running-boot.png: " + RUNNING_BOOT[0].length + "x" + RUNNING_BOOT.length + " dots");
+		writeOrCheck(arguments[0] + "/flying-wing.png", encode(FLYING_WING), checkOnly);
+		Sys.println("flying-wing.png: " + FLYING_WING[0].length + "x" + FLYING_WING.length + " dots");
 		final icons = sheet([DOOR, SAVE, PENCIL, PLAY, UNDO, REDO, HAND, MORE], 4);
 		writeOrCheck(arguments[0] + "/editor-icons.png", encode(icons), checkOnly);
 		Sys.println("editor-icons.png: " + icons[0].length + "x" + icons.length + " dots");

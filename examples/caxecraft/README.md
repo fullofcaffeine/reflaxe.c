@@ -83,8 +83,13 @@ buoyancy, breath, drowning requests, and generic equipment capabilities. Both
 focused lanes pass Eval/native parity and sanitizer checks. Evergrove's stream
 is two blocks deep with a persistent surface source and a sand bed. Holding
 Space supplies upward swim intent across fixed ticks, and either Shift key
-supplies downward swim intent; on dry ground the same key runs. Rising into a clear one-block shore performs one
-collision-checked swim step instead of trapping the player at the waterline.
+supplies downward swim intent; on dry ground the same key runs. A
+swimmer whose head is above water climbs onto an edge when the player holds Space
+and pushes against it. The edge can be at most one block above the water, and the
+body must fit there; a ceiling, a closed gate, or a two-block wall stops the climb.
+Minecraft also lets a player at the surface climb out in this way. The wiki
+pages checked for this rule give no greatest height for the edge, so the limit of
+one block is Caxecraft's own decision.
 Sand is a normal finite Adventure block item, so
 mining a bank is lossless when inventory has room and leaves the world unchanged
 when its stack is full. Underwater mining still requires an equipped capability.
@@ -508,6 +513,13 @@ Use `WASD` to move, the mouse to look, Space to jump, and either Shift key to ru
 Shift dives and Space rises. A gamepad runs when its left stick is pushed far, in any direction.
 While the player really runs, a small boot stands beside the hotbar. It is absent when
 Shift is held but the player stands, is in the air, or is in water.
+
+In Creative the player can fly: press Space twice quickly, or F. A gamepad uses its bottom
+button twice, or its top button. In the air Space goes up and Shift goes down; a wing stands
+where the boot would be. The same buttons end the flight, and so does Shift on the ground.
+A Shift that was held before the flight counts only after it was released once, so a child
+who runs and then flies is not pressed back to the ground. The Adventure and Test Play in the
+editor have no flight, because walls and gaps are part of their puzzles.
 Left click uses the
 selected item's primary action: remove a block normally or strike while the
 Copper Sword is selected. Right click uses the selected item's secondary
@@ -518,11 +530,14 @@ closer instead of letting it pass through the obstruction. The center-screen
 aim remains at the player's eyes in both views, so mining, placing, talking,
 and combat keep the same reach and target. Number keys `1` through `9` or the
 mouse wheel to select the hotbar, Escape to pause and read the latest unlocked
-journal clue, and `Q` to quit. Creative mode does not consume placed blocks; the current
+journal clue. Pause also repeats the control help of the title screen. It has two buttons, KEEP PLAYING and GO TO MENU; choose with the arrow
+keys and Enter, the mouse, or the gamepad cross and its bottom button. A question comes
+first when an Adventure level would start again or a building would be erased. `Q` asks
+before it closes the game; the window button closes it at once. Creative mode does not consume placed blocks; the current
 Adventure feasibility path has finite stacks and returns eligible mined blocks
 to them. It checks room before removal, so a full matching stack leaves the
-block in the world and shows a capacity message. Losing focus pauses and releases the cursor; clicking the paused
-window captures it again without also mining. The window may be resized down
+block in the world and shows a capacity message. Losing focus pauses and releases the cursor; KEEP PLAYING
+captures it again without also mining. The window may be resized down
 to 800 by 450.
 
 The play interface keeps the world target clear. The objective stays at the
@@ -570,10 +585,10 @@ whether movement feels pleasant to a person.
 Before closing the playable-slice Bead, record one human smoke pass with the
 OS, C compiler, window sizes, and pass/fail result. Check all of these behaviors:
 
-- launch and quit with `Q` and the window close button;
+- launch and quit with `Q` and its question, and with the window close button;
 - mouse look, `WASD`, gravity, collision, and jumping;
 - block selection, removal, valid placement, and rejected player-overlap placement;
-- Escape release/pause, click recapture without click-through, and focus-loss pause;
+- Escape release/pause, both Pause buttons without click-through, and focus-loss pause;
 - resizing at 800 by 450, 1280 by 720, and one larger comfortable size;
 - readable terrain edges, selection outline, crosshair, counters, and status text.
 

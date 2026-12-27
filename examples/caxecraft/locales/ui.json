@@ -8,6 +8,41 @@
   ],
   "messages": [
     {
+      "id": "answer_close_game",
+      "text": {
+        "en": "CLOSE THE GAME",
+        "es-MX": "CERRAR EL JUEGO"
+      }
+    },
+    {
+      "id": "answer_erase_and_start",
+      "text": {
+        "en": "ERASE IT AND START",
+        "es-MX": "BORRARLO Y EMPEZAR"
+      }
+    },
+    {
+      "id": "answer_go_to_menu",
+      "text": {
+        "en": "GO TO MENU",
+        "es-MX": "IR AL MENÚ"
+      }
+    },
+    {
+      "id": "answer_keep_building",
+      "text": {
+        "en": "KEEP MY BUILDING",
+        "es-MX": "SEGUIR CONSTRUYENDO"
+      }
+    },
+    {
+      "id": "answer_keep_playing",
+      "text": {
+        "en": "KEEP PLAYING",
+        "es-MX": "SEGUIR JUGANDO"
+      }
+    },
+    {
       "id": "aquatic_gear_equipped",
       "text": {
         "en": "AQUATIC GEAR EQUIPPED",
@@ -40,6 +75,20 @@
       "text": {
         "en": "WASD MOVE  SHIFT RUN  SPACE JUMP  1-9 ITEMS  E INTERACT  LMB MINE  RMB USE",
         "es-MX": "WASD MOVER  SHIFT CORRER  ESPACIO SALTAR  1-9 OBJETOS  E INTERACTUAR  IZQ MINAR  DER USAR"
+      }
+    },
+    {
+      "id": "controls_flight",
+      "text": {
+        "en": "FLY: PRESS SPACE TWICE, OR F   THEN SPACE UP, SHIFT DOWN",
+        "es-MX": "VOLAR: ESPACIO DOS VECES, O F   LUEGO ESPACIO SUBE, SHIFT BAJA"
+      }
+    },
+    {
+      "id": "controls_flight_gamepad",
+      "text": {
+        "en": "FLY: PRESS BOTTOM TWICE, OR TOP   THEN BOTTOM UP, RIGHT DOWN",
+        "es-MX": "VOLAR: BOTÓN DE ABAJO DOS VECES, O EL DE ARRIBA   LUEGO ABAJO SUBE, DERECHA BAJA"
       }
     },
     {
@@ -687,6 +736,13 @@
       }
     },
     {
+      "id": "exit_for_adventure",
+      "text": {
+        "en": "THIS WAY OUT WORKS IN THE ADVENTURE",
+        "es-MX": "ESTA SALIDA FUNCIONA EN LA AVENTURA"
+      }
+    },
+    {
       "id": "goal_reached",
       "text": {
         "en": "GOAL REACHED!",
@@ -766,15 +822,15 @@
     {
       "id": "pause_help",
       "text": {
-        "en": "CLICK TO CAPTURE  //  Q TO QUIT",
-        "es-MX": "CLIC PARA CAPTURAR  //  Q PARA SALIR"
+        "en": "ARROWS / MOUSE CHOOSE   ENTER PRESS",
+        "es-MX": "FLECHAS / RATÓN ELEGIR   ENTER ACEPTAR"
       }
     },
     {
       "id": "pause_help_gamepad",
       "text": {
-        "en": "BOTTOM TO RESUME  //  START UNPAUSE",
-        "es-MX": "ABAJO PARA SEGUIR  //  START QUITA PAUSA"
+        "en": "D-PAD CHOOSE   BOTTOM PRESS",
+        "es-MX": "CRUCETA ELEGIR   ABAJO ACEPTAR"
       }
     },
     {
@@ -796,6 +852,41 @@
       "text": {
         "en": "HAXIRIO FELL",
         "es-MX": "HAXIRIO CAYÓ"
+      }
+    },
+    {
+      "id": "question_close",
+      "text": {
+        "en": "CLOSE THE GAME?",
+        "es-MX": "¿CERRAR EL JUEGO?"
+      }
+    },
+    {
+      "id": "question_close_adventure",
+      "text": {
+        "en": "CLOSE THE GAME? THE ADVENTURE STARTS AGAIN NEXT TIME.",
+        "es-MX": "¿CERRAR EL JUEGO? LA AVENTURA EMPEZARÁ DE NUEVO LA PRÓXIMA VEZ."
+      }
+    },
+    {
+      "id": "question_close_building",
+      "text": {
+        "en": "CLOSE THE GAME? THIS ERASES WHAT YOU BUILT.",
+        "es-MX": "¿CERRAR EL JUEGO? SE BORRA LO QUE CONSTRUISTE."
+      }
+    },
+    {
+      "id": "question_erase_building",
+      "text": {
+        "en": "START THE ADVENTURE? THIS ERASES WHAT YOU BUILT.",
+        "es-MX": "¿EMPEZAR LA AVENTURA? SE BORRA LO QUE CONSTRUISTE."
+      }
+    },
+    {
+      "id": "question_leave_level",
+      "text": {
+        "en": "GO TO THE MENU? THIS LEVEL STARTS AGAIN NEXT TIME.",
+        "es-MX": "¿IR AL MENÚ? ESTE NIVEL EMPEZARÁ DE NUEVO LA PRÓXIMA VEZ."
       }
     },
     {
@@ -1414,6 +1505,27 @@
       "text": {
         "en": "{0} WAVE",
         "es-MX": "OLEADA DE {0}"
+      }
+    },
+    {
+      "id": "editor.card.change",
+      "text": {
+        "en": "Change",
+        "es-MX": "Cambiar"
+      }
+    },
+    {
+      "id": "editor.card.no-rules",
+      "text": {
+        "en": "No rule uses this yet.",
+        "es-MX": "Ninguna regla usa esto todavía."
+      }
+    },
+    {
+      "id": "editor.card.rules",
+      "text": {
+        "en": "Rules",
+        "es-MX": "Reglas"
       }
     },
     {
@@ -2201,45 +2313,10 @@
       }
     },
     {
-      "id": "level-problem.erases-building",
-      "text": {
-        "en": "STARTING AN ADVENTURE ERASES WHAT YOU BUILT. TO KEEP BUILDING, GO BACK AND CHOOSE CREATIVE MODE.",
-        "es-MX": "SI EMPIEZAS UNA AVENTURA, SE BORRA LO QUE CONSTRUISTE. PARA SEGUIR CONSTRUYENDO, REGRESA Y ELIGE MODO CREATIVO."
-      }
-    },
-    {
       "id": "level-problem.exit-in-test",
       "text": {
         "en": "YOU REACHED THE EXIT \"{0}\". IN TEST PLAY YOU STAY IN THIS LEVEL.",
         "es-MX": "LLEGASTE A LA SALIDA \"{0}\". EN LA PRUEBA TE QUEDAS EN ESTE NIVEL."
-      }
-    },
-    {
-      "id": "level-problem.leave",
-      "text": {
-        "en": "ENTER  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
-        "es-MX": "ENTER  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
-      }
-    },
-    {
-      "id": "level-problem.leave-creative",
-      "text": {
-        "en": "ENTER  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
-        "es-MX": "ENTER  MENÚ. SI EMPIEZAS AVENTURA, SE BORRA LO QUE CONSTRUISTE"
-      }
-    },
-    {
-      "id": "level-problem.leave-creative-gamepad",
-      "text": {
-        "en": "TOP BUTTON  MENU. STARTING ADVENTURE ERASES WHAT YOU BUILT HERE",
-        "es-MX": "BOTÓN SUPERIOR  MENÚ. AVENTURA BORRA LO QUE CONSTRUISTE"
-      }
-    },
-    {
-      "id": "level-problem.leave-gamepad",
-      "text": {
-        "en": "TOP BUTTON  MENU, TO START THE LEVEL AGAIN. BLOCKS THAT YOU PLACED HERE GO AWAY.",
-        "es-MX": "BOTÓN SUPERIOR  MENÚ, PARA EMPEZAR EL NIVEL DE NUEVO. SE QUITAN LOS BLOQUES QUE PUSISTE AQUÍ."
       }
     },
     {

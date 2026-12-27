@@ -18,6 +18,7 @@ object-size or arbitrary format-string equivalence. haxe_c-rl9u owns integration
 from __future__ import annotations
 
 from dataclasses import dataclass
+import bisect
 import functools
 from pathlib import Path
 import re
@@ -107,8 +108,11 @@ def _tokens(data):
     regular-expression pass; the governance tests compare it with a frozen
     copy of that loop, including the failure messages.
     """
-    result = []
-    append = result.append
+    return [_Token(match.group(), match.start(), match.end()) for match in _token_matches(data)]
+
+
+def _token_matches(data):
+    """Yield each token's match; comments and spaces are skipped, open ones fail."""
     for match in _LEXEME.finditer(data):
         kind = match.lastgroup
         if kind == "skip":
@@ -118,8 +122,7 @@ def _tokens(data):
         if kind == "open_literal":
             end = _OPEN_LITERAL.match(data, match.start()).end()
             raise CompatibilityFailure("newline in literal" if data[end:end + 1] == b"\n" else "unterminated literal")
-        append(_Token(match.group(), match.start(), match.end()))
-    return result
+        yield match
 
 
 @functools.lru_cache(maxsize=2)
@@ -139,11 +142,19 @@ def _input_tokens(data: bytes) -> tuple[_Token, ...]:
     return tuple(_tokens(data))
 
 
+@functools.lru_cache(maxsize=1)
 def float128_offsets(source: bytes) -> tuple[int, ...]:
-    """Return real type-spelling occurrences; comments and literals cannot opt in."""
+    """Return real type-spelling occurrences; comments and literals cannot opt in.
+
+    GCC units ask twice about one parser input: to select the compatibility
+    header and in its certificate. That input differs from the diagnostic-neutral
+    one, so sharing _input_tokens would build a second list of about 150,000
+    tokens only to find a few names. This scan keeps no list, and the last
+    answer is kept for identical bytes. extract_unit empties this cache too.
+    """
     if b"_Float128" not in source:
         return ()
-    return tuple(token.start for token in _input_tokens(source) if token.text == b"_Float128")
+    return tuple(match.start() for match in _token_matches(source) if match.group() == b"_Float128")
 
 
 def require_float128_header(header: bytes) -> None:
@@ -899,12 +910,14 @@ def _gnu_attribute_tokens(source, node):
     """Only an exact singleton GNU attribute list; reject other namespaces/lists."""
     a, b = _extent(node)
     ts = _input_tokens(source)
-    starts = [i for i, t in enumerate(ts) if t.start == a]
-    _require(len(starts) == 1, "attribute start absent")
-    i = starts[0]
-    ends = [j for j in range(i, len(ts)) if ts[j].end == b]
-    _require(len(ends) == 1, "attribute end absent")
-    j = ends[0]
+    # Tokens are non-empty and in source order, so their starts and ends both
+    # increase and a binary search finds the only possible match. glibc brings
+    # several such attributes to each GCC unit; walking all tokens for each one
+    # took about 16 ms.
+    i = bisect.bisect_left(ts, a, key=lambda t: t.start)
+    _require(i < len(ts) and ts[i].start == a, "attribute start absent")
+    j = bisect.bisect_left(ts, b, lo=i, key=lambda t: t.end)
+    _require(j < len(ts) and ts[j].end == b, "attribute end absent")
     _require(
         i >= 3
         and [t.text for t in ts[i - 3 : i]] == [b"__attribute__", b"(", b"("]

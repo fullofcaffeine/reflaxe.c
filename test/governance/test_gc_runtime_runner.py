@@ -31,20 +31,31 @@ def load_runner():
 class GcRuntimeRunnerTests(unittest.TestCase):
     """Keep independent determinism samples concurrent and deterministically ordered."""
 
-    def test_cold_renders_overlap_and_keep_label_order(self) -> None:
+    def test_cold_renders_overlap_and_keep_mode_order(self) -> None:
         runner = load_runner()
         both_started = threading.Barrier(2)
 
-        def fake_render(label: str):
+        def fake_render(root: Path, mode: str):
             both_started.wait(timeout=1)
-            return label, []
+            return root / mode
 
-        with patch.object(runner, "render_generated_root_frame", side_effect=fake_render):
+        with patch.object(runner, "render_all", side_effect=fake_render):
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-                first, second = (render.result() for render in runner.render_generated_root_frames(executor))
+                first, second = (render.result() for render in runner.render_both_modes(executor, Path("root")))
 
-        self.assertEqual(first, ("first generated root-frame render", []))
-        self.assertEqual(second, ("second generated root-frame render", []))
+        self.assertEqual(first, Path("root/auto"))
+        self.assertEqual(second, Path("root/all"))
+
+    def test_different_root_reports_name_the_setting_that_differs(self) -> None:
+        runner = load_runner()
+        first = runner.Render(Path("auto"), "same\n", [])
+        runner.check_same_root_report(first, runner.Render(Path("all"), "same\n", []))
+        for second in (
+            runner.Render(Path("all"), "other\n", []),
+            runner.Render(Path("all"), "same\n", [{"layout": "unity"}]),
+        ):
+            with self.assertRaisesRegex(runner.GcTestFailure, r"hxc_gc_root_frames is not set \(auto\) in the first and all in the second"):
+                runner.check_same_root_report(first, second)
 
     def test_the_first_failure_in_the_fixed_order_is_reported(self) -> None:
         runner = load_runner()

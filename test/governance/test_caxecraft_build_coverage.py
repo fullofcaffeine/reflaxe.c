@@ -146,6 +146,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
             self.assertEqual(kwargs["flags"], self.flags)
             self.assertEqual(kwargs["compiler"], self.compiler)
             self.assertEqual(kwargs["preprocessor"], self.preprocessor)
+        self.assertEqual([kwargs["graph_name"] for _, kwargs in self.calls], [name for name, _ in self.sources])
         self.assertEqual(list(prove.call_args.args[0]),
                          ["main.c", "helper.c", build.OBSERVER_NAME])
         self.assertEqual(prove.call_args.kwargs, {
@@ -172,7 +173,7 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         self.assertEqual(result.summary()["translationUnits"], 3)
         receipt = json.loads(result.receipt.read_text())
         self.assertEqual(receipt["extractionWorkers"], 1)
-        self.assertEqual(sorted(receipt["timingSeconds"]), ["extraction", "proof"])
+        self.assertEqual(sorted(receipt["timingSeconds"]), ["evidence", "extraction", "proof"])
         self.assertNotIn("timingSeconds", summary)
         # Three units: each has 0.25 + 0.5 + 1.0 + (0.25 + n) seconds of commands
         # in 3 + n seconds, leaving 1.0 second of in-process work. Of that,
@@ -295,6 +296,27 @@ class TerrainBuildCoverageTests(unittest.TestCase):
         with mock.patch.object(self, "extract", side_effect=changed):
             with self.assertRaisesRegex(build.coverage.CoverageFailure, "inputs changed"):
                 self.invoke()
+
+    def test_evidence_changed_after_extraction_fails_before_success(self):
+        # The proof no longer reads the stored files again, so this comparison
+        # is what finds a file that changed after its extraction finished.
+        for index, name in enumerate(("ast.json", "source.i", "receipt.json")):
+            evidence = self.root / f"changed-{index}"
+            def prove(*arguments, **options):
+                with (evidence / "unit-0001" / name).open("ab") as stream:
+                    stream.write(b" ")
+                return {"functions": [], "foreignLeaves": [], "failStopTerminals": [], "reviewedIntrinsics": []}
+            with self.subTest(name=name), \
+                 mock.patch.object(build.coverage, "extract_unit", side_effect=self.extract), \
+                 mock.patch.object(build.coverage, "prove_interval", side_effect=prove), \
+                 mock.patch.dict(native.os.environ, {}, clear=True), \
+                 self.assertRaisesRegex(build.CoverageFailure, f"changed during terrain coverage: .*unit-0001/{name}"):
+                build.build_terrain_coverage(
+                    sources=self.sources, flags=self.flags, compiler=self.compiler,
+                    preprocessor=self.preprocessor, cwd=self.root, manifest=self.manifest,
+                    executable=self.executable, native_contract=self.contract,
+                    native_build_pins=self.native_pins, evidence=evidence)
+            self.assertEqual(json.loads((evidence / "receipt.json").read_text())["status"], "failed")
 
     def test_native_source_header_and_object_drift_before_coverage_rejects(self):
         for index, path in enumerate((self.main, self.header, self.native_pins.objects[0].path)):

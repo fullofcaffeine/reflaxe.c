@@ -22,6 +22,7 @@ import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.Aquatics.observe as observeWater;
 import caxecraft.domain.CharacterBody;
 import caxecraft.domain.CharacterDamagePolicy;
+import caxecraft.domain.CharacterMovementPolicy;
 import caxecraft.domain.CharacterPhysics.body as createBody;
 import caxecraft.domain.CharacterPhysics.fits;
 import caxecraft.domain.Companion.CATCH_UP_TICKS;
@@ -66,6 +67,7 @@ function checkCompanion(map:Bytes, registry:RuntimeContentRegistry):Int {
 		checkFollowAroundCorner(maps, registry),
 		checkGiveWay(maps, registry),
 		checkFollowRunner(maps, registry),
+		checkWaitForFlyer(maps, registry),
 		checkDoorway(maps, registry),
 		checkStay(maps, registry),
 		checkNeverTarget(maps, registry),
@@ -194,6 +196,37 @@ private function checkFollowRunner(maps:CompanionMaps, registry:RuntimeContentRe
 		return 428;
 	walk.wait(80);
 	return walk.distance() <= 3.5 && walk.friend().activity == Resting ? 0 : 429;
+}
+
+/**
+	A companion stays on the ground while the player flies, and comes back after the landing.
+
+	A companion that rose into the air, or that was lost for good, would frighten a child.
+**/
+private function checkWaitForFlyer(maps:CompanionMaps, registry:RuntimeContentRegistry):Int {
+	final walk = following(maps, registry, 6.5, 23.5);
+	if (walk == null)
+		return 452;
+	walk.session.setPlayerMovement(CharacterMovementPolicy.MayFly);
+	if (!walk.session.togglePlayerFlight())
+		return 453;
+	walk.climb = 1;
+	walk.wait(20);
+	walk.climb = 0;
+	if (!walk.walkTo(26.5, 23.5) || walk.player().y < 5.9)
+		return 454;
+	for (_ in 0...200) {
+		walk.wait(1);
+		if (walk.friend().body.y > 1.01 || walk.wasInsideSolid)
+			return 455;
+	}
+	walk.climb = -1;
+	walk.wait(30);
+	walk.climb = 0;
+	if (walk.session.playerIsFlying())
+		return 456;
+	walk.wait(200);
+	return walk.distance() <= 3.5 && walk.friend().body.y < 1.01 && !walk.wasInsideSolid ? 0 : 457;
 }
 
 /** The companion never slows the player, leaves the player's place, and leaves the line of work. */
@@ -1026,6 +1059,9 @@ private final class CompanionWalk {
 	/** True while the player holds the run key. */
 	public var running:Bool = false;
 
+	/** One holds Jump, minus one holds the button for down, and zero holds neither. */
+	public var climb:Int = 0;
+
 	/** Greatest distance to the companion so far. */
 	public var farthest:Float = 0.0;
 
@@ -1112,7 +1148,7 @@ private final class CompanionWalk {
 
 	public function tick(moveX:Float, moveZ:Float):Void {
 		session.tick({
-			intent: aquaticInput(moveX, moveZ, false, running, running),
+			intent: aquaticInput(moveX, moveZ, climb > 0, running || climb < 0, running),
 			damagePolicy: CharacterDamagePolicy.Survival,
 			waterUpdateBudget: 0,
 			inventory: Inventory.empty()

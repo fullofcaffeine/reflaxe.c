@@ -73,8 +73,15 @@ import caxecraft.app.AppScreen.leavePausedLevel;
 import caxecraft.app.LevelProblem;
 import caxecraft.app.LevelProblem.CampaignExitResolution;
 import caxecraft.app.LevelProblem.LevelProblemBoard;
-import caxecraft.app.LevelProblem.leaveLevelText;
-import caxecraft.app.LevelProblem.campaignMenuNotice;
+import caxecraft.app.LevelProblem.LevelProblemReader;
+import caxecraft.app.ChoiceButton.choiceButtonAt;
+import caxecraft.app.ChoiceButtons.drawPauseButtons;
+import caxecraft.app.ChoiceButtons.drawQuestion;
+import caxecraft.app.PauseMenu;
+import caxecraft.app.PauseMenu.UnsavedBuilding;
+import caxecraft.app.PauseMenu.closingQuestion;
+import caxecraft.app.PauseMenu.questionLayout;
+import caxecraft.app.PauseMenu.questionName;
 import caxecraft.app.LevelProblem.levelProblemIsVisible;
 import caxecraft.app.LevelProblem.levelProblemLog;
 import caxecraft.app.LevelProblem.levelProblemReader;
@@ -110,6 +117,8 @@ import caxecraft.app.HudLayout.hudObjectiveText;
 import caxecraft.app.HudLayout.hudNoticeText;
 import caxecraft.app.HudLayout.hudJournalTitleText;
 import caxecraft.app.HudLayout.hudJournalBodyText;
+import caxecraft.app.HudLayout.PAUSE_CONTROLS_HEIGHT;
+import caxecraft.app.HudLayout.hudFlightControlsText;
 import caxecraft.app.HudLayout.hudPauseHelpText;
 import caxecraft.app.HudLayout.hudSoundText;
 import caxecraft.app.HudLayout.hudDefeatTitleText;
@@ -135,9 +144,12 @@ import caxecraft.domain.Character;
 import caxecraft.domain.Character.ranOnDryGround;
 import caxecraft.app.EnemyRoster.EnemyObservation;
 import caxecraft.app.EnemyRoster.alertEnemy;
+import caxecraft.app.EnemyRoster.enemyAlertText;
 import caxecraft.app.EnemyRoster.anyEnemyStanding;
 import caxecraft.app.EnemyRoster.enemyCharacters;
 import caxecraft.app.EnemyRoster.observeEnemies;
+import caxecraft.app.FlightControl;
+import caxecraft.app.FlightControl.playerMovementPolicy;
 import caxecraft.domain.ActorControllerEvent;
 import caxecraft.domain.ActorControllerPhase;
 import caxecraft.domain.ActorControllerState;
@@ -154,7 +166,6 @@ import caxecraft.domain.PlayerBelongings.unpackBelongings;
 import caxecraft.domain.PlayerCamera.PlayerCameraMode;
 import caxecraft.domain.PlayerCamera.advancePlayerLookFrame;
 import caxecraft.domain.Aquatics.canMine as playerCanMine;
-import caxecraft.domain.Aquatics.input as aquaticInput;
 import caxecraft.domain.CharacterPhysics.canPlaceAt as playerCanPlaceAt;
 import caxecraft.domain.CharacterPhysics.body as createPlayer;
 import caxecraft.domain.CharacterPhysics.recoverSpawn as recoverPlayerSpawn;
@@ -202,6 +213,9 @@ import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
+import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
+import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.pauseHelpMessage;
 import caxecraft.input.ControlPrompts.soundMessage;
 import caxecraft.input.ControlPrompts.returnPromptMessage;
@@ -213,7 +227,7 @@ import caxecraft.input.NavigationInput.NavigationCommand;
 import caxecraft.input.NavigationInput.NavigationRepeater;
 import caxecraft.input.NavigationInput.NavigationSample;
 import caxecraft.app.RaylibGameInput.cameraTogglePressed as cameraToggleFromDevices;
-import caxecraft.app.RaylibGameInput.leaveLevelPressed as leaveLevelFromDevices;
+import caxecraft.app.RaylibGameInput.backPressed as backFromDevices;
 #if caxecraft_devmode
 import caxecraft.app.RaylibGameInput.debugHudTogglePressed;
 #end
@@ -487,6 +501,8 @@ final class CaxecraftApp {
 			if (!editorScreen.applyPilotCatalogObject())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotWorldListClicks())
+				rejectedEditCount++;
+			if (!editorScreen.applyPilotSecondCompanion())
 				rejectedEditCount++;
 			if (!editorScreen.applyPilotSelectFirstActor())
 				rejectedEditCount++;
@@ -792,9 +808,9 @@ final class CaxecraftApp {
 		var presentStart:LevelStart = levelStart(initialSession.view(), itemDrops, inventory);
 		// What a new adventure begins with, also after an earlier one in the same program run.
 		final adventureStart = presentStart;
-		// True while the present level holds a change made in Creative. Nothing saves it, so
-		// the campaign menu warns before a start replaces the level.
-		var hasCreativeBuilding = false;
+		// Nothing saves a building made during play, so a question comes before it is lost.
+		final unsavedBuilding = new UnsavedBuilding();
+		final pauseMenu = new PauseMenu();
 		final initialHeading = headingForSpawn(initialLevel.spawnTransform());
 		var lookX = initialHeading.x;
 		var lookY = initialHeading.y;
@@ -896,13 +912,14 @@ final class CaxecraftApp {
 		var recoveryFeedbackFrames = 0;
 		var aquaticEquipmentFrames = 0;
 		var running = false;
+		final flightControl = new FlightControl();
 		#if !caxecraft_pilot
 		var stickRan = false;
 		#end
 		final levelProblems = new LevelProblemBoard();
 		final shortSigns = new ShortSigns();
-		// True while another short message uses the panel of the goal sign.
-		var noticePanelIsBusy = false;
+		// True while a warning about an enemy uses the upper panel of the goal sign.
+		var enemyAlertIsShown = false;
 		#if caxecraft_pilot
 		var removedBlocks = 0;
 		var placedBlocks = 0;
@@ -1061,6 +1078,7 @@ final class CaxecraftApp {
 			final pausePressed = PilotScript.pausePressed(pilotAction);
 			final capturePressed = PilotScript.capturePressed(pilotAction);
 			final quitPressed = PilotScript.quitPressed(pilotAction);
+			final closeAsked = PilotScript.closeAsked(pilotAction) && quitKeyCloses(screen);
 			final hotbarSelection = PilotScript.hotbarSelection(pilotAction);
 			final hotbarCycle = PilotScript.hotbarCycle(pilotAction);
 			final menuNextPressed = PilotScript.menuNextPressed(pilotAction);
@@ -1068,8 +1086,14 @@ final class CaxecraftApp {
 			final languagePressed = PilotScript.changeLanguagePressed(pilotAction);
 			final descendHeld = PilotScript.descendHeld(pilotAction);
 			final runHeld = PilotScript.runHeld(pilotAction);
+			final flyPressed = PilotScript.flyPressed(pilotAction);
+			#if caxecraft_pilot_runtime
+			final inputAllowsFlight = runtimePilot.allowsFlight();
+			#else
+			final inputAllowsFlight = false;
+			#end
 			final cameraTogglePressed = PilotScript.cameraTogglePressed(pilotAction);
-			final leaveLevelPressed = menuConfirmPressed;
+			final backPressed = false;
 			final promptDevice = ControlPromptDevice.KeyboardMouse;
 			#else
 			final focused = Raylib.IsWindowFocused();
@@ -1102,8 +1126,9 @@ final class CaxecraftApp {
 			final travelPressed = frameInput.travelPressed;
 			final pausePressed = frameInput.pausePressed;
 			final capturePressed = frameInput.capturePressed;
-			// This is the letter Q. A scripted quit request is explicit and always works.
-			final quitPressed = frameInput.quitPressed && quitKeyCloses(screen);
+			// This is the letter Q. A scripted quit request is explicit and never asks.
+			final quitPressed = false;
+			final closeAsked = frameInput.quitPressed && quitKeyCloses(screen);
 			final hotbarSelection = frameInput.hotbarSelection;
 			final hotbarCycle = frameInput.hotbarCycle;
 			final menuNextPressed = frameInput.menuNextPressed;
@@ -1111,8 +1136,10 @@ final class CaxecraftApp {
 			final languagePressed = Raylib.IsKeyPressed(KeyboardKey.L);
 			final descendHeld = frameInput.descendHeld;
 			final runHeld = frameInput.runHeld;
+			final flyPressed = frameInput.flyPressed;
+			final inputAllowsFlight = true;
 			final cameraTogglePressed = cameraToggleFromDevices(screenCapturesPointer(screen));
-			final leaveLevelPressed = focused && leaveLevelFromDevices();
+			final backPressed = focused && backFromDevices();
 			#end
 			// A live agent that thinks must not miss the message, just as its world waits.
 			#if caxecraft_pilot_runtime
@@ -1121,7 +1148,7 @@ final class CaxecraftApp {
 			{
 				final defeated = characterIsDefeated(character.vitals);
 				levelProblems.advance(frameSeconds, levelProblemIsVisible(screen, defeated, conversation != null));
-				shortSigns.advance(frameSeconds, stoppedSignIsVisible(screen, defeated, conversation != null), noticePanelIsBusy);
+				shortSigns.advance(frameSeconds, stoppedSignIsVisible(screen, defeated, conversation != null), enemyAlertIsShown);
 			}
 			// Escape and focus loss are a stop barrier. Dispose the test owner and
 			// restore the exact ordinary shell before any campaign, tick, or input
@@ -1232,7 +1259,80 @@ final class CaxecraftApp {
 			}
 			#end
 
-			if (screenShowsCampaignSelection(screen) && focused) {
+			// Pause and its questions use all menu input of a frame, so that one press never
+			// answers here and also starts something on the screen behind.
+			final menuUsesInput = screen == AppScreen.Paused || pauseMenu.question() != null;
+			var resumeRequested = false;
+			var questionOpened = false;
+			if (closeAsked && pauseMenu.question() == null) {
+				final closing = closingQuestion(screenIsPlaying(screen) || screen == AppScreen.Paused, selectedMode,
+					unsavedBuilding.wouldBeLost(session.playerChangedBlocks()));
+				if (closing == null)
+					quit = true;
+				else {
+					pauseMenu.ask(closing);
+					questionOpened = true;
+				}
+			} else if (menuUsesInput && focused) {
+				#if !caxecraft_pilot
+				final pauseMouse = Raylib.GetMousePosition();
+				final pauseWidth = Raylib.GetScreenWidth();
+				final pauseHeight = Raylib.GetScreenHeight();
+				final pauseButtonsTop = pauseMenu.question() != null ? questionLayout(pauseWidth,
+					pauseHeight).buttonsTop : hudModalLayout(pauseWidth, pauseHeight, latestJournalId != null).pauseButtonsTop;
+				final pauseChoice = choiceButtonAt(pauseWidth, pauseButtonsTop, 2, pauseMouse.x.toFloat(), pauseMouse.y.toFloat());
+				final pausePointerPressed = Raylib.IsMouseButtonPressed(MouseButton.Left);
+				final pauseMouseMove = Raylib.GetMouseDelta();
+				final pausePointerMoved = pauseMouseMove.x.toFloat() != 0.0 || pauseMouseMove.y.toFloat() != 0.0;
+				#else
+				final pauseChoice = -1;
+				final pausePointerPressed = false;
+				final pausePointerMoved = false;
+				#end
+				#if caxecraft_pilot_runtime
+				// The time of a live agent that thinks does not count.
+				final questionSeconds = agentSession && agentWaiting ? 0.0 : frameSeconds;
+				#else
+				final questionSeconds = frameSeconds;
+				#end
+				final questionWasOpen = pauseMenu.question() != null;
+				final answer = pauseMenu.advance({
+					next: menuNextPressed,
+					confirm: menuConfirmPressed,
+					cancel: pausePressed || capturePressed || backPressed,
+					pointer: pauseChoice,
+					pointerMoved: pausePointerMoved,
+					pointerPressed: pausePointerPressed,
+					mode: selectedMode,
+					elapsed: questionSeconds
+				});
+				if (answer != NoAnswer || menuNextPressed || (!questionWasOpen && pauseMenu.question() != null))
+					audio.play(SoundCue.Menu);
+				switch answer {
+					case NoAnswer:
+					case KeepPlaying:
+						resumeRequested = true;
+					case GoToMenu:
+						if (selectedMode == GameMode.Adventure)
+							unsavedBuilding.acceptLoss();
+						screen = leavePausedLevel(screen);
+						levelProblems.clear();
+					case CloseTheGame:
+						quit = true;
+					case KeepBuilding:
+						screen = closeCampaignSelection(screen);
+						selectedMode = GameMode.Creative;
+						myWorldsHighlighted = false;
+					case EraseAndStart:
+						final chosenCampaign = campaign;
+						if (chosenCampaign != null) {
+							requestedCampaignLevel = chosenCampaign.levelAt(selectedCampaignLevelIndex);
+							requestedFromCampaignMenu = true;
+						}
+				}
+			}
+
+			if (screenShowsCampaignSelection(screen) && focused && !menuUsesInput && !questionOpened) {
 				if (languagePressed)
 					locale = uiCatalog.nextLocale(locale);
 				#if !caxecraft_pilot
@@ -1264,12 +1364,16 @@ final class CaxecraftApp {
 					accumulator = 0.0;
 					resetMotionThisFrame = true;
 				} else if (campaign != null && campaignFrame.launchRequested) {
-					requestedCampaignLevel = campaign.levelAt(selectedCampaignLevelIndex);
-					requestedFromCampaignMenu = true;
+					if (unsavedBuilding.wouldBeLost(session.playerChangedBlocks()))
+						pauseMenu.ask(EraseBuilding);
+					else {
+						requestedCampaignLevel = campaign.levelAt(selectedCampaignLevelIndex);
+						requestedFromCampaignMenu = true;
+					}
 				}
 			}
 
-			if (screenShowsTitle(screen) && focused) {
+			if (screenShowsTitle(screen) && focused && !menuUsesInput && !questionOpened) {
 				final screenBeforeMenu = screen;
 				final modeBeforeMenu = selectedMode;
 				if (languagePressed)
@@ -1300,6 +1404,7 @@ final class CaxecraftApp {
 					resetMotionThisFrame = true;
 				}
 				if (screenBeforeMenu == AppScreen.Title && screenIsPlaying(screen)) {
+					unsavedBuilding.playBegan();
 					recapturedThisFrame = true;
 					Raylib.DisableCursor();
 				} else if (screenShowsMyWorlds(screen)) {
@@ -1364,7 +1469,7 @@ final class CaxecraftApp {
 							levelView = activeLevel.level();
 							session = activeLevel.session();
 							presentStart = nextStart;
-							hasCreativeBuilding = false;
+							unsavedBuilding.playBegan();
 							inventory = nextStart.hotbar;
 							final arrival = unpackBelongings(session, nextStart.belongings);
 							if (!arrival.resolved)
@@ -1525,8 +1630,9 @@ final class CaxecraftApp {
 				screen: screen,
 				focused: focused,
 				playerDefeated: characterIsDefeated(character.vitals),
-				pausePressed: pausePressed,
-				capturePressed: capturePressed
+				pausePressed: pausePressed && !menuUsesInput,
+				resumeRequested: resumeRequested,
+				questionOpened: questionOpened
 			});
 			screen = playScreenFrame.screen;
 			if (playScreenFrame.clearQueuedJump)
@@ -1543,11 +1649,6 @@ final class CaxecraftApp {
 					Raylib.DisableCursor();
 				case ReleasePointer:
 					Raylib.EnableCursor();
-			}
-
-			if (screen == AppScreen.Paused && leaveLevelPressed && session.hasLevelProblem()) {
-				screen = leavePausedLevel(screen);
-				levelProblems.clear();
 			}
 
 			// These are read-only projections of one closed state, not independent
@@ -1665,6 +1766,11 @@ final class CaxecraftApp {
 			lookY = lookFrame.lookY;
 			lookZ = lookFrame.lookZ;
 			jumpQueued = lookFrame.jumpQueued;
+			if (captured && !conversationOwnedInput && !recapturedThisFrame)
+				flightControl.noteInput(flyPressed, jumpPressed, descendHeld);
+			else
+				flightControl.forgetInput();
+			final movementPolicy = playerMovementPolicy(selectedMode, screen == AppScreen.EditorTestPlay, inputAllowsFlight);
 
 			if (captured
 				&& !conversationOwnedInput
@@ -1694,8 +1800,10 @@ final class CaxecraftApp {
 				// therefore continues over later ticks without freezing a frame.
 				final direction = worldDirection(moveForward, moveRight, lookX, lookZ);
 				final damagePolicy = selectedMode == GameMode.Adventure ? CharacterDamagePolicy.Survival : CharacterDamagePolicy.Invulnerable;
-				final rising = jumpQueued || (character.aquatic.medium != AquaticMedium.Dry && riseHeld);
-				final intent = aquaticInput(direction.x, direction.z, rising, descendHeld, runHeld);
+				flightControl.prepareTick(session, movementPolicy);
+				final inWater = character.aquatic.medium != AquaticMedium.Dry;
+				final intent = flightControl.tickIntent(session.playerIsFlying(), direction.x, direction.z, jumpQueued, inWater, riseHeld, descendHeld,
+					runHeld);
 				final gameTick = session.tick({
 					intent: intent,
 					damagePolicy: damagePolicy,
@@ -1756,7 +1864,11 @@ final class CaxecraftApp {
 				if (exit != null) {
 					if (screen == AppScreen.EditorTestPlay)
 						showLevelProblem(levelProblems, ExitInTestPlay(exit), "editor Test Play", uiCatalog);
-					else if (selectedMode != GameMode.Adventure || !acceptsCampaignExit(screen)) {
+					else if (selectedMode != GameMode.Adventure) {
+						// Creative keeps its level. The exit asks again when the player comes back.
+						session.keepExitOpen();
+						shortSigns.exitStaysClosed();
+					} else if (!acceptsCampaignExit(screen)) {
 						Sys.println("caxecraft: ignored campaign exit outside active Adventure play: " + exit.text());
 					} else {
 						switch resolveCampaignExit(campaign, campaignLevel, exit) {
@@ -1945,7 +2057,6 @@ final class CaxecraftApp {
 						if (removed) {
 							terrainRenderer.invalidate(removedCoordinate);
 							audio.play(SoundCue.Mine);
-							hasCreativeBuilding = hasCreativeBuilding || screen == AppScreen.Playing;
 						} else if (!session.rulesHaveRoomForBlockChange(removedCoordinate, BlockKind.Air))
 							showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 						#if caxecraft_pilot
@@ -1992,8 +2103,6 @@ final class CaxecraftApp {
 							#end
 							if (selectedMode == GameMode.Adventure)
 								inventory = Inventory.consumeSelected(inventory);
-							else
-								hasCreativeBuilding = hasCreativeBuilding || screen == AppScreen.Playing;
 						}
 					}
 				}
@@ -2105,7 +2214,7 @@ final class CaxecraftApp {
 				drawLevelProblem(ui,
 					campaignMenuLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), selectedCampaign == null ? 0 : selectedCampaign.levelCount(),
 						0).problem,
-					18, campaignMenuNotice(uiCatalog, locale, levelProblems, hasCreativeBuilding));
+					18, levelProblems.text(uiCatalog, locale, LevelProblemReader.AdventurePlayer));
 			} else if (onLoading) {
 				drawCampaignLoading(ui, pendingCampaignLabel, locale, uiCatalog);
 			} else if (onMyWorlds) {
@@ -2225,14 +2334,9 @@ final class CaxecraftApp {
 				final conversationSpeaker = conversation == null
 					|| activeDialogue == null ? null : levelView.presentation().dialogueSpeaker(activeDialogue, conversation.lineIndex);
 				final problemReader = levelProblemReader(screen, selectedMode);
-				noticePanelIsBusy = inventoryFullReason != InventoryFullReason.None
-					|| placementBlockedFrames > 0
-					|| enemyDefeatedFrames > 0
-					|| strikeHitFrames > 0
-					|| pickupFrames > 0
-					|| recoveryFeedbackFrames > 0
-					|| aquaticEquipmentFrames > 0
-					|| availableInteractionPrompt != InteractionPrompt.NoInteractionPrompt;
+				final enemyAlert = alertEnemy(enemies, character.body.x, character.body.z);
+				final enemyAlertWords = enemyAlertText(levelView.presentation(), enemyAlert, scenarioLocale(locale));
+				enemyAlertIsShown = enemyAlertWords.length > 0;
 				final hudView:HudView = {
 					debugMetricsVisible: debugHudVisible,
 					metrics: {
@@ -2248,6 +2352,7 @@ final class CaxecraftApp {
 						aquaticEquipmentCode: wornEquipment == null ? -1 : contentRegistry.itemStorageCode(wornEquipment.item),
 						aquaticEquipmentVisible: aquaticEquipmentFrames > 0,
 						running: running,
+						flying: session.playerIsFlying(),
 						headSubmerged: character.aquatic.headSubmerged,
 						breathTicks: character.aquatic.breathTicks,
 						maximumBreathTicks: character.aquaticProfile.maximumBreathTicks
@@ -2256,7 +2361,8 @@ final class CaxecraftApp {
 						placementBlocked: placementBlockedFrames > 0,
 						strikeHit: strikeHitFrames > 0,
 						enemyDefeated: enemyDefeatedFrames > 0,
-						shortSign: shortSigns.current(noticePanelIsBusy),
+						answerSign: shortSigns.answerSign(),
+						goalSign: shortSigns.goalSign(enemyAlertIsShown),
 						pickedUp: pickupFrames > 0,
 						pickupAmount: pickupAmount,
 						inventoryFullReason: inventoryFullReason,
@@ -2264,10 +2370,9 @@ final class CaxecraftApp {
 						recoveryVisible: recoveryFeedbackFrames > 0,
 						levelProblem: levelProblems.text(uiCatalog, locale, problemReader),
 						stoppedLevelSign: session.ruleFailure() != null
-						&& levelProblems.current() == null ? stoppedLevelSign(uiCatalog, locale, problemReader) : "",
-						leaveLevelHelp: paused
-						&& session.hasLevelProblem() ? leaveLevelText(uiCatalog, locale, promptDevice == ControlPromptDevice.Gamepad, problemReader) : ""},
+						&& levelProblems.current() == null ? stoppedLevelSign(uiCatalog, locale, problemReader) : ""},
 					paused: paused,
+					pauseMenu: pauseMenu.view(),
 					soundStatus: audio.status(),
 					pointerCaptured: captured,
 					promptDevice: promptDevice,
@@ -2285,9 +2390,11 @@ final class CaxecraftApp {
 					interactionName: availableInteractionPrompt == InteractionPrompt.UseInteractionPrompt ? usableObjectName(session, levelView,
 						scenarioLocale(locale)) : "",
 					companionNotice: companionNotice(session, uiCatalog, locale, promptDevice, lookX, lookZ),
-					enemyAlert: alertEnemy(enemies, character.body.x, character.body.z),
+					enemyAlert: enemyAlert,
+					enemyAlertText: enemyAlertWords,
 					levelTitle: levelView.scenarioTitle(scenarioLocale(locale)),
 					objectiveTitle: levelView.objectiveTitle(currentObjectiveId, scenarioLocale(locale)),
+					hasJournal: latestJournalId != null,
 					journalTitle: latestJournalId == null ? "" : levelView.presentation().journalTitle(latestJournalId, scenarioLocale(locale)),
 					journalBody: latestJournalId == null ? "" : levelView.presentation().journalBody(latestJournalId, scenarioLocale(locale)),
 					presentation: levelView.presentation()
@@ -2305,6 +2412,7 @@ final class CaxecraftApp {
 				doorwayWasShown = portalVisible;
 				#end
 			}
+			drawQuestion(ui, uiCatalog, locale, pauseMenu.view(), Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
 			#if caxecraft_pilot
 			#if caxecraft_pilot_runtime
 			final pilotComplete = agentSession ? false : runtimePilot.complete(frameCount);
@@ -2386,9 +2494,15 @@ final class CaxecraftApp {
 				} else {
 					if (session.ruleFailure() != null && stoppedSignIsVisible(screen, defeated, talking))
 						recentEvents.push("level-stopped");
-					if (hasCreativeBuilding && screenShowsCampaignSelection(screen))
-						recentEvents.push("start-erases-building");
 				}
+				if ((screen == AppScreen.Playing || screen == AppScreen.Paused)
+					&& hudReplacementState(defeated, paused, talking) == DefeatedHud)
+					recentEvents.push("defeat-panel");
+				if (shortSigns.answerSign() == UiMessage.ExitForAdventure)
+					recentEvents.push("exit-for-adventure");
+				final openQuestion = pauseMenu.question();
+				if (openQuestion != null)
+					recentEvents.push("question:" + questionName(openQuestion));
 				final interaction = switch nearestAvailableInteraction(session, levelView) {
 					case NoAvailableInteraction: session.companionInteractionAvailable(lookX, lookZ) ? "ask-companion" : "none";
 					case DialogueInteraction(id): "talk:" + authoredDialogueId(levelView, id);
@@ -3001,17 +3115,20 @@ final class CaxecraftApp {
 					drawObjective(ui, layout, view.levelTitle, view.objectiveTitle, hudTexture, hudTextureReady, text);
 				drawHotbar(inventory, contentRegistry, hudTexture, hudTextureReady, itemTexture, itemTextureReady, adventureItemTexture,
 					adventureItemTextureReady, runtimeTextures, layout);
-				// A package without this picture only loses the mark; running itself does not change.
-				if (view.character.running)
-					runtimeTextures.drawCell("running-boot", 0, layout.runningMark.x, layout.runningMark.y, layout.runningMark.width,
-						layout.runningMark.height);
+				// A package without these pictures only loses the mark; the movement does not change.
+				if (view.character.flying)
+					runtimeTextures.drawCell("flying-wing", 0, layout.movementMark.x, layout.movementMark.y, layout.movementMark.width,
+						layout.movementMark.height);
+				else if (view.character.running)
+					runtimeTextures.drawCell("running-boot", 0, layout.movementMark.x, layout.movementMark.y, layout.movementMark.width,
+						layout.movementMark.height);
 				drawHealth(vitals, hudTexture, hudTextureReady, layout);
 				if (aquaticEquipmentCode >= 0)
 					AuthoredItemRenderer.drawItemIcon(contentRegistry, aquaticEquipmentCode, itemTexture, itemTextureReady, adventureItemTexture,
 						adventureItemTextureReady, runtimeTextures, layout.equipment.x, layout.equipment.y, layout.equipment.width);
 				if (headSubmerged)
 					drawBreath(breathTicks, maximumBreathTicks, layout, width);
-				drawEnemyAlert(ui, view, layout, locale, text);
+				drawEnemyAlert(ui, view, layout, uiCatalog, locale, text);
 				drawActionNotice(ui, view, layout, uiCatalog, locale, text);
 				drawLevelProblem(ui, layout.problem, layout.compact ? 13 : 18, view.feedback.levelProblem);
 				if (view.feedback.stoppedLevelSign.length > 0)
@@ -3034,8 +3151,11 @@ final class CaxecraftApp {
 
 	/** Draw pause or journal content as one replacement state. */
 	static function drawPause(ui:UiText, view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
-		final hasJournal = view.journalTitle.length > 0 || view.journalBody.length > 0;
-		final panel = hudModalLayout(width, height, hasJournal).pause;
+		final hasJournal = view.hasJournal;
+		if (view.pauseMenu.question != null)
+			return;
+		final modal = hudModalLayout(width, height, hasJournal);
+		final panel = modal.pause;
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
 		drawUiText(ui, uiCatalog, view.locale, UiMessage.PauseTitle, panel.x + 30, panel.y + 18, 24, color);
@@ -3046,8 +3166,19 @@ final class CaxecraftApp {
 			ui.drawIn(view.journalBody, hudJournalBodyText(panel), color);
 		}
 		ui.drawIn(uiCatalog.text(view.locale, pauseHelpMessage(view.promptDevice)), hudPauseHelpText(panel), color);
-		if (view.feedback.leaveLevelHelp.length > 0)
-			drawNoticePanel(ui, hudModalLayout(width, height, hasJournal).leaveLevel, view.feedback.leaveLevelHelp, 16, color, CaxecraftPalette.selection());
+		drawPauseButtons(ui, uiCatalog, view.locale, view.pauseMenu, width, modal.pauseButtonsTop);
+		drawPauseControls(ui, view, uiCatalog, width, height, color);
+	}
+
+	/** Show the same control help as the title, so a player who forgot a key finds it in Pause. */
+	static function drawPauseControls(ui:UiText, view:HudView, uiCatalog:RuntimeUiCatalog, width:Int, height:Int, color:Color):Void {
+		final top = height - PAUSE_CONTROLS_HEIGHT;
+		Raylib.DrawRectangle(0, top, width, PAUSE_CONTROLS_HEIGHT, CaxecraftPalette.hudPanel());
+		if (view.mode == GameMode.Creative)
+			ui.drawIn(uiCatalog.text(view.locale, flightControlsMessage(view.promptDevice)), hudFlightControlsText(width, height),
+				CaxecraftPalette.selection());
+		ui.drawIn(uiCatalog.text(view.locale, controlsMessage(view.promptDevice)), TitleMenu.controlsText(width, height), color);
+		ui.drawIn(uiCatalog.text(view.locale, waterControlsMessage(view.promptDevice)), TitleMenu.waterControlsText(width, height), color);
 	}
 
 	/** Draw the reviewed crosshair cell, or a line fallback when the atlas is unavailable. */
@@ -3081,27 +3212,17 @@ final class CaxecraftApp {
 		ui.drawIn(objectiveTitle, hudObjectiveText(layout), color);
 	}
 
-	/** Show one urgent enemy state in the reserved upper notice region. */
-	static function drawEnemyAlert(ui:UiText, view:HudView, layout:HudLayout, locale:LocaleCursor, color:Color):Void {
-		var message = GameplayMessage.EnemyAlert;
-		var border = CaxecraftPalette.selection();
-		switch view.enemyAlert {
-			case Calm:
-				return;
-			case WindingUp:
-				message = GameplayMessage.EnemyWindup;
-				border = CaxecraftPalette.damage();
-			case Approaching:
-			case Attacking:
-				message = GameplayMessage.EnemyHitWarning;
-				border = CaxecraftPalette.damage();
-			case Vulnerable:
-				message = GameplayMessage.EnemyVulnerable;
-		}
-		final value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
-		if (value.length == 0)
+	/** Show one urgent enemy state, or else a reached goal, in the reserved upper notice region. */
+	static function drawEnemyAlert(ui:UiText, view:HudView, layout:HudLayout, uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, color:Color):Void {
+		final goalSign = view.feedback.goalSign;
+		final words = view.enemyAlertText.length > 0 ? view.enemyAlertText : goalSign != null ? uiCatalog.text(locale, goalSign) : "";
+		if (words.length == 0)
 			return;
-		drawNoticePanel(ui, layout.alert, value, layout.compact ? 13 : 15, color, border);
+		final border = switch view.enemyAlert {
+			case WindingUp | Attacking if (view.enemyAlertText.length > 0): CaxecraftPalette.damage();
+			case _: CaxecraftPalette.selection();
+		};
+		drawNoticePanel(ui, layout.alert, words, layout.compact ? 13 : 15, color, border);
 	}
 
 	/** Select one short action or result so feedback never stacks over the target. */
@@ -3109,11 +3230,11 @@ final class CaxecraftApp {
 		var value = "";
 		var noticeColor = color;
 		final feedback = view.feedback;
-		final shortSign = feedback.shortSign;
+		final answerSign = feedback.answerSign;
 		if (!view.pointerCaptured)
 			value = uiCatalog.text(locale, capturePromptMessage(view.promptDevice));
-		else if (shortSign != null)
-			value = uiCatalog.text(locale, shortSign);
+		else if (answerSign != null)
+			value = uiCatalog.text(locale, answerSign);
 		else if (feedback.inventoryFullReason == InventoryFullReason.BerryStack) {
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.BerryStackFull), scenarioLocale(locale));
 			noticeColor = CaxecraftPalette.inventoryFull();

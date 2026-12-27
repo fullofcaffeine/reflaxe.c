@@ -20,7 +20,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterator, TypeVar
 import hashlib
 import json
@@ -362,6 +362,10 @@ class ExtractedUnit:
     """Trusted extraction receipt identity, returned only after a complete parse."""
     receipt: Path
     sha256: str
+    # This unit's part of the call graph, when the extraction was asked to build
+    # it from the syntax tree it had just certified, with the name it was built
+    # for. It never identifies the unit.
+    graph: tuple[str, _Program] | None = field(default=None, compare=False, repr=False)
 
 
 def _flags(flags: tuple[str, ...]) -> None:
@@ -483,8 +487,13 @@ def prepare_diagnostic_tools(compiler: Path) -> DiagnosticTools:
 def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
                  cwd: Path, evidence: Path, preprocessor: Path | None = None,
                  diagnostic_tools: DiagnosticTools | None = None,
-                 native_build_pins: NativeBuildPins | None = None) -> ExtractedUnit:
+                 native_build_pins: NativeBuildPins | None = None,
+                 graph_name: str | None = None) -> ExtractedUnit:
     """Extract one C TU with 20-second tree-cleaned commands and immutable evidence.
+
+    With graph_name, also build the unit's part of the call graph under that
+    name, from the syntax tree in memory. prove_interval then need not load and
+    certify the tree again; see ExtractedUnit.graph and _unit_graph.
 
     The native build's compiler owns preprocessing; Clang owns AST parsing.
     Keeping those roles separate preserves GCC-specific conditional branches
@@ -511,6 +520,8 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
     # Seconds of this process's own work, by step. Like the command times,
     # they only diagnose slow CI lanes; the proof never reads them.
     work: dict[str, float] = {}
+    graph: tuple[str, _Program] | None = None
+    ast_sha256 = ""
 
     @contextmanager
     def timed(step: str) -> Iterator[None]:
@@ -521,6 +532,7 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
             work[step] = work.get(step, 0.0) + time.perf_counter() - started
 
     def command(arguments: list[str], name: str) -> str:
+        nonlocal ast_sha256
         stdout, stderr, code = b"", b"", None
         outcome = "failed"
         started = time.perf_counter()
@@ -546,6 +558,10 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
                 preview += "\n[stderr truncated; complete stream retained]"
             detail = f"\n{preview}" if preview else ""
             raise CoverageFailure(f"C coverage {name} {outcome}; retained diagnostics: {evidence}{detail}")
+        if name == "ast":
+            # Name the bytes that are parsed below, not what the file holds later.
+            with timed("input-hashing"):
+                ast_sha256 = hashlib.sha256(stdout).hexdigest()
         with timed("output-decode"):
             return stdout.decode("utf-8")
 
@@ -690,8 +706,19 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         with timed("input-hashing"):
             if any(_sha(Path(path)) != digest for path, digest in {**pins, **artifacts}.items()):
                 raise CoverageFailure("extraction input changed during parsing")
+            if _sha(evidence / "ast.stdout") != ast_sha256:
+                raise CoverageFailure("stored AST differs from the parsed bytes")
             record["ast"] = str(evidence / "ast.stdout")
-            record["astSha256"] = _sha(evidence / "ast.stdout")
+            record["astSha256"] = ast_sha256
+        if graph_name is not None:
+            with timed("call-graph"):
+                try:
+                    graph = (graph_name, _graph_part(graph_name, ast, exclusions))
+                except CoverageFailure:
+                    # The extraction itself is valid. Without a part,
+                    # prove_interval verifies this unit from its evidence and
+                    # reports the same failure in unit order.
+                    graph = None
         record["status"] = "success"
     except Exception as error:
         record["error"] = str(error)
@@ -710,7 +737,8 @@ def extract_unit(source: Path, *, compiler: Path, flags: tuple[str, ...],
         # The shared tokens of this unit's two inputs (tens of MB) are not
         # needed by the next unit; free them before its syntax tree loads.
         renderer_compatibility._input_tokens.cache_clear()
-    return ExtractedUnit(receipt, _sha(receipt))
+        renderer_compatibility.float128_offsets.cache_clear()
+    return ExtractedUnit(receipt, _sha(receipt), graph)
 
 
 _Result = TypeVar("_Result")
@@ -761,7 +789,8 @@ def extract_units(jobs: Sequence[tuple[Path, Path]], *, workers: int,
                   compiler: Path, flags: tuple[str, ...], cwd: Path,
                   preprocessor: Path | None = None,
                   diagnostic_tools: DiagnosticTools | None = None,
-                  native_build_pins: NativeBuildPins | None = None) -> tuple[ExtractedUnit, ...]:
+                  native_build_pins: NativeBuildPins | None = None,
+                  graph_names: Sequence[str] | None = None) -> tuple[ExtractedUnit, ...]:
     """Extract independent translation units, in parallel when workers > 1.
 
     Each job is ``(source, evidence)``; every unit is extracted by the unchanged
@@ -770,12 +799,15 @@ def extract_units(jobs: Sequence[tuple[Path, Path]], *, workers: int,
     Results and the first failure follow job order (see _run_in_order); a later
     unit that was already running may still leave a complete evidence folder.
     With ``workers == 1`` extraction runs in this process, exactly as before.
+    ``graph_names`` has one name for each job when the caller also wants every
+    unit's part of the call graph.
     """
     _require_workers(workers, "extraction")
     options = {"compiler": compiler, "flags": flags, "cwd": cwd, "preprocessor": preprocessor,
                "diagnostic_tools": diagnostic_tools, "native_build_pins": native_build_pins}
-    return _run_in_order(extract_unit, [((source,), {"evidence": evidence, **options})
-                                        for source, evidence in jobs],
+    names = [None] * len(jobs) if graph_names is None else graph_names
+    return _run_in_order(extract_unit, [((source,), {"evidence": evidence, "graph_name": name, **options})
+                                        for (source, evidence), name in zip(jobs, names, strict=True)],
                          workers=workers, purpose="extraction")
 
 
@@ -829,9 +861,8 @@ def verified_ast(unit: ExtractedUnit, diagnostic_tools: DiagnosticTools | None =
     return ast
 
 
-def _unit_graph(name: str, unit: ExtractedUnit,
-                diagnostic_tools: DiagnosticTools | None) -> _Program:
-    """Verify one extracted unit and return its own part of the call graph.
+def _graph_part(name: str, ast: object, exclusions: object) -> _Program:
+    """Return one verified unit's own part of the call graph.
 
     A part depends only on its unit: declarations are keyed by the unit's
     name, its static functions belong to it, and its compatibility exclusions
@@ -840,13 +871,10 @@ def _unit_graph(name: str, unit: ExtractedUnit,
     released when this returns; only its function bodies stay in the part.
     """
     program = _Program()
-    program.add_unit(name, verified_ast(unit, diagnostic_tools))
+    program.add_unit(name, ast)
     # Bind the certificate's AST declaration ID again to the graph's linkage
     # identity; an external declaration remains excluded across translation
     # units once the parts merge, before any traversal.
-    if _sha(unit.receipt) != unit.sha256:
-        raise CoverageFailure("extraction receipt changed")
-    exclusions = json.loads(unit.receipt.read_text()).get("compatibilityExclusions")
     if not isinstance(exclusions, list):
         raise CoverageFailure("invalid compatibility exclusion list")
     for excluded in exclusions:
@@ -862,11 +890,26 @@ def _unit_graph(name: str, unit: ExtractedUnit,
     return program
 
 
+def _unit_graph(name: str, unit: ExtractedUnit,
+                diagnostic_tools: DiagnosticTools | None) -> _Program:
+    """Verify one unit's stored evidence and build its graph part from it."""
+    ast = verified_ast(unit, diagnostic_tools)
+    if _sha(unit.receipt) != unit.sha256:
+        raise CoverageFailure("extraction receipt changed")
+    return _graph_part(name, ast, json.loads(unit.receipt.read_text()).get("compatibilityExclusions"))
+
+
 def prove_interval(units: dict[str, ExtractedUnit], *, begin: str, end: str,
                    forbidden: set[str], reviewed_leaves: set[str],
                    diagnostic_tools: DiagnosticTools | None = None,
                    workers: int = 1) -> dict[str, object]:
     """Prove only the supplied units; reviewed leaf semantics remain caller-owned.
+
+    A unit whose extraction already built its graph part under the same name
+    supplies that part. Its stored files are not read again here, so a caller
+    that passes such units must compare every file with its recorded hash before
+    it reports success; build_terrain_coverage does that right after this call.
+    Every other unit is verified and loaded from its evidence.
 
     Verifying a unit and loading its syntax tree (a Caxecraft unit's tree is
     tens of megabytes of JSON) is independent per unit, so with workers > 1 it
@@ -877,9 +920,13 @@ def prove_interval(units: dict[str, ExtractedUnit], *, begin: str, end: str,
     _require_workers(workers, "proof")
     if diagnostic_tools is not None:
         diagnostic_tools.verify()
+    parts = {name: unit.graph[1] for name, unit in units.items()
+             if unit.graph is not None and unit.graph[0] == name}
+    missing = [(name, unit) for name, unit in units.items() if name not in parts]
+    parts.update(zip((name for name, _ in missing), _run_in_order(
+        _unit_graph, [((name, unit, diagnostic_tools), {}) for name, unit in missing],
+        workers=workers, purpose="proof"), strict=True))
     program = _Program()
-    for part in _run_in_order(_unit_graph, [((name, unit, diagnostic_tools), {})
-                                            for name, unit in units.items()],
-                              workers=workers, purpose="proof"):
-        program.merge(part)
+    for name in units:
+        program.merge(parts[name])
     return program.prove(begin, end, forbidden, reviewed_leaves)

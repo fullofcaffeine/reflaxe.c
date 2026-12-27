@@ -1,0 +1,41 @@
+PILOSCRIPT 1
+name creative-fly
+frames 122
+allow flight
+
+# The title screen starts on Creative. The sentence below the logo says how to fly.
+checkpoint 0 capture title-selection
+expect 0 mode creative
+
+# Look at the Adventure and come back, as a child does who is still choosing.
+action 1 menu-next
+action 2 menu-confirm
+checkpoint 2 capture campaign-selection
+expect 2 screen campaign
+action 3 pause
+action 4 menu-next
+action 5 menu-next
+expect 5 mode creative
+action 6 menu-confirm
+checkpoint 6 capture level-selection
+expect 6 screen playing
+expect 7 position 16,5,16
+
+# Turn around, as in the run journey: the meadow behind the player is flat and empty.
+hold 7 69 turn-left
+
+# Jump twice within eight ticks, and then rise while going forward: 13 ticks go up
+# 3.25 blocks and forward 5.2 blocks. A jump would go forward only 2.6 blocks.
+action 70 jump
+action 72 jump
+hold 73 85 forward-rise
+expect 86 position 16,9,21
+
+# Without a wish the player stays in the air.
+expect 94 position 16,9,21
+checkpoint 94 capture final
+
+# Go down to the grass. That ends the flight.
+hold 95 114 descend
+expect 118 position 16,5,21
+end

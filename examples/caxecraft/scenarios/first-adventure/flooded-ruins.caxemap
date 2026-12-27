@@ -52,7 +52,7 @@ locale es-mx
   message attack_hit "GOLPE DE COBRE"
   message berry_stack_full "NO CABEN MÁS BAYAS: USA UNA PRIMERO"
   message block_stack_full "NO CABEN MÁS BLOQUES: USA UNO PRIMERO"
-  message enemy_alert "FUEGO FATUO ALERTA"
+  message enemy_alert "FUEGO FATUO A LA VISTA"
   message enemy_dropped_items "EL FUEGO FATUO SOLTÓ UNA LINTERNA"
   message enemy_hit_warning "VIENE UN ATAQUE: ESQUIVA"
   message enemy_windup "EL FUEGO FATUO SE PREPARA: ESQUIVA"

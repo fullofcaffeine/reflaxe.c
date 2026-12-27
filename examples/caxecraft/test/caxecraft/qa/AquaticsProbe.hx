@@ -24,10 +24,17 @@ import caxecraft.domain.Aquatics.observe;
 import caxecraft.domain.Aquatics.profile;
 import caxecraft.domain.Aquatics.start as startAquatics;
 import caxecraft.domain.Aquatics.step as stepAquatics;
+import caxecraft.domain.Aquatics.stepWithCollisions as stepAquaticsWithCollisions;
 import caxecraft.domain.AquaticMedium;
 import caxecraft.domain.PlayerAgent.bind as bindPlayer;
 import caxecraft.domain.CharacterPhysics.body as createPlayer;
 import caxecraft.domain.CharacterBody;
+import caxecraft.domain.CharacterIntent;
+import caxecraft.domain.CharacterPhysics.canClimbOutWithCollisions;
+import caxecraft.domain.DynamicCollisionBox;
+import caxecraft.domain.BlockKind;
+import caxecraft.domain.WaterCellCodec.encodeFlow;
+import caxecraft.domain.WaterCellCodec.sourceCode;
 import caxecraft.domain.WaterSimulation;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldCells;
@@ -204,10 +211,146 @@ function selfCheck():Int {
 	final waterResult = runningAndWaterCheck(cells, view, enhanced);
 	if (waterResult != 0)
 		return 130 + waterResult;
+	final climbResult = climbOutCheck(cells, view, basic);
+	if (climbResult != 0)
+		return 160 + climbResult;
 	final signResult = runningSignCheck(view, enhanced);
 	if (signResult != 0)
 		return 140 + signResult;
 	return 0;
+}
+
+/**
+	Prove that a swimmer leaves the water at an edge one block above it, and only there.
+
+	The deep pool fills the cells 7 to 9 up to height 3. A wall round it has its top at
+	height 4. The basic player has no suit, because a child falls in before the suit is
+	found. Every case starts below the surface and holds its keys for four seconds.
+**/
+private function climbOutCheck(cells:WorldCells, view:WorldView, capability:AquaticProfile):Int {
+	final up = aquaticInput(0.0, 0.0, true, false);
+	buildPoolWall(cells, 3, true);
+	// All four sides, and a corner, where the player pushes against two walls at once.
+	if (!climbsOut(view, capability, aquaticInput(-1.0, 0.0, true, false))
+		|| !climbsOut(view, capability, aquaticInput(1.0, 0.0, true, false))
+		|| !climbsOut(view, capability, aquaticInput(0.0, -1.0, true, false))
+		|| !climbsOut(view, capability, aquaticInput(0.0, 1.0, true, false))
+		|| !climbsOut(view, capability, aquaticInput(1.0, 1.0, true, false)))
+		return 1;
+	// The push alone and the jump alone do not climb.
+	if (climbsOut(view, capability, up) || climbsOut(view, capability, aquaticInput(-1.0, 0.0, false, false)))
+		return 2;
+	// Moving water at the top does not fill its cell, but it still carries the swimmer.
+	final water = new WaterSimulation();
+	water.resetPending();
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 2, 8)), encodeFlow(1, false));
+	if (!climbsOut(view, capability, aquaticInput(-1.0, 0.0, true, false)))
+		return 3;
+	water.placeSource(cells, World.coord(7, 2, 8));
+	// A thin layer of moving water above the pool raises the surface by less than a block.
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), encodeFlow(5, false));
+	if (!climbsOut(view, capability, aquaticInput(-1.0, 0.0, true, false)))
+		return 7;
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), 0);
+	// An edge at the surface itself: the pool is one block higher and level with its wall.
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), sourceCode());
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(8, 3, 8)), sourceCode());
+	if (!climbsOut(view, capability, aquaticInput(-1.0, 0.0, true, false)))
+		return 8;
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), 0);
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(8, 3, 8)), 0);
+	// A ceiling above the edge leaves no room for the body.
+	World.replace(cells, World.coord(6, 5, 8), BlockKind.Stone);
+	if (climbsOut(view, capability, aquaticInput(-1.0, 0.0, true, false)))
+		return 4;
+	World.replace(cells, World.coord(6, 5, 8), BlockKind.Air);
+	// A closed gate on the edge is a solid object, not a block, and also stops the climb.
+	final gate:DynamicCollisionBox = {
+		minimumX: 6.0,
+		maximumX: 7.0,
+		minimumY: 4.0,
+		maximumY: 6.0,
+		minimumZ: 8.0,
+		maximumZ: 9.0
+	};
+	final beside = createPlayer(7.32, 2.2, 8.5);
+	if (!canClimbOutWithCollisions(view, [], beside, 4.0, -1.0, 0.0) || canClimbOutWithCollisions(view, [gate], beside, 4.0, -1.0, 0.0))
+		return 6;
+	// A wall of two blocks stays a wall. A thin layer of moving water lifts the player,
+	// so each layer that is lower than seven eighths must still be too low.
+	buildPoolWall(cells, 1, true);
+	buildPoolWall(cells, 2, true);
+	buildPoolWall(cells, 4, true);
+	if (passesHighWall(cells, view, capability, []) || passesHighWall(cells, view, enhancedProfile(), []))
+		return 5;
+	buildPoolWall(cells, 4, false);
+	// The same for a closed gate of two blocks on a bank that is level with the pool.
+	buildPoolWall(cells, 3, false);
+	final highGate:DynamicCollisionBox = {
+		minimumX: 6.0,
+		maximumX: 7.0,
+		minimumY: 3.0,
+		maximumY: 5.0,
+		minimumZ: 5.0,
+		maximumZ: 12.0
+	};
+	final passed = passesHighWall(cells, view, capability, [highGate]) || passesHighWall(cells, view, enhancedProfile(), [highGate]);
+	buildPoolWall(cells, 2, false);
+	buildPoolWall(cells, 1, false);
+	return passed ? 9 : 0;
+}
+
+/** Swim from the middle of the deep pool and tell whether the player stands on its wall. */
+private function climbsOut(view:WorldView, capability:AquaticProfile, intent:CharacterIntent):Bool {
+	var now = stepAquatics(view, createPlayer(8.5, 1.2, 8.5), startAquatics(capability), intent, capability);
+	var ticks = 1;
+	while (ticks < 80) {
+		if (now.body.grounded && now.body.y >= 4.0)
+			return true;
+		now = stepAquatics(view, now.body, now.aquatic, intent, capability);
+		ticks++;
+	}
+	return false;
+}
+
+/**
+	Swim at the west wall below each thin layer of moving water, and tell whether one lets the player pass.
+
+	The wall or gate has its top at height 5, two blocks above the still pool. The body
+	also gets past it when it reaches the ground behind, west of x 6.
+**/
+private function passesHighWall(cells:WorldCells, view:WorldView, capability:AquaticProfile, solids:Array<DynamicCollisionBox>):Bool {
+	final intent = aquaticInput(-1.0, 0.0, true, false);
+	var passed = false;
+	for (level in 1...8) {
+		// Level one is seven eighths high: with it, the wall is one block above the water.
+		// The still pool without a layer takes its place in this loop.
+		final code = level == 1 ? 0 : encodeFlow(level, false);
+		WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), code);
+		WorldStorage.writeCode(cells, World.indexOf(World.coord(8, 3, 8)), code);
+		var now = stepAquaticsWithCollisions(view, solids, createPlayer(8.5, 1.2, 8.5), startAquatics(capability), intent, capability);
+		for (_ in 0...200) {
+			passed = passed || now.body.x < 6.6 || now.body.y >= 5.0;
+			now = stepAquaticsWithCollisions(view, solids, now.body, now.aquatic, intent, capability);
+		}
+	}
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(7, 3, 8)), 0);
+	WorldStorage.writeCode(cells, World.indexOf(World.coord(8, 3, 8)), 0);
+	return passed;
+}
+
+/** Put one layer of wall around the deep pool, or take it away. */
+private function buildPoolWall(cells:WorldCells, y:Int, closed:Bool):Void {
+	var z = 5;
+	while (z <= 11) {
+		var x = 5;
+		while (x <= 11) {
+			if (x < 7 || x > 9 || z < 7 || z > 9)
+				World.replace(cells, World.coord(x, y, z), closed ? BlockKind.Stone : BlockKind.Air);
+			x++;
+		}
+		z++;
+	}
 }
 
 /**

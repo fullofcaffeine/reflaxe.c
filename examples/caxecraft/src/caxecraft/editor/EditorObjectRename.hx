@@ -76,6 +76,33 @@ function renameScenarioObject(scenario:Scenario, before:ScenarioId, after:Scenar
 	};
 }
 
+/**
+	Return the new name of a thing when one step of the history only gave it another name.
+
+	`before` and `after` hold the names of all things around the step. Their order does
+	not matter: the editor keeps new things last, but a saved draft is sorted by name.
+	Null means that the chosen thing kept its name, or that the step did something else.
+**/
+function renamedObject(chosen:ScenarioId, before:Array<ScenarioId>, after:Array<ScenarioId>):Null<ScenarioId> {
+	if (before.length != after.length || hasName(after, chosen))
+		return null;
+	var found:Null<ScenarioId> = null;
+	for (name in after)
+		if (!hasName(before, name)) {
+			if (found != null)
+				return null;
+			found = name;
+		}
+	return found;
+}
+
+private function hasName(names:Array<ScenarioId>, wanted:ScenarioId):Bool {
+	for (name in names)
+		if (name.text() == wanted.text())
+			return true;
+	return false;
+}
+
 private function renameSequence(sequence:FlowSequence, before:ScenarioId, after:ScenarioId):FlowSequence
 	return {
 		id: sequence.id,

@@ -1,5 +1,7 @@
 package caxecraft.app;
 
+import caxecraft.app.EditorPlate.EditorCardTab;
+import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPointer.contains;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
@@ -61,11 +63,13 @@ typedef EditorLayout = {
 	/** Largest room for Ivvy's sentence. The drawn bubble is only as large as the text. */
 	final sentence:HudTextBox;
 
-	/** Room for the details at the right side, above the row of blocks. */
+	/**
+	 * Plate at the right side; see `EditorPlate`. It reaches down to the workbench.
+	 *
+	 * The row of blocks also uses this place. Only one of both can show, because the
+	 * plate belongs to the Hand.
+	 */
 	final details:HudRectangle;
-
-	/** The same down to the workbench, for the time without that row; see `editorDetailsArea`. */
-	final tallDetails:HudRectangle;
 
 	/** Size of ordinary letters on buttons. */
 	final textSize:Int;
@@ -131,34 +135,21 @@ typedef EditorWorldCover = {
 /** What decides which control lies under the pointer, compared from frame to frame. */
 typedef EditorPicture = {
 	final panel:EditorOpenPanel;
-	final detailsShown:Bool;
 
-	/** Row of the chosen thing in the world list, or -1 while nothing or a place is chosen. */
+	/** Page of the plate at the right side. */
+	final page:EditorPlatePage;
+
+	/** Side of the card. */
+	final tab:EditorCardTab;
+
+	/** Position of the chosen thing among all things, or -1 while nothing or a place is chosen. */
 	final chosen:Int;
 
 	/** True while a place is chosen. Its rows push down everything below them. */
 	final placeChosen:Bool;
 
-	/** Rule cards of the chosen thing, or -1 while More Details is closed; see `flowCardCount`. */
+	/** Rule cards of the chosen thing, or -1 while its rules do not show; see `flowCardCount`. */
 	final cards:Int;
-}
-
-/** Heights of the rows in the details of one chosen thing, from the top of the plate. */
-typedef EditorDetailsRows = {
-	final name:Int;
-	final place:Int;
-	final move:Int;
-
-	/** Row that turns the thing, or -1 for a thing without a front. */
-	final turn:Int;
-
-	/** Row that changes the size of a trigger, or -1 for all other things. */
-	final resize:Int;
-
-	final actions:Int;
-
-	/** First free row below the actions. */
-	final after:Int;
 }
 
 /** Places of the question about unsaved work. */
@@ -239,7 +230,8 @@ function editorLayout(width:Int, height:Int, millimetre:Float = 0.0):EditorLayou
 	final ivvySize = compact ? 58 : 84;
 	final ivvy = area(margin, margin + play.height + (compact ? 4 : 10), ivvySize, ivvySize);
 	final detailsTop = margin + play.height + gap;
-	final details = area(width - margin - 270, detailsTop, 270, strip.y - detailsTop - gap);
+	final detailsWidth = compact ? 270 : 340;
+	final details = area(width - margin - detailsWidth, detailsTop, detailsWidth, bench.y - detailsTop - gap);
 	final sentenceLeft = right(ivvy) + (compact ? 22 : 30);
 	final sentence = textBox(sentenceLeft, ivvy.y + (compact ? 12 : 18), atMost(760, details.x - sentenceLeft - gap * 2), compact ? 84 : 78,
 		compact ? 16 : 20, compact ? 21 : 26, false);
@@ -264,7 +256,6 @@ function editorLayout(width:Int, height:Int, millimetre:Float = 0.0):EditorLayou
 		ivvy: ivvy,
 		sentence: sentence,
 		details: details,
-		tallDetails: area(details.x, detailsTop, details.width, bench.y - detailsTop - gap),
 		textSize: compact ? 16 : 20,
 		slack: atLeast(compact ? 8 : 12, pixels(millimetre, 1.5))
 	};
@@ -408,75 +399,24 @@ function editorOpenPanel(facts:EditorPanelFacts):EditorOpenPanel
 /**
  * Say if other controls can lie under the pointer now than in the frame before.
  *
- * The list of raygui works at the press, but its buttons work at the release,
- * wherever the press began. So one click on a name could choose a thing and then
- * delete it, because the buttons of that thing push the list away. A double click
- * can hit a moved button in the same way. The pointer rests after each such change.
+ * The buttons of raygui work at the release, wherever the press began. So one click
+ * could open a page and then press a button of that page. A double click can hit a
+ * moved button in the same way. The pointer rests after each such change.
  *
  * The number of cards notices every reason for a change: an edit, Undo, or a removed
- * card. The place where the drawn rows end would not do. It stays the same when
- * another card moves up from below the end of the plate. It also differs for one
- * frame after each edit, because the drawing stops there. A thing that only moves,
- * or a rule with another priority, changes nothing here, so quick clicks on their
- * buttons still count.
+ * card. A thing that only moves, or a rule with another priority, changes nothing
+ * here, so quick clicks on their buttons still count. The same holds for the two
+ * buttons that turn the parts of a page: they stay at their place, and all other
+ * controls of the page lie outside them.
  */
 function editorPictureChanged(before:EditorPicture, now:EditorPicture):Bool
 	return before.panel != now.panel
-		|| before.detailsShown != now.detailsShown
-		|| (now.detailsShown && (before.chosen != now.chosen || before.placeChosen != now.placeChosen || before.cards != now.cards));
-
-/** Place the rows of the details, so that all of them fit in the smallest window. */
-function editorDetailsRows(layout:EditorLayout, turns:Bool, resizes:Bool):EditorDetailsRows {
-	final small = layout.compact;
-	final name = small ? 36 : 42;
-	final place = name + (small ? 34 : 38);
-	final move = place + (small ? 24 : 32);
-	final step = small ? 30 : 34;
-	final afterMove = move + step;
-	final afterTurn = afterMove + (turns ? step : 0);
-	final actions = afterTurn + (resizes ? step : 0);
-	return {
-		name: name,
-		place: place,
-		move: move,
-		turn: turns ? afterMove : -1,
-		resize: resizes ? afterTurn : -1,
-		actions: actions,
-		after: actions + (small ? 34 : 38)
-	};
-}
-
-/**
- * Return the room of the details in this frame.
- *
- * The rule cards need every free row. So the details stop above the row of blocks
- * only while that row, or the plate with the keys of the Hand, is really there.
- */
-function editorDetailsArea(layout:EditorLayout, stripShown:Bool):HudRectangle
-	return stripShown ? layout.details : layout.tallDetails;
-
-/** Height of the row with the exact size of a thing, which More Details adds. */
-final DETAILS_SIZE_ROW:Int = 28;
-
-/** Height of the button that connects a zone with another thing. */
-final DETAILS_CONNECT_ROW:Int = 38;
-
-/** Height of the name of one rule. */
-final DETAILS_RULE_NAME_ROW:Int = 20;
-
-/** Height of the row that says how often and how early a rule runs. */
-final DETAILS_RULE_POLICY_ROW:Int = 28;
-
-/** Height of one WHEN, IF, or DO card with its buttons. */
-final DETAILS_RULE_CARD_ROW:Int = 34;
-
-/** Return the end of the button that connects a zone, counted from the top of the plate. */
-function editorConnectEnd(rows:EditorDetailsRows):Int
-	return rows.after + DETAILS_SIZE_ROW + DETAILS_CONNECT_ROW;
-
-/** Return the end of the first rule of a zone in More Details, counted from the top of the plate. */
-function editorFirstRuleEnd(rows:EditorDetailsRows, cards:Int):Int
-	return editorConnectEnd(rows) + DETAILS_RULE_NAME_ROW + DETAILS_RULE_POLICY_ROW + DETAILS_RULE_CARD_ROW * cards;
+		|| before.page != now.page
+		|| (now.page != NoPage
+			&& (before.tab != now.tab
+				|| before.chosen != now.chosen
+				|| before.placeChosen != now.placeChosen
+				|| before.cards != now.cards));
 
 /**
  * Say if a press at one point belongs to the world and not to a control.
@@ -490,7 +430,7 @@ function worldOwnsPoint(layout:EditorLayout, x:Int, y:Int, cover:EditorWorldCove
 		|| !contains(layout.world, x, y)
 		|| contains(layout.ivvy, x, y)
 		|| (bubble != null && contains(bubble, x, y))
-		|| (cover.detailsShown && contains(editorDetailsArea(layout, cover.stripShown), x, y)))
+		|| (cover.detailsShown && contains(layout.details, x, y)))
 		return false;
 	for (target in mainFocusOrder()) {
 		final place = editorMainArea(layout, target);

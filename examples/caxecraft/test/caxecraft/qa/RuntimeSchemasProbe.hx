@@ -37,6 +37,7 @@ import caxecraft.gameplay.ItemUse;
 import caxecraft.input.ControlPrompts.ControlPromptDevice;
 import caxecraft.input.ControlPrompts.capturePromptMessage;
 import caxecraft.input.ControlPrompts.controlsMessage;
+import caxecraft.input.ControlPrompts.flightControlsMessage;
 import caxecraft.input.ControlPrompts.waterControlsMessage;
 import caxecraft.input.ControlPrompts.conversationHelpMessage;
 import caxecraft.input.ControlPrompts.gamepadInteractionPrompt;
@@ -367,6 +368,8 @@ function selfCheck():Int {
 		return 8;
 	if (controlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.Controls
 		|| controlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsGamepad
+		|| flightControlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.ControlsFlight
+		|| flightControlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsFlightGamepad
 		|| waterControlsMessage(ControlPromptDevice.KeyboardMouse) != UiMessage.ControlsWater
 		|| waterControlsMessage(ControlPromptDevice.Gamepad) != UiMessage.ControlsWaterGamepad
 		|| menuInstructionsMessage(ControlPromptDevice.Gamepad) != UiMessage.MenuInstructionsGamepad

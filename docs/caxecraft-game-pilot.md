@@ -129,10 +129,23 @@ key alone, for a player who stands still:
 npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/run.piloscript
 ```
 
-Three more journeys use a small level with a faulty rule and a damaged next level.
-They prove message, pause, menu, restart, and the warning about a Creative building in
-the real program. They need a built game. They refuse an older one, and one that was
-built with another PATH or compiler; the refusal names the cause:
+`pilots/creative-fly.piloscript` flies in Creative. `fly` is the Piloscript action for the
+button that starts and ends a flight; two `jump` actions with at most eight ticks between
+them do the same. A flying player answers `rise`, `forward-rise`, `descend`, and
+`forward-descend`. A recording flies only with the record `allow flight` after `frames`.
+Older recordings do not have it, so they stay on the ground and keep their old results.
+In a live agent session each request needs the record; one without it ends the flight:
+
+```sh
+npm run caxecraft:play -- --pilot adventure-journey --piloscript pilots/creative-fly.piloscript
+```
+
+Six more journeys use small levels with a faulty rule, a damaged next level, or two
+enemies. They prove message, pause, menu, restart, the question before a building is
+erased, the return after a defeat with a question in between, and the sign at an exit in
+Creative, in the real program.
+They need a built game. They refuse an older one, and one that was built with another
+PATH or compiler; the refusal names the cause:
 
 ```sh
 npm run caxecraft:play -- --pilot adventure-journey --raylib-configuration memory-software
@@ -461,9 +474,9 @@ in Python. The files are independent, so `play.py` extracts them in up to
 four worker processes (`TERRAIN_COVERAGE_MAX_WORKERS`; fewer when fewer CPUs
 are available). Every file still gets the same checks and its own evidence
 folder, and results and the first failure are reported in source order. The
-call walk then starts a second pool of up to four workers to re-verify each
-file's evidence and load its syntax tree into that file's part of the call
-graph; the parts merge in source order and the walk itself runs once. The
+same worker builds the file's part of the call graph from the syntax tree it
+just certified. The parts merge in source order and the walk itself runs once.
+Every stored file is then compared with its recorded hash. The
 coverage receipt records
 the worker count and the extraction and walk times, and the run prints one
 line with them.
@@ -667,6 +680,13 @@ Add `inspect-radius 0` through `inspect-radius 6` to a request for a smaller or
 larger floor list. The radius remains bounded and never requests the complete
 world. Use `action 0 quit` in the final batch to close the game through its
 normal input path.
+
+In Pause and in a question, `menu-next` chooses the other button and `menu-confirm`
+presses the chosen one. The first button is the safe one and is chosen first. `pause`
+and `capture` give the safe answer. The events of an observation name an open question:
+`question:leave-level`, `question:close-game`, or `question:erase-building`. Its second
+answer works after eight frames. `ask-close` is the letter Q, which asks first; `quit`
+never asks. The event `defeat-panel` means that the player can return with `interact`.
 
 In My Worlds and the editor, `menu-next` moves to the next control,
 `menu-confirm` presses it, and `pause` goes back. On the title and in My Worlds,
