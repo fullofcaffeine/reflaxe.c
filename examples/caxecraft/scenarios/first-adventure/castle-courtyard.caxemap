@@ -73,6 +73,13 @@ locale es-mx
 end locale
 title message scenario_title
 mode adventure
+environment voxel-horizon
+  sky 150 160 165
+  sun none
+  clouds 3 350 3301
+  edges north south east west
+  continue-water false
+end environment
 world 32 16 32
 palette 0 caxecraft:air
 palette 1 caxecraft:bedrock
@@ -91,19 +98,76 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 2
+  run 8 2
+  run 9 18
+  run 8 7
+  run 9 1
+  run 0 2
+  run 9 1
+  run 8 2
+  run 9 18
+  run 8 8
+  run 9 1
+  run 0 2
+  run 9 1
+  run 8 1
+  run 9 7
+  run 0 4
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 3
+  run 8 8
+  run 9 1
+  run 0 2
+  run 9 2
+  run 0 3
+  run 9 1
+  run 0 16
+  run 8 3
+  run 0 230
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 254
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 8 1
@@ -117,11 +181,28 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 6
   run 0 18
   run 9 6
-  run 0 321
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 31
+  run 9 1
+  run 0 225
   run 1 32
-  run 9 143
+  run 9 96
+  run 8 1
+  run 9 30
+  run 8 1
+  run 0 1
+  run 9 14
   run 0 3
-  run 9 21
+  run 9 13
+  run 0 1
+  run 9 7
   run 0 7
   run 9 1
   run 0 3
@@ -152,9 +233,16 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 160
   run 1 32
-  run 9 143
+  run 9 96
+  run 8 1
+  run 9 30
+  run 8 1
+  run 0 1
+  run 9 14
   run 0 3
-  run 9 21
+  run 9 13
+  run 0 1
+  run 9 7
   run 0 7
   run 9 1
   run 0 3
@@ -191,9 +279,16 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 173
   run 1 32
-  run 9 143
+  run 9 96
+  run 8 1
+  run 9 30
+  run 8 1
+  run 0 1
+  run 9 14
   run 0 3
-  run 9 29
+  run 9 13
+  run 0 1
+  run 9 15
   run 0 3
   run 9 29
   run 0 3
@@ -224,9 +319,12 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 160
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 6
   run 0 18
@@ -241,19 +339,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 6
   run 0 18
   run 9 6
-  run 0 3
-  run 9 5
+  run 0 2
+  run 9 6
   run 0 18
-  run 9 5
-  run 0 4
-  run 9 5
+  run 9 6
+  run 0 2
+  run 9 6
   run 0 18
-  run 9 5
-  run 0 194
+  run 9 6
+  run 0 193
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 6
   run 0 18
@@ -270,32 +371,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 6
   run 0 18
   run 9 6
-  run 0 3
-  run 9 5
+  run 0 2
+  run 9 6
   run 0 18
-  run 9 5
-  run 0 194
-  run 1 32
-  run 9 110
-  run 5 5
-  run 9 13
-  run 0 1
-  run 9 2
-  run 0 26
-  run 9 2
+  run 9 6
   run 0 2
-  run 9 2
-  run 0 26
-  run 9 2
-  run 0 2
-  run 9 2
-  run 0 26
-  run 9 2
-  run 0 257
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 2
   run 0 26
@@ -312,11 +403,50 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 28
   run 9 1
-  run 0 225
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
+  run 0 1
+  run 9 2
+  run 0 26
+  run 9 2
+  run 0 2
+  run 9 2
+  run 0 26
+  run 9 2
+  run 0 2
+  run 9 2
+  run 0 26
+  run 9 2
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
+  run 1 32
+  run 9 96
+  run 8 1
+  run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 2
   run 0 1
@@ -331,11 +461,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 2
   run 0 26
   run 9 2
-  run 0 257
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 2
   run 0 1
@@ -354,30 +495,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 28
   run 9 1
-  run 0 225
-  run 1 32
-  run 9 110
-  run 5 5
-  run 9 13
-  run 0 1
-  run 9 2
-  run 0 1
+  run 0 2
   run 9 1
-  run 0 24
-  run 9 2
+  run 0 28
+  run 9 1
   run 0 2
-  run 9 2
-  run 0 26
-  run 9 2
-  run 0 2
-  run 9 2
-  run 0 26
-  run 9 2
-  run 0 257
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 2
   run 0 1
@@ -396,11 +529,52 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 28
   run 9 1
-  run 0 225
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
+  run 0 1
+  run 9 2
+  run 0 1
+  run 9 1
+  run 0 24
+  run 9 2
+  run 0 2
+  run 9 2
+  run 0 26
+  run 9 2
+  run 0 2
+  run 9 2
+  run 0 26
+  run 9 2
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
+  run 1 32
+  run 9 96
+  run 8 1
+  run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 2
   run 0 1
@@ -415,11 +589,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 2
   run 0 26
   run 9 2
-  run 0 257
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 193
   run 1 32
-  run 9 102
+  run 9 96
+  run 8 1
+  run 9 5
   run 5 21
-  run 9 5
+  run 9 4
+  run 8 1
   run 0 1
   run 9 2
   run 0 26
@@ -436,11 +621,22 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 28
   run 9 1
-  run 0 225
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 103
+  run 9 96
+  run 8 1
+  run 9 6
   run 5 18
-  run 9 7
+  run 9 6
+  run 8 1
   run 0 1
   run 9 6
   run 0 18
@@ -453,11 +649,26 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 2
   run 0 26
   run 9 2
-  run 0 257
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 103
+  run 9 96
+  run 8 1
+  run 9 6
   run 5 18
-  run 9 7
+  run 9 6
+  run 8 1
   run 0 1
   run 9 6
   run 0 18
@@ -486,15 +697,26 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 4
   run 0 7
   run 9 1
-  run 0 11
+  run 0 2
+  run 9 1
+  run 0 8
   run 9 4
   run 0 5
   run 9 4
-  run 0 201
+  run 0 7
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 110
-  run 5 5
+  run 9 96
+  run 8 1
   run 9 13
+  run 5 5
+  run 9 12
+  run 8 1
   run 0 1
   run 9 6
   run 0 18
@@ -515,23 +737,42 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 4
   run 0 6
   run 9 2
-  run 0 11
+  run 0 2
+  run 9 1
+  run 0 8
   run 9 4
   run 0 5
   run 9 4
-  run 0 19
+  run 0 7
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 8
   run 9 4
   run 0 5
   run 9 4
-  run 0 201
+  run 0 7
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
-  run 9 109
+  run 9 96
+  run 8 1
+  run 9 12
   run 8 1
   run 5 5
   run 8 1
-  run 9 25
+  run 9 11
+  run 8 1
+  run 0 1
+  run 9 12
   run 0 7
-  run 9 26
+  run 9 11
+  run 0 1
+  run 9 14
   run 0 5
   run 9 27
   run 0 5
@@ -554,48 +795,66 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 1
   run 9 2
-  run 0 10
+  run 0 1
+  run 9 1
+  run 0 8
   run 9 4
   run 0 5
   run 9 4
-  run 0 40
+  run 0 7
   run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 2
   run 0 160
   run 1 32
-  run 9 109
+  run 9 96
+  run 8 1
+  run 9 12
   run 8 1
   run 5 5
   run 8 1
-  run 9 25
+  run 9 11
+  run 8 1
+  run 0 1
+  run 9 12
   run 0 7
-  run 9 13
-  run 0 2
-  run 5 7
-  run 9 4
-  run 0 5
-  run 9 4
-  run 5 7
+  run 9 11
   run 0 1
   run 9 2
-  run 0 9
+  run 0 1
+  run 5 7
   run 9 4
   run 0 5
   run 9 4
+  run 5 7
+  run 9 4
   run 0 8
+  run 9 4
+  run 0 5
+  run 9 4
+  run 0 7
+  run 9 4
+  run 0 8
+  run 9 4
+  run 0 5
+  run 9 4
+  run 0 7
   run 9 2
-  run 0 9
-  run 9 4
-  run 0 5
-  run 9 4
+  run 0 1
+  run 9 1
   run 0 8
-  run 9 1
-  run 0 10
   run 9 4
   run 0 5
   run 9 4
-  run 0 9
+  run 0 7
   run 9 1
-  run 0 191
+  run 0 1
+  run 9 2
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
   run 9 96
   run 8 1
@@ -611,91 +870,259 @@ chunk world.castle-shaped 0 0 0 32 16 32
   run 9 1
   run 0 5
   run 9 6
+  run 0 2
+  run 9 1
+  run 0 1
+  run 9 7
+  run 0 13
+  run 9 8
+  run 0 2
+  run 9 1
+  run 0 1
+  run 9 7
+  run 0 13
+  run 9 8
+  run 0 2
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 13
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 2
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
+  run 1 32
+  run 9 96
+  run 8 5
+  run 5 23
+  run 8 4
+  run 0 1
+  run 9 1
+  run 0 5
+  run 9 1
+  run 0 5
+  run 9 1
+  run 0 5
+  run 9 1
+  run 0 5
+  run 9 1
   run 0 4
-  run 9 7
-  run 0 13
-  run 9 7
-  run 0 5
-  run 9 7
-  run 0 13
-  run 9 7
-  run 0 5
   run 9 1
-  run 0 1
+  run 0 2
   run 9 1
-  run 0 1
+  run 0 28
   run 9 1
-  run 0 1
+  run 0 2
   run 9 1
-  run 0 13
+  run 0 28
   run 9 1
-  run 0 1
+  run 0 2
   run 9 1
-  run 0 1
+  run 0 28
   run 9 1
-  run 0 1
+  run 0 2
   run 9 1
-  run 0 226
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
   run 9 96
   run 8 5
   run 5 23
   run 8 4
-  run 0 7
+  run 0 1
   run 9 1
   run 0 5
-  run 9 1
-  run 0 5
-  run 9 1
-  run 0 5
-  run 9 1
-  run 0 326
-  run 1 32
-  run 9 96
-  run 8 5
-  run 5 23
-  run 8 4
-  run 0 7
   run 9 7
   run 0 5
   run 9 7
-  run 0 326
+  run 0 4
+  run 9 1
+  run 0 34
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
   run 9 96
   run 8 5
   run 5 23
   run 8 4
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 161
   run 1 32
   run 9 96
   run 8 5
   run 5 23
   run 8 4
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 34
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 225
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 257
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 2
+  run 9 1
+  run 0 28
+  run 9 1
+  run 0 289
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 1
+  run 9 5
+  run 8 1
+  run 9 4
+  run 8 1
+  run 0 9
+  run 9 1
+  run 8 1
+  run 9 1
+  run 8 2
+  run 9 5
+  run 0 2
+  run 9 4
+  run 8 1
+  run 9 4
+  run 8 1
+  run 9 1
+  run 0 9
+  run 8 1
+  run 9 1
+  run 8 2
+  run 9 6
+  run 0 3
+  run 9 1
+  run 0 1
+  run 8 1
+  run 0 3
+  run 9 1
+  run 0 2
+  run 8 1
+  run 0 10
+  run 8 1
+  run 0 1
+  run 9 1
+  run 0 1
+  run 9 2
+  run 0 1
+  run 9 1
+  run 0 258
   run 1 32
   run 9 96
   run 8 14
   run 5 5
   run 8 13
-  run 0 352
+  run 0 11
+  run 9 6
+  run 8 1
+  run 9 2
+  run 8 1
+  run 9 1
+  run 0 21
+  run 9 5
+  run 8 1
+  run 9 2
+  run 8 1
+  run 9 2
+  run 0 25
+  run 8 1
+  run 0 3
+  run 9 3
+  run 0 266
 end chunk
 fluid castle.moat-east caxecraft:water volume 20 5 23 5 1 2
 fluid castle.moat-west caxecraft:water volume 8 5 23 5 1 2

@@ -79,6 +79,13 @@ locale es-mx
 end locale
 title message scenario_title
 mode adventure
+environment voxel-horizon
+  sky 44 48 66
+  sun none
+  clouds 3 300 4409
+  edges none
+  continue-water false
+end environment
 world 32 16 32
 palette 0 caxecraft:air
 palette 1 caxecraft:bedrock
@@ -91,7 +98,7 @@ chunk chamber.whole 0 0 0 32 16 32
   run 5 10
   run 9 21
   run 5 1
-  run 0 10
+  run 9 10
   run 5 1
   run 9 20
   run 5 1
