@@ -934,6 +934,9 @@ def check_native(
         check_cpp_layout(report, root, requested_toolchain=requested_toolchain)
 
 
+CHECK_SETTLED_FACTS = "reflaxe_c_test_check_settled_enum_facts"
+
+
 def custom_target(
     fixture: Path,
     output: Path,
@@ -945,6 +948,7 @@ def custom_target(
     reverse: bool = False,
     connect: str | None = None,
     report: bool = False,
+    check_facts: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     command = [development_tool("haxe")]
     if connect is not None:
@@ -963,6 +967,8 @@ def custom_target(
         command.extend(["-D", "reflaxe_c_test_reverse_typed_modules"])
     if report:
         command.extend(["-D", "reflaxe_c_static_initialization_report"])
+    if check_facts:
+        command.extend(["-D", CHECK_SETTLED_FACTS])
     if profile == "metal":
         command.extend(["-D", "reflaxe_c_profile=metal"])
     if runtime is not None:
@@ -1223,6 +1229,12 @@ def check_production(*, requested_toolchain: str) -> None:
             raise EnumLoweringFailure(
                 "reversed typed-module discovery changed enum production artifacts"
             )
+        checked = custom_target(
+            POSITIVE, root / "checked", main="EnumFixture", check_facts=True
+        )
+        require_compile_success(checked, "enum production compile with checked facts")
+        if generated_tree(root / "first") != generated_tree(root / "checked"):
+            raise EnumLoweringFailure("checking settled enum facts changed production artifacts")
         check_production_server_determinism(root)
         for relative in ("include/hxc/program.h", "src/program.c"):
             if (root / "first" / relative).read_bytes() != (
@@ -1813,6 +1825,10 @@ def check_recursive_collector_fixture(
         output = root / "generated"
         compiled = custom_target(fixture, output, main="Main")
         require_compile_success(compiled, "recursive collector enum positive compile")
+        checked = custom_target(fixture, root / "checked", main="Main", check_facts=True)
+        require_compile_success(checked, "recursive collector enum compile with checked facts")
+        if generated_tree(output) != generated_tree(root / "checked"):
+            raise EnumLoweringFailure("checking settled enum facts changed recursive collector output")
         project = CFixtureProject(
             "enum-recursive-collector",
             tuple(path.relative_to(output).as_posix() for path in sorted(output.rglob("*.c"))),
@@ -2601,18 +2617,19 @@ def snapshot_report() -> dict[str, object]:
 
 
 def check_provenance_deltas() -> None:
-    """Keep replay source ranges exact when enum history grows across functions."""
-    result = run_bounded_process(
-        [development_tool("haxe"), "-cp", str(FIXTURES / "provenance"),
-         "-cp", str(Path(__file__).parent), "-lib", "reflaxe.c",
-         "--macro", "EnumProvenanceProbe.run()", "-main", "ProvenanceFixture", "--interp"],
-        cwd=ROOT, env=haxe_environment(), check=False, capture_output=True,
-        text=True, timeout=30,
-    )
-    if result.returncode != 0 or result.stdout.strip() != "ENUM_PROVENANCE_DELTA_OK" or result.stderr:
-        raise EnumLoweringFailure(
-            f"enum provenance delta contract failed\n{result.stdout}\n{result.stderr}"
+    """Keep replay source ranges exact and enum facts current, with and without the check."""
+    for defines in ((), ("-D", CHECK_SETTLED_FACTS)):
+        result = run_bounded_process(
+            [development_tool("haxe"), "-cp", str(FIXTURES / "provenance"),
+             "-cp", str(Path(__file__).parent), "-lib", "reflaxe.c", *defines,
+             "--macro", "EnumProvenanceProbe.run()", "-main", "ProvenanceFixture", "--interp"],
+            cwd=ROOT, env=haxe_environment(), check=False, capture_output=True,
+            text=True, timeout=30,
         )
+        if result.returncode != 0 or result.stdout.strip() != "ENUM_PROVENANCE_DELTA_OK" or result.stderr:
+            raise EnumLoweringFailure(
+                f"enum provenance delta contract failed {defines}\n{result.stdout}\n{result.stderr}"
+            )
 
 
 def parse_args(arguments: Iterable[str]) -> argparse.Namespace:

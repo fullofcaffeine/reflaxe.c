@@ -5,14 +5,17 @@ import haxe.macro.Type;
 import reflaxe.c.CompilationContext;
 import reflaxe.c.ir.HxcSourceSpan;
 import reflaxe.c.lowering.CBodyAggregate.CBodyAggregateRegistry;
+import reflaxe.c.lowering.CBodyAggregate.CBodyValueType;
 import reflaxe.c.lowering.CBodyEnum.CBodyEnumRegistry;
 import reflaxe.c.lowering.CBodyEnum.CPreparedBodyEnumInstance;
 import reflaxe.c.lowering.CBodyEmissionError;
+import reflaxe.c.semantics.CPrimitiveTypeMapper;
 #end
 
 /**
 	Checks that function replay receives new enum source ranges without old history.
 	The fixture includes duplicates, a later enum, and mutations of returned arrays.
+	It also checks when the registry may keep the ownership facts of an enum.
 **/
 class EnumProvenanceProbe {
 	#if macro
@@ -61,8 +64,80 @@ class EnumProvenanceProbe {
 			throw new haxe.Exception("invalid provenance position was accepted");
 		checkValueClassification();
 		checkPreparationBoundaries();
+		checkOpenPreparationKeepsFactsUnsettled();
+		checkSettledFacts();
 		Sys.println("ENUM_PROVENANCE_DELTA_OK");
 	}
+
+	/**
+		Do not keep facts that were computed while another enum is open.
+
+		No known Haxe program starts a run at that moment, so this test does it
+		itself: it supplies the function that resolves payload types and asks for all
+		enums from there. The inner enum is complete then, but the outer enum has
+		no constructor yet, so the inner enum does not look recursive. If the registry
+		settled that answer, the inner enum would later contain itself by value.
+	**/
+	static function checkOpenPreparationKeepsFactsUnsettled():Void {
+		var registry:Null<CBodyEnumRegistry> = null;
+		var innerDuringPreparation:Null<Bool> = null;
+		registry = new CBodyEnumRegistry(new CompilationContext(reflaxe.c.CProfile.Portable), (type, position, owner, path, fail, node) -> switch type {
+			case TEnum(reference, parameters):
+				registry.valueType(reference, parameters, position, owner, path, fail, node);
+			case _:
+				for (value in registry.canonicalEnums())
+					if (value.haxePath == "ClosedInnerEnum" && value.complete)
+						innerDuringPreparation = value.recursive;
+				primitive(type);
+		});
+		final outer = prepare(registry, "OpenOuterEnum");
+		if (innerDuringPreparation != false)
+			throw new haxe.Exception("the test no longer asks for enums while the outer enum is open");
+		final inner = outer.cases[0].payload[0].valueType.enumValue();
+		if (inner == null || !inner.recursive || !inner.cases[0].payload[0].indirect || !outer.recursive || !outer.cases[0].payload[0].indirect)
+			throw new haxe.Exception("an enum kept facts from before its outer enum was complete");
+	}
+
+	/**
+		Keep settled facts, and find a change that breaks the rule behind them.
+
+		The deliberate fault moves an array to the collector without the complete
+		pass that must follow. An ordinary build keeps the old facts, which proves that
+		it really skips a settled enum. A build with the check define must stop.
+	**/
+	static function checkSettledFacts():Void {
+		final types = new CBodyAggregateRegistry(new CompilationContext(reflaxe.c.CProfile.Portable));
+		final registry = new CBodyEnumRegistry(new CompilationContext(reflaxe.c.CProfile.Portable), types.valueType);
+		final owner = prepare(registry, "ArrayOwnerEnum");
+		if (!owner.managedPayload || owner.collectorPayload)
+			throw new haxe.Exception("array fixture no longer starts with an owned array");
+		final array = owner.cases[0].payload[0].valueType.arrayValue();
+		if (array == null)
+			throw new haxe.Exception("array fixture lost its array payload");
+		array.managedByCollector = true;
+		var stale:Null<String> = null;
+		try {
+			registry.canonicalEnums();
+		} catch (error:CBodyEmissionError) {
+			stale = error.message;
+		}
+		#if reflaxe_c_test_check_settled_enum_facts
+		if (stale == null || stale.indexOf("settled enum facts are stale for ArrayOwnerEnum") < 0)
+			throw new haxe.Exception("the check did not find a stale enum fact: " + stale);
+		#else
+		if (stale != null || !owner.managedPayload || owner.collectorPayload)
+			throw new haxe.Exception("a run computed a settled enum again");
+		if (!registry.recomputePreparedFacts() || owner.managedPayload || !owner.collectorPayload)
+			throw new haxe.Exception("the complete pass skipped a settled enum");
+		#end
+	}
+
+	/** Describe the plain number payload of the open-preparation fixture. */
+	static function primitive(type:Type):CBodyValueType
+		return switch CPrimitiveTypeMapper.map(type, reflaxe.c.CProfile.Portable) {
+			case CTPrimitive(mapping): CBodyValueType.primitive(mapping);
+			case _: throw new haxe.Exception("open-preparation fixture requested an unexpected payload type");
+		};
 
 	/**
 		Reuse completed and recursively discovered enums without skipping validation.

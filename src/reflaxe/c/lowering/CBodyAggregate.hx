@@ -1324,9 +1324,16 @@ class CBodyAggregateRegistry {
 	public function canonicalEnums():Array<CPreparedBodyEnumInstance>
 		return enumRegistry.canonicalEnums();
 
-	/** Remember enum provenance positions before building one function. */
-	public function enumReasonCheckpoint():Map<String, Int>
+	/**
+		Remember enum provenance positions before building one function.
+
+		This visits every enum of the program. The replay report counts each call,
+		so a test notices when a build that cannot replay pays for it.
+	**/
+	public function enumReasonCheckpoint():Map<String, Int> {
+		CBodyFunctionReplayCache.recordEnumReasonScan();
 		return enumRegistry.reasonCheckpoint();
+	}
 
 	/** Return only ranges added by that function, without scanning prior ranges. */
 	public function enumReasonsSince(checkpoint:Map<String, Int>):Map<String, Array<HxcSourceSpan>>

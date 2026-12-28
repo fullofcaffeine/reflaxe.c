@@ -3,6 +3,7 @@ package reflaxe.c.lowering;
 #if (macro || reflaxe_runtime)
 import haxe.crypto.Sha256;
 import haxe.io.Bytes;
+import haxe.macro.Context;
 import haxe.macro.Expr.Position;
 import haxe.macro.Type;
 import haxe.macro.TypeTools;
@@ -118,6 +119,13 @@ class CPreparedBodyEnumInstance {
 
 	/** True after every constructor payload has a prepared ownership shape. */
 	public var complete:Bool = false;
+
+	/**
+		True when the recursion, ownership, and tracing facts below are final for
+		every type that this enum reaches. `CBodyEnumRegistry` owns this mark and
+		explains when it is allowed.
+	**/
+	public var factsSettled:Bool = false;
 
 	public var recursive:Bool = false;
 	public var scopedLifetime:Bool = false;
@@ -372,8 +380,31 @@ class CLoweredBodyEnum {
 	}
 }
 
-/** Request-local concrete-enum discovery, specialization, and recursion planning. */
+/**
+	Request-local concrete-enum discovery, specialization, and recursion planning.
+
+	Each enum has facts such as "does it contain itself?" and "must a copy retain
+	something?". They depend only on the types that the enum reaches. The registry
+	therefore computes them once, when the enum and everything it reaches are
+	complete, and then marks the enum as settled. A later run computes only the
+	enums without that mark. Computing all enums again after each new one made
+	the cost grow with the square of the number of enums.
+
+	Two rules keep a settled fact correct:
+
+	- An enum is marked only while no enum is being prepared. A finished inner enum
+	  can point back to an outer enum whose constructors are not all known yet.
+	- Three stored settings can still change after an enum is found: whether a
+	  record or an optional owns something, and whether an array belongs to the
+	  collector. Only `CBodyAggregateRegistry.completeManagedRepresentations`
+	  changes them, and it calls `recomputePreparedFacts`, which computes every enum.
+
+	`CHECK_DEFINE` tests both rules: each short run is compared with a complete one.
+**/
 class CBodyEnumRegistry {
+	/** Test define: compare the facts after each short run with a complete computation. */
+	public static inline final CHECK_DEFINE = "reflaxe_c_test_check_settled_enum_facts";
+
 	public static inline final MAX_GENERIC_ENUM_SPECIALIZATIONS = CGenericSpecializationContract.MAX_TYPE_SPECIALIZATIONS;
 
 	final context:CompilationContext;
@@ -386,8 +417,10 @@ class CBodyEnumRegistry {
 	final shapeKeysByDigest:Map<String, String> = [];
 	var preparationDepth = 0;
 	var genericSpecializationCount = 0;
+	final checkSettledFacts:Bool;
 
 	public function new(context:CompilationContext, resolveValue:CBodyValueResolver) {
+		checkSettledFacts = Context.defined(CHECK_DEFINE);
 		this.context = context;
 		this.resolveValue = resolveValue;
 	}
@@ -616,7 +649,7 @@ class CBodyEnumRegistry {
 		}
 		preparationDepth--;
 		if (preparationDepth == 0) {
-			recomputeRecursion();
+			computeUnsettledFacts();
 		}
 		return prepared;
 	}
@@ -681,7 +714,7 @@ class CBodyEnumRegistry {
 	}
 
 	public function canonicalEnums():Array<CPreparedBodyEnumInstance> {
-		recomputeRecursion();
+		computeUnsettledFacts();
 		final values = [for (value in byShape) value];
 		values.sort((left, right) -> compareUtf8(left.digest, right.digest));
 		final result:Array<CPreparedBodyEnumInstance> = [];
@@ -705,10 +738,62 @@ class CBodyEnumRegistry {
 		});
 	}
 
-	/** Recompute recursive, ownership, and exact-tracing facts after type promotion. */
+	/**
+		Recompute the facts of every enum after type promotion, settled or not.
+
+		Returns whether a fact changed, so the caller can repeat its passes until
+		records, enums, and optionals agree.
+	**/
 	public function recomputePreparedFacts():Bool {
+		final changed = computeFacts([for (value in byShape) value]);
+		settleFacts();
+		return changed;
+	}
+
+	/** Compute only the enums that no earlier run could finish. */
+	function computeUnsettledFacts():Void {
+		computeFacts([for (value in byShape) if (!value.factsSettled) value]);
+		if (checkSettledFacts)
+			requireCompleteFacts();
+		settleFacts();
+	}
+
+	/** Mark all facts as final, unless an enum that others can reach is still open. */
+	function settleFacts():Void {
+		if (preparationDepth == 0)
+			for (value in byShape)
+				value.factsSettled = true;
+	}
+
+	/** Stop the build if a complete computation disagrees with the current facts. */
+	function requireCompleteFacts():Void {
+		final values = [for (value in byShape) value];
+		final before = values.map(describeFacts);
+		computeFacts(values);
+		for (index in 0...values.length) {
+			final after = describeFacts(values[index]);
+			if (after != before[index])
+				throw new CBodyEmissionError("settled enum facts are stale for "
+					+ values[index].displayName + ": kept " + before[index] + ", computed " + after);
+		}
+	}
+
+	/** Print every computed fact of one enum, including the storage of each payload. */
+	static function describeFacts(value:CPreparedBodyEnumInstance):String {
+		final storage = value.cases.map(tagCase -> tagCase.payload.map(payload -> payload.indirect ? "i" : "d").join("")).join("/");
+		return "recursive=" + value.recursive + " scoped=" + value.scopedLifetime + " managedPayload=" + value.managedPayload + " collectorPayload="
+			+ value.collectorPayload + " managedLifetime=" + value.managedLifetime + " storage=" + storage;
+	}
+
+	/**
+		Compute the facts of `values` and report whether one changed.
+
+		The three loops stay separate because a later question reads the answers of
+		an earlier loop from other enums.
+	**/
+	function computeFacts(values:Array<CPreparedBodyEnumInstance>):Bool {
 		var changed = false;
-		for (value in byShape) {
+		for (value in values) {
 			final previousRecursive = value.recursive;
 			value.recursive = hasRecursiveEdge(value);
 			if (value.recursive != previousRecursive)
@@ -722,9 +807,9 @@ class CBodyEnumRegistry {
 				}
 			}
 		}
-		for (value in byShape)
+		for (value in values)
 			value.scopedLifetime = requiresScopedLifetime(value, []);
-		for (value in byShape) {
+		for (value in values) {
 			final previousManagedPayload = value.managedPayload;
 			final previousCollectorPayload = value.collectorPayload;
 			final previousManagedLifetime = value.managedLifetime;
@@ -742,9 +827,6 @@ class CBodyEnumRegistry {
 		}
 		return changed;
 	}
-
-	function recomputeRecursion():Void
-		recomputePreparedFacts();
 
 	/** Follow the finite type graph, including recursive edges, to find collector references. */
 	function requiresCollectorPayload(value:CPreparedBodyEnumInstance, visited:Map<String, Bool>):Bool {

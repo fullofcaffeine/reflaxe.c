@@ -5007,7 +5007,7 @@ private class ConstructorPreparer {
 	function constructorTypeKey(value:CBodyValueType, role:String):String {
 		// Enum recursion and payload ownership are whole-graph facts. Type
 		// discovery has already reached this enum and its payload dependencies,
-		// but the registry computes those lifecycle flags lazily. Recompute before
+		// but the registry computes those lifecycle flags lazily. Settle them before
 		// admitting a constructor key so an early recursive or managed enum cannot
 		// look like an unmanaged by-value carrier.
 		if (value.enumValue() != null)
@@ -6739,9 +6739,12 @@ private class FunctionBuilder {
 	public function buildWithReplay():BuiltBodyFunctionReplayResolution {
 		final identity = CSingleRequestMode.isActive() ? null : replayIdentity();
 		final resolution = CBodyFunctionReplayCache.resolve(prepared.irId, identity, () -> {
-			final reasonsBefore = aggregateRegistry.enumReasonCheckpoint();
+			// Only a later replay reads these copies: the registry already holds the
+			// reasons of a function built now. Each copy visits every enum, so a
+			// build without a replay identity makes none.
+			final reasonsBefore = identity == null ? null : aggregateRegistry.enumReasonCheckpoint();
 			final built = build();
-			final enumReasons = enumReplayReasons(aggregateRegistry.enumReasonsSince(reasonsBefore));
+			final enumReasons = reasonsBefore == null ? [] : enumReplayReasons(aggregateRegistry.enumReasonsSince(reasonsBefore));
 			return {
 				ir: built.ir,
 				localRequests: built.localRequests,
