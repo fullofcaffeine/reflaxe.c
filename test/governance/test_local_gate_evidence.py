@@ -478,7 +478,6 @@ class LocalGateEvidenceTests(unittest.TestCase):
         # The real hook chooses an owner and launches npm. These stand-ins keep
         # that transport intact while avoiding unrelated guards and compilation.
         for relative in (
-            "scripts/beads/export-passive.sh",
             "scripts/lint/local_path_guard_staged.sh",
             "scripts/lint/whitespace_guard.sh",
             "scripts/security/run-gitleaks.sh",
@@ -488,6 +487,8 @@ class LocalGateEvidenceTests(unittest.TestCase):
             path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         selector = repository / "scripts/ci/select_pre_commit_route.py"
         selector.parent.mkdir(parents=True)
+        # The hook's first call is the waiting-work check; it has its own tests.
+        (selector.parent / "check_waiting_work.py").write_text("", encoding="utf-8")
         selector.write_text(
             "import sys\n"
             "print('test:all-sources\\tfixture' if '--smoke-owners' in sys.argv else 'affected')\n",

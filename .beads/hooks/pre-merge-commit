@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+
+# Repository-owned hook. Beads manages five other hooks in this folder and
+# does not manage this name, so this file has no Beads section.
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+if [ -x "$ROOT_DIR/scripts/hooks/pre-merge-commit" ]; then
+  exec "$ROOT_DIR/scripts/hooks/pre-merge-commit" "$@"
+fi

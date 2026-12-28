@@ -54,9 +54,36 @@ if [ "${BD_GIT_HOOK:-}" = "1" ]; then
   exit 0
 fi
 
-if [ -d "$ROOT_DIR/.beads" ]; then
-  echo "[pre-commit] Exporting Beads issues to JSONL..."
-  bash "$ROOT_DIR/scripts/beads/export-passive.sh"
+# First, and in under a second: does this commit add finished work to a pile
+# that origin/main does not have? It runs before every slow step so a refusal
+# costs no waiting. The script explains its rule and its messages.
+python3 "$ROOT_DIR/scripts/ci/check_waiting_work.py" --hook pre-commit
+
+# The task list copy (.beads/issues.jsonl) travels in its own commit. This hook
+# used to write it into every commit, so two open pull requests changed the
+# same lines and merging one made the other conflict. `npm run beads:export`
+# now writes and stages it. A merge, cherry-pick, revert or rebase replays
+# commits that exist already, so those may still carry the copy.
+BEADS_EXPORT_PATH=".beads/issues.jsonl"
+# --no-renames: a renamed copy must still show its old name here.
+STAGED_NOW="$(git diff --cached --name-only --no-renames || true)"
+if grep -Fxq -- "$BEADS_EXPORT_PATH" <<<"$STAGED_NOW" &&
+  [ "$STAGED_NOW" != "$BEADS_EXPORT_PATH" ]; then
+  replaying_commits=0
+  for git_state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+    if [ -e "$(git rev-parse --git-path "$git_state")" ]; then
+      replaying_commits=1
+    fi
+  done
+  if [ "$replaying_commits" -eq 0 ]; then
+    {
+      echo "[pre-commit] REFUSED: this commit holds the task list copy ($BEADS_EXPORT_PATH) together with other files."
+      echo "[pre-commit] The copy goes to main in its own small pull request, so that open pull requests do not conflict in it."
+      echo "[pre-commit] To leave it out of this commit: git restore --staged $BEADS_EXPORT_PATH"
+      echo "[pre-commit] To publish the copy: commit your other files first, then run npm run beads:export and commit that file alone."
+    } >&2
+    exit 1
+  fi
 fi
 
 STAGED_HX_FILES=()

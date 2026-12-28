@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Limits for scripts/ci/check_waiting_work.py. Waiting work is hand-written work that a branch has and the remote main branch does not. This is a trial that the owner accepted on 2026-12-25 (task haxe_c-0hk5). Only the owner changes the limits.",
+  "integrationRef": "origin/main",
+  "limits": {
+    "warnLines": 1000,
+    "warnDays": 3,
+    "refuseLines": 4000,
+    "refuseDays": 7
+  }
+}

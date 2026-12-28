@@ -215,15 +215,26 @@ Use a concise conventional-commit subject and a friendly body for every
 non-trivial change. Explain the old problem, the practical new behavior, why it
 matters, exact verification, and any deferred scope.
 
+Keep finished work small on its way to `main`: a hook counts it and refuses at
+a limit. See [Waiting Work](AGENTS.md#waiting-work).
+
 Maintainers complete work in this order:
 
-1. Commit and push the implementation, then require the repository Governance
-   workflow to pass.
+1. Commit and push the implementation to a `work/...` branch and land it
+   through a merged pull request, see [Waiting Work](AGENTS.md#waiting-work).
+   The repository Governance workflow must pass.
 2. Close the issue with `bd close <id> --reason "Requirements HXC-...; ..."`.
 3. Synchronize execution state with `npm run beads:push`.
-4. Commit and push the passive Beads export/interaction record.
-5. Verify a clean worktree and `0 0` from
+4. Verify a clean worktree and `0 0` from
    `git rev-list --left-right --count origin/main...HEAD`.
+
+The task list copy `.beads/issues.jsonl` is not part of these steps. An
+ordinary commit does not contain it, and the commit hook refuses a commit that
+holds it together with other files. About once a day and before a release, a
+maintainer starts a `work/...` branch at `origin/main`, runs
+`npm run beads:export`, commits that one file, and opens a small pull request
+for it. [Beads toolchain and shared database](docs/beads-toolchain.md) explains
+why.
 
 Contributors without publication authority provide the same evidence in their
 pull request but leave final Beads closure, release actions, and remote

@@ -22,3 +22,10 @@ git -C "$ROOT_DIR" add -- .beads/issues.jsonl
 
 rm -f "$BEADS_EXPORT_TMP"
 trap - EXIT
+
+# The commit hook refuses this file beside other files; see docs/beads-toolchain.md.
+if git -C "$ROOT_DIR" diff --cached --quiet -- .beads/issues.jsonl; then
+  echo "[beads-export] The task list copy is already up to date; there is nothing to commit."
+else
+  echo "[beads-export] The task list copy is written and staged. Now commit it alone and open a small pull request for it."
+fi

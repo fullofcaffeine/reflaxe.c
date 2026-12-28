@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Git runs this hook for a merge that needs no manual work, just before it
+# makes the merge commit. Such a merge does not run pre-commit, so without
+# this file finished work could join a shared branch unchecked. A merge that
+# stopped on a conflict ends with `git commit`, which runs pre-commit instead.
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+
+python3 "$ROOT_DIR/scripts/ci/check_waiting_work.py" --hook pre-merge-commit

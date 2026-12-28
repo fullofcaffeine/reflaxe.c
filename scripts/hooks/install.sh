@@ -13,6 +13,9 @@ fi
 chmod +x \
   "$ROOT_DIR/scripts/hooks/pre-commit" \
   "$ROOT_DIR/scripts/hooks/pre-push" \
+  "$ROOT_DIR/scripts/hooks/pre-merge-commit" \
+  "$ROOT_DIR/scripts/hooks/post-merge" \
+  "$ROOT_DIR/.beads/hooks/pre-merge-commit" \
   "$ROOT_DIR/scripts/hooks/install.sh" \
   "$ROOT_DIR/scripts/beads/export-passive.sh" \
   "$ROOT_DIR/scripts/beads/push-safe.sh" \
