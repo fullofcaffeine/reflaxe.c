@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,7 @@ BUILD_HXML = CASE / "build.hxml"
 ORACLE_HXML = CASE / "oracle.hxml"
 PLANNER_HXML = CASE / "planner.hxml"
 NATIVE = CASE / "native"
+CIRCLES = CASE / "fixtures/circles"
 REPORT_PREFIX = "HXC_STATIC_INITIALIZATION="
 COMMON_FILES = {
     "LICENSES/HAXE-C-OUTPUT-SUPPORT-MIT.txt",
@@ -111,6 +113,46 @@ SOURCES_BY_LAYOUT = {
 EXPECTED_FILES = {
     layout: COMMON_FILES | set(HEADERS_BY_LAYOUT[layout]) | set(SOURCES_BY_LAYOUT[layout])
     for layout in LAYOUTS
+}
+# Structs that the shared type header completes for fixtures/circles because the
+# module headers need each other. `Counter` is an interface value, which stands
+# there in every program. The fixture records that no other header needs, such as
+# `Big`, must stay in the header of their module and are therefore not listed.
+SPLIT_CIRCLE_TYPES = frozenset(
+    {
+        "hxc_compiler_interface_dispatch_kinds_alpha_Counter_table_layout",
+        "hxc_compiler_interface_dispatch_kinds_alpha_Counter_value",
+        "hxc_declared_alpha_Key",
+        "hxc_declared_zulu_Entry",
+        "hxc_kinds_alpha_Base",
+        "hxc_kinds_alpha_Label",
+        "hxc_kinds_alpha_Point",
+        "hxc_kinds_alpha_Shape",
+        "hxc_kinds_alpha_Shape_Round_payload",
+        "hxc_kinds_zulu_Badge",
+        "hxc_kinds_zulu_Frame",
+        "hxc_kinds_zulu_Middle",
+        "hxc_kinds_zulu_Step",
+        "hxc_named_alpha_Small",
+        "hxc_named_zulu_Wide",
+        "hxc_numbers_late_Pair",
+        "hxc_optional_declared_zulu_Entry",
+        "hxc_optional_kinds_alpha_Point",
+        "hxc_optional_value",
+        "hxc_three_alpha_One",
+        "hxc_three_middle_Two",
+        "hxc_three_zulu_Three",
+        "hxc_unnamed_alpha_Core",
+        "hxc_unnamed_zulu_Shell",
+    }
+)
+# A package header groups several modules, so two more circles exist there: the
+# one-record modules in `separate`, and `Holder` with the unnamed record in it.
+PACKAGE_CIRCLE_TYPES = SPLIT_CIRCLE_TYPES | {
+    "hxc_anonymous_record",
+    "hxc_separate_alpha_Small",
+    "hxc_separate_zulu_Wide",
+    "hxc_unnamed_zulu_Holder",
 }
 STRICT_FLAGS = (
     "-std=c11",
@@ -634,6 +676,152 @@ def native(rendered: Rendered, oracle: str, root: Path, requested: str) -> None:
         check_report_paths(oracle_report, fixture, root / f"oracle-{mode}")
 
 
+def swap_circle_names(text: str) -> str:
+    """Exchange `alpha` and `zulu`, so the other module or package sorts first."""
+    return re.sub(
+        "alpha|zulu",
+        lambda match: "zulu" if match.group() == "alpha" else "alpha",
+        text,
+    )
+
+
+def write_circle_sources(target: Path, *, swapped: bool) -> None:
+    for source in sorted(CIRCLES.rglob("*.hx")):
+        path = source.relative_to(CIRCLES).as_posix()
+        text = source.read_text(encoding="utf-8")
+        if swapped:
+            path, text = swap_circle_names(path), swap_circle_names(text)
+        destination = target / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text, encoding="utf-8", newline="\n")
+
+
+def run_circle_haxe(sources: Path, *arguments: str) -> str:
+    result = run_bounded_process(
+        [tool("haxe"), "-cp", str(sources), "-main", "Main", *arguments],
+        cwd=ROOT,
+        env=environment("C", server=False),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if result.returncode != 0 or result.stderr:
+        raise LayoutFailure(
+            f"header-circle program failed with {arguments!r}\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+    return result.stdout
+
+
+def compile_circles(
+    sources: Path, output: Path, layout: str, *, reverse: bool = False
+) -> None:
+    run_circle_haxe(
+        sources,
+        "-lib",
+        "reflaxe.c",
+        "-D",
+        "hxc_runtime=auto",
+        "-D",
+        "hxc_runtime_diagnostics=off",
+        "-D",
+        f"hxc_project_layout={layout}",
+        *(("-D", "reflaxe_c_test_reverse_typed_modules") if reverse else ()),
+        "--custom-target",
+        f"c={output}",
+    )
+
+
+def defined_structs(header: Path) -> list[str]:
+    names = re.findall(
+        r"^struct (\w+) \{", header.read_text(encoding="utf-8"), re.MULTILINE
+    )
+    return [
+        re.sub(r"(?<=^hxc_anonymous_record)_[0-9a-f]+$", "", name) for name in names
+    ]
+
+
+def check_header_circles(root: Path, requested: str) -> None:
+    """Build modules whose headers would include each other in a circle.
+
+    Every program runs with both name orders. The placement may depend on neither
+    the first name nor the order in which Haxe supplies the modules.
+    """
+    for order in ("first", "swapped"):
+        swapped = order == "swapped"
+        sources = root / order / "sources"
+        write_circle_sources(sources, swapped=swapped)
+        expected_output = run_circle_haxe(sources, "--interp")
+        for layout in LAYOUTS:
+            label = f"header circles, {order} names, {layout}"
+            fixture = root / order / layout
+            output = fixture / "generated"
+            compile_circles(sources, output, layout)
+            headers = tuple(
+                path.relative_to(fixture).as_posix()
+                for path in sorted((output / "include").rglob("*.h"))
+            )
+            if layout != "unity":
+                expected_types = (
+                    SPLIT_CIRCLE_TYPES if layout == "split" else PACKAGE_CIRCLE_TYPES
+                )
+                if swapped:
+                    expected_types = {swap_circle_names(name) for name in expected_types}
+                shared = defined_structs(
+                    output / "include/hxc/detail/program_types.h"
+                )
+                if len(shared) != len(set(shared)) or set(shared) != expected_types:
+                    raise LayoutFailure(
+                        f"{label} shares the wrong types: "
+                        f"{sorted(set(shared) ^ expected_types)!r}"
+                    )
+                reversed_output = root / order / f"{layout}-reversed"
+                compile_circles(sources, reversed_output, layout, reverse=True)
+                if normal_artifacts(output) != normal_artifacts(reversed_output):
+                    raise LayoutFailure(f"{label} depends on the module order")
+            includes = ("generated/include", "generated/runtime/include")
+            # One small source per header proves that each header is complete alone.
+            for index, header in enumerate(headers):
+                probe = fixture / f"probe/header_{index:03}.c"
+                probe.parent.mkdir(exist_ok=True)
+                probe.write_text(
+                    f'#include "{header.removeprefix("generated/include/")}"\n'
+                    f"int hxc_header_probe_{index:03}(void);\n"
+                    f"int hxc_header_probe_{index:03}(void) {{ return 0; }}\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+            project = CFixtureProject(
+                f"project-layout-circles-{layout}",
+                tuple(
+                    path.relative_to(fixture).as_posix()
+                    for folder in ("generated/src", "generated/runtime/src", "probe")
+                    for path in sorted((fixture / folder).rglob("*.c"))
+                ),
+                headers,
+                includes,
+                expected_output,
+                ("header-circles", "eval-differential", "strict-c11"),
+            )
+            report = run_c_fixture_corpus(
+                suite=f"project-layout-circles-{order}-{layout}",
+                projects=(project,),
+                fixture_root=fixture,
+                build_root=root / order / f"{layout}-build",
+                repository_root=ROOT,
+                requested_toolchain=requested,
+                strict_flags=(*STRICT_FLAGS, "-O2"),
+                timeout_seconds=60,
+            )
+            validate_report(
+                report,
+                required_coverage=frozenset(
+                    {"header-circles", "eval-differential", "strict-c11"}
+                ),
+            )
+
+
 def oracle() -> str:
     result = run_bounded_process(
         [tool("haxe"), "--cwd", str(CASE), ORACLE_HXML.name],
@@ -746,6 +934,7 @@ def main() -> int:
             check_stale_switch(root / "switch")
             for rendered in first.values():
                 native(rendered, expected, root / "native", args.toolchain)
+            check_header_circles(root / "circles", args.toolchain)
     except (
         CFixtureFailure,
         LayoutFailure,
@@ -759,7 +948,7 @@ def main() -> int:
         return 1
     print(
         "project-layout: OK: split-default/package/unity semantic parity, exact manifests, "
-        "hard/soft dependency classification, cold/reverse/locale/warm/cache-off determinism, "
+        "hard/soft dependency classification, header circles in both name orders, cold/reverse/locale/warm/cache-off determinism, "
         "stale ownership, standalone headers, "
         "and requested/available native toolchain O0/O2 Eval parity passed"
     )

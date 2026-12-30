@@ -13,15 +13,20 @@
   ],
   "sources": [
     "src/reflaxe/c/interop/CImportRegistry.hx",
+    "src/reflaxe/c/lowering/CBodyArray.hx",
     "src/reflaxe/c/macros/TypedCContractMacro.hx",
     "std/c/StructInit.hx",
     "test/c_import/fixtures/callback_return/CallbackApi.hx",
     "test/c_import/fixtures/embedded_nul/Main.hx",
+    "test/c_import/fixtures/hidden_array/Main.hx",
+    "test/c_import/fixtures/hidden_array/build.hxml",
     "test/c_import/fixtures/implicit_float32/Main.hx",
     "test/c_import/fixtures/implicit_float32/build.hxml",
     "test/c_import/fixtures/inferred_keyword/InferredKeywordApi.hx",
     "test/c_import/fixtures/nonliteral_cstring/Main.hx",
     "test/c_import/fixtures/pointer_return/PointerApi.hx",
+    "test/c_import/fixtures/positive/HiddenPoint.hx",
+    "test/c_import/fixtures/positive/PointLib.hx",
     "test/c_import/fixtures/preprocessor_define/DefineApi.hx",
     "test/c_import/fixtures/struct_init_missing/Main.hx",
     "test/c_import/fixtures/struct_init_missing/build.hxml",
@@ -42,6 +47,7 @@
   "expected": {
     "exitCode": 0,
     "diagnostics": [
+      "HXC1001",
       "HXC3000",
       "HXC5002"
     ],

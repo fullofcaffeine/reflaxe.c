@@ -492,6 +492,7 @@ class CBodyArrayRegistry {
 			case CBVKStaticString(_): CBAELTrivial;
 			case CBVKManagedString(_): CBAELString;
 			case CBVKAggregate(aggregate): aggregateLifecycle(aggregate);
+			case CBVKImport(_) if (plainImportedValue(element, [])): CBAELTrivial;
 			case CBVKArray(_): CBAELArray;
 			case CBVKBytes(_): CBAELBytes;
 			case CBVKClass(value, _): CBAELManagedClass(value);
@@ -531,6 +532,32 @@ class CBodyArrayRegistry {
 		if (value.cases.length == 0)
 			return null;
 		return value.managedLifetime ? CBAELEnum(value) : CBAELTrivial;
+	}
+
+	/**
+		An Array can relocate a header-owned value when its fields are plain
+		numbers or other such values. Follow the declared field types so an
+		opaque struct or a borrowed address cannot acquire a longer lifetime
+		by being nested inside a record. Reject recursive layouts on the active path.
+	**/
+	static function plainImportedValue(type:CBodyValueType, path:Array<String>):Bool {
+		return switch type.kind {
+			case CBVKPrimitive(_): type.irType != IRTVoid && type.irType != IRTString;
+			case CBVKImport(value):
+				if (path.contains(value.haxePath))
+					return false;
+				final nested = path.concat([value.haxePath]);
+				switch value.kind {
+					case CITEnum: true;
+					case CITTypedef: value.aliasTarget != null && plainImportedValue(value.aliasTarget, nested);
+					case CITStruct:
+						for (field in value.fields)
+							if (!plainImportedValue(field.type, nested))
+								return false;
+						value.fields.length > 0;
+				}
+			case _: false;
+		};
 	}
 
 	static function aggregateLifecycle(aggregate:CPreparedBodyAggregate):Null<CBodyArrayElementLifecycle> {

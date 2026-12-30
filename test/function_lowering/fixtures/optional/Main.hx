@@ -1,3 +1,4 @@
+/** The same nullable arguments run through Haxe Eval and the native C executable. */
 private enum Choice {
 	Fallback;
 	Given(value:Int);
@@ -115,6 +116,22 @@ class Main {
 		return (left == 1) != (right == 0);
 	}
 
+	/** A second comparison opens its own branch while the first result is still needed. */
+	static function checkPair(left:Null<Int>, right:Null<Int>, equal:Bool):Bool {
+		return (left == right) == equal && (left != right) != equal && ((left == right) != (right != left));
+	}
+
+	/** Record operand evaluation even when the first value is missing. */
+	static function observe(marker:Marker, digit:Int, value:Null<Int>):Null<Int> {
+		marker.value = marker.value * 10 + digit;
+		return value;
+	}
+
+	/** The right operand branches after the left call and both must run exactly once. */
+	static function inOrder(marker:Marker, value:Null<Int>):Bool {
+		return observe(marker, 1, value) == (value == null ? observe(marker, 2, value) : observe(marker, 3, value));
+	}
+
 	/** Read every primitive optional from one ordinary immutable record. */
 	static function recordScore(value:PrimitiveRecord):Int {
 		return (value.flag == null ? -8 : value.flag ? 8 : 0) + (value.count == null ? -4 : value.count) + (value.code == null ? -2 : Std.int(value.code))
@@ -149,6 +166,7 @@ class Main {
 
 	static function main():Void {
 		final marker = new Marker(13);
+		final calls = new Marker(0);
 		final missingRecord:PrimitiveRecord = {
 			flag: null,
 			count: null,
@@ -213,6 +231,16 @@ class Main {
 			|| !mismatchedOptionalFacts(1, null)
 			|| !mismatchedOptionalFacts(null, 0)
 			|| mismatchedOptionalFacts(1, 0)
+			|| !checkPair(null, null, true)
+			|| !checkPair(0, null, false)
+			|| !checkPair(null, 0, false)
+			|| !checkPair(0, 0, true)
+			|| !checkPair(7, 9, false)
+			|| !inOrder(calls, null)
+			|| calls.value != 12
+			|| missingRecord.flag == zeroRecord.flag
+			|| zeroRecord.code != zeroCodes[0]
+			|| missingRecord.ratio == zeroRecord.ratio
 			|| recordScore(missingRecord) != -15
 			|| recordScore(zeroRecord) != 0
 			|| packetScore(Flag(null)) != -8

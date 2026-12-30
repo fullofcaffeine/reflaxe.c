@@ -154,7 +154,7 @@ ordinary Haxe code to remain portable. The currently admitted forms and their
 fail-closed limits are listed in
 [the typed C authoring contract](typed-c-authoring.md#choosing-haxe-or-c-shaped-semantics).
 
-The compiler-used element plan currently admits non-string scalar values,
+The compiler accepts non-string scalars, [plain imported C values](#imported-c-values),
 `haxe.io.Bytes`, managed Arrays, tag-aware managed enums, and closed records
 whose fields recursively contain those values. A nested `Null<Record>` is also
 admitted when that optional payload is itself recursively unmanaged; copying
@@ -208,6 +208,32 @@ nonescaping classes remain stack-shaped C values, while every class reachable
 from the admitted `Array<Class>` graph receives stable collector storage and a
 descriptor. Each additional managed family still needs a complete lifetime
 rule before it can broaden the support claim.
+
+### Imported C values
+
+An Array can store an imported C point together with a Haxe sort key.
+`push` copies the whole record, including its point. Changing the original
+point later leaves that copy intact. Sorting moves the key and point together.
+
+In [ValueArray.hx](../test/c_import/fixtures/array_values/ValueArray.hx),
+the first push stores a point with `x = 7` and key 1. The second stores
+`x = 3` and key 0. After sorting by key, the program prints `3` and `7`.
+It then calls `resize(0)` and prints the length, `0`.
+The [C import test](../test/c_import/run.py) checks this output.
+
+[FloatPoint.hx](../test/c_import/fixtures/positive/FloatPoint.hx) declares
+the two fields that [pointlib.h](../test/native/pointlib/include/pointlib.h)
+defines as C floats. The generated record contains the C struct itself.
+The Array uses the size and alignment of the whole record. The build needs
+the header even though this example calls no pointlib function.
+
+The compiler uses [`plainImportedValue`](../src/reflaxe/c/lowering/CBodyArray.hx)
+to check the declared fields recursively before it allows a plain copy.
+It follows imported type aliases and accepts scalar fields and imported
+enums. In the [hidden point example](../test/c_import/fixtures/hidden_array/Main.hx),
+the header hides the fields from Haxe. The compiler rejects the Array
+because it cannot prove that copying the point is safe. It also rejects
+borrowed addresses that could expire while the Array still holds the record.
 
 ## In-place sorting and typed comparators
 

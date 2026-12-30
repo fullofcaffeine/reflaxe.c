@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove the reusable, runtime-free direct C-import vertical slice."""
+"""Check direct C imports and the copying of imported values in managed arrays."""
 
 from __future__ import annotations
 
@@ -50,6 +50,11 @@ NEGATIVE_CASES = {
         "HXC3000",
         "Main.hx:3",
         "contains an embedded NUL byte",
+    ),
+    "hidden_array": (
+        "HXC1001",
+        "Main.hx:10:",
+        "Array-element-not-yet-admitted:closed-record:",
     ),
     "inferred_keyword": (
         "HXC5002",
@@ -689,6 +694,50 @@ def write_native_fixture(project: RenderedProject, root: Path) -> None:
     shutil.copyfile(ABI_PROBE, native_probe)
 
 
+def check_value_arrays(root: Path, requested_toolchain: str) -> None:
+    """Compile a type-only import and observe value copies after a native sort."""
+    fixture = root / "fixture"
+    generated = fixture / "generated"
+    result = compile_fixture(FIXTURES / "array_values", generated)
+    if result.returncode:
+        raise CImportFailure(f"imported array compile failed\n{result.stdout}{result.stderr}")
+
+    # The fixture supplies pointlib.h itself, so a successful C build alone
+    # cannot show that downstream builds know which header the struct needs.
+    manifest = read_json(generated / "hxc.manifest.json", "array manifest")
+    build = require_dict(manifest.get("build"), "array build plan")
+    if build.get("requiredHeaders") != [
+        {"path": "pointlib.h", "ownerModulePaths": ["FloatPoint"], "kind": "local"}
+    ] or build.get("libraries") != []:
+        raise CImportFailure("FloatPoint should require only its own header and no library")
+    runtime = read_json(generated / "hxc.runtime-plan.json", "array runtime plan")
+    decisions = require_list(runtime.get("directDecisions"), "array decisions")
+    if "typed-header-owned-c-imports" not in decisions or "managed-haxe-arrays" not in decisions:
+        raise CImportFailure("array runtime plan must record both the imported type and the managed array")
+
+    shutil.copytree(NATIVE / "include", fixture / "native/include")
+    sources = sorted(
+        path.relative_to(fixture).as_posix()
+        for folder in ("src", "runtime/src")
+        for path in (generated / folder).rglob("*.c")
+    )
+    coverage = "imported-value-array"
+    project = CFixtureProject(
+        coverage,
+        tuple(sources),
+        ("native/include/pointlib.h", "generated/include/hxc/program.h"),
+        ("generated/include", "generated/runtime/include", "native/include"),
+        "3\n7\n0\n",
+        (coverage,),
+    )
+    report = run_c_fixture_corpus(
+        suite=coverage, projects=(project,), fixture_root=fixture,
+        build_root=root / "build", repository_root=ROOT,
+        requested_toolchain=requested_toolchain, strict_flags=(*C11_STRICT_FLAGS, "-O2"),
+    )
+    validate_report(report, required_coverage=frozenset({coverage}))
+
+
 def check_native(
     project: RenderedProject, root: Path, *, requested_toolchain: str
 ) -> None:
@@ -811,6 +860,7 @@ def main(argv: list[str]) -> int:
                 check_snapshots(project)
                 check_reached_build_facts(root / "build-facts")
                 check_negative_cases(root / "negative")
+                check_value_arrays(root / "array-values", args.toolchain)
             check_native(project, root / "native", requested_toolchain=args.toolchain)
     except (
         CFixtureFailure,
