@@ -142,7 +142,7 @@ function collectAmount(state:ItemDropState, amount:Int):ItemDropState {
 function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, playerX:Float, playerY:Float, playerZ:Float):DropCollection
 	return collectSelected(drops, inventory, WithinReach(playerX, playerY, playerZ));
 
-/** Take just the pile under the crosshair. Any excess stays where it was. */
+/** Take just the pile under the crosshair. The excess stays where it was. */
 function collectAimed(drops:Array<ItemDropState>, inventory:InventoryState, index:Int):DropCollection
 	return collectSelected(drops, inventory, AimedAt(index));
 
