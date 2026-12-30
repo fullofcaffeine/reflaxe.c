@@ -12745,6 +12745,10 @@ private class FunctionBuilder {
 		final mapping = contextualConstantMapping(constant, inferredMapping, expectedPrimitive);
 		final type = mapping.irType;
 		final value:HxcIRConstant = switch constant {
+			// Inlining can fold a Float product to TInt while retaining its
+			// Float type. Every Haxe Int fits exactly in a 64-bit Float.
+			case TInt(value) if (type.match(IRTFloat(64))):
+				IRCFloat(canonicalFloat(Std.string(value), expression));
 			case TInt(value):
 				requireConstantType(type, expression, "integer", valueType -> switch valueType {
 					case IRTInt(_, _): true;
