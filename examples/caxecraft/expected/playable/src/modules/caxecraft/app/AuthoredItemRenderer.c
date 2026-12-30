@@ -1,15 +1,7 @@
 #include "hxc/program.h"
 
-void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_registry, struct Camera3D hxc_l_camera, struct hxc_array_ref *hxc_l_drops, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures)
+void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_registry, struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, struct hxc_array_ref *hxc_l_drops, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures)
 {
-  const void *volatile hxc_l_gc_roots[7] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_registry;
-  hxc_l_gc_roots[1] = (const void *)hxc_l_runtimeTextures;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 7, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   struct hxc_caxecraft_gameplay_ItemDropState hxc_l_tmp_array_element_owner_n10 = { 0 };
   struct hxc_caxecraft_gameplay_ItemDropState hxc_l_drop = { 0 };
   int32_t hxc_l_g = 0;
@@ -43,7 +35,6 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_c
     }
     int32_t hxc_l_tmp_instance_call_result_n7 = hxc_caxecraft_content_RuntimeContentRegistry_itemStorageCode(hxc_l_registry, hxc_l_drop.hxc_item.hxc_id);
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_instance_call_result_n8 = hxc_caxecraft_content_RuntimeContentRegistry_itemPresentation(hxc_l_registry, hxc_l_tmp_instance_call_result_n7);
-    hxc_l_gc_roots[2] = (const void *)hxc_l_tmp_instance_call_result_n8;
     struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_instance_call_result_n8;
     bool hxc_l_tmp_record_field_load_result_n9 = hxc_l_drop.hxc_active;
     bool hxc_l_tmp_short_circuit_result_n12 = hxc_l_tmp_record_field_load_result_n9;
@@ -55,8 +46,6 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_c
     bool hxc_l_tmp_short_circuit_result_n13 = hxc_l_tmp_short_circuit_load_result_n12;
     if (hxc_l_tmp_short_circuit_load_result_n12)
     {
-      hxc_l_gc_roots[3] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[4] = (const void *)NULL;
       hxc_l_tmp_short_circuit_result_n13 = hxc_l_presentation != NULL;
     }
     if (hxc_l_tmp_short_circuit_result_n13)
@@ -64,24 +53,18 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemDrops(struct hxc_caxecraft_c
       double hxc_l_y = hxc_l_drop.hxc_y + 0.18;
       double hxc_l_z = hxc_l_drop.hxc_z;
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n17 = hxc_l_presentation;
-      hxc_l_gc_roots[5] = (const void *)hxc_l_tmp_load_result_n17;
       if (hxc_l_tmp_load_result_n17 == NULL)
       {
         abort();
       }
       hxc_string hxc_l_tmp_class_field_load_result_n18 = (*hxc_l_tmp_load_result_n17).hxc_asset;
-      hxc_l_gc_roots[6] = (const void *)hxc_l_presentation;
       int32_t hxc_l_tmp_class_field_load_result_n20 = (*hxc_l_presentation).hxc_cellIndex;
       double hxc_l_tmp_record_field_load_result_n21 = hxc_l_drop.hxc_x;
       double hxc_l_tmp_load_result_n22 = hxc_l_y;
-      hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(hxc_l_camera, hxc_l_tmp_class_field_load_result_n18, hxc_l_tmp_class_field_load_result_n20, (struct Vector3){ .x = (float)hxc_l_tmp_record_field_load_result_n21, .y = (float)hxc_l_tmp_load_result_n22, .z = (float)hxc_l_z }, hxc_l_itemTexture, hxc_l_itemTextureReady, hxc_l_adventureTexture, hxc_l_adventureTextureReady, hxc_l_runtimeTextures, 0.72, 0.72);
+      hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(hxc_l_sprites, hxc_l_tmp_class_field_load_result_n18, hxc_l_tmp_class_field_load_result_n20, (struct Vector3){ .x = (float)hxc_l_tmp_record_field_load_result_n21, .y = (float)hxc_l_tmp_load_result_n22, .z = (float)hxc_l_z }, hxc_l_itemTexture, hxc_l_itemTextureReady, hxc_l_adventureTexture, hxc_l_adventureTextureReady, hxc_l_runtimeTextures, 0.72, 0.72);
     }
     hxc_record_aadcc2cb_destroy(&hxc_l_drop);
     hxc_array_7ef113d8_element_destroy(NULL, &hxc_l_tmp_array_element_owner_n10);
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return;
 }
@@ -216,15 +199,8 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawItemIcon(struct hxc_caxecraft_co
   return;
 }
 
-void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc_l_camera, hxc_string hxc_l_asset, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures, double hxc_l_width, double hxc_l_height)
+void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, hxc_string hxc_l_asset, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures, double hxc_l_width, double hxc_l_height)
 {
-  const void *volatile hxc_l_gc_roots[1] = { NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_runtimeTextures;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 1, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   bool hxc_l_tmp_string_equality_result_n11 = hxc_l_asset.data != NULL && (hxc_l_asset.byte_length == (hxc_string){ (const uint8_t *)"items", 5, true, NULL }.byte_length && (hxc_l_asset.byte_length == 0 || memcmp(hxc_l_asset.data, (hxc_string){ (const uint8_t *)"items", 5, true, NULL }.data, hxc_l_asset.byte_length) == 0));
   bool hxc_l_tmp_string_equality_result_result_n1 = hxc_l_tmp_string_equality_result_n11;
   bool hxc_l_tmp_short_circuit_result_n12 = hxc_l_tmp_string_equality_result_result_n1;
@@ -234,50 +210,55 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc
   }
   if (hxc_l_tmp_short_circuit_result_n12)
   {
-    int32_t hxc_l_column_hc4381144337c = hxc_i32_modulo_zero_safe(hxc_l_cellIndex, 4);
-    int32_t hxc_l_row_h84368ad0387e = hxc_l_cellIndex / 4;
-    struct Color hxc_l_this1_hc0368da4444f = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-    bool hxc_l_mirrored_h90db1aa0902a = false;
-    double hxc_l_sourceWidth_hb450d60a7a39 = (double)(int32_t)hxc_l_itemTexture.width / (double)4;
-    double hxc_l_sourceHeight_h7c62607aee7a = (double)(int32_t)hxc_l_itemTexture.height / (double)4;
-    bool hxc_l_tmp_load_result_n6 = hxc_l_mirrored_h90db1aa0902a;
+    int32_t hxc_l_column_h110c1aa05fc8 = hxc_i32_modulo_zero_safe(hxc_l_cellIndex, 4);
+    int32_t hxc_l_row_h6be7d8427e00 = hxc_l_cellIndex / 4;
+    struct Color hxc_l_this1_hb033344bbe13 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
+    bool hxc_l_mirrored_hba023470d432 = false;
+    double hxc_l_sourceWidth_hb65ea357faf7 = (double)(int32_t)hxc_l_itemTexture.width / (double)4;
+    double hxc_l_sourceHeight_he4b8f9d44872 = (double)(int32_t)hxc_l_itemTexture.height / (double)4;
+    bool hxc_l_tmp_load_result_n6 = hxc_l_mirrored_hba023470d432;
     int32_t hxc_l_tmp_conditional_result_n20 = 0;
     if (hxc_l_tmp_load_result_n6)
     {
-      hxc_l_tmp_conditional_result_n20 = hxc_i32_add_wrapping(hxc_l_column_hc4381144337c, 1);
+      hxc_l_tmp_conditional_result_n20 = hxc_i32_add_wrapping(hxc_l_column_h110c1aa05fc8, 1);
     }
     else
     {
-      hxc_l_tmp_conditional_result_n20 = hxc_l_column_hc4381144337c;
+      hxc_l_tmp_conditional_result_n20 = hxc_l_column_h110c1aa05fc8;
     }
     int32_t hxc_l_tmp_conditional_load_result_n9 = hxc_l_tmp_conditional_result_n20;
-    double hxc_l_left_h6220525091c8 = (double)hxc_l_tmp_conditional_load_result_n9 * hxc_l_sourceWidth_hb450d60a7a39;
-    rlDrawRenderBatchActive();
-    rlDisableDepthMask();
-    struct Camera3D hxc_l_tmp_native_call_argument_0_n21 = hxc_l_camera;
-    struct Texture hxc_l_tmp_native_call_argument_1_n22 = hxc_l_itemTexture;
-    float hxc_l_tmp_imported_struct_field_x_n23 = (float)hxc_l_left_h6220525091c8;
-    int32_t hxc_l_tmp_load_result_n12 = hxc_l_row_h84368ad0387e;
-    float hxc_l_tmp_imported_struct_field_y_n24 = (float)((double)hxc_l_tmp_load_result_n12 * hxc_l_sourceHeight_h7c62607aee7a);
-    bool hxc_l_tmp_load_result_n14 = hxc_l_mirrored_h90db1aa0902a;
+    double hxc_l_left_h969fee640ddd = (double)hxc_l_tmp_conditional_load_result_n9 * hxc_l_sourceWidth_hb65ea357faf7;
+    if (hxc_l_sprites == NULL)
+    {
+      abort();
+    }
+    struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_n21 = hxc_l_sprites;
+    struct Texture hxc_l_tmp_instance_call_argument_0_n22 = hxc_l_itemTexture;
+    float hxc_l_tmp_imported_struct_field_x_n23 = (float)hxc_l_left_h969fee640ddd;
+    int32_t hxc_l_tmp_load_result_n12 = hxc_l_row_h6be7d8427e00;
+    float hxc_l_tmp_imported_struct_field_y_n24 = (float)((double)hxc_l_tmp_load_result_n12 * hxc_l_sourceHeight_he4b8f9d44872);
+    bool hxc_l_tmp_load_result_n14 = hxc_l_mirrored_hba023470d432;
     double hxc_l_tmp_conditional_result_n25 = 0.0;
     if (hxc_l_tmp_load_result_n14)
     {
-      hxc_l_tmp_conditional_result_n25 = -hxc_l_sourceWidth_hb450d60a7a39;
+      hxc_l_tmp_conditional_result_n25 = -hxc_l_sourceWidth_hb65ea357faf7;
     }
     else
     {
-      hxc_l_tmp_conditional_result_n25 = hxc_l_sourceWidth_hb450d60a7a39;
+      hxc_l_tmp_conditional_result_n25 = hxc_l_sourceWidth_hb65ea357faf7;
     }
     double hxc_l_tmp_conditional_load_result_n17 = hxc_l_tmp_conditional_result_n25;
-    double hxc_l_tmp_load_result_n18 = hxc_l_sourceHeight_h7c62607aee7a;
+    double hxc_l_tmp_load_result_n18 = hxc_l_sourceHeight_he4b8f9d44872;
     float hxc_l_tmp_imported_struct_field_x_load_result_n19 = hxc_l_tmp_imported_struct_field_x_n23;
     float hxc_l_tmp_imported_struct_field_y_load_result_n20 = hxc_l_tmp_imported_struct_field_y_n24;
-    struct Color hxc_l_tmp_load_result_n23 = hxc_l_this1_hc0368da4444f;
-    struct Camera3D hxc_l_tmp_native_call_argument_0_load_result_n24 = hxc_l_tmp_native_call_argument_0_n21;
-    DrawBillboardRec(hxc_l_tmp_native_call_argument_0_load_result_n24, hxc_l_tmp_native_call_argument_1_n22, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n19, .y = hxc_l_tmp_imported_struct_field_y_load_result_n20, .width = (float)hxc_l_tmp_conditional_load_result_n17, .height = (float)hxc_l_tmp_load_result_n18 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n23);
-    rlDrawRenderBatchActive();
-    rlEnableDepthMask();
+    struct Color hxc_l_tmp_load_result_n23 = hxc_l_this1_hb033344bbe13;
+    struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_load_result_n24 = hxc_l_tmp_instance_call_receiver_n21;
+    struct Texture hxc_l_tmp_instance_call_argument_0_load_result_n25 = hxc_l_tmp_instance_call_argument_0_n22;
+    if (hxc_l_tmp_instance_call_receiver_load_result_n24 == NULL)
+    {
+      abort();
+    }
+    hxc_caxecraft_app_BillboardBatch_add(hxc_l_tmp_instance_call_receiver_load_result_n24, hxc_l_tmp_instance_call_argument_0_load_result_n25, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n19, .y = hxc_l_tmp_imported_struct_field_y_load_result_n20, .width = (float)hxc_l_tmp_conditional_load_result_n17, .height = (float)hxc_l_tmp_load_result_n18 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n23);
   }
   else
   {
@@ -290,50 +271,55 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc
     }
     if (hxc_l_tmp_short_circuit_result_n28)
     {
-      int32_t hxc_l_column_hfe197a32978c = hxc_i32_modulo_zero_safe(hxc_l_cellIndex, 4);
-      int32_t hxc_l_row_h5cada314cc08 = hxc_l_cellIndex / 4;
-      struct Color hxc_l_this1_h98bb38a1f1b2 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-      bool hxc_l_mirrored_hf6b830cc3eaa = false;
-      double hxc_l_sourceWidth_h849af7b3d8c0 = (double)(int32_t)hxc_l_adventureTexture.width / (double)4;
-      double hxc_l_sourceHeight_h427ca6fbeb63 = (double)(int32_t)hxc_l_adventureTexture.height / (double)4;
-      bool hxc_l_tmp_load_result_n32 = hxc_l_mirrored_hf6b830cc3eaa;
+      int32_t hxc_l_column_h57c224b02784 = hxc_i32_modulo_zero_safe(hxc_l_cellIndex, 4);
+      int32_t hxc_l_row_hdb165be9990f = hxc_l_cellIndex / 4;
+      struct Color hxc_l_this1_h45eb92aeb979 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
+      bool hxc_l_mirrored_hb0b02b35051d = false;
+      double hxc_l_sourceWidth_h4792f5edc599 = (double)(int32_t)hxc_l_adventureTexture.width / (double)4;
+      double hxc_l_sourceHeight_hea2586cb15f4 = (double)(int32_t)hxc_l_adventureTexture.height / (double)4;
+      bool hxc_l_tmp_load_result_n32 = hxc_l_mirrored_hb0b02b35051d;
       int32_t hxc_l_tmp_conditional_result_n36 = 0;
       if (hxc_l_tmp_load_result_n32)
       {
-        hxc_l_tmp_conditional_result_n36 = hxc_i32_add_wrapping(hxc_l_column_hfe197a32978c, 1);
+        hxc_l_tmp_conditional_result_n36 = hxc_i32_add_wrapping(hxc_l_column_h57c224b02784, 1);
       }
       else
       {
-        hxc_l_tmp_conditional_result_n36 = hxc_l_column_hfe197a32978c;
+        hxc_l_tmp_conditional_result_n36 = hxc_l_column_h57c224b02784;
       }
       int32_t hxc_l_tmp_conditional_load_result_n35 = hxc_l_tmp_conditional_result_n36;
-      double hxc_l_left_h6f71fd0926dd = (double)hxc_l_tmp_conditional_load_result_n35 * hxc_l_sourceWidth_h849af7b3d8c0;
-      rlDrawRenderBatchActive();
-      rlDisableDepthMask();
-      struct Camera3D hxc_l_tmp_native_call_argument_0_n37 = hxc_l_camera;
-      struct Texture hxc_l_tmp_native_call_argument_1_n38 = hxc_l_adventureTexture;
-      float hxc_l_tmp_imported_struct_field_x_n39 = (float)hxc_l_left_h6f71fd0926dd;
-      int32_t hxc_l_tmp_load_result_n38 = hxc_l_row_h5cada314cc08;
-      float hxc_l_tmp_imported_struct_field_y_n40 = (float)((double)hxc_l_tmp_load_result_n38 * hxc_l_sourceHeight_h427ca6fbeb63);
-      bool hxc_l_tmp_load_result_n40 = hxc_l_mirrored_hf6b830cc3eaa;
+      double hxc_l_left_hb5d8d6e5b86b = (double)hxc_l_tmp_conditional_load_result_n35 * hxc_l_sourceWidth_h4792f5edc599;
+      if (hxc_l_sprites == NULL)
+      {
+        abort();
+      }
+      struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_n37 = hxc_l_sprites;
+      struct Texture hxc_l_tmp_instance_call_argument_0_n38 = hxc_l_adventureTexture;
+      float hxc_l_tmp_imported_struct_field_x_n39 = (float)hxc_l_left_hb5d8d6e5b86b;
+      int32_t hxc_l_tmp_load_result_n38 = hxc_l_row_hdb165be9990f;
+      float hxc_l_tmp_imported_struct_field_y_n40 = (float)((double)hxc_l_tmp_load_result_n38 * hxc_l_sourceHeight_hea2586cb15f4);
+      bool hxc_l_tmp_load_result_n40 = hxc_l_mirrored_hb0b02b35051d;
       double hxc_l_tmp_conditional_result_n41 = 0.0;
       if (hxc_l_tmp_load_result_n40)
       {
-        hxc_l_tmp_conditional_result_n41 = -hxc_l_sourceWidth_h849af7b3d8c0;
+        hxc_l_tmp_conditional_result_n41 = -hxc_l_sourceWidth_h4792f5edc599;
       }
       else
       {
-        hxc_l_tmp_conditional_result_n41 = hxc_l_sourceWidth_h849af7b3d8c0;
+        hxc_l_tmp_conditional_result_n41 = hxc_l_sourceWidth_h4792f5edc599;
       }
       double hxc_l_tmp_conditional_load_result_n43 = hxc_l_tmp_conditional_result_n41;
-      double hxc_l_tmp_load_result_n44 = hxc_l_sourceHeight_h427ca6fbeb63;
+      double hxc_l_tmp_load_result_n44 = hxc_l_sourceHeight_hea2586cb15f4;
       float hxc_l_tmp_imported_struct_field_x_load_result_n45 = hxc_l_tmp_imported_struct_field_x_n39;
       float hxc_l_tmp_imported_struct_field_y_load_result_n46 = hxc_l_tmp_imported_struct_field_y_n40;
-      struct Color hxc_l_tmp_load_result_n49 = hxc_l_this1_h98bb38a1f1b2;
-      struct Camera3D hxc_l_tmp_native_call_argument_0_load_result_n50 = hxc_l_tmp_native_call_argument_0_n37;
-      DrawBillboardRec(hxc_l_tmp_native_call_argument_0_load_result_n50, hxc_l_tmp_native_call_argument_1_n38, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n45, .y = hxc_l_tmp_imported_struct_field_y_load_result_n46, .width = (float)hxc_l_tmp_conditional_load_result_n43, .height = (float)hxc_l_tmp_load_result_n44 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n49);
-      rlDrawRenderBatchActive();
-      rlEnableDepthMask();
+      struct Color hxc_l_tmp_load_result_n49 = hxc_l_this1_h45eb92aeb979;
+      struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_load_result_n50 = hxc_l_tmp_instance_call_receiver_n37;
+      struct Texture hxc_l_tmp_instance_call_argument_0_load_result_n51 = hxc_l_tmp_instance_call_argument_0_n38;
+      if (hxc_l_tmp_instance_call_receiver_load_result_n50 == NULL)
+      {
+        abort();
+      }
+      hxc_caxecraft_app_BillboardBatch_add(hxc_l_tmp_instance_call_receiver_load_result_n50, hxc_l_tmp_instance_call_argument_0_load_result_n51, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n45, .y = hxc_l_tmp_imported_struct_field_y_load_result_n46, .width = (float)hxc_l_tmp_conditional_load_result_n43, .height = (float)hxc_l_tmp_load_result_n44 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n49);
     }
     else
     {
@@ -341,27 +327,14 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(struct Camera3D hxc
       {
         abort();
       }
-      hxc_caxecraft_app_RuntimeTextureAtlasCatalog_drawSprite(hxc_l_runtimeTextures, hxc_l_camera, hxc_l_asset, hxc_l_cellIndex, hxc_l_position, hxc_l_width, hxc_l_height, false);
+      hxc_caxecraft_app_RuntimeTextureAtlasCatalog_drawSprite(hxc_l_runtimeTextures, hxc_l_asset, hxc_l_cellIndex, hxc_l_position, hxc_l_width, hxc_l_height, false);
     }
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return;
 }
 
-void hxc_caxecraft_app_AuthoredItemRenderer_drawWorldItems(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_registry, struct Camera3D hxc_l_camera, const int32_t *hxc_l_active, size_t hxc_l_length, struct hxc_caxecraft_app_PlayableLevelView *hxc_l_level, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures)
+void hxc_caxecraft_app_AuthoredItemRenderer_drawWorldItems(struct hxc_caxecraft_content_RuntimeContentRegistry *hxc_l_registry, struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, const int32_t *hxc_l_active, size_t hxc_l_length, struct hxc_caxecraft_app_PlayableLevelView *hxc_l_level, struct Texture hxc_l_itemTexture, bool hxc_l_itemTextureReady, struct Texture hxc_l_adventureTexture, bool hxc_l_adventureTextureReady, struct hxc_caxecraft_app_RuntimeTextureAtlasCatalog *hxc_l_runtimeTextures)
 {
-  const void *volatile hxc_l_gc_roots[8] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
-  hxc_l_gc_roots[0] = (const void *)hxc_l_registry;
-  hxc_l_gc_roots[1] = (const void *)hxc_l_level;
-  hxc_l_gc_roots[2] = (const void *)hxc_l_runtimeTextures;
-  struct hxc_gc_root_frame hxc_l_gc_frame = HXC_GC_ROOT_FRAME_INITIALIZER;
-  if (hxc_gc_root_frame_push(&hxc_program_gc_thread, hxc_l_gc_roots, 8, &hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
-  }
   const int32_t *hxc_l_borrow = hxc_l_active;
   size_t hxc_l_tmp_length_n9 = hxc_l_length;
   int32_t hxc_l_inactive = 0;
@@ -404,10 +377,7 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawWorldItems(struct hxc_caxecraft_
         abort();
       }
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_instance_call_result_n11 = hxc_caxecraft_content_RuntimeContentRegistry_itemPresentation(hxc_l_registry, hxc_l_code);
-      hxc_l_gc_roots[3] = (const void *)hxc_l_tmp_instance_call_result_n11;
       struct hxc_caxecraft_content_RuntimePresentation *hxc_l_presentation = hxc_l_tmp_instance_call_result_n11;
-      hxc_l_gc_roots[4] = (const void *)hxc_l_presentation;
-      hxc_l_gc_roots[5] = (const void *)NULL;
       if (hxc_l_presentation != NULL)
       {
         double hxc_l_y = (double)hxc_l_loaded.hxc_yMilli / 1000.0 + 0.42;
@@ -416,22 +386,16 @@ void hxc_caxecraft_app_AuthoredItemRenderer_drawWorldItems(struct hxc_caxecraft_
         double hxc_l_tmp_load_result_n16 = hxc_l_y;
         struct Vector3 hxc_l_position = (struct Vector3){ .x = (float)((double)hxc_l_tmp_record_field_load_result_n15 / 1000.0), .y = (float)hxc_l_tmp_load_result_n16, .z = (float)hxc_l_z };
         struct hxc_caxecraft_content_RuntimePresentation *hxc_l_tmp_load_result_n19 = hxc_l_presentation;
-        hxc_l_gc_roots[6] = (const void *)hxc_l_tmp_load_result_n19;
         if (hxc_l_tmp_load_result_n19 == NULL)
         {
           abort();
         }
         hxc_string hxc_l_tmp_class_field_load_result_n20 = (*hxc_l_tmp_load_result_n19).hxc_asset;
-        hxc_l_gc_roots[7] = (const void *)hxc_l_presentation;
         int32_t hxc_l_tmp_class_field_load_result_n22 = (*hxc_l_presentation).hxc_cellIndex;
-        hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(hxc_l_camera, hxc_l_tmp_class_field_load_result_n20, hxc_l_tmp_class_field_load_result_n22, hxc_l_position, hxc_l_itemTexture, hxc_l_itemTextureReady, hxc_l_adventureTexture, hxc_l_adventureTextureReady, hxc_l_runtimeTextures, 0.72, 0.72);
+        hxc_caxecraft_app_AuthoredItemRenderer_drawPresentation(hxc_l_sprites, hxc_l_tmp_class_field_load_result_n20, hxc_l_tmp_class_field_load_result_n22, hxc_l_position, hxc_l_itemTexture, hxc_l_itemTextureReady, hxc_l_adventureTexture, hxc_l_adventureTextureReady, hxc_l_runtimeTextures, 0.72, 0.72);
       }
     }
     hxc_l_index = hxc_i32_add_wrapping(hxc_l_index, 1);
-  }
-  if (hxc_gc_root_frame_pop(&hxc_l_gc_frame) != HXC_STATUS_OK)
-  {
-    abort();
   }
   return;
 }

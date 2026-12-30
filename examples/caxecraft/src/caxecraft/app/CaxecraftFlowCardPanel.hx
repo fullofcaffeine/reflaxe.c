@@ -1,6 +1,30 @@
 package caxecraft.app;
 
 #if c
+import caxecraft.editor.EditorChoiceWindow;
+import caxecraft.editor.EditorFlowReferences.collectActionFlowReferences;
+import caxecraft.editor.EditorFlowReferences.collectEventFlowReferences;
+import caxecraft.editor.EditorFlowReferences.collectPredicateFlowReferences;
+import caxecraft.scenario.CaxeFlowActionRegistry.allFlowActionIds;
+import caxecraft.scenario.CaxeFlowActionRegistry.flowActionId;
+import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventIds;
+import caxecraft.scenario.CaxeFlowEventRegistry.flowEventId;
+import caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateIds;
+import caxecraft.scenario.CaxeFlowPredicateRegistry.flowPredicateId;
+import caxecraft.localization.UiTypes.UiMessage;
+import caxecraft.app.EditorPointer.contains;
+import caxecraft.app.EditorLayout.editorPickerPanel;
+import caxecraft.app.EditorLayout.editorChoiceRowWidth;
+import caxecraft.app.EditorLayout.editorChoiceHelpWidth;
+import caxecraft.editor.EditorFlowCardLibrary.EditorFlowChoiceUnavailable;
+import caxecraft.localization.EditorChoiceHelp.choiceRequirement;
+import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
+import caxecraft.app.EditorPointer.EditorPointer;
+import caxecraft.app.EditorLayout.area as editorArea;
+import caxecraft.app.EditorWidgets.dialogButton;
+import caxecraft.app.EditorWidgets.drawEditorDialog;
+import caxecraft.app.EditorWidgets.editorColor;
+import caxecraft.app.EditorWidgets.shortEditorText;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowActionChoice;
 import caxecraft.editor.EditorFlowCardLibrary.EditorFlowContentChoices;
@@ -23,11 +47,14 @@ import caxecraft.scenario.CaxeFlow.FlowPredicate;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
-import raygui.GuiResult;
-import raygui.Raygui;
+import caxecraft.app.HudLayout.textBox;
+import caxecraft.app.HudLayout.HudRectangle;
+import caxecraft.app.EditorPointer.pointsAt;
+import caxecraft.app.EditorPointer.tappedIn;
+import caxecraft.app.EditorWidgets.drawEditorPlate;
+import caxecraft.app.EditorWidgets.dialogTextSize;
 import raylib.Color;
 import raylib.Raylib;
-import raylib.Rectangle;
 
 /**
 	Draws the registry-derived CaxeFlow modal without owning editor mutations.
@@ -95,11 +122,98 @@ function flowDocumentPanelOpen(target:CaxecraftFlowDocumentPanelTarget):Bool
 		case _: true;
 	};
 
+/**
+	Reveal the saved value, including its arguments. A template with the same
+	kind can point at a different thing, so selecting the check only closes.
+**/
+function openSavedCard(window:EditorChoiceWindow, target:CaxecraftFlowCardPanelTarget, draft:Scenario, catalog:RuntimeUiCatalog, locale:LocaleCursor):Void {
+	window.open(-1);
+	switch target {
+		case NoFlowCardPanel | InsertDoFlowCardPanel(_, _, _) | InsertSequenceDoFlowCardPanel(_, _):
+		case WhenFlowCardPanel(_, id):
+			final rule = findRule(draft, id);
+			if (rule != null) {
+				final text = eventFlowCardText(rule.event);
+				window.open(allFlowEventIds().indexOf(flowEventId(rule.event)), catalog.format(locale, text.message, text.arguments));
+			}
+		case IfFlowCardPanel(_, id):
+			final rule = findRule(draft, id);
+			if (rule != null)
+				openCondition(window, rule.predicate, catalog, locale);
+		case NestedIfFlowCardPanel(_, id, path):
+			final rule = findRule(draft, id);
+			if (rule == null)
+				return;
+			var value = rule.predicate;
+			for (at in path)
+				switch value {
+					case All(parts) | AnyOf(parts) if (at >= 0 && at < parts.length): value = parts[at];
+					case Not(child) if (at == 0): value = child;
+					case _: return;
+				}
+			openCondition(window, value, catalog, locale);
+		case DoFlowCardPanel(_, id, at):
+			final rule = findRule(draft, id);
+			if (rule != null)
+				openAction(window, rule.actions, at, catalog, locale);
+		case NestedDoFlowCardPanel(_, id, parent, choice, at):
+			final rule = findRule(draft, id);
+			if (rule != null && parent >= 0 && parent < rule.actions.length)
+				switch rule.actions[parent] {
+					case ChooseSeeded(_, choices) if (choice >= 0 && choice < choices.length):
+						openAction(window, choices[choice].actions, at, catalog, locale);
+					case _:
+				}
+		case SequenceDoFlowCardPanel(id, at):
+			for (sequence in draft.flow.sequences)
+				if (sequence.id.text() == id.text())
+					openAction(window, sequence.actions, at, catalog, locale);
+	}
+}
+
+/** The registry order is the same for ready and unavailable entries. */
+private function openAction(window:EditorChoiceWindow, actions:Array<FlowAction>, index:Int, catalog:RuntimeUiCatalog, locale:LocaleCursor):Void {
+	if (index < 0 || index >= actions.length)
+		return;
+	final value = actions[index];
+	final text = actionFlowCardText(value);
+	window.open(allFlowActionIds().indexOf(flowActionId(value)), catalog.format(locale, text.message, text.arguments));
+}
+
+/** Use the actual condition, including the chosen child of a group. */
+private function openCondition(window:EditorChoiceWindow, value:FlowPredicate, catalog:RuntimeUiCatalog, locale:LocaleCursor):Void {
+	final text = predicateFlowCardText(value);
+	window.open(allFlowPredicateIds().indexOf(flowPredicateId(value)), catalog.format(locale, text.message, text.arguments));
+}
+
+/** Resolve the current reference in the same traversal order as the edit. */
+function savedDocumentRow(target:CaxecraftFlowDocumentPanelTarget, draft:Scenario):Int {
+	switch target {
+		case NoFlowDocumentPanel:
+		case FlowDocumentPanel(_, id, card, at, role, _):
+			final rule = findRule(draft, id);
+			if (rule == null)
+				return -1;
+			final refs = switch card {
+				case WhenCardAddress: collectEventFlowReferences(rule.event);
+				case IfCardAddress: collectPredicateFlowReferences(rule.predicate);
+				case DoCardAddress(index): index < 0 || index >= rule.actions.length ? [] : collectActionFlowReferences(rule.actions[index]);
+			}
+			if (at < 0 || at >= refs.length)
+				return -1;
+			final choices = documentFlowReferenceChoices(draft, role);
+			for (index in 0...choices.length)
+				if (choices[index].text() == refs[at].id.text())
+					return index;
+	}
+	return -1;
+}
+
 /** Return the registry-derived row count for keyboard and controller traversal. */
 function flowCardPanelChoiceCount(target:CaxecraftFlowCardPanelTarget, draft:Scenario, content:EditorFlowContentChoices):Int
 	return switch target {
 		case NoFlowCardPanel: 0;
-		case WhenFlowCardPanel(_, _): eventCardChoices(draft, content).length;
+		case WhenFlowCardPanel(_, rule): eventCardChoices(draft, content, findRule(draft, rule)).length;
 		case IfFlowCardPanel(_, rule) | NestedIfFlowCardPanel(_, rule, _):
 			final current = findRule(draft, rule);
 			current == null ? 0 : predicateCardChoices(draft, current.event, content).length;
@@ -118,7 +232,7 @@ function flowCardPanelActionAt(target:CaxecraftFlowCardPanelTarget, draft:Scenar
 		case NoFlowCardPanel:
 			CloseFlowCardPanel;
 		case WhenFlowCardPanel(zone, rule):
-			final choices = eventCardChoices(draft, content);
+			final choices = eventCardChoices(draft, content, findRule(draft, rule));
 			if (selection >= choices.length) KeepFlowCardPanel; else switch choices[selection] {
 				case ReadyEventChoice(_, value): SelectFlowEvent(zone, rule, value);
 				case UnavailableEventChoice(_, _): KeepFlowCardPanel;
@@ -201,60 +315,69 @@ private function actionPanelAction(zone:Null<ScenarioId>, rule:ScenarioId, actio
 }
 
 /** Draw one complete card palette and return at most one typed user decision. */
-function drawFlowCardPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, target:CaxecraftFlowCardPanelTarget, draft:Scenario,
-		content:EditorFlowContentChoices, selection:Int, width:Int, height:Int):CaxecraftFlowCardPanelAction {
-	Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 235));
-	final panelWidth = width >= 1120 ? 1060 : width - 48;
-	final panelHeight = height >= 680 ? 640 : height - 32;
-	final left = Std.int((width - panelWidth) / 2);
-	final top = Std.int((height - panelHeight) / 2);
-	Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), catalog.format(locale, EditorFlowUiMessage.CardLibraryMessage.messageId(), []));
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 112, top + 12, 88, 28),
-		catalog.format(locale, EditorFlowUiMessage.DoneMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+function drawFlowCardPanel(ui:UiText, pointer:EditorPointer, resources:EditorRenderResources, catalog:RuntimeUiCatalog, locale:LocaleCursor,
+		target:CaxecraftFlowCardPanelTarget, draft:Scenario, content:EditorFlowContentChoices, window:EditorChoiceWindow, width:Int,
+		height:Int):CaxecraftFlowCardPanelAction {
+	final panel = editorPickerPanel(width, height, false);
+	final panelWidth = panel.width;
+	final panelHeight = panel.height;
+	final left = panel.x;
+	final top = panel.y;
+	drawEditorDialog(ui, resources, width, height, editorArea(left, top, panelWidth, panelHeight), catalog.text(locale, switch target {
+		case WhenFlowCardPanel(_, _): UiMessage.EditorPickWhen;
+		case IfFlowCardPanel(_, _) | NestedIfFlowCardPanel(_, _, _): UiMessage.EditorPickIf;
+		case _: UiMessage.EditorPickThen;
+	}));
+	if (dialogButton(ui, pointer, editorArea(left + panelWidth - 116, top + 5, 96, 32),
+		catalog.format(locale, EditorFlowUiMessage.CancelMessage.messageId(), []), Cream))
 		return CloseFlowCardPanel;
 	final rowLeft = left + 22;
 	final rowTop = top + 52;
-	final rowWidth = panelWidth - 44;
+	final rowWidth = editorChoiceRowWidth(panel);
 	final visibleRows = visiblePaletteRows(panelHeight);
+	if (window.current >= window.first
+		&& window.current < window.first + visibleRows
+		&& tappedIn(pointer, editorArea(rowLeft, rowTop + (window.current - window.first) * 38, rowWidth, 32)))
+		return CloseFlowCardPanel;
 	return switch target {
 		case NoFlowCardPanel: CloseFlowCardPanel;
-		case WhenFlowCardPanel(zone, rule): drawEventRows(ui, catalog, locale, zone, rule, draft, content, selection, visibleRows, rowLeft, rowTop, rowWidth);
+		case WhenFlowCardPanel(zone,
+			rule): drawEventRows(ui, pointer, catalog, locale, zone, rule, draft, content, window, visibleRows, rowLeft, rowTop, rowWidth);
 		case IfFlowCardPanel(zone, rule):
 			final current = findRule(draft, rule);
-			current == null ? CloseFlowCardPanel : drawPredicateRows(ui, catalog, locale, zone, rule, null, current.event, draft, content, selection,
+			current == null ? CloseFlowCardPanel : drawPredicateRows(ui, pointer, catalog, locale, zone, rule, null, current.event, draft, content, window,
 				visibleRows, rowLeft, rowTop, rowWidth);
 		case DoFlowCardPanel(zone, rule, actionIndex):
-			drawActionRows(ui, catalog, locale, zone, rule, actionIndex, -1, -1, false, draft, content, selection, visibleRows, rowLeft, rowTop, rowWidth);
+			drawActionRows(ui, pointer, catalog, locale, zone, rule, actionIndex, -1, -1, false, draft, content, window, visibleRows, rowLeft, rowTop,
+				rowWidth);
 		case InsertDoFlowCardPanel(zone, rule, actionIndex):
-			drawActionRows(ui, catalog, locale, zone, rule, actionIndex, -1, -1, true, draft, content, selection, visibleRows, rowLeft, rowTop, rowWidth);
+			drawActionRows(ui, pointer, catalog, locale, zone, rule, actionIndex, -1, -1, true, draft, content, window, visibleRows, rowLeft, rowTop, rowWidth);
 		case NestedIfFlowCardPanel(zone, rule, path):
 			final current = findRule(draft, rule);
-			current == null ? CloseFlowCardPanel : drawPredicateRows(ui, catalog, locale, zone, rule, path, current.event, draft, content, selection,
+			current == null ? CloseFlowCardPanel : drawPredicateRows(ui, pointer, catalog, locale, zone, rule, path, current.event, draft, content, window,
 				visibleRows, rowLeft, rowTop, rowWidth);
 		case NestedDoFlowCardPanel(zone, rule, parentActionIndex, choiceIndex, actionIndex):
-			drawActionRows(ui, catalog, locale, zone, rule, parentActionIndex, choiceIndex, actionIndex, false, draft, content, selection, visibleRows,
+			drawActionRows(ui, pointer, catalog, locale, zone, rule, parentActionIndex, choiceIndex, actionIndex, false, draft, content, window, visibleRows,
 				rowLeft, rowTop, rowWidth);
 		case SequenceDoFlowCardPanel(sequence, actionIndex):
-			drawSequenceActionRows(ui, catalog, locale, sequence, actionIndex, false, draft, content, selection, visibleRows, rowLeft, rowTop, rowWidth);
+			drawSequenceActionRows(ui, pointer, catalog, locale, sequence, actionIndex, false, draft, content, window, visibleRows, rowLeft, rowTop, rowWidth);
 		case InsertSequenceDoFlowCardPanel(sequence, actionIndex):
-			drawSequenceActionRows(ui, catalog, locale, sequence, actionIndex, true, draft, content, selection, visibleRows, rowLeft, rowTop, rowWidth);
+			drawSequenceActionRows(ui, pointer, catalog, locale, sequence, actionIndex, true, draft, content, window, visibleRows, rowLeft, rowTop, rowWidth);
 	};
 }
 
 /** Draw the role-filtered identities already present in the map. */
-function drawFlowDocumentPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, target:CaxecraftFlowDocumentPanelTarget, draft:Scenario,
-		selection:Int, width:Int, height:Int):CaxecraftFlowDocumentPanelAction {
-	Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 235));
-	final panelWidth = width >= 760 ? 680 : width - 48;
-	final panelHeight = height >= 520 ? 440 : height - 48;
-	final left = Std.int((width - panelWidth) / 2);
-	final top = Std.int((height - panelHeight) / 2);
-	Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight),
+function drawFlowDocumentPanel(ui:UiText, pointer:EditorPointer, resources:EditorRenderResources, catalog:RuntimeUiCatalog, locale:LocaleCursor,
+		target:CaxecraftFlowDocumentPanelTarget, draft:Scenario, window:EditorChoiceWindow, width:Int, height:Int):CaxecraftFlowDocumentPanelAction {
+	final panel = editorPickerPanel(width, height, true);
+	final panelWidth = panel.width;
+	final panelHeight = panel.height;
+	final left = panel.x;
+	final top = panel.y;
+	drawEditorDialog(ui, resources, width, height, editorArea(left, top, panelWidth, panelHeight),
 		catalog.format(locale, EditorFlowUiMessage.DocumentPickerMessage.messageId(), []));
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 112, top + 12, 88, 28),
-		catalog.format(locale, EditorFlowUiMessage.DoneMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(left + panelWidth - 116, top + 5, 96, 32),
+		catalog.format(locale, EditorFlowUiMessage.CancelMessage.messageId(), []), Cream))
 		return CloseFlowDocumentPanel;
 	return switch target {
 		case NoFlowDocumentPanel: CloseFlowDocumentPanel;
@@ -264,136 +387,215 @@ function drawFlowDocumentPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:Local
 				ui.draw(catalog.format(locale, EditorFlowUiMessage.UnavailableMessage.messageId(), []), left + 28, top + 64, 18, Color.rgba(255, 154, 112));
 			var selected:Null<ScenarioId> = null;
 			final visibleRows = visibleDocumentRows(panelHeight);
-			final start = paletteWindowStart(selection, choices.length, visibleRows);
+			drawListRail(ui, pointer, window, choices.length, visibleRows, editorArea(left + panelWidth - 44, top + 58, 26, visibleRows * 34 - 6));
+			final start = window.first;
 			final end = minimum(choices.length, start + visibleRows);
 			for (index in start...end) {
 				final rowTop = top + 58 + (index - start) * 34;
-				if (index == selection)
-					Raylib.DrawRectangleLines(left + 25, rowTop - 3, panelWidth - 50, 34, CaxecraftPalette.selection());
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + 28, rowTop, panelWidth - 56, 28), choices[index].text()).has(GuiResult.Pressed))
+				if (dialogButton(ui, pointer, editorArea(left + 46, rowTop, panelWidth - 102, 28), choices[index].text(),
+					index == window.focus ? Sun : Cream)) {
+					if (index == window.current)
+						return CloseFlowDocumentPanel;
 					selected = choices[index];
+				}
+				if (index == window.current)
+					drawCheck(left + 17, rowTop + 2);
 			}
 			selected == null ? KeepFlowDocumentPanel : SelectFlowDocumentReference(zone, rule, card, referenceIndex, role, revision, selected);
 	};
 }
 
 /** Draw one complete value for each canonical event descriptor. */
-private function drawEventRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, draft:Scenario,
-		content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int, width:Int):CaxecraftFlowCardPanelAction {
-	final choices = eventCardChoices(draft, content);
-	final start = paletteWindowStart(selection, choices.length, visibleRows);
+private function drawEventRows(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId,
+		draft:Scenario, content:EditorFlowContentChoices, window:EditorChoiceWindow, visibleRows:Int, left:Int, top:Int,
+		width:Int):CaxecraftFlowCardPanelAction {
+	final choices = eventCardChoices(draft, content, findRule(draft, rule));
+	drawListRail(ui, pointer, window, choices.length, visibleRows, editorArea(left + width + 12, top, 26, visibleRows * 38 - 6));
+	final start = window.first;
 	final end = minimum(choices.length, start + visibleRows);
 	for (index in start...end)
 		switch choices[index] {
 			case ReadyEventChoice(descriptor, value):
 				final text = eventFlowCardText(value);
-				if (drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, catalog.format(locale, text.message, text.arguments),
-					descriptor.editorHelp, WhenCardIcon, true, index == selection, Color.rgba(210, 105, 230)))
+				if (drawRow(ui, pointer, catalog, locale, left, top + (index - start) * 38, width, catalog.format(locale, text.message, text.arguments),
+					descriptor.editorHelp, WhenCardIcon, window, index, Color.rgba(210, 105, 230)))
 					return SelectFlowEvent(zone, rule, value);
-			case UnavailableEventChoice(descriptor, _):
-				drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, descriptor.traceName, descriptor.editorHelp, WhenCardIcon, false,
-					index == selection, Color.rgba(210, 105, 230));
+			case UnavailableEventChoice(descriptor, reason):
+				drawUnavailableRow(ui, catalog, locale, left, top + (index - start) * 38, width, descriptor.editorHelp, reason, WhenCardIcon, window, index,
+					Color.rgba(210, 105, 230));
 		}
 	return KeepFlowCardPanel;
 }
 
 /** Draw one complete value for each canonical predicate descriptor. */
-private function drawPredicateRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, path:Null<Array<Int>>,
-		event:FlowEvent, draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int,
-		width:Int):CaxecraftFlowCardPanelAction {
+private function drawPredicateRows(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId,
+		path:Null<Array<Int>>, event:FlowEvent, draft:Scenario, content:EditorFlowContentChoices, window:EditorChoiceWindow, visibleRows:Int, left:Int,
+		top:Int, width:Int):CaxecraftFlowCardPanelAction {
 	final choices = predicateCardChoices(draft, event, content);
-	final start = paletteWindowStart(selection, choices.length, visibleRows);
+	drawListRail(ui, pointer, window, choices.length, visibleRows, editorArea(left + width + 12, top, 26, visibleRows * 38 - 6));
+	final start = window.first;
 	final end = minimum(choices.length, start + visibleRows);
 	for (index in start...end)
 		switch choices[index] {
 			case ReadyPredicateChoice(descriptor, value):
 				final text = predicateFlowCardText(value);
-				if (drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, catalog.format(locale, text.message, text.arguments),
-					descriptor.editorHelp, IfCardIcon, true, index == selection, Color.rgba(84, 191, 205)))
+				if (drawRow(ui, pointer, catalog, locale, left, top + (index - start) * 38, width, catalog.format(locale, text.message, text.arguments),
+					descriptor.editorHelp, IfCardIcon, window, index, Color.rgba(84, 191, 205)))
 					return SelectFlowPredicate(zone, rule, path, value);
-			case UnavailablePredicateChoice(descriptor, _):
-				drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, descriptor.traceName, descriptor.editorHelp, IfCardIcon, false,
-					index == selection, Color.rgba(84, 191, 205));
+			case UnavailablePredicateChoice(descriptor, reason):
+				drawUnavailableRow(ui, catalog, locale, left, top + (index - start) * 38, width, descriptor.editorHelp, reason, IfCardIcon, window, index,
+					Color.rgba(84, 191, 205));
 		}
 	return KeepFlowCardPanel;
 }
 
 /** Draw top-level or weighted-branch actions from one registry. */
-private function drawActionRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId, actionIndex:Int,
-		choiceIndex:Int, nestedActionIndex:Int, insert:Bool, draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int,
-		top:Int, width:Int):CaxecraftFlowCardPanelAction {
+private function drawActionRows(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, zone:Null<ScenarioId>, rule:ScenarioId,
+		actionIndex:Int, choiceIndex:Int, nestedActionIndex:Int, insert:Bool, draft:Scenario, content:EditorFlowContentChoices, window:EditorChoiceWindow,
+		visibleRows:Int, left:Int, top:Int, width:Int):CaxecraftFlowCardPanelAction {
 	final nested = choiceIndex >= 0;
 	final choices = actionCardChoices(draft, rule, content, nested);
-	final start = paletteWindowStart(selection, choices.length, visibleRows);
+	drawListRail(ui, pointer, window, choices.length, visibleRows, editorArea(left + width + 12, top, 26, visibleRows * 38 - 6));
+	final start = window.first;
 	final end = minimum(choices.length, start + visibleRows);
 	for (index in start...end)
 		switch choices[index] {
 			case ReadyActionChoice(descriptor, value):
 				final text = actionFlowCardText(value);
-				if (drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, catalog.format(locale, text.message, text.arguments),
-					descriptor.editorHelp, DoCardIcon, true, index == selection, Color.rgba(111, 174, 91)))
+				if (drawRow(ui, pointer, catalog, locale, left, top + (index - start) * 38, width, catalog.format(locale, text.message, text.arguments),
+					descriptor.editorHelp, DoCardIcon, window, index, Color.rgba(111, 174, 91)))
 					return SelectFlowAction(zone, rule, actionIndex, choiceIndex, nestedActionIndex, insert, value);
-			case UnavailableActionChoice(descriptor, _):
-				drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, descriptor.traceName, descriptor.editorHelp, DoCardIcon, false,
-					index == selection, Color.rgba(111, 174, 91));
+			case UnavailableActionChoice(descriptor, reason):
+				drawUnavailableRow(ui, catalog, locale, left, top + (index - start) * 38, width, descriptor.editorHelp, reason, DoCardIcon, window, index,
+					Color.rgba(111, 174, 91));
 		}
 	return KeepFlowCardPanel;
 }
 
 /** Draw sequence actions from the same registry without pretending a sequence is a rule. */
-private function drawSequenceActionRows(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:ScenarioId, actionIndex:Int, insert:Bool,
-		draft:Scenario, content:EditorFlowContentChoices, selection:Int, visibleRows:Int, left:Int, top:Int, width:Int):CaxecraftFlowCardPanelAction {
+private function drawSequenceActionRows(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:ScenarioId, actionIndex:Int,
+		insert:Bool, draft:Scenario, content:EditorFlowContentChoices, window:EditorChoiceWindow, visibleRows:Int, left:Int, top:Int,
+		width:Int):CaxecraftFlowCardPanelAction {
 	final choices = actionCardChoices(draft, sequence, content, false, sequence);
-	final start = paletteWindowStart(selection, choices.length, visibleRows);
+	drawListRail(ui, pointer, window, choices.length, visibleRows, editorArea(left + width + 12, top, 26, visibleRows * 38 - 6));
+	final start = window.first;
 	final end = minimum(choices.length, start + visibleRows);
 	for (index in start...end)
 		switch choices[index] {
 			case ReadyActionChoice(descriptor, value):
 				final text = actionFlowCardText(value);
-				if (drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, catalog.format(locale, text.message, text.arguments),
-					descriptor.editorHelp, DoCardIcon, true, index == selection, Color.rgba(111, 174, 91)))
+				if (drawRow(ui, pointer, catalog, locale, left, top + (index - start) * 38, width, catalog.format(locale, text.message, text.arguments),
+					descriptor.editorHelp, DoCardIcon, window, index, Color.rgba(111, 174, 91)))
 					return SelectFlowSequenceAction(sequence, actionIndex, insert, value);
-			case UnavailableActionChoice(descriptor, _):
-				drawRow(ui, catalog, locale, left, top + (index - start) * 29, width, descriptor.traceName, descriptor.editorHelp, DoCardIcon, false,
-					index == selection, Color.rgba(111, 174, 91));
+			case UnavailableActionChoice(descriptor, reason):
+				drawUnavailableRow(ui, catalog, locale, left, top + (index - start) * 38, width, descriptor.editorHelp, reason, DoCardIcon, window, index,
+					Color.rgba(111, 174, 91));
 		}
 	return KeepFlowCardPanel;
 }
 
 /** Draw one localized sentence, data-owned help, and a stable family picture. */
-private function drawRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, left:Int, top:Int, width:Int, label:String, help:MessageId,
-		icon:FlowCardFamilyIcon, ready:Bool, selected:Bool, color:Color):Bool {
-	final labelWidth = Std.int(width * 0.43);
+private function drawRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, left:Int, top:Int, width:Int, label:String,
+		help:MessageId, icon:FlowCardFamilyIcon, window:EditorChoiceWindow, index:Int, color:Color):Bool {
+	final selected = window.focus == index;
+	final current = window.current == index;
+	final labelWidth = Std.int(width * 0.45);
+	final area:HudRectangle = {
+		x: left,
+		y: top,
+		width: labelWidth,
+		height: 32
+	};
+	final helpWidth = width - labelWidth - 16;
+	final hint = catalog.format(locale, help, []);
 	if (selected)
-		Raylib.DrawRectangleLines(left - 10, top - 2, width + 12, 29, CaxecraftPalette.selection());
-	Raylib.DrawRectangle(left - 7, top + 2, 4, 21, color);
-	var pressed = false;
-	if (ready)
-		pressed = Raygui.ButtonString(Rectangle.fromFloat(left, top, labelWidth, 25), label).has(GuiResult.Pressed);
-	else {
-		Raylib.DrawRectangle(left, top, labelWidth, 25, Color.rgba(29, 38, 42));
-		ui.draw('$label  ×', left + 29, top + 6, 12, Color.rgba(160, 169, 170));
+		Raylib.DrawRectangle(left - 9, top - 2, width + 10, 36, editorColor(Bark));
+	Raylib.DrawRectangle(left - 7, top + 2, 4, 28, color);
+	drawEditorPlate(area, selected ? Sun : pointsAt(pointer, editorArea(left, top, width, 32)) ? Light : Cream, Copper);
+	Raylib.DrawRectangle(left + 4, top + 5, 24, 22, editorColor(Slate));
+	drawFlowCardFamilyIcon(icon, left + 8, top + 6, color);
+	if (current)
+		drawCheck(left + 4, top + 4);
+	ui.draw(shortEditorText(ui, current ? window.caption : label, 16, labelWidth - 44), left + 34, top + 7, 16, editorColor(Ink));
+	final size = dialogTextSize(ui, hint, 16, helpWidth);
+	ui.drawIn(hint, textBox(left + labelWidth + 14, top, helpWidth, 34, size, size + 1, true), editorColor(Cream));
+	return tappedIn(pointer, editorArea(left, top, width, 32));
+}
+
+/**
+	A disabled row cannot supply the arguments for a playable sentence.
+	Show its complete description above the next step. A saved choice still
+	owns its caption and check mark. This drawing path cannot submit an edit.
+**/
+private function drawUnavailableRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, left:Int, top:Int, width:Int, help:MessageId,
+		reason:EditorFlowChoiceUnavailable, icon:FlowCardFamilyIcon, window:EditorChoiceWindow, index:Int, color:Color):Void {
+	if (window.focus == index) {
+		// A gold rim shows keyboard focus while the gray face still says the choice is unavailable.
+		Raylib.DrawRectangle(left - 10, top - 3, width + 13, 38, editorColor(Sun));
+		Raylib.DrawRectangle(left - 8, top - 1, width + 9, 34, editorColor(Bark));
 	}
-	drawFlowCardFamilyIcon(icon, left + 5, top + 3, ready ? color : Color.rgba(160, 169, 170));
-	ui.draw(catalog.format(locale, help, []), left + labelWidth + 14, top + 6, 12, ready ? CaxecraftPalette.hudText() : Color.rgba(160, 169, 170));
-	return pressed;
+	Raylib.DrawRectangle(left - 7, top + 2, 4, 28, color);
+	Raylib.DrawRectangle(left, top, width, 32, editorColor(Stone));
+	final current = window.current == index;
+	if (current)
+		drawCheck(left + 4, top + 4);
+	else {
+		Raylib.DrawRectangle(left + 4, top + 5, 24, 22, editorColor(Slate));
+		drawFlowCardFamilyIcon(icon, left + 8, top + 6, editorColor(Stone));
+	}
+	final room = editorChoiceHelpWidth(width);
+	final description = current ? window.caption : catalog.format(locale, help, []);
+	final hint = choiceRequirement(catalog, locale, reason);
+	ui.draw(shortEditorText(ui, description, 14, room), left + 34, top + 1, 14, editorColor(Ink));
+	ui.draw(shortEditorText(ui, hint, 14, room), left + 34, top + 17, 14, editorColor(Ink));
 }
 
 /** Maximum complete card rows that fit without clipping the modal. */
 private inline function visiblePaletteRows(panelHeight:Int):Int
-	return maximum(1, Std.int((panelHeight - 70) / 29));
+	return maximum(1, Std.int((panelHeight - 70) / 38));
 
 /** Maximum complete document rows that fit without clipping the modal. */
 private inline function visibleDocumentRows(panelHeight:Int):Int
 	return maximum(1, Std.int((panelHeight - 78) / 34));
 
-/** Keep the selected row visible while retaining stable registry order. */
-private function paletteWindowStart(selection:Int, count:Int, visible:Int):Int {
-	if (count <= visible || selection < visible)
-		return 0;
-	final latest = selection - visible + 1;
-	final maximumStart = count - visible;
-	return latest < maximumStart ? latest : maximumStart;
+/** A tick marks the saved value independently of keyboard focus and hover. */
+private function drawCheck(x:Int, y:Int):Void {
+	Raylib.DrawRectangle(x, y, 24, 24, editorColor(DarkLeaf));
+	for (line in 0...3) {
+		Raylib.DrawLine(x + 4, y + 11 + line, x + 9, y + 16 + line, editorColor(Cream));
+		Raylib.DrawLine(x + 9, y + 16 + line, x + 20, y + 5 + line, editorColor(Cream));
+	}
+}
+
+/** Drag from the press offset or tap the track to page without choosing a card. */
+private function drawListRail(ui:UiText, pointer:EditorPointer, window:EditorChoiceWindow, count:Int, rows:Int, rail:HudRectangle):Void {
+	window.fit(count, rows);
+	if (count <= rows)
+		return;
+	final thumb = maximum(32, Std.int(rail.height * rows / count));
+	final travel = rail.height - thumb;
+	if (travel <= 0)
+		return;
+	final last = count - rows;
+	final top = rail.y + Std.int(window.first * travel / last + 0.5);
+	if (pointer.pressed && contains(rail, pointer.pressX, pointer.pressY))
+		window.grab = pointer.pressY >= top && pointer.pressY < top + thumb ? pointer.pressY - top : -1;
+	if (pointer.held
+		&& !pointer.ignored
+		&& !pointer.second
+		&& contains(rail, pointer.pressX, pointer.pressY)
+		&& window.grab >= 0)
+		window.moveTo(Std.int((pointer.y - rail.y - window.grab) * last / travel + 0.5));
+	else if (tappedIn(pointer, rail) && window.grab < 0)
+		window.moveTo(window.first + (pointer.y < top ? -rows : rows));
+	else if (!pointer.held && pointer.gesture == NoGesture)
+		window.scroll(Raylib.GetMouseWheelMove().toFloat());
+	final y = rail.y + Std.int(window.first * travel / last + 0.5);
+	Raylib.DrawRectangle(rail.x, rail.y, rail.width, rail.height, editorColor(Ink));
+	drawEditorPlate(editorArea(rail.x + 1, y, rail.width - 2, thumb), pointsAt(pointer, rail) ? Sun : Cream, Copper);
+	for (i in 0...3)
+		Raylib.DrawRectangle(rail.x + 6, y + Std.int(thumb / 2) - 6 + 5 * i, rail.width - 12, 2, editorColor(DarkBark));
+	ui.drawCentered('${window.first + 1}-${window.first + rows} / $count', rail.x - 190, rail.y - 40, 16, editorColor(Cream));
 }
 
 private inline function minimum(left:Int, right:Int):Int

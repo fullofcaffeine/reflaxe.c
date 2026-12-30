@@ -323,6 +323,10 @@ workbench does the same with one click. Choosing another row selects the ordinar
 object-placement tool. Either choice closes the list and returns to the world. It
 does not place anything by itself; the next click in the world does.
 
+Choose an enemy by name to place one. A wave marked **×3** places three
+enemies and a trigger. They appear during play when the player enters the
+trigger. One Undo removes the whole wave, including its rules.
+
 A new character brings its own words, so it works in a level that has none yet. It
 says one first sentence in the language of the editor. The character, its words,
 and the rule that opens them are placed in one step, so one Undo takes all three.
@@ -395,7 +399,7 @@ the design; the real screen follows it, with small differences.
 
 ![Approved drawing: the world above a workbench with four large tools](images/caxecraft-editor-build-1280-en.jpg)
 
-- The top row holds **Worlds**, **Save**, the name of the world, and **Play**.
+- The top row holds **Worlds**, **Save**, the name of the world, **?** for help, and **Play**.
 - The workbench holds **Undo**, **Redo**, the four tools **Hand**, **Blocks**,
   **Dig**, and **Things**, and **More**.
 - With Blocks, a row shows all blocks and the name of the chosen one.
@@ -404,10 +408,17 @@ the design; the real screen follows it, with small differences.
   new order never changes a saved world.
 - A light box with dark edges shows where the new block goes, and with Dig it
   shows the block that goes away.
+- In Build, choose a thing and click the top of a block to put it on the surface.
+  Its **Change** tab opens. Use **Y+** to raise it one cell or **Y−** to lower
+  it. To move it again later, choose **Hand** and click the thing.
 - Ivvy says in one sentence what the next click does, or what went wrong.
 - **More** holds everything else: the sky, the camera, Build and Plan, the
   layers, the list of the world, More Details, checkpoint and trigger, Text, and
   the advanced rules.
+- In **Environment**, the colored square previews the sky. Click the left or
+  right answer to switch a setting off or on. A yellow button with a line under
+  it shows the current choice. Use **−** and **+** to change a number. The
+  outline shows which row the keyboard controls. **Done** returns to the world.
 
 `EditorLayout` computes all places from the window size. The drawing code, the
 pointer, and the tests read the same rectangles, so they cannot disagree. The
@@ -534,6 +545,13 @@ left out. The answers are cards with the same words as in the finished rule.
 - A character has one talk rule here. When it has one already, the button goes to it, also
   when that rule has a condition. **Known limit:** "with the lantern Nia says this, and
   without it that" needs a second talk rule, which only the Text workspace can add.
+- In Build, click the top of a floor block to put a new area where the player
+  walks. If an older area is buried, select it in the world list and use
+  **Change → Y+** to lift it one block. Save and walk into it from outside.
+- Tap the **WHEN** card of an area rule. Use **Change** to switch between
+  walking in and walking out of the same area. To move the rule to a different
+  area, use **Choose**, then click that area in the world. If you deleted
+  the original area, choose a replacement before changing direction.
 - The game reports an area for everyone who goes in or out, also for a character that stands
   there at the start. So a new rule about an area, and one from **Connect**, has the
   condition that the player did it. "I walk into" on the first card says this, and the
@@ -541,15 +559,35 @@ left out. The answers are cards with the same words as in the finished rule.
   **Change** gives the rule another beginning, this condition goes or comes with the area.
 - A talk happens every time, and every other new rule happens one time. The last line of the
   rule changes this.
-- An item starts a rule for every item of its kind. So this rule stands under **Other
-  rules**, and Ivvy says so.
+- A pickup rule works for every copy of that item. Each copy shows the same
+  rule under **Rules**, marked **All copies**. Editing it from one copy changes it
+  for all of them. If you remove the last copy, find it under **Other rules**.
+- To collect an item, walk up to it or aim at it from nearby and press **E**.
+  A wall or closed gate blocks the aimed pickup. A placed stack must fit in
+  your hotbar before a pickup rule runs. When a placed item has a pickup rule,
+  Test Play leaves room in its starting stack for one whole pickup.
+  This changes only the Test Play kit.
+- In **+ Then → something else**, scroll to browse. A new action has no
+  check mark. When you edit a card, the list opens at the checked choice
+  already in your rule. Press Enter on a yellow row to choose it. A gray
+  row explains what you need first. Press Escape to leave the rule as it was.
+- Use **?** or **F1** for help with the current tool or rule. Pick another
+  topic or use the arrows. Escape takes you back to the same step.
+- In **More**, switch to **Plan** to see a horizontal slice of the world.
+  Layer 1 is the bottom (Y = 0). Use minus or plus to see beneath a roof
+  or work on a different floor. Changing layers never moves an object.
+- After testing, open **Rules** and tap **Last test run** to see recent events
+  from the whole world. If a card is selected, tap it again first. These events
+  are read-only. **Back to rules** takes you back to the same page.
 - The level changes only with the last answer. The words and the rule are then one step of
-  Undo, and the sentences open. **Back to the rule**, X, Undo, Redo, Save, Play, and another
-  thing drop the open questions and change nothing else.
+  Undo, and the sentences open. Type your message and use **Save** or **Cmd/Ctrl+S**
+  to save the world, including that rule. If you still see a question, Save keeps it
+  open. Answer it or choose **Back to the rule** to cancel before saving. X, Undo,
+  Redo, Play and selecting another thing also cancel unfinished questions.
 
 `EditorNewRule` has the answers and makes the commands from them.
 
-**Other rules.** A rule can name no thing at all, for example "when I get the lantern". It
+**Other rules.** A rule can name no thing at all, for example a pickup rule for an item with no placed copies. It
 can also lose its last thing, when that thing is deleted. The last row of the list then
 opens the page **Other rules**, with the number of these rules. The cards work as on the
 Rules side. So each rule is either on the cards of its things or on this page, never on
@@ -630,9 +668,11 @@ The mouse is always free. No click captures it, so every button works at once.
 - **A long press** in the world while Blocks is chosen, or the middle button,
   takes the block below the pointer into the row of blocks. Everywhere else a
   slow press is an ordinary tap, because many children press slowly.
-- **A second click does nothing for 0.3 seconds** after a panel or a page of the
-  plate opened or closed. So a double click cannot press what appears below it. The
-  editor and My Worlds also start with this short rest. Typed letters still work.
+- **Newly exposed buttons wait 0.3 seconds** so a double click cannot press
+  whatever just appeared under the pointer. Undo and Redo stay in place when
+  the side card changes, so they work immediately. A panel that covered them
+  still starts the pause. The editor and My Worlds start with the same pause.
+  Typed letters still work.
 - **What covers the world takes the click.** This holds for an open panel, the
   plate at the right side, the row of blocks, and Ivvy with her sentence.
 - Tab and Shift-Tab, a D-pad, or the left stick move a ring from control to
@@ -857,28 +897,34 @@ Only trigger volumes show zone connection and overlap controls. The cards can
 replace an event, a condition, or an action, add and remove them, reorder
 actions, and replace an object by selecting another one in the world. The
 renderer-independent command can also change the priority, which the cards
-leave alone. Every gesture commits the ordinary `PutRule`
+leave alone. Each card edit uses the ordinary `PutRule`
 command, so Undo, Redo, validation, save, and Advanced mode observe the same
 CaxeFlow data. A world-pick gesture records the document revision and rejects a
 stale target instead of applying it to a changed card.
 
-Card libraries and document-reference pickers share one semantic cursor.
-Up/Left and Down/Right move cyclically, Confirm chooses the highlighted enabled
-row, and Cancel closes the modal. The mouse wheel moves the same cursor, and a
-mouse click returns the same typed result.
-At smaller supported windows, the modal draws only complete rows and follows
-the cursor through the full registry-derived list, so later actions do not clip
-outside the panel.
+When you edit a card or change which object it refers to, the check mark
+shows the current choice. Click the checked row or press Enter on it to keep
+the existing settings. For example, confirming a checked dialogue action
+keeps the words you wrote. The second line of a gray row tells you what to
+do before you can pick it. For example, if there are no areas, place one.
+If the rule lost its area and another exists, go back to **WHEN → Choose**
+and click the replacement.
 
-The shared renderer-independent trace projection bounds and classifies source,
-predicate, action, and deferred-event rows. Native Test Play retains the latest
-non-empty bounded trace and draws it under the selected cards after the creator
-returns. When a rule stops the rules, Test Play names that rule and the reason in
-simple words, and Ivvy repeats it in the editor after the test. The
-next Test Play starts with fresh rules. A live overlay while the game screen is still open and polished
-registry-driven field forms with filters and enabled controls remain planned
-work. The rules read as sentences, but the list that offers a new card is still the
-complete technical one.
+The arrow keys wrap from one end of the list to the other. The mouse wheel
+and scroll bar stop at each end. Drag the scroll bar to browse or click
+above or below its handle to move one page. If you scroll past the highlighted
+row, the highlight moves to the nearest visible row. The check mark stays
+with the saved choice. [EditorChoiceWindow](../examples/caxecraft/src/caxecraft/editor/EditorChoiceWindow.hx)
+keeps these two positions separate so the list stays where you scrolled.
+
+The **Last test run** log keeps up to twelve steps from the latest tick
+that had events. It shows the event, the conditions it tested, and the actions
+it ran or scheduled. The log has separate pages from the editable rules.
+If a rule interrupts the run, Test Play names the rule and explains why.
+Ivvy repeats the explanation in the editor after the test. The next Test
+Play starts with fresh rules. The list for a new card still shows every
+technical entry. A live log during play and forms with filters and controls
+for individual fields remain planned work.
 
 The same typed draft has three authoring depths. **Guided** mode uses large
 icon-and-sentence cards, templates, and world picking. **Advanced visual** mode

@@ -5,7 +5,7 @@ import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.textBox;
 import caxecraft.editor.EditorFlowProjection.EditorTriggerOverlap;
-import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
+import caxecraft.editor.EditorRuleCards.showsRuleOn;
 import caxecraft.editor.EditorRuleCards.EditorRuleCard;
 import caxecraft.editor.EditorRuleCards.EditorRuleSentence;
 import caxecraft.editor.EditorRuleCards.editorRuleNestedCards;
@@ -182,6 +182,9 @@ enum EditorRuleRow {
 
 	/** How often a rule happens. It is the last part of the sentence. */
 	RuleRepeatRow(rule:Int);
+
+	/** Label the separate read-only log for the whole level. */
+	TraceHeadingRow;
 
 	/** One step that the rules did in the last test. */
 	TraceRow(row:Int);
@@ -424,7 +427,7 @@ function editorChangeRows(layout:EditorLayout, turns:Bool, resizes:Bool):EditorC
  * `rules` stand in the order in which they run. A card that is written as text shows what
  * is inside it only while it is marked, so that the other rules stay short.
  */
-function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSentence>, overlaps:Array<EditorTriggerOverlap>, traceRows:Int, traceCut:Bool,
+function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSentence>, overlaps:Array<EditorTriggerOverlap>,
 		mark:Null<EditorRuleMark>):Array<EditorRuleRow> {
 	final rows:Array<EditorRuleRow> = [NewRuleRow];
 	if (isZone) {
@@ -436,13 +439,19 @@ function editorRuleRows(thing:ScenarioId, isZone:Bool, rules:Array<EditorRuleSen
 	var number = 0;
 	for (index in 0...rules.length) {
 		final sentence = rules[index];
-		if (!flowRuleReferencesObject(sentence.rule, thing))
+		if (!showsRuleOn(sentence, thing))
 			continue;
 		number++;
 		pushRuleRows(rows, sentence, index, number, mark);
 	}
 	if (number == 0)
 		rows.push(NoRulesRow);
+	return rows;
+}
+
+/** The last test belongs to the whole world. It has its own pages and no rule actions. */
+function editorTraceRows(traceRows:Int, traceCut:Bool):Array<EditorRuleRow> {
+	final rows:Array<EditorRuleRow> = [TraceHeadingRow];
 	for (row in 0...traceRows)
 		rows.push(TraceRow(row));
 	if (traceCut)
@@ -531,7 +540,8 @@ function editorRuleRowHeight(row:EditorRuleRow, compact:Bool):Int
 		case NestedCardRow(_, _): 30;
 		case RuleAddRow(_): compact ? 32 : 42;
 		case RuleRepeatRow(_): compact ? 46 : 54;
-		case TraceRow(_) | TraceCutRow: 20;
+		case TraceHeadingRow: compact ? 30 : 38;
+		case TraceRow(_) | TraceCutRow: compact ? 24 : 30;
 	};
 
 /** Return the visible place of one row. The free line below it does not answer a tap. */

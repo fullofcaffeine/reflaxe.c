@@ -153,7 +153,7 @@ final class UiText {
 	}
 
 	/**
-	 * Give raygui, which draws the editor's buttons, the same font.
+	 * Give the editor's native text fields the same font as its drawn buttons.
 	 *
 	 * raygui keeps only a borrowed handle. Call this after the window opens, and again
 	 * after each use of `styleControls`.

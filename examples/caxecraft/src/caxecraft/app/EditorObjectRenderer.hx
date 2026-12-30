@@ -7,7 +7,6 @@ import caxecraft.editor.EditorWorldViewport.EditorObjectGizmo;
 import caxecraft.app.TerrainAtlas.TerrainSheet;
 import caxecraft.app.TerrainAtlas.VoxelFace;
 import caxecraft.domain.World;
-import raylib.Camera3D;
 import raylib.Color;
 import raylib.Raylib;
 import raylib.Texture2D;
@@ -60,7 +59,7 @@ function drawEditorAssetThumbnail(thumbnail:EditorAssetThumbnail, x:Int, y:Int, 
 }
 
 /** Draw one resolved visual and return true when validated pack art was used. */
-function drawEditorObject(camera:Camera3D, visual:EditorObjectVisual, gizmo:EditorObjectGizmo, resources:EditorRenderResources):Bool {
+function drawEditorObject(sprites:BillboardBatch, visual:EditorObjectVisual, gizmo:EditorObjectGizmo, resources:EditorRenderResources):Bool {
 	final center = Vector3.fromFloat(gizmo.x, gizmo.y, gizmo.z);
 	return switch visual {
 		case PlayerSpawnVisual:
@@ -70,19 +69,19 @@ function drawEditorObject(camera:Camera3D, visual:EditorObjectVisual, gizmo:Edit
 			drawCheckpoint(gizmo);
 			false;
 		case ItemVisual(asset, cellIndex):
-			final drawn = drawSprite(camera, asset, cellIndex, center, 0.72, 0.72, resources.shared, resources.runtimeTextures);
+			final drawn = drawSprite(sprites, asset, cellIndex, center, 0.72, 0.72, resources.shared, resources.runtimeTextures);
 			if (!drawn)
 				drawFallback(gizmo);
 			drawn;
-		case ActorVisual(asset, cellIndex):
-			final drawn = drawSprite(camera, asset, cellIndex, Vector3.fromFloat(gizmo.x, gizmo.y + 0.26, gizmo.z), 0.95, 1.52, resources.shared,
-				resources.runtimeTextures);
+		case ActorVisual(asset, cellIndex, height):
+			final foot = Vector3.fromFloat(gizmo.x, gizmo.y - gizmo.height * 0.5, gizmo.z);
+			final drawn = resources.runtimeTextures.drawActor(asset, cellIndex, cellIndex, foot, height);
 			if (!drawn)
 				drawFallback(gizmo);
 			drawn;
 		case CompanionVisual(sprite):
 			final centerY = gizmo.y - gizmo.height * 0.5 + sprite.size * (0.5 - sprite.emptyBelow);
-			final drawn = drawSprite(camera, sprite.asset, sprite.cellIndex, Vector3.fromFloat(gizmo.x, centerY, gizmo.z), sprite.size, sprite.size,
+			final drawn = drawSprite(sprites, sprite.asset, sprite.cellIndex, Vector3.fromFloat(gizmo.x, centerY, gizmo.z), sprite.size, sprite.size,
 				resources.shared, resources.runtimeTextures);
 			if (!drawn)
 				drawFallback(gizmo);
@@ -122,21 +121,21 @@ private function drawCheckpoint(gizmo:EditorObjectGizmo):Void {
 }
 
 /** Route a sprite to one already-loaded fixed or reloadable atlas. */
-private function drawSprite(camera:Camera3D, asset:String, cellIndex:Int, position:Vector3, width:Float, height:Float, resources:HudResources,
+private function drawSprite(sprites:BillboardBatch, asset:String, cellIndex:Int, position:Vector3, width:Float, height:Float, resources:HudResources,
 		runtimeTextures:RuntimeTextureAtlasCatalog):Bool {
 	if (asset == "entities" && resources.entityTextureReady) {
-		CaxecraftAtlas.drawEntitySprite(camera, resources.entityTexture, cellIndex, position, width, height);
+		CaxecraftAtlas.drawEntitySprite(sprites, resources.entityTexture, cellIndex, position, width, height);
 		return true;
 	}
 	if (asset == "items" && resources.itemTextureReady) {
-		CaxecraftAtlas.drawWorldSprite(camera, resources.itemTexture, cellIndex, position, width, height);
+		CaxecraftAtlas.drawWorldSprite(sprites, resources.itemTexture, cellIndex, position, width, height);
 		return true;
 	}
 	if (asset == "adventure-items" && resources.adventureItemTextureReady) {
-		CaxecraftAtlas.drawWorldSprite(camera, resources.adventureItemTexture, cellIndex, position, width, height);
+		CaxecraftAtlas.drawWorldSprite(sprites, resources.adventureItemTexture, cellIndex, position, width, height);
 		return true;
 	}
-	return runtimeTextures.drawSprite(camera, asset, cellIndex, position, width, height);
+	return runtimeTextures.drawSprite(asset, cellIndex, position, width, height);
 }
 
 /** Route a mechanism texture to one already-loaded fixed or reloadable atlas. */
@@ -169,8 +168,6 @@ private function drawTerrainThumbnail(storageCode:Int, x:Int, y:Int, size:Int, r
 
 /** Route one cached atlas pair without duplicating content-to-picture facts. */
 private function drawAtlasThumbnail(asset:String, cellIndex:Int, x:Int, y:Int, size:Int, resources:EditorRenderResources):Bool {
-	if (asset == "entities" && resources.shared.entityTextureReady)
-		return CaxecraftAtlas.drawEntityPortrait(resources.shared.entityTexture, cellIndex, x, y, size, size);
 	if (asset == "items")
 		return drawFixedAtlasCell(resources.shared.itemTexture, resources.shared.itemTextureReady, cellIndex, 4, 4, x, y, size);
 	if (asset == "adventure-items")

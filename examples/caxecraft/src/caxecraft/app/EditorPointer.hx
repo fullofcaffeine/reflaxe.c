@@ -108,6 +108,9 @@ typedef EditorPointer = {
 	/** Seconds in which a new press still does nothing, because a panel just changed. */
 	final rest:Float;
 
+	/** A strip of controls that stayed visible and in place while the picture changed. */
+	final steady:Null<HudRectangle>;
+
 	/** True for a press that began during the rest, until and in its release. */
 	final ignored:Bool;
 
@@ -146,6 +149,7 @@ function initialEditorPointer():EditorPointer
 		heldSeconds: 0.0,
 		released: false,
 		rest: 0.0,
+		steady: null,
 		ignored: false,
 		gesture: NoGesture
 	};
@@ -160,7 +164,9 @@ function nextEditorPointer(before:EditorPointer, sample:EditorPointerSample, sla
 	final held = sample.down || sample.secondDown;
 	final rest = before.rest - (sample.seconds > REST_FRAME_SECONDS ? REST_FRAME_SECONDS : sample.seconds);
 	final began = held && !before.held;
-	final ignored = began ? rest > 0.0 : before.ignored && (held || before.held);
+	final steady = before.steady;
+	final blocked = rest > 0.0 && (steady == null || !contains(steady, sample.x, sample.y));
+	final ignored = began ? blocked : before.ignored && (held || before.held);
 	final pressed = began && !ignored;
 	final pressX = pressed ? sample.x : ignored ? -1 : before.pressX;
 	final pressY = pressed ? sample.y : ignored ? -1 : before.pressY;
@@ -193,6 +199,7 @@ function nextEditorPointer(before:EditorPointer, sample:EditorPointerSample, sla
 		heldSeconds: heldSeconds,
 		released: before.held && !held,
 		rest: rest > 0.0 ? rest : 0.0,
+		steady: rest > 0.0 ? steady : null,
 		ignored: ignored,
 		gesture: long ? LongPress : !released ? NoGesture : second ? SecondTap : Tap
 	};
@@ -216,17 +223,18 @@ function cancelEditorPointer(pointer:EditorPointer):EditorPointer
 		heldSeconds: pointer.heldSeconds,
 		released: pointer.released,
 		rest: pointer.rest,
+		steady: pointer.steady,
 		ignored: pointer.ignored,
 		gesture: NoGesture
 	};
 
 /**
- * Forget the present press and let new ones do nothing for a short time.
+ * Forget the present press and protect controls that just moved under the pointer.
  *
- * The screen calls this in one place, whenever the picture in front changed. A
- * press that begins during the rest stays without any work until its release.
+ * Only a fresh press inside the steady strip can start early. A change to a side
+ * card must also respect any remaining pause from a panel that covered the screen.
  */
-function restEditorPointer(pointer:EditorPointer):EditorPointer
+function restEditorPointer(pointer:EditorPointer, ?steady:HudRectangle):EditorPointer
 	return {
 		kind: pointer.kind,
 		x: pointer.x,
@@ -243,6 +251,7 @@ function restEditorPointer(pointer:EditorPointer):EditorPointer
 		heldSeconds: pointer.heldSeconds,
 		released: pointer.released,
 		rest: EDITOR_PANEL_REST_SECONDS,
+		steady: pointer.rest > 0.0 && pointer.steady == null ? null : steady,
 		ignored: pointer.held,
 		gesture: NoGesture
 	};

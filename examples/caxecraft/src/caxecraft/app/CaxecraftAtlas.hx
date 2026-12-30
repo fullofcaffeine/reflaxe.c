@@ -6,7 +6,6 @@ import caxecraft.app.AtlasLayout.entityAtlasColumn;
 import caxecraft.app.AtlasLayout.entityAtlasColumns;
 import caxecraft.app.AtlasLayout.entityAtlasRow;
 import caxecraft.app.AtlasLayout.entityAtlasRows;
-import raylib.Camera3D;
 import raylib.Color;
 import raylib.Rlgl;
 import raylib.Texture2D;
@@ -35,35 +34,26 @@ enum HudGlyph {
  */
 final class CaxecraftAtlas {
 	/** Draw one cell from a checked-in 4x4 item or material atlas. */
-	public static function drawWorldSprite(camera:Camera3D, texture:Texture2D, cellIndex:Int, position:Vector3, width:Float, height:Float):Void {
-		drawAtlasSprite(camera, texture, cellIndex, 4, 4, position, width, height);
+	public static function drawWorldSprite(sprites:BillboardBatch, texture:Texture2D, cellIndex:Int, position:Vector3, width:Float, height:Float):Void {
+		drawAtlasSprite(sprites, texture, cellIndex, 4, 4, position, width, height);
 	}
 
 	/** Draw one cell from any validated regular atlas as a world billboard. */
-	public static function drawAtlasSprite(camera:Camera3D, texture:Texture2D, cellIndex:Int, columns:Int, rows:Int, position:Vector3, width:Float,
+	public static function drawAtlasSprite(sprites:BillboardBatch, texture:Texture2D, cellIndex:Int, columns:Int, rows:Int, position:Vector3, width:Float,
 			height:Float, mirrored:Bool = false):Void {
 		if (columns <= 0 || rows <= 0 || cellIndex < 0 || cellIndex >= columns * rows)
 			return;
 		final column = cellIndex % columns;
 		final row = Std.int(cellIndex / columns);
-		CaxecraftTextures.drawAtlasBillboard(camera, texture, column, row, columns, rows, position, width, height, CaxecraftPalette.textureTint(), mirrored);
+		CaxecraftTextures.drawAtlasBillboard(sprites, texture, column, row, columns, rows, position, width, height, CaxecraftPalette.textureTint(), mirrored);
 	}
 
 	/** Draw exactly one manifest-validated cell from the 4x5 entity atlas. */
-	public static function drawEntitySprite(camera:Camera3D, texture:Texture2D, cellIndex:Int, position:Vector3, width:Float, height:Float):Void {
+	public static function drawEntitySprite(sprites:BillboardBatch, texture:Texture2D, cellIndex:Int, position:Vector3, width:Float, height:Float):Void {
 		if (!entityAtlasCellIsValid(cellIndex))
 			return;
-		CaxecraftTextures.drawAtlasBillboard(camera, texture, entityAtlasColumn(cellIndex), entityAtlasRow(cellIndex), entityAtlasColumns(),
+		CaxecraftTextures.drawAtlasBillboard(sprites, texture, entityAtlasColumn(cellIndex), entityAtlasRow(cellIndex), entityAtlasColumns(),
 			entityAtlasRows(), position, width, height, CaxecraftPalette.textureTint());
-	}
-
-	/** Draw one checked entity cell in screen space for a conversation portrait. */
-	public static function drawEntityPortrait(texture:Texture2D, cellIndex:Int, x:Int, y:Int, width:Int, height:Int):Bool {
-		if (!entityAtlasCellIsValid(cellIndex))
-			return false;
-		CaxecraftTextures.drawAtlasCell(texture, entityAtlasColumn(cellIndex), entityAtlasRow(cellIndex), entityAtlasColumns(), entityAtlasRows(), x, y,
-			width, height, CaxecraftPalette.textureTint());
-		return true;
 	}
 
 	/**

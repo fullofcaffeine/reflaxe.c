@@ -1,6 +1,13 @@
 package caxecraft.app;
 
 #if c
+import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
+import caxecraft.app.EditorPointer.EditorPointer;
+import caxecraft.app.EditorLayout.area as editorArea;
+import caxecraft.app.EditorWidgets.dialogButton;
+import caxecraft.app.EditorWidgets.drawEditorDialog;
+import caxecraft.app.EditorWidgets.editorColor;
+import caxecraft.app.EditorWidgets.shortEditorText;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.textBox;
@@ -32,13 +39,12 @@ import caxecraft.scenario.ContentId;
 import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
+import caxecraft.app.EditorWidgets.drawEditorField;
 import raygui.GuiResult;
 import raygui.GuiTextBoxState;
-import raygui.Raygui;
 import raylib.Color;
 import raylib.KeyboardKey;
 import raylib.Raylib;
-import raylib.Rectangle;
 
 /**
 	Draws Advanced Flow declarations without owning a parallel document.
@@ -159,24 +165,22 @@ function refusedRuleNameText(panel:HudRectangle):HudTextBox
 	`refusedName` is the rule name that the world refused last, or empty text. While
 	the field still shows it, the heading tells how to repair it.
 **/
-function drawFlowDefinitionPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, draft:Scenario, states:Array<ContentId>, selection:Int,
-		renameTarget:CaxecraftFlowDefinitionRenameTarget, renameText:Null<GuiTextBoxState>, refusedName:String, width:Int,
-		height:Int):CaxecraftFlowDefinitionPanelAction {
-	Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 235));
+function drawFlowDefinitionPanel(ui:UiText, pointer:EditorPointer, resources:EditorRenderResources, catalog:RuntimeUiCatalog, locale:LocaleCursor,
+		draft:Scenario, states:Array<ContentId>, selection:Int, renameTarget:CaxecraftFlowDefinitionRenameTarget, renameText:Null<GuiTextBoxState>,
+		refusedName:String, width:Int, height:Int):CaxecraftFlowDefinitionPanelAction {
 	final panel = flowDefinitionPanelArea(width, height);
 	final panelWidth = panel.width;
 	final panelHeight = panel.height;
 	final left = panel.x;
 	final top = panel.y;
-	Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), catalog.format(locale, EditorFlowUiMessage.DefinitionsMessage.messageId(), []));
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 112, top + 12, 88, 28),
-		catalog.format(locale, EditorFlowUiMessage.DoneMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	drawEditorDialog(ui, resources, width, height, panel, catalog.format(locale, EditorFlowUiMessage.DefinitionsMessage.messageId(), []));
+	if (dialogButton(ui, pointer, editorArea(left + panelWidth - 116, top + 5, 96, 32),
+		catalog.format(locale, EditorFlowUiMessage.DoneMessage.messageId(), []), Leaf))
 		return CloseFlowDefinitionPanel;
 	switch renameTarget {
 		case NoFlowDefinitionRename:
 		case _:
-			return drawRenamePanel(ui, catalog, locale, renameTarget, renameText, refusedName, panel);
+			return drawRenamePanel(ui, pointer, catalog, locale, renameTarget, renameText, refusedName, panel);
 	}
 	final rows = flowDefinitionRows(draft, states);
 	final visible = maximum(1, Std.int((panelHeight - 78) / 36));
@@ -186,7 +190,7 @@ function drawFlowDefinitionPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:Loc
 		final rowTop = top + 54 + (index - start) * 36;
 		if (index == selection)
 			Raylib.DrawRectangleLines(left + 18, rowTop - 2, panelWidth - 36, 34, CaxecraftPalette.selection());
-		final action = drawDefinitionRow(ui, catalog, locale, draft, states, rows[index], left + 22, rowTop, panelWidth - 44);
+		final action = drawDefinitionRow(ui, pointer, catalog, locale, draft, states, rows[index], left + 22, rowTop, panelWidth - 44);
 		switch action {
 			case KeepFlowDefinitionPanel:
 			case _:
@@ -196,116 +200,116 @@ function drawFlowDefinitionPanel(ui:UiText, catalog:RuntimeUiCatalog, locale:Loc
 	return KeepFlowDefinitionPanel;
 }
 
-private function drawDefinitionRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, draft:Scenario, states:Array<ContentId>,
+private function drawDefinitionRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, draft:Scenario, states:Array<ContentId>,
 		row:CaxecraftFlowDefinitionRow, left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
 	return switch row {
 		case AddFlagDefinitionRow:
-			addButton(catalog, locale, left, top, width, EditorFlowUiMessage.AddFlagMessage,
+			addButton(ui, pointer, catalog, locale, left, top, width, EditorFlowUiMessage.AddFlagMessage,
 				PutFlowVariable(nextFlowVariable(Flag(false), draft.flow.variables)));
 		case AddCounterDefinitionRow:
-			addButton(catalog, locale, left, top, width, EditorFlowUiMessage.AddCounterMessage,
+			addButton(ui, pointer, catalog, locale, left, top, width, EditorFlowUiMessage.AddCounterMessage,
 				PutFlowVariable(nextFlowVariable(Counter(0), draft.flow.variables)));
 		case AddStateDefinitionRow:
-			addButton(catalog, locale, left, top, width, EditorFlowUiMessage.AddStateMessage,
+			addButton(ui, pointer, catalog, locale, left, top, width, EditorFlowUiMessage.AddStateMessage,
 				PutFlowVariable(nextFlowVariable(State(states[0]), draft.flow.variables)));
 		case AddSequenceDefinitionRow:
-			addButton(catalog, locale, left, top, width, EditorFlowUiMessage.AddSequenceMessage, PutFlowSequence(nextFlowSequence(draft.flow.sequences)));
+			addButton(ui, pointer, catalog, locale, left, top, width, EditorFlowUiMessage.AddSequenceMessage,
+				PutFlowSequence(nextFlowSequence(draft.flow.sequences)));
 		case VariableDefinitionRow(_, variable):
-			drawVariableRow(ui, catalog, locale, draft, states, variable, left, top, width);
+			drawVariableRow(ui, pointer, catalog, locale, draft, states, variable, left, top, width);
 		case SequenceDefinitionRow(_, sequence):
-			drawSequenceRow(ui, catalog, locale, sequence, left, top, width);
+			drawSequenceRow(ui, pointer, catalog, locale, sequence, left, top, width);
 		case AddSequenceParameterRow(_, sequence):
-			addButton(catalog, locale, left, top, width, EditorFlowUiMessage.AddParameterMessage,
+			addButton(ui, pointer, catalog, locale, left, top, width, EditorFlowUiMessage.AddParameterMessage,
 				EditFlowSequenceParameter(sequence.id, InsertFlowParameter(sequence.parameters.length, nextFlowParameter(sequence, draft.flow.variables))));
 		case AddSequenceActionRow(_, sequence):
-			Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 28), catalog.format(locale, EditorFlowUiMessage.AddActionMessage.messageId(), []))
-				.has(GuiResult.Pressed) ? OpenFlowSequenceAction(sequence.id, sequence.actions.length, true) : KeepFlowDefinitionPanel;
+			dialogButton(ui, pointer, editorArea(left, top, width, 28),
+				catalog.format(locale, EditorFlowUiMessage.AddActionMessage.messageId(),
+					[])) ? OpenFlowSequenceAction(sequence.id, sequence.actions.length, true) : KeepFlowDefinitionPanel;
 		case SequenceParameterDefinitionRow(_, parameterIndex, sequence, parameter):
-			drawSequenceParameterRow(ui, catalog, locale, states, sequence, parameterIndex, parameter, left, top, width);
+			drawSequenceParameterRow(ui, pointer, catalog, locale, states, sequence, parameterIndex, parameter, left, top, width);
 		case SequenceActionDefinitionRow(_, actionIndex, sequence, action):
-			drawSequenceActionRow(ui, catalog, locale, sequence, actionIndex, action, left, top, width);
+			drawSequenceActionRow(ui, pointer, catalog, locale, sequence, actionIndex, action, left, top, width);
 	};
 }
 
-private function addButton(catalog:RuntimeUiCatalog, locale:LocaleCursor, left:Int, top:Int, width:Int, message:EditorFlowUiMessage,
-		command:EditorCommand):CaxecraftFlowDefinitionPanelAction
-	return Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 28), catalog.format(locale, message.messageId(), []))
-		.has(GuiResult.Pressed) ? ApplyFlowDefinition(command) : KeepFlowDefinitionPanel;
+private function addButton(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, left:Int, top:Int, width:Int,
+		message:EditorFlowUiMessage, command:EditorCommand):CaxecraftFlowDefinitionPanelAction
+	return dialogButton(ui, pointer, editorArea(left, top, width, 28),
+		catalog.format(locale, message.messageId(), [])) ? ApplyFlowDefinition(command) : KeepFlowDefinitionPanel;
 
-private function drawVariableRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, draft:Scenario, states:Array<ContentId>, variable:FlowVariable,
-		left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
+private function drawVariableRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, draft:Scenario, states:Array<ContentId>,
+		variable:FlowVariable, left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
 	final locked = flowVariableIsReferenced(draft, variable.id);
-	ui.draw('${variable.id.text()}  ·  ${scopeText(catalog, locale, variable.scope)}  ·  ${valueText(variable.initial)}', left + 4, top + 8, 13,
-		CaxecraftPalette.hudText());
+	ui.draw(shortEditorText(ui, '${variable.id.text()}  ·  ${scopeText(catalog, locale, variable.scope)}  ·  ${valueText(variable.initial)}', 16, width - 302),
+		left + 4, top + 6, 16, editorColor(Cream));
 	final controls = left + width - 292;
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls, top + 2, 110, 25), catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(controls, top + 2, 110, 25), catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), [])))
 		return BeginFlowDefinitionRename(VariableDefinitionRename(variable.id));
 	final valueControls = controls + 114;
-	if (!locked && Raygui.ButtonString(Rectangle.fromFloat(valueControls, top + 2, 30, 25), "◇").has(GuiResult.Pressed))
+	if (!locked && dialogButton(ui, pointer, editorArea(valueControls, top + 2, 30, 25), "◇"))
 		return ApplyFlowDefinition(PutFlowVariable(editFlowVariable(variable, NextVariableKind, draft.flow.sequences, states)));
-	if (!locked && Raygui.ButtonString(Rectangle.fromFloat(valueControls + 34, top + 2, 30, 25), "◎").has(GuiResult.Pressed))
+	if (!locked && dialogButton(ui, pointer, editorArea(valueControls + 34, top + 2, 30, 25), "◎"))
 		return ApplyFlowDefinition(PutFlowVariable(editFlowVariable(variable, NextVariableScope, draft.flow.sequences, states)));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 68, top + 2, 30, 25), "-").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 68, top + 2, 30, 25), "-"))
 		return ApplyFlowDefinition(PutFlowVariable(editFlowVariable(variable, PreviousVariableValue, draft.flow.sequences, states)));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 102, top + 2, 30, 25), "+").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 102, top + 2, 30, 25), "+"))
 		return ApplyFlowDefinition(PutFlowVariable(editFlowVariable(variable, NextVariableValue, draft.flow.sequences, states)));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 136, top + 2, 42, 25), "X").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 136, top + 2, 42, 25), "X"))
 		return ApplyFlowDefinition(RemoveFlowVariable(variable.id));
 	return KeepFlowDefinitionPanel;
 }
 
-private function drawSequenceRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:FlowSequence, left:Int, top:Int,
+private function drawSequenceRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:FlowSequence, left:Int, top:Int,
 		width:Int):CaxecraftFlowDefinitionPanelAction {
-	ui.draw('${sequence.id.text()}  ·  ${sequence.parameters.length} ${catalog.format(locale, EditorFlowUiMessage.ParametersMessage.messageId(), [])}  ·  ${sequence.actions.length} ${catalog.format(locale, EditorFlowUiMessage.ActionsMessage.messageId(), [])}',
+	ui.draw(shortEditorText(ui,
+		'${sequence.id.text()}  ·  ${sequence.parameters.length} ${catalog.format(locale, EditorFlowUiMessage.ParametersMessage.messageId(), [])}  ·  ${sequence.actions.length} ${catalog.format(locale, EditorFlowUiMessage.ActionsMessage.messageId(), [])}',
+		16, width - 166),
 		left
 		+ 4, top
-		+ 8, 13, CaxecraftPalette.hudText());
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 156, top + 2, 110, 25),
-		catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+		+ 6, 16, editorColor(Cream));
+	if (dialogButton(ui, pointer, editorArea(left + width - 156, top + 2, 110, 25), catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), [])))
 		return BeginFlowDefinitionRename(SequenceDefinitionRename(sequence.id));
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + width - 42, top + 2, 42, 25), "X").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(left + width - 42, top + 2, 42, 25), "X"))
 		return ApplyFlowDefinition(RemoveFlowSequence(sequence.id));
 	return KeepFlowDefinitionPanel;
 }
 
-private function drawSequenceParameterRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, states:Array<ContentId>, sequence:FlowSequence,
-		parameterIndex:Int, parameter:FlowParameter, left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
-	ui.draw('  ${parameterIndex + 1}. ${parameter.id.text()}  ·  ${valueText(parameter.initial)}', left + 4, top + 8, 13, CaxecraftPalette.hudText());
+private function drawSequenceParameterRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, states:Array<ContentId>,
+		sequence:FlowSequence, parameterIndex:Int, parameter:FlowParameter, left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
+	ui.draw(shortEditorText(ui, '  ${parameterIndex + 1}. ${parameter.id.text()}  ·  ${valueText(parameter.initial)}', 16, width - 268), left + 4, top + 6,
+		16, editorColor(Cream));
 	final controls = left + width - 258;
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls, top + 2, 110, 25), catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(controls, top + 2, 110, 25), catalog.format(locale, EditorFlowUiMessage.RenameMessage.messageId(), [])))
 		return BeginFlowDefinitionRename(ParameterDefinitionRename(sequence.id, parameterIndex, parameter.id));
 	final valueControls = controls + 114;
-	if (!flowParameterIsReferenced(sequence, parameter.id)
-		&& Raygui.ButtonString(Rectangle.fromFloat(valueControls, top + 2, 30, 25), "◇").has(GuiResult.Pressed))
+	if (!flowParameterIsReferenced(sequence, parameter.id) && dialogButton(ui, pointer, editorArea(valueControls, top + 2, 30, 25), "◇"))
 		return ApplyFlowDefinition(EditFlowSequenceParameter(sequence.id,
 			ReplaceFlowParameter(parameterIndex, editFlowParameter(parameter, NextVariableKind, states))));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 34, top + 2, 30, 25), "-").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 34, top + 2, 30, 25), "-"))
 		return ApplyFlowDefinition(EditFlowSequenceParameter(sequence.id,
 			ReplaceFlowParameter(parameterIndex, editFlowParameter(parameter, PreviousVariableValue, states))));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 68, top + 2, 30, 25), "+").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 68, top + 2, 30, 25), "+"))
 		return ApplyFlowDefinition(EditFlowSequenceParameter(sequence.id,
 			ReplaceFlowParameter(parameterIndex, editFlowParameter(parameter, NextVariableValue, states))));
-	if (Raygui.ButtonString(Rectangle.fromFloat(valueControls + 102, top + 2, 42, 25), "X").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(valueControls + 102, top + 2, 42, 25), "X"))
 		return ApplyFlowDefinition(EditFlowSequenceParameter(sequence.id, RemoveFlowParameter(parameterIndex)));
 	return KeepFlowDefinitionPanel;
 }
 
-private function drawSequenceActionRow(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:FlowSequence, actionIndex:Int, action:FlowAction,
-		left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
+private function drawSequenceActionRow(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, sequence:FlowSequence,
+		actionIndex:Int, action:FlowAction, left:Int, top:Int, width:Int):CaxecraftFlowDefinitionPanelAction {
 	final text = actionFlowCardText(action);
-	ui.draw('  ${actionIndex + 1}. ${catalog.format(locale, text.message, text.arguments)}', left + 4, top + 8, 13, CaxecraftPalette.hudText());
-	final controls = left + width - 142;
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls, top + 2, 42, 25), catalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	ui.draw(shortEditorText(ui, '  ${actionIndex + 1}. ${catalog.format(locale, text.message, text.arguments)}', 16, width - 194), left + 4, top + 6, 16,
+		editorColor(Cream));
+	final controls = left + width - 184;
+	if (dialogButton(ui, pointer, editorArea(controls, top + 2, 84, 25), catalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), [])))
 		return OpenFlowSequenceAction(sequence.id, actionIndex, false);
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls + 46, top + 2, 26, 25), "^").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(controls + 88, top + 2, 26, 25), "^"))
 		return sequenceEdit(sequence, MoveSequenceDo(actionIndex, actionIndex - 1));
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls + 76, top + 2, 26, 25), "v").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(controls + 118, top + 2, 26, 25), "v"))
 		return sequenceEdit(sequence, MoveSequenceDo(actionIndex, actionIndex + 1));
-	if (Raygui.ButtonString(Rectangle.fromFloat(controls + 106, top + 2, 36, 25), "X").has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(controls + 148, top + 2, 36, 25), "X"))
 		return sequenceEdit(sequence, RemoveSequenceDo(actionIndex));
 	return KeepFlowDefinitionPanel;
 }
@@ -326,7 +330,7 @@ function finishedNameAction(target:CaxecraftFlowDefinitionRenameTarget, name:Str
 	return byEnter ? CommitFlowDefinitionRename(target, name) : KeepFlowDefinitionPanel;
 
 /** Draw one focused identity field without creating a second document model. */
-private function drawRenamePanel(ui:UiText, catalog:RuntimeUiCatalog, locale:LocaleCursor, target:CaxecraftFlowDefinitionRenameTarget,
+private function drawRenamePanel(ui:UiText, pointer:EditorPointer, catalog:RuntimeUiCatalog, locale:LocaleCursor, target:CaxecraftFlowDefinitionRenameTarget,
 		name:Null<GuiTextBoxState>, refusedName:String, panel:HudRectangle):CaxecraftFlowDefinitionPanelAction {
 	final left = panel.x;
 	final width = panel.width;
@@ -339,18 +343,16 @@ private function drawRenamePanel(ui:UiText, catalog:RuntimeUiCatalog, locale:Loc
 	ui.drawIn(catalog.format(locale, (readable ? EditorFlowUiMessage.RenameMessage : EditorFlowUiMessage.NameHelpMessage).messageId(), []),
 		readable ? ruleNameTitleText(panel) : ruleNameHelpText(panel), readable ? CaxecraftPalette.hudText() : Color.rgba(255, 190, 132));
 	if (name != null) {
-		final result = name.draw(Rectangle.fromFloat(left + 48, fieldTop, width - 96, 38));
+		final result = drawEditorField(ui, name, editorArea(left + 48, fieldTop, width - 96, 38), 20);
 		if (result.has(GuiResult.Pressed) && !name.isEditing())
 			return finishedNameAction(target, name.text(), Raylib.IsKeyPressed(KeyboardKey.Enter));
 	}
 	final buttonWidth = Std.int((width - 108) / 2);
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + 48, fieldTop + 56, buttonWidth, 34),
-		catalog.format(locale, EditorFlowUiMessage.ApplyMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(left + 48, fieldTop + 56, buttonWidth, 34),
+		catalog.format(locale, EditorFlowUiMessage.ApplyMessage.messageId(), []), Leaf))
 		return CommitFlowDefinitionRename(target, name == null ? "" : name.text());
-	if (Raygui.ButtonString(Rectangle.fromFloat(left + 60 + buttonWidth, fieldTop + 56, buttonWidth, 34),
-		catalog.format(locale, EditorFlowUiMessage.CancelMessage.messageId(), []))
-		.has(GuiResult.Pressed))
+	if (dialogButton(ui, pointer, editorArea(left + 60 + buttonWidth, fieldTop + 56, buttonWidth, 34),
+		catalog.format(locale, EditorFlowUiMessage.CancelMessage.messageId(), [])))
 		return CancelFlowDefinitionRename;
 	return KeepFlowDefinitionPanel;
 }

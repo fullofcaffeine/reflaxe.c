@@ -49,6 +49,10 @@ enum EditorFlowChoiceUnavailable {
 	MissingActorReference;
 	MissingEntityReference;
 	MissingZoneReference;
+
+	/** The rule's area is gone, but the creator can choose another one in the world. */
+	LostZoneReference;
+
 	MissingCheckpointReference;
 	MissingStatefulObjectReference;
 	MissingDialogueReference;
@@ -121,11 +125,21 @@ function editorFlowContentChoices(registry:RuntimeContentRegistry):EditorFlowCon
 	};
 }
 
-/** Return every event descriptor exactly once in canonical registry order. */
-function eventCardChoices(scenario:Scenario, content:EditorFlowContentChoices):Array<EditorFlowEventChoice> {
+/**
+	Keep the same area when a creator switches between entering and leaving.
+	The rule owns that reference even when the picker opened from a different object.
+	New crossings start with the first available area. A missing saved area disables
+	both choices until the creator chooses a valid target.
+**/
+function eventCardChoices(scenario:Scenario, content:EditorFlowContentChoices, ?editing:FlowRule):Array<EditorFlowEventChoice> {
+	final savedArea = editing == null ? null : switch editing.event {
+		case EnterZone(area) | LeaveZone(area): area;
+		case _: null;
+	};
+	final crossing = firstZone(scenario, savedArea);
 	final result:Array<EditorFlowEventChoice> = [];
 	for (descriptor in allFlowEventDescriptors()) {
-		final value = buildEvent(descriptor.id, scenario, content);
+		final value = buildEvent(descriptor.id, scenario, content, crossing);
 		result.push(value == null ? UnavailableEventChoice(descriptor,
 			unavailableEventReason(descriptor.id, scenario, content)) : ReadyEventChoice(descriptor, value));
 	}
@@ -230,14 +244,10 @@ function isDocumentFlowReferenceRole(role:EditorFlowReferenceRole):Bool
 			StatefulObjectFlowReference | CheckpointFlowReference | InventoryOwnerFlowReference: false;
 	};
 
-private function buildEvent(id:FlowEventId, scenario:Scenario, content:EditorFlowContentChoices):Null<FlowEvent> {
+private function buildEvent(id:FlowEventId, scenario:Scenario, content:EditorFlowContentChoices, crossing:Null<ScenarioId>):Null<FlowEvent> {
 	return switch id {
-		case EnterZoneEvent:
-			final zone = firstZone(scenario);
-			zone == null ? null : EnterZone(zone);
-		case LeaveZoneEvent:
-			final zone = firstZone(scenario);
-			zone == null ? null : LeaveZone(zone);
+		case EnterZoneEvent: crossing == null ? null : EnterZone(crossing);
+		case LeaveZoneEvent: crossing == null ? null : LeaveZone(crossing);
 		case InteractEvent:
 			final objectId = firstObject(scenario);
 			objectId == null ? null : Interact(objectId);
@@ -356,9 +366,13 @@ private function buildAction(id:FlowActionId, scenario:Scenario, owner:ScenarioI
 	};
 }
 
+/** Advanced tools can only offer Add State when the pack supplies an initial value. */
+private function missingStateReason(content:EditorFlowContentChoices):EditorFlowChoiceUnavailable
+	return content.states.length == 0 ? MissingStateContent : MissingVariableReference(StateValue);
+
 private function unavailableEventReason(id:FlowEventId, scenario:Scenario, content:EditorFlowContentChoices):EditorFlowChoiceUnavailable
 	return switch id {
-		case EnterZoneEvent | LeaveZoneEvent: MissingZoneReference;
+		case EnterZoneEvent | LeaveZoneEvent: firstZone(scenario) == null ? MissingZoneReference : LostZoneReference;
 		case InteractEvent: MissingWorldReference;
 		case BlockChangedEvent: firstZone(scenario) == null ? MissingZoneReference : MissingBlockContent;
 		case UseItemEvent | ItemCollectedEvent: MissingItemContent;
@@ -366,7 +380,7 @@ private function unavailableEventReason(id:FlowEventId, scenario:Scenario, conte
 		case SignalEvent: MissingSignalContent;
 		case TimerEvent: MissingTimerReference;
 		case ObjectiveChangedEvent: MissingObjectiveReference;
-		case StateChangedEvent: MissingVariableReference(StateValue);
+		case StateChangedEvent: missingStateReason(content);
 		case CampaignExitRequestedEvent: MissingCampaignExitReference;
 		case LevelEnteredEvent: MissingWorldReference;
 	};
@@ -376,7 +390,7 @@ private function unavailablePredicateReason(id:FlowPredicateId, scenario:Scenari
 	return switch id {
 		case FlagPredicate: MissingVariableReference(FlagValue);
 		case CounterPredicate: MissingVariableReference(CounterValue);
-		case StatePredicate: firstVariable(scenario, StateValue) == null ? MissingVariableReference(StateValue) : MissingStateContent;
+		case StatePredicate: missingStateReason(content);
 		case ObjectStatePredicate: MissingStatefulObjectReference;
 		case InventoryPredicate: firstObject(scenario) == null ? MissingWorldReference : MissingItemContent;
 		case ObjectivePredicate: MissingObjectiveReference;
@@ -393,7 +407,7 @@ private function unavailableActionReason(id:FlowActionId, scenario:Scenario, con
 		case SetFlagAction: MissingVariableReference(FlagValue);
 		case SetCounterAction | AddCounterAction: MissingVariableReference(CounterValue);
 		case ChooseAction: insideChoice ? NestedChoiceNotAllowed : MissingVariableReference(CounterValue);
-		case SetStateAction: firstVariable(scenario, StateValue) == null ? MissingVariableReference(StateValue) : MissingStateContent;
+		case SetStateAction: missingStateReason(content);
 		case GiveItemAction | TakeItemAction: firstObject(scenario) == null ? MissingWorldReference : MissingItemContent;
 		case SpawnAction | DespawnAction: MissingWorldReference;
 		case SetObjectStateAction: MissingStatefulObjectReference;
@@ -408,10 +422,10 @@ private function unavailableActionReason(id:FlowActionId, scenario:Scenario, con
 private function firstObject(scenario:Scenario):Null<ScenarioId>
 	return scenario.objects.length == 0 ? null : scenario.objects[0].id;
 
-private function firstZone(scenario:Scenario):Null<ScenarioId> {
+private function firstZone(scenario:Scenario, ?required:ScenarioId):Null<ScenarioId> {
 	for (object in scenario.objects)
 		switch object.placement {
-			case TriggerZone(_):
+			case TriggerZone(_) if (required == null || required.text() == object.id.text()):
 				return object.id;
 			case _:
 		}

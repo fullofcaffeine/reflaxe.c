@@ -2,9 +2,7 @@ package caxecraft.app;
 
 #if c
 import raylib.Color;
-import raylib.Camera3D;
 import raylib.Rectangle;
-import raylib.Rlgl;
 import raylib.Texture2D;
 import raylib.Vector2;
 import raylib.Vector3;
@@ -74,12 +72,16 @@ final class CaxecraftTextures {
 			Rectangle.fromFloat(0.0, 0.0, width + 0.0, height + 0.0), Vector2.fromFloat(0.0, 0.0), c.Float32.fromFloat(0.0), tint);
 	}
 
+	/** Fit both full textures and individual sprite regions in a preview box. */
+	public static inline function containedScale(width:Int, height:Int, maximumWidth:Int, maximumHeight:Int):Float {
+		final widthScale = maximumWidth / width;
+		final heightScale = maximumHeight / height;
+		return heightScale < widthScale ? heightScale : widthScale;
+	}
+
 	/** Draw the complete image inside a box while preserving its aspect ratio. */
 	public static inline function drawContained(texture:Texture2D, centerX:Int, top:Int, maximumWidth:Int, maximumHeight:Int, tint:Color):Void {
-		var scale = maximumWidth / texture.width;
-		final heightScale = maximumHeight / texture.height;
-		if (heightScale < scale)
-			scale = heightScale;
+		final scale = containedScale(texture.width, texture.height, maximumWidth, maximumHeight);
 		final width = texture.width * scale;
 		final height = texture.height * scale;
 		RawRaylib.DrawTexturePro(texture, Rectangle.fromFloat(0.0, 0.0, texture.width + 0.0, texture.height + 0.0),
@@ -95,8 +97,12 @@ final class CaxecraftTextures {
 			Rectangle.fromFloat(x + 0.0, y + 0.0, width + 0.0, height + 0.0), Vector2.fromFloat(0.0, 0.0), c.Float32.fromFloat(0.0), tint);
 	}
 
+	/** Draw a single visible sprite region in its fitted preview box. */
+	public static inline function drawPortrait(texture:Texture2D, source:Rectangle, dest:Rectangle):Void
+		RawRaylib.DrawTexturePro(texture, source, dest, Vector2.fromFloat(0.0, 0.0), c.Float32.fromFloat(0.0), CaxecraftPalette.textureTint());
+
 	/**
-	 * Draw one atlas cell as a camera-facing transparent world sprite.
+	 * Queue one atlas cell as a camera-facing transparent world sprite.
 	 *
 	 * Solid terrain and props still reject hidden sprite pixels through the depth
 	 * test. The sprite does not write depth because Raylib's default shader blends
@@ -104,15 +110,13 @@ final class CaxecraftTextures {
 	 * pixels write depth would make the complete rectangular billboard hide later
 	 * world draws. A mirrored cell reads its columns from right to left.
 	 */
-	public static inline function drawAtlasBillboard(camera:Camera3D, texture:Texture2D, column:Int, row:Int, columns:Int, rows:Int, position:Vector3,
+	public static inline function drawAtlasBillboard(sprites:BillboardBatch, texture:Texture2D, column:Int, row:Int, columns:Int, rows:Int, position:Vector3,
 			width:Float, height:Float, tint:Color, mirrored:Bool = false):Void {
 		final sourceWidth = texture.width / columns;
 		final sourceHeight = texture.height / rows;
 		final left = (mirrored ? column + 1 : column) * sourceWidth;
-		Rlgl.BeginTransparentDraw();
-		RawRaylib.DrawBillboardRec(camera, texture, Rectangle.fromFloat(left, row * sourceHeight, mirrored ? -sourceWidth : sourceWidth, sourceHeight),
-			position, Vector2.fromFloat(width, height), tint);
-		Rlgl.EndTransparentDraw();
+		sprites.add(texture, Rectangle.fromFloat(left, row * sourceHeight, mirrored ? -sourceWidth : sourceWidth, sourceHeight), position,
+			Vector2.fromFloat(width, height), tint);
 	}
 
 	public static inline function unload(texture:Texture2D):Void

@@ -185,7 +185,10 @@ function selfCheck():Int {
 				enemyAssets++;
 				switch entry.use {
 					case PlaceObjectAsset({kind: EditorEnemy(_)}):
-					case PlaceObjectAsset({kind: EditorEnemyWave(_)}): enemyWaveAssets++;
+					case PlaceObjectAsset({kind: EditorEnemyWave(_)}):
+						if (entry.labelEn.indexOf("×3") < 0 || entry.labelEsMx.indexOf("×3") < 0)
+							return 76;
+						enemyWaveAssets++;
 					case _: return 76;
 				}
 			case MechanismAssets:
@@ -315,6 +318,8 @@ function selfCheck():Int {
 	};
 	switch [
 		editorObjectVisualFor(registry, {id: markerId, tags: [], placement: Npc(new ContentId("caxecraft:nia"), markerId, transform)}),
+		editorObjectVisualFor(registry, {id: markerId, tags: [], placement: Entity(new ContentId("caxecraft:mossling"), transform)}),
+		editorObjectVisualFor(registry, {id: markerId, tags: [], placement: Entity(new ContentId("caxecraft:browser"), transform)}),
 		editorObjectVisualFor(registry, {id: markerId, tags: [], placement: Item(new ContentId("caxecraft:sand-block"), 1, transform)}),
 		editorObjectVisualFor(registry, {
 			id: markerId,
@@ -323,7 +328,9 @@ function selfCheck():Int {
 		})
 	] {
 		case [
-			ActorVisual("entities", 4),
+			ActorVisual("entities", 4, 1.52),
+			ActorVisual("entities", 8, 0.96),
+			ActorVisual("adventure-characters", 8, 2.88),
 			ItemVisual("items", 14),
 			StatefulObjectVisual("terrain", 10)
 		]:
@@ -548,6 +555,22 @@ function removeFirstOccurrence(source:String, needle:String):String {
 
 /** Prove every code-owned key used by this slice exists in the data catalog. */
 function allRequiredTemplatesExist(catalog:RuntimeUiCatalog):Bool {
+	for (locale in [LocaleCursor.Locale0, LocaleCursor.Locale1]) {
+		if (!caxecraft.qa.EditorChoiceHelpChecks.choiceHelpIsComplete(catalog, locale))
+			return false;
+		for (section in caxecraft.app.EditorGuide.guideSections())
+			if (catalog.text(locale, section.heading).length == 0 || catalog.text(locale, section.body).length == 0)
+				return false;
+		for (label in [
+			UiMessage.EditorGuideTitle,
+			UiMessage.EditorLayerTip,
+			UiMessage.EditorPickWhen,
+			UiMessage.EditorPickIf,
+			UiMessage.EditorPickThen
+		])
+			if (catalog.text(locale, label).length == 0)
+				return false;
+	}
 	for (message in requiredCaxeFlowDiagnosticMessageIds())
 		if (!catalog.hasTemplate(message))
 			return false;

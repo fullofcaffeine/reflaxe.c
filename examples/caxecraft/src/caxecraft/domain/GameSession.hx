@@ -996,6 +996,28 @@ final class GameSession extends SessionStorageBase {
 		return executor != null && executor.objectActive(id);
 	}
 
+	/**
+		Check the segment from the eye to an item's image. A closed gate blocks
+		Use just like terrain does. The full displacement reaches the item at
+		ray parameter one, so a wall beyond it cannot block collection.
+	**/
+	public function clearPathToItem(view:PlayerCameraView, x:Float, y:Float, z:Float):Bool {
+		final ox = view.interactionOriginX;
+		final oy = view.interactionOriginY;
+		final oz = view.interactionOriginZ;
+		if (VoxelRaycast.trace(worldView(), ox, oy, oz, x - ox, y - oy, z - oz, 1.0, freeSkyHeight(), levelWidth()).hit)
+			return false;
+		for (box in activeStatefulCollision) {
+			final a = intersectSegmentAxis(ox, x, box.minimumX, box.maximumX, 0.0, 1.0);
+			if (a == null)
+				continue;
+			final b = intersectSegmentAxis(oy, y, box.minimumY, box.maximumY, a.enter, a.leave);
+			if (b != null && intersectSegmentAxis(oz, z, box.minimumZ, box.maximumZ, b.enter, b.leave) != null)
+				return false;
+		}
+		return true;
+	}
+
 	/** Number of solid authored boxes active for the current committed flow state. */
 	public function activeStatefulCollisionCount():Int
 		return authoredWidth < World.WIDTH ? activeStatefulCollision.length - 1 : activeStatefulCollision.length;
@@ -2089,25 +2111,25 @@ final class GameSession extends SessionStorageBase {
 		final offset = zoneIndex * 6;
 		var enter = 0.0;
 		var leave = 1.0;
-		final x = intersectTriggerAxis(previous.xMilli, current.xMilli, triggerZoneBounds[offset] * 1000,
+		final x = intersectSegmentAxis(previous.xMilli, current.xMilli, triggerZoneBounds[offset] * 1000,
 			(triggerZoneBounds[offset] + triggerZoneBounds[offset + 3]) * 1000, enter, leave);
 		if (x == null)
 			return false;
 		enter = x.enter;
 		leave = x.leave;
-		final y = intersectTriggerAxis(previous.yMilli, current.yMilli, triggerZoneBounds[offset + 1] * 1000,
+		final y = intersectSegmentAxis(previous.yMilli, current.yMilli, triggerZoneBounds[offset + 1] * 1000,
 			(triggerZoneBounds[offset + 1] + triggerZoneBounds[offset + 4]) * 1000, enter, leave);
 		if (y == null)
 			return false;
 		enter = y.enter;
 		leave = y.leave;
-		final z = intersectTriggerAxis(previous.zMilli, current.zMilli, triggerZoneBounds[offset + 2] * 1000,
+		final z = intersectSegmentAxis(previous.zMilli, current.zMilli, triggerZoneBounds[offset + 2] * 1000,
 			(triggerZoneBounds[offset + 2] + triggerZoneBounds[offset + 5]) * 1000, enter, leave);
 		return z != null && z.enter < z.leave;
 	}
 
 	/** Narrow one segment interval against one half-open axis range. */
-	static function intersectTriggerAxis(start:Int, finish:Int, minimum:Int, maximum:Int, enter:Float,
+	static function intersectSegmentAxis(start:Float, finish:Float, minimum:Float, maximum:Float, enter:Float,
 			leave:Float):Null<{final enter:Float; final leave:Float;}> {
 		final delta = finish - start;
 		if (delta == 0)

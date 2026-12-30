@@ -16,6 +16,14 @@ void hxc_caxecraft_app_Main_main(void)
   {
     abort();
   }
+  if (hxc_array_ref_release(hxc_l_tmp_object_storage_n1.hxc_underwaterSprites.hxc_dry) != HXC_STATUS_OK)
+  {
+    abort();
+  }
+  if (hxc_array_ref_release(hxc_l_tmp_object_storage_n1.hxc_underwaterSprites.hxc_pictures) != HXC_STATUS_OK)
+  {
+    abort();
+  }
   if (hxc_array_ref_release(hxc_l_tmp_object_storage_n1.hxc_waterRenderer.hxc_faces) != HXC_STATUS_OK)
   {
     abort();

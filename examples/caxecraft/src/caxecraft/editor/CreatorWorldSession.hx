@@ -152,6 +152,21 @@ final class CreatorWorldSession {
 		return result;
 	}
 
+	/**
+	 * Check what a player would reopen without changing this draft or its history.
+	 * Another session can write the same file while our undo position stays put.
+	 * Read the saved world through the normal loader and compare both complete drafts.
+	 * A proposed world number or an unreadable file cannot confirm a save.
+	 */
+	public function savedDraftMatches(registry:ScenarioContentRegistry):Bool {
+		if (file.match(NeverSaved))
+			return false;
+		return switch open(store, number, registry) {
+			case CreatorWorldOpened(reopened): reopened.workspace().canonicalDraft().compare(session.canonicalDraft()) == 0;
+			case CreatorWorldOpenRejected(_): false;
+		};
+	}
+
 	/** Read one complete level; its content rules are checked later. */
 	static function parse(source:Bytes):Null<Scenario> {
 		return switch ScenarioLexer.read(source) {

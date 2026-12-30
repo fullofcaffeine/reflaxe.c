@@ -1,5 +1,7 @@
 package caxecraft.editor;
 
+import caxecraft.app.AtlasLayout.actorHeight;
+import caxecraft.app.AtlasLayout.dialogueHeight;
 import caxecraft.content.CompanionSprite.CompanionPose;
 import caxecraft.content.CompanionSprite.CompanionSprite;
 import caxecraft.content.LevelContentResolver.ActorPresentationResolution;
@@ -26,7 +28,7 @@ enum EditorObjectVisual {
 	ItemVisual(asset:String, cellIndex:Int);
 
 	/** Show an NPC or entity as a camera-facing atlas cell. */
-	ActorVisual(asset:String, cellIndex:Int);
+	ActorVisual(asset:String, cellIndex:Int, standingHeight:Float);
 
 	/** Show a companion at its real size with its feet on the ground. */
 	CompanionVisual(sprite:CompanionSprite);
@@ -59,17 +61,15 @@ function visualFor(registry:RuntimeContentRegistry, object:ScenarioObject):Edito
 	};
 }
 
-/** True when transparent sprite art must draw after opaque editor geometry. */
-function visualUsesBillboard(visual:EditorObjectVisual):Bool
-	return switch visual {
-		case ItemVisual(_, _) | ActorVisual(_, _) | CompanionVisual(_): true;
-		case _: false;
-	};
-
 /** Resolve either actor role through the pack's shared NPC/enemy visual table. */
 private function actorVisual(registry:RuntimeContentRegistry, id:ContentId):EditorObjectVisual
 	return switch registry.resolveActorPresentation(id) {
-		case ActorPresentationResolved(asset, cellIndex): ActorVisual(asset, cellIndex);
+		case ActorPresentationResolved(asset, cellIndex):
+			final height = switch registry.resolveEnemy(id) {
+				case ActorContentResolved(profile): actorHeight(profile.controller);
+				case _: dialogueHeight();
+			};
+			ActorVisual(asset, cellIndex, height);
 		case UnknownActorPresentation: FallbackObjectVisual;
 	};
 

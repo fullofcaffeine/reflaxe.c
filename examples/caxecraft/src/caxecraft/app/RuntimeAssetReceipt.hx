@@ -1,5 +1,6 @@
 package caxecraft.app;
 
+import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.content.ContentJson.ContentJsonNode;
 import caxecraft.content.ContentPackageModel.ContentPackageOpenResult;
 import caxecraft.content.ContentPackageModel.ContentPackageReadResult;
@@ -12,7 +13,7 @@ import caxecraft.content.RuntimeSchema.RuntimeSchemaReader;
  * Reads the list of asset files that the launcher staged beside the game.
  *
  * The launcher copies each reviewed file and writes one JSON receipt with its
- * ID, kind, path, grid, and SHA-256 digest. The texture catalog and the font
+ * ID, kind, path, grid, sprite bounds, and SHA-256 digest. The texture catalog and the font
  * loader both need that receipt. This module is its one reader, so both see the
  * same checked records and neither repeats a file name in code.
  *
@@ -36,6 +37,9 @@ typedef RuntimeAssetRecord = {
 	/** Grid rows, or 1 for a file without a grid. */
 	final rows:Int;
 
+	/** Visible pixel bounds in grid order, empty for assets without sprite poses. */
+	final frames:Array<HudRectangle>;
+
 	/** Lowercase SHA-256 digest of the reviewed bytes. */
 	final sha256:String;
 }
@@ -57,7 +61,7 @@ function readRuntimeAssetReceipt(path:String):Null<Array<RuntimeAssetRecord>> {
 	final fields = reader.object(root, "runtimeAssets", ["schemaVersion", "packId", "assets"]);
 	if (fields == null)
 		return null;
-	final version = reader.integer(reader.field(fields, "schemaVersion"), "schemaVersion", 1, 1);
+	final version = reader.integer(reader.field(fields, "schemaVersion"), "schemaVersion", 2, 2);
 	final packId = reader.string(reader.field(fields, "packId"), "packId", 128);
 	// The limit follows the asset manifest: the receipt lists every staged file.
 	final values = reader.array(reader.field(fields, "assets"), "assets", 1, 128);
@@ -80,7 +84,7 @@ function readRuntimeAssetReceipt(path:String):Null<Array<RuntimeAssetRecord>> {
 /** Decode one closed launcher receipt record. */
 private function readRecord(reader:RuntimeSchemaReader, node:ContentJsonNode, index:Int):Null<RuntimeAssetRecord> {
 	final path = "assets[" + index + "]";
-	final fields = reader.object(node, path, ["columns", "id", "kind", "path", "rows", "sha256"]);
+	final fields = reader.object(node, path, ["columns", "frames", "id", "kind", "path", "rows", "sha256"]);
 	if (fields == null)
 		return null;
 	final id = reader.string(reader.field(fields, "id"), path + ".id", 128);
@@ -99,7 +103,30 @@ private function readRecord(reader:RuntimeSchemaReader, node:ContentJsonNode, in
 		|| !assetPathIsValid(logicalPath)
 		|| sha256.length != 64)
 		return null;
+	final count = kind == "sprite-atlas" ? columns * rows : 0;
+	final entries = reader.array(reader.field(fields, "frames"), path + ".frames", count, count);
+	if (entries == null)
+		return null;
+	final frames:Array<HudRectangle> = [];
+	for (entry in entries) {
+		final frame = reader.object(entry, path + ".frames", ["x", "y", "width", "height"]);
+		if (frame == null)
+			return null;
+		final x = reader.integer(reader.field(frame, "x"), "x", 0, 16383);
+		final y = reader.integer(reader.field(frame, "y"), "y", 0, 16383);
+		final width = reader.integer(reader.field(frame, "width"), "width", 1, 16384);
+		final height = reader.integer(reader.field(frame, "height"), "height", 1, 16384);
+		if (x == null || y == null || width == null || height == null)
+			return null;
+		frames.push({
+			x: x,
+			y: y,
+			width: width,
+			height: height
+		});
+	}
 	return {
+		frames: frames,
 		id: id,
 		kind: kind,
 		path: logicalPath,

@@ -7,12 +7,16 @@ import caxecraft.app.EditorLayout.EditorPanelFacts;
 import caxecraft.app.EditorLayout.EditorWorldCover;
 import caxecraft.app.EditorLayout.editorBlockStrip;
 import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorEnvironmentPanel;
+import caxecraft.app.EditorLayout.editorEnvironmentRow;
+import caxecraft.app.EditorLayout.editorEnvironmentSteps;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMainArea;
 import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
 import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.pointerAfterPictureChange;
 import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPlate.EditorRuleRow;
@@ -76,6 +80,7 @@ import caxecraft.editor.EditorBuildControls.objectAction;
 import caxecraft.editor.EditorBuildControls.objectGrabActive;
 import caxecraft.editor.EditorBuildControls.objectGrabCandidate;
 import caxecraft.editor.EditorBuildControls.objectPlacementDelta;
+import caxecraft.editor.EditorBuildControls.buildToolTarget;
 import caxecraft.editor.EditorBuildControls.objectShortcutAction;
 import caxecraft.editor.EditorBuildControls.pickBuildPaletteCode;
 import caxecraft.editor.EditorBuildControls.terrainAction;
@@ -273,6 +278,7 @@ import caxecraft.scenario.LocaleId;
 import caxecraft.scenario.MessageId;
 import caxecraft.scenario.ScenarioStory.ScenarioDialogue;
 import caxecraft.scenario.Scenario;
+import caxecraft.gameplay.StarterKit.reservePickupSpace;
 import caxecraft.scenario.Scenario.ScenarioMode;
 import caxecraft.scenario.ScenarioCodecModel.ScenarioReadResult;
 import caxecraft.scenario.ScenarioContentRegistry;
@@ -342,6 +348,28 @@ final class EditorProbe {
 		checkZoneRuleProjection();
 		checkFlowAuthoring();
 		checkFlowCardLibrary();
+		final choices = new caxecraft.editor.EditorChoiceWindow();
+		choices.open(17);
+		choices.fit(20, 7);
+		require(choices.first <= 17 && choices.first + 7 > 17 && choices.focus == 17, "existing card opened out of view");
+		for (_ in 0...12)
+			choices.scroll(-1.0);
+		require(choices.first == 13 && choices.current == 17, "continued scrolling wrapped or changed the rule");
+		choices.scroll(0.3);
+		choices.scroll(0.3);
+		require(choices.first == 13, "tiny trackpad deltas skipped rows");
+		choices.scroll(0.5);
+		require(choices.first == 12, "trackpad movement was lost");
+		choices.scroll(40.0);
+		choices.fit(20, 7);
+		require(choices.first == 0 && choices.current == 17 && choices.focus < 7, "the view jumped back to the edited card");
+		choices.open(-1);
+		choices.fit(20, 7);
+		require(choices.current == -1 && choices.first == 0 && choices.focus == 0, "inserting marked a fake current card");
+		choices.scroll(-1.0);
+		require(choices.first == 1, "first wheel tick did not move the view");
+		choices.fit(2, 9);
+		require(choices.first == 0 && choices.focus < 2, "a short list scrolled past the last row");
 		checkLocalizedScenarioDiagnostics();
 		final activeLevelChecks = checkActiveLevelProjection();
 		checkEnvironmentTextRoundTrip();
@@ -2310,6 +2338,18 @@ final class EditorProbe {
 			};
 			final smallest = window.millimetre == 0.0 ? 36 : Math.ceil(window.millimetre * 9);
 			final layout = editorLayout(window.width, window.height, window.millimetre);
+			// The last field and Done used to fall below the window at 800 by 450.
+			final environment = editorEnvironmentPanel(window.width, window.height);
+			final rows = [for (index in 0...18) editorEnvironmentRow(environment, index)];
+			checks += expectApart([environment], screen, '$place environment panel');
+			checks += expectApart(rows, environment, '$place environment rows');
+			for (toggle in [true, false]) {
+				final steps = editorEnvironmentSteps(rows[0], toggle);
+				checks += expectApart([steps.less, steps.more], rows[0], '$place environment buttons');
+				require(steps.less.width >= 32 && steps.more.width >= 32, '$place: a step button is too narrow');
+			}
+			for (row in rows)
+				require(row.y >= environment.y + 48 && row.height >= 32, '$place: a field overlaps the title or is too small');
 			final main:Array<HudRectangle> = [layout.ivvy];
 			for (target in mainFocusOrder()) {
 				final control = editorMainArea(layout, target);
@@ -2338,7 +2378,19 @@ final class EditorProbe {
 				layout.strip
 			])
 				require(Lambda.exists(main, area -> area.x == button.x && area.y == button.y), '$place: a drawn button has no action');
+			final help = caxecraft.app.EditorLayout.editorHelpButton(layout);
+			require(!worldOwnsPoint(layout, middleX(help), middleY(help), cover(false, false)), "help clicks reached the world");
+			main.push(help);
 			checks += expectApart(main, screen, '$place main screen');
+			final guide = caxecraft.app.EditorGuide.guidePanel(window.width, window.height);
+			final topics = caxecraft.app.EditorGuide.guideSections();
+			final buttons = [
+				for (index in 0...topics.length)
+					caxecraft.app.EditorGuide.guideButton(guide, index)
+			];
+			for (index in 0...topics.length)
+				require(caxecraft.app.EditorGuide.guideIndex(topics[index].heading) == index, "help opened on a different topic");
+			checks += expectApart(buttons, guide, '$place help topics');
 			// The plate belongs to the Hand, so the row of blocks is never there together with it.
 			final withoutStrip = main.filter(area -> area.x != layout.strip.x || area.y != layout.strip.y);
 			checks += expectApart(withoutStrip.concat([layout.details]), screen, '$place main screen with the plate');
@@ -2539,9 +2591,9 @@ final class EditorProbe {
 		var counted = 0;
 		for (actions in [0, 1, 2, 3, 7, 12]) {
 			final rules = editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1), rule("rule.last", 2), rule("rule.middle", actions)]), locale);
-			final rows = editorRuleRows(zone, true, rules, overlaps, 5, true, null);
-			// New rule, connect, the shared room, three heads, three rows to add, three to repeat, all cards, and six rows of the last test.
-			require(rows.length == 3 + 3 * 6 + actions + 3 + 6, '$place: the rules lose a row');
+			final rows = editorRuleRows(zone, true, rules, overlaps, null);
+			// Running the level must never add pages or read-only events to editable rules.
+			require(rows.length == 3 + 3 * 6 + actions + 3, '$place: the last run changed the list of rules');
 			final parts = editorRowParts(rows, layout);
 			var next = 0;
 			for (index in 0...parts.length) {
@@ -2560,7 +2612,7 @@ final class EditorProbe {
 			require(next == rows.length
 				&& editorPartOfRow(parts, rows.length + 3) == parts.length - 1, '$place: the last rule card has no part');
 			// A marked card of text shows what is inside it, and only that card.
-			final opened = editorRuleRows(zone, true, rules, overlaps, 5, true, MarkedCard(id("rule.last"), 2)).length - rows.length;
+			final opened = editorRuleRows(zone, true, rules, overlaps, MarkedCard(id("rule.last"), 2)).length - rows.length;
 			require(opened == 3, '$place: a marked card of text shows $opened rows inside');
 			counted++;
 		}
@@ -2576,16 +2628,18 @@ final class EditorProbe {
 			offered += page.count;
 		}
 		require(offered == speakers.length, '$place: the last choice has no page');
-		final short = editorRuleRows(zone, true, [], [], 0, false, null);
+		final short = editorRuleRows(zone, true, [], [], null);
 		require(short.length == 3
 			&& short[0].match(NewRuleRow)
 			&& short[2].match(NoRulesRow)
 			&& editorRowParts(short, layout).length == 1,
 			'$place: a zone without rules does not say so on one part');
-		// The steps of the last test may follow, but the sentence comes first.
-		final free = editorRuleRows(id("thing.free"), false, editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1)]), locale), overlaps, 1,
-			false, null);
-		require(free.length == 3 && free[0].match(NewRuleRow) && free[1].match(NoRulesRow), '$place: a thing without rules does not say so');
+		// The last test has its own heading and keeps the truncation notice.
+		final log = caxecraft.app.EditorPlate.editorTraceRows(5, true);
+		require(log.length == 7 && log[0].match(TraceHeadingRow) && log[5].match(TraceRow(4)) && log[6].match(TraceCutRow),
+			'$place: the test log lost an event or its label');
+		final free = editorRuleRows(id("thing.free"), false, editorRuleSentences(withRules(baseScenario(), [rule("rule.first", 1)]), locale), overlaps, null);
+		require(free.length == 2 && free[0].match(NewRuleRow) && free[1].match(NoRulesRow), '$place: a thing without rules does not say so');
 		return counted + 3;
 	}
 
@@ -2812,6 +2866,19 @@ final class EditorProbe {
 			&& !nativeWidgetsMayPress(pointer, details), "the release of a click on a name pressed a button of the thing");
 		pointer = pointerAfter(pointerAfter(pointer, x, y, true), x, y, false);
 		require(!nativeWidgetsMayPress(pointer, details), "a double click on a name pressed a button of the thing");
+		final layout = editorLayout(1280, 720);
+		final closed = picture(NoPanel, NoPage, ChangeTab, -1, -1);
+		for (button in [layout.undo, layout.redo]) {
+			final tapX = middleX(button);
+			final tapY = middleY(button);
+			final ready = pointerAfterPictureChange(initialEditorPointer(), chosen, closed, layout);
+			final down = pointerAfter(ready, tapX, tapY, true);
+			require(tappedIn(pointerAfter(down, tapX, tapY, false), button), "a change to the side card swallowed a history tap");
+			require(!tappedIn(pointerAfter(down, x, y, false), button), "a drag off a history button became a tap");
+			final covered = pointerAfterPictureChange(initialEditorPointer(), picture(MorePanel, NoPage, ChangeTab, -1, -1), closed, layout);
+			final guarded = pointerAfterPictureChange(covered, closed, chosen, layout);
+			require(!tappedIn(pointerAfter(pointerAfter(guarded, tapX, tapY, true), tapX, tapY, false), button), "a panel let a click reach history");
+		}
 		checkCardCount();
 		return 17;
 	}
@@ -3318,6 +3385,20 @@ final class EditorProbe {
 			solid: true
 		};
 		checks += expectTerrain(terrainAction(PaintTool, true, false, solidHit), PlaceTerrain({x: 3, y: 3, z: 1}), "a tap with Blocks did not put a block");
+		final feet = buildToolTarget(CatalogObjectTool, solidHit);
+		require(feet != null && feet.x == 3 && feet.y == 3 && feet.z == 1, "the new thing would stand inside the ground");
+		final floor = buildToolTarget(CatalogObjectTool, emptyHit);
+		require(floor != null && floor.y == 0, "an empty floor lifted the new thing an extra cell");
+		require(buildToolTarget(CatalogObjectTool, blockedHit) == null, "a blocked face allowed a thing inside a block");
+		// A one-cell area ends before its upper face. Feet on the ground
+		// can only enter the cell above the block the player is standing on.
+		final area = buildToolTarget(TriggerZoneTool, solidHit);
+		final emptyArea = buildToolTarget(TriggerZoneTool, emptyHit);
+		require(area != null && area.x == 3 && area.y == 3 && area.z == 1, "a one-cell area ended just below the player");
+		require(emptyArea != null && emptyArea.y == 0 && buildToolTarget(TriggerZoneTool, blockedHit) == null,
+			"a trigger left the work plane or entered a blocked cell");
+		final picked = buildToolTarget(SelectTool, solidHit);
+		require(picked != null && picked.y == 2, "the Hand selected the empty space above the hit");
 		checks += expectTerrain(terrainAction(PaintTool, false, true, solidHit), RemoveTerrain({x: 3, y: 2, z: 1}),
 			"the second mouse button did not dig while Blocks was chosen");
 		checks += expectTerrain(terrainAction(EraseTool, true, false, solidHit), RemoveTerrain({x: 3, y: 2, z: 1}), "a tap with Dig did not dig");
@@ -4924,6 +5005,38 @@ final class EditorProbe {
 			effects: [content("caxecraft:spark")],
 			signals: []
 		};
+		final noContent:EditorFlowContentChoices = {
+			blocks: [],
+			items: [],
+			states: [],
+			effects: [],
+			signals: []
+		};
+		final beforeBrowsing = supportSession.canonicalDraft();
+		final browsedDraft = switch supportSession.query(InspectDraft) {
+			case DraftObserved(_, draft): draft;
+			case other: throw 'choice preview could not read the draft: $other';
+		};
+		var missingCheckpoint = false;
+		var missingStates = false;
+		for (choice in actionCardChoices(browsedDraft, id("rule.library"), noContent))
+			switch choice {
+				case UnavailableActionChoice(descriptor, MissingCheckpointReference):
+					missingCheckpoint = descriptor.id.text() == "checkpoint";
+				case UnavailableActionChoice(descriptor, MissingStateContent):
+					missingStates = descriptor.id.text() == "set-state";
+				case _:
+			}
+		require(missingCheckpoint && missingStates, "a missing checkpoint or a pack without states suggested an unavailable editor command");
+		var noCrossing = false;
+		for (choice in predicateCardChoices(browsedDraft, TimerExpired(id("timer.test")), contentChoices))
+			switch choice {
+				case UnavailablePredicateChoice(_, EventHasNoSweptContext):
+					noCrossing = true;
+				case _:
+			}
+		require(noCrossing
+			&& beforeBrowsing.compare(supportSession.canonicalDraft()) == 0, "browsing choices changed the draft or lost the crossing reason");
 		final events = eventCardChoices(scenario, contentChoices);
 		final predicates = predicateCardChoices(scenario, EnterZone(id("zone.library")), contentChoices);
 		final actions = actionCardChoices(scenario, id("rule.library"), contentChoices);
@@ -5026,8 +5139,10 @@ final class EditorProbe {
 
 		final nestedActions = actionCardChoices(scenario, id("rule.library"), contentChoices, true);
 		switch nestedActions[nestedActions.length - 1] {
-			case UnavailableActionChoice(descriptor, _):
+			case UnavailableActionChoice(descriptor, NestedChoiceNotAllowed):
 				require(descriptor.id.text() == "choose", "nested action palette hid or moved the forbidden nested choice");
+			case UnavailableActionChoice(_, _):
+				throw "the editor did not explain the nested choice restriction";
 			case ReadyActionChoice(_, _):
 				throw "nested action palette admitted a choice inside a choice";
 		}
@@ -5685,6 +5800,56 @@ final class EditorProbe {
 		require(newRuleStarts(thing(PlayerSpawn(place)), false, false).length == 0, "a rule can begin with the start of the player");
 		require(newRuleStarts(thing(Item(content("caxecraft:item"), 1, place)), false, false)[0].match(BeginsWith(ItemCollected(_))),
 			"a rule about an item does not wait until I get it");
+
+		// A pickup rule belongs to the item type. All copies show the same
+		// saved rule, and deleting the last copy keeps it reachable elsewhere.
+		final pickup = content("caxecraft:item");
+		final items:Array<ScenarioObject> = [
+			thing(Item(pickup, 1, place)),
+			{id: id("another"), tags: [], placement: Item(pickup, 2, place)},
+			{id: id("unrelated"), tags: [], placement: Item(content("caxecraft:stone"), 1, place)}
+		];
+		final shared = withRules(baseScenario(), [
+			{
+				id: id("rule.pickup"),
+				priority: 0,
+				repeat: Once,
+				event: ItemCollected(pickup),
+				predicate: Always,
+				actions: [SetObjective(OBJECTIVE, Active)]
+			}
+		]);
+		// Leave room for the placed stack, without consuming the ordinary kit.
+		final tool:caxecraft.gameplay.ItemDefinition = {
+			id: pickup,
+			maximumStack: 1,
+			use: NoItemUse,
+			placedBlock: Air
+		};
+		final kit = caxecraft.gameplay.Inventory.fromStacks(0, [{item: tool, quantity: 1}]);
+		final placed = withObjects(shared, [items[0]]);
+		final testKit = reservePickupSpace(kit, placed);
+		require(testKit.stacks[0].quantity == 0 && kit.stacks[0].quantity == 1, "the starting tool prevented its own pickup");
+		require(reservePickupSpace(kit, withObjects(shared, [])).stacks[0].quantity == 1
+			&& reservePickupSpace(kit, withObjects(baseScenario(), [items[0]])).stacks[0].quantity == 1,
+			"an unrelated draft lost its starting tool");
+		final stack:caxecraft.gameplay.ItemDefinition = {
+			id: pickup,
+			maximumStack: 8,
+			use: NoItemUse,
+			placedBlock: Air
+		};
+		final supplies = caxecraft.gameplay.Inventory.fromStacks(0, [{item: stack, quantity: 7}]);
+		require(reservePickupSpace(supplies, placed).stacks[0].quantity == 7
+			&& reservePickupSpace(supplies, withObjects(shared, items)).stacks[0].quantity == 6,
+			"leave just enough room for one whole pickup");
+		final cards = editorRuleSentences(withObjects(shared, items), EN);
+		for (index in 0...items.length) {
+			final rows = editorRuleRows(items[index].id, false, cards, [], null);
+			require(rows[1].match(RuleHeadRow(0, 1)) == (index < 2), "a shared pickup rule vanished from its item or reached an unrelated one");
+		}
+		require(!cards[0].other
+			&& editorRuleSentences(withObjects(shared, []), EN)[0].other, "losing the last pickup made its rule unreachable");
 
 		// A character that already talks keeps its one talk rule.
 		final before = session.draftSnapshot();

@@ -1,5 +1,6 @@
 package caxecraft.editor;
 
+import caxecraft.editor.EditorPlacement.ENEMY_WAVE_COUNT;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipe;
 import caxecraft.content.EditorObjectCatalog.EditorObjectRecipeKind;
 import caxecraft.content.LevelContentResolver.ActorPresentationResolution;
@@ -204,8 +205,8 @@ private function contentObjectEntry(registry:RuntimeContentRegistry, catalog:Run
 private function enemyWaveEntry(registry:RuntimeContentRegistry, catalog:RuntimeUiCatalog, contentId:ContentId):EditorAssetEntry {
 	final baseEn = contentLabel(catalog, contentId, LocaleCursor.Locale0);
 	final baseEsMx = contentLabel(catalog, contentId, LocaleCursor.Locale1);
-	final labelEn = catalog.format(LocaleCursor.Locale0, new MessageId("editor.asset.enemy-wave.label"), [baseEn]);
-	final labelEsMx = catalog.format(LocaleCursor.Locale1, new MessageId("editor.asset.enemy-wave.label"), [baseEsMx]);
+	final labelEn = catalog.format(LocaleCursor.Locale0, new MessageId("editor.asset.enemy-wave.label"), [baseEn, Std.string(ENEMY_WAVE_COUNT)]);
+	final labelEsMx = catalog.format(LocaleCursor.Locale1, new MessageId("editor.asset.enemy-wave.label"), [baseEsMx, Std.string(ENEMY_WAVE_COUNT)]);
 	final entryId = "enemy-wave-" + localId(contentId);
 	return {
 		id: entryId,

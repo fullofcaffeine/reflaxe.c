@@ -148,10 +148,13 @@ typedef EditorRuleSentence = {
 	/**
 		True when no thing of the level shows this rule on its Rules side.
 
-		It can wait for a goal or for an item, or its thing was deleted. The list of the world
+		It can wait for a goal or for an item with no placed copies. The list of the world
 		then shows it below "Other rules", so that each rule can be reached.
 	 */
 	final other:Bool;
+
+	/** Placed copies that can start this pickup rule. These are display links only. */
+	final pickups:Array<ScenarioId>;
 
 	/** The same rule with all technical facts, for the panels that need them. */
 	final rule:EditorFlowRuleProjection;
@@ -316,15 +319,38 @@ private function ruleSentence(rule:FlowRule, projection:EditorFlowRuleProjection
 	final always = cards.length == 1;
 	for (index in 0...rule.actions.length)
 		cards.push(actionCard(rule.actions[index], index, scenario, locale));
+	final pickups:Array<ScenarioId> = [];
+	switch rule.event {
+		case ItemCollected(type):
+			for (object in scenario.objects)
+				switch object.placement {
+					case Item(placed, _, _) if (placed.text() == type.text()): pickups.push(object.id);
+					case _:
+				}
+		case _:
+	}
 	return {
 		cards: cards,
 		always: always,
-		other: !namesThing(projection, scenario),
+		pickups: pickups,
+		other: pickups.length == 0 && !namesThing(projection, scenario),
 		rule: projection
 	};
 }
 
-/** True when the Rules side of at least one thing shows this rule. */
+/**
+	Show a shared pickup rule on every matching item without turning a pickup
+	into an explicit object reference. Deleting one copy must leave the rule
+	intact for every other copy, including items acquired later.
+**/
+function showsRuleOn(sentence:EditorRuleSentence, thing:ScenarioId):Bool {
+	for (item in sentence.pickups)
+		if (item.text() == thing.text())
+			return true;
+	return flowRuleReferencesObject(sentence.rule, thing);
+}
+
+/** True when the rule names a specific thing that still exists. */
 private function namesThing(rule:EditorFlowRuleProjection, scenario:Scenario):Bool {
 	for (object in scenario.objects)
 		if (flowRuleReferencesObject(rule, object.id))

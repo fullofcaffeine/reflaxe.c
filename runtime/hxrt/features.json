@@ -1397,7 +1397,7 @@
           "sourcePath": "runtime/hxrt/include/hxrt/string.h"
         },
         {
-          "sourceSha256": "9b7ceeb92fa7689df6f3fbb414a8429552176683e3f5fb11c36a1494d95372f6",
+          "sourceSha256": "23534ebf5382067cd5962783073ca662a6482f0b92f74bc71cca7c3564c246d6",
           "kind": "runtime-source",
           "outputPath": "runtime/src/string.c",
           "sourcePath": "runtime/hxrt/src/string.c"
@@ -2099,7 +2099,7 @@
     "releaseProvenance": {
       "runtimeCStandard": "c11",
       "sourceHashAlgorithm": "sha256",
-      "sourceSetSha256": "f9065c1af61c532bbe76368dea831556395b61bbf4b74a21d9e69fcceda9834b",
+      "sourceSetSha256": "9d28b9c50609e507c2be6392f76654d8b7a2f8ae0a41e96bd512021ceaa68144",
       "publicHeaderCppStandard": "c++17"
     },
     "generatedCodeCompatibility": "same-major",

@@ -18,6 +18,7 @@ import caxecraft.editor.EditorBuildControls.objectAction;
 import caxecraft.editor.EditorBuildControls.objectGrabActive;
 import caxecraft.editor.EditorBuildControls.objectGrabCandidate;
 import caxecraft.editor.EditorBuildControls.objectPlacementDelta;
+import caxecraft.editor.EditorBuildControls.buildToolTarget;
 import caxecraft.editor.EditorBuildControls.objectShortcutAction;
 import caxecraft.editor.EditorBuildControls.terrainAction;
 import caxecraft.editor.EditorBuildControls.cycleBuildPaletteCode;
@@ -126,6 +127,7 @@ import caxecraft.app.EditorWidgets.editorRuleActionText;
 import caxecraft.app.EditorWidgets.editorRuleCardLines;
 import caxecraft.localization.EditorRuleMessage;
 import caxecraft.editor.EditorFlowProjection.flowRuleReferencesObject;
+import caxecraft.editor.EditorRuleCards.showsRuleOn;
 import caxecraft.editor.EditorFlowProjection.retainLatestFlowTrace;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowAuthoringResult;
 import caxecraft.editor.EditorFlowAuthoring.EditorFlowCardAddress;
@@ -153,6 +155,9 @@ import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowCardPanelTarget;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowDocumentPanelAction;
 import caxecraft.app.CaxecraftFlowCardPanel.CaxecraftFlowDocumentPanelTarget;
 import caxecraft.app.CaxecraftFlowCardPanel.drawFlowCardPanel;
+import caxecraft.app.CaxecraftFlowCardPanel.openSavedCard;
+import caxecraft.app.CaxecraftFlowCardPanel.savedDocumentRow;
+import caxecraft.editor.EditorChoiceWindow;
 import caxecraft.app.CaxecraftFlowCardPanel.drawFlowDocumentPanel;
 import caxecraft.app.CaxecraftFlowCardPanel.flowCardPanelActionAt;
 import caxecraft.app.CaxecraftFlowCardPanel.flowCardPanelChoiceCount;
@@ -166,6 +171,8 @@ import caxecraft.app.CaxecraftFlowDefinitionPanel.CaxecraftFlowDefinitionRow;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.drawFlowDefinitionPanel;
 #if caxecraft_pilot
 import caxecraft.app.CaxecraftFlowDefinitionPanel.finishedNameAction;
+import caxecraft.scenario.CaxeFlowEventRegistry.FlowEventId;
+import caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventIds;
 #end
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionActionAt;
 import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionRows;
@@ -174,7 +181,6 @@ import caxecraft.editor.EditorObjectDelete.deleteObjectWithConnectedRules;
 import caxecraft.editor.EditorObjectDelete.deletedObjectUse;
 import caxecraft.editor.EditorObjectPresentation.EditorObjectVisual;
 import caxecraft.editor.EditorObjectPresentation.visualFor as objectVisualFor;
-import caxecraft.editor.EditorObjectPresentation.visualUsesBillboard;
 import caxecraft.editor.EditorPresentation.EditorPresentationSnapshot;
 import caxecraft.editor.EditorPresentation.EditorPresentationDetails;
 import caxecraft.editor.EditorTypes.EditorMutationResult;
@@ -264,6 +270,9 @@ import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioLimits;
 import caxecraft.scenario.ScenarioId.isValidScenarioIdText;
 import caxecraft.scenario.Scenario;
+import caxecraft.gameplay.InventoryState;
+import caxecraft.gameplay.StarterKit.reservePickupSpace;
+import caxecraft.gameplay.StarterKit.starterInventory;
 import caxecraft.scenario.ScenarioDiagnostic;
 import caxecraft.scenario.LostTalk;
 import caxecraft.scenario.ScenarioDiagnosticText.scenarioDiagnosticMessage;
@@ -272,14 +281,28 @@ import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioText;
 import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.EditorOpenPanel;
+import caxecraft.app.EditorLayout.editorHelpButton;
+import caxecraft.app.EditorLayout.editorPickerPanel;
+import caxecraft.app.EditorGuide.guideIndex;
+import caxecraft.app.EditorGuide.layerHintBox;
+import caxecraft.app.EditorGuide.readGuide;
+import caxecraft.app.CaxecraftFlowDefinitionPanel.flowDefinitionPanelArea;
 import caxecraft.app.EditorLayout.editorBlockStrip;
 import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorEnvironmentPanel;
+import caxecraft.app.EditorLayout.editorEnvironmentRow;
+import caxecraft.app.EditorLayout.editorEnvironmentSteps;
+import caxecraft.app.EditorWidgets.drawEditorDialog;
+import caxecraft.app.EditorLayout.area as editorArea;
+import caxecraft.app.EditorWidgets.dialogButton;
+import caxecraft.app.EditorWidgets.dialogStep;
+import caxecraft.app.EditorWidgets.dialogTextSize;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMainArea;
 import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorLayout.editorMorePanel;
 import caxecraft.app.EditorLayout.editorOpenPanel;
-import caxecraft.app.EditorLayout.editorPictureChanged;
+import caxecraft.app.EditorLayout.pointerAfterPictureChange;
 import caxecraft.app.EditorLayout.EditorPicture;
 import caxecraft.app.EditorLayout.EditorShownQuestion;
 import caxecraft.app.EditorLayout.worldOwnsPoint;
@@ -297,6 +320,7 @@ import caxecraft.app.EditorPlate.editorPlatePage;
 import caxecraft.app.EditorPlate.editorRowParts;
 import caxecraft.app.EditorPlate.editorRuleRowHeight;
 import caxecraft.app.EditorPlate.editorRuleRows;
+import caxecraft.app.EditorPlate.editorTraceRows;
 import caxecraft.app.EditorPlate.editorSayPlaces;
 import caxecraft.app.EditorPlate.editorBackToRule;
 import caxecraft.app.EditorPlate.editorOtherRuleRows;
@@ -345,7 +369,6 @@ import raylib.Color;
 import raylib.KeyboardKey;
 import raylib.MouseButton;
 import raylib.Raylib;
-import raylib.Rectangle;
 import raylib.Rlgl;
 import raylib.Vector2;
 import raylib.Vector3;
@@ -354,7 +377,13 @@ import raylib.Vector3;
 enum EditorScreenAction {
 	StayInEditor;
 	LeaveEditor;
-	StartTestPlay(canonical:Bytes);
+	StartTestPlay(canonical:Bytes, inventory:InventoryState);
+}
+
+/** Leave both halves of a switch unmarked when its parent setting is absent. */
+private enum EnvironmentReading {
+	SwitchValue(enabled:Null<Bool>);
+	NumberValue(value:String);
 }
 
 private enum EditorNotice {
@@ -565,9 +594,9 @@ final class CaxecraftEditorScreen {
 	var flowTrace:EditorFlowTraceProjection;
 	var flowWorldPickMode:EditorFlowWorldPickMode;
 	var flowCardLibraryTarget:CaxecraftFlowCardPanelTarget;
-	var flowCardSelection:Int;
+	final flowCardWindow:EditorChoiceWindow;
 	var flowDocumentPickMode:CaxecraftFlowDocumentPanelTarget;
-	var flowDocumentSelection:Int;
+	final flowDocumentWindow:EditorChoiceWindow;
 	var flowDefinitionsOpen:Bool;
 	var flowDefinitionSelection:Int;
 	final flowDefinitionName:Null<GuiTextBoxState>;
@@ -588,6 +617,9 @@ final class CaxecraftEditorScreen {
 
 	/** Device that Ivvy's sentence speaks about: the one that the player used last. */
 	var helpDevice:EditorHelpDevice;
+
+	/** Only the guide sees input while a topic is open. */
+	var guidePage:Int = -1;
 
 	/** What the next tap in the world would do. The world view renews it in each frame. */
 	var worldPrompt:EditorBuildPrompt;
@@ -653,6 +685,9 @@ final class CaxecraftEditorScreen {
 
 	/** Position of the row that the visible part of the rules holds. */
 	var ruleRowShown:Int;
+
+	/** Save the exact card page while reading the last run. Null means normal editing. */
+	var rowBeforeLog:Null<Int> = null;
 
 	/** Wheel movement over the plate that is not a whole step yet. */
 	var plateWheel:EditorPlateWheel;
@@ -786,9 +821,9 @@ final class CaxecraftEditorScreen {
 		flowTrace = {rows: [], truncated: false};
 		flowWorldPickMode = NoFlowWorldPick;
 		flowCardLibraryTarget = NoFlowCardPanel;
-		flowCardSelection = 0;
+		flowCardWindow = new EditorChoiceWindow();
 		flowDocumentPickMode = NoFlowDocumentPanel;
-		flowDocumentSelection = 0;
+		flowDocumentWindow = new EditorChoiceWindow();
 		flowDefinitionsOpen = false;
 		flowDefinitionSelection = 0;
 		flowDefinitionName = GuiTextBoxState.create(96);
@@ -892,7 +927,14 @@ final class CaxecraftEditorScreen {
 	 */
 	public function draw(locale:LocaleCursor, externalNavigation:NavigationCommand, resources:EditorRenderResources):EditorScreenAction {
 		shownLocale = locale;
+		final before = openPanel();
 		final action = drawFrame(locale, externalNavigation, resources);
+		if (guidePage < 0 && openPanel() == before && action.match(StayInEditor)) {
+			final layout = editorLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+			final button = guideButtonFor(before, layout);
+			if (button != null)
+				dialogButton(ui, pointer, button, "?", Sun);
+		}
 		// The lock belongs to all of raygui, so other screens must not inherit it.
 		Raygui.Unlock();
 		return action;
@@ -904,6 +946,19 @@ final class CaxecraftEditorScreen {
 		final height = Raylib.GetScreenHeight();
 		final layout = editorLayout(width, height);
 		final mouseUsed = readPointer(layout);
+		final button = guideButtonFor(openPanel(), layout);
+		final requested = Raylib.IsKeyPressed(KeyboardKey.F1);
+		if (guidePage >= 0) {
+			guidePage = requested ? -1 : readGuide(ui, resources, uiCatalog, locale, pointer, guidePage, externalNavigation);
+			if (guidePage < 0)
+				pointer = restEditorPointer(pointer);
+			return StayInEditor;
+		}
+		if (requested || (button != null && tappedIn(pointer, button))) {
+			pointer = restEditorPointer(pointer);
+			guidePage = readGuide(ui, resources, uiCatalog, locale, pointer, guideIndex(guideTopic()), NavigationCommand.None);
+			return StayInEditor;
+		}
 		finishHiddenText();
 		startWaitingField();
 		if (letterWorksIn(TextPanel) && Raylib.IsKeyPressed(KeyboardKey.T)) {
@@ -933,7 +988,7 @@ final class CaxecraftEditorScreen {
 		final navigationAction = applyNavigation(navigation);
 		switch navigationAction {
 			case StayInEditor:
-			case LeaveEditor | StartTestPlay(_):
+			case LeaveEditor | StartTestPlay(_, _):
 				return navigationAction;
 		}
 		final shortcutInputAvailable = openPanel() == NoPanel && openField() == NoOpenField;
@@ -965,7 +1020,7 @@ final class CaxecraftEditorScreen {
 			height: height
 		});
 		if (textWorkspaceOpen) {
-			drawTextWorkspace(locale, width, height);
+			drawTextWorkspace(locale, width, height, resources);
 			return StayInEditor;
 		}
 		if (assetBrowserOpen) {
@@ -973,7 +1028,7 @@ final class CaxecraftEditorScreen {
 			return StayInEditor;
 		}
 		if (environmentPanelOpen) {
-			drawEnvironmentPanel(locale, width, height);
+			drawEnvironmentPanel(locale, width, height, resources);
 			return StayInEditor;
 		}
 		if (flowCardLibraryOpen()) {
@@ -981,12 +1036,8 @@ final class CaxecraftEditorScreen {
 			if (draft == null)
 				flowCardLibraryTarget = NoFlowCardPanel;
 			else {
-				final wheel = Raylib.GetMouseWheelMove().toFloat();
-				if (wheel != 0.0)
-					flowCardSelection = movePaletteSelection(flowCardSelection, flowCardPanelChoiceCount(flowCardLibraryTarget, draft, flowContentChoices),
-						wheel > 0.0 ? -1 : 1);
-				applyFlowCardPanelAction(drawFlowCardPanel(ui, uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection, width,
-					height));
+				applyFlowCardPanelAction(drawFlowCardPanel(ui, pointer, resources, uiCatalog, locale, flowCardLibraryTarget, draft, flowContentChoices,
+					flowCardWindow, width, height));
 			}
 			return StayInEditor;
 		}
@@ -995,11 +1046,8 @@ final class CaxecraftEditorScreen {
 			if (draft == null)
 				flowDocumentPickMode = NoFlowDocumentPanel;
 			else {
-				final wheel = Raylib.GetMouseWheelMove().toFloat();
-				if (wheel != 0.0)
-					flowDocumentSelection = movePaletteSelection(flowDocumentSelection, flowDocumentPanelChoiceCount(flowDocumentPickMode, draft),
-						wheel > 0.0 ? -1 : 1);
-				applyFlowDocumentPanelAction(drawFlowDocumentPanel(ui, uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentSelection, width, height));
+				applyFlowDocumentPanelAction(drawFlowDocumentPanel(ui, pointer, resources, uiCatalog, locale, flowDocumentPickMode, draft, flowDocumentWindow,
+					width, height));
 			}
 			return StayInEditor;
 		}
@@ -1012,8 +1060,8 @@ final class CaxecraftEditorScreen {
 				if (wheel != 0.0)
 					flowDefinitionSelection = movePaletteSelection(flowDefinitionSelection, flowDefinitionRows(draft, flowContentChoices.states).length,
 						wheel > 0.0 ? -1 : 1);
-				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(ui, uiCatalog, locale, draft, flowContentChoices.states, flowDefinitionSelection,
-					flowDefinitionRenameTarget, flowDefinitionName, refusedRuleName, width, height));
+				applyFlowDefinitionPanelAction(drawFlowDefinitionPanel(ui, pointer, resources, uiCatalog, locale, draft, flowContentChoices.states,
+					flowDefinitionSelection, flowDefinitionRenameTarget, flowDefinitionName, refusedRuleName, width, height));
 			}
 			return StayInEditor;
 		}
@@ -1023,7 +1071,7 @@ final class CaxecraftEditorScreen {
 			final action = usePressedControl(pressed);
 			switch action {
 				case StayInEditor:
-				case LeaveEditor | StartTestPlay(_):
+				case LeaveEditor | StartTestPlay(_, _):
 					return action;
 			}
 		}
@@ -1042,6 +1090,62 @@ final class CaxecraftEditorScreen {
 				StayInEditor;
 			case _: StayInEditor;
 		};
+	}
+
+	/** Put help next to the controls that own input, including over a side card. */
+	function guideButtonFor(panel:EditorOpenPanel, layout:EditorLayout):Null<HudRectangle> {
+		final width = Raylib.GetScreenWidth();
+		final height = Raylib.GetScreenHeight();
+		final frame = switch panel {
+			case NoPanel: return editorHelpButton(layout);
+			case LeaveQuestion: return null;
+			case MorePanel:
+				final menu = editorMorePanel(width, height);
+				return editorArea(menu.x + menu.width - (layout.compact ? 190 : 220), menu.y + 8, 38, 34);
+			case TextPanel: return editorArea(width - 196, 29, 38, 32);
+			case AssetPanel:
+				final w = width - 64 < 880 ? width - 64 : 880;
+				final h = height - 64 < 620 ? height - 64 : 620;
+				return editorArea(Std.int((width + w) / 2) - 60, Std.int((height - h) / 2) + 5, 38, 32);
+			case EnvironmentPanel: editorEnvironmentPanel(width, height);
+			case FlowCardPanel: editorPickerPanel(width, height, false);
+			case FlowDocumentPanel: editorPickerPanel(width, height, true);
+			case FlowDefinitionPanel: flowDefinitionPanelArea(width, height);
+		};
+		return editorArea(frame.x + frame.width - 162, frame.y + 5, 38, 32);
+	}
+
+	/** The frontmost question wins over any tool or card behind it. */
+	function guideTopic():UiMessage {
+		return switch openPanel() {
+			case MorePanel: GuideLayers;
+			case EnvironmentPanel: GuideSky;
+			case LeaveQuestion: GuideSave;
+			case AssetPanel: GuideThings;
+			case TextPanel | FlowDefinitionPanel: GuideAdvanced;
+			case FlowDocumentPanel: GuideTarget;
+			case FlowCardPanel: switch flowCardLibraryTarget {
+					case WhenFlowCardPanel(_, _) | IfFlowCardPanel(_, _) | NestedIfFlowCardPanel(_, _, _): GuideWhen;
+					case _: GuideThen;
+				}
+			case NoPanel:
+				if (rowBeforeLog != null) GuidePlay; else if (flowWorldPickActive()) GuideTarget; else if (wordsShow()) GuideSay; else if (ruleChoice != null)
+					GuideRules; else switch platePage() {
+					case OtherRulesPage: GuideRules;
+					case CardPage if (shownCardTab() == RulesTab): GuideRules;
+					case CardPage if (shownCardTab() == SayTab): GuideSay;
+					case CardPage if (selectedObjectIndex() >= 0
+						&& objectGizmos[selectedObjectIndex()].kind == TriggerZoneGizmo): GuideArea;
+					case CardPage | ListPage: GuideChange;
+					case PlacePage | NoPage:
+						if (workspaceView != BuildView) GuideLayers; else switch activeTool {
+							case TriggerZoneTool: GuideArea;
+							case CatalogObjectTool | CheckpointTool: GuideThings;
+							case SelectTool: GuideChange;
+							case _: GuideBuild;
+						}
+				}
+		}
 	}
 
 	/** Name the panel in front. This is the one answer for drawing, clicks, and keys. */
@@ -1105,8 +1209,15 @@ final class CaxecraftEditorScreen {
 	 * Returns true when the player used the mouse in this frame.
 	 */
 	function readPointer(layout:EditorLayout):Bool {
+		#if caxecraft_pilot_editor_shell
+		// Aim at the middle of the terrain between scripted taps. This keeps
+		// the block preview visible and the desktop cursor out of screenshots.
+		final mouse = Vector2.fromFloat(Raylib.GetScreenWidth() * 0.5, Raylib.GetScreenHeight() * 0.5);
+		final focused = false;
+		#else
 		final mouse = Raylib.GetMousePosition();
 		final focused = Raylib.IsWindowFocused();
+		#end
 		final chosen = selectedObjectIndex();
 		final page = platePage();
 		final tab = wordsShow() ? SayTab : shownCardTab();
@@ -1119,8 +1230,7 @@ final class CaxecraftEditorScreen {
 			cards: page == CardPage || page == OtherRulesPage ? cardRowCount(tab) : -1,
 			question: shownQuestion()
 		};
-		if (editorPictureChanged(lastPicture, picture))
-			pointer = restEditorPointer(pointer);
+		pointer = pointerAfterPictureChange(pointer, lastPicture, picture, layout);
 		lastPicture = picture;
 		pointer = nextEditorPointer(pointer, {
 			kind: MousePointer,
@@ -1422,6 +1532,7 @@ final class CaxecraftEditorScreen {
 		final layout = editorLayout(width, height);
 		final panel = editorMorePanel(width, height);
 		drawEditorPanel(resources, width, height, panel);
+		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorLayerTip), layerHintBox(panel, layout.compact), editorColor(Cream));
 		ui.draw(uiCatalog.format(locale, EditorScreenMessage.MoreMessage.messageId(), []), panel.x
 			+ 16, panel.y
 			+ 12, layout.textSize
@@ -1598,22 +1709,13 @@ final class CaxecraftEditorScreen {
 		return lost == null ? null : lostTalkText(uiCatalog, locale, lost);
 	}
 
-	/** Draw a clear second border around the chosen category or row. */
-	static function drawActiveControl(active:Bool, x:Int, y:Int, width:Int, height:Int):Void {
-		if (!active)
-			return;
-		final color = CaxecraftPalette.selection();
-		Raylib.DrawRectangleLines(x + 2, y + 2, width - 4, height - 4, color);
-		Raylib.DrawRectangleLines(x + 3, y + 3, width - 6, height - 6, color);
-	}
-
 	/** Draw one modal list over the editor without creating a second document. */
 	function drawAssetBrowser(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):Void {
 		final panelWidth = width - 64 < 880 ? width - 64 : 880;
 		final panelHeight = height - 64 < 620 ? height - 64 : 620;
 		final left = Std.int((width - panelWidth) / 2);
 		final top = Std.int((height - panelHeight) / 2);
-		Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorAssetBrowser));
+		drawEditorDialog(ui, resources, width, height, editorArea(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorAssetBrowser));
 
 		final categories = assetCategories;
 		final categoryGap = 8;
@@ -1621,17 +1723,15 @@ final class CaxecraftEditorScreen {
 		for (index in 0...categories.length) {
 			final category = categories[index];
 			final categoryLeft = left + 24 + index * (categoryWidth + categoryGap);
-			if (Raygui.ButtonString(Rectangle.fromFloat(categoryLeft, top + 46, categoryWidth, 38), uiCatalog.text(locale, assetCategoryMessage(category)))
-				.has(GuiResult.Pressed))
+			if (dialogButton(ui, pointer, editorArea(categoryLeft, top + 52, categoryWidth, 36), uiCatalog.text(locale, assetCategoryMessage(category)),
+				assetCategory == category ? Sun : Cream))
 				setAssetCategory(category);
-			if (assetCategory == category)
-				drawActiveControl(true, categoryLeft, top + 46, categoryWidth, 38);
 		}
 
-		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 102, 15, Color.rgba(126, 205, 209));
+		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetSearch), left + 24, top + 104, 18, editorColor(Cream));
 		final search = assetSearch;
 		if (search != null) {
-			search.draw(Rectangle.fromFloat(left + 168, top + 94, panelWidth - 192, 34));
+			drawEditorField(ui, search, editorArea(left + 168, top + 98, panelWidth - 192, 36), 20);
 			final nextQuery = search.text();
 			if (nextQuery != assetQuery) {
 				assetQuery = nextQuery;
@@ -1659,23 +1759,29 @@ final class CaxecraftEditorScreen {
 			for (index in firstRow...lastRow) {
 				final entry = visible[index];
 				final rowTop = listTop + (index - firstRow) * (rowHeight + rowGap);
-				if (Raygui.ButtonString(Rectangle.fromFloat(left + 24, rowTop, panelWidth - 48, rowHeight), "").has(GuiResult.Pressed)) {
+				final row:HudRectangle = {
+					x: left + 24,
+					y: rowTop,
+					width: panelWidth - 48,
+					height: rowHeight
+				};
+				if (tappedIn(pointer, row)) {
 					assetSelection = index;
 					chooseAsset(entry);
 				}
+				drawEditorPlate(row, assetSelection == index ? Sun : pointsAt(pointer, row) ? Light : Cream, Copper);
 				if (!drawEditorAssetThumbnail(entry.thumbnail, left + 36, rowTop + 10, 34, resources))
 					drawAssetMark(entry.category, left + 36, rowTop + 10, 34);
-				ui.draw(editorAssetLabel(entry, locale), left + 84, rowTop + 8, 19, CaxecraftPalette.hudText());
-				ui.draw(editorAssetHelp(entry, locale), left + 84, rowTop + 32, 13, Color.rgba(126, 205, 209));
+				ui.draw(shortEditorText(ui, editorAssetLabel(entry, locale), 20, panelWidth - 124), left + 84, rowTop + 6, 20, editorColor(Ink));
+				ui.draw(shortEditorText(ui, editorAssetHelp(entry, locale), 16, panelWidth - 124), left + 84, rowTop + 29, 16, editorColor(Ink));
 				if (assetSelection == index)
-					drawActiveControl(true, left + 24, rowTop, panelWidth - 48, rowHeight);
+					Raylib.DrawRectangleLines(row.x - 1, row.y - 1, row.width + 2, row.height + 2, CaxecraftPalette.selection());
 			}
 		}
 
-		ui.draw(uiCatalog.text(locale, UiMessage.EditorAssetShortcut), left + 24, top + panelHeight - 40, 14, Color.rgba(126, 205, 209));
-		if (Raygui.ButtonString(Rectangle.fromFloat(left + panelWidth - 132, top + panelHeight - 48, 108, 30),
-			uiCatalog.text(locale, UiMessage.EditorAssetClose))
-			.has(GuiResult.Pressed))
+		final hint = uiCatalog.text(locale, UiMessage.EditorAssetShortcut);
+		ui.draw(hint, left + 24, top + panelHeight - 42, dialogTextSize(ui, hint, 16, panelWidth - 170), editorColor(Cream));
+		if (dialogButton(ui, pointer, editorArea(left + panelWidth - 132, top + panelHeight - 54, 108, 36), uiCatalog.text(locale, UiMessage.EditorAssetClose)))
 			closeAssetBrowser();
 	}
 
@@ -1686,7 +1792,7 @@ final class CaxecraftEditorScreen {
 		Raygui UTF-8 buffer as other native fields. Apply is the only operation that
 		can cross into `EditorSession`, and it does so through `ApplyText`.
 	**/
-	function drawTextWorkspace(locale:LocaleCursor, width:Int, height:Int):Void {
+	function drawTextWorkspace(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):Void {
 		final document = textDocument;
 		if (document == null) {
 			closeTextWorkspace();
@@ -1696,29 +1802,30 @@ final class CaxecraftEditorScreen {
 		final panelTop = 24;
 		final panelWidth = width - 48;
 		final panelHeight = height - 48;
-		Raygui.PanelString(Rectangle.fromFloat(panelLeft, panelTop, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorTextTitle));
-		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorTextHelp), textWorkspaceLine(width, panelTop + 38), Color.rgba(126, 205, 209));
-
-		final buttonTop = panelTop + 64;
-		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 20, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextApply))
-			.has(GuiResult.Pressed))
-			applyTextWorkspace();
-		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 184, buttonTop, 154, 32), uiCatalog.text(locale, UiMessage.EditorTextReset))
-			.has(GuiResult.Pressed))
-			requestTextReset();
-		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 348, buttonTop, 126, 32), uiCatalog.text(locale, UiMessage.EditorTextAddLine))
-			.has(GuiResult.Pressed))
-			insertTextLine();
-		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 484, buttonTop, 142, 32), uiCatalog.text(locale, UiMessage.EditorTextDeleteLine))
-			.has(GuiResult.Pressed))
-			removeTextLine();
-		if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + panelWidth - 126, buttonTop, 106, 32), uiCatalog.text(locale, UiMessage.EditorTextClose))
-			.has(GuiResult.Pressed))
+		drawEditorDialog(ui, resources, width, height, editorArea(panelLeft, panelTop, panelWidth, panelHeight),
+			uiCatalog.text(locale, UiMessage.EditorTextTitle));
+		if (dialogButton(ui, pointer, editorArea(panelLeft + panelWidth - 126, panelTop + 5, 106, 32), uiCatalog.text(locale, UiMessage.EditorTextClose)))
 			closeTextWorkspace();
+		ui.drawIn(uiCatalog.text(locale, UiMessage.EditorTextHelp), textWorkspaceLine(width, panelTop + 51), editorColor(Cream));
+
+		final buttonTop = panelTop + 74;
+		final unit = Std.int((panelWidth - 64) / 4);
+		final extra = 32;
+		if (dialogButton(ui, pointer, editorArea(panelLeft + 20, buttonTop, unit + extra, 34), uiCatalog.text(locale, UiMessage.EditorTextApply), Leaf))
+			applyTextWorkspace();
+		if (dialogButton(ui, pointer, editorArea(panelLeft + 28 + unit + extra, buttonTop, unit + extra, 34),
+			uiCatalog.text(locale, UiMessage.EditorTextReset)))
+			requestTextReset();
+		if (dialogButton(ui, pointer, editorArea(panelLeft + 36 + unit * 2 + extra * 2, buttonTop, unit - extra, 34),
+			uiCatalog.text(locale, UiMessage.EditorTextAddLine)))
+			insertTextLine();
+		if (dialogButton(ui, pointer, editorArea(panelLeft + 44 + unit * 3 + extra, buttonTop, unit - extra, 34),
+			uiCatalog.text(locale, UiMessage.EditorTextDeleteLine)))
+			removeTextLine();
 		if (!textWorkspaceOpen)
 			return;
 
-		final sourceTop = panelTop + 108;
+		final sourceTop = panelTop + 120;
 		final editorTop = panelTop + panelHeight - 112;
 		final sourceBottom = editorTop - 12;
 		final rowHeight = 24;
@@ -1730,35 +1837,41 @@ final class CaxecraftEditorScreen {
 		else if (wheel < 0.0)
 			textScrollLine += 3;
 		clampTextScroll(visibleRows);
+		Raylib.DrawRectangle(panelLeft + 16, sourceTop, panelWidth - 32, sourceBottom - sourceTop, editorColor(Ink));
 		Raylib.BeginScissorMode(panelLeft + 16, sourceTop, panelWidth - 32, sourceBottom - sourceTop);
 		final last = textScrollLine + visibleRows < document.lineCount() ? textScrollLine + visibleRows : document.lineCount();
 		for (lineIndex in textScrollLine...last) {
 			final rowTop = sourceTop + (lineIndex - textScrollLine) * rowHeight;
 			final diagnostic = textLineHasDiagnostic(lineIndex);
-			if (lineIndex == textSelectedLine)
-				Raylib.DrawRectangle(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1, Color.rgba(27, 56, 65));
-			else if (diagnostic)
-				Raylib.DrawRectangle(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1, Color.rgba(71, 35, 24));
-			if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + 16, rowTop, panelWidth - 32, rowHeight - 1), "").has(GuiResult.Pressed))
+			final row:HudRectangle = {
+				x: panelLeft + 16,
+				y: rowTop,
+				width: panelWidth - 32,
+				height: rowHeight - 1
+			};
+			if (tappedIn(pointer, row))
 				selectTextLine(lineIndex);
-			ui.draw('${lineIndex + 1}', panelLeft + 24, rowTop + 5, 13, diagnostic ? Color.rgba(255, 154, 112) : Color.rgba(100, 143, 151));
+			final selected = lineIndex == textSelectedLine;
+			if (selected || diagnostic)
+				Raylib.DrawRectangle(row.x, row.y, row.width, row.height, editorColor(diagnostic ? Cream : Sun));
+			if (pointsAt(pointer, row) || selected)
+				Raylib.DrawRectangle(row.x, row.y, 3, row.height, CaxecraftPalette.selection());
+			ui.draw('${lineIndex + 1}', panelLeft + 24, rowTop + 3, 16, editorColor(diagnostic ? Alarm : selected ? Ink : LineNumber));
 			final line = document.lineAt(lineIndex);
 			final visible = line == null ? "" : visibleTextLine(line);
-			ui.draw(visible, panelLeft + 82, rowTop + 5, 13, textLineColor(visible));
+			ui.draw(visible, panelLeft + 82, rowTop + 3, 16, selected || diagnostic ? editorColor(Ink) : textLineColor(visible));
 		}
 		Raylib.EndScissorMode();
 
 		final lineEditor = textLineEditor;
 		if (lineEditor != null) {
-			ui.draw('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 14, Color.rgba(126, 205, 209));
-			final result = lineEditor.draw(Rectangle.fromFloat(panelLeft + 68, editorTop, panelWidth - 350, 34));
+			ui.draw('${textSelectedLine + 1}', panelLeft + 20, editorTop + 9, 16, editorColor(Sun));
+			final result = drawEditorField(ui, lineEditor, editorArea(panelLeft + 68, editorTop, panelWidth - 394, 36), 18);
 			if (result.has(GuiResult.Pressed) && !lineEditor.isEditing())
 				commitTextLine();
-			if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + panelWidth - 272, editorTop, 116, 34), uiCatalog.text(locale, UiMessage.EditorTextComplete))
-				.has(GuiResult.Pressed))
+			if (dialogButton(ui, pointer, editorArea(panelLeft + panelWidth - 316, editorTop, 126, 36), uiCatalog.text(locale, UiMessage.EditorTextComplete)))
 				completeTextLine();
-			if (Raygui.ButtonString(Rectangle.fromFloat(panelLeft + panelWidth - 146, editorTop, 126, 34), uiCatalog.text(locale, UiMessage.EditorTextJump))
-				.has(GuiResult.Pressed))
+			if (dialogButton(ui, pointer, editorArea(panelLeft + panelWidth - 180, editorTop, 160, 36), uiCatalog.text(locale, UiMessage.EditorTextJump)))
 				jumpToTextWorldReference();
 		}
 		final statusTop = editorTop + 44;
@@ -2061,16 +2174,16 @@ final class CaxecraftEditorScreen {
 			index++;
 		final token = index < value.length ? value.substring(index) : "";
 		if (StringTools.startsWith(token, "#"))
-			return Color.rgba(100, 143, 151);
+			return editorColor(LineNumber);
 		if (StringTools.startsWith(token, "rule ")
 			|| StringTools.startsWith(token, "sequence ")
 			|| StringTools.startsWith(token, "variable "))
-			return Color.rgba(210, 105, 230);
+			return editorColor(RuleWord);
 		if (StringTools.startsWith(token, "when ") || StringTools.startsWith(token, "if "))
-			return Color.rgba(84, 191, 205);
+			return editorColor(ConditionWord);
 		if (StringTools.startsWith(token, "do ") || StringTools.startsWith(token, "choice "))
-			return Color.rgba(111, 174, 91);
-		return CaxecraftPalette.hudText();
+			return editorColor(ActionWord);
+		return editorColor(Cream);
 	}
 
 	/** Give every category a stable shape and color without duplicating asset art. */
@@ -2311,12 +2424,10 @@ final class CaxecraftEditorScreen {
 			});
 		ui.draw('${gizmo.width} x ${gizmo.height} x ${gizmo.depth}', left, top + rows.size, 15, CaxecraftPalette.hudText());
 		final actionWidth = Std.int((width - 4) / 2);
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top + rows.actions, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDuplicate))
-			.has(GuiResult.Pressed))
+		if (dialogButton(ui, pointer, editorArea(left, top + rows.actions, actionWidth, 30), uiCatalog.text(locale, UiMessage.EditorDuplicate)))
 			duplicateSelectedObject();
-		else if (Raygui.ButtonString(Rectangle.fromFloat(left + 4 + actionWidth, top + rows.actions, actionWidth, 30),
-			uiCatalog.text(locale, UiMessage.EditorDelete))
-			.has(GuiResult.Pressed))
+		else if (dialogButton(ui, pointer, editorArea(left + 4 + actionWidth, top + rows.actions, actionWidth, 30),
+			uiCatalog.text(locale, UiMessage.EditorDelete)))
 			deleteSelectedObject();
 	}
 
@@ -2345,11 +2456,12 @@ final class CaxecraftEditorScreen {
 
 	/** List the rows on the Rules side of one thing. */
 	function ruleRowsOf(gizmo:EditorObjectGizmo):Array<EditorRuleRow>
-		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, currentRuleSentences(), flowOverlaps, flowTrace.rows.length, flowTrace.truncated,
-			ruleMark);
+		return editorRuleRows(gizmo.id, gizmo.kind == TriggerZoneGizmo, currentRuleSentences(), flowOverlaps, ruleMark);
 
 	/** Return the rows of the rules that show now: of the chosen thing, or of the other rules. */
 	function shownRuleRows():Array<EditorRuleRow> {
+		if (rowBeforeLog != null)
+			return editorTraceRows(flowTrace.rows.length, flowTrace.truncated);
 		final choice = openChoice();
 		if (choice != null)
 			return [for (option in 0...choice.options.length) ChoiceRow(option)];
@@ -2470,12 +2582,14 @@ final class CaxecraftEditorScreen {
 				ui.drawIn(uiCatalog.format(locale, EditorScreenMessage.CardNoRulesMessage.messageId(), []), cardNoRulesText(layout, left, top, width),
 					editorColor(Cream));
 			case RuleHeadRow(index, number):
-				final chosen = isMarkedRule(ruleMark, sentences[index]);
+				final marked = ruleMark;
+				final chosen = marked != null && ruleOfMark(marked).text() == sentences[index].rule.ruleId.text();
 				if (chosen)
 					Raylib.DrawRectangle(place.x, place.y, place.width, place.height, editorColor(Sun));
 				final size = layout.compact ? 14 : 18;
-				ui.draw(uiCatalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ['$number']), left + 8,
-					place.y + Std.int((place.height - size) / 2), size, editorColor(chosen ? Ink : Cream));
+				final heading = sentences[index].pickups.length > 0 ? EditorRuleMessage.SharedRuleNumberMessage : EditorRuleMessage.RuleNumberMessage;
+				ui.draw(uiCatalog.format(locale, heading.messageId(), ['$number']), left + 8, place.y + Std.int((place.height - size) / 2), size,
+					editorColor(chosen ? Ink : Cream));
 			case RuleCardRow(ruleIndex, cardIndex):
 				final sentence = sentences[ruleIndex];
 				drawRuleCard(locale, layout, sentence.cards[cardIndex], place, isMarkedCard(ruleMark, sentence, cardIndex), resources);
@@ -2492,11 +2606,15 @@ final class CaxecraftEditorScreen {
 			case RuleRepeatRow(index):
 				drawEditorPlate(place, Cream, Copper);
 				ui.drawIn(editorRuleRepeatText(sentences[index].rule.repeat, uiCatalog, locale), editorRuleLineText(layout, place), editorColor(Ink));
+			case TraceHeadingRow:
+				ui.drawCentered(uiCatalog.text(locale, UiMessage.EditorWorldLog), left + Std.int(width / 2), top + 5, layout.compact ? 13 : 16,
+					editorColor(Sun));
 			case TraceRow(index):
-				Raylib.DrawRectangle(left, top, width, 18, Color.rgba(9, 23, 29));
-				ui.draw(shortEditorText(ui, flowTraceText(locale, flowTrace.rows[index]), 12, width - 12), left + 6, top + 2, 12, CaxecraftPalette.hudText());
+				final size = layout.compact ? 13 : 15;
+				final words = flowTraceText(locale, flowTrace.rows[index]);
+				ui.draw(shortEditorText(ui, words, size, width - 12), left + 6, top + 3, size, editorColor(Cream));
 			case TraceCutRow:
-				ui.draw("…", left + 6, top + 2, 12, CaxecraftPalette.hudText());
+				ui.draw("…", left + 6, top + 2, 14, editorColor(Cream));
 		}
 		return false;
 	}
@@ -2546,7 +2664,7 @@ final class CaxecraftEditorScreen {
 				for (index in 0...objectGizmos.length)
 					if (objectGizmos[index].id.text() == id.text())
 						switch objectVisuals[index] {
-							case ItemVisual(asset, cell) | ActorVisual(asset, cell) | StatefulObjectVisual(asset, cell):
+							case ItemVisual(asset, cell) | ActorVisual(asset, cell, _) | StatefulObjectVisual(asset, cell):
 								drawEditorAssetThumbnail(AtlasAssetThumbnail(asset, cell), place.x, place.y, side, resources);
 							case TriggerVolumeVisual:
 								// A trigger is a box in the world, so its sign is a box too.
@@ -2581,6 +2699,9 @@ final class CaxecraftEditorScreen {
 			if (choice != null) {
 				final asked = choice.question.match(HowBegins) ? EditorRuleMessage.HowBeginsMessage : EditorRuleMessage.WhatHappensMessage;
 				ui.drawIn(uiCatalog.format(locale, asked.messageId(), []), editorRuleLineText(layout, bar), editorColor(Sun));
+			} else if (flowTrace.rows.length > 0) {
+				final label = rowBeforeLog == null ? UiMessage.EditorLastRun : UiMessage.EditorBackRules;
+				drawEditorTextButton(ui, bar, uiCatalog.text(locale, label), layout.compact ? 14 : 16, false, false);
 			} else if (ruleRowsShowCards())
 				ui.drawIn(uiCatalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, bar), editorColor(Cream));
 			return;
@@ -2597,7 +2718,7 @@ final class CaxecraftEditorScreen {
 		if (index < 0)
 			return false;
 		for (sentence in currentRuleSentences())
-			if (flowRuleReferencesObject(sentence.rule, objectGizmos[index].id))
+			if (showsRuleOn(sentence, objectGizmos[index].id))
 				return true;
 		return false;
 	}
@@ -2622,6 +2743,17 @@ final class CaxecraftEditorScreen {
 		final thing = otherRulesShow() || index < 0 ? null : objectGizmos[index].id;
 		final places = editorRuleRoom(layout);
 		final marked = markedRule(layout);
+		if (marked == null && openChoice() == null && flowTrace.rows.length > 0 && tappedIn(pointer, places.bar)) {
+			if (rowBeforeLog == null) {
+				rowBeforeLog = ruleRowShown;
+				ruleRowShown = 0;
+				ruleMark = null;
+			} else
+				leaveTestLog();
+			return true;
+		}
+		if (rowBeforeLog != null)
+			return true;
 		if (marked != null)
 			for (button in editorRuleBar(layout, markedCard(marked)))
 				if (tappedIn(pointer, button.place)) {
@@ -2661,7 +2793,7 @@ final class CaxecraftEditorScreen {
 				final add = editorRuleAddPlaces(left, top, width, layout.compact, sentence.always);
 				final condition = add.condition;
 				if (condition != null && tappedIn(pointer, condition))
-					openFlowCardPanel(IfFlowCardPanel(thing, sentence.rule.ruleId));
+					openFlowCardPanel(IfFlowCardPanel(thing, sentence.rule.ruleId), true);
 				else if (tappedIn(pointer, add.action))
 					askWhatElse(thing, sentence.rule.ruleId);
 				else
@@ -2673,7 +2805,7 @@ final class CaxecraftEditorScreen {
 					openTextWorkspace();
 				else
 					commitFlowEdit(thing, rule.ruleId, SetRepeat(next));
-			case OverlapRow(_) | NoRulesRow | NestedCardRow(_, _) | TraceRow(_) | TraceCutRow:
+			case OverlapRow(_) | NoRulesRow | NestedCardRow(_, _) | TraceHeadingRow | TraceRow(_) | TraceCutRow:
 				return false;
 		}
 		return true;
@@ -2946,7 +3078,7 @@ final class CaxecraftEditorScreen {
 				for (sentence in currentRuleSentences())
 					if (sentence.rule.ruleId.text() == plan.rule.text()) {
 						showMarkedCard(plan.rule, cardOfAction(sentence, plan.action));
-						if (thing != null && sentence.other)
+						if (thing != null && sentence.pickups.length > 0)
 							notice = RuleHint(EditorScreenMessage.SayRuleForAll);
 					}
 				openRuleWords(plan.rule, plan.action);
@@ -3014,9 +3146,8 @@ final class CaxecraftEditorScreen {
 		Raylib.DrawRectangle(left + inset, top, width - inset, 26, Color.rgba(11, 25, 31));
 		ui.draw("↳", left + inset + 5, top + 5, 13, visual.color);
 		ui.draw(shortEditorText(ui, visual.summary, 12, width - inset - 78), left + inset + 24, top + 5, 12, CaxecraftPalette.hudText());
-		if (!Raygui.ButtonString(Rectangle.fromFloat(left + width - 50, top + 2, 47, 22),
-			uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), []))
-			.has(GuiResult.Pressed))
+		if (!dialogButton(ui, pointer, editorArea(left + width - 50, top + 2, 47, 22),
+			uiCatalog.format(locale, EditorFlowUiMessage.EditMessage.messageId(), [])))
 			return false;
 		switch card {
 			case NestedIfFlowCard(path, _, _, _, _):
@@ -3071,6 +3202,30 @@ final class CaxecraftEditorScreen {
 		};
 	}
 
+	/** After a commit the old page number is stale. Find the edited card in the new rule. */
+	function revealEditedCard(rule:ScenarioId, address:EditorFlowCardAddress, child:Null<Int> = null):Void {
+		ruleToShow = null;
+		for (sentence in currentRuleSentences())
+			if (sentence.rule.ruleId.text() == rule.text()) {
+				for (index in 0...sentence.cards.length) {
+					final matches = switch sentence.cards[index].part {
+						case EventPart: address.match(WhenCardAddress);
+						case ConditionPart(at): address.match(IfCardAddress) && (child == null || at == child);
+						case ActionPart(at): switch address {
+								case DoCardAddress(expected): at == expected;
+								case _: false;
+							}
+					};
+					if (matches) {
+						showMarkedCard(rule, index);
+						return;
+					}
+				}
+				showMark(MarkedRule(rule));
+				return;
+			}
+	}
+
 	/** Apply one typed palette decision through the canonical rule command. */
 	function applyFlowCardPanelAction(action:CaxecraftFlowCardPanelAction):Void {
 		switch action {
@@ -3085,7 +3240,10 @@ final class CaxecraftEditorScreen {
 				else
 					switch changeBeginning(edited, value, draft) {
 						case FlowRuleAuthored(next):
-							if (commitFlowRule(zone, next)) flowCardLibraryTarget = NoFlowCardPanel;
+							if (commitFlowRule(zone, next)) {
+								flowCardLibraryTarget = NoFlowCardPanel;
+								revealEditedCard(rule, WhenCardAddress);
+							}
 						case FlowRuleUnchanged | FlowRuleAuthoringRejected(_):
 							notice = Invalid;
 					}
@@ -3094,13 +3252,17 @@ final class CaxecraftEditorScreen {
 				final edited = currentFlowRule(rule);
 				final edit = path != null ? ReplaceNestedIf(path,
 					value) : draft == null || edited == null ? ReplaceIf(value) : firstConditionEdit(edited, value, draft);
-				if (commitFlowEdit(zone, rule, edit))
+				if (commitFlowEdit(zone, rule, edit)) {
 					flowCardLibraryTarget = NoFlowCardPanel;
+					revealEditedCard(rule, IfCardAddress, path == null || path.length == 0 ? null : path[0]);
+				}
 			case SelectFlowAction(zone, rule, actionIndex, choiceIndex, nestedActionIndex, insert, value):
 				final edit = choiceIndex >= 0 ? ReplaceNestedChoiceDo(actionIndex, choiceIndex, nestedActionIndex,
 					value) : insert ? InsertDo(actionIndex, value) : ReplaceDo(actionIndex, value);
-				if (commitFlowEdit(zone, rule, edit))
+				if (commitFlowEdit(zone, rule, edit)) {
 					flowCardLibraryTarget = NoFlowCardPanel;
+					revealEditedCard(rule, DoCardAddress(actionIndex));
+				}
 			case SelectFlowSequenceAction(sequenceId, actionIndex, insert, value):
 				final sequence = currentFlowSequence(sequenceId);
 				if (sequence == null)
@@ -3249,7 +3411,10 @@ final class CaxecraftEditorScreen {
 					else
 						switch applyFlowDocumentPick(rule, card, referenceIndex, value, role, draft) {
 							case FlowRuleAuthored(next):
-								if (commitFlowRule(zone, next)) flowDocumentPickMode = NoFlowDocumentPanel;
+								if (commitFlowRule(zone, next)) {
+									flowDocumentPickMode = NoFlowDocumentPanel;
+									revealEditedCard(ruleId, card);
+								}
 							case FlowRuleUnchanged:
 								flowDocumentPickMode = NoFlowDocumentPanel;
 							case FlowRuleAuthoringRejected(_): notice = Invalid;
@@ -3262,20 +3427,25 @@ final class CaxecraftEditorScreen {
 	function flowCardLibraryOpen():Bool
 		return flowCardPanelOpen(flowCardLibraryTarget);
 
-	/** Open one card palette at its first registry-derived row. */
-	function openFlowCardPanel(target:CaxecraftFlowCardPanelTarget):Void {
+	/** Reveal the existing card exactly once. A new condition has no visible predecessor. */
+	function openFlowCardPanel(target:CaxecraftFlowCardPanelTarget, adding:Bool = false):Void {
 		flowCardLibraryTarget = target;
-		flowCardSelection = 0;
+		final draft = currentDraftScenario();
+		if (draft == null || adding)
+			flowCardWindow.open(-1);
+		else
+			openSavedCard(flowCardWindow, target, draft, uiCatalog, shownLocale);
 	}
 
 	/** True while the extracted document panel owns input and drawing. */
 	function flowDocumentPickerOpen():Bool
 		return flowDocumentPanelOpen(flowDocumentPickMode);
 
-	/** Open one document picker at its first compatible identity. */
+	/** Reveal the referenced document rather than a default identity. */
 	function openFlowDocumentPanel(target:CaxecraftFlowDocumentPanelTarget):Void {
 		flowDocumentPickMode = target;
-		flowDocumentSelection = 0;
+		final draft = currentDraftScenario();
+		flowDocumentWindow.open(draft == null ? -1 : savedDocumentRow(target, draft));
 	}
 
 	/**
@@ -3301,68 +3471,72 @@ final class CaxecraftEditorScreen {
 		};
 	}
 
-	/** Draw every admitted environment field in one visible two-column modal. */
-	function drawEnvironmentPanel(locale:LocaleCursor, width:Int, height:Int):Void {
-		Raylib.DrawRectangle(0, 0, width, height, Color.rgba(4, 10, 14, 230));
-		final panelWidth = width >= 900 ? 820 : width - 48;
-		final panelHeight = height >= 640 ? 560 : height - 48;
-		final left = Std.int((width - panelWidth) / 2);
-		final top = Std.int((height - panelHeight) / 2);
-		Raygui.PanelString(Rectangle.fromFloat(left, top, panelWidth, panelHeight), uiCatalog.text(locale, UiMessage.EditorEnvironment));
+	/** Draw the sky preview and both columns on the same surface as the other editor dialogs. */
+	function drawEnvironmentPanel(locale:LocaleCursor, width:Int, height:Int, resources:EditorRenderResources):Void {
+		final panel = editorEnvironmentPanel(width, height);
+		drawEditorDialog(ui, resources, width, height, panel, uiCatalog.text(locale, UiMessage.EditorEnvironment));
 		final current = environment;
 		if (current != null) {
-			Raylib.DrawRectangle(left + panelWidth - 58, top + 14, 28, 20, Color.rgbaClamped(current.sky.red, current.sky.green, current.sky.blue));
-			Raylib.DrawRectangleLines(left + panelWidth - 58, top + 14, 28, 20, CaxecraftPalette.hudText());
+			final x = panel.x + panel.width - 104;
+			Raylib.DrawRectangle(x, panel.y + 8, 84, 26, editorColor(DarkBark));
+			Raylib.DrawRectangle(x + 3, panel.y + 11, 78, 20, Color.rgbaClamped(current.sky.red, current.sky.green, current.sky.blue));
 		}
-		final columnGap = 24;
-		final columnWidth = Std.int((panelWidth - 48 - columnGap) / 2);
 		for (index in 0...18) {
 			final control = environmentControlAt(index);
-			final column = index < 9 ? 0 : 1;
-			final row = index < 9 ? index : index - 9;
-			final rowLeft = left + 24 + column * (columnWidth + columnGap);
-			final rowTop = top + 54 + row * 50;
-			if (control == EditorEnvironmentControl.Done) {
-				if (Raygui.ButtonString(Rectangle.fromFloat(rowLeft, rowTop + 4, columnWidth, 36), uiCatalog.text(locale, UiMessage.EditorEnvironmentDone))
-					.has(GuiResult.Pressed)) {
+			final row = editorEnvironmentRow(panel, index);
+			if (control == Done) {
+				if (dialogButton(ui, pointer, row, uiCatalog.text(locale, UiMessage.EditorEnvironmentDone), Leaf)) {
 					environmentControl = control;
 					closeEnvironmentPanel();
 				}
-				drawEnvironmentFocusRing(control, rowLeft, rowTop + 4, columnWidth, 36);
 			} else
-				drawEnvironmentRow(locale, control, rowLeft, rowTop, columnWidth);
+				drawEnvironmentRow(locale, control, row);
+			if (environmentControl == control) {
+				for (edge in 1...3)
+					Raylib.DrawRectangleLines(row.x - edge, row.y - edge, row.width + 2 * edge, row.height + 2 * edge, CaxecraftPalette.selection());
+			}
 		}
 	}
 
-	/** Draw one label, current value, and pointer decrement/increment actions. */
-	function drawEnvironmentRow(locale:LocaleCursor, control:EditorEnvironmentControl, left:Int, top:Int, width:Int):Void {
-		ui.draw(environmentControlLabel(locale, control), left + 4, top + 4, 14, CaxecraftPalette.hudText());
-		final buttonWidth = 32;
-		final valueWidth = 72;
-		final decreaseLeft = left + width - buttonWidth * 2 - valueWidth - 8;
-		if (Raygui.ButtonString(Rectangle.fromFloat(decreaseLeft, top, buttonWidth, 34), "-").has(GuiResult.Pressed)) {
-			environmentControl = control;
-			applyEnvironmentControl(control, EditorEnvironmentDirection.Decrease);
+	/**
+	 * Keep Off and On in the same order as the keyboard's decrease and increase.
+	 * A missing sky has no selected values for its dependent settings.
+	 */
+	function drawEnvironmentRow(locale:LocaleCursor, control:EditorEnvironmentControl, row:HudRectangle):Void {
+		final wide = row.width >= 420;
+		final size = wide ? 20 : 16;
+		final reading = environmentReading(control);
+		final toggle = switch reading {
+			case SwitchValue(_): true;
+			case NumberValue(_): false;
+		};
+		final steps = editorEnvironmentSteps(row, toggle);
+		final less = steps.less;
+		final more = steps.more;
+		final label = environmentControlLabel(uiCatalog, locale, control);
+		final labelSize = dialogTextSize(ui, label, size, less.x - row.x - 18);
+		ui.draw(label, row.x + 8, row.y + Std.int((row.height - labelSize) / 2), labelSize, editorColor(Cream));
+		var decrease = false;
+		var increase = false;
+		switch reading {
+			case SwitchValue(enabled):
+				decrease = dialogButton(ui, pointer, less, onOff(locale, false), enabled == false ? Sun : Cream);
+				increase = dialogButton(ui, pointer, more, onOff(locale, true), enabled == true ? Sun : Cream);
+			case NumberValue(value):
+				final numberSize = dialogTextSize(ui, value, size, more.x - less.x - less.width - 4);
+				ui.drawCentered(value, Std.int((less.x + less.width + more.x) / 2), row.y + Std.int((row.height - numberSize) / 2), numberSize,
+					editorColor(Sun));
+				decrease = dialogStep(pointer, less, false);
+				increase = dialogStep(pointer, more, true);
 		}
-		ui.draw(environmentControlValue(locale, control), decreaseLeft + buttonWidth + 6, top + 8, 15, CaxecraftPalette.selection());
-		if (Raygui.ButtonString(Rectangle.fromFloat(left + width - buttonWidth, top, buttonWidth, 34), "+").has(GuiResult.Pressed)) {
+		if (decrease || increase) {
 			environmentControl = control;
-			applyEnvironmentControl(control, EditorEnvironmentDirection.Increase);
+			applyEnvironmentControl(control, increase ? EditorEnvironmentDirection.Increase : EditorEnvironmentDirection.Decrease);
 		}
-		drawEnvironmentFocusRing(control, left, top, width, 34);
-	}
-
-	/** Draw modal focus independently from the controls behind the overlay. */
-	function drawEnvironmentFocusRing(control:EditorEnvironmentControl, left:Int, top:Int, width:Int, height:Int):Void {
-		if (environmentControl != control)
-			return;
-		final color = CaxecraftPalette.editorFocus();
-		Raylib.DrawRectangleLines(left - 2, top - 2, width + 4, height + 4, color);
-		Raylib.DrawRectangleLines(left - 3, top - 3, width + 6, height + 6, color);
 	}
 
 	/** Localized label for one closed environment field. */
-	function environmentControlLabel(locale:LocaleCursor, control:EditorEnvironmentControl):String {
+	public static function environmentControlLabel(uiCatalog:RuntimeUiCatalog, locale:LocaleCursor, control:EditorEnvironmentControl):String {
 		final sky = uiCatalog.text(locale, UiMessage.EditorEnvironmentSky);
 		final sun = uiCatalog.text(locale, UiMessage.EditorEnvironmentSun);
 		final clouds = uiCatalog.text(locale, UiMessage.EditorEnvironmentClouds);
@@ -3389,31 +3563,27 @@ final class CaxecraftEditorScreen {
 	}
 
 	/** Current authored value shown beside one environment field. */
-	function environmentControlValue(locale:LocaleCursor, control:EditorEnvironmentControl):String {
+	function environmentReading(control:EditorEnvironmentControl):EnvironmentReading {
 		final current = environment;
-		if (control == EditorEnvironmentControl.Enabled)
-			return onOff(locale, current != null);
-		if (current == null)
-			return "-";
 		return switch control {
-			case Enabled: onOff(locale, true);
-			case SkyRed: '${current.sky.red}';
-			case SkyGreen: '${current.sky.green}';
-			case SkyBlue: '${current.sky.blue}';
-			case SunEnabled: onOff(locale, current.sun != null);
-			case SunX: current.sun == null ? "-" : '${current.sun.x}';
-			case SunY: current.sun == null ? "-" : '${current.sun.y}';
-			case SunZ: current.sun == null ? "-" : '${current.sun.z}';
-			case SunRadius: current.sun == null ? "-" : '${current.sun.radiusMilli}';
-			case CloudCount: '${current.clouds.count}';
-			case CloudSpeed: '${current.clouds.speedMilli}';
-			case CloudSeed: '${current.clouds.seed}';
-			case NorthEdge: onOff(locale, hasEnvironmentEdge(current.edges, North));
-			case SouthEdge: onOff(locale, hasEnvironmentEdge(current.edges, South));
-			case EastEdge: onOff(locale, hasEnvironmentEdge(current.edges, East));
-			case WestEdge: onOff(locale, hasEnvironmentEdge(current.edges, West));
-			case ContinueWater: onOff(locale, current.continueWater);
-			case Done: "";
+			case Enabled: SwitchValue(current != null);
+			case SunEnabled: SwitchValue(current == null ? null : current.sun != null);
+			case NorthEdge: SwitchValue(current == null ? null : hasEnvironmentEdge(current.edges, North));
+			case SouthEdge: SwitchValue(current == null ? null : hasEnvironmentEdge(current.edges, South));
+			case EastEdge: SwitchValue(current == null ? null : hasEnvironmentEdge(current.edges, East));
+			case WestEdge: SwitchValue(current == null ? null : hasEnvironmentEdge(current.edges, West));
+			case ContinueWater: SwitchValue(current == null ? null : current.continueWater);
+			case SkyRed: NumberValue(current == null ? "-" : '${current.sky.red}');
+			case SkyGreen: NumberValue(current == null ? "-" : '${current.sky.green}');
+			case SkyBlue: NumberValue(current == null ? "-" : '${current.sky.blue}');
+			case SunX: NumberValue(current == null || current.sun == null ? "-" : '${current.sun.x}');
+			case SunY: NumberValue(current == null || current.sun == null ? "-" : '${current.sun.y}');
+			case SunZ: NumberValue(current == null || current.sun == null ? "-" : '${current.sun.z}');
+			case SunRadius: NumberValue(current == null || current.sun == null ? "-" : '${current.sun.radiusMilli}');
+			case CloudCount: NumberValue(current == null ? "-" : '${current.clouds.count}');
+			case CloudSpeed: NumberValue(current == null ? "-" : '${current.clouds.speedMilli}');
+			case CloudSeed: NumberValue(current == null ? "-" : '${current.clouds.seed}');
+			case Done: NumberValue("");
 		};
 	}
 
@@ -3467,7 +3637,7 @@ final class CaxecraftEditorScreen {
 
 	/** Submit one axis button without keeping widget-local movement state. */
 	function moveObjectButton(label:String, left:Int, top:Int, width:Int, delta:VoxelPoint):Void {
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 26), label).has(GuiResult.Pressed))
+		if (dialogButton(ui, pointer, editorArea(left, top, width, 26), label))
 			moveSelectedObject(delta);
 	}
 
@@ -3476,10 +3646,10 @@ final class CaxecraftEditorScreen {
 		final gap = 4;
 		final valueWidth = 70;
 		final buttonWidth = Std.int((width - valueWidth - gap * 2) / 2);
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, buttonWidth, 26), "-90").has(GuiResult.Pressed))
+		if (dialogButton(ui, pointer, editorArea(left, top, buttonWidth, 26), "-90"))
 			rotateSelectedObject(-90);
 		ui.draw('${yawDegrees} deg', left + buttonWidth + gap + 8, top + 6, 14, CaxecraftPalette.selection());
-		if (Raygui.ButtonString(Rectangle.fromFloat(left + buttonWidth + gap * 2 + valueWidth, top, buttonWidth, 26), "+90").has(GuiResult.Pressed))
+		if (dialogButton(ui, pointer, editorArea(left + buttonWidth + gap * 2 + valueWidth, top, buttonWidth, 26), "+90"))
 			rotateSelectedObject(90);
 	}
 
@@ -3497,7 +3667,7 @@ final class CaxecraftEditorScreen {
 
 	/** Submit one exact trigger size without keeping widget-local object state. */
 	function resizeTriggerButton(label:String, left:Int, top:Int, width:Int, target:VoxelSize):Void {
-		if (Raygui.ButtonString(Rectangle.fromFloat(left, top, width, 26), label).has(GuiResult.Pressed))
+		if (dialogButton(ui, pointer, editorArea(left, top, width, 26), label))
 			resizeSelectedTrigger(target);
 	}
 
@@ -3751,12 +3921,14 @@ final class CaxecraftEditorScreen {
 			final count = draft == null ? 0 : flowCardPanelChoiceCount(flowCardLibraryTarget, draft, flowContentChoices);
 			switch command {
 				case Up | Left:
-					flowCardSelection = movePaletteSelection(flowCardSelection, count, -1);
+					flowCardWindow.pointTo(movePaletteSelection(flowCardWindow.focus, count, -1));
 				case Down | Right:
-					flowCardSelection = movePaletteSelection(flowCardSelection, count, 1);
+					flowCardWindow.pointTo(movePaletteSelection(flowCardWindow.focus, count, 1));
 				case Confirm:
-					if (draft != null)
-						applyFlowCardPanelAction(flowCardPanelActionAt(flowCardLibraryTarget, draft, flowContentChoices, flowCardSelection));
+					if (flowCardWindow.focus == flowCardWindow.current)
+						applyFlowCardPanelAction(CloseFlowCardPanel);
+					else if (draft != null)
+						applyFlowCardPanelAction(flowCardPanelActionAt(flowCardLibraryTarget, draft, flowContentChoices, flowCardWindow.focus));
 				case Cancel:
 					flowCardLibraryTarget = NoFlowCardPanel;
 				case None:
@@ -3768,12 +3940,14 @@ final class CaxecraftEditorScreen {
 			final count = draft == null ? 0 : flowDocumentPanelChoiceCount(flowDocumentPickMode, draft);
 			switch command {
 				case Up | Left:
-					flowDocumentSelection = movePaletteSelection(flowDocumentSelection, count, -1);
+					flowDocumentWindow.pointTo(movePaletteSelection(flowDocumentWindow.focus, count, -1));
 				case Down | Right:
-					flowDocumentSelection = movePaletteSelection(flowDocumentSelection, count, 1);
+					flowDocumentWindow.pointTo(movePaletteSelection(flowDocumentWindow.focus, count, 1));
 				case Confirm:
-					if (draft != null)
-						applyFlowDocumentPanelAction(flowDocumentPanelActionAt(flowDocumentPickMode, draft, flowDocumentSelection));
+					if (flowDocumentWindow.focus == flowDocumentWindow.current)
+						applyFlowDocumentPanelAction(CloseFlowDocumentPanel);
+					else if (draft != null)
+						applyFlowDocumentPanelAction(flowDocumentPanelActionAt(flowDocumentPickMode, draft, flowDocumentWindow.focus));
 				case Cancel:
 					flowDocumentPickMode = NoFlowDocumentPanel;
 				case None:
@@ -3974,12 +4148,17 @@ final class CaxecraftEditorScreen {
 	 * history, and the file from the last good save.
 	 */
 	function requestSave():Bool {
+		// A question has no complete rule to serialize yet. Keep its answers
+		// visible and never report that an unfinished choice was saved.
+		if (openChoice() != null) {
+			notice = RuleHint(EditorScreenMessage.SayFinishRule);
+			return false;
+		}
 		final document = textDocument;
 		final lineKept = commitOpenTextLine();
 		final textIncluded = document == null || (lineKept && !document.isDirty()) || (applyTextWorkspace() && lineKept);
 		if (!commitOpenNames())
 			return false;
-		dropRuleChoice();
 		final shownNumber = world.worldNumber();
 		return switch world.save() {
 			case CreatorWorldSaved(number, manifestCurrent):
@@ -4377,6 +4556,7 @@ final class CaxecraftEditorScreen {
 
 	/** Show the card of the chosen thing. `fromList` lets X go back to the list. */
 	function openCard(fromList:Bool):Void {
+		leaveTestLog();
 		setActiveTool(EditorTool.SelectTool);
 		detailsOpen = true;
 		worldListOpen = false;
@@ -4387,6 +4567,7 @@ final class CaxecraftEditorScreen {
 
 	/** Go from the list to the rules that no thing shows. */
 	function openOtherRules():Void {
+		leaveTestLog();
 		detailsOpen = false;
 		worldListOpen = true;
 		otherRulesOpen = true;
@@ -4415,7 +4596,7 @@ final class CaxecraftEditorScreen {
 		for (sentence in currentRuleSentences()) {
 			if (sentence.rule.ruleId.text() != rule.text())
 				continue;
-			if (thing == null ? sentence.other : flowRuleReferencesObject(sentence.rule, thing)) {
+			if (thing == null ? sentence.other : showsRuleOn(sentence, thing)) {
 				showRulesOf(thing);
 				return;
 			}
@@ -4425,7 +4606,7 @@ final class CaxecraftEditorScreen {
 				return;
 			}
 			for (gizmo in objectGizmos)
-				if (flowRuleReferencesObject(sentence.rule, gizmo.id)) {
+				if (showsRuleOn(sentence, gizmo.id)) {
 					selectObject(gizmo.id);
 					showRules();
 					cardFromList = thing == null || cardFromList;
@@ -4435,8 +4616,18 @@ final class CaxecraftEditorScreen {
 		showRulesOf(thing);
 	}
 
+	/** Return from the world log to the same rule page without editing it. */
+	function leaveTestLog():Void {
+		final before = rowBeforeLog;
+		if (before != null) {
+			ruleRowShown = before;
+			rowBeforeLog = null;
+		}
+	}
+
 	/** Show the rules of the chosen thing after one of them changed. */
 	function showRules():Void {
+		leaveTestLog();
 		detailsOpen = true;
 		worldListOpen = false;
 		ruleWords = null;
@@ -4446,6 +4637,7 @@ final class CaxecraftEditorScreen {
 
 	/** Close the list and the card, and do not go back to either of them. */
 	function closePlate():Void {
+		leaveTestLog();
 		detailsOpen = false;
 		worldListOpen = false;
 		otherRulesOpen = false;
@@ -4466,6 +4658,10 @@ final class CaxecraftEditorScreen {
 	 * other rules to the list.
 	 */
 	function closePlatePage():Void {
+		if (rowBeforeLog != null) {
+			leaveTestLog();
+			return;
+		}
 		if (!commitPlateText())
 			return;
 		switch flowWorldPickMode {
@@ -4564,8 +4760,10 @@ final class CaxecraftEditorScreen {
 			return useRulesTap(layout);
 		for (entry in editorCardTabs(layout, speakerWords() != null))
 			if (tappedIn(pointer, entry.place)) {
-				if (commitOpenSentence())
+				if (commitOpenSentence()) {
+					leaveTestLog();
 					cardTab = entry.tab;
+				}
 				return true;
 			}
 		if (shownCardTab() == SayTab)
@@ -5729,8 +5927,13 @@ final class CaxecraftEditorScreen {
 		dropRuleChoice();
 		return switch current.prepareExternalTestPlay() {
 			case ValidationPassed(canonical):
+				final draft = currentDraftScenario();
+				if (draft == null) {
+					notice = Invalid;
+					return StayInEditor;
+				}
 				notice = Testing;
-				StartTestPlay(canonical);
+				StartTestPlay(canonical, reservePickupSpace(starterInventory(contentRegistry), draft));
 			case ValidationFailed(_) | ValidationBlocked(_):
 				notice = Invalid;
 				StayInEditor;
@@ -5743,8 +5946,10 @@ final class CaxecraftEditorScreen {
 		if (current == null)
 			return false;
 		final started = current.beginExternalTestPlay();
-		if (started)
+		if (started) {
+			leaveTestLog();
 			flowTrace = {rows: [], truncated: false};
+		}
 		notice = started ? Testing : Invalid;
 		return started;
 	}
@@ -6206,7 +6411,7 @@ final class CaxecraftEditorScreen {
 		}
 		final terrainMode = usesDirectTerrainControls(activeTool);
 		final previewTool = activeTool == PaintTool ? PaintTool : (terrainMode ? EraseTool : activeTool);
-		final previewPoint:Null<VoxelPoint> = if (hover == null) null else if (activeTool == PaintTool) hover.placement else hover.point;
+		final previewPoint = buildToolTarget(activeTool, hover);
 		if (holdingObject || previewPoint == null || hoveredObject >= 0)
 			invalidatePreview();
 		else
@@ -6239,12 +6444,18 @@ final class CaxecraftEditorScreen {
 				return;
 			if (edited)
 				invalidatePreview();
-		} else if (!holdingObject && hover != null && tapped) {
-			applyToolAt(activeTool, hover.point);
+		} else if (!holdingObject && previewPoint != null && tapped) {
+			final tool = activeTool;
+			if (applyToolAt(tool, previewPoint) && (tool == CatalogObjectTool || tool == TriggerZoneTool) && selectedObjectIndex() >= 0) {
+				// Put the height controls beside the new thing while it is still selected.
+				cardTab = ChangeTab;
+				openCard(false);
+			}
 			current = projection;
 			if (current == null)
 				return;
-			updatePreview(hover.point, activeTool);
+			if (activeTool == tool)
+				updatePreview(previewPoint, activeTool);
 		}
 
 		worldPrompt = buildPromptFor({
@@ -6275,12 +6486,11 @@ final class CaxecraftEditorScreen {
 			Raylib.DrawCubeWires(Vector3.fromFloat(selected.x, selected.y, selected.z), c.Float32.fromFloat(selected.width + 0.06),
 				c.Float32.fromFloat(selected.height + 0.06), c.Float32.fromFloat(selected.depth + 0.06), CaxecraftPalette.selection());
 		final selectedObject = selectedObjectIndex();
+		final sprites = resources.runtimeTextures.sprites;
+		sprites.begin(nativeCamera);
 		for (index in 0...objectGizmos.length)
-			if (!visualUsesBillboard(objectVisuals[index]))
-				drawEditorObject(nativeCamera, objectVisuals[index], objectGizmos[index], resources);
-		for (index in 0...objectGizmos.length)
-			if (visualUsesBillboard(objectVisuals[index]))
-				drawEditorObject(nativeCamera, objectVisuals[index], objectGizmos[index], resources);
+			drawEditorObject(sprites, objectVisuals[index], objectGizmos[index], resources);
+		sprites.draw(nativeCamera);
 		for (index in 0...objectGizmos.length) {
 			final gizmo = objectGizmos[index];
 			final color = index == selectedObject || index == hoveredObject ? CaxecraftPalette.selection() : gizmoColor(gizmo.kind);
@@ -6733,6 +6943,7 @@ final class CaxecraftEditorScreen {
 			wordsCopied = false;
 		}
 		if (selectedObjectGizmoIndex != before) {
+			rowBeforeLog = null;
 			ruleRowShown = 0;
 			ruleMark = null;
 			if (selectedObjectGizmoIndex >= 0)
@@ -7021,7 +7232,7 @@ final class CaxecraftEditorScreen {
 			return false;
 		final staysOpen = switch saveAndLeave() {
 			case StayInEditor: textWorkspaceOpen && document.isDirty();
-			case LeaveEditor | StartTestPlay(_): false;
+			case LeaveEditor | StartTestPlay(_, _): false;
 		};
 		if (!staysOpen || textNotice != TextNotSaved || world.hasUnsavedChanges())
 			return false;
@@ -7389,7 +7600,7 @@ final class CaxecraftEditorScreen {
 			return false;
 		final asked = switch requestLeave() {
 			case StayInEditor: leavePromptOpen;
-			case LeaveEditor | StartTestPlay(_): false;
+			case LeaveEditor | StartTestPlay(_, _): false;
 		};
 		applyFlowDefinitionPanelAction(CloseFlowDefinitionPanel);
 		if (!asked || !flowDefinitionsOpen || requestSave() || name.text() != "mi regla")
@@ -7495,7 +7706,7 @@ final class CaxecraftEditorScreen {
 			&& current.redoDepth() == beforeRedoDepth;
 	}
 
-	/** Undo and redo the newest edit, then prove that its canonical state returned. */
+	/** Tap both history buttons. Check the intermediate edit too, so two missed taps cannot pass. */
 	public function applyPilotHistoryRoundTrip():Bool {
 		final current = session;
 		if (current == null || current.undoDepth() <= 0)
@@ -7504,12 +7715,28 @@ final class CaxecraftEditorScreen {
 		final beforeUndoDepth = current.undoDepth();
 		final beforeRedoDepth = current.redoDepth();
 		final started = Raylib.GetTime();
-		undo();
-		redo();
+		final layout = editorLayout(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+		if (!pilotTapHistory(layout, layout.undo, EditorFocusTarget.Undo)
+			|| current.undoDepth() != beforeUndoDepth - 1
+			|| current.redoDepth() != beforeRedoDepth + 1
+			|| current.canonicalDraft().compare(beforeCanonical) == 0)
+			return false;
+		if (!pilotTapHistory(layout, layout.redo, EditorFocusTarget.Redo))
+			return false;
 		pilotHistoryRoundTripMicroseconds += Std.int((Raylib.GetTime() - started) * 1000000.0);
 		return current.canonicalDraft().compare(beforeCanonical) == 0
 			&& current.undoDepth() == beforeUndoDepth
 			&& current.redoDepth() == beforeRedoDepth;
+	}
+
+	/** Use the same hit test and command dispatch as a mouse release on the workbench. */
+	function pilotTapHistory(layout:EditorLayout, button:HudRectangle, expected:EditorFocusTarget):Bool {
+		pilotTap(button, layout);
+		final target = pressedControl(layout, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+		if (target == null || target != expected)
+			return false;
+		usePressedControl(target);
+		return true;
 	}
 
 	/** Place through the direct secondary action, then select the new terrain. */
@@ -7598,7 +7825,12 @@ final class CaxecraftEditorScreen {
 			while (x >= 0) {
 				final y = surfaceTopAt(current, x, z) + 1;
 				if (y >= 0 && y < current.height) {
-					final point:VoxelPoint = {x: x, y: y, z: z};
+					// Use the Build ray and tool selection. Supplying the height directly
+					// would let a buried area pass even when a real click put it in dirt.
+					final hit = pickWorld(current, {x: x + 0.5, y: current.height + 0.5, z: z + 0.5}, {x: 0.0, y: -1.0, z: 0.0}, 0, current.height + 1.0);
+					final point = buildToolTarget(tool, hit);
+					if (point == null || point.y != y)
+						return false;
 					if (applyToolAt(tool, point))
 						return true;
 				}
@@ -7690,7 +7922,9 @@ final class CaxecraftEditorScreen {
 				layout) ? "typed words" : !pilotAddsSentence(character,
 				layout) ? "one more sentence" : !pilotKeepsRefusedWords(character,
 				layout) ? "refused words" : !pilotRenamesSpeaker(character,
-				layout) ? "a new name" : !pilotUsesOtherRules(character, layout) ? "the other rules" : !pilotMakesNewRule(character, layout) ? "a new rule" : "";
+				layout) ? "a new name" : !pilotUsesOtherRules(character,
+				layout) ? "the other rules" : !pilotMakesNewRule(character,
+				layout) ? "a new rule" : !pilotSavesObjectRules(layout) ? "saved item or enemy rule" : "";
 		if (failed.length > 0)
 			Sys.println('caxecraft: the Say pilot failed at $failed');
 		closePlate();
@@ -7945,7 +8179,7 @@ final class CaxecraftEditorScreen {
 	 * Make a rule with taps alone, and take it back.
 	 *
 	 * The character talks already, so its button leads to that rule. A new door has two
-	 * beginnings. Back, Undo, and Save drop an unfinished rule and leave the level alone.
+	 * beginnings. Save keeps an unfinished choice open. Back cancels it.
 	 */
 	function pilotMakesNewRule(character:ScenarioId, layout:EditorLayout):Bool {
 		final current = session;
@@ -7978,12 +8212,19 @@ final class CaxecraftEditorScreen {
 		pilotTap(editorBackToRule(layout), layout);
 		if (openChoice() != null || current.canonicalDraft().compare(empty) != 0)
 			return false;
-		for (way in ["Save", "Play", "Redo", "Undo"]) {
+		if (!pilotTapsNewRule(layout)
+			|| openChoice() == null
+			|| requestSave()
+			|| openChoice() == null
+			|| !notice.match(RuleHint(SayFinishRule))
+			|| current.canonicalDraft().compare(empty) != 0)
+			return false;
+		pilotTap(editorBackToRule(layout), layout);
+		for (way in ["Play", "Redo", "Undo"]) {
 			if (!pilotTapsNewRule(layout) || openChoice() == null)
 				return false;
 			final passed = switch way {
-				case "Save": requestSave();
-				case "Play": requestTestPlay().match(StartTestPlay(_));
+				case "Play": requestTestPlay().match(StartTestPlay(_, _));
 				case "Redo":
 					redo();
 					true;
@@ -8005,7 +8246,7 @@ final class CaxecraftEditorScreen {
 		if (!pilotTapsNewRule(layout) || !pilotTapsOption(layout, 0) || !pilotTapsOption(layout, 0))
 			return false;
 		final made = openWordsRule();
-		if (made == null || !wordsShow() || !pilotTypesWords("Welcome"))
+		if (made == null || !wordsShow() || !pilotTypesWords("Welcome") || !requestSave() || isDirty())
 			return false;
 		pilotTap(editorBackToRule(layout), layout);
 		final own = wordsAt(RuleWords(made.id, 0));
@@ -8020,6 +8261,55 @@ final class CaxecraftEditorScreen {
 		for (_ in 0...3)
 			undo();
 		return objectIndex(door) < 0 && current.canonicalDraft().compare(before) == 0;
+	}
+
+	/**
+	 * Save directly from the sentence field for a pickup and an enemy. Read
+	 * the actual pilot file again, then return to the original object's card.
+	 * Undo both steps so this observation leaves the next test its own draft.
+	 */
+	function pilotSavesObjectRules(layout:EditorLayout):Bool {
+		final current = session;
+		final draft = currentDraftScenario();
+		if (current == null || draft == null)
+			return false;
+		final before = current.canonicalDraft();
+		var item = false;
+		var enemy = false;
+		for (object in draft.objects) {
+			switch object.placement {
+				case Item(_, _, _) if (!item):
+					item = true;
+				case Entity(type, _) if (!enemy && !contentRegistry.isCompanion(type)):
+					enemy = true;
+				case _:
+					continue;
+			}
+			selectObject(object.id);
+			showRules();
+			if (!pilotTapsNewRule(layout) || (openChoice() != null && !pilotTapsOption(layout, 0)))
+				return false;
+			final made = openWordsRule();
+			if (made == null
+				|| !wordsShow()
+				|| !pilotTypesWords("Saved words")
+				|| !requestSave()
+				|| isDirty()
+				|| !world.savedDraftMatches(contentRegistry))
+				return false;
+			pilotTap(editorBackToRule(layout), layout);
+			closePlate();
+			selectObject(object.id);
+			showRules();
+			final words = wordsAt(RuleWords(made.id, 0));
+			if (words == null || words.words.join("|") != "Saved words" || !pilotTapsRuleRow(layout, made.id, true))
+				return false;
+			undo();
+			undo();
+			if (current.canonicalDraft().compare(before) != 0)
+				return false;
+		}
+		return item && enemy;
 	}
 
 	/** Tap the button for a new rule. */
@@ -8136,6 +8426,19 @@ final class CaxecraftEditorScreen {
 					pilotTap(card.next, layout);
 				if (cardTab != RulesTab || rows.length == 0 || editorPartOfRow(parts, ruleRowShown) != parts.length - 1)
 					return false;
+				// The log belongs to the world. It must not extend or edit this zone.
+				final savedTrace = flowTrace;
+				final beforeLog = ruleRowShown;
+				flowTrace = {rows: [SourceTrace("timer", null)], truncated: false};
+				if (shownRuleRows().length != rows.length)
+					return false;
+				pilotTap(editorRuleRoom(layout).bar, layout);
+				if (rowBeforeLog == null || !shownRuleRows()[0].match(TraceHeadingRow))
+					return false;
+				pilotTap(editorRuleRoom(layout).bar, layout);
+				flowTrace = savedTrace;
+				if (rowBeforeLog != null || ruleRowShown != beforeLog)
+					return false;
 				// X ends only the waiting for a thing, and another tool ends it too.
 				beginZoneConnection(objectGizmos[index].id);
 				pilotTap(card.close, layout);
@@ -8232,7 +8535,7 @@ final class CaxecraftEditorScreen {
 	public function applyPilotSelectFirstActor():Bool {
 		for (index in 0...objectVisuals.length)
 			switch objectVisuals[index] {
-				case ActorVisual(_, _):
+				case ActorVisual(_, _, _):
 					setActiveTool(SelectTool);
 					selectObject(objectGizmos[index].id);
 					return selectedObjectIndex() == index;
@@ -8259,7 +8562,7 @@ final class CaxecraftEditorScreen {
 		for (index in 0...objectGizmos.length)
 			if (aimed < 0 && index != selected)
 				switch objectVisuals[index] {
-					case ActorVisual(_, _):
+					case ActorVisual(_, _, _):
 						aimed = index;
 					case PlayerSpawnVisual | CheckpointVisual | ItemVisual(_, _) | StatefulObjectVisual(_, _) | CompanionVisual(_) | TriggerVolumeVisual |
 						FallbackObjectVisual:
@@ -8321,7 +8624,7 @@ final class CaxecraftEditorScreen {
 			switch objectVisuals[index] {
 				case TriggerVolumeVisual if (triggerIndex < 0):
 					triggerIndex = index;
-				case ActorVisual(_, _) if (actorIndex < 0):
+				case ActorVisual(_, _, _) if (actorIndex < 0):
 					actorIndex = index;
 				case _:
 			}
@@ -8397,6 +8700,8 @@ final class CaxecraftEditorScreen {
 		duplicateSelectedObject();
 		if (objectGizmos.length != beforeObjects + 1 || flowRuleCount != beforeRules + copiedRuleCount)
 			return false;
+		if (!pilotCopiedAreaPicker(current))
+			return false;
 		deleteSelectedObject();
 		if (objectGizmos.length != beforeObjects || flowRuleCount != beforeRules)
 			return false;
@@ -8420,7 +8725,28 @@ final class CaxecraftEditorScreen {
 			return false;
 		final beforeNavigation = current.canonicalDraft();
 		openFlowCardPanel(DoFlowCardPanel(zone.id, connected, 3));
-		flowCardSelection = replacementIndex;
+		final saved = flowCardWindow.current;
+		if (saved < 0 || flowCardWindow.focus != saved || !actionChoices[saved].match(ReadyActionChoice(_, ChooseSeeded(_, _))))
+			return false;
+		applyNavigation(NavigationCommand.Confirm);
+		if (flowCardLibraryOpen() || current.canonicalDraft().compare(beforeNavigation) != 0)
+			return false;
+		// The same choice is legal on the rule but disabled inside its first branch.
+		// Confirm must leave the picker open. Cancel must leave no edit in history.
+		final beforeBlockedChoice = current.revision();
+		openFlowCardPanel(NestedDoFlowCardPanel(zone.id, connected, 3, 0, 0));
+		final child = flowCardWindow.current;
+		if (child < 0 || child == saved || flowCardWindow.focus != child || flowCardWindow.caption.length == 0)
+			return false;
+		flowCardWindow.pointTo(saved);
+		applyNavigation(NavigationCommand.Confirm);
+		if (!flowCardLibraryOpen() || flowCardWindow.current != child || flowCardWindow.focus != saved)
+			return false;
+		applyNavigation(NavigationCommand.Cancel);
+		if (flowCardLibraryOpen() || current.revision() != beforeBlockedChoice || current.canonicalDraft().compare(beforeNavigation) != 0)
+			return false;
+		openFlowCardPanel(DoFlowCardPanel(zone.id, connected, 3));
+		flowCardWindow.pointTo(replacementIndex);
 		applyNavigation(NavigationCommand.Confirm);
 		if (flowCardLibraryOpen() || current.canonicalDraft().compare(beforeNavigation) == 0)
 			return false;
@@ -8432,22 +8758,28 @@ final class CaxecraftEditorScreen {
 			return false;
 		openFlowCardPanel(DoFlowCardPanel(zone.id, connected, 3));
 		final cardChoiceCount = flowCardPanelChoiceCount(flowCardLibraryTarget, restoredDraft, flowContentChoices);
+		if (flowCardWindow.focus != saved)
+			return false;
+		flowCardWindow.pointTo(0);
 		applyNavigation(NavigationCommand.Up);
-		if (cardChoiceCount < 2 || flowCardSelection != cardChoiceCount - 1)
+		if (cardChoiceCount < 2 || flowCardWindow.focus != cardChoiceCount - 1)
 			return false;
 		applyNavigation(NavigationCommand.Down);
-		if (flowCardSelection != 0)
+		if (flowCardWindow.focus != 0)
 			return false;
 		flowCardLibraryTarget = NoFlowCardPanel;
 		// The scheduled action is third after moving Spawn to the front. Its
 		// second reference chooses a sequence from the map document.
 		beginFlowDocumentPick(zone.id, connected, DoCardAddress(2), 1, SequenceFlowReference);
 		final documentChoiceCount = flowDocumentPanelChoiceCount(flowDocumentPickMode, restoredDraft);
+		if (flowDocumentWindow.current < 0 || flowDocumentWindow.focus != flowDocumentWindow.current)
+			return false;
+		flowDocumentWindow.pointTo(0);
 		applyNavigation(NavigationCommand.Up);
-		if (documentChoiceCount < 2 || flowDocumentSelection != documentChoiceCount - 1)
+		if (documentChoiceCount < 2 || flowDocumentWindow.focus != documentChoiceCount - 1)
 			return false;
 		applyNavigation(NavigationCommand.Down);
-		if (flowDocumentSelection != 0)
+		if (flowDocumentWindow.focus != 0)
 			return false;
 		applyNavigation(NavigationCommand.Up);
 		applyNavigation(NavigationCommand.Confirm);
@@ -8488,7 +8820,7 @@ final class CaxecraftEditorScreen {
 			}
 		if (sequenceAction < 0)
 			return false;
-		flowCardSelection = sequenceAction;
+		flowCardWindow.pointTo(sequenceAction);
 		applyNavigation(NavigationCommand.Confirm);
 		if (flowCardLibraryOpen() || !flowDefinitionsOpen)
 			return false;
@@ -8720,6 +9052,40 @@ final class CaxecraftEditorScreen {
 			if (button.action == action) {
 				pilotTap(button.place, layout);
 				return true;
+			}
+		return false;
+	}
+
+	/** Preview the opposite crossing on the copied area. Cancel must leave the copy and its history untouched. */
+	function pilotCopiedAreaPicker(current:EditorSession):Bool {
+		final draft = currentDraftScenario();
+		final selected = selectedObjectIndex();
+		if (draft == null || selected < 0)
+			return false;
+		final copy = objectGizmos[selected].id;
+		for (rule in draft.flow.rules)
+			switch rule.event {
+				case LeaveZone(area) if (area.text() == copy.text()):
+					final before = current.canonicalDraft();
+					final revision = current.revision();
+					final ids = allFlowEventIds();
+					openFlowCardPanel(WhenFlowCardPanel(copy, rule.id));
+					final saved = flowCardWindow.current;
+					if (saved < 0
+						|| saved != ids.indexOf(LeaveZoneEvent)
+						|| flowCardWindow.focus != saved
+						|| flowCardWindow.caption.length == 0)
+						return false;
+					flowCardWindow.pointTo(ids.indexOf(EnterZoneEvent));
+					final choice = flowCardPanelActionAt(flowCardLibraryTarget, draft, flowContentChoices, flowCardWindow.focus);
+					applyNavigation(NavigationCommand.Cancel);
+					if (flowCardLibraryOpen() || current.revision() != revision || current.canonicalDraft().compare(before) != 0)
+						return false;
+					return switch choice {
+						case SelectFlowEvent(_, id, EnterZone(target)): id.text() == rule.id.text() && target.text() == copy.text();
+						case _: false;
+					};
+				case _:
 			}
 		return false;
 	}

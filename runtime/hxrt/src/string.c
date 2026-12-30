@@ -500,8 +500,17 @@ hxc_status hxc_string_retain(hxc_string value) {
     return HXC_STATUS_OK;
   }
   owner = (hxc_string_owner *)value.owner;
-  if (!hxc_string_owner_is_valid(owner)
-    || value.data < (const uint8_t *)owner->storage.memory
+  if (!hxc_string_owner_is_valid(owner)) {
+    return HXC_STATUS_INVALID_ARGUMENT;
+  }
+  if (owner->storage.size == 0u) {
+    /* An empty builder keeps its reference count but has no byte allocation.
+     * finish_ref points the string at the shared NUL byte. Check that address
+     * directly before doing any arithmetic on allocated storage. */
+    if (value.data != hxc_empty_string_storage || value.byte_length != 0u) {
+      return HXC_STATUS_INVALID_ARGUMENT;
+    }
+  } else if (value.data < (const uint8_t *)owner->storage.memory
     || value.byte_length > owner->storage.size
     || value.data > (const uint8_t *)owner->storage.memory
       + owner->storage.size - value.byte_length) {

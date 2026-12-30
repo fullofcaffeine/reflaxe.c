@@ -102,7 +102,7 @@ bool hxc_caxecraft_app_CaxecraftAtlas_drawAtlasBox(struct Texture hxc_l_texture,
   return false;
 }
 
-void hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(struct Camera3D hxc_l_camera, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, int32_t hxc_l_columns, int32_t hxc_l_rows, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height, bool hxc_l_mirrored)
+void hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, int32_t hxc_l_columns, int32_t hxc_l_rows, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height, bool hxc_l_mirrored)
 {
   bool hxc_l_tmp_short_circuit_result_n9 = hxc_l_columns <= 0;
   if (!(hxc_l_columns <= 0))
@@ -141,10 +141,12 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(struct Camera3D hxc_l_came
   }
   int32_t hxc_l_tmp_conditional_load_result_n8 = hxc_l_tmp_conditional_result_n18;
   double hxc_l_left = (double)hxc_l_tmp_conditional_load_result_n8 * hxc_l_sourceWidth;
-  rlDrawRenderBatchActive();
-  rlDisableDepthMask();
-  struct Camera3D hxc_l_tmp_native_call_argument_0_n19 = hxc_l_camera;
-  struct Texture hxc_l_tmp_native_call_argument_1_n20 = hxc_l_texture;
+  if (hxc_l_sprites == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_n19 = hxc_l_sprites;
+  struct Texture hxc_l_tmp_instance_call_argument_0_n20 = hxc_l_texture;
   float hxc_l_tmp_imported_struct_field_x_n21 = (float)hxc_l_left;
   int32_t hxc_l_tmp_load_result_n11 = hxc_l_row;
   float hxc_l_tmp_imported_struct_field_y_n22 = (float)((double)hxc_l_tmp_load_result_n11 * hxc_l_sourceHeight);
@@ -162,71 +164,17 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(struct Camera3D hxc_l_came
   float hxc_l_tmp_imported_struct_field_x_load_result_n17 = hxc_l_tmp_imported_struct_field_x_n21;
   float hxc_l_tmp_imported_struct_field_y_load_result_n18 = hxc_l_tmp_imported_struct_field_y_n22;
   struct Color hxc_l_tmp_load_result_n21 = hxc_l_this1;
-  struct Camera3D hxc_l_tmp_native_call_argument_0_load_result_n22 = hxc_l_tmp_native_call_argument_0_n19;
-  DrawBillboardRec(hxc_l_tmp_native_call_argument_0_load_result_n22, hxc_l_tmp_native_call_argument_1_n20, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n17, .y = hxc_l_tmp_imported_struct_field_y_load_result_n18, .width = (float)hxc_l_tmp_conditional_load_result_n15, .height = (float)hxc_l_tmp_load_result_n16 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n21);
-  rlDrawRenderBatchActive();
-  rlEnableDepthMask();
+  struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_load_result_n22 = hxc_l_tmp_instance_call_receiver_n19;
+  struct Texture hxc_l_tmp_instance_call_argument_0_load_result_n23 = hxc_l_tmp_instance_call_argument_0_n20;
+  if (hxc_l_tmp_instance_call_receiver_load_result_n22 == NULL)
+  {
+    abort();
+  }
+  hxc_caxecraft_app_BillboardBatch_add(hxc_l_tmp_instance_call_receiver_load_result_n22, hxc_l_tmp_instance_call_argument_0_load_result_n23, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n17, .y = hxc_l_tmp_imported_struct_field_y_load_result_n18, .width = (float)hxc_l_tmp_conditional_load_result_n15, .height = (float)hxc_l_tmp_load_result_n16 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n21);
   return;
 }
 
-bool hxc_caxecraft_app_CaxecraftAtlas_drawEntityPortrait(struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, int32_t hxc_l_x, int32_t hxc_l_y, int32_t hxc_l_width, int32_t hxc_l_height)
-{
-  bool hxc_l_tmp_short_circuit_result_n6 = hxc_l_cellIndex >= 0;
-  if (hxc_l_cellIndex >= 0)
-  {
-    hxc_l_tmp_short_circuit_result_n6 = hxc_l_cellIndex < 20;
-  }
-  if (!hxc_l_tmp_short_circuit_result_n6)
-  {
-    return false;
-  }
-  bool hxc_l_tmp_short_circuit_result_n8 = hxc_l_cellIndex >= 0;
-  if (hxc_l_cellIndex >= 0)
-  {
-    hxc_l_tmp_short_circuit_result_n8 = hxc_l_cellIndex < 20;
-  }
-  bool hxc_l_tmp_short_circuit_load_result_n1 = hxc_l_tmp_short_circuit_result_n8;
-  int32_t hxc_l_tmp_conditional_result_n9 = 0;
-  if (hxc_l_tmp_short_circuit_load_result_n1)
-  {
-    hxc_l_tmp_conditional_result_n9 = hxc_l_cellIndex / 4;
-  }
-  else
-  {
-    hxc_l_tmp_conditional_result_n9 = -1;
-  }
-  int32_t hxc_l_row = hxc_l_tmp_conditional_result_n9;
-  struct Color hxc_l_this1 = (struct Color){ .r = 255, .g = 255, .b = 255, .a = 255 };
-  double hxc_l_sourceWidth = (double)(int32_t)hxc_l_texture.width / (double)4;
-  double hxc_l_sourceHeight = (double)(int32_t)hxc_l_texture.height / (double)5;
-  struct Texture hxc_l_tmp_native_call_argument_0_n13 = hxc_l_texture;
-  bool hxc_l_tmp_short_circuit_result_n14 = hxc_l_cellIndex >= 0;
-  if (hxc_l_cellIndex >= 0)
-  {
-    hxc_l_tmp_short_circuit_result_n14 = hxc_l_cellIndex < 20;
-  }
-  bool hxc_l_tmp_short_circuit_load_result_n6 = hxc_l_tmp_short_circuit_result_n14;
-  int32_t hxc_l_tmp_conditional_result_n15 = 0;
-  if (hxc_l_tmp_short_circuit_load_result_n6)
-  {
-    hxc_l_tmp_conditional_result_n15 = hxc_i32_modulo_zero_safe(hxc_l_cellIndex, 4);
-  }
-  else
-  {
-    hxc_l_tmp_conditional_result_n15 = -1;
-  }
-  int32_t hxc_l_tmp_conditional_load_result_n7 = hxc_l_tmp_conditional_result_n15;
-  double hxc_l_tmp_load_result_n8 = hxc_l_sourceWidth;
-  int32_t hxc_l_tmp_load_result_n9 = hxc_l_row;
-  double hxc_l_tmp_load_result_n10 = hxc_l_sourceHeight;
-  double hxc_l_tmp_load_result_n11 = hxc_l_sourceWidth;
-  double hxc_l_tmp_load_result_n12 = hxc_l_sourceHeight;
-  struct Color hxc_l_tmp_load_result_n16 = hxc_l_this1;
-  DrawTexturePro(hxc_l_tmp_native_call_argument_0_n13, (struct Rectangle){ .x = (float)((double)hxc_l_tmp_conditional_load_result_n7 * hxc_l_tmp_load_result_n8), .y = (float)((double)hxc_l_tmp_load_result_n9 * hxc_l_tmp_load_result_n10), .width = (float)hxc_l_tmp_load_result_n11, .height = (float)hxc_l_tmp_load_result_n12 }, (struct Rectangle){ .x = (float)((double)hxc_l_x + 0.0), .y = (float)((double)hxc_l_y + 0.0), .width = (float)((double)hxc_l_width + 0.0), .height = (float)((double)hxc_l_height + 0.0) }, (struct Vector2){ .x = (float)0.0, .y = (float)0.0 }, (float)0.0, hxc_l_tmp_load_result_n16);
-  return true;
-}
-
-void hxc_caxecraft_app_CaxecraftAtlas_drawEntitySprite(struct Camera3D hxc_l_camera, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height)
+void hxc_caxecraft_app_CaxecraftAtlas_drawEntitySprite(struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height)
 {
   bool hxc_l_tmp_short_circuit_result_n6 = hxc_l_cellIndex >= 0;
   if (hxc_l_cellIndex >= 0)
@@ -285,10 +233,12 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawEntitySprite(struct Camera3D hxc_l_cam
   }
   int32_t hxc_l_tmp_conditional_load_result_n11 = hxc_l_tmp_conditional_result_n18;
   double hxc_l_left = (double)hxc_l_tmp_conditional_load_result_n11 * hxc_l_sourceWidth;
-  rlDrawRenderBatchActive();
-  rlDisableDepthMask();
-  struct Camera3D hxc_l_tmp_native_call_argument_0_n19 = hxc_l_camera;
-  struct Texture hxc_l_tmp_native_call_argument_1_n20 = hxc_l_texture;
+  if (hxc_l_sprites == NULL)
+  {
+    abort();
+  }
+  struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_n19 = hxc_l_sprites;
+  struct Texture hxc_l_tmp_instance_call_argument_0_n20 = hxc_l_texture;
   float hxc_l_tmp_imported_struct_field_x_n21 = (float)hxc_l_left;
   int32_t hxc_l_tmp_load_result_n14 = hxc_l_row;
   float hxc_l_tmp_imported_struct_field_y_n22 = (float)((double)hxc_l_tmp_load_result_n14 * hxc_l_sourceHeight);
@@ -307,10 +257,13 @@ void hxc_caxecraft_app_CaxecraftAtlas_drawEntitySprite(struct Camera3D hxc_l_cam
   float hxc_l_tmp_imported_struct_field_x_load_result_n21 = hxc_l_tmp_imported_struct_field_x_n21;
   float hxc_l_tmp_imported_struct_field_y_load_result_n22 = hxc_l_tmp_imported_struct_field_y_n22;
   struct Color hxc_l_tmp_load_result_n25 = hxc_l_this1;
-  struct Camera3D hxc_l_tmp_native_call_argument_0_load_result_n26 = hxc_l_tmp_native_call_argument_0_n19;
-  DrawBillboardRec(hxc_l_tmp_native_call_argument_0_load_result_n26, hxc_l_tmp_native_call_argument_1_n20, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n21, .y = hxc_l_tmp_imported_struct_field_y_load_result_n22, .width = (float)hxc_l_tmp_conditional_load_result_n19, .height = (float)hxc_l_tmp_load_result_n20 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n25);
-  rlDrawRenderBatchActive();
-  rlEnableDepthMask();
+  struct hxc_caxecraft_app_BillboardBatch *hxc_l_tmp_instance_call_receiver_load_result_n26 = hxc_l_tmp_instance_call_receiver_n19;
+  struct Texture hxc_l_tmp_instance_call_argument_0_load_result_n27 = hxc_l_tmp_instance_call_argument_0_n20;
+  if (hxc_l_tmp_instance_call_receiver_load_result_n26 == NULL)
+  {
+    abort();
+  }
+  hxc_caxecraft_app_BillboardBatch_add(hxc_l_tmp_instance_call_receiver_load_result_n26, hxc_l_tmp_instance_call_argument_0_load_result_n27, (struct Rectangle){ .x = hxc_l_tmp_imported_struct_field_x_load_result_n21, .y = hxc_l_tmp_imported_struct_field_y_load_result_n22, .width = (float)hxc_l_tmp_conditional_load_result_n19, .height = (float)hxc_l_tmp_load_result_n20 }, hxc_l_position, (struct Vector2){ .x = (float)hxc_l_width, .y = (float)hxc_l_height }, hxc_l_tmp_load_result_n25);
   return;
 }
 
@@ -398,9 +351,9 @@ bool hxc_caxecraft_app_CaxecraftAtlas_drawWorldBox(struct Texture hxc_l_texture,
   return hxc_l_tmp_call_result_n0;
 }
 
-void hxc_caxecraft_app_CaxecraftAtlas_drawWorldSprite(struct Camera3D hxc_l_camera, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height)
+void hxc_caxecraft_app_CaxecraftAtlas_drawWorldSprite(struct hxc_caxecraft_app_BillboardBatch *hxc_l_sprites, struct Texture hxc_l_texture, int32_t hxc_l_cellIndex, struct Vector3 hxc_l_position, double hxc_l_width, double hxc_l_height)
 {
-  hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(hxc_l_camera, hxc_l_texture, hxc_l_cellIndex, 4, 4, hxc_l_position, hxc_l_width, hxc_l_height, false);
+  hxc_caxecraft_app_CaxecraftAtlas_drawAtlasSprite(hxc_l_sprites, hxc_l_texture, hxc_l_cellIndex, 4, 4, hxc_l_position, hxc_l_width, hxc_l_height, false);
   return;
 }
 

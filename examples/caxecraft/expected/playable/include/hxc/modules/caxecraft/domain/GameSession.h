@@ -171,7 +171,7 @@ hxc_string hxc_caxecraft_domain_GameSession_firstExitRequest(struct hxc_caxecraf
 
 struct hxc_caxecraft_scenario_FlowEventPosition hxc_caxecraft_domain_GameSession_flowEventPosition(struct hxc_caxecraft_domain_Character hxc_l_character);
 
-struct hxc_optional_record_h7aeb14c30427 hxc_caxecraft_domain_GameSession_intersectTriggerAxis(int32_t hxc_l_start, int32_t hxc_l_finish, int32_t hxc_l_minimum, int32_t hxc_l_maximum, double hxc_l_enter, double hxc_l_leave);
+struct hxc_optional_record_h7aeb14c30427 hxc_caxecraft_domain_GameSession_intersectSegmentAxis(double hxc_l_start, double hxc_l_finish, double hxc_l_minimum, double hxc_l_maximum, double hxc_l_enter, double hxc_l_leave);
 
 bool hxc_caxecraft_domain_GameSession_opensTalk(struct hxc_caxecraft_scenario_FlowTickResult hxc_l_result);
 
@@ -206,6 +206,8 @@ struct hxc_array_ref *hxc_caxecraft_domain_GameSession_blockChangedOccurrences(s
 bool hxc_caxecraft_domain_GameSession_characterAcceptsMeleeDamage(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_id);
 
 void hxc_caxecraft_domain_GameSession_clearActorControllerEvents(struct hxc_caxecraft_domain_GameSession *hxc_l_self);
+
+bool hxc_caxecraft_domain_GameSession_clearPathToItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_PlayerCameraView hxc_l_view, double hxc_l_x, double hxc_l_y, double hxc_l_z);
 
 struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticEquipment hxc_l_equipment);
 

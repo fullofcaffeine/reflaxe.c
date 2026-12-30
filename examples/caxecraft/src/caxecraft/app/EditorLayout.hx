@@ -3,6 +3,8 @@ package caxecraft.app;
 import caxecraft.app.EditorPlate.EditorCardTab;
 import caxecraft.app.EditorPlate.EditorPlatePage;
 import caxecraft.app.EditorPointer.contains;
+import caxecraft.app.EditorPointer.EditorPointer;
+import caxecraft.app.EditorPointer.restEditorPointer;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
 import caxecraft.app.HudLayout.textBox;
@@ -313,6 +315,33 @@ function editorButtonText(button:HudRectangle, size:Int, withPicture:Bool):HudTe
 	return textBox(left, button.y + Std.int((button.height - size) / 2) - 1, right(button) - side - left, size, size, size, false);
 }
 
+/** Center the sky and horizon controls, leaving room for the wooden rim. */
+function editorEnvironmentPanel(width:Int, height:Int):HudRectangle {
+	final w = atMost(width - 32, 960);
+	final h = atMost(height - 28, 564);
+	return area(Std.int((width - w) / 2), Std.int((height - h) / 2), w, h);
+}
+
+/** Keep both columns and Done on screen by sharing the space below the title among nine rows. */
+function editorEnvironmentRow(panel:HudRectangle, index:Int):HudRectangle {
+	final stride = Std.int((panel.height - 64) / 9);
+	final width = Std.int((panel.width - 60) / 2);
+	return area(panel.x + 20 + (index < 9 ? 0 : width + 20), panel.y + 52 + index % 9 * stride, width, stride - 6);
+}
+
+/**
+ * Reserve enough space between the two buttons for a signed cloud seed.
+ * A narrow but tall window needs the same number space as a short one.
+ */
+function editorEnvironmentSteps(row:HudRectangle, toggle:Bool):{final less:HudRectangle; final more:HudRectangle;} {
+	final span = row.width >= 420 ? 208 : 178;
+	final button = toggle ? Std.int((span - 6) / 2) : atMost(row.height, row.width >= 420 ? 44 : 34);
+	return {
+		less: area(right(row) - span, row.y, button, row.height),
+		more: area(right(row) - button, row.y, button, row.height)
+	};
+}
+
 /** Place the question about unsaved work and its answers. */
 function editorLeaveLayout(width:Int, height:Int, answers:Int, millimetre:Float = 0.0):EditorLeaveLayout {
 	final compact = width < 1180 || height < 640;
@@ -432,6 +461,21 @@ function editorPictureChanged(before:EditorPicture, now:EditorPicture):Bool
 				|| before.question != now.question));
 
 /**
+ * Keep Undo and Redo responsive when a change closes or replaces a side card.
+ * Both buttons stay in their column. A panel that covers them still stops every
+ * tap until the double-click interval has passed.
+ */
+function pointerAfterPictureChange(pointer:EditorPointer, before:EditorPicture, now:EditorPicture, layout:EditorLayout):EditorPointer {
+	if (!editorPictureChanged(before, now))
+		return pointer;
+	if (before.panel != NoPanel || now.panel != NoPanel)
+		return restEditorPointer(pointer);
+	final undo = layout.undo;
+	final redo = layout.redo;
+	return restEditorPointer(pointer, area(undo.x, undo.y, undo.width, redo.y + redo.height - undo.y));
+}
+
+/**
  * Say if a press at one point belongs to the world and not to a control.
  *
  * An open panel covers the whole world. The row of blocks, the details, and Ivvy's
@@ -442,6 +486,7 @@ function worldOwnsPoint(layout:EditorLayout, x:Int, y:Int, cover:EditorWorldCove
 	if (cover.panel != NoPanel
 		|| !contains(layout.world, x, y)
 		|| contains(layout.ivvy, x, y)
+		|| contains(editorHelpButton(layout), x, y)
 		|| (bubble != null && contains(bubble, x, y))
 		|| (cover.detailsShown && contains(layout.details, x, y)))
 		return false;
@@ -452,6 +497,28 @@ function worldOwnsPoint(layout:EditorLayout, x:Int, y:Int, cover:EditorWorldCove
 	}
 	return true;
 }
+
+/** The question button belongs to the toolbar, never to the terrain below. */
+function editorHelpButton(layout:EditorLayout):HudRectangle {
+	final play = layout.play;
+	final side = layout.compact ? 36 : 46;
+	return area(play.x - side - 10, play.y + Std.int((play.height - side) / 2), side, side);
+}
+
+/** Modal headings share their rectangle with the help button and the list. */
+function editorPickerPanel(width:Int, height:Int, document:Bool):HudRectangle {
+	final w = document ? (width >= 760 ? 680 : width - 48) : (width >= 1120 ? 1060 : width - 48);
+	final h = document ? (height >= 520 ? 440 : height - 48) : (height >= 680 ? 640 : height - 32);
+	return area(Std.int((width - w) / 2), Std.int((height - h) / 2), w, h);
+}
+
+/** Reserve room for the scroll bar and the space around each rule. */
+inline function editorChoiceRowWidth(panel:HudRectangle):Int
+	return panel.width - 78;
+
+/** Each line of a disabled choice spans the row after its icon and margins. */
+inline function editorChoiceHelpWidth(rowWidth:Int):Int
+	return rowWidth - 44;
 
 /**
  * Change a length on a touch screen into pixels, rounded up.
@@ -465,7 +532,7 @@ private function pixels(millimetre:Float, length:Float):Int {
 }
 
 /** Construct one rectangle. */
-private inline function area(x:Int, y:Int, width:Int, height:Int):HudRectangle
+inline function area(x:Int, y:Int, width:Int, height:Int):HudRectangle
 	return {
 		x: x,
 		y: y,

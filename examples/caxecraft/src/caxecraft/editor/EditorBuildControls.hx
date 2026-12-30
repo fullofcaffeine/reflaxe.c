@@ -171,6 +171,20 @@ function objectGrabActive(current:EditorBuildObjectGrab):Bool
 		case HoldingObject(_): true;
 	};
 
+/**
+ * Choose the same cell for the preview and the click. A ray hits a solid block,
+ * but the feet of a new thing belong in the free cell just before that face.
+ * The ray also supplies the correct placement on an empty work plane.
+ */
+function buildToolTarget(tool:EditorTool, hit:Null<EditorWorldHit>):Null<VoxelPoint> {
+	if (hit == null)
+		return null;
+	return switch tool {
+		case CatalogObjectTool | CheckpointTool | TriggerZoneTool | PaintTool: hit.placement;
+		case SelectTool | EraseTool | FillTool: hit.point;
+	};
+}
+
 /** Translate one cached object origin to the chosen world cell. */
 function objectPlacementDelta(gizmo:EditorObjectGizmo, target:VoxelPoint):VoxelPoint
 	return {
