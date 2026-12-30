@@ -11,6 +11,8 @@ import reflaxe.c.emit.CProjectLayout.CProjectLayoutPlan;
 import reflaxe.c.emit.CProjectLayout.CProjectModuleLayout;
 import reflaxe.c.emit.CProjectLayout.CProjectPackageLayout;
 import reflaxe.c.emit.CProjectLayout.CProjectLayoutPlanner;
+import reflaxe.c.emit.CSharedTypePlacement.CCompleteTypeUse;
+import reflaxe.c.emit.CSharedTypePlacement.typesInHeaderCircles;
 import reflaxe.c.emit.GeneratedFile.GeneratedFileKind;
 import reflaxe.c.ir.HxcIR;
 import reflaxe.c.ir.HxcIRTraversal.HxcIRTraversalSite;
@@ -131,6 +133,10 @@ private class CStaticFunctionSemanticPlan {
 	public final enumForwards:Array<CDecl>;
 	public final commonEnumTypes:Array<CTypeSemanticPlan>;
 	public final enumTypes:Array<CTypeSemanticPlan>;
+
+	/** Types that leave their module or package header because headers need each other in a circle. */
+	public final headerCircleTypes:Map<String, Bool>;
+
 	public final virtualForwards:Array<CDecl>;
 	public final interfaceValueDefinitions:Array<CDecl>;
 	public final classForwards:Array<CDecl>;
@@ -148,10 +154,11 @@ private class CStaticFunctionSemanticPlan {
 
 	public function new(common:CTranslationUnit, aggregateForwards:Array<CDecl>, aggregateTypes:Array<CTypeSemanticPlan>, optionalForwards:Array<CDecl>,
 			optionalTypes:Array<CTypeSemanticPlan>, enumForwards:Array<CDecl>, commonEnumTypes:Array<CTypeSemanticPlan>, enumTypes:Array<CTypeSemanticPlan>,
-			virtualForwards:Array<CDecl>, interfaceValueDefinitions:Array<CDecl>, classForwards:Array<CDecl>, classTypes:Array<CTypeSemanticPlan>,
-			virtualDefinitions:Array<CDecl>, virtualObjectDeclarations:Array<CDecl>, moduleDependencies:Map<String, Array<String>>, support:Array<CDecl>,
-			dynamicDeclarations:Array<CDecl>, supportGlobalSplit:Int, globalDeclarations:Array<CModuleDeclaration>,
-			globalDefinitions:Array<CModuleDeclaration>, functions:Array<CFunctionSemanticPlan>, entry:Array<CDecl>) {
+			headerCircleTypes:Map<String, Bool>, virtualForwards:Array<CDecl>, interfaceValueDefinitions:Array<CDecl>, classForwards:Array<CDecl>,
+			classTypes:Array<CTypeSemanticPlan>, virtualDefinitions:Array<CDecl>, virtualObjectDeclarations:Array<CDecl>,
+			moduleDependencies:Map<String, Array<String>>, support:Array<CDecl>, dynamicDeclarations:Array<CDecl>, supportGlobalSplit:Int,
+			globalDeclarations:Array<CModuleDeclaration>, globalDefinitions:Array<CModuleDeclaration>, functions:Array<CFunctionSemanticPlan>,
+			entry:Array<CDecl>) {
 		this.common = common;
 		this.aggregateForwards = aggregateForwards.copy();
 		this.aggregateTypes = aggregateTypes.copy();
@@ -160,6 +167,7 @@ private class CStaticFunctionSemanticPlan {
 		this.enumForwards = enumForwards.copy();
 		this.commonEnumTypes = commonEnumTypes.copy();
 		this.enumTypes = enumTypes.copy();
+		this.headerCircleTypes = headerCircleTypes;
 		this.virtualForwards = virtualForwards.copy();
 		this.interfaceValueDefinitions = interfaceValueDefinitions.copy();
 		this.classForwards = classForwards.copy();
@@ -175,6 +183,10 @@ private class CStaticFunctionSemanticPlan {
 		this.functions = functions.copy();
 		this.entry = entry.copy();
 	}
+
+	/** Value types outside the native enums, in the family order used by every layout. */
+	public function moduleTypes():Array<CTypeSemanticPlan>
+		return aggregateTypes.concat(optionalTypes).concat(enumTypes).concat(classTypes);
 }
 
 /** Detect the exact binary32 carrier through the shared structural traversal. */
@@ -378,8 +390,12 @@ class CStaticFunctionProjectEmitter {
 		final commonTypeIds:Map<String, Bool> = [];
 		for (plan in commonEnumTypes)
 			commonTypeIds.set(plan.instanceId, true);
-		final moduleDependencies = completeModuleDependencies(lowered,
-			aggregateTypes.concat(optionalTypes).concat(commonEnumTypes).concat(enumTypes).concat(classTypes), typeOwners, commonTypeIds, bodyEmitter);
+		final allTypes = aggregateTypes.concat(optionalTypes).concat(commonEnumTypes).concat(enumTypes).concat(classTypes);
+		final declaredTypeUses = declarationTypeUses(lowered, bodyEmitter);
+		final headerCircleTypes = planHeaderCircleTypes(layout, allTypes, declaredTypeUses, commonTypeIds);
+		for (instanceId in headerCircleTypes.keys())
+			commonTypeIds.set(instanceId, true);
+		final moduleDependencies = completeModuleDependencies(lowered, allTypes, declaredTypeUses, typeOwners, commonTypeIds);
 		final globalDeclarations:Array<CModuleDeclaration> = [];
 		final globalDefinitions:Array<CModuleDeclaration> = [];
 		for (global in lowered.globals) {
@@ -499,8 +515,9 @@ class CStaticFunctionProjectEmitter {
 			attributes: []
 		}));
 		final semantic = new CStaticFunctionSemanticPlan(headerUnit, aggregateForwards, aggregateTypes, optionalForwards, optionalTypes, enumForwards,
-			commonEnumTypes, enumTypes, virtualForwards, interfaceValueDefinitions, classForwards, classTypes, virtualDefinitions, virtualObjectDeclarations,
-			moduleDependencies, support, dynamicDeclarations, supportGlobalSplit, globalDeclarations, globalDefinitions, functions, entryDeclarations);
+			commonEnumTypes, enumTypes, headerCircleTypes, virtualForwards, interfaceValueDefinitions, classForwards, classTypes, virtualDefinitions,
+			virtualObjectDeclarations, moduleDependencies, support, dynamicDeclarations, supportGlobalSplit, globalDeclarations, globalDefinitions, functions,
+			entryDeclarations);
 		return switch layout.layout {
 			case Unity: assignUnity(semantic, layout, headerGuards);
 			case Split: assignSplit(semantic, layout, headerGuards);
@@ -731,6 +748,7 @@ class CStaticFunctionProjectEmitter {
 		appendDeclarations(typesUnit, semantic.interfaceValueDefinitions);
 		appendDeclarations(typesUnit, semantic.virtualDefinitions);
 		appendDeclarations(typesUnit, semantic.virtualObjectDeclarations);
+		appendHeaderCircleTypes(typesUnit, semantic);
 		headers.push({
 			path: CProjectLayoutPlan.TYPES_HEADER_PATH,
 			unit: new CHeaderUnit(requireGuard(layout, headerGuards, CProjectLayoutPlan.TYPES_HEADER_PATH), typesUnit)
@@ -747,7 +765,7 @@ class CStaticFunctionProjectEmitter {
 				unit.includes.push({path: layout.module(dependency).headerInclude, kind: Local});
 			moduleHeaderUnits.set(module.modulePath, unit);
 		}
-		appendModuleTypes(moduleHeaderUnits, semantic.aggregateTypes.concat(semantic.optionalTypes).concat(semantic.enumTypes).concat(semantic.classTypes));
+		appendModuleTypes(moduleHeaderUnits, semantic.moduleTypes().filter(plan -> !semantic.headerCircleTypes.exists(plan.instanceId)));
 		for (global in semantic.globalDeclarations)
 			requireModuleUnit(moduleHeaderUnits, global.modulePath).declarations.push(global.declaration);
 		for (fn in semantic.functions)
@@ -842,6 +860,7 @@ class CStaticFunctionProjectEmitter {
 		appendDeclarations(typesUnit, semantic.interfaceValueDefinitions);
 		appendDeclarations(typesUnit, semantic.virtualDefinitions);
 		appendDeclarations(typesUnit, semantic.virtualObjectDeclarations);
+		appendHeaderCircleTypes(typesUnit, semantic);
 		headers.push({
 			path: CProjectLayoutPlan.TYPES_HEADER_PATH,
 			unit: new CHeaderUnit(requireGuard(layout, headerGuards, CProjectLayoutPlan.TYPES_HEADER_PATH), typesUnit)
@@ -859,8 +878,7 @@ class CStaticFunctionProjectEmitter {
 				unit.includes.push({path: layout.packageLayout(dependency).headerInclude, kind: Local});
 			packageHeaderUnits.set(pack.packagePath, unit);
 		}
-		appendPackageTypes(packageHeaderUnits, layout,
-			semantic.aggregateTypes.concat(semantic.optionalTypes).concat(semantic.enumTypes).concat(semantic.classTypes));
+		appendPackageTypes(packageHeaderUnits, layout, semantic.moduleTypes().filter(plan -> !semantic.headerCircleTypes.exists(plan.instanceId)));
 		for (global in semantic.globalDeclarations) {
 			requirePackageUnit(packageHeaderUnits, layout.packageForModule(global.modulePath).packagePath).declarations.push(global.declaration);
 		}
@@ -988,6 +1006,16 @@ class CStaticFunctionProjectEmitter {
 		for (plan in dependencyOrderedTypePlans(plans))
 			appendDeclarations(unit, plan.declarations);
 	}
+
+	/**
+		Completes the types of a header circle in the shared type header.
+
+		They come after the interface values because a record can store one by value.
+		Interface tables before them only name these structs in function pointers, for
+		which the forward declaration at the top of the header is enough.
+	**/
+	static function appendHeaderCircleTypes(unit:CTranslationUnit, semantic:CStaticFunctionSemanticPlan):Void
+		appendTypeDeclarations(unit, semantic.moduleTypes().filter(plan -> semantic.headerCircleTypes.exists(plan.instanceId)));
 
 	static function appendModuleTypes(units:Map<String, CTranslationUnit>, plans:Array<CTypeSemanticPlan>):Void {
 		for (plan in dependencyOrderedTypePlans(plans))
@@ -1214,39 +1242,70 @@ class CStaticFunctionProjectEmitter {
 		}
 	}
 
-	static function completeModuleDependencies(lowered:CBodyLoweringResult, typePlans:Array<CTypeSemanticPlan>, typeOwners:Map<String, String>,
-			commonTypeIds:Map<String, Bool>, emitter:CBodyEmitter):Map<String, Array<String>> {
+	/**
+		Selects the types that headers of this layout need from each other in a circle.
+
+		A module is the owner of a header in the split layout and a package is the
+		owner in the package layout. The unity layout has one header and no circle.
+		`CSharedTypePlacement` explains the rule and an example.
+	**/
+	static function planHeaderCircleTypes(layout:CProjectLayoutPlan, typePlans:Array<CTypeSemanticPlan>, declaredTypeUses:Array<CCompleteTypeUse>,
+			commonTypeIds:Map<String, Bool>):Map<String, Bool> {
+		final headerOf:(modulePath:String) -> String = switch layout.layout {
+			case Unity: return [];
+			case Split: modulePath -> modulePath;
+			case Package: modulePath -> layout.packageForModule(modulePath).packagePath;
+		};
+		return typesInHeaderCircles([
+			for (plan in typePlans)
+				{id: plan.instanceId, header: headerOf(plan.modulePath), storedTypes: plan.completeDependencies}
+		],
+			[for (use in declaredTypeUses) {header: headerOf(use.header), typeId: use.typeId}], commonTypeIds);
+	}
+
+	/**
+		Lists the complete types that prototypes and global declarations need.
+
+		Header declarations only need defining headers for types that strict C11
+		cannot forward-declare. Forward-declarable structs remain soft edges; every
+		module source includes the umbrella after all complete definitions exist.
+		`header` in the result is the Haxe module that owns the declaration.
+	**/
+	static function declarationTypeUses(lowered:CBodyLoweringResult, emitter:CBodyEmitter):Array<CCompleteTypeUse> {
+		final result:Array<CCompleteTypeUse> = [];
+		function add(modulePath:String, type:HxcIRTypeRef):Void {
+			final instances:Array<String> = [];
+			addDeclarationHeaderDependencies(type, instances, emitter);
+			for (instanceId in instances)
+				result.push({header: modulePath, typeId: instanceId});
+		}
+		for (fn in lowered.functions) {
+			add(fn.modulePath, fn.ir.returnType);
+			for (parameter in fn.ir.parameters)
+				add(fn.modulePath, parameter.type);
+		}
+		for (global in lowered.globals)
+			add(global.modulePath, global.ir.type);
+		return result;
+	}
+
+	static function completeModuleDependencies(lowered:CBodyLoweringResult, typePlans:Array<CTypeSemanticPlan>, declaredTypeUses:Array<CCompleteTypeUse>,
+			typeOwners:Map<String, String>, commonTypeIds:Map<String, Bool>):Map<String, Array<String>> {
 		final result:Map<String, Array<String>> = [];
 		for (module in lowered.program.modules)
 			result.set(module.id, []);
 		for (plan in typePlans) {
 			requireModuleDependencyList(result, plan.modulePath);
-			for (instanceId in plan.completeDependencies)
-				addModuleDependencyForInstance(result, plan.modulePath, instanceId, typeOwners, commonTypeIds);
+			// A shared type includes no module header: everything it stores is shared too.
+			if (!commonTypeIds.exists(plan.instanceId))
+				for (instanceId in plan.completeDependencies)
+					addModuleDependencyForInstance(result, plan.modulePath, instanceId, typeOwners, commonTypeIds);
 		}
-		for (fn in lowered.functions) {
-			addModuleDeclarationTypeDependency(result, fn.modulePath, fn.ir.returnType, typeOwners, commonTypeIds, emitter);
-			for (parameter in fn.ir.parameters)
-				addModuleDeclarationTypeDependency(result, fn.modulePath, parameter.type, typeOwners, commonTypeIds, emitter);
-		}
-		for (global in lowered.globals)
-			addModuleDeclarationTypeDependency(result, global.modulePath, global.ir.type, typeOwners, commonTypeIds, emitter);
+		for (use in declaredTypeUses)
+			addModuleDependencyForInstance(result, use.header, use.typeId, typeOwners, commonTypeIds);
 		for (dependencies in result)
 			dependencies.sort(compareStrings);
 		return result;
-	}
-
-	/**
-		Header declarations only need defining headers for types that strict C11
-		cannot forward-declare. Forward-declarable structs remain soft edges; every
-		module source includes the umbrella after all complete definitions exist.
-	**/
-	static function addModuleDeclarationTypeDependency(result:Map<String, Array<String>>, modulePath:String, type:HxcIRTypeRef,
-			typeOwners:Map<String, String>, commonTypeIds:Map<String, Bool>, emitter:CBodyEmitter):Void {
-		final instances:Array<String> = [];
-		addDeclarationHeaderDependencies(type, instances, emitter);
-		for (instanceId in instances)
-			addModuleDependencyForInstance(result, modulePath, instanceId, typeOwners, commonTypeIds);
 	}
 
 	static function addDeclarationHeaderDependencies(type:HxcIRTypeRef, dependencies:Array<String>, emitter:CBodyEmitter):Void {

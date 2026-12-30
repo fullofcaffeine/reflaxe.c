@@ -263,11 +263,13 @@ class CCompiler {
 			final runtimeCatalogTimer = CPhaseTiming.startDetail(CDTRuntimeCatalogConstruction);
 			final registry = RuntimeFeatureCatalog.registry();
 			CPhaseTiming.stopDetail(runtimeCatalogTimer);
+			// A struct created from its fields uses the header even without a native
+			// call. Keep the runtime evidence and the emitted project in agreement.
+			final importCount = lowered.imports.types.length + lowered.imports.functions.length + lowered.imports.constants.length;
 			final runtimePlan = try {
 				directRuntimePlan(configuration, helperIds, staticInitialization.snapshot, lowered.program, lowered.runtimeRequirements,
 					lowered.aggregates.length, lowered.enums.length, lowered.classes.length, lowered.constructors.length, genericFunctionCount,
-					genericTypeCount, virtualInstanceCallCount, interfaceInstanceCallCount,
-					lowered.imports.functions.length + lowered.imports.constants.length, registry);
+					genericTypeCount, virtualInstanceCallCount, interfaceInstanceCallCount, importCount, registry);
 			} catch (error:RuntimeFeatureError) {
 				CDiagnostic.fatal(error.diagnosticId, error.message, runtimeErrorPosition(error, lowered.runtimeRequirements, input.expression.pos),
 					context.profile);
@@ -349,8 +351,7 @@ class CCompiler {
 				compilationStatus: lowered.aggregates.length == 0
 				&& lowered.enums.length == 0
 				&& lowered.classes.length == 0
-				&& lowered.imports.functions.length == 0
-				&& lowered.imports.constants.length == 0
+				&& importCount == 0
 				&& genericFunctionCount == 0 ? CProjectCompilationStatus.PrimitiveExecutable : CProjectCompilationStatus.DirectValueExecutable,
 				profile: context.profile,
 				environment: configuration.environment,
@@ -372,7 +373,7 @@ class CCompiler {
 				directConstructorCount: lowered.constructors.length,
 				directGenericFunctionCount: genericFunctionCount,
 				directGenericTypeCount: genericTypeCount,
-				directImportCount: lowered.imports.types.length + lowered.imports.functions.length + lowered.imports.constants.length,
+				directImportCount: importCount,
 				directImportTypeCount: lowered.imports.types.length,
 				directInstanceCallCount: directInstanceCallCount,
 				indirectInstanceCallCount: indirectInstanceCallCount,
@@ -453,7 +454,7 @@ class CCompiler {
 	function directRuntimePlan(configuration:ResolvedProjectConfiguration, helperIds:Array<String>,
 			staticInitialization:reflaxe.c.plan.CStaticInitializationModel.CStaticInitializationSnapshot, program:ValidatedHxcIRProgram,
 			runtimeRequirements:Array<CBodyRuntimeRequirement>, aggregateCount:Int, enumCount:Int, classCount:Int, constructorCount:Int,
-			genericFunctionCount:Int, genericTypeCount:Int, virtualInstanceCallCount:Int, interfaceInstanceCallCount:Int, importOperationCount:Int,
+			genericFunctionCount:Int, genericTypeCount:Int, virtualInstanceCallCount:Int, interfaceInstanceCallCount:Int, importCount:Int,
 			registry:reflaxe.c.runtime.RuntimeFeatureRegistry):RuntimeFeaturePlanSnapshot {
 		final directEvidenceTimer = CPhaseTiming.startDetail(CDTRuntimeDirectEvidenceProjection);
 		final directDecisions = [
@@ -488,7 +489,7 @@ class CCompiler {
 		}
 		if (interfaceInstanceCallCount > 0)
 			directDecisions.push("reachable-program-local-interface-dispatch");
-		if (importOperationCount > 0) {
+		if (importCount > 0) {
 			directDecisions.push("typed-header-owned-c-imports");
 		}
 		if (staticInitialization.executionOrder.length > 0) {
@@ -554,7 +555,7 @@ class CCompiler {
 		}
 		if (interfaceInstanceCallCount > 0)
 			proof += ", with compact program-local interface values, reachable itables, and typed object-pointer adapters selecting no runtime feature";
-		if (importOperationCount > 0) {
+		if (importCount > 0) {
 			proof += ", plus exact non-variadic header-owned C calls and nominal by-value imports with no wrapper allocation";
 		}
 		if (staticInitialization.executionOrder.length > 0) {

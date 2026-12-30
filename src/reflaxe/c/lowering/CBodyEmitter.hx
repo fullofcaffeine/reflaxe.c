@@ -187,6 +187,10 @@ private typedef CBodyEmissionState = {
 	final activeDeferredBreaks:Map<String, Bool>;
 	final coalescing:CBodyValueCoalescingPlan;
 	final managedRootSlots:Map<String, Array<CBodyEmitterManagedRootSlot>>;
+
+	/** Only fresh constructors can prove an enum case before a root is published. */
+	final rootConstructors:Map<String, HxcIRInstructionKind>;
+
 	var managedRootArray:Null<CIdentifier>;
 	var managedRootFrame:Null<CIdentifier>;
 	var terminatedByTailLoop:Bool;
@@ -650,6 +654,7 @@ class CBodyEmitter {
 			activeDeferredBreaks: [],
 			coalescing: coalescing,
 			managedRootSlots: [],
+			rootConstructors: [],
 			managedRootArray: null,
 			managedRootFrame: null,
 			terminatedByTailLoop: false
@@ -1016,7 +1021,7 @@ class CBodyEmitter {
 	}
 
 	/** Publish one newly defined managed value to its already-registered slot. */
-	function emitManagedRootUpdate(statements:Array<CStmt>, state:CBodyEmissionState, valueId:String, fn:HxcIRFunction):Void {
+	function emitManagedRootUpdate(statements:Array<CStmt>, state:CBodyEmissionState, valueId:String, kind:HxcIRInstructionKind, fn:HxcIRFunction):Void {
 		final functionId = fn.id;
 		final slots = state.managedRootSlots.get(valueId);
 		if (slots == null)
@@ -1027,6 +1032,11 @@ class CBodyEmitter {
 		final type = valueType(fn, valueId);
 		if (type == null)
 			fail('managed value `$valueId` in `$functionId` lost its HxcIR type');
+		switch kind {
+			case IRIOConstructTag(_, _, _) | IRIOConstructAggregate(_, _) | IRIOConvert(_, IRCNullableInject, IRTNullable(_, IRNTagged), IRIStatic, null):
+				state.rootConstructors.set(valueId, kind);
+			case _:
+		}
 		for (slot in slots)
 			emitManagedRootSlotUpdate(statements, state, slot.index, slot.root, requireValue(state.values, valueId, functionId), type, functionId);
 	}
@@ -1048,6 +1058,38 @@ class CBodyEmitter {
 		emitStatusAbort(statements, pop, boundsAbortName, 'managed-root-frame-pop', fn.id);
 	}
 
+	/**
+		A known enum constructor cannot hold a different case's object.
+
+		Follow only immutable construction operands. Loads and calls keep their
+		runtime guards. Even in a dead conditional branch, naming an inactive
+		union member of a C compound literal can trigger GCC's uninitialized
+		value diagnostic. The corresponding collector slot must receive null.
+	**/
+	static function inactiveRootCase(root:HxcIRManagedRoot, constructors:Map<String, HxcIRInstructionKind>):Bool {
+		var id = root.valueId;
+		for (step in root.projections)
+			switch [step, constructors.get(id)] {
+				case [
+					IRMRPNullablePayload,
+					IRIOConvert(inner, IRCNullableInject, IRTNullable(_, IRNTagged), IRIStatic, null)
+				]:
+					id = inner;
+				case [IRMRPTagPayload(owner, tag, index), IRIOConstructTag(actual, active, payload)] if (owner == actual):
+					if (tag != active)
+						return true;
+					id = payload[index];
+				case [IRMRPAggregateField(owner, name), IRIOConstructAggregate(actual, fields)] if (owner == actual):
+					final field = Lambda.find(fields, field -> field.name == name);
+					if (field == null)
+						return false;
+					id = field.valueId;
+				case _:
+					return false;
+			}
+		return false;
+	}
+
 	/** Publish one root path without reading an inactive Dynamic union member. */
 	function emitManagedRootSlotUpdate(statements:Array<CStmt>, state:CBodyEmissionState, index:Int, root:HxcIRManagedRoot, value:CExpr, type:HxcIRTypeRef,
 			functionId:String):Void {
@@ -1056,6 +1098,10 @@ class CBodyEmitter {
 			fail(("managed root `" + root.id + "` in `" + functionId + "` has no root array"));
 		final slot = EIndex(EIdentifier(rootArray), EInt(CIntegerLiteral.decimal(Std.string(index))));
 		final projected = projectManagedRoot(value, type, root.projections, functionId);
+		if (inactiveRootCase(root, state.rootConstructors)) {
+			statements.push(SExpr(EBinary(Assign, slot, ENull)));
+			return;
+		}
 		if (projected.dynamicPayload) {
 			final update:Array<CStmt> = [];
 			emitStatusAbort(update,
@@ -1744,7 +1790,7 @@ class CBodyEmitter {
 					fail(("HxcIR instruction `" + instruction.id + "` in `" + fn.id + "` is outside the sequenced direct-value function subset"));
 			}
 			if (instruction.result != null)
-				emitManagedRootUpdate(statements, state, instruction.result.id, fn);
+				emitManagedRootUpdate(statements, state, instruction.result.id, instruction.kind, fn);
 			final writtenLocalId = state.throwState.localWrittenBy(instruction.id);
 			if (writtenLocalId != null) {
 				final name = requireLocalName(state.localNames, writtenLocalId, fn.id);

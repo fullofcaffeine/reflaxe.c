@@ -18,7 +18,10 @@ enum Entry {
 
 	Reading an element makes a copy, which must release its text or array later.
 	The compiler named that release after a plain enum, although the element is an
-	optional value, and stopped with an internal error (haxe_c-oogu.78). `litter`
+	optional value, and stopped with an internal error (haxe_c-oogu.78).
+	The literal and push both construct Listed. Its array shares storage with
+	Linked's fields, so publishing Linked's node for it would read the inactive
+	member of a C union (haxe_c-oogu.81). `litter`
 	starts many collections, so an object that loses its root is replaced and the
 	output changes. The allocation balance shows that each value is released once.
 **/
@@ -52,8 +55,9 @@ class Main {
 			final entries:Array<Null<Entry>> = [Linked("literal" + index, new Node(index)), null, Listed([index, 2])];
 			entries.push(Linked("pushed" + index, new Node(index + 1)));
 			entries.push(Empty);
+			entries.push(Listed([index]));
 			litter();
-			final read = pick(entries, index % 5);
+			final read = pick(entries, index % entries.length);
 			final copy = entries.copy();
 			entries[0] = null;
 			litter();

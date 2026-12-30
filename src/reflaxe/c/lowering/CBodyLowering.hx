@@ -14252,79 +14252,80 @@ private class FunctionBuilder {
 		return {id: result.id, type: result.type, mapping: boolMapping};
 	}
 
+	/** Save each operand as soon as it runs. The next one may mutate it or introduce a branch. */
+	function stageEqualityOperand(operand:TypedExpr, mapping:CBodyValueType, role:String):LoweredPlace {
+		final carrier = mapping.optionalValue() == null ? operand : nullEqualityCarrierExpression(operand, role);
+		final value = coerce(lowerValue(carrier, mapping), mapping, carrier.pos, role);
+		final local = createFlowLocal(mapping, value.id, sourceSpan(operand.pos), role);
+		return {place: IRPLocal(local), mapping: mapping, mutable: false};
+	}
+
+	/** Read only the presence flag. An absent value has no payload that Haxe can compare. */
+	function optionalComparisonFlag(place:LoweredPlace, position:Position, present:Bool):String {
+		final value = loadPlace(place, position, "optional-scalar-presence-load");
+		final result:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(result, IRIOUnary(present ? "haxe.direct-optional.is-not-null" : "haxe.direct-optional.is-null", value.id, IRIStatic),
+			sourceSpan(position), "optional-scalar-presence");
+		return result.id;
+	}
+
 	/**
-	 * Compare one nullable direct value with one non-null value of its payload type.
+	 * Compare nullable scalars without confusing absence with a present zero.
 	 *
-	 * A tagged `Null<T>` first branches on its presence bit. When present, a
-	 * primitive payload uses primitive equality and a payload-free Haxe enum uses
-	 * its already validated nominal tag equality. Payload enums remain excluded:
-	 * their nested values need a separate structural Haxe equality contract.
+	 * Two missing values are equal. With exactly one missing value the result
+	 * depends only on the operator. Only the remaining path unwraps the operands
+	 * and compares primitives or matching fieldless enum tags.
 	 */
 	function lowerOptionalScalarEquality(expression:TypedExpr, operation:Binop, left:TypedExpr, right:TypedExpr, leftMapping:Null<CBodyValueType>,
 			rightMapping:Null<CBodyValueType>):LoweredValue {
-		final optionalOnLeft = leftMapping != null && leftMapping.optionalValue() != null;
-		final optionalOnRight = rightMapping != null && rightMapping.optionalValue() != null;
-		if (optionalOnLeft == optionalOnRight)
-			return unsupported(expression, "TBinop(direct-optional-scalar-equality-requires-one-optional)");
-		final optionalMapping = optionalOnLeft ? leftMapping : rightMapping;
-		if (optionalMapping == null)
-			return unsupported(expression, "TBinop(direct-optional-scalar-equality-lost-optional)");
-		final optional = optionalMapping.optionalValue();
+		if (leftMapping == null || rightMapping == null)
+			return unsupported(expression, "TBinop(direct-optional-scalar-equality-lost-operand)");
+		final optionalOnLeft = leftMapping.optionalValue() != null;
+		final optionalOnRight = rightMapping.optionalValue() != null;
+		final optional = (optionalOnLeft ? leftMapping : rightMapping).optionalValue();
 		if (optional == null)
 			return unsupported(expression, "TBinop(direct-optional-scalar-equality-lost-payload)");
+		final both = optionalOnLeft && optionalOnRight;
+		if (both && typeKey(leftMapping.irType) != typeKey(rightMapping.irType))
+			return unsupported(expression, "TBinop(direct-optional-scalar-equality-different-payloads)");
 		final payloadPrimitive = optional.payload.primitiveMapping();
 		final payloadEnum = optional.payload.enumValue();
 		if (payloadPrimitive == null && (payloadEnum == null || payloadEnum.representation != CBERNativeEnum))
 			return unsupported(expression, "TBinop(direct-optional-scalar-equality-payload-not-primitive)");
-		final optionalExpression = optionalOnLeft ? left : right;
-		final scalarExpression = optionalOnLeft ? right : left;
-		final optionalValue = coerce(lowerValue(optionalExpression, optionalMapping), optionalMapping, optionalExpression.pos,
-			"TBinop(direct-optional-scalar-equality:optional)");
-		final scalarValue = coerce(lowerValue(scalarExpression, optional.payload), optional.payload, scalarExpression.pos,
-			"TBinop(direct-optional-scalar-equality:scalar)");
+		final leftPlace = stageEqualityOperand(left, optionalOnLeft ? leftMapping : optional.payload, "optional-scalar-left");
+		final rightPlace = stageEqualityOperand(right, optionalOnRight ? rightMapping : optional.payload, "optional-scalar-right");
 		final boolMapping = bodyValueType(expression.t, expression.pos, "TBinop(direct-optional-scalar-equality:result)");
 		if (boolMapping.irType != IRTBool)
 			return unsupported(expression, "TBinop(direct-optional-scalar-equality:result-not-Bool)");
 		final source = sourceSpan(expression.pos);
-		// The comparison below introduces a new control-flow block. Values defined
-		// only in the predecessor do not magically exist in that block, so save
-		// both evaluated operands in locals and load them after taking the
-		// present-value edge. This also keeps the source's left-to-right order.
-		final optionalLocal = createFlowLocal(optionalMapping, optionalValue.id, source, "optional-scalar-equality-optional");
-		final scalarLocal = createFlowLocal(optional.payload, scalarValue.id, source, "optional-scalar-equality-scalar");
-		final absent:HxcIRResult = {id: nextValueId(), type: IRTBool};
-		appendInstruction(absent, IRIOConstant(IRCBool(operation == OpNotEq)), source, "optional-scalar-absent-result");
-		final resultLocal = createFlowLocal(boolMapping, absent.id, source, "optional-scalar-equality-result");
-		final present:HxcIRResult = {id: nextValueId(), type: IRTBool};
-		final optionalForPresence = loadPlace({place: IRPLocal(optionalLocal), mapping: optionalMapping, mutable: false}, optionalExpression.pos,
-			"optional-scalar-presence-load");
-		appendInstruction(present, IRIOUnary("haxe.direct-optional.is-not-null", optionalForPresence.id, IRIStatic), source, "optional-scalar-present");
+		final mismatch:HxcIRResult = {id: nextValueId(), type: IRTBool};
+		appendInstruction(mismatch, IRIOConstant(IRCBool(operation == OpNotEq)), source, "optional-scalar-absent-result");
+		final resultLocal = createFlowLocal(boolMapping, mismatch.id, source, "optional-scalar-equality-result");
 		final compareBlock = createGeneratedBlock("optional-scalar-compare", source);
 		final joinBlock = createGeneratedBlock("optional-scalar-join", source);
-		currentBlock.terminator = {kind: IRTBranch(present.id, edge(compareBlock.id), edge(joinBlock.id)), source: source};
-		currentBlock = compareBlock;
-		final optionalForCompare = loadPlace({place: IRPLocal(optionalLocal), mapping: optionalMapping, mutable: false}, optionalExpression.pos,
-			"optional-scalar-compare-optional-load");
-		final scalarForCompare = loadPlace({place: IRPLocal(scalarLocal), mapping: optional.payload, mutable: false}, scalarExpression.pos,
-			"optional-scalar-compare-scalar-load");
-		appendInstruction(null, IRIONullCheck(optionalForCompare.id, IRNCPCheckedAbort(Std.string(context.profile), Std.string(context.buildMode))), source,
-			"optional-scalar-present-proof");
-		final payload:HxcIRResult = {id: nextValueId(), type: optional.payload.irType};
-		appendInstruction(payload, IRIOConvert(optionalForCompare.id, IRCNullableUnwrap, optional.payload.irType, IRIStatic, null), source,
-			"optional-scalar-unwrap");
-		final compared = if (payloadPrimitive != null) {
-			lowerBinaryValues(expression, operation, {id: payload.id, type: payload.type, mapping: optional.payload}, scalarForCompare,
-				"optional-scalar-compare", boolMapping);
+		final firstPresent = optionalComparisonFlag(optionalOnLeft ? leftPlace : rightPlace, expression.pos, true);
+		if (both) {
+			final missingLeft = createGeneratedBlock("optional-scalar-missing-left", source);
+			final checkRight = createGeneratedBlock("optional-scalar-check-right", source);
+			currentBlock.terminator = {kind: IRTBranch(firstPresent, edge(checkRight.id), edge(missingLeft.id)), source: source};
+			currentBlock = missingLeft;
+			final result = optionalComparisonFlag(rightPlace, right.pos, operation == OpNotEq);
+			appendInstruction(null, IRIOStore(IRPLocal(resultLocal), result), source, "optional-scalar-absent-left");
+			currentBlock.terminator = {kind: IRTJump(edge(joinBlock.id)), source: source};
+			currentBlock = checkRight;
+			final rightPresent = optionalComparisonFlag(rightPlace, right.pos, true);
+			currentBlock.terminator = {kind: IRTBranch(rightPresent, edge(compareBlock.id), edge(joinBlock.id)), source: source};
 		} else {
-			/*
-				`payloadEnum` can only be null when the admission check above
-				returned. Both operands were coerced to the optional's exact payload
-				type, so this reuses the same nominal, payload-free tag comparison as
-				ordinary `EnumValue == EnumValue`.
-			 */
+			currentBlock.terminator = {kind: IRTBranch(firstPresent, edge(compareBlock.id), edge(joinBlock.id)), source: source};
+		}
+		currentBlock = compareBlock;
+		final lhs = coerce(loadPlace(leftPlace, left.pos, "optional-scalar-load-left"), optional.payload, left.pos, "optional-scalar-unwrap-left");
+		final rhs = coerce(loadPlace(rightPlace, right.pos, "optional-scalar-load-right"), optional.payload, right.pos, "optional-scalar-unwrap-right");
+		final compared = if (payloadPrimitive != null) {
+			lowerBinaryValues(expression, operation, lhs, rhs, "optional-scalar-compare", boolMapping);
+		} else {
 			final result:HxcIRResult = {id: nextValueId(), type: IRTBool};
-			appendInstruction(result,
-				IRIOBinary(operation == OpEq ? "haxe.enum-tag.equal" : "haxe.enum-tag.not-equal", payload.id, scalarForCompare.id, IRIStatic), source,
+			appendInstruction(result, IRIOBinary(operation == OpEq ? "haxe.enum-tag.equal" : "haxe.enum-tag.not-equal", lhs.id, rhs.id, IRIStatic), source,
 				"optional-enum-compare");
 			({id: result.id, type: result.type, mapping: boolMapping} : LoweredValue);
 		};
@@ -19747,7 +19748,7 @@ private class FunctionBuilder {
 			&& (exactStdStringClass(arguments[0].t) != null || CBodyLowering.isEnumStringPlanningType(arguments[0].t));
 
 	/**
-	 * True when equality must branch to unwrap one present optional scalar.
+	 * True when equality must branch to unwrap one or two present optional scalars.
 	 *
 	 * The typed expression contains no source `if`, but lowering still creates a
 	 * compare block and a join. An enclosing call, record, enum, or binary
@@ -19756,9 +19757,9 @@ private class FunctionBuilder {
 	function optionalScalarEqualityCreatesFlow(left:TypedExpr, right:TypedExpr):Bool {
 		if (isNullConstantExpression(left) || isNullConstantExpression(right))
 			return false;
-		final leftOptional = bodyValueType(left.t, left.pos, "flow-discovery:optional-equality-left").optionalValue() != null;
-		final rightOptional = bodyValueType(right.t, right.pos, "flow-discovery:optional-equality-right").optionalValue() != null;
-		return leftOptional != rightOptional;
+		final leftOptional = nullEqualityValueMapping(left, "flow-discovery:optional-equality-left").optionalValue() != null;
+		final rightOptional = nullEqualityValueMapping(right, "flow-discovery:optional-equality-right").optionalValue() != null;
+		return leftOptional || rightOptional;
 	}
 
 	/** True when an expression to the right can move lowering into another block. */

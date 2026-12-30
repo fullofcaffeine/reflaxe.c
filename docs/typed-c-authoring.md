@@ -35,7 +35,10 @@ fieldless enums/constants, by-value structs, explicit binary32 `c.Float32`
 values, and statically selected borrowed `CString` arguments. An ordinary
 closed Haxe record may contain one of those already admitted by-value structs;
 the imported header still owns its layout, and the containing generated record
-remains a private Haxe implementation detail. A direct imported call may also
+remains a private Haxe implementation detail. For an example of sorting these
+records, see [imported C values in Arrays](array-runtime.md#imported-c-values).
+
+A direct imported call may also
 receive `c.Ref.to(localOrField)` for one mutable scalar out-parameter whose C
 callee uses the address only until that call returns. A runtime-backed call may
 use `c.CStringRef.to(text)` to lend one immutable Haxe String to exactly one
