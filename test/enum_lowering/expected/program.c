@@ -1561,7 +1561,7 @@ struct hxc_RecursiveActionPlan hxc_EnumFixture_recursiveActionPlan(void)
   {
     abort();
   }
-  hxc_l_gc_roots[0] = (struct hxc_RecursiveAction){ .hxc_tag = hxc_RecursiveAction_LeafAction, .hxc_payload.hxc_LeafAction.hxc_value = 17 }.hxc_tag == hxc_RecursiveAction_ChooseAction ? (const void *)(struct hxc_RecursiveAction){ .hxc_tag = hxc_RecursiveAction_LeafAction, .hxc_payload.hxc_LeafAction.hxc_value = 17 }.hxc_payload.hxc_ChooseAction.hxc_choices : NULL;
+  hxc_l_gc_roots[0] = NULL;
   struct hxc_array_ref *hxc_l_tmp_array_create_result_n1 = NULL;
   if (hxc_gc_allocate(&hxc_program_gc, &hxc_array_eaf5e746_descriptor, (void **)&hxc_l_tmp_array_create_result_n1) != HXC_STATUS_OK)
   {

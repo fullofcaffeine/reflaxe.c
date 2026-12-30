@@ -1822,6 +1822,7 @@ def main(arguments: Iterable[str] = ()) -> int:
         check_balanced_program(args.toolchain, "generic-override", GENERIC_OVERRIDE, "generic-override:")
         check_balanced_program(args.toolchain, "generic-superclass", GENERIC_SUPERCLASS, "superclass:")
         check_balanced_program(args.toolchain, "inlined-method-calls", INLINED_METHOD_CALLS, "area 23 35")
+        check_balanced_program(args.toolchain, "folded-product", FIXTURES / "folded_product", "scaled -5\nscaled 5\n")
         check_balanced_program(args.toolchain, "generic-root-override", GENERIC_ROOT_OVERRIDE, "slot 3 1 10")
         check_balanced_program(args.toolchain, "constrained-receivers", CONSTRAINED_RECEIVERS, "ask 2:21 3:30 1:4 1:9")
         check_balanced_program(args.toolchain, "interface-override", INTERFACE_OVERRIDE, "item 1:4 crate")
