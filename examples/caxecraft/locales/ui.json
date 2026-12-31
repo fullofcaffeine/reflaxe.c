@@ -253,6 +253,13 @@
       }
     },
     {
+      "id": "editor_back_rules",
+      "text": {
+        "en": "Back to rules",
+        "es-MX": "Volver a reglas"
+      }
+    },
+    {
       "id": "editor_build",
       "text": {
         "en": "BUILD",
@@ -442,6 +449,13 @@
       }
     },
     {
+      "id": "editor_guide_title",
+      "text": {
+        "en": "Editor help",
+        "es-MX": "Ayuda del editor"
+      }
+    },
+    {
       "id": "editor_invalid",
       "text": {
         "en": "THE DRAFT NEEDS REPAIR BEFORE TEST PLAY",
@@ -456,10 +470,24 @@
       }
     },
     {
+      "id": "editor_last_run",
+      "text": {
+        "en": "Last test run",
+        "es-MX": "Última prueba"
+      }
+    },
+    {
       "id": "editor_layer",
       "text": {
         "en": "LAYER",
         "es-MX": "CAPA"
+      }
+    },
+    {
+      "id": "editor_layer_tip",
+      "text": {
+        "en": "Plan shows one floor. Use - or + to see under a roof. Layer 1 is Y = 0.",
+        "es-MX": "Plano muestra un piso. Usa - o + para ver bajo un techo. Capa 1 = Y 0."
       }
     },
     {
@@ -495,6 +523,27 @@
       "text": {
         "en": "CHANGE THE OBJECT NAME, THEN SAVE. THIS NAME IS ALREADY USED OR NOT ALLOWED.",
         "es-MX": "CAMBIA EL NOMBRE DEL OBJETO Y GUARDA. YA SE USA O NO ESTÁ PERMITIDO."
+      }
+    },
+    {
+      "id": "editor_pick_if",
+      "text": {
+        "en": "Only if…",
+        "es-MX": "Solo si…"
+      }
+    },
+    {
+      "id": "editor_pick_then",
+      "text": {
+        "en": "What happens next?",
+        "es-MX": "¿Qué pasa después?"
+      }
+    },
+    {
+      "id": "editor_pick_when",
+      "text": {
+        "en": "When does it start?",
+        "es-MX": "¿Cuándo empieza?"
       }
     },
     {
@@ -743,6 +792,13 @@
       }
     },
     {
+      "id": "editor_world_log",
+      "text": {
+        "en": "World log • Read only",
+        "es-MX": "Historial • Solo lectura"
+      }
+    },
+    {
       "id": "exit_for_adventure",
       "text": {
         "en": "THIS WAY OUT WORKS IN THE ADVENTURE",
@@ -757,6 +813,104 @@
       }
     },
     {
+      "id": "guide_advanced",
+      "text": {
+        "en": "Advanced",
+        "es-MX": "Avanzado"
+      }
+    },
+    {
+      "id": "guide_area",
+      "text": {
+        "en": "Areas",
+        "es-MX": "Áreas"
+      }
+    },
+    {
+      "id": "guide_build",
+      "text": {
+        "en": "Build",
+        "es-MX": "Construir"
+      }
+    },
+    {
+      "id": "guide_change",
+      "text": {
+        "en": "Move things",
+        "es-MX": "Mover cosas"
+      }
+    },
+    {
+      "id": "guide_layers",
+      "text": {
+        "en": "Layers",
+        "es-MX": "Capas"
+      }
+    },
+    {
+      "id": "guide_play",
+      "text": {
+        "en": "Test play",
+        "es-MX": "Probar"
+      }
+    },
+    {
+      "id": "guide_rules",
+      "text": {
+        "en": "Rules",
+        "es-MX": "Reglas"
+      }
+    },
+    {
+      "id": "guide_save",
+      "text": {
+        "en": "Save / Undo",
+        "es-MX": "Guardar"
+      }
+    },
+    {
+      "id": "guide_say",
+      "text": {
+        "en": "Dialogue",
+        "es-MX": "Diálogos"
+      }
+    },
+    {
+      "id": "guide_sky",
+      "text": {
+        "en": "Environment",
+        "es-MX": "Ambiente"
+      }
+    },
+    {
+      "id": "guide_target",
+      "text": {
+        "en": "Targets",
+        "es-MX": "Destinos"
+      }
+    },
+    {
+      "id": "guide_then",
+      "text": {
+        "en": "Then / Other",
+        "es-MX": "Entonces"
+      }
+    },
+    {
+      "id": "guide_things",
+      "text": {
+        "en": "Things",
+        "es-MX": "Cosas"
+      }
+    },
+    {
+      "id": "guide_when",
+      "text": {
+        "en": "When / If",
+        "es-MX": "Cuando / Si"
+      }
+    },
+    {
       "id": "health_full",
       "text": {
         "en": "HEALTH ALREADY FULL",
@@ -764,10 +918,115 @@
       }
     },
     {
+      "id": "hint_advanced",
+      "text": {
+        "en": "Variables remember things such as a score. A sequence groups actions you can run together. In Text, apply a valid change to bring it back to the editor. Save the world to keep it.",
+        "es-MX": "Las variables recuerdan datos como el puntaje. Una secuencia agrupa acciones que se ejecutan juntas. En Texto, aplica un cambio válido para llevarlo al editor. Guarda el mundo para conservarlo."
+      }
+    },
+    {
+      "id": "hint_area",
+      "text": {
+        "en": "Place a trigger on top of the floor. Add a rule for walking in or out. Test by crossing its edge. If the area is buried, raise it with Y+. Tap the last line of the rule to make it repeat.",
+        "es-MX": "Coloca un activador encima del piso. Añade una regla al entrar o salir. Cruza el borde para probarla. Si el área quedó enterrada, súbela con Y+. Toca la última línea de la regla para que se repita."
+      }
+    },
+    {
+      "id": "hint_build",
+      "text": {
+        "en": "Choose Blocks and a material. Click a face to add a block. Right-click to dig. Drag to look around. Open More to change the camera or switch to Plan.",
+        "es-MX": "Elige Bloques y un material. Haz clic en una cara para poner un bloque. Usa el clic derecho para cavar. Arrastra para mirar. En Más puedes cambiar la cámara o ir al plano."
+      }
+    },
+    {
+      "id": "hint_change",
+      "text": {
+        "en": "Use the Hand to choose a thing. If it is hidden, open More and use World List. In Change, Y+ lifts it one block and Y- lowers it. X and Z move it across the floor.",
+        "es-MX": "Usa la Mano para elegir una cosa. Si está oculta, abre Más y usa Lista del mundo. En Cambiar, Y+ la sube un bloque y Y- la baja. X y Z la mueven por el piso."
+      }
+    },
+    {
+      "id": "hint_layers",
+      "text": {
+        "en": "A layer is one floor of blocks. In More, choose Plan to see under a roof. Use - or + to change floors. Layer 1 is at Y = 0. In Build, the layer is your work surface when the pointer hits no block.",
+        "es-MX": "Cada capa es un piso de bloques. En Más, elige Plano para ver debajo de un techo. Usa - o + para cambiar de piso. La capa 1 está en Y = 0. Al construir, la capa sirve de base cuando no apuntas a un bloque."
+      }
+    },
+    {
+      "id": "hint_play",
+      "text": {
+        "en": "Play tests your edits. Walk up to an item or aim at it nearby and press E. Pickup rules affect all copies of that item. After testing, open Rules and Last test run to see recent events.",
+        "es-MX": "Juega para probar los cambios. Acércate al objeto o apunta desde cerca y pulsa E. Las reglas de recoger afectan a todas sus copias. Después, abre Reglas y Última prueba para ver los eventos recientes."
+      }
+    },
+    {
+      "id": "hint_rules",
+      "text": {
+        "en": "Choose a thing, open Rules and add a rule. WHEN starts it, ONLY IF checks a condition and THEN says what happens. Tap a card to edit it. Finish each question, then save the world.",
+        "es-MX": "Elige una cosa, abre Reglas y añade una regla. CUANDO la inicia, SOLO SI comprueba una condición y ENTONCES indica qué pasa. Toca una tarjeta para editarla. Responde cada pregunta y guarda el mundo."
+      }
+    },
+    {
+      "id": "hint_save",
+      "text": {
+        "en": "Save keeps the world and its rules. Finish any open question first. Undo takes back the last change. Redo brings it back. When leaving, choose Keep editing if you are unsure.",
+        "es-MX": "Guardar conserva el mundo y sus reglas. Termina primero las preguntas pendientes. Deshacer revierte el último cambio y Rehacer lo recupera. Si tienes dudas al salir, sigue editando."
+      }
+    },
+    {
+      "id": "hint_say",
+      "text": {
+        "en": "Choose who speaks, then write the first sentence. Add a sentence to continue the conversation. Look at the preview to see what the player will read. Save the world when you finish.",
+        "es-MX": "Elige quién habla y escribe la primera frase. Añade otra para continuar la conversación. La vista previa muestra lo que leerá el jugador. Guarda el mundo cuando termines."
+      }
+    },
+    {
+      "id": "hint_sky",
+      "text": {
+        "en": "Turn on your own sky to mix red, green and blue. The swatch shows the result. Try a different sun or cloud setting, then Play to see it. Undo reverses one change at a time.",
+        "es-MX": "Activa Cielo propio para mezclar rojo, verde y azul. La muestra enseña el resultado. Cambia el sol o las nubes y juega para verlo. Deshacer revierte un cambio a la vez."
+      }
+    },
+    {
+      "id": "hint_target",
+      "text": {
+        "en": "Change replaces the kind of card. To change who or what it uses, tap the card and press Choose. Pick a name from the list or a thing in the world. Escape cancels.",
+        "es-MX": "Cambiar sustituye el tipo de tarjeta. Para conservar la acción y cambiar a quién o a qué se aplica, toca la tarjeta y pulsa Elegir. Elige un nombre de la lista o una cosa del mundo. Esc cancela."
+      }
+    },
+    {
+      "id": "hint_then",
+      "text": {
+        "en": "Choose + Then, then “something else”. Scroll or drag the bar. The check marks your saved choice. Enter picks the yellow row. Gray rows explain why you cannot pick them yet.",
+        "es-MX": "Elige + Entonces y luego “otra cosa”. Desplázate o arrastra la barra. La marca indica la opción guardada. Intro elige la fila amarilla. Las filas grises explican por qué no puedes elegirlas."
+      }
+    },
+    {
+      "id": "hint_things",
+      "text": {
+        "en": "Choose a category and search by name. Click a thing, then click the top of a block to place it. A wave adds a group. Undo removes the whole wave in one step.",
+        "es-MX": "Elige una categoría y busca por nombre. Elige una cosa y haz clic encima de un bloque para colocarla. Una oleada añade un grupo. Deshacer quita toda la oleada en un paso."
+      }
+    },
+    {
+      "id": "hint_when",
+      "text": {
+        "en": "Pick what starts the rule, such as entering an area. Add Only if for a requirement like carrying an item. If nothing happens, check the condition and whether the rule already ran once.",
+        "es-MX": "Elige qué inicia la regla, por ejemplo entrar en un área. Usa Solo si para pedir algo, como llevar un objeto. Si no pasa nada, revisa la condición y si la regla ya se activó una vez."
+      }
+    },
+    {
       "id": "interaction_control_gamepad",
       "text": {
         "en": "LEFT FACE",
         "es-MX": "FRONTAL IZQ"
+      }
+    },
+    {
+      "id": "item_taken",
+      "text": {
+        "en": "ITEM PICKED UP",
+        "es-MX": "OBJETO RECOGIDO"
       }
     },
     {
@@ -827,6 +1086,125 @@
       }
     },
     {
+      "id": "need_actor",
+      "text": {
+        "en": "Place a player start, a character or an enemy first.",
+        "es-MX": "Primero coloca un inicio de jugador, un personaje o un enemigo."
+      }
+    },
+    {
+      "id": "need_actor_event",
+      "text": {
+        "en": "Use an event with a character, such as entering an area.",
+        "es-MX": "Usa un evento con un personaje, como entrar en un área."
+      }
+    },
+    {
+      "id": "need_block",
+      "text": {
+        "en": "This content pack needs a block other than air.",
+        "es-MX": "Este paquete de contenido necesita un bloque que no sea aire."
+      }
+    },
+    {
+      "id": "need_crossing",
+      "text": {
+        "en": "Choose entering or leaving an area under When.",
+        "es-MX": "Elige entrar o salir de un área en Cuando."
+      }
+    },
+    {
+      "id": "need_dialogue",
+      "text": {
+        "en": "Create a conversation first.",
+        "es-MX": "Primero crea una conversación."
+      }
+    },
+    {
+      "id": "need_effect",
+      "text": {
+        "en": "This content pack needs an effect.",
+        "es-MX": "Este paquete de contenido necesita un efecto."
+      }
+    },
+    {
+      "id": "need_enemy",
+      "text": {
+        "en": "Place an enemy first.",
+        "es-MX": "Primero coloca un enemigo."
+      }
+    },
+    {
+      "id": "need_exit",
+      "text": {
+        "en": "Add an action that requests a campaign exit first.",
+        "es-MX": "Primero agrega una acción para solicitar una salida de campaña."
+      }
+    },
+    {
+      "id": "need_item",
+      "text": {
+        "en": "This content pack needs an item.",
+        "es-MX": "Este paquete de contenido necesita un objeto de inventario."
+      }
+    },
+    {
+      "id": "need_journal",
+      "text": {
+        "en": "Add a journal entry to this world first.",
+        "es-MX": "Primero agrega una entrada al diario de este mundo."
+      }
+    },
+    {
+      "id": "need_nested",
+      "text": {
+        "en": "Move this choice outside the other choice.",
+        "es-MX": "Coloca esta elección fuera de la otra elección."
+      }
+    },
+    {
+      "id": "need_object",
+      "text": {
+        "en": "Place an object in the world first.",
+        "es-MX": "Primero coloca un objeto en el mundo."
+      }
+    },
+    {
+      "id": "need_object_state",
+      "text": {
+        "en": "Place an object that can change state first.",
+        "es-MX": "Primero coloca un objeto que pueda cambiar de estado."
+      }
+    },
+    {
+      "id": "need_objective",
+      "text": {
+        "en": "Add an objective to this world first.",
+        "es-MX": "Primero agrega un objetivo a este mundo."
+      }
+    },
+    {
+      "id": "need_signal",
+      "text": {
+        "en": "The editor has no signals to choose from yet.",
+        "es-MX": "El editor aún no tiene señales para elegir."
+      }
+    },
+    {
+      "id": "need_state",
+      "text": {
+        "en": "This content pack needs a state.",
+        "es-MX": "Este paquete de contenido necesita un estado."
+      }
+    },
+    {
+      "id": "need_timer",
+      "text": {
+        "en": "Schedule an action group to start a timer first.",
+        "es-MX": "Primero programa un grupo de acciones para iniciar un temporizador."
+      }
+    },
+    {
       "id": "pause_help",
       "text": {
         "en": "ARROWS / MOUSE CHOOSE   ENTER PRESS",
@@ -845,6 +1223,13 @@
       "text": {
         "en": "PAUSED",
         "es-MX": "PAUSA"
+      }
+    },
+    {
+      "id": "pickup_action",
+      "text": {
+        "en": "E  PICK UP",
+        "es-MX": "E  RECOGER"
       }
     },
     {
@@ -1279,8 +1664,8 @@
     {
       "id": "editor.asset.category.enemy.help",
       "text": {
-        "en": "Place this enemy at the aimed block.",
-        "es-MX": "Coloca este enemigo en el bloque apuntado."
+        "en": "Place one enemy on the selected block.",
+        "es-MX": "Coloca un solo enemigo sobre el bloque elegido."
       }
     },
     {
@@ -1503,15 +1888,15 @@
     {
       "id": "editor.asset.enemy-wave.help",
       "text": {
-        "en": "Place a trigger that reveals a small enemy group when a player enters.",
-        "es-MX": "Coloca un activador que revela un grupo pequeño de enemigos cuando entra un jugador."
+        "en": "A trigger reveals the group when a player enters.",
+        "es-MX": "Un activador revela al grupo cuando entra un jugador."
       }
     },
     {
       "id": "editor.asset.enemy-wave.label",
       "text": {
-        "en": "{0} WAVE",
-        "es-MX": "OLEADA DE {0}"
+        "en": "WAVE ×{1} • {0}",
+        "es-MX": "OLEADA ×{1} • {0}"
       }
     },
     {
@@ -1848,6 +2233,20 @@
       "text": {
         "en": "USE SMALL LETTERS a TO z. NUMBERS AND DASHES MAY FOLLOW A LETTER.",
         "es-MX": "EMPIEZA CON UNA LETRA MINÚSCULA. LUEGO USA LETRAS, NÚMEROS Y GUIONES."
+      }
+    },
+    {
+      "id": "editor.flow.need-definition",
+      "text": {
+        "en": "Use {0} > {1} > {2}.",
+        "es-MX": "Usa {0} > {1} > {2}."
+      }
+    },
+    {
+      "id": "editor.flow.need-placement",
+      "text": {
+        "en": "Choose {0} > {1}, then place it on the ground.",
+        "es-MX": "Elige {0} > {1} y colócalo en el suelo."
       }
     },
     {
@@ -2296,6 +2695,13 @@
       "text": {
         "en": "This happens again after {0} seconds.",
         "es-MX": "Esto pasa otra vez después de {0} segundos."
+      }
+    },
+    {
+      "id": "editor.rule.shared-number",
+      "text": {
+        "en": "Rule {0} • All copies",
+        "es-MX": "Regla {0} • Todas las copias"
       }
     },
     {
@@ -2971,6 +3377,13 @@
       }
     },
     {
+      "id": "editor.say.finish-rule",
+      "text": {
+        "en": "Not saved yet. Choose an answer or go back to the rule, then save.",
+        "es-MX": "Aún no se guardó. Elige una respuesta o vuelve a la regla y guarda."
+      }
+    },
+    {
       "id": "editor.say.hand.key",
       "text": {
         "en": "Press {0} to choose a thing.",
@@ -3043,8 +3456,8 @@
     {
       "id": "editor.say.rule-for-all",
       "text": {
-        "en": "This rule is for all things of this kind. The list has it below “Other rules”.",
-        "es-MX": "Esta regla es para todas las cosas de este tipo. En la lista está en “Otras reglas”."
+        "en": "This rule works for every copy of this item.",
+        "es-MX": "Esta regla funciona para todas las copias de este objeto."
       }
     },
     {

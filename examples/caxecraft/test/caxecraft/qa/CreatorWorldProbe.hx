@@ -164,13 +164,13 @@ function selfCheck():Int {
 /** Make, save, find, open, change, test, and save again; then make another. */
 private function createAndReopen(store:CreatorWorldStore, starter:Bytes, registry:RuntimeContentRegistry):Int {
 	final world = started(store, 1, starter, "My World 1", registry);
-	if (world == null || !world.hasUnsavedChanges() || store.list().length != 0)
+	if (world == null || !world.hasUnsavedChanges() || world.savedDraftMatches(registry) || store.list().length != 0)
 		return 10; // a new world must be unsaved work, not a surprise file
 	if (!playable(world, registry))
 		return 11; // the first level cannot be played
 	if (!world.hasUnsavedChanges())
 		return 12; // Test Play must not pretend that the world was saved
-	if (!savedAs(world.save(), 1) || world.hasUnsavedChanges())
+	if (!savedAs(world.save(), 1) || world.hasUnsavedChanges() || !world.savedDraftMatches(registry))
 		return 13;
 	final first = store.list();
 	if (first.length != 1 || first[0].number != 1 || first[0].title != "My World 1" || !first[0].readable)
@@ -184,10 +184,13 @@ private function createAndReopen(store:CreatorWorldStore, starter:Bytes, registr
 		return 16;
 	if (!rename(again, "Berry Hill") || !again.hasUnsavedChanges() || !playable(again, registry))
 		return 17;
-	if (again.workspace().undoDepth() != 1 || !again.hasUnsavedChanges())
+	if (again.workspace().undoDepth() != 1 || !again.hasUnsavedChanges() || again.savedDraftMatches(registry))
 		return 18; // Test Play changed the draft's history
 	if (!savedAs(again.save(), 1) || store.list()[0].title != "Berry Hill")
 		return 19;
+	// The first session still has a clean history, but reopening now gives the second title.
+	if (world.hasUnsavedChanges() || world.savedDraftMatches(registry) || !again.savedDraftMatches(registry))
+		return 23;
 
 	final second = started(store, 2, starter, "My World 2", registry);
 	if (second == null || !savedAs(second.save(), 2))

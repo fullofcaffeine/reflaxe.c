@@ -277,13 +277,13 @@ struct hxc_caxecraft_scenario_FlowEventPosition hxc_caxecraft_domain_GameSession
   return (struct hxc_caxecraft_scenario_FlowEventPosition){ .hxc_xMilli = hxc_f64_to_i32_saturating(hxc_l_character.hxc_body.hxc_x * 1000.0), .hxc_yMilli = hxc_f64_to_i32_saturating(hxc_l_character.hxc_body.hxc_y * 1000.0), .hxc_zMilli = hxc_f64_to_i32_saturating(hxc_l_character.hxc_body.hxc_z * 1000.0) };
 }
 
-struct hxc_optional_record_h7aeb14c30427 hxc_caxecraft_domain_GameSession_intersectTriggerAxis(int32_t hxc_l_start, int32_t hxc_l_finish, int32_t hxc_l_minimum, int32_t hxc_l_maximum, double hxc_l_enter, double hxc_l_leave)
+struct hxc_optional_record_h7aeb14c30427 hxc_caxecraft_domain_GameSession_intersectSegmentAxis(double hxc_l_start, double hxc_l_finish, double hxc_l_minimum, double hxc_l_maximum, double hxc_l_enter, double hxc_l_leave)
 {
-  int32_t hxc_l_delta = hxc_i32_subtract_wrapping(hxc_l_finish, hxc_l_start);
-  if (!(hxc_l_delta == 0))
+  double hxc_l_delta = hxc_l_finish - hxc_l_start;
+  if (!(hxc_l_delta == (double)0))
   {
-    double hxc_l_first = hxc_f64_divide_zero_safe((double)hxc_i32_subtract_wrapping(hxc_l_minimum, hxc_l_start), (double)hxc_l_delta);
-    double hxc_l_second = hxc_f64_divide_zero_safe((double)hxc_i32_subtract_wrapping(hxc_l_maximum, hxc_l_start), (double)hxc_l_delta);
+    double hxc_l_first = hxc_f64_divide_zero_safe(hxc_l_minimum - hxc_l_start, hxc_l_delta);
+    double hxc_l_second = hxc_f64_divide_zero_safe(hxc_l_maximum - hxc_l_start, hxc_l_delta);
     double hxc_l_tmp_load_result_n6 = hxc_l_first;
     double hxc_l_tmp_load_result_n7 = hxc_l_second;
     double hxc_l_tmp_conditional_result_n11 = 0.0;
@@ -1101,6 +1101,117 @@ void hxc_caxecraft_domain_GameSession_clearActorControllerEvents(struct hxc_caxe
     hxc_optional_cb78aeb6_destroy(&hxc_l_tmp_discarded_optional_owner_n1);
   }
   return;
+}
+
+bool hxc_caxecraft_domain_GameSession_clearPathToItem(struct hxc_caxecraft_domain_GameSession *hxc_l_self, struct hxc_caxecraft_domain_PlayerCameraView hxc_l_view, double hxc_l_x, double hxc_l_y, double hxc_l_z)
+{
+  struct hxc_array_ref *hxc_l_g1 = { 0 };
+  double hxc_l_ox = hxc_l_view.hxc_interactionOriginX;
+  double hxc_l_oy = hxc_l_view.hxc_interactionOriginY;
+  double hxc_l_oz = hxc_l_view.hxc_interactionOriginZ;
+  if (hxc_l_self == NULL)
+  {
+    abort();
+  }
+  size_t hxc_l_tmp_length_n4;
+  const uint8_t *hxc_l_tmp_instance_call_result_n3 = hxc_caxecraft_domain_GameSession_worldView(hxc_l_self, &hxc_l_tmp_length_n4);
+  double hxc_l_tmp_load_result_n5 = hxc_l_ox;
+  double hxc_l_tmp_load_result_n6 = hxc_l_oy;
+  double hxc_l_tmp_load_result_n7 = hxc_l_oz;
+  double hxc_l_tmp_load_result_n8 = hxc_l_ox;
+  double hxc_l_tmp_load_result_n9 = hxc_l_oy;
+  double hxc_l_tmp_load_result_n10 = hxc_l_oz;
+  int32_t hxc_l_tmp_instance_call_result_n11 = hxc_caxecraft_domain_GameSession_freeSkyHeight(hxc_l_self);
+  int32_t hxc_l_tmp_class_field_load_result_n12 = (*hxc_l_self).hxc_authoredWidth;
+  struct hxc_caxecraft_domain_RaycastHit hxc_l_tmp_call_result_n13 = hxc_caxecraft_domain_VoxelRaycast_trace(hxc_l_tmp_instance_call_result_n3, hxc_l_tmp_length_n4, hxc_l_tmp_load_result_n5, hxc_l_tmp_load_result_n6, hxc_l_tmp_load_result_n7, hxc_l_x - hxc_l_tmp_load_result_n8, hxc_l_y - hxc_l_tmp_load_result_n9, hxc_l_z - hxc_l_tmp_load_result_n10, 1.0, hxc_l_tmp_instance_call_result_n11, hxc_l_tmp_class_field_load_result_n12);
+  if (hxc_l_tmp_call_result_n13.hxc_hit)
+  {
+    return false;
+  }
+  int32_t hxc_l_g = 0;
+  struct hxc_array_ref *hxc_l_tmp_class_field_load_result_n15 = (*hxc_l_self).hxc_activeStatefulCollision;
+  hxc_l_g1 = hxc_l_tmp_class_field_load_result_n15;
+  if (hxc_array_ref_retain(hxc_l_g1) != HXC_STATUS_OK)
+  {
+    abort();
+  }
+  while (1)
+  {
+    int32_t hxc_l_tmp_load_result_n16 = hxc_l_g;
+    int32_t hxc_l_tmp_array_length_result_n18;
+    if (hxc_array_ref_length(hxc_l_g1, &hxc_l_tmp_array_length_result_n18) != HXC_STATUS_OK)
+    {
+      abort();
+    }
+    if (!(hxc_l_tmp_load_result_n16 < hxc_l_tmp_array_length_result_n18))
+    {
+      break;
+    }
+    struct hxc_array_ref *hxc_l_tmp_load_result_n19 = hxc_l_g1;
+    struct hxc_caxecraft_domain_DynamicCollisionBox hxc_l_tmp_array_get_result_n21;
+    if (hxc_array_ref_get_copy(hxc_l_tmp_load_result_n19, (size_t)hxc_l_g, &hxc_l_tmp_array_get_result_n21) != HXC_STATUS_OK)
+    {
+      abort();
+    }
+    struct hxc_caxecraft_domain_DynamicCollisionBox hxc_l_box = hxc_l_tmp_array_get_result_n21;
+    hxc_l_g = hxc_i32_add_wrapping(hxc_l_g, 1);
+    double hxc_l_tmp_load_result_n23 = hxc_l_ox;
+    double hxc_l_tmp_record_field_load_result_n24 = hxc_l_box.hxc_minimumX;
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n26 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis(hxc_l_tmp_load_result_n23, hxc_l_x, hxc_l_tmp_record_field_load_result_n24, hxc_l_box.hxc_maximumX, 0.0, 1.0);
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_a = hxc_l_tmp_call_result_n26;
+    if (!hxc_l_a.hxc_has_value)
+    {
+      continue;
+    }
+    double hxc_l_tmp_load_result_n28 = hxc_l_oy;
+    double hxc_l_tmp_record_field_load_result_n29 = hxc_l_box.hxc_minimumY;
+    double hxc_l_tmp_record_field_load_result_n30 = hxc_l_box.hxc_maximumY;
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n31 = hxc_l_a;
+    if (!hxc_l_tmp_load_result_n31.hxc_has_value)
+    {
+      abort();
+    }
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n34 = hxc_l_a;
+    if (!hxc_l_tmp_load_result_n34.hxc_has_value)
+    {
+      abort();
+    }
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n37 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis(hxc_l_tmp_load_result_n28, hxc_l_y, hxc_l_tmp_record_field_load_result_n29, hxc_l_tmp_record_field_load_result_n30, hxc_l_tmp_load_result_n31.hxc_value.hxc_enter, hxc_l_tmp_load_result_n34.hxc_value.hxc_leave);
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_b = hxc_l_tmp_call_result_n37;
+    struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n38 = hxc_l_b;
+    bool hxc_l_tmp_short_circuit_result_n13 = hxc_l_tmp_load_result_n38.hxc_has_value;
+    if (hxc_l_tmp_load_result_n38.hxc_has_value)
+    {
+      double hxc_l_tmp_load_result_n39 = hxc_l_oz;
+      double hxc_l_tmp_record_field_load_result_n40 = hxc_l_box.hxc_minimumZ;
+      double hxc_l_tmp_record_field_load_result_n41 = hxc_l_box.hxc_maximumZ;
+      struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n42 = hxc_l_b;
+      if (!hxc_l_tmp_load_result_n42.hxc_has_value)
+      {
+        abort();
+      }
+      struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n45 = hxc_l_b;
+      if (!hxc_l_tmp_load_result_n45.hxc_has_value)
+      {
+        abort();
+      }
+      struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n48 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis(hxc_l_tmp_load_result_n39, hxc_l_z, hxc_l_tmp_record_field_load_result_n40, hxc_l_tmp_record_field_load_result_n41, hxc_l_tmp_load_result_n42.hxc_value.hxc_enter, hxc_l_tmp_load_result_n45.hxc_value.hxc_leave);
+      hxc_l_tmp_short_circuit_result_n13 = hxc_l_tmp_call_result_n48.hxc_has_value;
+    }
+    if (hxc_l_tmp_short_circuit_result_n13)
+    {
+      if (hxc_array_ref_release(hxc_l_g1) != HXC_STATUS_OK)
+      {
+        abort();
+      }
+      return false;
+    }
+  }
+  if (hxc_array_ref_release(hxc_l_g1) != HXC_STATUS_OK)
+  {
+    abort();
+  }
+  return true;
 }
 
 struct hxc_caxecraft_domain_AuthoredAquaticEquipmentResult hxc_caxecraft_domain_GameSession_collectAuthoredAquaticEquipment(struct hxc_caxecraft_domain_GameSession *hxc_l_self, int32_t hxc_l_index, struct hxc_caxecraft_domain_AquaticEquipment hxc_l_equipment)
@@ -7070,7 +7181,7 @@ bool hxc_caxecraft_domain_GameSession_triggerZoneSegmentCrosses(struct hxc_caxec
     abort();
   }
   double hxc_l_tmp_load_result_n11 = hxc_l_enter;
-  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n13 = hxc_caxecraft_domain_GameSession_intersectTriggerAxis(hxc_l_previous.hxc_xMilli, hxc_l_current.hxc_xMilli, hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n4, 1000), hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n7, hxc_l_tmp_array_get_result_n10), 1000), hxc_l_tmp_load_result_n11, hxc_l_leave);
+  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n13 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis((double)hxc_l_previous.hxc_xMilli, (double)hxc_l_current.hxc_xMilli, (double)hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n4, 1000), (double)hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n7, hxc_l_tmp_array_get_result_n10), 1000), hxc_l_tmp_load_result_n11, hxc_l_leave);
   struct hxc_optional_record_h7aeb14c30427 hxc_l_x = hxc_l_tmp_call_result_n13;
   if (!hxc_l_x.hxc_has_value)
   {
@@ -7107,7 +7218,7 @@ bool hxc_caxecraft_domain_GameSession_triggerZoneSegmentCrosses(struct hxc_caxec
     abort();
   }
   double hxc_l_tmp_load_result_n32 = hxc_l_enter;
-  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n34 = hxc_caxecraft_domain_GameSession_intersectTriggerAxis(hxc_l_previous.hxc_yMilli, hxc_l_current.hxc_yMilli, hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n25, 1000), hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n28, hxc_l_tmp_array_get_result_n31), 1000), hxc_l_tmp_load_result_n32, hxc_l_leave);
+  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n34 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis((double)hxc_l_previous.hxc_yMilli, (double)hxc_l_current.hxc_yMilli, (double)hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n25, 1000), (double)hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n28, hxc_l_tmp_array_get_result_n31), 1000), hxc_l_tmp_load_result_n32, hxc_l_leave);
   struct hxc_optional_record_h7aeb14c30427 hxc_l_y = hxc_l_tmp_call_result_n34;
   if (!hxc_l_y.hxc_has_value)
   {
@@ -7144,7 +7255,7 @@ bool hxc_caxecraft_domain_GameSession_triggerZoneSegmentCrosses(struct hxc_caxec
     abort();
   }
   double hxc_l_tmp_load_result_n53 = hxc_l_enter;
-  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n55 = hxc_caxecraft_domain_GameSession_intersectTriggerAxis(hxc_l_previous.hxc_zMilli, hxc_l_current.hxc_zMilli, hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n46, 1000), hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n49, hxc_l_tmp_array_get_result_n52), 1000), hxc_l_tmp_load_result_n53, hxc_l_leave);
+  struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_call_result_n55 = hxc_caxecraft_domain_GameSession_intersectSegmentAxis((double)hxc_l_previous.hxc_zMilli, (double)hxc_l_current.hxc_zMilli, (double)hxc_i32_multiply_wrapping(hxc_l_tmp_array_get_result_n46, 1000), (double)hxc_i32_multiply_wrapping(hxc_i32_add_wrapping(hxc_l_tmp_array_get_result_n49, hxc_l_tmp_array_get_result_n52), 1000), hxc_l_tmp_load_result_n53, hxc_l_leave);
   struct hxc_optional_record_h7aeb14c30427 hxc_l_z = hxc_l_tmp_call_result_n55;
   struct hxc_optional_record_h7aeb14c30427 hxc_l_tmp_load_result_n56 = hxc_l_z;
   bool hxc_l_tmp_short_circuit_result_n10 = hxc_l_tmp_load_result_n56.hxc_has_value;

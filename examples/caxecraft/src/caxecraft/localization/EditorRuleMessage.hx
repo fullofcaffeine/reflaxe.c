@@ -66,6 +66,8 @@ enum abstract EditorRuleMessage(String) {
 	/** Head of one rule with its number among the rules of the thing. */
 	var RuleNumberMessage = "editor.rule.number";
 
+	var SharedRuleNumberMessage = "editor.rule.shared-number";
+
 	var AddThenMessage = "editor.rule.add.then";
 	var AddOnlyIfMessage = "editor.rule.add.only-if";
 	var ChooseMessage = "editor.rule.choose";
@@ -203,6 +205,7 @@ function allEditorRuleMessages():Array<EditorRuleMessage>
 		ActorOnceMessage,
 		ActorWaitMessage,
 		RuleNumberMessage,
+		SharedRuleNumberMessage,
 		AddThenMessage,
 		AddOnlyIfMessage,
 		ChooseMessage,
@@ -277,11 +280,11 @@ function editorRuleArgumentCount(message:EditorRuleMessage):Int
 	return switch message {
 		case UseMessage | TalkMessage | EnterMessage | LeaveMessage | SomebodyEntersMessage | SomebodyLeavesMessage | DefeatMessage | CollectMessage |
 			HaveItemMessage | GoalActiveMessage | GoalDoneMessage | ReadMessage | NewGoalMessage | FinishGoalMessage | TravelMessage | GetItemMessage |
-			AppearsMessage | DisappearsMessage | WaitMessage | ActorWaitMessage | RuleNumberMessage | NoteChangesMessage | GoalChangesMessage |
-			BlockChangesMessage | UseItemMessage | SignalComesMessage | ClockRingsMessage | ExitUsedMessage | AllTrueMessage | NotAllTrueMessage |
-			OneTrueMessage | NoneTrueMessage | RemembersMessage | NotRemembersMessage | HaveNotMessage | GoalSecretMessage | GoalFailedMessage |
-			DidItMessage | JournalMessage | RememberMessage | ForgetMessage | CheckpointMessage | HideGoalMessage | FailGoalMessage | SendSignalMessage |
-			LaterMessage | StepsMessage | ChanceMessage | OtherRulesMessage | SaySomethingMessage: 1;
+			AppearsMessage | DisappearsMessage | WaitMessage | ActorWaitMessage | RuleNumberMessage | SharedRuleNumberMessage | NoteChangesMessage |
+			GoalChangesMessage | BlockChangesMessage | UseItemMessage | SignalComesMessage | ClockRingsMessage | ExitUsedMessage | AllTrueMessage |
+			NotAllTrueMessage | OneTrueMessage | NoneTrueMessage | RemembersMessage | NotRemembersMessage | HaveNotMessage | GoalSecretMessage |
+			GoalFailedMessage | DidItMessage | JournalMessage | RememberMessage | ForgetMessage | CheckpointMessage | HideGoalMessage | FailGoalMessage |
+			SendSignalMessage | LaterMessage | StepsMessage | ChanceMessage | OtherRulesMessage | SaySomethingMessage: 1;
 		case HaveItemsMessage | GetItemsMessage | OtherStateMessage | ChangeStateMessage | SaysMessage | ReadMoreMessage | RemembersAsMessage |
 			CountIsMessage | CountIsNotMessage | CountUnderMessage | CountUpToMessage | CountOverMessage | CountFromMessage | NotLikeThisMessage |
 			NumberHeldMessage | NearMessage | RememberAsMessage | SetCountMessage | AddCountMessage | LoseItemMessage: 2;

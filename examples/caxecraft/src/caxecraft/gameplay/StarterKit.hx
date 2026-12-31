@@ -2,6 +2,7 @@ package caxecraft.gameplay;
 
 import caxecraft.gameplay.InventoryState.InventoryStack;
 import caxecraft.scenario.ContentId;
+import caxecraft.scenario.Scenario;
 import caxecraft.scenario.ScenarioContentRegistry;
 
 /**
@@ -49,4 +50,40 @@ function starterInventory(registry:ScenarioContentRegistry):InventoryState {
 			stacks.push({item: item, quantity: requested.quantity});
 	}
 	return Inventory.fromStacks(0, stacks);
+}
+
+/**
+	Let the player test a pickup rule even when the kit already fills that stack.
+	Keep the same slots and remove only enough units for the largest matching
+	placement. Taking an item still uses the ordinary inventory transaction.
+	The level and the kit for the game outside Test Play stay unchanged.
+**/
+function reservePickupSpace(kit:InventoryState, draft:Scenario):InventoryState {
+	final stacks:Array<InventoryStack> = [];
+	for (stack in kit.stacks) {
+		var quantity = stack.quantity;
+		if (quantity > 0 && hasPickupRule(draft, stack.item.id)) {
+			for (object in draft.objects)
+				switch object.placement {
+					case Item(type, amount, _) if (type.text() == stack.item.id.text()):
+						final room = stack.item.maximumStack - amount;
+						if (room < quantity)
+							quantity = room;
+					case _:
+				}
+		}
+		stacks.push({item: stack.item, quantity: quantity});
+	}
+	return Inventory.fromStacks(kit.selected, stacks);
+}
+
+/** Only an authored collection event needs space in the starting stack. */
+private function hasPickupRule(draft:Scenario, item:ContentId):Bool {
+	for (rule in draft.flow.rules)
+		switch rule.event {
+			case ItemCollected(type) if (type.text() == item.text()):
+				return true;
+			case _:
+		}
+	return false;
 }

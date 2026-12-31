@@ -924,7 +924,7 @@ class RuntimeFeatureCatalog {
 			case "gc_iterator.c": "de6bc32350c004f0b256f0c0dfff5ba94acf52594ccc51c54cec2eeaf9b59ee5";
 			case "object.c": "0e7fc6a55b562eaaf03fe63eca743dd73248f0bee1c09e21b79464917e8c89c0";
 			case "status.c": "0695ab2528db6e29d5cf29d905ad736b7c1a3a79333082347ec18faea2d4e6d8";
-			case "string.c": "9b7ceeb92fa7689df6f3fbb414a8429552176683e3f5fb11c36a1494d95372f6";
+			case "string.c": "23534ebf5382067cd5962783073ca662a6482f0b92f74bc71cca7c3564c246d6";
 			case "string_lower_case.c": "55a692cfd855f71f1a1fa4f90f311f1653ec0638797ecfb024764e23a66680c8";
 			case "string_float.c": "60e5189e7f7304ccbc1f69136b7393e4eea35760cde590853ebced414bf39267";
 			case "string_map.c": "c8cdd5c4f2e79f88efc978c8f7b5dca18b85aa47751a785c3bc7ac8981d3539d";

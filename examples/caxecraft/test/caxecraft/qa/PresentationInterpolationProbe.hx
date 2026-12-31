@@ -10,6 +10,8 @@ import caxecraft.app.AtlasLayout.entityAtlasColumn;
 import caxecraft.app.AtlasLayout.entityAtlasColumns;
 import caxecraft.app.AtlasLayout.entityAtlasRow;
 import caxecraft.app.AtlasLayout.entityAtlasRows;
+import caxecraft.app.AtlasLayout.planeDepth;
+import caxecraft.app.WaterRenderOrder.compareDepth;
 import caxecraft.app.ConversationFlow.ConversationAdvance;
 import caxecraft.app.ConversationFlow.advanceConversation;
 import caxecraft.app.ConversationFlow.beginConversation;
@@ -71,6 +73,13 @@ function main():Void {
 
 /** Return zero, or the stable number of the first broken interpolation rule. */
 function selfCheck():Int {
+	// A sideways offset can make the near actor farther from the eye in a
+	// straight line. Only its plane along the viewing direction matters.
+	if (compareDepth(planeDepth(0, 1, 0, 5), 1, planeDepth(0, 1, 4, 4), 0) >= 0
+		|| compareDepth(planeDepth(0, -1, 0, 5), 1, planeDepth(0, -1, 4, 4), 0) <= 0
+		|| compareDepth(planeDepth(1, 0, 2, 4), 1, planeDepth(1, 0, 2, 5), 0) <= 0)
+		return 201;
+
 	final origin = body(0.0, 2.0, -4.0);
 	var history = start(origin);
 	final initial = sample(history, 0.025, 0.05);

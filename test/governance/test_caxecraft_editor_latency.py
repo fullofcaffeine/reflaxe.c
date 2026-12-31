@@ -107,15 +107,20 @@ class CaxecraftEditorLatencyContract(unittest.TestCase):
 
     def test_flow_panels_reuse_one_isolated_draft_per_revision(self) -> None:
         source = EDITOR_SCREEN.read_text(encoding="utf-8")
-        draft = section(source, "function currentDraftScenario", "/** Draw every admitted environment")
-        rule = section(source, "function currentFlowRule", "/** True while the next visible object")
+        draft = section(source, "function currentDraftScenario(", "function drawEnvironmentPanel(")
+        rule = section(source, "function currentFlowRule(", "function currentFlowSequence(")
+        sequence = section(source, "function currentFlowSequence(", "function flowWorldPickActive(")
 
         self.assertIn("flowAuthoringRevision == current.revision()", draft)
         self.assertIn("current.query(InspectDraft)", draft)
         self.assertIn("flowAuthoringDraft = draft", draft)
         self.assertNotIn("draftSnapshot()", draft)
+        for lookup in (rule, sequence):
+            self.assertIn("currentDraftScenario()", lookup)
+            self.assertNotIn("InspectDraft", lookup)
+            self.assertNotIn("draftSnapshot()", lookup)
         self.assertIn("copyFlowRule(rule)", rule)
-        self.assertNotIn("InspectDraft", rule)
+        self.assertIn("copyFlowSequence(sequence)", sequence)
 
     def test_all_visual_commits_defer_parser_metadata_until_validation(self) -> None:
         source = EDITOR_SESSION.read_text(encoding="utf-8")

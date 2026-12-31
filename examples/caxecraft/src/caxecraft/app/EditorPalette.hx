@@ -47,6 +47,13 @@ enum abstract EditorColor(Int) {
 	/** Words that report a mistake on a cream surface. */
 	var Alarm = 0xa03010;
 
+	/** Syntax colors keep their meanings on the dark source editor. */
+	var LineNumber = 0x648f97;
+
+	var RuleWord = 0xd269e6;
+	var ConditionWord = 0x54bfcd;
+	var ActionWord = 0x6fae5b;
+
 	/** Read this color as one plain number, `0xRRGGBB`. */
 	public inline function rgb():Int
 		return this;
@@ -68,7 +75,17 @@ function editorTextPairs():Array<EditorTextPair>
 		{text: Ink, surface: Stone},
 		{text: Alarm, surface: Cream},
 		{text: Cream, surface: Bark},
-		{text: Cream, surface: Slate}
+		{text: Cream, surface: Slate},
+		{text: Sun, surface: Slate},
+		{text: Leaf, surface: Slate},
+		{text: Stone, surface: Slate},
+		{text: Stone, surface: Bark},
+		{text: Sun, surface: Bark},
+		{text: Cream, surface: Ink},
+		{text: LineNumber, surface: Ink},
+		{text: RuleWord, surface: Ink},
+		{text: ConditionWord, surface: Ink},
+		{text: ActionWord, surface: Ink}
 	];
 
 /**

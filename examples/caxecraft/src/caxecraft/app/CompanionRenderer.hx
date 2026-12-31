@@ -15,7 +15,6 @@ import caxecraft.localization.RuntimeUiCatalog;
 import caxecraft.localization.UiTypes.LocaleCursor;
 import caxecraft.localization.UiTypes.UiMessage;
 import caxecraft.scenario.MessageId;
-import raylib.Camera3D;
 import raylib.Vector3;
 
 /**
@@ -26,8 +25,8 @@ import raylib.Vector3;
 	game loop needs only one call for each. It changes no game state.
 **/
 /** Draw the companion with its feet on the ground, or nothing while it is away. */
-function drawCompanion(camera:Camera3D, registry:RuntimeContentRegistry, textures:RuntimeTextureAtlasCatalog, state:Null<CompanionState>, lookX:Float,
-		lookZ:Float, tickFraction:Float):Void {
+function drawCompanion(registry:RuntimeContentRegistry, textures:RuntimeTextureAtlasCatalog, state:Null<CompanionState>, lookX:Float, lookZ:Float,
+		tickFraction:Float):Void {
 	if (state == null)
 		return;
 	final look = companionLook(state, lookX, lookZ);
@@ -38,7 +37,7 @@ function drawCompanion(camera:Camera3D, registry:RuntimeContentRegistry, texture
 		return;
 	final place = companionPosition(state, tickFraction);
 	final centerY = place.y + sprite.size * (0.5 - sprite.emptyBelow);
-	textures.drawSprite(camera, sprite.asset, sprite.cellIndex, Vector3.fromFloat(place.x, centerY, place.z), sprite.size, sprite.size, look.mirrored);
+	textures.drawSprite(sprite.asset, sprite.cellIndex, Vector3.fromFloat(place.x, centerY, place.z), sprite.size, sprite.size, look.mirrored);
 }
 
 /**

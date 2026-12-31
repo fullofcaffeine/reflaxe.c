@@ -139,15 +139,34 @@ function collectAmount(state:ItemDropState, amount:Int):ItemDropState {
 	The rest stays on the ground, and the result says why. Drops are visited in
 	list order, so equal input always gives an equal result.
 **/
-function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, playerX:Float, playerY:Float, playerZ:Float):DropCollection {
+function collectInRange(drops:Array<ItemDropState>, inventory:InventoryState, playerX:Float, playerY:Float, playerZ:Float):DropCollection
+	return collectSelected(drops, inventory, WithinReach(playerX, playerY, playerZ));
+
+/** Take just the pile under the crosshair. The excess stays where it was. */
+function collectAimed(drops:Array<ItemDropState>, inventory:InventoryState, index:Int):DropCollection
+	return collectSelected(drops, inventory, AimedAt(index));
+
+/** Walking can reach several piles in one tick. A press selects one. */
+private enum DropSelection {
+	WithinReach(x:Float, y:Float, z:Float);
+	AimedAt(index:Int);
+}
+
+/** Apply the same capacity and gift rules to either method of collection. */
+private function collectSelected(drops:Array<ItemDropState>, inventory:InventoryState, selection:DropSelection):DropCollection {
 	var held = inventory;
 	var collected = 0;
 	var healing = 0;
 	var refused = InventoryFullReason.None;
 	final remaining:Array<ItemDropState> = [];
-	for (drop in drops) {
+	for (index in 0...drops.length) {
+		final drop = drops[index];
 		var kept = drop;
-		if (isInRange(drop, playerX, playerY, playerZ)) {
+		final selected = switch selection {
+			case WithinReach(x, y, z): isInRange(drop, x, y, z);
+			case AimedAt(target): index == target && drop.active;
+		}
+		if (selected) {
 			final accepted = Inventory.acceptedAmount(held, drop.item, drop.amount);
 			held = Inventory.collectItem(held, drop.item, accepted);
 			collected += accepted;

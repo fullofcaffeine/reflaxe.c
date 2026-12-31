@@ -7,6 +7,13 @@ import caxecraft.app.CaxecraftEditorScreen;
 import caxecraft.app.EditorLayout.editorBlockStrip;
 import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorLayout.editorLayout;
+import caxecraft.app.EditorLayout.editorEnvironmentPanel;
+import caxecraft.app.EditorLayout.editorEnvironmentRow;
+import caxecraft.app.EditorLayout.editorEnvironmentSteps;
+import caxecraft.app.EditorWidgets.dialogTextSize;
+import caxecraft.editor.EditorEnvironment.firstEnvironmentControl;
+import caxecraft.editor.EditorEnvironment.moveEnvironmentControl;
+import caxecraft.editor.EditorEnvironment.EditorEnvironmentDirection;
 import caxecraft.app.EditorLayout.editorLeaveLayout;
 import caxecraft.app.EditorLayout.editorMoreArea;
 import caxecraft.app.EditorPlate.editorRuleAddPlaces;
@@ -409,6 +416,28 @@ final class UiTextFitProbe {
 	function measureEditorScreen(catalog:RuntimeUiCatalog, registry:RuntimeContentRegistry, locale:LocaleCursor, width:Int, height:Int):Void {
 		final layout = editorLayout(width, height);
 		final size = layout.textSize;
+		measureEnvironment(catalog, locale, width, height);
+		final guide = caxecraft.app.EditorGuide.guidePanel(width, height);
+		final sections = caxecraft.app.EditorGuide.guideSections();
+		for (index in 0...sections.length) {
+			final target = caxecraft.app.EditorGuide.guideButton(guide, index);
+			line("guide topic", catalog.text(locale, sections[index].heading), target.width - 12, 20);
+			box("guide text", catalog.text(locale, sections[index].body), caxecraft.app.EditorGuide.guideBody(guide));
+		}
+		box("layer tip", catalog.text(locale, UiMessage.EditorLayerTip),
+			caxecraft.app.EditorGuide.layerHintBox(caxecraft.app.EditorLayout.editorMorePanel(width, height), layout.compact));
+		for (label in [UiMessage.EditorPickWhen, UiMessage.EditorPickIf, UiMessage.EditorPickThen])
+			line("picker title", catalog.text(locale, label), caxecraft.app.EditorLayout.editorPickerPanel(width, height, false).width - 332, 24);
+		final picker = caxecraft.app.EditorLayout.editorPickerPanel(width, height, false);
+		final helpWidth = caxecraft.app.EditorLayout.editorChoiceHelpWidth(caxecraft.app.EditorLayout.editorChoiceRowWidth(picker));
+		for (reason in caxecraft.qa.EditorChoiceHelpChecks.choiceBlockers())
+			line("disabled rule requirement", caxecraft.localization.EditorChoiceHelp.choiceRequirement(catalog, locale, reason), helpWidth, 14);
+		for (descriptor in caxecraft.scenario.CaxeFlowEventRegistry.allFlowEventDescriptors())
+			line("event description", catalog.format(locale, descriptor.editorHelp, []), helpWidth, 14);
+		for (descriptor in caxecraft.scenario.CaxeFlowPredicateRegistry.allFlowPredicateDescriptors())
+			line("condition description", catalog.format(locale, descriptor.editorHelp, []), helpWidth, 14);
+		for (descriptor in caxecraft.scenario.CaxeFlowActionRegistry.allFlowActionDescriptors())
+			line("action description", catalog.format(locale, descriptor.editorHelp, []), helpWidth, 14);
 		final worlds = catalog.format(locale, EditorScreenMessage.WorldsMessage.messageId(), []);
 		box("editor button", worlds, editorButtonText(layout.back, size, true));
 		box("editor button", catalog.text(locale, UiMessage.EditorSave), editorButtonText(layout.save, size, true));
@@ -561,6 +590,9 @@ final class UiTextFitProbe {
 			box("how often a rule happens", editorRuleRepeatText(repeat, catalog, locale), editorRuleLineText(layout, row));
 		box("rule card hint", catalog.format(locale, EditorRuleMessage.TapHintMessage.messageId(), []), editorRuleLineText(layout, room.bar));
 		final size = layout.compact ? 14 : 16;
+		for (message in [UiMessage.EditorBackRules, UiMessage.EditorLastRun, UiMessage.EditorWorldLog])
+			line("test log", catalog.text(locale, message), room.all.width - 16, layout.compact ? 14 : 16);
+		line("shared pickup", catalog.format(locale, EditorRuleMessage.SharedRuleNumberMessage.messageId(), ["9999"]), room.all.width - 16, size + 2);
 		line("rule number", catalog.format(locale, EditorRuleMessage.RuleNumberMessage.messageId(), ["9999"]), room.all.width - 16, size + 2);
 		final add = editorRuleAddPlaces(room.all.x, 0, room.all.width, layout.compact, true);
 		box("add an action", catalog.format(locale, EditorRuleMessage.AddThenMessage.messageId(), []), editorButtonText(add.action, size, false));
@@ -651,6 +683,7 @@ final class UiTextFitProbe {
 			EditorScreenMessage.SayTalkIsHere,
 			EditorScreenMessage.SayNoRuleBegins,
 			EditorScreenMessage.SayRuleForAll,
+			EditorScreenMessage.SayFinishRule,
 			EditorScreenMessage.SayNoMoreRoom
 		])
 			box("hint about a new rule", catalog.format(locale, message.messageId(), []), sentence);
@@ -767,6 +800,27 @@ final class UiTextFitProbe {
 			misfits++;
 			Sys.println('misfit: $place size=${area.size} box=${area.width}x${area.height} lines=${ui.wrap(text, area.size, area.width).length} width=${ui.width(text, area.size)} text=$text');
 		}
+	}
+
+	/** Measure the same captions as the renderer, including the widest signed seed. */
+	function measureEnvironment(catalog:RuntimeUiCatalog, locale:LocaleCursor, width:Int, height:Int):Void {
+		final panel = editorEnvironmentPanel(width, height);
+		final row = editorEnvironmentRow(panel, 0);
+		final steps = editorEnvironmentSteps(row, false);
+		final words = steps.less.x - row.x - 18;
+		final digits = steps.more.x - steps.less.x - steps.less.width - 4;
+		final size = row.width >= 420 ? 20 : 16;
+		var control = firstEnvironmentControl();
+		for (index in 0...17) {
+			final label = CaxecraftEditorScreen.environmentControlLabel(catalog, locale, control);
+			line("environment label", label, words, dialogTextSize(ui, label, size, words));
+			control = moveEnvironmentControl(control, EditorEnvironmentDirection.Increase);
+		}
+		for (seed in ["-2147483648", "2147483647"])
+			line("cloud seed", seed, digits, dialogTextSize(ui, seed, size, digits));
+		final toggle = editorEnvironmentSteps(row, true);
+		for (message in [UiMessage.EditorEnvironmentOn, UiMessage.EditorEnvironmentOff])
+			line("environment switch", catalog.text(locale, message), toggle.less.width - 10, 20);
 	}
 
 	/** Compare one single line with a width. */

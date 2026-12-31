@@ -231,6 +231,19 @@ class CaxecraftBuildStateTests(unittest.TestCase):
             for asset in report["assets"]
         }
         self.assertEqual(actual, expected)
+        self.assertEqual(report["schemaVersion"], 2)
+        for asset in report["assets"]:
+            count = asset["columns"] * asset["rows"] if asset["kind"] == "sprite-atlas" else 0
+            self.assertEqual(len(asset["frames"]), count)
+        frames = {asset["id"]: asset["frames"] for asset in report["assets"]}
+        # The NPC's boots cross the nominal 512px seam. Keep the complete boots
+        # in its own picture and out of the creature directly below it.
+        npc, creature = frames["entities"][4], frames["entities"][8]
+        self.assertEqual(npc["y"] + npc["height"], 521)
+        self.assertEqual(creature["y"], 551)
+        self.assertEqual(creature["y"] + creature["height"], 746)
+        charge, sweep = frames["adventure-characters"][13:15]
+        self.assertLessEqual(charge["x"] + charge["width"], sweep["x"])
 
     def test_alternate_runtime_content_is_staged_from_its_exact_source_bytes(self) -> None:
         source_root = self.root / "content-source"

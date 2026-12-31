@@ -15,6 +15,9 @@ import caxecraft.domain.WaterSimulation;
 import caxecraft.domain.WaterSnapshot.capture as captureWaterSnapshot;
 import caxecraft.domain.WaterSnapshot.restore as restoreWaterSnapshot;
 import caxecraft.domain.WaterSnapshot.stateHash as waterSnapshotHash;
+import caxecraft.app.WaterSurfaceGeometry.submergedHeight;
+import caxecraft.domain.WaterCellCodec.sourceCode;
+import caxecraft.domain.WorldView;
 import caxecraft.domain.World;
 import caxecraft.domain.WorldCells;
 import caxecraft.domain.WorldStorage;
@@ -57,6 +60,21 @@ final class WaterProbe {
 		var snapshotCells:WorldCells = zeroes();
 		var snapshotPending:WaterPendingCells = zeroes();
 		#end
+		// A half-submerged picture splits at the pool surface. A small one
+		// below it stays fully covered, and a dry neighbor stays untouched.
+		WorldStorage.writeCode(cells, World.indexOf(World.coord(3, 1, 3)), sourceCode());
+		WorldStorage.writeCode(cells, World.indexOf(World.coord(3, 2, 3)), sourceCode());
+		#if c
+		final pool:WorldView = worldStorage.constSpan();
+		#else
+		final pool = WorldView.borrow(cells);
+		#end
+		if (submergedHeight(pool, 3.5, 2.25, 3.5, 1.5) != 0.75
+			|| submergedHeight(pool, 3.5, 1.0, 3.5, 1.5) != 1.5
+			|| submergedHeight(pool, 3.5, 3.0, 3.5, 1.5) != 0.0
+			|| submergedHeight(pool, 4.5, 2.25, 3.5, 1.5) != 0.0)
+			return 57;
+		clear(cells);
 		final water = new WaterSimulation();
 		water.resetPending();
 

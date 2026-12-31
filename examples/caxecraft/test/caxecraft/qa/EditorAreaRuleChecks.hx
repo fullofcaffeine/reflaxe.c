@@ -7,7 +7,11 @@ import caxecraft.editor.EditorAreaRule.changeBeginning;
 import caxecraft.editor.EditorAreaRule.firstConditionEdit;
 import caxecraft.editor.EditorAreaRule.isAreaEvent;
 import caxecraft.editor.EditorAreaRule.writeBeginning;
+import caxecraft.editor.EditorFlowAuthoring.applyFlowWorldPick;
 import caxecraft.editor.EditorFlowAuthoring.editFlowCard;
+import caxecraft.editor.EditorFlowAuthoring.worldPickFor;
+import caxecraft.editor.EditorFlowCardLibrary.editorFlowContentChoices;
+import caxecraft.editor.EditorFlowCardLibrary.eventCardChoices;
 import caxecraft.editor.EditorNewRule.newRuleWithWords;
 import caxecraft.editor.EditorRuleCards.EditorRuleSentence;
 import caxecraft.editor.EditorRuleCards.editorRuleSentences;
@@ -67,10 +71,117 @@ function checkAreaRules():Int {
 		// The character of this level stands still, so it goes in at the start but never out.
 		if (event.match(EnterZone(_)))
 			require(!plays(withPredicate(level, Always), registry, event), "the test cannot see a rule that a character starts");
+		checkOtherCrossing(level, registry);
 		checkCards(level, event);
 	}
 	checkEveryBeginning(levelWithRule(EnterZone(AREA), registry), registry);
-	return 5;
+	return 7;
+}
+
+/** Changing when a crossing fires must leave the saved area alone, even with another area listed first. */
+private function checkOtherCrossing(level:Scenario, registry:RuntimeContentRegistry):Void {
+	final other:ScenarioObject = {
+		id: new ScenarioId("area.first"),
+		tags: [],
+		placement: TriggerZone({origin: {x: 1, y: 1, z: 1}, size: {width: 1, height: 1, depth: 1}})
+	};
+	final conditioned = withPredicate(level, All([newRule(level).predicate, ModeIs(Adventure)]));
+	final session = openLevel(ScenarioWriter.write(withObjects(conditioned, [other].concat(level.objects))), registry);
+	final draft = session.draftSnapshot();
+	final before = session.canonicalDraft();
+	final saved = newRule(draft);
+	final content = editorFlowContentChoices(registry);
+	final remaining = withObjects(draft, [other]);
+	var defaults = 0;
+	for (choice in eventCardChoices(remaining, content))
+		switch choice {
+			case ReadyEventChoice(_, EnterZone(zone)) | ReadyEventChoice(_, LeaveZone(zone)):
+				require(zone.text() == other.id.text(), "a new crossing missed the available area");
+				defaults++;
+			case _:
+		}
+	require(defaults == 2, "a new rule lost a crossing choice");
+	var replacements = 0;
+	for (choice in eventCardChoices(remaining, content, saved))
+		switch choice {
+			case UnavailableEventChoice(_, LostZoneReference):
+				replacements++;
+			case _:
+		}
+	require(replacements == 2, "both crossings must ask for a replacement when another area exists");
+	var placements = 0;
+	for (choice in eventCardChoices(withObjects(draft, []), content, saved))
+		switch choice {
+			case UnavailableEventChoice(descriptor, MissingZoneReference) if (descriptor.id == EnterZoneEvent || descriptor.id == LeaveZoneEvent):
+				placements++;
+			case _:
+		}
+	require(placements == 2, "both crossings must ask to place an area when none remain");
+	for (choice in eventCardChoices(draft, content, saved))
+		switch choice {
+			case ReadyEventChoice(_, value):
+				switch [saved.event, value] {
+					case [EnterZone(_), LeaveZone(zone)]:
+						require(zone.text() == AREA.text(), "leaving would move the rule to the first area");
+					case [LeaveZone(_), EnterZone(zone)]:
+						require(zone.text() == AREA.text(), "entering would move the rule to the first area");
+					case _: continue;
+				}
+				final next = switch changeBeginning(saved, value, draft) {
+					case FlowRuleAuthored(rule): rule;
+					case _: throw "the editor refused the other crossing";
+				};
+				apply(session, [PutRule(next)]);
+				final after = session.canonicalDraft();
+				require(after.compare(before) != 0, "changing the crossing had no effect");
+				checkCrossingHistory(session, before, after, saved, other);
+				// Reopen the edited map in the game. Only the new direction at the original area should show the words.
+				require(plays(session.draftSnapshot(), registry, value), "the edited crossing did not play correctly after redo");
+				return;
+			case _:
+		}
+	throw "the picker lost the other area crossing";
+}
+
+/** Compare the complete saved rule after undo and redo. Only an explicit world pick should move it. */
+private function checkCrossingHistory(session:EditorSession, before:Bytes, after:Bytes, saved:FlowRule, other:ScenarioObject):Void {
+	require(session.mutate({baseRevision: session.revision(), mutation: Undo}).match(MutationApplied(_, _, _, _, _, _))
+		&& session.canonicalDraft().compare(before) == 0,
+		"undo lost the original area rule");
+	require(session.mutate({baseRevision: session.revision(), mutation: Redo}).match(MutationApplied(_, _, _, _, _, _))
+		&& session.canonicalDraft().compare(after) == 0,
+		"redo lost the new crossing");
+	final draft = session.draftSnapshot();
+	final edited = newRule(draft);
+	switch [saved.event, edited.event] {
+		case [EnterZone(area), LeaveZone(next)] | [LeaveZone(area), EnterZone(next)]:
+			require(area.text() == next.text(), "redo moved the crossing to another area");
+		case _:
+			throw "redo lost the change of direction";
+	}
+	final original:FlowRule = {
+		id: edited.id,
+		priority: edited.priority,
+		repeat: edited.repeat,
+		event: saved.event,
+		predicate: edited.predicate,
+		actions: edited.actions
+	};
+	final restored = withRules(draft, [
+		for (rule in draft.flow.rules)
+			rule.id.text() == edited.id.text() ? original : rule
+	]);
+	require(ScenarioWriter.write(restored).compare(before) == 0, "changing a crossing also changed the conditions or actions");
+	switch applyFlowWorldPick(edited, WhenCardAddress, 0, worldPickFor(other)) {
+		case FlowRuleAuthored(rule):
+			switch [edited.event, rule.event] {
+				case [EnterZone(_), EnterZone(zone)] | [LeaveZone(_), LeaveZone(zone)]:
+					require(zone.text() == other.id.text(), "choosing another area left the old target in place");
+				case _: throw "choosing another area changed the crossing";
+			}
+		case _:
+			throw "the editor refused an explicit change of area";
+	}
 }
 
 /** The player part has no card, stays beside a new condition, and stays after its removal. */

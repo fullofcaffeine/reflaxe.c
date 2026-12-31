@@ -12,6 +12,9 @@ import caxecraft.scenario.ScenarioId;
 import caxecraft.scenario.ScenarioObject;
 import caxecraft.scenario.ScenarioObject.ObjectPlacement;
 
+/** The placement tool and the picker must promise the same number of enemies. */
+inline final ENEMY_WAVE_COUNT = 3;
+
 /** One atomic checkpoint template and the object that the editor selects. */
 typedef EditorCheckpointTemplate = {
 	final objectId:ScenarioId;
@@ -145,7 +148,7 @@ function objectRecipeTemplate(recipe:EditorObjectRecipe, point:VoxelPoint, conte
 		case EditorEnemy(entityType):
 			ObjectTemplateReady(singleObjectTemplate(nextRecipeId(recipe.id, context.objects), Entity(entityType, transform)));
 		case EditorEnemyWave(entityType):
-			final enemyPoints = neighboringPoints(point, context.worldSize, 3);
+			final enemyPoints = neighboringPoints(point, context.worldSize, ENEMY_WAVE_COUNT);
 			if (enemyPoints == null) ObjectTemplateRejected(EditorEnemyWaveNeedsSpace); else {
 				ObjectTemplateReady(enemyWaveTemplate(recipe.id, entityType, point, enemyPoints, context));
 			}

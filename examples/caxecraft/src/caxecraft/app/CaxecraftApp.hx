@@ -185,6 +185,10 @@ import caxecraft.gameplay.InventoryFullReason;
 import caxecraft.gameplay.InventoryState;
 import caxecraft.app.CaxecraftAtlas.HotbarFrame;
 import caxecraft.app.CaxecraftAtlas.HudGlyph;
+import caxecraft.app.PickupTarget.aimedPickup;
+import caxecraft.app.PickupTarget.takePlaced;
+import caxecraft.app.PickupTarget.PickupTarget;
+import caxecraft.gameplay.ItemDrop.collectAimed;
 import caxecraft.gameplay.ItemDrop.collectInRange as collectItemDropsInRange;
 import caxecraft.gameplay.ItemDrop.fromDefeatedCharacter as itemDropFromDefeatedCharacter;
 import caxecraft.gameplay.ItemDrop.anyInRange as anyItemDropInRange;
@@ -367,6 +371,9 @@ final class CaxecraftApp {
 	/** Persistent transparent-face storage reused by each water frame. */
 	final waterRenderer:WaterRenderer = new WaterRenderer();
 
+	/** Parts of upright pictures that the water surface must cover. */
+	final underwaterSprites:BillboardBatch = new BillboardBatch();
+
 	/** Separate transparent buffer for the inactive portal destination. */
 	final portalWaterRenderer:WaterRenderer = new WaterRenderer();
 
@@ -458,7 +465,7 @@ final class CaxecraftApp {
 					NavigationRepeater.REPEAT_INTERVAL_SECONDS;
 				switch editorScreen.applyNavigation(editorNavigation.advance(heldDown, elapsed)) {
 					case StayInEditor:
-					case LeaveEditor | StartTestPlay(_):
+					case LeaveEditor | StartTestPlay(_, _):
 						rejectedEditCount++;
 				}
 				step++;
@@ -523,14 +530,14 @@ final class CaxecraftApp {
 			for (command in environmentCommands)
 				switch editorScreen.applyNavigation(command) {
 					case StayInEditor:
-					case LeaveEditor | StartTestPlay(_):
+					case LeaveEditor | StartTestPlay(_, _):
 						rejectedEditCount++;
 				}
 		}
 		if (pilotName == PilotScriptName.EditorShell && onEditor && frameCount == 10) {
 			switch editorScreen.applyNavigation(NavigationCommand.Cancel) {
 				case StayInEditor:
-				case LeaveEditor | StartTestPlay(_):
+				case LeaveEditor | StartTestPlay(_, _):
 					rejectedEditCount++;
 			}
 			if (!editorScreen.applyPilotDirectObjectEdits())
@@ -760,7 +767,7 @@ final class CaxecraftApp {
 		final terrainTextureReady = CaxecraftTextures.isValid(terrainTexture);
 		final adventureTerrainTexture:Texture2D = CaxecraftTextures.loadAdventureTerrainAtlas();
 		final adventureTerrainTextureReady = CaxecraftTextures.isValid(adventureTerrainTexture);
-		final loadedRuntimeTextures = RuntimeTextureAtlasCatalog.load("assets/caxecraft-runtime-assets.json");
+		final loadedRuntimeTextures = RuntimeTextureAtlasCatalog.load("assets/caxecraft-runtime-assets.json", entityTexture);
 		if (loadedRuntimeTextures == null) {
 			if (adventureTerrainTextureReady)
 				CaxecraftTextures.unload(adventureTerrainTexture);
@@ -1615,15 +1622,49 @@ final class CaxecraftApp {
 						resetMotionThisFrame = true;
 					}
 				} else {
-					switch nearestAvailableInteraction(session, levelView) {
-						case NoAvailableInteraction:
-							session.askCompanion(lookX, lookZ);
-						case DialogueInteraction(id):
-							if (!session.interactWithActor(id))
-								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
-						case StatefulObjectInteraction(id):
-							if (!session.interactWithStatefulObject(id))
-								showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
+					// A deliberate aim takes priority over a nearby talk prompt.
+					// Resolve it now so a key press between ticks cannot get lost.
+					final view = session.playerCamera(PlayerCameraMode.FirstPerson, character.body, lookX, lookY, lookZ);
+					switch aimedPickup(session, levelView, itemDrops, view) {
+						case PlacedItem(index):
+							switch takePlaced(session, levelView, contentRegistry, inventory, index) {
+								case Stored(updated):
+									inventory = updated;
+									pickupAmount = 0;
+									pickupFrames = 90;
+									audio.play(SoundCue.PickUp);
+								case Equipped(wearer):
+									character = wearer;
+									aquaticEquipmentFrames = 120;
+									audio.play(SoundCue.PickUp);
+								case NoRoom:
+									inventoryFullReason = InventoryFullReason.GroundItem;
+									inventoryFullFrames = 90;
+								case EventRejected:
+									showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
+							}
+						case LooseItem(index):
+							final collection = collectAimed(itemDrops, inventory, index);
+							inventory = collection.inventory;
+							itemDrops = collection.remaining;
+							if (collection.collected > 0) {
+								audio.play(SoundCue.PickUp);
+								pickupAmount = collection.healingCollected;
+								pickupFrames = 90;
+							}
+							if (collection.refused != InventoryFullReason.None) {
+								inventoryFullReason = collection.refused;
+								inventoryFullFrames = 90;
+							}
+						case NoPickup:
+							switch nearestAvailableInteraction(session, levelView) {
+								case NoAvailableInteraction:
+									session.askCompanion(lookX, lookZ);
+								case DialogueInteraction(id):
+									if (!session.interactWithActor(id)) showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
+								case StatefulObjectInteraction(id):
+									if (!session.interactWithStatefulObject(id)) showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
+							}
 					}
 					// Nothing answers after the rules stopped, so say why again.
 					final stopped = session.ruleFailure();
@@ -1918,27 +1959,20 @@ final class CaxecraftApp {
 						if (session.authoredItemIsActive(pickupIndex)
 							&& authoredItemIsInRange(character.body.x, character.body.y, character.body.z, loadedItem.xMilli, loadedItem.yMilli,
 								loadedItem.zMilli)) {
-							final itemCode = loadedItem.storageCode;
-							final equipment = contentRegistry.itemAquaticEquipment(itemCode);
-							if (contentRegistry.itemUseProfile(itemCode) == ItemUse.EquipAquatic && equipment != null) {
-								final pickup = session.collectAuthoredAquaticEquipment(pickupIndex, equipment);
-								character = pickup.character;
-								if (!pickup.resolved)
-									showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
-								else if (pickup.collected) {
+							switch takePlaced(session, levelView, contentRegistry, inventory, pickupIndex) {
+								case Stored(updated):
+									inventory = updated;
+									pickupAmount = 0;
+									pickupFrames = 90;
+									audio.play(SoundCue.PickUp);
+								case Equipped(wearer):
+									character = wearer;
 									aquaticEquipmentFrames = 120;
 									audio.play(SoundCue.PickUp);
-								}
-							} else {
-								final pickedItem = contentRegistry.itemDefinitionAt(itemCode);
-								if (pickedItem != null) {
-									final pickup = session.collectAuthoredInventoryItem(pickupIndex, inventory, pickedItem, loadedItem.quantity);
-									inventory = pickup.inventory;
-									if (!pickup.resolved)
-										showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
-									else if (pickup.collected > 0)
-										audio.play(SoundCue.PickUp);
-								}
+								case NoRoom:
+									// A held key must not keep a refusal over other prompts.
+								case EventRejected:
+									showLevelProblem(levelProblems, RulesBusy, levelLabel, uiCatalog);
 							}
 						}
 						pickupIndex++;
@@ -2123,9 +2157,8 @@ final class CaxecraftApp {
 					final collection = collectItemDropsInRange(itemDrops, inventory, character.body.x, character.body.y, character.body.z);
 					inventory = collection.inventory;
 					itemDrops = collection.remaining;
-					if (collection.collected > 0)
+					if (collection.collected > 0) {
 						audio.play(SoundCue.PickUp);
-					if (collection.healingCollected > 0) {
 						pickupAmount = collection.healingCollected;
 						pickupFrames = 90;
 					}
@@ -2160,7 +2193,9 @@ final class CaxecraftApp {
 			else
 				character = committedView.localPlayer;
 			final wornEquipment = committedView.aquaticEquipment;
-			availableInteractionPrompt = promptForAvailableInteraction(nearestAvailableInteraction(session, levelView));
+			final aimed = aimedPickup(session, levelView, itemDrops, interactionView);
+			availableInteractionPrompt = aimed == NoPickup ? promptForAvailableInteraction(nearestAvailableInteraction(session,
+				levelView)) : InteractionPrompt.PickupInteractionPrompt;
 			final presentationActorPhases = session.actorControllerStateSnapshots();
 			final presentationEnemies = observeEnemies(session, levelView, presentationActorPhases);
 			if (!dialogueActorsAreValid(session, levelView, presentationActorPhases) || presentationEnemies == null)
@@ -2300,6 +2335,30 @@ final class CaxecraftApp {
 				if (portalVisible)
 					observedPortalFrames++;
 				#end
+				// Draw solid authored props before transparent billboards. A sprite can
+				// then be hidden by a wall without its transparent rectangle reserving
+				// depth that a later prop needs.
+				final sight = cameraSight(cameraView, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+				drawStatefulObjects(sight, contentRegistry, session, levelView, entityTexture, entityTextureReady, itemTexture, itemTextureReady,
+					adventureItemTexture, adventureItemTextureReady, terrainTexture, terrainTextureReady, runtimeTextures, runtimeModels, modelAnimations,
+					frameLevelOwner.generationId().value(), completedTicks);
+				final sprites = runtimeTextures.sprites;
+				sprites.begin(camera);
+				if (cameraView.avatarVisible)
+					drawPlayerAvatar(runtimeTextures, renderPosition.x, renderPosition.y, renderPosition.z);
+				drawActors(runtimeTextures, dialogueActors, levelView, enemies, itemDrops);
+				drawCompanion(contentRegistry, runtimeTextures, committedView.companion, lookX, lookZ, accumulator / FIXED_SECONDS);
+				AuthoredItemRenderer.drawWorldItems(contentRegistry, sprites, session.authoredItemsView(), levelView, itemTexture, itemTextureReady,
+					adventureItemTexture, adventureItemTextureReady, runtimeTextures);
+				AuthoredItemRenderer.drawItemDrops(contentRegistry, sprites, itemDrops, itemTexture, itemTextureReady, adventureItemTexture,
+					adventureItemTextureReady, runtimeTextures);
+				// Opaque objects have written their depth. Blend submerged sprite
+				// rows first, water second, and the remaining dry rows last.
+				if (terrainTextureReady && levelView.waterPresentationCell() >= 0) {
+					underwaterSprites.begin(camera);
+					sprites.splitUnderwater(session.worldView(), underwaterSprites);
+					underwaterSprites.draw(camera);
+				}
 				if (portalVisible) {
 					final preview = portal.staged();
 					portalWaterRenderer.drawTranslated(preview.session().worldView(), terrainTexture, terrainTextureReady,
@@ -2317,21 +2376,7 @@ final class CaxecraftApp {
 				totalRebuiltTerrainChunks = renderCounters.totalRebuiltChunks;
 				terrainCacheValid = renderCounters.cacheValid;
 				#end
-				// Draw solid authored props before transparent billboards. A sprite can
-				// then be hidden by a wall without its transparent rectangle reserving
-				// depth that a later prop needs.
-				final sight = cameraSight(cameraView, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
-				drawStatefulObjects(sight, contentRegistry, session, levelView, entityTexture, entityTextureReady, itemTexture, itemTextureReady,
-					adventureItemTexture, adventureItemTextureReady, terrainTexture, terrainTextureReady, runtimeTextures, runtimeModels, modelAnimations,
-					frameLevelOwner.generationId().value(), completedTicks);
-				if (cameraView.avatarVisible)
-					drawPlayerAvatar(camera, runtimeTextures, renderPosition.x, renderPosition.y, renderPosition.z);
-				drawActors(camera, entityTexture, entityTextureReady, runtimeTextures, dialogueActors, levelView, enemies, itemDrops);
-				drawCompanion(camera, contentRegistry, runtimeTextures, committedView.companion, lookX, lookZ, accumulator / FIXED_SECONDS);
-				AuthoredItemRenderer.drawWorldItems(contentRegistry, camera, session.authoredItemsView(), levelView, itemTexture, itemTextureReady,
-					adventureItemTexture, adventureItemTextureReady, runtimeTextures);
-				AuthoredItemRenderer.drawItemDrops(contentRegistry, camera, itemDrops, itemTexture, itemTextureReady, adventureItemTexture,
-					adventureItemTextureReady, runtimeTextures);
+				sprites.draw(camera);
 				if (hit.hit)
 					Raylib.DrawCubeWires(Vector3.fromFloat(hit.cellX + 0.5, hit.cellY + 0.5, hit.cellZ + 0.5), c.Float32.fromFloat(1.04),
 						c.Float32.fromFloat(1.04), c.Float32.fromFloat(1.04), CaxecraftPalette.selection());
@@ -2513,7 +2558,7 @@ final class CaxecraftApp {
 				final openQuestion = pauseMenu.question();
 				if (openQuestion != null)
 					recentEvents.push("question:" + questionName(openQuestion));
-				final interaction = switch nearestAvailableInteraction(session, levelView) {
+				final interaction = aimed != NoPickup ? "pick-up" : switch nearestAvailableInteraction(session, levelView) {
 					case NoAvailableInteraction: session.companionInteractionAvailable(lookX, lookZ) ? "ask-companion" : "none";
 					case DialogueInteraction(id): "talk:" + authoredDialogueId(levelView, id);
 					case StatefulObjectInteraction(id): "use:" + id.text();
@@ -2603,7 +2648,7 @@ final class CaxecraftApp {
 					myWorlds.enter(locale);
 					if (movedTo > 0)
 						myWorlds.tellNewNumber(locale, movedTo);
-				case StartTestPlay(canonical):
+				case StartTestPlay(canonical, testKit):
 					final ordinaryPlayer = activeLevel.session().view().localPlayer;
 					final proposedRuntime = new EditorTestPlayRuntime(contentRegistry, contentRegistry, generationSequence);
 					switch proposedRuntime.start({
@@ -2688,7 +2733,7 @@ final class CaxecraftApp {
 									if (firstEditorTestPlayGeneration == 0)
 										firstEditorTestPlayGeneration = lastEditorTestPlayGeneration;
 									#end
-									inventory = starterInventory(contentRegistry);
+									inventory = testKit;
 									conversation = null;
 									activeDialogue = null;
 									waitingTalks = [];
@@ -2993,8 +3038,8 @@ final class CaxecraftApp {
 		1.52-metre adult dialogue-actor sprite. A compact voxel silhouette remains
 		visible if the runtime atlas is unavailable.
 	**/
-	static function drawPlayerAvatar(camera:Camera3D, runtimeTextures:RuntimeTextureAtlasCatalog, x:Float, y:Float, z:Float):Void {
-		if (runtimeTextures.drawSprite(camera, "adventure-characters", 3, Vector3.fromFloat(x, y + 0.71, z), 0.78, 1.42))
+	static function drawPlayerAvatar(runtimeTextures:RuntimeTextureAtlasCatalog, x:Float, y:Float, z:Float):Void {
+		if (runtimeTextures.drawActor("adventure-characters", 3, 3, Vector3.fromFloat(x, y, z), 1.42))
 			return;
 		Raylib.DrawCube(Vector3.fromFloat(x, y + 0.48, z), c.Float32.fromFloat(0.52), c.Float32.fromFloat(0.96), c.Float32.fromFloat(0.34),
 			CaxecraftPalette.selection());
@@ -3010,13 +3055,13 @@ final class CaxecraftApp {
 		observations (possibly none) and the visible drops; it cannot change
 		movement, health, or controller timing.
 	**/
-	static function drawActors(camera:Camera3D, entityTexture:Texture2D, entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog,
-			dialogueActors:Array<Character>, level:PlayableLevelView, enemies:Array<EnemyObservation>, itemDrops:Array<ItemDropState>):Void {
+	static function drawActors(runtimeTextures:RuntimeTextureAtlasCatalog, dialogueActors:Array<Character>, level:PlayableLevelView,
+			enemies:Array<EnemyObservation>, itemDrops:Array<ItemDropState>):Void {
 		for (index in 0...level.dialogueActorCount()) {
 			final actor = dialogueActors[index];
-			final position = Vector3.fromFloat(actor.body.x, actor.body.y + 0.76, actor.body.z);
-			if (!drawActorPresentation(camera, level.dialogueActorPresentationAssetAt(index), level.dialogueActorPresentationCellAt(index), position, 0.95,
-				1.52, entityTexture, entityTextureReady, runtimeTextures)) {
+			final foot = Vector3.fromFloat(actor.body.x, actor.body.y, actor.body.z);
+			final cell = level.dialogueActorPresentationCellAt(index);
+			if (!runtimeTextures.drawActor(level.dialogueActorPresentationAssetAt(index), cell, cell, foot, caxecraft.app.AtlasLayout.dialogueHeight())) {
 				Raylib.DrawCube(Vector3.fromFloat(actor.body.x, actor.body.y + 0.54, actor.body.z), c.Float32.fromFloat(0.50), c.Float32.fromFloat(0.86),
 					c.Float32.fromFloat(0.42), CaxecraftPalette.selection());
 				Raylib.DrawCube(Vector3.fromFloat(actor.body.x, actor.body.y + 1.18, actor.body.z), c.Float32.fromFloat(0.44), c.Float32.fromFloat(0.44),
@@ -3026,7 +3071,7 @@ final class CaxecraftApp {
 			}
 		}
 		for (observed in enemies)
-			drawEnemy(camera, entityTexture, entityTextureReady, runtimeTextures, observed);
+			drawEnemy(runtimeTextures, observed);
 		// Healing drops keep their two red cubes; other items use their pack icon.
 		for (berryDrop in itemDrops)
 			if (berryDrop.active && berryDrop.item.use == ItemUse.ConsumeOneHeart) {
@@ -3038,17 +3083,12 @@ final class CaxecraftApp {
 	}
 
 	/** Draw one standing enemy with the pose that matches its controller phase. */
-	static function drawEnemy(camera:Camera3D, entityTexture:Texture2D, entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog,
-			observed:EnemyObservation):Void {
+	static function drawEnemy(runtimeTextures:RuntimeTextureAtlasCatalog, observed:EnemyObservation):Void {
 		final enemy = observed.character;
 		final enemyPhase = observed.phase;
 		final enemyAsset = observed.presentationAsset;
 		final enemyCell = observed.presentationCellIndex;
 		if (!characterIsDefeated(enemy.vitals)) {
-			final largeEncounter = enemyPhase == ActorControllerPhase.Roaring
-				|| enemyPhase == ActorControllerPhase.Charging
-				|| enemyPhase == ActorControllerPhase.TailSweep
-				|| enemyPhase == ActorControllerPhase.Stunned;
 			final phaseCell = switch enemyPhase {
 				case Roaring: enemyCell + 4;
 				case Charging: enemyCell + 5;
@@ -3056,11 +3096,9 @@ final class CaxecraftApp {
 				case Stunned: enemyCell + 7;
 				case _: enemyCell;
 			};
-			final spriteWidth = largeEncounter ? 3.15 : 1.05;
-			final spriteHeight = largeEncounter ? 2.88 : 0.96;
-			final spriteY = largeEncounter ? enemy.body.y + 1.44 : enemy.body.y + 0.48;
-			if (!drawActorPresentation(camera, enemyAsset, phaseCell, Vector3.fromFloat(enemy.body.x, spriteY, enemy.body.z), spriteWidth, spriteHeight,
-				entityTexture, entityTextureReady, runtimeTextures)) {
+			final foot = Vector3.fromFloat(enemy.body.x, enemy.body.y, enemy.body.z);
+			if (!runtimeTextures.drawActor(enemyAsset, enemyCell, phaseCell, foot, observed.standingHeight)) {
+				final largeEncounter = observed.standingHeight > caxecraft.app.AtlasLayout.dialogueHeight();
 				final fallbackWidth = largeEncounter ? 1.8 : 0.70;
 				final fallbackHeight = largeEncounter ? 1.8 : 0.54;
 				Raylib.DrawCube(Vector3.fromFloat(enemy.body.x, enemy.body.y + fallbackHeight * 0.5, enemy.body.z), c.Float32.fromFloat(fallbackWidth),
@@ -3074,16 +3112,6 @@ final class CaxecraftApp {
 				Raylib.DrawCube(Vector3.fromFloat(enemy.body.x, enemy.body.y + 1.02, enemy.body.z), c.Float32.fromFloat(0.20), c.Float32.fromFloat(0.20),
 					c.Float32.fromFloat(0.20), CaxecraftPalette.damage());
 		}
-	}
-
-	/** Route one validated actor visual to its owning legacy or reloadable atlas. */
-	static function drawActorPresentation(camera:Camera3D, asset:String, cellIndex:Int, position:Vector3, width:Float, height:Float, entityTexture:Texture2D,
-			entityTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog):Bool {
-		if (asset == "entities" && entityTextureReady) {
-			CaxecraftAtlas.drawEntitySprite(camera, entityTexture, cellIndex, position, width, height);
-			return true;
-		}
-		return runtimeTextures.drawSprite(camera, asset, cellIndex, position, width, height);
 	}
 
 	/** Draw one immutable post-simulation HUD snapshot using borrowed textures. */
@@ -3262,8 +3290,9 @@ final class CaxecraftApp {
 		else if (feedback.strikeHit)
 			value = view.presentation.message(gameplayMessageId(GameplayMessage.AttackHit), scenarioLocale(locale));
 		else if (feedback.pickedUp)
-			value = view.presentation.message(gameplayMessageId(feedback.pickupAmount == 1 ? GameplayMessage.PickupOne : GameplayMessage.PickupMany),
-				scenarioLocale(locale));
+			value = feedback.pickupAmount == 0 ? uiCatalog.text(locale,
+				UiMessage.ItemTaken) : view.presentation.message(gameplayMessageId(feedback.pickupAmount == 1 ? GameplayMessage.PickupOne : GameplayMessage.PickupMany),
+					scenarioLocale(locale));
 		else if (feedback.recoveryVisible) {
 			if (feedback.recoveryDecision == RecoveryDecision.UseBerries)
 				value = view.presentation.message(gameplayMessageId(GameplayMessage.RecoveryUsed), scenarioLocale(locale));
@@ -3274,8 +3303,12 @@ final class CaxecraftApp {
 		} else if (view.character.aquaticEquipmentVisible)
 			value = uiCatalog.text(locale, UiMessage.AquaticGearEquipped);
 		else if (view.interactionPrompt != InteractionPrompt.NoInteractionPrompt) {
-			final message = view.interactionPrompt == InteractionPrompt.TalkInteractionPrompt ? GameplayMessage.GuideTalk : GameplayMessage.ObjectUse;
-			value = view.presentation.message(gameplayMessageId(message), scenarioLocale(locale));
+			value = switch view.interactionPrompt {
+				case PickupInteractionPrompt: uiCatalog.text(locale, UiMessage.PickupAction);
+				case TalkInteractionPrompt: view.presentation.message(gameplayMessageId(GameplayMessage.GuideTalk), scenarioLocale(locale));
+				case UseInteractionPrompt: view.presentation.message(gameplayMessageId(GameplayMessage.ObjectUse), scenarioLocale(locale));
+				case NoInteractionPrompt: "";
+			};
 			if (view.interactionName.length > 0)
 				value = value + ": " + view.interactionName;
 			if (view.promptDevice == ControlPromptDevice.Gamepad)
@@ -3332,13 +3365,8 @@ final class CaxecraftApp {
 		Raylib.DrawRectangle(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.hudPanel());
 		Raylib.DrawRectangleLines(panel.x, panel.y, panel.width, panel.height, CaxecraftPalette.selection());
 
-		var portraitDrawn = false;
-		if (view.conversationPortraitAsset == "entities" && resources.entityTextureReady)
-			portraitDrawn = CaxecraftAtlas.drawEntityPortrait(resources.entityTexture, view.conversationPortraitCell, portrait.x, portrait.y, portrait.width,
-				portrait.height);
-		else
-			portraitDrawn = runtimeTextures.drawCell(view.conversationPortraitAsset, view.conversationPortraitCell, portrait.x, portrait.y, portrait.width,
-				portrait.height);
+		final portraitDrawn = runtimeTextures.drawCell(view.conversationPortraitAsset, view.conversationPortraitCell, portrait.x, portrait.y, portrait.width,
+			portrait.height);
 		if (!portraitDrawn) {
 			Raylib.DrawRectangle(portrait.x, portrait.y, portrait.width, portrait.height, CaxecraftPalette.sky());
 			Raylib.DrawRectangleLines(portrait.x, portrait.y, portrait.width, portrait.height, CaxecraftPalette.hudText());

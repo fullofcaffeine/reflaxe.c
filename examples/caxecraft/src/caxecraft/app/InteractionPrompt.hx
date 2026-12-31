@@ -28,6 +28,9 @@ enum InteractionPrompt {
 
 	/** Invite the player to use a world mechanism. */
 	UseInteractionPrompt;
+
+	/** Invite the player to take the visible item under the crosshair. */
+	PickupInteractionPrompt;
 }
 
 /** Convert one target kind to its player-facing interaction meaning. */

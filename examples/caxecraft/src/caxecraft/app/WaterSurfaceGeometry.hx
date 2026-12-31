@@ -145,3 +145,31 @@ private function admittedSurface(state:WaterCellState, y:Int):Float {
 		case Empty | Blocked | InvalidStorage(_): -1.0;
 	};
 }
+
+/**
+	Return the height of the part of an upright sprite that lies in a pool.
+	Sample the vertical column through its feet. Stacked water has no internal
+	surface. At the top use the same diagonal and joined vertices as the two
+	triangles of the rendered water quad, including shallow flowing water.
+**/
+function submergedHeight(cells:WorldView, x:Float, bottom:Float, z:Float, height:Float):Float {
+	if (x < 0 || z < 0 || x >= World.WIDTH || z >= World.DEPTH || bottom >= World.HEIGHT || bottom < -0.0001)
+		return 0.0;
+	final column = Std.int(x);
+	final row = Std.int(z);
+	var y = Std.int(bottom);
+	if (!isWater(waterStateAt(cells, World.coord(column, y, row))))
+		return 0.0;
+	while (isWater(waterStateAt(cells, World.coord(column, y + 1, row)))) {
+		y++;
+		if (y >= bottom + height)
+			return height;
+	}
+	final corners = surfaceCorners(cells, column, y, row);
+	final u = x - column;
+	final v = z - row;
+	final surface = u > v ? (1 - u) * corners.northWest + (u - v) * corners.northEast + v * corners.southEast : (1 - v) * corners.northWest
+		+ (v - u) * corners.southWest + u * corners.southEast;
+	final wet = surface - bottom;
+	return wet <= 0.0 ? 0.0 : wet >= height ? height : wet;
+}

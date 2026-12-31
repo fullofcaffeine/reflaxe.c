@@ -1,6 +1,9 @@
 package caxecraft.qa;
 
 import caxecraft.app.ActivePlayableLevel;
+import caxecraft.app.PickupTarget.aimedPickup;
+import caxecraft.gameplay.ItemDrop.collectAimed;
+import caxecraft.app.PickupTarget.PickupTarget;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelCreationResult;
 import caxecraft.app.EnemyRoster.EnemyAlert;
 import caxecraft.app.EnemyRoster.EnemyObservation;
@@ -498,7 +501,50 @@ function selfCheck():Int {
 	if (firstEditorRun == null || firstEditorRun.generationId().value() != 4)
 		return 131;
 	final editorRunItemsBefore = firstEditorRun.semanticTrace().activeItems;
+	// Both placements start underfoot. Looking down selects the first one.
+	final testSession = firstEditorRun.session();
+	final testLevel = firstEditorRun.level();
+	final eyes = testSession.readLocalPlayer().body;
+	final down = testSession.playerCamera(FirstPerson, eyes, 0, -1, 0);
+	final ahead = testSession.playerCamera(FirstPerson, eyes, 0, 0, 1);
+	final behind = testSession.playerCamera(FirstPerson, eyes, 0, 0, -1);
+	final loose:ItemDropState = {
+		item: bread,
+		x: eyes.x,
+		y: ahead.interactionOriginY - 0.18,
+		z: eyes.z + 2.5,
+		amount: 2,
+		gift: false,
+		active: true
+	};
+	final far:ItemDropState = {
+		item: bread,
+		x: eyes.x,
+		y: loose.y,
+		z: eyes.z + 5,
+		amount: 1,
+		gift: true,
+		active: true
+	};
+	if (!aimedPickup(testSession, testLevel, [], down).match(PlacedItem(0))
+		|| !aimedPickup(testSession, testLevel, [far, loose], ahead).match(LooseItem(1))
+		|| !aimedPickup(testSession, testLevel, [far], ahead).match(NoPickup)
+		|| !aimedPickup(testSession, testLevel, [loose], behind).match(NoPickup))
+		return 231;
+	final taken = collectAimed([far, loose], Inventory.empty(), 1);
+	if (taken.collected != loose.amount || taken.remaining.length != 1 || !taken.remaining[0].gift || taken.remaining[0].amount != far.amount)
+		return 234;
+	final refused = collectAimed([far, loose], fullInventory, 1);
+	if (refused.collected != 0 || refused.remaining.length != 2 || refused.remaining[1].amount != loose.amount)
+		return 235;
+	final obstruction = World.coord(Std.int(eyes.x), Std.int(ahead.interactionOriginY), Std.int(eyes.z) + 1);
+	if (!testSession.placeTerrain(obstruction, BlockKind.Stone)
+		|| !aimedPickup(testSession, testLevel, [loose], ahead).match(NoPickup)
+		|| !testSession.removeTerrain(obstruction))
+		return 232;
 	final editorRunPickup = firstEditorRun.session().collectAuthoredInventoryItem(0, Inventory.empty(), bread, 2);
+	if (!aimedPickup(testSession, testLevel, [], down).match(PlacedItem(1)))
+		return 233;
 	if (!editorRunPickup.resolved
 		|| editorRunPickup.collected != 2
 		|| firstEditorRun.semanticTrace().activeItems != editorRunItemsBefore - 1)
@@ -871,6 +917,7 @@ function withPhase(enemy:EnemyObservation, phase:ActorControllerPhase):EnemyObse
 		entityId: enemy.entityId,
 		presentationAsset: enemy.presentationAsset,
 		presentationCellIndex: enemy.presentationCellIndex,
+		standingHeight: enemy.standingHeight,
 		character: enemy.character,
 		phase: phase
 	};
@@ -882,6 +929,7 @@ function defeatedObservation(enemy:EnemyObservation):EnemyObservation {
 		entityId: enemy.entityId,
 		presentationAsset: enemy.presentationAsset,
 		presentationCellIndex: enemy.presentationCellIndex,
+		standingHeight: enemy.standingHeight,
 		character: {
 			id: character.id,
 			body: character.body,

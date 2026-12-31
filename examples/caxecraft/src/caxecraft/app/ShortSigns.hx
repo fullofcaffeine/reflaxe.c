@@ -31,7 +31,7 @@ private inline final EXIT_SECONDS:Float = 5.0;
 **/
 function goalSignMustWait(enemyWarning:String, prompt:InteractionPrompt):Bool
 	return switch prompt {
-		case NoInteractionPrompt | TalkInteractionPrompt | UseInteractionPrompt: enemyWarning.length > 0;
+		case NoInteractionPrompt | TalkInteractionPrompt | UseInteractionPrompt | PickupInteractionPrompt: enemyWarning.length > 0;
 	};
 
 /**

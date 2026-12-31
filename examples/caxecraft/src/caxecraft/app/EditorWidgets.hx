@@ -5,6 +5,9 @@ import caxecraft.app.EditorLayout.EditorLayout;
 import caxecraft.app.EditorLayout.editorButtonText;
 import caxecraft.app.EditorObjectRenderer.EditorRenderResources;
 import caxecraft.app.EditorPalette.EditorColor;
+import caxecraft.app.EditorPointer.EditorPointer;
+import caxecraft.app.EditorPointer.pointsAt;
+import caxecraft.app.EditorPointer.tappedIn;
 import caxecraft.app.EditorPlate.EditorRuleAction;
 import caxecraft.app.HudLayout.HudRectangle;
 import caxecraft.app.HudLayout.HudTextBox;
@@ -61,8 +64,7 @@ function editorColor(value:EditorColor):Color {
 /**
  * Draw one text field of a creator, with large dark letters on a light surface.
  *
- * `size` is the size of the text around the field, because these letters are the own
- * words of a child. The small size of the other raygui controls comes back at the end.
+ * Match the text around the field, then restore the shared native style.
  *
  * raygui turns the letters pale blue under the pointer and while a child types, and
  * that is hard to read. Only these fields change: other panels have dark surfaces and
@@ -213,6 +215,58 @@ function drawEditorPanel(resources:EditorRenderResources, screenWidth:Int, scree
 		Raylib.DrawRectangle(x, y, 10, 10, editorColor(EditorColor.DarkBark));
 		Raylib.DrawRectangle(x + 2, y + 2, 6, 6, editorColor(EditorColor.Sun));
 	}
+}
+
+/**
+ * Frame a dialog like the workbench. The solid inset keeps small labels legible
+ * even on the brightest planks. Leave the right end of the header for an action.
+ */
+function drawEditorDialog(ui:UiText, resources:EditorRenderResources, width:Int, height:Int, panel:HudRectangle, title:String):Void {
+	drawEditorPanel(resources, width, height, panel);
+	drawEditorDarkPlate({
+		x: panel.x + 8,
+		y: panel.y + 42,
+		width: panel.width - 16,
+		height: panel.height - 50
+	}, Slate);
+	final size = dialogTextSize(ui, title, 24, panel.width - 172);
+	ui.draw(title, panel.x + 20, panel.y + Std.int((42 - size) / 2), size, editorColor(Cream));
+}
+
+/** Prefer workbench lettering. Step down only for a long translation in a narrow space. */
+function dialogTextSize(ui:UiText, text:String, preferred:Int, width:Int):Int {
+	var size = preferred;
+	while (size > 14 && ui.width(text, size) > width)
+		size -= 2;
+	return size;
+}
+
+/**
+ * Draw the same raised buttons as More. Use the editor's finished tap so a drag
+ * across the dialog cannot press a different control on release.
+ */
+function dialogButton(ui:UiText, pointer:EditorPointer, area:HudRectangle, text:String, face:EditorColor = Cream):Bool {
+	final hover = pointsAt(pointer, area) && !pointer.ignored;
+	drawEditorPlate(area, hover && face == Cream ? Light : face, face == Leaf ? DarkLeaf : Copper);
+	final size = dialogTextSize(ui, text, area.height >= 36 ? 20 : area.height >= 28 ? 18 : 16, area.width - 10);
+	final room = editorButtonText(area, size, false);
+	ui.drawCentered(shortEditorText(ui, text, size, room.width), area.x + Std.int(area.width / 2), room.y, size, editorColor(Ink));
+	if (face == Sun || hover)
+		Raylib.DrawRectangle(area.x + 6, area.y + area.height - 7, area.width - 12, 2, editorColor(hover ? DarkLeaf : Ink));
+	return tappedIn(pointer, area);
+}
+
+/** Draw a large plus or minus with even strokes at any size, including the narrowest number row. */
+function dialogStep(pointer:EditorPointer, area:HudRectangle, increase:Bool):Bool {
+	final hover = pointsAt(pointer, area) && !pointer.ignored;
+	drawEditorPlate(area, hover ? Light : Cream, Copper);
+	final x = area.x + Std.int(area.width / 2);
+	final y = area.y + Std.int(area.height / 2) - 1;
+	final reach = area.width < 40 ? 7 : 9;
+	Raylib.DrawRectangle(x - reach, y - 1, reach * 2 + 1, 3, editorColor(Ink));
+	if (increase)
+		Raylib.DrawRectangle(x - 1, y - reach, 3, reach * 2 + 1, editorColor(Ink));
+	return tappedIn(pointer, area);
 }
 
 /** Draw a plain dark plate for light letters. */

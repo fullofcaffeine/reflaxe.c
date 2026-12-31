@@ -25,6 +25,12 @@ The first haxe.c slice supports ordinary Haxe calls to:
 - `toHex()`, which returns two lowercase hexadecimal digits per byte in a new
   immutable String. Empty Bytes returns the empty String.
 
+An empty selection returns a real string. For example,
+`StringTools.trim(bytes.getString(0, 0))` returns `""` even when the buffer
+has room for more text. The runtime keeps the empty string's reference count
+and points at a shared zero byte. This lets a second reference outlive the
+first without allocating a separate buffer for the terminator.
+
 Assignment shares the same mutable Bytes value. `sub` is different: it creates
 an independent copy. `set` and `fill` keep the low eight bits of the supplied
 Haxe `Int`. Every position and range is checked before C performs pointer

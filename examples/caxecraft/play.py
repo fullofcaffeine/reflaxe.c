@@ -505,6 +505,43 @@ def pilot_metadata(pilot: str) -> PilotMetadata:
     return metadata
 
 
+def sprite_frames(source: Path, columns: int, rows: int) -> list[dict[str, int]]:
+    """Find each pose in a reviewed grid without rewriting any artwork.
+
+    A foot or tail can cross a nominal edge. Split each pair of cells once,
+    at the closest clear gutter within one eighth of a cell. If no such line
+    exists keep the authored edge. Empty cells keep their full rectangle.
+    """
+    width, height, alpha = decode_rgba_png(source, "sprite atlas", alpha_only=True)
+    if width % columns or height % rows:
+        raise PlayFailure(f"Sprite atlas grid does not tile {source.name}")
+
+    def bands(occupied: list[bool], count: int) -> list[tuple[int, int]]:
+        size = len(occupied) // count
+        radius = size // 8
+        cuts = [0]
+        for edge in range(size, len(occupied), size):
+            clear = (i for i in range(edge - radius, edge + radius + 1) if not occupied[i])
+            cuts.append(min(clear, key=lambda i: abs(i - edge), default=edge))
+        cuts.append(len(occupied))
+        return list(zip(cuts, cuts[1:]))
+
+    frames = []
+    scanlines = [any(alpha[y * width:(y + 1) * width]) for y in range(height)]
+    for top, bottom in bands(scanlines, rows):
+        occupied = [any(alpha[top * width + x:bottom * width + x:width]) for x in range(width)]
+        for left, right in bands(occupied, columns):
+            xs = [x for x in range(left, right) if occupied[x]]
+            if xs:
+                left, right = xs[0], xs[-1] + 1
+                ys = [y for y in range(top, bottom) if any(alpha[y * width + left:y * width + right])]
+                y0, y1 = ys[0], ys[-1] + 1
+            else:
+                y0, y1 = top, bottom
+            frames.append({"x": left, "y": y0, "width": right - left, "height": y1 - y0})
+    return frames
+
+
 def stage_runtime_assets(destination: Path) -> None:
     """Copy only reviewed runtime assets beside the executable.
 
@@ -591,6 +628,7 @@ def stage_runtime_assets(destination: Path) -> None:
         selected.append(
             {
                 "columns": columns,
+                "frames": sprite_frames(source, columns, rows) if kind == "sprite-atlas" else [],
                 "id": asset_id,
                 "kind": kind,
                 "path": raw_path,
@@ -632,7 +670,7 @@ def stage_runtime_assets(destination: Path) -> None:
     ).write_bytes((source_root / "manifest.json").read_bytes())
 
     report = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "packId": manifest.get("packId"),
         "assets": selected,
     }
@@ -879,8 +917,8 @@ def run(
     return result
 
 
-def decode_rgba_png(path: Path, label: str) -> tuple[int, int, bytes]:
-    """Decode the narrow PNG form emitted by the pinned Raylib screenshot path."""
+def decode_rgba_png(path: Path, label: str, *, alpha_only: bool = False) -> tuple[int, int, bytes]:
+    """Read 8-bit RGBA captures or just the alpha channel of a sprite atlas."""
     try:
         data = path.read_bytes()
     except OSError as error:
@@ -925,6 +963,12 @@ def decode_rgba_png(path: Path, label: str) -> tuple[int, int, bytes]:
     if len(filtered) != expected_size:
         raise PlayFailure(f"Caxecraft {label} screenshot pixel payload has the wrong size")
 
+    # Each PNG filter predicts a channel using only that same channel from
+    # adjacent pixels. Asset staging can skip the three unused color channels.
+    encoded_stride = stride
+    if alpha_only:
+        bytes_per_pixel = 1
+        stride = width
     previous = bytearray(stride)
     pixels = bytearray(width * height * bytes_per_pixel)
     pixel_at = 0
@@ -932,8 +976,8 @@ def decode_rgba_png(path: Path, label: str) -> tuple[int, int, bytes]:
     for _row in range(height):
         filter_kind = filtered[at]
         at += 1
-        encoded = filtered[at : at + stride]
-        at += stride
+        encoded = filtered[at + 3:at + encoded_stride:4] if alpha_only else filtered[at:at + encoded_stride]
+        at += encoded_stride
         decoded = bytearray(stride)
         for index, value in enumerate(encoded):
             left = decoded[index - bytes_per_pixel] if index >= bytes_per_pixel else 0
@@ -1751,6 +1795,8 @@ def validate_editor_environment_screenshot(path: Path, *, platform_name: str) ->
     Exact environment changes are owned by the renderer-independent editor
     probe. This broad framebuffer check proves that the native route presents
     a substantial, varied two-column panel and a visible device focus ring.
+    In the label columns, require light strokes on a mostly dark surface.
+    A pale default panel once passed the variety check with unreadable labels.
     """
     width, height, pixels = decode_rgba_png(path, "editor environment")
     logical_width, logical_height = 1280, 720
@@ -1766,6 +1812,8 @@ def validate_editor_environment_screenshot(path: Path, *, platform_name: str) ->
     panel_changed = 0
     panel_colors: set[int] = set()
     focus_pixels = 0
+    lettering = [0, 0]
+    backing = [0, 0]
     for row in range(100 * scale, 660 * scale):
         row_at = row * width * 4
         for column in range(230 * scale, 1050 * scale):
@@ -1776,12 +1824,26 @@ def validate_editor_environment_screenshot(path: Path, *, platform_name: str) ->
                 panel_changed += 1
             if (red, green, blue) == (255, 132, 47):
                 focus_pixels += 1
+            # Stay clear of number buttons, the sky preview and the final Done row.
+            if 130 * scale <= row < 565 * scale:
+                side = 0 if column < 640 * scale else 1
+                start = (230 if side == 0 else 650) * scale
+                if start <= column < start + 180 * scale:
+                    if min(red, green, blue) > 160:
+                        lettering[side] += 1
+                    elif max(red, green, blue) < 100:
+                        backing[side] += 1
     minimum_changed = 80_000 * scale * scale
     minimum_focus = 100 * scale * scale
     if panel_changed < minimum_changed or len(panel_colors) < 8 or focus_pixels < minimum_focus:
         raise PlayFailure(
             "Caxecraft editor environment panel is blank, incomplete, or missing focus "
             f"(changed:{panel_changed}, colors:{len(panel_colors)}, focus:{focus_pixels})"
+        )
+    if min(lettering) < 120 * scale * scale or min(backing) < 50_000 * scale * scale:
+        raise PlayFailure(
+            "Environment labels need light letters on dark surfaces in both columns "
+            f"(letters:{lettering}, backing:{backing})"
         )
     return width, height
 
@@ -1939,9 +2001,10 @@ def validate_editor_flow_screenshot(path: Path, *, platform_name: str) -> tuple[
     label_evidence = 0
     help_evidence = 0
     stripe_rows = 0
-    for logical_row in range(19):
+    # Each raised card occupies 32 pixels with a six-pixel gap.
+    for logical_row in range(15):
         stripe_pixels = 0
-        row_top = 94 + logical_row * 29
+        row_top = 94 + logical_row * 38
         for row in range(row_top * scale, (row_top + 21) * scale):
             row_at = row * width * 4
             for column in range(125 * scale, 129 * scale):
@@ -1961,7 +2024,7 @@ def validate_editor_flow_screenshot(path: Path, *, platform_name: str) -> tuple[
             bright = red + green + blue > 300
             if bright and 132 * scale <= column < 575 * scale:
                 label_evidence += 1
-            if bright and 590 * scale <= column < 1148 * scale:
+            if bright and 604 * scale <= column < 1148 * scale and 92 * scale <= row < 660 * scale:
                 help_evidence += 1
     minimum_changed = 120_000 * scale * scale
     minimum_column_evidence = 1_000 * scale * scale
@@ -3031,7 +3094,9 @@ def validate_generated_playable(
         "AvailableInteraction_nearestAvailableInteraction(",
         "GameSession_readCharacter(",
         "GameSession_authoredItemsView(",
-        "GameSession_collectAuthoredAquaticEquipment(",
+        "PickupTarget_aimedPickup(",
+        "PickupTarget_takePlaced(",
+        "ItemDrop_collectAimed(",
         "GameSession_damageCharacter(",
         "GameSession_mineTerrain(",
         "GameSession_placeTerrain(",
@@ -3130,6 +3195,15 @@ def validate_generated_playable(
             raise PlayFailure(
                 f"generated Caxecraft interaction choice omitted required call {required}"
             )
+    # Both pickup paths must ask the session to commit the item and its rule.
+    pickup_source = generated.joinpath(interaction_relative.replace("AvailableInteraction.c", "PickupTarget.c")).read_text(encoding="utf-8")
+    for required in (
+        "GameSession_collectAuthoredAquaticEquipment(",
+        "GameSession_collectAuthoredInventoryItem(",
+        "GameSession_clearPathToItem(",
+    ):
+        if required not in pickup_source:
+            raise PlayFailure(f"generated Caxecraft item pickup omitted required call {required}")
     raycast_call = app.find("VoxelRaycast_trace(")
     interpolation_call = app.find("MotionInterpolation_sample(")
     terrain_call = app.find("TerrainRenderer_draw(")
@@ -3360,10 +3434,10 @@ def validate_generated_playable(
     # The typed draw helpers are inline, so each caller of a helper is one site:
     # - title screen and campaign menu: panorama and wordmark, two each (4);
     # - My Worlds: panorama (1);
-    # - CaxecraftAtlas: entity portrait, HUD glyph, and hotbar frame (3);
+    # - CaxecraftAtlas: HUD glyph and hotbar frame (2);
     # - AuthoredItemRenderer: one branch for each built-in item atlas (2), shared
     #   by the hotbar and the equipped-item badge;
-    # - RuntimeTextureAtlasCatalog: every pack-declared atlas (1);
+    # - RuntimeTextureAtlasCatalog: fitted portraits and regular cells (2);
     # - the editor's object icons (1), the wood of its workbench (1), and the picture
     #   on its Things tool (1).
     # Hotbar slots, campaign rows, and dialogue lines reuse these fixed sites.
@@ -3371,15 +3445,33 @@ def validate_generated_playable(
         raise PlayFailure(
             f"generated Caxecraft sources contain {draw_texture_count} direct DrawTexturePro call sites; expected 14"
         )
-    billboard_count = combined.count("DrawBillboardRec(")
-    # Actors and entity-backed stateful objects share one explicit 4x5 entity
-    # borrow. Generic 4x4 stateful sprites retain a separate borrow, and
-    # authored world items add one branch for each admitted item atlas. All four
-    # remain typed by-value raylib calls with independently checked grid owners.
-    if billboard_count != 4:
-        raise PlayFailure(
-            f"generated Caxecraft sources contain {billboard_count} direct DrawBillboardRec call sites; expected four typed atlas borrows"
-        )
+    # A separate immediate draw for any atlas would break ordering across
+    # textures. Every pass must sort before touching the depth mask.
+    batch = re.search(r"\nvoid \w+_BillboardBatch_draw\([^\n]+\)\n\{(.*?)\n\}", combined, re.S)
+    if combined.count("DrawBillboardRec(") != 1 or batch is None:
+        raise PlayFailure("world sprites must share one typed billboard draw site")
+    order = (
+        "hxc_array_ref_sort(", "rlDrawRenderBatchActive(", "rlDisableDepthMask(",
+        "DrawBillboardRec(", "rlDrawRenderBatchActive(", "rlEnableDepthMask(",
+    )
+    cursor = 0
+    for operation in order:
+        index = batch[1].find(operation, cursor)
+        if index < 0:
+            raise PlayFailure(f"missing or out-of-order sprite operation {operation}")
+        cursor = index + len(operation)
+    # The play view surrounds its one water pass with the wet and dry
+    # portions of sprites. The editor has its own dry pass.
+    calls = [m.start() for m in re.finditer(r"^\s+\w+_BillboardBatch_draw\(", app, re.M)]
+    water = app.find("_WaterRenderer_draw(")
+    if not any(at < water for at in calls) or not any(at > water for at in calls):
+        raise PlayFailure("the water surface must separate submerged and dry sprites")
+    if not 0 <= app.find("_drawStatefulObjects(") < app.find("_BillboardBatch_splitUnderwater(") < water:
+        raise PlayFailure("solid props must write depth before water and sprites")
+    if len(re.findall(r"^\s+\w+_BillboardBatch_draw\(", combined, re.M)) != 3 or not re.search(
+        r"^\s+\w+_BillboardBatch_draw\(", editor, re.M
+    ):
+        raise PlayFailure("expected two play sprite passes and one editor pass")
     # Application code may call the exact compiler-selected `hxrt_*` API for
     # ordinary Haxe semantics. It must not bypass that typed ownership boundary
     # with direct allocation, and structured Haxe control flow must remain

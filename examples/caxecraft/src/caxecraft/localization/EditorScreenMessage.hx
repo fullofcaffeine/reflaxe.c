@@ -51,7 +51,10 @@ enum abstract EditorScreenMessage(String) {
 	/** The game has no event for the chosen thing. */
 	var SayNoRuleBegins = "editor.say.no-rule-begins";
 
-	/** A new rule waits for a kind of item, so it stands on the page of the other rules. */
+	/** Saving an unfinished rule would silently discard the open question. */
+	var SayFinishRule = "editor.say.finish-rule";
+
+	/** A pickup rule runs for all items of the same kind. */
 	var SayRuleForAll = "editor.say.rule-for-all";
 
 	/** The level cannot hold another rule, action, or talk. */
@@ -169,8 +172,8 @@ function editorScreenArgumentCount(message:EditorScreenMessage):Int
 	return switch message {
 		case WorldsMessage | MoreMessage | SayHandMouse | SayBlocksMouse | SayDigMouse | SayMoveMouse | SayOneStart | SayOneCompanion | CardChangeMessage |
 			CardRulesMessage | CardNoRulesMessage | CardSayMessage | WordsAddMessage | WordsRemoveMessage | WordsTooLongMessage | WordsLockedMessage |
-			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayTalkIsHere | SayNoRuleBegins | SayRuleForAll | SayNoMoreRoom |
-			SayThingLetters: 0;
+			SayWordsRefused | SayRuleWithText | SayRuleRemoved | SayWordsCopied | SayTalkIsHere | SayNoRuleBegins | SayRuleForAll | SayFinishRule |
+			SayNoMoreRoom | SayThingLetters: 0;
 		case UnsavedMessage | SayPutMouse | SayHandKey | SayBlocksKey | SayDigKey | SayMoveKey | SayChooseKey | SayStillInTalk | SayStillInRule |
 			SayStillInOtherRules: 1;
 		case SayPutKey: 2;
@@ -203,6 +206,7 @@ function allEditorScreenMessages():Array<EditorScreenMessage>
 		SayTalkIsHere,
 		SayNoRuleBegins,
 		SayRuleForAll,
+		SayFinishRule,
 		SayNoMoreRoom,
 		SayOneStart,
 		SayOneCompanion,

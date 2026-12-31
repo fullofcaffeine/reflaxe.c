@@ -207,6 +207,35 @@ int main(void) {
   HXC_TEST_CHECK(decoded.data[0] == UINT8_C(0xc3));
   HXC_TEST_CHECK(hxc_string_release(&decoded) == HXC_STATUS_OK);
 
+  /* The empty snapshot has an owner but no allocated byte array. Its alias
+   * must outlive the original without accepting an unrelated byte address. */
+  {
+    const size_t releases = arena.release_count;
+    hxc_string alias;
+    hxc_string invalid;
+    HXC_TEST_CHECK(
+      hxc_bytes_ref_get_string_utf8(utf8, 0, 0, allocator, &decoded)
+        == HXC_STATUS_OK
+    );
+    HXC_TEST_CHECK(decoded.owner != NULL && decoded.data != NULL);
+    invalid = decoded;
+    invalid.data = utf8_data;
+    HXC_TEST_CHECK(hxc_string_retain(invalid) == HXC_STATUS_INVALID_ARGUMENT);
+    invalid = decoded;
+    invalid.byte_length = 1u;
+    HXC_TEST_CHECK(hxc_string_retain(invalid) == HXC_STATUS_INVALID_ARGUMENT);
+    alias = decoded;
+    HXC_TEST_CHECK(hxc_string_retain(alias) == HXC_STATUS_OK);
+    HXC_TEST_CHECK(hxc_string_release(&decoded) == HXC_STATUS_OK);
+    HXC_TEST_CHECK(arena.release_count == releases);
+    HXC_TEST_CHECK(
+      hxc_string_is_valid(alias) && alias.byte_length == 0u
+        && alias.has_trailing_nul && alias.data[0] == 0u
+    );
+    HXC_TEST_CHECK(hxc_string_release(&alias) == HXC_STATUS_OK);
+    HXC_TEST_CHECK(arena.release_count == releases + 1u);
+  }
+
   HXC_TEST_CHECK(hxc_bytes_ref_to_hex(utf8, allocator, &hexadecimal) == HXC_STATUS_OK);
   HXC_TEST_CHECK(
     hxc_string_is_valid(hexadecimal)

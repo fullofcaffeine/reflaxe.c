@@ -2,11 +2,12 @@ package caxecraft.app;
 
 #if c
 import c.ConstSpan;
+import caxecraft.app.PickupTarget.PLACED_LIFT;
+import caxecraft.app.PickupTarget.DROP_LIFT;
 import caxecraft.gameplay.ItemDropState;
 import caxecraft.gameplay.ItemUse;
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
 import caxecraft.content.RuntimeContentPack.RuntimeContentRegistry;
-import raylib.Camera3D;
 import raylib.Texture2D;
 import raylib.Vector3;
 
@@ -18,7 +19,7 @@ import raylib.Vector3;
 	module only picks the corresponding loaded texture and draws a camera-facing
 	sprite; collection and equipment remain fixed-tick gameplay decisions.
 **/
-function drawWorldItems(registry:RuntimeContentRegistry, camera:Camera3D, active:ConstSpan<Int>, level:PlayableLevelView, itemTexture:Texture2D,
+function drawWorldItems(registry:RuntimeContentRegistry, sprites:BillboardBatch, active:ConstSpan<Int>, level:PlayableLevelView, itemTexture:Texture2D,
 		itemTextureReady:Bool, adventureTexture:Texture2D, adventureTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog):Void {
 	final inactive = 0;
 	var index = 0;
@@ -28,8 +29,8 @@ function drawWorldItems(registry:RuntimeContentRegistry, camera:Camera3D, active
 			final code = loaded.storageCode;
 			final presentation = registry.itemPresentation(code);
 			if (presentation != null) {
-				final position = Vector3.fromFloat(loaded.xMilli / 1000.0, loaded.yMilli / 1000.0 + 0.42, loaded.zMilli / 1000.0);
-				drawPresentation(camera, presentation.asset, presentation.cellIndex, position, itemTexture, itemTextureReady, adventureTexture,
+				final position = Vector3.fromFloat(loaded.xMilli / 1000.0, loaded.yMilli / 1000.0 + PLACED_LIFT, loaded.zMilli / 1000.0);
+				drawPresentation(sprites, presentation.asset, presentation.cellIndex, position, itemTexture, itemTextureReady, adventureTexture,
 					adventureTextureReady, runtimeTextures, 0.72, 0.72);
 			}
 		}
@@ -43,12 +44,12 @@ function drawWorldItems(registry:RuntimeContentRegistry, camera:Camera3D, active
 	Healing items are left to `CaxecraftApp.drawActors`, which draws them as red
 	cubes. Every other drop shows its pack icon, like an authored item.
 **/
-function drawItemDrops(registry:RuntimeContentRegistry, camera:Camera3D, drops:Array<ItemDropState>, itemTexture:Texture2D, itemTextureReady:Bool,
+function drawItemDrops(registry:RuntimeContentRegistry, sprites:BillboardBatch, drops:Array<ItemDropState>, itemTexture:Texture2D, itemTextureReady:Bool,
 		adventureTexture:Texture2D, adventureTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog):Void {
 	for (drop in drops) {
 		final presentation = registry.itemPresentation(registry.itemStorageCode(drop.item.id));
 		if (drop.active && drop.item.use != ConsumeOneHeart && presentation != null)
-			drawPresentation(camera, presentation.asset, presentation.cellIndex, Vector3.fromFloat(drop.x, drop.y + 0.18, drop.z), itemTexture,
+			drawPresentation(sprites, presentation.asset, presentation.cellIndex, Vector3.fromFloat(drop.x, drop.y + DROP_LIFT, drop.z), itemTexture,
 				itemTextureReady, adventureTexture, adventureTextureReady, runtimeTextures, 0.72, 0.72);
 	}
 }
@@ -76,15 +77,15 @@ function drawItemIcon(registry:RuntimeContentRegistry, code:Int, itemTexture:Tex
 }
 
 /** Select one loaded atlas for an already validated content presentation. */
-private function drawPresentation(camera:Camera3D, asset:String, cellIndex:Int, position:Vector3, itemTexture:Texture2D, itemTextureReady:Bool,
+private function drawPresentation(sprites:BillboardBatch, asset:String, cellIndex:Int, position:Vector3, itemTexture:Texture2D, itemTextureReady:Bool,
 		adventureTexture:Texture2D, adventureTextureReady:Bool, runtimeTextures:RuntimeTextureAtlasCatalog, width:Float, height:Float):Void {
 	if (asset == "items" && itemTextureReady)
-		CaxecraftTextures.drawAtlasBillboard(camera, itemTexture, cellIndex % 4, Std.int(cellIndex / 4), 4, 4, position, width, height,
+		CaxecraftTextures.drawAtlasBillboard(sprites, itemTexture, cellIndex % 4, Std.int(cellIndex / 4), 4, 4, position, width, height,
 			CaxecraftPalette.textureTint());
 	else if (asset == "adventure-items" && adventureTextureReady)
-		CaxecraftTextures.drawAtlasBillboard(camera, adventureTexture, cellIndex % 4, Std.int(cellIndex / 4), 4, 4, position, width, height,
+		CaxecraftTextures.drawAtlasBillboard(sprites, adventureTexture, cellIndex % 4, Std.int(cellIndex / 4), 4, 4, position, width, height,
 			CaxecraftPalette.textureTint());
 	else
-		runtimeTextures.drawSprite(camera, asset, cellIndex, position, width, height);
+		runtimeTextures.drawSprite(asset, cellIndex, position, width, height);
 }
 #end

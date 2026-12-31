@@ -236,6 +236,10 @@ final class Main {
 		final explicitUtf8 = decodedBytes.getString(0, decodedBytes.length, Encoding.UTF8);
 		final decodedWhole = decodedBytes.toString();
 		final decodedEmpty = Bytes.alloc(0).toString();
+		// A cleared field decodes zero bytes from a buffer that still has capacity.
+		// With no spaces to remove, trim returns an alias of this empty string.
+		final cleared = decodedBytes.getString(0, 0);
+		final trimmed = StringTools.trim(cleared);
 		final hexBoundaryBytes = Bytes.alloc(6);
 		hexBoundaryBytes.set(1, 0x01);
 		hexBoundaryBytes.set(2, 0x7f);
@@ -300,6 +304,8 @@ final class Main {
 			|| explicitUtf8 != "prefix:hé🙂"
 			|| decodedWhole != "prefix:hé🙂"
 			|| decodedEmpty != ""
+			|| trimmed != ""
+			|| cleared != ""
 			|| hexBoundary != "00017f80feff"
 			|| hexEmpty != ""
 			|| lowercaseHex(knownDigestBytes()) != "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"

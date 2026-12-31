@@ -227,7 +227,7 @@ private function requireOnePage(level:Scenario, place:String):Int {
 	final atThings = [for (_ in sentences) 0];
 	final atOthers = [for (_ in sentences) 0];
 	for (object in level.objects)
-		countHeads(editorRuleRows(object.id, false, sentences, [], 0, false, null), atThings);
+		countHeads(editorRuleRows(object.id, false, sentences, [], null), atThings);
 	final rows = editorOtherRuleRows(sentences, null);
 	countHeads(rows, atOthers);
 	var others = 0;
@@ -293,7 +293,7 @@ private function checkRows(sentences:Array<EditorRuleSentence>, sentence:EditorR
 			final shown = firstThing(sentence, level);
 			if (shown == null)
 				continue;
-			final rows = editorRuleRows(shown, false, sentences, [], 2, true, mark);
+			final rows = editorRuleRows(shown, false, sentences, [], mark);
 			final parts = editorRowParts(rows, layout);
 			var next = 0;
 			for (index in 0...parts.length) {
@@ -553,7 +553,7 @@ private function checkMarkShows(level:Scenario):Void {
 				continue;
 			for (marked in 0...sentence.cards.length + 1) {
 				final mark = marked == sentence.cards.length ? MarkedRule(sentence.rule.ruleId) : MarkedCard(sentence.rule.ruleId, marked);
-				final rows = editorRuleRows(object.id, false, sentences, [], 0, false, mark);
+				final rows = editorRuleRows(object.id, false, sentences, [], mark);
 				final parts = editorRowParts(rows, layout);
 				final showing = [for (part in parts) if (editorRuleMarkShows(mark, sentences, rows, part)) part];
 				require(showing.length == 1, '${sentence.rule.ruleId.text()}: a mark shows on ${showing.length} parts');
@@ -561,7 +561,7 @@ private function checkMarkShows(level:Scenario):Void {
 					hidden++;
 			}
 			final other = MarkedCard(new ScenarioId("rule.other"), 0);
-			final rows = editorRuleRows(object.id, false, sentences, [], 0, false, other);
+			final rows = editorRuleRows(object.id, false, sentences, [], other);
 			for (part in editorRowParts(rows, layout))
 				require(!editorRuleMarkShows(other, sentences, rows, part), "the mark of another rule shows");
 		}

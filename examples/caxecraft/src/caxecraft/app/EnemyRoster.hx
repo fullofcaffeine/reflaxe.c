@@ -1,6 +1,7 @@
 package caxecraft.app;
 
 import caxecraft.app.ActivePlayableLevel.PlayableLevelView;
+import caxecraft.app.AtlasLayout.actorHeight;
 import caxecraft.app.GameplayMessage.gameplayMessageId;
 import caxecraft.content.RuntimeLevelLoader.RuntimeLevelPresentation;
 import caxecraft.domain.ActorControllerPhase;
@@ -38,6 +39,9 @@ typedef EnemyObservation = {
 
 	/** Validated first atlas cell; phase poses use later cells. */
 	final presentationCellIndex:Int;
+
+	/** Standing height stays fixed when the controller changes poses. */
+	final standingHeight:Float;
 
 	/** Committed character copied from the session. */
 	final character:Character;
@@ -89,19 +93,20 @@ function observeEnemies(session:GameSession, level:PlayableLevelView, states:Arr
 		if (!character.id.isValid())
 			return null;
 		var phase = ActorControllerPhase.Resting;
-		var phaseFound = false;
+		var standingHeight = 0.0;
 		for (state in states)
 			if (state.characterId == id) {
 				phase = state.phase;
-				phaseFound = true;
+				standingHeight = actorHeight(state.profile);
 				break;
 			}
-		if (!phaseFound)
+		if (standingHeight <= 0)
 			return null;
 		observed.push({
 			entityId: id,
 			presentationAsset: level.enemyActorPresentationAssetAt(index),
 			presentationCellIndex: level.enemyActorPresentationCellAt(index),
+			standingHeight: standingHeight,
 			character: character,
 			phase: phase
 		});

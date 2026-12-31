@@ -65,6 +65,8 @@ enum abstract EditorFlowUiMessage(String) {
 	var IfMessage = "editor.flow.if";
 	var LocalScopeMessage = "editor.flow.scope-local";
 	var NameHelpMessage = "editor.flow.name-help";
+	var NeedDefinitionMessage = "editor.flow.need-definition";
+	var NeedPlacementMessage = "editor.flow.need-placement";
 	var MapScopeMessage = "editor.flow.scope-map";
 	var ParametersMessage = "editor.flow.parameters";
 	var PlayerScopeMessage = "editor.flow.scope-player";
@@ -103,6 +105,8 @@ function allEditorFlowUiMessages():Array<EditorFlowUiMessage>
 		LocalScopeMessage,
 		MapScopeMessage,
 		NameHelpMessage,
+		NeedDefinitionMessage,
+		NeedPlacementMessage,
 		OverlapMessage,
 		PickObjectMessage,
 		ParametersMessage,
